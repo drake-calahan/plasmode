@@ -359,7 +359,8 @@ test('S1-05 : la bulle évite l\'Objectif, la Menace et l\'Économie à leur pla
     const v = monde({ tic: 10 });
     // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas ; ici le bas de l'écran, et un côté, sont pris, elle monte jusqu'aux panneaux. Forme d'avant : 225 ancres, la bulle près de chacune)
     const x = 52, y = 52; for (const datees of blocages(d)) {
-      const bulle = { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x, y } }, sortie = {};
+      // (T2b-16, décision 244) Formes d'avant : « Coupé, ce qui est derrière se délie. »
+      const bulle = { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.', ancre: { genre: 'monde', x, y } }, sortie = {};
       const m = () => { const r = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle, datees, notions: ['appel', 'coupe'], lieuEcran: ecranDuLieu(lieu('detour')) }, sortie); hud.image(r); ecran.image(r, v, c, {}, {}); return r.bulle; };
       const vrais = () => ['objectif', 'menace', 'economie'].map(n => ({ n, x: P[n].x, y: parseFloat(role(document.body, n).style.top), l: P[n].l, h: hauts[n] }));
       d.vraies = null;

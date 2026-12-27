@@ -15,7 +15,8 @@ import { CORPS, lire } from './aides/signes-206.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** Les quatre fins ; aucune ne ressemble à une autre. (T2b-14 : la fin d'une coupe tombée d'elle-même, moins de dix secondes après une vraie, dit « Pas d'autre coupe ». Forme d'avant : « Pas de coupe » et « n'a pas coupé », seules) */
-const FINS = { paree: /^Coupe d'Azur parée : elle n'a rien tranché\.$/, tombee: /^(Pas de coupe : Azur .*\.|Azur n'a pas coupé : elle n'a rien tranché\.|Pas d'autre coupe.*\.)$/, rompu: /^Rompu ici : .*coupe d'une rivale/, prise: /^Azur a coupé : tu perds (\d+) cellules?\.$/ };
+// (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur parée », « Rompu ici : coupe d'une rivale »
+const FINS = { paree: /^Tu as paré Azur : elle n'a rien tranché\.$/, tombee: /^(Pas de coupe : Azur .*\.|Azur n'a pas coupé : elle n'a rien tranché\.|Pas d'autre coupe.*\.)$/, rompu: /^Rompu ici : .*une rivale t'a coupé/, prise: /^Azur a coupé : tu perds (\d+) cellules?\.$/ };
 const finDe = texte => Object.keys(FINS).filter(k => FINS[k].test(texte));
 
 /** Une partie (`pare` : le joueur pare une annonce sur deux, deux secondes après elle) : ses coupes annoncées contre toi, `{ de, a, fins: [[tic, fin, texte]], pris }` (`pris` : ce que la règle dit que sa coupe t'a ôté) ; les fins dites hors de toute annonce. */
@@ -53,7 +54,7 @@ test('215 (d) : « Azur a coupé : tu perds N cellules. », le nombre de la règ
   const seule = n => { const l = dire([coupe(n)]); assert.equal(l.length, 1); assert.equal(l[0].presse, true); return net(l[0].texte); };
   assert.deepEqual([1, 2, 12].map(seule), ['Azur a coupé : tu perds 1 cellule.', 'Azur a coupé : tu perds 2 cellules.', 'Azur a coupé : tu perds 12 cellules.']);
   assert.deepEqual(dire([coupe(4, AZUR, 1)]).map(a => net(a.texte)), ['Azur a coupé : tu perds 4 cellules.'], 'arrêtée par ton cœur, elle a coupé quand même');
-  assert.deepEqual(dire([coupe(3), rupture]).map(a => net(a.texte).slice(0, 34)), ['Rompu ici : coupe d\'une rivale. Ce']);
+  assert.deepEqual(dire([coupe(3), rupture]).map(a => net(a.texte).slice(0, 36)), ['Rompu ici : une rivale t\'a coupé. Ce']);
   assert.deepEqual(dire([coupe(5, 1)]), [], 'ta Lame sur ton corps');
   // qui a coupé : la rivale que dit la trame, même quand une autre est là
   const deux = lire([], { corps, tic: 360, evenements: [coupe(2, 3, 1)] }); deux.souches.fill(-1); [[2, 2], [3, 3]].forEach(([n, code], k) => { deux.souches[k * SO_LARGEUR + SO_NUMERO] = n; deux.souches[k * SO_LARGEUR + SO_SOUCHE] = code; });

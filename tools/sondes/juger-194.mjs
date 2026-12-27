@@ -51,7 +51,7 @@ export function nomJuste(nom, g, { depart, W, H, G }) {
 }
 /** Les directions de la feuille, et la famille du livre dont chaque ligne des Pertes dit le côté. */
 const VERS = { 'la droite': 0, 'le bas à droite': 1, 'le bas': 2, 'le bas à gauche': 3, 'la gauche': 4, 'le haut à gauche': 5, 'le haut': 6, 'le haut à droite': 7 };
-const PERTES = [[/cellules qui maigrissent|cellules maigrissent/, ['maigre']], [/^· ta coupe|^Ta coupe/, ['coupe']], [/^· coupe d|^Une coupe d/, ['coupeElle']], [/usure au contact|cellules s'usent/, ['mordu', 'abattue']], [/scalpel/, ['scalpel']], [/lampe/, ['lampe']]];
+const PERTES = [[/cellules qui maigrissent|cellules maigrissent/, ['maigre']], [/^· ta coupe|^Ta coupe/, ['coupe']], [/^· coupé par |^Une coupe d/, ['coupeElle']], [/usure au contact|cellules s'usent/, ['mordu', 'abattue']], [/scalpel/, ['scalpel']], [/lampe/, ['lampe']]];
 const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reliées, rivales, mes cellules avec du sucre dessous, mes cellules coupées]
   vide: q1[2] <= 0.5, 'coupé de toi': q1[3] === 0 && q1[6] > 0, perdu: q1[3] === 0 && q1[6] === 0, 'se vide': q1[5] < q0[5] && q1[3] >= q0[3] && q1[2] >= 0.45, 'moins tenu': q1[3] < q0[3], partagé: q1[4] > q0[4],
   'donne moins': q1[2] >= 0.45 && q1[3] >= q0[3] && q1[5] >= q0[5] && q1[4] <= q0[4],

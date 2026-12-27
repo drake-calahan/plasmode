@@ -31,14 +31,15 @@ const PAS = [[62, 52, 'Pas de coupe : Azur n\'est plus assez près']], VISEE = [
 
 test('203-4 : « parée » seulement si la Lame du joueur a tué, pendant l\'annonce, les dernières cellules d\'Azur à portée', () => {
   const parade = [{ tic: 300, elle: PRES, annonces: VISEE }, { tic: 330, coupes: 1, annonces: VISEE }, { tic: 360, evenements: [tombee()] }];
-  assert.deepEqual(mots(suite(parade)), [[62, 52, 'Coupe d\'Azur parée']]);
+  // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur parée », « Un flocon de plus : encore 57 S »
+  assert.deepEqual(mots(suite(parade)), [[62, 52, 'Tu as paré Azur']]);
   // elles sont parties sans la Lame ; la Lame a coupé ailleurs ; elles étaient parties avant la Lame ; elles sont revenues après
   assert.deepEqual(mots(suite([parade[0], { tic: 330, annonces: VISEE }, parade[2]])), PAS);
   assert.deepEqual(mots(suite([{ tic: 300, annonces: VISEE }, { tic: 330, coupes: 1, annonces: VISEE }, parade[2]])), PAS);
   assert.deepEqual(mots(suite([parade[0], { tic: 320, annonces: VISEE }, parade[1], parade[2]])), PAS);
   assert.deepEqual(mots(suite([parade[0], parade[1], { tic: 340, elle: PRES, annonces: VISEE }, { tic: 350, annonces: VISEE }, parade[2]])), PAS);
   // son sol suit la coupe une trame plus tard : c'est encore la Lame ; trois trames plus tard, non
-  const SOL = { annonces: VISEE, sienne: [[62, 52]] }; assert.deepEqual(mots(suite([{ tic: 300, elle: PRES, ...SOL }, { tic: 330, coupes: 1, ...SOL }, { tic: 331, annonces: VISEE }, parade[2]])), [[62, 52, 'Coupe d\'Azur parée']]);
+  const SOL = { annonces: VISEE, sienne: [[62, 52]] }; assert.deepEqual(mots(suite([{ tic: 300, elle: PRES, ...SOL }, { tic: 330, coupes: 1, ...SOL }, { tic: 331, annonces: VISEE }, parade[2]])), [[62, 52, 'Tu as paré Azur']]);
   assert.deepEqual(mots(suite([{ tic: 300, elle: PRES, ...SOL }, { tic: 330, coupes: 1, ...SOL }, { tic: 333, annonces: VISEE }, parade[2]])), PAS);
   // une partie recommencée ne se souvient pas d'une parade d'avant, au même endroit
   assert.deepEqual(mots(suite([...parade.slice(0, 2), { tic: 40, elle: PRES, coupes: -1 }, { tic: 60, evenements: [tombee()] }])), PAS);
@@ -63,7 +64,7 @@ test('203-4 : près d\'un cœur à toi, sa coupe a pu partir et buter sur lui : 
   assert.deepEqual(mots(suite([{ ...fin, coeurs: [{ x: 54, y: 52 }] }])), PAS, 'un cœur à huit cellules n\'arrête pas cette coupe');
   // la parade, de même
   const trames = elle => [{ tic: 300, elle: [...elle, [63, 53]], annonces: VISEE, coeurs }, { tic: 330, coupes: 1, elle, annonces: VISEE, coeurs }, { ...fin, elle, coeurs }];
-  assert.deepEqual(mots(suite(trames(SON_CORPS))), SEUL); assert.deepEqual(mots(suite(trames(LOIN_D_ELLE))), [[62, 52, 'Coupe d\'Azur parée']]);
+  assert.deepEqual(mots(suite(trames(SON_CORPS))), SEUL); assert.deepEqual(mots(suite(trames(LOIN_D_ELLE))), [[62, 52, 'Tu as paré Azur']]);
 });
 
 const EPINGLE = { numero: 3, x: 68, y: 52, type: 5 }, SANS = SON_CORPS.filter(([x]) => x !== 68), CONTRE = [...MOI, [65, 52], [67, 51]];
@@ -112,13 +113,14 @@ const A = 0b0010, B = 0b0100, MANGE = n => `Son cœur mange : encore ${n} S`;   
 // le panneau et la barre du téléphone après des trames [tic, reste, flocons, compte]
 const vivres = trames => { const s = creerSuiviVivres(); return trames.map(([tic, reste, flocons, compte = 0, coeur = 0]) => { const v = { tic, vivres: Int32Array.of(74, 60, reste, flocons, 0, coeur), voies: Int32Array.of(compte, 6, 80, 0) }, p = { condition: '', progres: 0, alerte: false }; suivreVivres(v, s); vivresAuPanneau(v, s, p); const o = vifAuPortrait(v, p, {}); return [net(p.condition), p.alerte, net(o.texte), o.alerte]; }); };
 test('203-4 : le sucre du cœur d\'Azur remonte : six secondes, la condition dit pourquoi, à la même place, au panneau et au téléphone', () => {
-  const PLUS = n => `Azur couvre plus de sucre : encore ${n} S`, RETROUVE = n => `Un flocon retrouvé : encore ${n} S`;
+  const PLUS = n => `Azur couvre plus de sucre : encore ${n} S`, ENCORE = n => `Son cœur a un flocon de plus : encore ${n} S`, NOUVEAU = n => `Son cœur mange de nouveau : encore ${n} S`;
   assert.deepEqual(vivres([[300, 620, A], [310, 672, A], [369, 668, A], [370, 667, A]]), [['', false, MANGE(620), false], [PLUS(672), false, PLUS(672), false], [PLUS(668), false, PLUS(668), false], ['', false, MANGE(667), false]]);
   // un arrondi n'est pas une hausse ; elle recommence à chaque hausse
   assert.deepEqual(vivres([[300, 620, A], [310, 629, A]])[1], ['', false, MANGE(629), false]); assert.equal(vivres([[300, 620, A], [310, 672, A], [350, 724, A], [400, 700, A]])[3][0], PLUS(700));
-  // un flocon qu'elle avait perdu ; un flocon neuf garde sa phrase
-  assert.deepEqual(vivres([[300, 330, A | B], [310, 100, B], [320, 316, A | B]])[2], [RETROUVE(316), true, RETROUVE(316), true]);
-  assert.deepEqual(vivres([[300, 330, A], [310, 835, A | B]])[1], ['Un flocon de plus : encore 835 S', true, 'Un flocon de plus : encore 835 S', true]);
+  // un flocon qu'elle avait perdu, quand un autre la nourrit encore ; et quand plus rien ne la nourrissait. (T2b-16, décision 244) Forme d'avant : « Un flocon retrouvé : encore 316 S » dans les deux cas
+  assert.deepEqual(vivres([[300, 330, A | B], [310, 100, B], [320, 316, A | B]])[2], [ENCORE(316), true, ENCORE(316), true]);
+  assert.deepEqual(vivres([[300, 330, A | B], [310, 0, 0], [320, 316, A]])[2], [NOUVEAU(316), true, NOUVEAU(316), true]);
+  assert.deepEqual(vivres([[300, 330, A], [310, 835, A | B]])[1], ['Son cœur a un flocon de plus : encore 835 S', true, 'Son cœur a un flocon de plus : encore 835 S', true]);
   // le compte qui court se dit d'abord ; un autre cœur, une partie recommencée, le premier repas : pas une hausse
   assert.equal(vivres([[300, 620, A], [310, 672, A, 2]])[1][0], ''); assert.equal(vivres([[300, 620, A], [310, 672, A, 0, 1]])[1][0], ''); assert.equal(vivres([[300, 620, A], [5, 672, A]])[1][0], ''); assert.equal(vivres([[300, 0, 0], [310, 672, A]])[1][0], '');
   // la hausse retombe au-dessous de là où elle était : elle n'est plus vraie
@@ -126,5 +128,5 @@ test('203-4 : le sucre du cœur d\'Azur remonte : six secondes, la condition dit
 });
 
 test('203-4 : les mots sont ceux de l\'écran', () => {
-  for (const t of [T.annonceTombee(G.coupeEtrangere, 2, 'paree'), T.annonceTombee(G.coupeEtrangere, 2, 'loin'), ...[G.coupeEtrangere, G.morsure, G.poussee].map(g => T.annonceTombee(g, 2, '')), T.morsurePrise(1), T.morsurePrise(3), T.morsureSansCible(1), T.morsureSansCible(3), T1.SUCRE_DE_PLUS(672), T1.FLOCON_RETROUVE(316)]) { conforme(net(t)); assert.ok(net(t).length <= 42, `${t.length} : ${t}`); }
+  for (const t of [T.annonceTombee(G.coupeEtrangere, 2, 'paree'), T.annonceTombee(G.coupeEtrangere, 2, 'loin'), ...[G.coupeEtrangere, G.morsure, G.poussee].map(g => T.annonceTombee(g, 2, '')), T.morsurePrise(1), T.morsurePrise(3), T.morsureSansCible(1), T.morsureSansCible(3), T1.SUCRE_DE_PLUS(672), T1.MANGE_DE_NOUVEAU(316), T1.FLOCON_DE_PLUS(316)]) { conforme(net(t)); assert.ok(net(t).length <= 45, `${t.length} : ${t}`); }
 });

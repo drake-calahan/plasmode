@@ -164,7 +164,8 @@ test('190 (b) : derrière une épingle « d\'abord », le temps d\'une épingle 
 
 test('190 (b) : éteinte, elle le dit au passé', async () => {
   const { motArretPasse, ligneUsure } = await import('../src/interface/textes/ressenti.js');
-  assert.equal(net(motArretPasse({ cause: 'dabord', rang: 2 })), 'l\'épingle 2 passait d\'abord'); assert.equal(net(ligneUsure(5, 0, { cause: 'dabord', rang: 2 })), 'Ton Appel vers la droite s\'est éteint : l\'épingle 2 passait d\'abord.');
+  // (décision 245 d, lot T2b-15) sans numéro : les épingles ont pu changer de rang depuis ; forme d'avant : « l'épingle 2 passait d'abord »
+  assert.equal(net(motArretPasse({ cause: 'dabord', rang: 2 })), 'une autre épingle passait d\'abord'); assert.equal(net(ligneUsure(5, 0, { cause: 'dabord', rang: 2 })), 'Ton Appel vers la droite s\'est éteint : une autre épingle passait d\'abord.');
 });
 
 test('190-2 : dans de vraies parties, deux Appels et [D\'abord] à l\'un : l\'autre dit « l\'épingle passe d\'abord », jamais « sucre », tant que l\'épingle qui passe d\'abord est là', () => {
@@ -232,7 +233,8 @@ test('190 (c) : seul un temps daté pèse ainsi — ni le reste de ta Poussée n
   { const { boitesAnnonces } = await import('../src/interface/annonces.js'), { soucheDe } = await import('../src/interface/lentilles.js'), faim = datee({ annonce: [G.appelGisement, 60, 40, -1] }); faim.vivres[F.VI_FAIM] = 1;
     assert.equal(boitesAnnonces(faim, camera, d.e, t => 7.5 * t.length, soucheDe, []).length, 1, '« Azur vient manger » s\'écrit'); assert.deepEqual(placesDatees(faim, camera, d.e, []), []); }
   assert.deepEqual(placesDatees(datee(), camera, d.e, [{}, {}]), [], 'la liste reprise ne garde rien d\'avant');
-  const bulle = { id: 'delie', titre: '', texte: 'Délié : la part coupée coûte.', partante: false, bouton: null, ancre: { genre: 'place', x: 0, y: 0, place: 'economie' } }, v = datee(), pose = datees => ({ ...modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle, datees }).bulle });
+  // (T2b-16, décision 244) Formes d'avant : « Délié : une part de ton corps… »
+  const bulle = { id: 'delie', titre: '', texte: 'Bras coupé : la part coupée coûte.', partante: false, bouton: null, ancre: { genre: 'place', x: 0, y: 0, place: 'economie' } }, v = datee(), pose = datees => ({ ...modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle, datees }).bulle });
   const a = pose([]), q = { x: a.x + 20, y: a.y + 10, l: 150, h: 18 }; assert.equal(couvert(pose([q]), q), 0);
 });
 
@@ -464,17 +466,20 @@ test('190 (h) : l\'aperçu d\'une coupe qui tue dit que rien ne pousse sur la pl
   for (const t of [dit(couper, []), dit({ type: 'mordre', cible: AZUR, x: 67, y: 50 }, [[67, 50]]), dit({ type: 'pousser', epingle: 3 }, [[60, 52]]), dit(couper, [[60, 52]], 1)]) assert.doesNotMatch(t, /plaie/);
 });
 
-test('190 (h) : l\'aperçu d\'[Épargner] dit l\'Humeur que son bouton annonce, « de − 10 à + 3 », et non l\'écart d\'un pouls', async () => {
-  const { texteFantome } = await import('../src/interface/hud.js'), { feuilleTraiterCartes } = await import('../src/interface/textes/acte1.js');
-  const dit = (humeur, ecart, c = { type: 'traiter', acte: 'epargner', cible: AZUR }) => {
+test('190 (h) et 244 : l\'aperçu d\'[Épargner] dit ce que son bouton annonce, « Elle ne t\'en veut plus » ou « de − 10 à + 3 » à l\'acte II, et non l\'écart d\'un pouls', async () => {
+  const { texteFantome } = await import('../src/interface/hud.js'), { feuilleTraiterCartes, humeurEpargnee } = await import('../src/interface/textes/acte1.js'), { consequencesFantome } = await import('../src/interface/textes/ressenti.js');
+  const dit = (humeur, ecart, c = { type: 'traiter', acte: 'epargner', cible: AZUR }, acte2 = false) => {
     const v = F.creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: BARRE, tic: 300, j2: { ...codeAzur(CORPS.length, BARRE.length, { merci: true }), souches: [[1, 1, 60, 0, 0, 0, 1, CORPS.length, 0, 0], [2, 2, 54, 0, 0, humeur, 9, BARRE.length, 5000, 2000]] } }));
-    v.pause[1] = 2; v.additionFantome.fill(0); v.additionFantome[F.AF_HUMEUR] = ecart; return net(texteFantome(v, c));
+    v.pause[1] = 2; v.additionFantome.fill(0); v.additionFantome[F.AF_HUMEUR] = ecart; if (acte2) { v.relations = new Int32Array(F.RL_LIGNES * F.RL_LARGEUR); v.relations[(AZUR - 2) * F.RL_LARGEUR + F.RL_PACTE] = 600; } return net(texteFantome(v, c));
   };
   // le joueur neuf, tic 3892 : « de − 10 à + 3 » au bouton, « Humeur + 12 » à l'aperçu, + 3 dans la partie (+ 2 à la fin : elle chevauche ton corps)
-  for (const [h, ecart, texte] of [[-10, 12, 'de − 10 à + 3'], [-1, 4, 'de − 1 à + 3'], [2, 3, 'de + 2 à + 5'], [3, 0, 'de + 3 à + 6']]) {
-    assert.match(dit(h, ecart), new RegExp(`Humeur ${texte.replaceAll('+', '\\+')}(?= ·|$)`)); assert.ok(net(feuilleTraiterCartes({ souche: AZUR, humeur: h }).effets.epargner).includes(`passe ${texte}`));
+  for (const [h, ecart, texte] of [[-10, 12, 'de − 10 à + 3'], [-10, 2, 'de − 10 à + 3'], [-1, 4, 'de − 1 à + 3'], [2, 3, 'de + 2 à + 5'], [3, 0, 'de + 3 à + 6']]) {
+    // (T2b-16, décision 244) forme d'avant, à l'acte I aussi : « Humeur de − 10 à + 3 », et « Son Humeur passe de − 10 à + 3 » au bouton
+    assert.equal(/Azur ne t'en veut plus(?= ·|$)/.test(dit(h, ecart)), h <= -5, dit(h, ecart)); assert.doesNotMatch(dit(h, ecart), /Humeur/); assert.equal(/^Elle ne t'en veut plus/.test(net(feuilleTraiterCartes({ souche: AZUR, humeur: h }).effets.epargner)), h <= -5);
+    assert.ok(net(feuilleTraiterCartes({ souche: AZUR, humeur: h, acte2: true }).effets.epargner).includes(`passe ${texte}`)); for (const t of [dit(h, ecart, undefined, true), net(consequencesFantome({ humeur: ecart, humeurVa: humeurEpargnee(h) }))]) assert.match(t, new RegExp(`Humeur ${texte.replaceAll('+', '\\+')}(?= ·|$)`));
   }
-  assert.match(dit(-1, -3, { type: 'couper', x0: 67, y0: 47, x1: 67, y1: 57, cible: AZUR }), /Humeur − 3/, 'les autres actes disent leur écart'); conforme(dit(-10, 12));
+  // (244) les autres actes : le seuil que leur écart passe ; forme d'avant : « Humeur − 3 », à toute Humeur
+  const couper = { type: 'couper', x0: 67, y0: 47, x1: 67, y1: 57, cible: AZUR }; assert.match(dit(-3, -3, couper), /Azur t'en voudra/); for (const h of [-1, -8]) assert.doesNotMatch(dit(h, -3, couper), /en voudra|Humeur/); conforme(dit(-10, 12)); conforme(dit(-3, -3, couper));
 });
 
 test('190 (h) : la puce « Empreinte », que rien n\'ouvre, ne s\'affiche plus ; un robot qui lit l\'écran ne la voit pas non plus', async () => {

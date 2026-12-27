@@ -2,7 +2,7 @@
 // (ressenti.js, seconds.js), et chaque marque, chaque compte et chaque fin est relu dans le monde, par un code qui n'est pas celui de l'écran :
 //   le compte   la part existe là, sans cœur, avec son droit et un flocon ; le tic promis est sa coupure plus 180, ou, pour celle d'Azur, le dernier pas où tu l'as touchée plus 180 (décisions 210-3 et 215 b) ; son nombre de cellules, s'il est dit, est le sien ; « tranchée » :
 //               une coupe du joueur chez Azur dans les dix tics d'avant ;
-//   le contact  « Garde le contact : pas de second cœur » : une cellule à toi la touche, ou la touchait il y a une seconde au plus (l'attente se lit d'un pas à l'autre), et aucun second cœur n'y naît tant que le mot est là ;
+//   le contact  « Tu bloques son second cœur » (249 a ; avant, « Garde le contact : pas de second cœur ») : une cellule à toi la touche, ou la touchait il y a une seconde au plus (l'attente se lit d'un pas à l'autre), et aucun second cœur n'y naît tant que le mot est là ;
 //   les fins    recousue : le corps qui porte la place a un cœur, et il n'y est pas né à l'instant ; second cœur : un cœur provisoire y bat ; perdue : moins de quinze cellules, ou plus de flocon ;
 //   l'avance    chaque naissance que la règle fait : depuis combien de tics la marque de cette part (le même tic promis) était là, et depuis combien le joueur voyait la part ;
 //   les cœurs   à chaque trame, tout cœur né d'une part d'Azur et vu du joueur a sa marque (la sienne, ou celle du champ 51), et n'est dit « second » que si le vrai cœur vit ;

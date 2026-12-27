@@ -182,7 +182,8 @@ const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' || c.ge
 
 /**
  * Crée le contrôle. `camera` : la caméra de l'écran (poserBoite faite) ; `soumettre(commande)`, `regler(vitesse)`,
- * `ralentir(oui)` : les sorties ; `hauteurFeuille` : la place de la feuille du bas (200 px).
+ * `ralentir(oui)` : les sorties ; `hauteurFeuille` : la place de la feuille du bas (200 px). (T2b-15) `montrerPart(vue)` : la croix d'une part détachée revient, rend sa cellule ou null (montrer-part.js) ;
+ * `couverte(x, y)` : un panneau cache-t-il ce point de l'écran ?
  * @returns {{ gestes: object, trame: Function, image: Function, bouton: Function, etat: Function }}
  */
 const AUCUN_ATTENDU = Object.freeze([]);   // (S1-1d) la liste vide des ordres attendus : la même, sans allocation
@@ -193,7 +194,7 @@ export const DELAI_ORDRE = 1500;
 export function creerControle({
   camera, soumettre: sortir = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
   notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
-  confirmerFantome = () => {}, choisirCarte = () => {}, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = () => null,
+  confirmerFantome = () => {}, choisirCarte = () => {}, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = () => null, montrerPart = () => null, couverte = () => false,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
@@ -1181,12 +1182,13 @@ export function creerControle({
   }
   // (T2b-4, 204-4) la croix a bougé la dernière : une souris qui dort sur la carte ne lit plus à sa place
   function croixLit() { parCroix = true; if (lecture !== null && !lecture.doigt) lecture = null; }
-  function montrerCroix() {
-    croixLit(); version++; relireTrait();
+  function montrerCroix() { croixLit(); version++; relireTrait(); versPoint(croix.x, croix.y); }
+  // la vue va à cette cellule si elle est hors du bord utile de l'écran, ou sous ce qui la couvre
+  function versPoint(x, y, cachee = () => false) {
     // vue de là où la caméra va, pas d'où elle est : une suite de flèches ne la fait pas osciller
-    const c = camera.cible ?? camera, p = versEcran(camera, croix.x + 0.5, croix.y + 0.5), k = c.echelle / camera.echelle, o = versEcran(camera, camera.cx, camera.cy);
+    const c = camera.cible ?? camera, p = versEcran(camera, x + 0.5, y + 0.5), k = c.echelle / camera.echelle, o = versEcran(camera, camera.cx, camera.cy);
     const sx = o.x + (p.x - o.x) * k + (camera.cx - c.cx) * c.echelle, sy = o.y + (p.y - o.y) * k + (camera.cy - c.cy) * c.echelle, M = camera.marges;
-    if (sx < (M?.gauche ?? 0) + MARGE_CROIX || sx > camera.largeurEcran - (M?.droite ?? 0) - MARGE_CROIX || sy < (M?.haut ?? 0) + MARGE_CROIX || sy > camera.hauteurEcran - (M?.bas ?? 0) - MARGE_CROIX) viser(camera, { cx: croix.x + 0.5, cy: croix.y + 0.5 });
+    if (sx < (M?.gauche ?? 0) + MARGE_CROIX || sx > camera.largeurEcran - (M?.droite ?? 0) - MARGE_CROIX || sy < (M?.haut ?? 0) + MARGE_CROIX || sy > camera.hauteurEcran - (M?.bas ?? 0) - MARGE_CROIX || cachee(sx, sy)) viser(camera, { cx: x + 0.5, cy: y + 0.5 });
   }
   // f au point de l'écran de la croix, visée sans aimant : la cellule, et elle seule
   function aLaCroix(f, plus) {
@@ -1372,6 +1374,7 @@ export function creerControle({
     // (153 e) le mot « Azur » passe avant la carte, comme toute étiquette (163 c) ; l'anneau, après une épingle ou un cœur
     if (j2 && surAzur(sx, sy, false)) return effet(choisirAzur);
     const m = nommee(sx, sy, w); if (m !== null && m.c !== null) return effet(() => ouvrirFeuille(m.c, [m.c]));   // comme toucherEtiquette
+    if (m !== null && m.e.genre === 'rupture') { const c = lireCroix(m.e.ax, m.e.ay, pointVise(camera, m.e.ax, m.e.ay)); if (c !== null) return c; }   // (238 d) toucher « Bras coupé », c'est toucher sa croix
     const k = coeurDessous(sx, sy, w, camera.echelle, tout.candidats); if (k !== null) return k;   // (220)
     const due = tout.candidats[0]?.genre === 'epingle' ? null : attendueSous(w); if (due !== null) return effet(() => ouvrirAttendue(due));   // (T2b-11) une épingle posée passe avant
     // (163 a) la rivale là où on la voit ; visée par rien, elle cède à ce qui est sous le doigt
@@ -2005,7 +2008,7 @@ export function creerControle({
 
   /**
    * Les boutons de l'interface : 'plus', 'moins' (paliers), 'pause' et 'vitesse' (les deux moitiés du bouton Temps),
-   * 'lentille', 'lever' (le bouton de la feuille d'une épingle ; k : celui d'une bulle, pour l'épingle k), 'bilan' (toucher l'addition), 'puce' (k : la puce k de la
+   * 'lentille', 'lever' (le bouton de la feuille d'une épingle ; k : celui d'une bulle, pour l'épingle k), 'bilan' (toucher l'addition), 'delie' (toucher « 1 bras coupé »), 'puce' (k : la puce k de la
    * rangée ; la puce ouverte, ou k omis : la suivante), 'remplacer' (k : le numéro d'une épingle posée, dans la question :
    * remplacer cette épingle par la cible du glisser), 'structure' (k : le numéro d'une structure, t : son type, la puce qui la nomme à
    * sa première apparition : elle vaut un toucher sur la structure, hors loupe — sa feuille si rien n'est ouvert, sinon
@@ -2036,6 +2039,10 @@ export function creerControle({
         if (!feuille || feuille.genre !== 'epingle') return false;
         return mettreDabord(feuille.numero);
       case 'bilan': loupe = null; garderQuestion(); feuille = { genre: 'bilan', puces: [] }; return true;
+      case 'delie': {   // (T2b-15) toucher « 1 bras coupé » : la croix de la part revient, et la vue s'y place si elle est hors de l'écran
+        const q = vue === null ? null : montrerPart(vue); if (q === null) return false;
+        loupe = null; garderQuestion(); feuille = null; versPoint(q.x, q.y, couverte); return true;
+      }
       // (J3, partie 5 § 2.1, J3-86) toucher la puce d'un nutriment en jeu passe l'addition du bandeau à lui, sans commande
       case 'nutriment':
         if (!vue || !Number.isInteger(k) || k < 0 || k >= nutrimentsEnJeu(vue)) return false;

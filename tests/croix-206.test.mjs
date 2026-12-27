@@ -32,7 +32,8 @@ test('204 c : la carte n\'écrit plus la croix, le saut du cœur, le trou ni l\'
 test('204 c : la croix dit sa cause et quoi faire à la souris, à dix pixels au plus ; la même phrase que le carnet', () => {
   const FIN = ' Ce qui est au-delà n\'est plus relié à ton cœur.', dit = (v, x = 60, y = 52) => net(pageDe(v).au(x, y));
   assert.equal(dit(rompu(K.atrophie)), `Rompu ici : capillaire trop fin.${FIN} Pose un Appel dessus : ton corps le recoud.`);
-  assert.equal(dit(rompu(K.coupeEtrangere)), `Rompu ici : coupe d'une rivale.${FIN}`);
+  // (T2b-16, décision 244) Formes d'avant : « Rompu ici : coupe d'une rivale »
+  assert.equal(dit(rompu(K.coupeEtrangere)), `Rompu ici : une rivale t'a coupé.${FIN}`);
   const q = pageDe(rompu(K.atrophie)), p = versEcran(q.camera, 60.5, 52.5), e = q.d.e; assert.match(net(q.signes.phraseSous(p.x, p.y - 9 * e)), /^Rompu ici/); assert.equal(q.signes.phraseSous(p.x, p.y - 12 * e), null);
   const f = pageDe(ferme(10)), [croix] = f.s.ressenti.croix; assert.equal(net(f.signes.phraseSous(croix.x, croix.y)), 'Passage fermé par Azur : une part de ton corps n\'est plus reliée à ton cœur.');   // (208 b, 5) par quoi ; forme d'avant : « ici »
 });

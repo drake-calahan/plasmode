@@ -17,7 +17,8 @@ test('204-4 : au clavier, la croix posée sur ce qu\'un signe nomme en dit le mo
   for (const [l, h] of TAILLES) {
     const v = vue(), q = pageDe(v, { l, h }), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }), sortie = {};
     const lu = etat => { const m = modeleHud({ vue: v, etat, camera: q.camera, disposition: d, signes: q.signes }, sortie); return m.lecture === null ? null : m.lecture.lignes.map(net); };
-    const ici = { x: 62, y: 52 }, dit = net(q.au(62, 52)); assert.match(dit, /^Coupe d'Azur/);
+    // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »
+    const ici = { x: 62, y: 52 }, dit = net(q.au(62, 52)); assert.match(dit, /^Azur te coupe/);
     const croix = lu({ croix: ici }); assert.ok(croix !== null, `${l} : rien`); assert.equal(croix[0], dit, `${l}`);
     assert.equal(lu({ croix: { x: 30, y: 20 } }), null, `${l} : rien là`); assert.equal(lu({ croix: null }), null);
     // une feuille ouverte par Entrée dit déjà tout ; la souris qui lit ailleurs passe avant la croix

@@ -38,7 +38,7 @@ const MUTATIONS = [
   ['H1', 'la barre ne montre que le compte', VI, 'return haut > 0 ? Math.round(', 'return false ? Math.round(', barre],
   ['H2', 'le plus haut oublié d\'une trame à l\'autre', VI, 'if (reste > s.haut) s.haut = reste;', 's.haut = reste;', barre],
   ['H3', 'son premier repas dit comme un flocon de plus', VI, 'if (neufs !== 0 && s.vus !== 0 &&', 'if (neufs !== 0 &&', barre],
-  ['H4', 'un flocon repris écrit la ligne du carnet', VI, 'if (!s.retrouve) s.autre = true;', 's.autre = true;', barre],
+  ['H4', 'un flocon repris écrit la ligne du carnet', VI, 'if ((neufs & ~s.vus) !== 0) s.autre = true;', 's.autre = true;', barre],   // (décision 244 ; avant : if (!s.retrouve))
   ['H5', 'le flocon d\'un autre cœur dit de plus', VI, '&& M[VI_COEUR] === s.coeur) {', ') {', barre],
   ['H6', 'le flocon de plus dit plus de 6 s', VI, 'export const DUREE_DE_PLUS = 60;', 'export const DUREE_DE_PLUS = 90;', barre],
   ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0) return;\n  if (vientDeTrouver', 'if (vientDeTrouver', barre],

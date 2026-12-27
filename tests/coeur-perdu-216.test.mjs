@@ -34,12 +34,13 @@ function partie([l, h] = TAILLES[0], options = {}) {
 }
 const la = (q, x, y) => { const p = versEcran(q.camera, x + 0.5, y + 0.5); return [Math.round(p.x), Math.round(p.y)]; }, signe = q => q.signes.pose.filter(o => o.genre === 'coeurAzur').length;
 
-test('216 b, 232 d : son cœur sort de ta vue : son losange évidé, là où tu l\'as vu en dernier ; son anneau plein quand tu le vois', () => {
+test('216 b, 232 d : son cœur sort de ta vue : son losange évidé, là où tu l\'as vu en dernier ; plein quand tu le vois, et plus d\'anneau (241 c)', () => {
   for (const T of TAILLES) {
-    const voir = partie(T), paysage = T[0] !== 390; let q = voir(300, [84, 60]); assert.deepEqual(q.anneaux, paysage ? [[...la(q, 84, 60), false]] : [], `${T[0]} : vu`); assert.equal(signe(q), 1);
-    q = voir(310, [80, 60]); assert.deepEqual(q.anneaux, paysage ? [[...la(q, 80, 60), false]] : [], `${T[0]} : il marche`);
+    // (241 c) forme d'avant : un anneau bleu plein autour de son cœur, sauf au portrait ; le losange le remplace partout, et l'endroit de son cœur ne reste jamais sans marque
+    const voir = partie(T); let q = voir(300, [84, 60]); assert.deepEqual(q.anneaux, [], `${T[0]} : vu`); assert.equal(signe(q), 1);
+    q = voir(310, [80, 60]); assert.deepEqual(q.anneaux, [], `${T[0]} : il marche`); assert.equal(signe(q), 1);
     for (const t of [311, 400, 900]) { q = voir(t, [-1, -1]); assert.deepEqual(q.creux, la(q, 80, 60), `${T[0]}, tic ${t} : perdu`); assert.deepEqual(q.anneaux, []); assert.equal(signe(q), 0, 'son signe est pour un cœur que tu vois'); }
-    q = voir(901, [70, 60]); assert.deepEqual(q.anneaux, paysage ? [[...la(q, 70, 60), false]] : [], `${T[0]} : revu`); assert.equal(q.creux, null); q = voir(902, [-1, -1]); assert.deepEqual(q.creux, la(q, 70, 60));
+    q = voir(901, [70, 60]); assert.deepEqual(q.anneaux, [], `${T[0]} : revu`); assert.equal(signe(q), 1); assert.equal(q.creux, null); q = voir(902, [-1, -1]); assert.deepEqual(q.creux, la(q, 70, 60));
   }
 });
 test('216 b, 232 d : « Vu ici il y a 1 s », à la souris, sur tout le losange, et au clavier ; son nom reste hors de la carte', () => {
@@ -49,7 +50,7 @@ test('216 b, 232 d : « Vu ici il y a 1 s », à la souris, sur tout le losange,
     const m = modeleHud({ vue: q.vue, etat: { croix: { x: 80, y: 60 } }, camera: q.camera, disposition: q.d, signes: q.signes }, {}); assert.equal(net(m.lecture?.lignes[0]), PERDU, `${T[0]} : la croix`);
     assert.notEqual(net(q.signes.phraseSous(a.x + 3 * a.r, a.y - 3 * a.r)), PERDU);
   }
-  const voir = partie(); voir(300, [80, 60]); assert.equal(net(voir(311, [-1, -1], { humeur: -10 }).au(80, 60)), `${PERDU} Humeur − 10 envers toi.`); assert.equal(net(voir(312, [80, 60]).au(80, 60)), 'Cœur d\'Azur.');
+  const voir = partie(); voir(300, [80, 60]); assert.equal(net(voir(311, [-1, -1], { humeur: -10 }).au(80, 60)), PERDU, '(T2b-16, décision 244) forme d\'avant : la même phrase, puis « Humeur − 10 envers toi. »'); assert.equal(net(voir(312, [80, 60]).au(80, 60)), 'Cœur d\'Azur.');
 });
 test('216 b : au doigt posé, la même phrase ; un toucher bref ouvre sa feuille', () => {
   const voir = partie(); voir(300, [80, 60]); const q = voir(311, [-1, -1]), a = q.s.azur, m = modeleHud({ vue: q.vue, etat: { lecture: { x: a.x, y: a.y, doigt: true } }, camera: q.camera, disposition: q.d, signes: q.signes }, {});
@@ -62,7 +63,7 @@ test('216 b, 232 d : son cœur jamais vu : rien au milieu de ce que tu vois d\'e
 });
 test('216 b : ni une autre partie, ni un cœur mort ne gardent ce losange ; là où la trame ne parle pas de son cœur, rien n\'est au milieu d\'elle', () => {
   const voir = partie(); voir(500, [84, 60]); let q = voir(20, [-1, -1]); assert.equal(q.creux, null); assert.doesNotMatch(net(q.au(84, 60)), /Vu ici/, 'une autre partie');
-  voir(30, [84, 60]); q = voir(40, null); assert.deepEqual(q.anneaux, [], '(232 d) forme d\'avant : un anneau plein au milieu de ce que tu vois d\'elle'); assert.equal(q.creux, null); assert.doesNotMatch(net(q.au(84, 60)), /Vu ici/);
+  voir(30, [84, 60]); q = voir(40, null); assert.deepEqual(q.anneaux, [], '(232 d) forme d\'avant : un anneau plein au milieu de ce que tu vois d\'elle'); assert.equal(q.creux, null); assert.equal(q.s.azur, null, '(T2b-16) l\'anneau n\'existe plus : ni place prise, ni rond à toucher au milieu d\'elle'); assert.doesNotMatch(net(q.au(84, 60)), /Vu ici/);
   q = voir(50, null, { etrangers: [] }); assert.deepEqual(q.anneaux, [], 'plus rien d\'elle');
 });
 test('216 b : au portrait, sans les signes de la carte, rien : ce losange en est un', () => {

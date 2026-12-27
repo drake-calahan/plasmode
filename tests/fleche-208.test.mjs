@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import { creerSignes, COULEURS_SIGNES } from '../src/interface/signes.js';
 import { creerLecteur, GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
 import { versEcran } from '../src/interface/camera.js';
+import { demiPastille } from '../src/interface/dessins-signes.js';
 import { SUJETS } from '../src/interface/etiquettes.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
+import { retenu } from './aides/mots-bras.mjs';
 import { doigt } from './aides/viser-163.mjs';
 import { CORPS, AZUR, lire, pageDe as pageAlors } from './aides/signes-206.mjs';
 import { duCote, montree, sousElle } from './aides/fleche-208.mjs';
@@ -72,9 +74,10 @@ test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni u
   for (const [l, h] of TAILLES) {
     const vide = pageDe(v, { l, h }), B = prise(vide, 69, 51, 71, 54), q = pageDe(v, { l, h, boites: [B] }), [o] = fleches(q), p = versEcran(q.camera, 66.5, 52.5); assert.ok(o, `${l}`); assert.ok(o.x > p.x, `${l} : du côté d'Azur`);
     for (let k = 0; k <= 20; k++) { const x = o.x + k * (p.x - o.x) / 20, y = o.y + k * (p.y - o.y) / 20; assert.ok(Math.hypot((x - B.x) * 2 / B.l - 1, (y - B.y) * 2 / B.h - 1) >= 1, `${l} : la flèche, en ${Math.round(o.x)}, ${Math.round(o.y)}, montre ce qui est entre elle et la cellule`); }
-    // l'anneau de son cœur pressé aussi, qui se dessine ailleurs que les signes (réunion avec T2b-5 ; forme d'avant : l'anneau gris d'un reste, que la carte ne trace plus)
-    const g = pageDe(v, { l, h, modele: m => { m.pression.x = l === 390 ? 76 : 71; m.pression.y = 52; m.pression.pas = 1; m.pression.compte = 3; } }), r = g.s.ressenti.pression, [f] = fleches(g); assert.ok(r && f, `${l} : l'anneau de son cœur pressé`);
-    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - r.x, f.y + k * (p.y - f.y) / 20 - r.y) >= r.tour - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre son cœur`);
+    // son cœur aussi, là où son losange a sa place (241 c ; formes d'avant : l'anneau de son cœur pressé, qui se dessinait ailleurs que les signes et ne se trace plus ; avant lui, l'anneau gris d'un reste)
+    const X = l === 390 ? 76 : 71, contact = (x, y) => (x === 66 && y === 52 ? 1 : 0), g = pageDe(lire([], { gisements: [], taches: [], s1: { vivres: [X, 52, 300, 1, 0, 0], presse: [X, 52, 3, 17, 16, 1] }, j2: { ...codeAzur(CORPS.length, AZUR.length), voies: [3, 6, 40, 0], contact } }), { l, h }), c = versEcran(g.camera, X + 0.5, 52.5), rayon = demiPastille(8.5 * Math.max(1, g.d.e), true, -1, Math.max(1, g.d.e)), [f] = fleches(g); assert.ok(f, `${l} : une flèche, son cœur à côté`);
+    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - c.x, f.y + k * (p.y - f.y) / 20 - c.y) >= rayon - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre son cœur`);
+    assert.equal(g.signes.pose.filter(o => o.genre === 'coeurAzur').length, 1, `${l} : son losange est là`);
     // un mur entre le contact et la seule place, sur le corps d'Azur : elle s'y pose plutôt que de se taire (forme d'avant : un mur tout autour, à trois cases, et elle derrière lui)
     const large = segment(67, 40, 84, 40).flatMap(([x]) => segment(x, 40, x, 66)).map(([x, y]) => [x, y, 2]), g2 = lire([[66, 52, 1]], { gisements: [], taches: [], etrangers: large, j2: { ...codeAzur(CORPS.length, large.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0) } });
     // sur ce grand corps, une chose entre la place la plus proche et la cellule : elle se met là où rien ne les sépare
@@ -111,10 +114,15 @@ test('204 c et 163 c : la flèche dit le combat à la souris et au doigt, en sec
   const q = pageDe(lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]])), [o] = fleches(q); assert.equal(net(q.signes.phraseSous(o.x, o.y)), '2 cellules à toi et 1 d\'Azur s\'usent, une à toi tombe en moins de 6 s.');
   assert.equal(SUJETS.combat, 'rivale'); const signes = creerSignes(); pageDe(lire([[66, 52, 1]], { tic: 295 }), { signes, tenu: 5 }); const b = doigt(lire([[66, 52, 1]]), { genre: 'doigt', page: { signes } }), [f] = signes.pose.filter(m => m.genre === 'combat'), r = b.toucher([f.x, f.y]); assert.equal(r.etat.feuille?.genre, 'rivale'); assert.deepEqual(r.soumis, []);
 });
+test('206 b, 3 : une flèche et trois ordres d\'Azur près du même contact : les quatre signes sont là (décision 241 a : un bras n\'a plus de pastille ; réunion de T2b-15 et T2b-16, forme d\'avant : trois parts coupées, qui ont leur mot)', () => {
+  const ordres = [[62, 49], [62, 57], [70, 49]].map(([x, y]) => [2, G.appelEtendue, x, y, 0, -1]), v = lire([[66, 52, 1]], { gisements: [], taches: [], epingles: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: ordres } });
+  const q = pageDe(v); assert.equal(fleches(q).length, 1); assert.equal(q.signes.pose.filter(o => o.genre === 'ordreAzur' && o.proche).length, 3);
+});
 test('206 b, 3 : la flèche ne compte pas parmi les trois signes, et la coupe garde sa phrase à côté d\'elle', () => {
-  const v = lire([[66, 52, 1]], { gisements: [], taches: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } }), q = pageDe(v); assert.equal(fleches(q).length, 1); assert.deepEqual(q.N.mots.map(net).filter(t => !/ici : /.test(t)), ['Coupe d\'Azur dans 6 s'], 'son mot à elle est au bout de la flèche (225)');
-  // deux bras arrêtés près du contact, une coupe et une flèche : les quatre sont là
+  // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »
+  const v = lire([[66, 52, 1]], { gisements: [], taches: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } }), q = pageDe(v); assert.equal(fleches(q).length, 1); assert.deepEqual(q.N.mots.map(net).filter(t => !/ici : /.test(t)), ['Azur te coupe dans 6 s'], 'son mot à elle est au bout de la flèche (225)');
+  // deux bras arrêtés près du contact, une coupe et une flèche. (Décision 241 a ; forme d'avant : quatre signes, deux d'entre eux des pastilles sans mot) Un bras écrit son mot, et la carte en porte trois. (Décision 247) la coupe, puis les deux bras ; le compte du combat, servi après eux, attend, et sa flèche reste. Forme d'avant : la coupe, le combat, et un bras ; l'autre se tait
   const L = [[1, 63, 47], [2, 63, 58]], w = lire([[66, 52, 1]], { gisements: [], taches: [], epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })), j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } });
-  const modele = m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 0, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); } };
-  const p = pageDe(w, { modele }).signes.pose; const signes = p.filter(o => o.genre !== 'perte'); assert.deepEqual(signes.map(o => o.genre).sort(), ['bras', 'bras', 'combat', 'coupeAzur'], '(225 : le mot de la flèche ne compte pas non plus)'); assert.equal(signes.filter(o => o.proche).length, 4, 'tous près du contact');
+  const modele = m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 0, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.causes.push(retenu(numero, 'mur')); } };
+  const p = pageDe(w, { modele }).signes.pose; const signes = p.filter(o => o.genre !== 'perte'); assert.deepEqual(signes.map(o => o.genre).sort(), ['bras', 'bras', 'combat', 'coupeAzur'], '(225 : le mot de la flèche ne compte pas non plus)'); assert.deepEqual(p.filter(o => o.texte !== null).map(o => o.genre).sort(), ['bras', 'bras', 'coupeAzur']); assert.deepEqual(signes.filter(o => o.proche).map(o => o.genre).sort(), ['combat', 'coupeAzur'], 'le mot d\'un bras n\'est pas au contact (204-1)');
 });

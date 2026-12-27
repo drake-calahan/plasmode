@@ -12,32 +12,31 @@ import { lire, pageDe, toileQuiNote } from './aides/signes-206.mjs';
 import { SCENES, scene } from './aides/fleche-208.mjs';
 import { lireCroix, mesurerSignes, resumerSignes } from '../tools/sondes/signes-204.mjs';
 import { chargerEcran204 } from '../tools/sondes/carte-204.mjs';
+import { retenu } from './aides/mots-bras.mjs';
 
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], { orange: ORANGE, or: OR } = COULEURS_SIGNES, net = t => (t ?? '').replaceAll('\u00a0', ' '), BRANCHE = 7, TRAIT = 3;
 const service = (numero, x, y, o = {}) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false, ...o });
 const arret = (numero, cause) => ({ numero, cause, t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false });
 
-/** Un bras dans cet état, seul : sa pastille, et ce que la première fois en dirait. `dite` : la cause est dite ; sinon l'écran la sait et attend. */
-function pastille(cause, dans, dite = true) {
-  const v = lire([], { taches: [], epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), coupe = cause === 'coupe' ? { ax: 57, ay: 40, x: 55, y: 42 } : null;
-  const q = pageDe(v, { modele: m => { m.services.push(service(1, 60, 40, { dans, coupe })); (dite ? m.arrets : m.causes ??= []).push(arret(1, cause)); } }), [o] = q.signes.pose.filter(p => p.genre === 'bras');
-  return { q, o, nom: o === undefined ? null : `${o.nom} ${o.couleur}`, premiers: SIGNES_DITS.filter((_, k) => q.signes.premiers[k] !== null) };
+/** Un bras dans cet état, seul : son signe, et ce que la première fois en dirait. `dite` : la cause est dite ; sinon l'écran la sait et attend. `rompu` : il est coupé à ce tic même. */
+function pastille(cause, dans, dite = true, rompu = cause === 'coupe') {
+  const v = lire([], { taches: [], epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), coupe = cause === 'coupe' && dite ? { ax: 57, ay: 40, x: 55, y: 42, masse: 9 } : null;
+  const q = pageDe(v, { modele: m => { m.services.push(service(1, 60, 40, { dans, coupe, rompu })); if (dite) m.arrets.push(arret(1, cause)); m.causes.push(retenu(1, cause)); } }), [o] = q.signes.pose.filter(p => p.genre === 'bras');
+  return { q, o, nom: o === undefined ? null : `${net(o.texte)} ${o.couleur}`, premiers: SIGNES_DITS.filter((_, k) => q.signes.premiers[k] !== null) };
 }
-test('225, L30 : la pastille d\'un bras coupé de ton cœur porte la croix, celle de son trait, et jamais la flèche contre une barre', () => {
-  assert.equal(typeof DESSINS.croix, 'function', 'deux traits croisés'); const { o, q, nom } = pastille('coupe', 90);
-  assert.equal(nom, `croix ${ORANGE}`, 'forme d\'avant : `barre`, le signe d\'un bras bloqué'); assert.equal(net(o.texte), 'Appel s\'éteint : 9 s'); assert.equal(q.s.ressenti.traits[0].coupe, true, 'et son trait garde la sienne');
-  // la même croix que celle du trait : deux diagonales
-  const { c, N } = toileQuiNote(); c.scale = () => {}; DESSINS.croix(c); c.stroke(); const [a, b] = N.traits.at(-1).chemins; assert.equal(N.traits.at(-1).chemins.length, 2);
-  for (const [[x0, y0], [x1, y1]] of [a, b]) { assert.equal(Math.abs(x1 - x0), Math.abs(y1 - y0)); assert.deepEqual([x0 + x1, y0 + y1], [0, 0]); }
-  assert.ok((a[1][0] - a[0][0]) * (a[1][1] - a[0][1]) * (b[1][0] - b[0][0]) * (b[1][1] - b[0][1]) < 0, 'elles se croisent');
+test('225, L30 : un bras coupé de ton cœur se lit à sa croix, et son épingle ne porte ni « bloqué », ni autre chose, même dans ses dix dernières secondes', () => {
+  // (décision 241 a, lot T2b-15 ; formes d'avant : une pastille à l'épingle, `barre` à L30, puis `croix` avec « Appel s'éteint : 9 s ») un seul mot par épingle, le premier vrai : « Bras coupé », à la croix de son trait
+  for (const dans of [90, 140, null]) { const { o, q } = pastille('coupe', dans); assert.equal(o, undefined, `${dans}`); assert.equal(q.s.ressenti.traits[0].coupe, true, 'son trait garde sa croix'); assert.deepEqual(q.signes.pose.filter(p => p.genre === 'brasCoupe').map(p => net(p.texte)), ['Bras coupé']); }
+  assert.match(net(pastille('coupe', 90).q.au(60, 40)), /Ton Appel s'éteint dans 9 s/, 'son temps est à la souris');
 });
-test('225, L30 : coupé sans que l\'écran l\'ait encore dit, sa pastille porte déjà la croix ; les autres causes gardent la leur, et un bras coupé qui a du temps n\'en a pas', () => {
-  assert.equal(pastille('coupe', 140, false).nom, `croix ${OR}`); assert.equal(pastille('coupe', 90, false).nom, `croix ${ORANGE}`); assert.equal(pastille('coupe', 140).nom, null, '(208 b, 3) son trait le dit'); assert.equal(pastille('coupe', null).nom, null);
-  for (const [cause, nom] of [['rivale', 'barre'], ['mur', 'barre'], ['plaie', 'barre'], ['usure', 'barre'], ['sucre', 'goutte'], ['dabord', 'pause']]) for (const dite of [true, false]) assert.equal(pastille(cause, 90, dite).nom, `${nom} ${ORANGE}`, `${cause}, ${dite}`);
+test('225, L30 : coupé sans que l\'écran l\'ait encore dit, son temps se lit s\'il s\'éteint, et jamais « bloqué » ; les autres causes laissent la place à leur compte dans leurs dix dernières secondes', () => {
+  // (241 a) formes d'avant : une croix en or à 140, en orange à 90 ; et `barre`, `goutte` ou `pause` en orange pour les autres, avec leur compte
+  assert.equal(pastille('coupe', 140, false).nom, null); assert.equal(pastille('coupe', 90, false).nom, `Appel s'éteint : 9 s ${ORANGE}`);
+  for (const [cause, mot] of [['rivale', 'Bras bloqué'], ['mur', 'Bras bloqué'], ['plaie', 'Bras bloqué'], ['usure', 'S\'use contre Azur'], ['sucre', 'Bras affamé'], ['dabord', 'L\'Appel 2 d\'abord']]) for (const dite of [true, false]) { assert.equal(pastille(cause, 90, dite).nom, `Appel s'éteint : 9 s ${ORANGE}`, `${cause}, ${dite}`); assert.equal(pastille(cause, 140, dite).nom, `${mot} ${OR}`, `${cause}, ${dite}`); }
 });
 test('225, L30 : la première fois d\'un bras coupé dit « coupé », à la croix de son trait, et jamais « bloqué »', () => {
   for (const dans of [90, null]) { const { q, premiers } = pastille('coupe', dans); assert.deepEqual(premiers, ['coupe'], `${dans} ; forme d'avant : bloque, puis coupe`); const o = q.signes.premiers[SIGNES_DITS.indexOf('coupe')]; assert.deepEqual([o.wx, o.wy], [55, 42]); }
-  assert.deepEqual(pastille('rivale', 90).premiers, ['bloque']);
+  assert.deepEqual(pastille('rivale', 140).premiers, ['bloque']); assert.deepEqual(pastille('rivale', 90).premiers, [], '(241 a) « Appel s\'éteint : 9 s » se lit seul ; forme d\'avant : bloque');
 });
 
 /** Un combat et son mot, et un bras coupé dont la croix est en (x, y) dans le monde. */

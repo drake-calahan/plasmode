@@ -173,7 +173,7 @@ const MUTATIONS = [
   ['D9', 'la page ne garde pas la place du point', PP, 'boutsDuFilet(entreeSignes.bouts, vue, camera, d.e);', '', mange],
   ['D10', 'ses mots de toile ne la fuient pas', PP, 'for (const p of entreeSignes.bouts) entreeLentilles.eviterRessenti.push(p);', '', mange],
   ['D11', 'les signes ne la gardent pas', SI, 'for (let k = 0; k < bouts.length; k++) coin(bouts[k]);', '', mange],
-  ['D12', 'un mot déjà là attend sa seconde pour la quitter', SI, ' || touche(o, o.ax + o.dx, o.ay + o.dy, reserves.n, bouts0)', '', mange],
+  ['D12', 'un mot déjà là attend sa seconde pour la quitter', SI, ' || surCroix(o.ax + o.dx, o.ay + o.dy, o.l, o.h)', '', mange],   // (motif refondu, réunion avec T2b-16 : les croix et les points du filet se gardent ensemble)
   ['D13', 'la carte de lecture se pose à la souris, comme ailleurs', HU, '<= PORTEE_COEUR) placeCarteAuCoeur(', '< 0) placeCarteAuCoeur(', mange],
   ['D14', 'elle couvre le bout du filet', HU, 'for (const q of BOUTS_COEUR) a += 100 *', 'for (const q of BOUTS_COEUR) a += 0 *', mange],
   ['D15', 'elle couvre les corps', HU, 'C[k] += c * c;', 'C[k] += 0;', mange],

@@ -27,7 +27,7 @@ const MUTATIONS = [
   ['A6', 'Entrée va à l\'aperçu, un ordre armé', CT, 'if (croix !== null && (arme !== null || lame) && pioche === null) {', 'if (croix !== null && fantome === null && (arme !== null || lame) && pioche === null) {', ordres],
   ['A7', 'l\'aide d\'un ordre armé laisse passer le toucher', BA, '.hud .aideOrdre .dit { pointer-events: auto; ', '.hud .aideOrdre .dit { ', ordres],
   ['A8', 'l\'aimant qui survole reste celui du dernier clic', CT, 'if (entree && entree.phase === \'bouge\' && contacts.size === 0 && typeof entree.genre === \'string\') { genre = entree.genre; majTenue = entree.maj === true; }', 'if (entree && entree.phase === \'bouge\') majTenue = entree.maj === true;', ordres],   // (motif refondu, décision 211 a : Maj tenue)
-  ['A9', 'l\'aide de la Lame arrête son trait', HU, '.refus > span, .carte, .aideOrdre .dit) { pointer-events: none; }', '.refus > span, .carte) { pointer-events: none; }', lame],
+  ['A9', 'l\'aide de la Lame arrête son trait', HU, '.refus > span, .carte, .aideOrdre .dit, .etage2) { pointer-events: none; }', '.refus > span, .carte, .etage2) { pointer-events: none; }', lame],
   ['A10', 'la bulle le dit, et la ligne du haut le redit à l\'œil', J2, 'refusLigne.style.clipPath = muet ? \'inset(50%)\' : \'\'', 'refusLigne.style.clipPath = \'\'', ordres],
   // H : ce qu'un ordre remplace (164 h)
   ['H1', 'Tenir posé sur l\'épingle « d\'abord » le lui ôte sans rien dire', CT, 'if (garde) { if (tenirAttire(vue, x, y)) devoirDabord(x, y); else dire(\'dabordOte\'); }', '', ordres],
@@ -72,7 +72,7 @@ const MUTATIONS = [
   // M : la Morsure qui ne prendra rien, « Azur a faim », le prix et la durée (168 c et d, 169 b)
   ['M1', 'tout acte joue 15 s', FA, 'c !== null && c.type === \'mordre\' && F.refus === 0', 'c !== null && F.refus === 0', aveux],
   ['M2', 'l\'aperçu ne sait jamais ce qu\'elle prendra', FA, 'F.suite = mord || (C.suivi[0] > 0', 'F.suite = (C.suivi[0] > 0', aveux],
-  ['M3', 'il le dit au bout d\'un pouls', FA, 'if (!rend && F.joues >= FANTOME.prise) {', 'if (!rend && F.joues >= FANTOME.tics) {', aveux],
+  ['M3', 'il le dit au bout d\'un pouls', FA, 'if (!rend && !coupe && F.joues >= FANTOME.prise) {', 'if (!rend && !coupe && F.joues >= FANTOME.tics) {', aveux],
   ['M4', 'le S pris avant l\'ordre compte', FA, 'evolution.morsure - F.pris0 - C.temoin.pris);', 'evolution.morsure);', aveux],
   ['M5', 'l\'écran le garde pour lui', HU, '${tient ? `${MORSURE_TIENT}\\n` : \'\'}', '', aveux],
   ['M6', 'il le dit avant de le savoir', HU, 'A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1] <', 'A[AA_RAISON] === 0 && A[AA_K1] <', aveux],

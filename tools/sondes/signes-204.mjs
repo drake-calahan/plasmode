@@ -5,6 +5,7 @@
 //
 // `sauts` (206 f) : un signe qui reste et change de place à l'écran, sans que ce qu'il nomme ait bougé d'autant ; par minute de jeu où il y a des signes. La caméra est fixe. (216 a) Une flèche qui se retourne passe de l'autre côté
 // du contact : ce n'est pas un saut, `tours` la compte à part, et dit les sauts avec elle.
+// `sautent.parole` (249 a) : le mot d'un signe est venu, parti ou changé, et sa pastille est restée : ce n'est pas un saut. Forme d'avant : la sonde suivait le milieu du signe et de son mot, et le comptait.
 // `fleches` (219 b) : les images où un combat a sa flèche (`muettes` : sans place pour elle) ; de celles qui se voient, celles dont la pointe est à douze pixels au plus d'une cellule du
 // perdant au contact (`touche`), celles qu'un trait y relie (`trait`), et celles qui couvrent une cellule du perdant (`perdant`). (225) `motsMuets` : le combat
 // qui a le mot ne le montre pas, sans place ; `motsLoin` : il est à plus de quatorze pixels de la queue de sa flèche, un trait l'y tient.
@@ -15,6 +16,7 @@
 // `passages` (208 b, 5) : les passages fermés, et ceux dont on sait par qui. `premieres` (206 b, 5) : la seconde où chaque signe se montre, et celle où sa phrase vient.
 // `croix` (225, vu à L30) : les croix d'un bras coupé de ton cœur, une par bras et par image ; celles que le mot d'un combat couvre (`mot`), celles qu'un signe couvre (`couvertes`, et `signes`, lequel) ;
 // les pastilles d'un bras coupé, et de celles-là, celles qui portent le signe d'un bras bloqué (`bloques`).
+// `ruptures` (237 b, 238 d) : de même les croix d'une rupture, et le mot qu'elles portent (lireRuptures) ;
 // `coupes` (228 a) : les images où un bras est coupé de ton cœur à ce tic (`la`) ; celles où la carte dit « Bras coupé » (`dits`), où elle le dit deux fois (`deux`), où le mot est loin de sa croix, au bout d'un trait
 // (`loin`), où il couvre une croix (`sur`) ; et celles où le monde dit autre chose (`faux` : la part la plus proche de l'Appel est reliée à un cœur, verites-204.mjs).
 // `noms` (228 c) : les noms de structures que cette image pouvait montrer (`actifs`), ceux qu'elle montre (`montres`), et parmi eux ceux qui couvrent un contact, un cœur, une croix, un mot ou un signe, ou qui ont Azur
@@ -37,6 +39,10 @@ function pointeDe(M, vue, camera, contacts, o, toi) {
   for (const i of contacts) { if ((vue.proprio[i] === JOUEUR) === toi) continue; const x = i % vue.W; M.versEcranDans(camera, 2 * x + 1, 2 * ((i - x) / vue.W) + 1, p, 0.5); loin = Math.min(loin, Math.hypot(p.x - o.x - o.r * u, p.y - o.y - o.r * w)); const s = (p.x - o.x) * u + (p.y - o.y) * w, t = Math.abs((p.y - o.y) * u - (p.x - o.x) * w); if (Math.abs(s) <= o.r && t <= (s > 0 ? 0.76 * (o.r - s) : 0.34 * o.r)) couvre++; }
   return { loin, couvre };
 }
+/** Où est cette marque, où elle est de ce qu'elle nomme, et où est sa pastille : le rond ou le losange, du côté de ce qu'elle nomme, son texte de l'autre (signes.js, milieu). */
+export const placeDe = o => ({ x: o.x, y: o.y, dx: o.x - o.ax, dy: o.y - o.ay, azur: o.azur, pastille: o.large > 0 ? o.x + (o.x >= o.ax ? -1 : 1) * (o.l / 2 - o.large) : null });
+/** (249 a) Son mot vient ou s'en va, à côté d'une pastille qui n'a pas bougé : le signe n'a pas sauté. `parole` les compte à part. */
+export const parole = (q, o) => { const p = placeDe(o).pastille; return p !== null && q.pastille !== null && Math.abs(q.pastille - p) <= BOUGE && Math.abs(q.y - o.y) <= BOUGE; };
 /** (225) Le mot d'un combat a suivi sa flèche, qui vient de changer de place : un seul saut, le sien. */
 function saSuite(o, avant, pose) { const f = pose.find(q => q.genre === 'combat' && q.wx === o.wx && q.wy === o.wy), q = f === undefined ? undefined : avant.get(f.cle); return q !== undefined && Math.hypot(q.x - f.x, q.y - f.y) > BOUGE; }
 /** La demi-largeur de la croix d'un bras coupé, son bord sombre compris (ressenti.js, tracerCoupe). */
@@ -54,12 +60,22 @@ export function lireCroix(M, camera, pose, modele, e = 1) {
 }
 /** (228 a) « Bras coupé » à cette image, et ce qu'en dit le monde `m`, au même tic. */
 export function lireCoupes(M, camera, pose, modele, m, e = 1) {
-  const r = { la: 0, dits: 0, deux: 0, loin: 0, sur: 0, faux: 0, decale: 0 }, p = { x: 0, y: 0 }, L = pose.filter(o => o.genre === 'brasCoupe'); if (modele.services.some(q => q.rompu === true && (q.coupe ?? null) !== null)) r.la = 1;
+  const r = { la: 0, dits: 0, deux: 0, loin: 0, sur: 0, faux: 0, decale: 0 }, p = { x: 0, y: 0 }, L = pose.filter(o => o.genre === 'brasCoupe' && !(o.numero < 0)); if (modele.services.some(q => q.rompu === true && (q.coupe ?? null) !== null)) r.la = 1;
   if (L.length === 0) return r; r.dits = 1; if (L.length > 1) r.deux = 1;
   for (const o of L) {
     if (Math.hypot(Math.max(0, Math.abs(o.x - o.ax) - o.l / 2), Math.max(0, Math.abs(o.y - o.ay) - o.h / 2)) > (CROIX + LOIN) * e) r.loin = 1;
     for (const q of modele.services) { const f = q.coupe ?? null; if (f === null) continue; M.versEcranDans(camera, 2 * f.x + 1, 2 * f.y + 1, p, 0.5); if (Math.abs(o.x - p.x) < o.l / 2 + CROIX * e && Math.abs(o.y - p.y) < o.h / 2 + CROIX * e) r.sur = 1; }
     const w = m === null ? null : m(o.numero); if (w === null) r.decale = 1; else if (w.relie !== false) r.faux = 1;
+  }
+  return r;
+}
+/** (237 b, 238 d) Les croix d'une rupture (« Rompu ici », « Passage fermé », et non « un chemin de moins ») à cette image : combien (`vues`), combien qu'un signe couvre (`couvertes`, `signes` : lequel) ; `la` : il y en a, `dits` : l'une dit « Bras coupé », `deux` : ce mot s'y lit deux fois, croix d'un Appel comprise, `sur` : il couvre une croix. */
+export function lireRuptures(M, camera, pose, modele, e = 1) {
+  const r = { la: 0, vues: 0, couvertes: 0, signes: {}, dits: 0, deux: 0, sur: 0 }, p = { x: 0, y: 0 }, L = pose.filter(o => o.genre === 'brasCoupe'), sur = o => Math.abs(o.x - p.x) < o.l / 2 + CROIX * e && Math.abs(o.y - p.y) < o.h / 2 + CROIX * e;
+  if (L.some(o => o.numero < 0)) r.dits = 1; if (L.length > 1) r.deux = 1;
+  for (const q of modele.ruptures ?? []) {
+    if (!/^(Rompu ici|Passage fermé)/.test(q.texte) || /un chemin de moins/.test(q.texte)) continue; M.versEcranDans(camera, 2 * q.x + 1, 2 * q.y + 1, p, 0.5); r.la = 1; r.vues++;
+    const dessus = new Set(pose.filter(sur).map(o => o.genre)); if (dessus.size > 0) r.couvertes++; if (dessus.has('brasCoupe')) r.sur = 1; for (const g of dessus) r.signes[g] = (r.signes[g] ?? 0) + 1;
   }
   return r;
 }
@@ -78,20 +94,21 @@ export function lireNoms(M, vue, camera, noms, actives, contacts, pose, modele, 
 const unir = (a, b) => { for (const [k, n] of Object.entries(b)) if (typeof n === 'number') a[k] = (a[k] ?? 0) + n; else unir(a[k] ??= {}, n); return a; };
 /** Une partie : `{ bilans, tailles: [{ taille, minutes: [sauts], images, pres, sur }], bras, passages, premieres }`. */
 export function mesurerSignes(M, plan, graine, { tailles = TAILLES, fin = null } = {}) {
-  const T = tailles.map(t => ({ taille: t.join('x'), minutes: {}, tours: {}, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0, mots: 0, dits: 0, loin: 0 }, images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, croix: {}, coupes: {}, noms: {}, places: new Map(), sautent: {} })), bras = { arretes: 0, sans: 0, cas: [] }, courants = new Map(), passages = { tous: 0, dits: 0 }, vus = new Set(), premieres = {};
+  const T = tailles.map(t => ({ taille: t.join('x'), minutes: {}, tours: {}, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0, mots: 0, dits: 0, loin: 0 }, images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, croix: {}, ruptures: {}, coupes: {}, noms: {}, places: new Map(), sautent: {} })), bras = { arretes: 0, sans: 0, cas: [] }, courants = new Map(), passages = { tous: 0, dits: 0 }, vus = new Set(), premieres = {};
   const jugee = new Map(); let ticJuge = -1;
   // le bras de cette épingle, dans le monde qui vient de jouer ce tic (il compte déjà le suivant) ; null, s'il est ailleurs, ou si l'épingle n'y est plus
   const juger = (vue, monde) => n => { const w = monde(); if (w.tic !== vue.tic + 1) return null; if (ticJuge !== vue.tic) { ticJuge = vue.tic; jugee.clear(); } if (!jugee.has(n)) { const q = w.organismes[JOUEUR].etat.intentions.find(q => q.n === n); jugee.set(n, q === undefined ? null : brasVers(w, morceaux(w, JOUEUR), q)); } return jugee.get(n); };
   const suivre = ({ k, vue, signes, ressenti, premieres: P, camera, d, noms, actives, contacts, monde }) => {
     const t = T[k], m = Math.floor(vue.tic / MINUTE), avant = t.places; t.places = new Map(); t.images++; if (signes.pose.length > 0) { t.minutes[m] ??= 0; t.tours[m] ??= 0; }
     unir(t.croix, lireCroix(M, camera, signes.pose, ressenti, Math.max(1, d.e)));
+    unir(t.ruptures, lireRuptures(M, camera, signes.pose, ressenti, Math.max(1, d.e)));
     unir(t.coupes, lireCoupes(M, camera, signes.pose, ressenti, juger(vue, monde), Math.max(1, d.e))); unir(t.noms, lireNoms(M, vue, camera, noms, actives, contacts, signes.pose, ressenti, Math.max(1, d.e)));
     let n = 0, sur = false; const vives = signes.front.fleches.filter(f => f.vive); t.fleches.vives += vives.length; if (vives.some(f => f.mot)) t.fleches.mots++;
     for (const o of signes.pose) {
-      if (o.genre === 'bras' && o.part >= 0) { t.comptes++; if (o.texte === null) t.muets++; }
-      const q = avant.get(o.cle); t.places.set(o.cle, { x: o.x, y: o.y, dx: o.x - o.ax, dy: o.y - o.ay, azur: o.azur });
+      if (o.genre === 'bras' && (o.part >= 0 || o.etat === 'finit')) { t.comptes++; if (o.texte === null) t.muets++; }
+      const q = avant.get(o.cle); t.places.set(o.cle, placeDe(o));
       // il a bougé à l'écran, et son écart à ce qu'il nomme a changé : il n'a pas seulement suivi son épingle
-      if (q !== undefined && Math.hypot(q.x - o.x, q.y - o.y) > BOUGE && Math.hypot(q.dx - o.x + o.ax, q.dy - o.y + o.ay) > BOUGE) if ((o.genre === 'combat' || o.genre === 'perte') && q.azur !== o.azur) t.tours[m] += o.genre === 'combat' ? 1 : 0; else if (o.genre === 'perte' && saSuite(o, avant, signes.pose)) t.sautent.suite = (t.sautent.suite ?? 0) + 1; else { t.minutes[m]++; t.sautent[o.genre] = (t.sautent[o.genre] ?? 0) + 1; }
+      if (q !== undefined && Math.hypot(q.x - o.x, q.y - o.y) > BOUGE && Math.hypot(q.dx - o.x + o.ax, q.dy - o.y + o.ay) > BOUGE) if (parole(q, o)) t.sautent.parole = (t.sautent.parole ?? 0) + 1; else if ((o.genre === 'combat' || o.genre === 'perte') && q.azur !== o.azur) t.tours[m] += o.genre === 'combat' ? 1 : 0; else if (o.genre === 'perte' && saSuite(o, avant, signes.pose)) t.sautent.suite = (t.sautent.suite ?? 0) + 1; else { t.minutes[m]++; t.sautent[o.genre] = (t.sautent[o.genre] ?? 0) + 1; }
       const b = { x: o.x - o.l / 2, y: o.y - o.h / 2, l: o.l, h: o.h }; if (o.genre !== 'combat' && o.nom !== 'mot' && contacts.length > 0 && presDuContact(vue, contacts, camera, b, M.versEcranDans)) n++;
       if (o.genre === 'combat') { const l = pointeDe(M, vue, camera, contacts, o, !o.azur), F = t.fleches; F.montrees++; if (o.relie) F.trait++; else if (l.loin <= TOUCHE + 0.01 || contacts.length === 0) F.touche++; if (l.couvre > 0) F.perdant++; continue; }
       if (o.genre === 'perte') { t.fleches.dits++; if (Math.hypot(Math.max(0, Math.abs(o.x - o.ax) - o.l / 2), Math.max(0, Math.abs(o.y - o.ay) - o.h / 2)) > LOIN * Math.max(1, d.e)) t.fleches.loin++; }
@@ -119,8 +136,8 @@ const quantile = (L, q) => (L.length === 0 ? null : [...L].sort((a, b) => a - b)
 /** Les parties réunies. */
 export function resumerSignes(L) {
   const R = { parties: L.length, orphelines: L.reduce((a, p) => a + p.orphelines, 0), tailles: {}, bras: null, passages: null, premieres: {} };
-  for (const p of L) for (const t of p.tailles) { const r = R.tailles[t.taille] ??= { images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, minutes: [], tours: [], sautent: {}, croix: { vues: 0, mot: 0, couvertes: 0, signes: {}, pastilles: 0, bloques: 0 }, coupes: { la: 0, dits: 0, deux: 0, loin: 0, sur: 0, faux: 0, decale: 0, parPlan: {} }, noms: { actifs: 0, montres: 0, contact: 0, coeur: 0, croix: 0, signe: 0, azur: 0 }, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0, mots: 0, dits: 0, loin: 0 } }; unir(r.croix, t.croix ?? {}); unir(r.coupes, t.coupes ?? {}); unir(r.coupes.parPlan, { [p.plan]: { dits: t.coupes?.dits ?? 0, faux: t.coupes?.faux ?? 0 } }); unir(r.noms, t.noms ?? {}); r.images += t.images; r.pres += t.pres; r.sur += t.sur; r.comptes += t.comptes; r.muets += t.muets; r.minutes.push(...t.minutes); r.tours.push(...t.tours); for (const k of Object.keys(r.fleches)) r.fleches[k] += t.fleches[k]; for (const [g, n] of Object.entries(t.sautent)) r.sautent[g] = (r.sautent[g] ?? 0) + n; }
-  for (const r of Object.values(R.tailles)) { const m = r.minutes, avec = m.map((n, k) => n + r.tours[k]), F = r.fleches; Object.assign(r, { tours: { parMinute: Math.round(100 * r.tours.reduce((a, b) => a + b, 0) / Math.max(1, m.length)) / 100, avec: { mediane: quantile(avec, 0.5), p95: quantile(avec, 0.95), pire: Math.max(0, ...avec) } }, fleches: { muettes: pc(F.vives - F.montrees, F.vives), touche: pc(F.touche, F.montrees), trait: pc(F.trait, F.montrees), perdant: pc(F.perdant, F.montrees), motsMuets: pc(F.mots - F.dits, F.mots), motsLoin: pc(F.loin, F.dits) }, pres: pc(r.pres, r.images), sur: pc(r.sur, r.images), muets: pc(r.muets, r.comptes), croix: { ...r.croix, mot: pc(r.croix.mot, r.croix.vues), couvertes: pc(r.croix.couvertes, r.croix.vues), bloques: pc(r.croix.bloques, r.croix.pastilles) }, sauts: { mediane: quantile(m, 0.5), p95: quantile(m, 0.95), pire: Math.max(0, ...m), tenu: pc(m.filter(n => n <= 2).length, m.length) }, minutes: m.length }); }
+  for (const p of L) for (const t of p.tailles) { const r = R.tailles[t.taille] ??= { images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, minutes: [], tours: [], sautent: {}, croix: { vues: 0, mot: 0, couvertes: 0, signes: {}, pastilles: 0, bloques: 0 }, ruptures: { la: 0, vues: 0, couvertes: 0, signes: {}, dits: 0, deux: 0, sur: 0 }, coupes: { la: 0, dits: 0, deux: 0, loin: 0, sur: 0, faux: 0, decale: 0, parPlan: {} }, noms: { actifs: 0, montres: 0, contact: 0, coeur: 0, croix: 0, signe: 0, azur: 0 }, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0, mots: 0, dits: 0, loin: 0 } }; unir(r.croix, t.croix ?? {}); unir(r.ruptures, t.ruptures ?? {}); unir(r.coupes, t.coupes ?? {}); unir(r.coupes.parPlan, { [p.plan]: { dits: t.coupes?.dits ?? 0, faux: t.coupes?.faux ?? 0 } }); unir(r.noms, t.noms ?? {}); r.images += t.images; r.pres += t.pres; r.sur += t.sur; r.comptes += t.comptes; r.muets += t.muets; r.minutes.push(...t.minutes); r.tours.push(...t.tours); for (const k of Object.keys(r.fleches)) r.fleches[k] += t.fleches[k]; for (const [g, n] of Object.entries(t.sautent)) r.sautent[g] = (r.sautent[g] ?? 0) + n; }
+  for (const r of Object.values(R.tailles)) { const m = r.minutes, avec = m.map((n, k) => n + r.tours[k]), F = r.fleches; Object.assign(r, { tours: { parMinute: Math.round(100 * r.tours.reduce((a, b) => a + b, 0) / Math.max(1, m.length)) / 100, avec: { mediane: quantile(avec, 0.5), p95: quantile(avec, 0.95), pire: Math.max(0, ...avec) } }, fleches: { muettes: pc(F.vives - F.montrees, F.vives), touche: pc(F.touche, F.montrees), trait: pc(F.trait, F.montrees), perdant: pc(F.perdant, F.montrees), motsMuets: pc(F.mots - F.dits, F.mots), motsLoin: pc(F.loin, F.dits) }, pres: pc(r.pres, r.images), sur: pc(r.sur, r.images), muets: pc(r.muets, r.comptes), croix: { ...r.croix, mot: pc(r.croix.mot, r.croix.vues), couvertes: pc(r.croix.couvertes, r.croix.vues), bloques: pc(r.croix.bloques, r.croix.pastilles) }, ruptures: { ...r.ruptures, couvertes: pc(r.ruptures.couvertes, r.ruptures.vues), dits: pc(r.ruptures.dits, r.ruptures.la) }, sauts: { mediane: quantile(m, 0.5), p95: quantile(m, 0.95), pire: Math.max(0, ...m), tenu: pc(m.filter(n => n <= 2).length, m.length) }, minutes: m.length }); }
   const cas = L.flatMap(p => p.bras.cas.map(c => ({ plan: p.plan, graine: p.graine, ...c }))), som = f => L.reduce((a, p) => a + f(p), 0);
   R.bras = { arretes: som(p => p.bras.arretes), sans: som(p => p.bras.sans), part: pc(som(p => p.bras.sans), som(p => p.bras.arretes)), cas: cas.length, longs: cas.filter(c => c.fin - c.tic >= 20).length, attente: cas.filter(c => c.etat === 'attente').length };
   R.passages = { tous: som(p => p.passages.tous), dits: som(p => p.passages.dits) };

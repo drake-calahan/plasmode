@@ -47,7 +47,7 @@ test('162 (e) : l\'anneau d\'Azur est sur son cœur dès qu\'il est vu, et le di
   assert.equal(celluleAzur(v), 60 * v.W + 74);
   assert.ok(Math.hypot(s.azur.x - p.x, s.azur.y - p.y) < 1, 'l\'anneau est au cœur');
   assert.equal(s.azur.texte, 'Cœur d\'Azur');
-  assert.equal(scene(humeurDe(lire(), -3), {}, c, { u1: true }).azur.texte, 'Cœur d\'Azur · Humeur − 3');
+  assert.equal(scene(humeurDe(lire(), -3), {}, c, { u1: true }).azur.texte, 'Cœur d\'Azur', '(T2b-16, décision 244) forme d\'avant : « Cœur d\'Azur · Humeur − 3 »');
   // caché (VI_X à −1), ou une trame sans le champ : la forme d'avant, au milieu de son corps, sous son nom
   for (const vivres of [[-1, -1, 165, 32, 0, 0], null]) {
     const h = humeurDe(lire({ vivres }), 0);
@@ -93,7 +93,8 @@ test('162 (e) : l\'Appel d\'une Azur affamée sur un flocon dit « Azur vient ma
   assert.deepEqual(texte(0, ici), [null]);
   assert.deepEqual(texte(1, [AZUR, G.appelEtendue, 60, 40, 0, -1]), [null]);
   assert.deepEqual(texte(1, [3, G.appelGisement, 60, 40, 0, -1]), [null]);
-  assert.deepEqual(texte(1, [AZUR, G.morsure, 60, 40, 1, 400]), ['Morsure d\'Azur dans 10 s']);
+  // (T2b-16, décision 244) Formes d'avant : « Morsure d'Azur dans 3 s »
+  assert.deepEqual(texte(1, [AZUR, G.morsure, 60, 40, 1, 400]), ['Azur te mord dans 10 s']);
   conforme('Azur vient manger ici');
 });
 

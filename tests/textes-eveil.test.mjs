@@ -106,12 +106,13 @@ test('J1-16 : les modèles de phrase (addition, trésor, Délié, objectif, verr
   assert.equal(T.addition({ revenu: 74.4, entretien: -60.2, pertes: -12, echanges: 0, surplus: 2.2 }), '+ 74 − 60 − 12 ± 0 = + 2');
   assert.equal(T.additionCourte({ revenu: 15, entretien: -1.6, pertes: -0.4, echanges: 0, surplus: 13 }), '+ 15 − 2 = + 13');
   assert.equal(T.tresor(60, 60), '60 / 60 S');
-  assert.equal(T.delie(2, 14), 'Délié : 2 corps déliés, −14 S');
-  assert.equal(T.delie(1, 3.2), 'Délié : 1 corps délié, −3 S');
+  // (T2b-16, décision 244) Formes d'avant : « Délié : 2 corps déliés »
+  assert.equal(T.delie(2, 14), '2 bras coupés, −14 S');
+  assert.equal(T.delie(1, 3.2), '1 bras coupé, −3 S');
   // des pertes arrondies à zéro ne s'écrivent pas « −0 » (banc, j1-19-souris-360-flux), mais « ± 0 », comme l'addition
-  assert.equal(T.delie(1, 0), 'Délié : 1 corps délié, ± 0 S');
-  assert.equal(T.delie(1, 0.4), 'Délié : 1 corps délié, ± 0 S');
-  assert.equal(T.delie(1, -0.2), 'Délié : 1 corps délié, ± 0 S');
+  assert.equal(T.delie(1, 0), '1 bras coupé, ± 0 S');
+  assert.equal(T.delie(1, 0.4), '1 bras coupé, ± 0 S');
+  assert.equal(T.delie(1, -0.2), '1 bras coupé, ± 0 S');
   // la carte de fin ne compte pas au-delà de la cible, jamais « 4/3 » (banc, ctr-souris, ctr-fin) ; elle compte le progrès
   // de l'objectif (floconsFin), borné à la cible : la branche « 4 flocons tenus » était morte (arbitrages du directeur sur
   // le second contrôle du lot C, point 4) ; un progrès qui saute la cible (deux flocons tenus à la même évaluation) s'y arrête

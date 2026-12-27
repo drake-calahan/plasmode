@@ -51,7 +51,8 @@ test('168 (a) : la règle télégraphie une Morsure, et le conseil comme l\'éti
     const v = lire(monde), reste = (tEffet - v.tic) / 10; c.trame(v, DUREE_LIGNE + (DELAI - 10 * reste) / 10);
     const dit = nombre(conseil(c), /^Azur mordra ici dans (\d+) s\. Double la cellule visée, ou coupe ce qui la nourrit\.$/); vus.push(dit);
     assert.equal(dit, Math.ceil(reste), `tic ${monde.tic} : à la seconde près`);
-    assert.equal(nombre(couchesJ2(v, { lentille: 0 }, camera, { solidite: 0 }).epinglesRivales[0].texte, /^Morsure d'Azur dans (\d+) s$/), dit, 'l\'étiquette et le conseil disent la même heure');
+    // (T2b-16, décision 244) Formes d'avant : « Morsure d'Azur dans 3 s », « Coupe d'Azur dans 3 s »
+    assert.equal(nombre(couchesJ2(v, { lentille: 0 }, camera, { solidite: 0 }).epinglesRivales[0].texte, /^Azur te mord dans (\d+) s$/), dit, 'l\'étiquette et le conseil disent la même heure');
     monde.evenements.length = 0;
   }
   assert.equal(vus[0], DELAI / 10); assert.deepEqual([...new Set(vus)], [6, 5, 4, 3, 2, 1]);
@@ -90,7 +91,7 @@ test('168 (a) : la coupe annoncée et le sort d\'un cœur disent leur vrai déla
   const { monde, azur, joueur } = scene(), l = azur.etatJ2.telegraphes[0], r = creerRessenti(), i = 11 * monde.L + 13;
   Object.assign(l, { genre: G.coupeEtrangere, x: 13, y: 11, cible: joueur.id, tEffet: monde.tic + DELAI, x1: 13, y1: 12, acte: 1 });
   placerCoeur(monde, joueur, i);
-  for (; monde.tic < l.tEffet; monde.tic += 7) assert.equal(nombre(couchesJ2(lire(monde), { lentille: 0 }, camera, { solidite: 0 }).epinglesRivales[0].texte, /^Coupe d'Azur dans (\d+) s$/), Math.ceil((l.tEffet - monde.tic) / 10), `coupe, tic ${monde.tic}`);
+  for (; monde.tic < l.tEffet; monde.tic += 7) assert.equal(nombre(couchesJ2(lire(monde), { lentille: 0 }, camera, { solidite: 0 }).epinglesRivales[0].texte, /^Azur te coupe dans (\d+) s$/), Math.ceil((l.tEffet - monde.tic) / 10), `coupe, tic ${monde.tic}`);
   Object.assign(l, { genre: G.sort, x: i % monde.L, y: 11, tEffet: monde.tic + DELAI, x1: -1, y1: -1 });
   monde.evenements.push({ tic: monde.tic, type: 'sortAnnonce', org: azur.id, acte: 'devorer', cible: joueur.id, tEffet: l.tEffet });
   for (let k = 0; monde.tic < l.tEffet; monde.tic += 7, k++) {

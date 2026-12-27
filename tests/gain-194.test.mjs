@@ -325,7 +325,8 @@ test('194 (c) : la feuille s\'ouvre sur ce que le panneau dit, puis d\'où vient
   // refondu à la décision 198 (b) (cahier du J3, § 0.80 : la ligne d'outil quitte la feuille ; tests/gain-198.test.mjs) ; forme d'avant : « assert.deepEqual(d.pourquoi.slice(0, -1), […]); assert.match(d.pourquoi.at(-1), /^écart 0,0 S · arrondi
   // 0,0 S$/); », puis, sur un pouls à l'écart de 0,5 et l'arrondi de −0,2, « assert.equal(net(q.modele.gain.feuille.pourquoi.at(-1)), 'écart 0,5 S · arrondi −0,2 S'); »
   assert.deepEqual(d.pourquoi, [
-    'Revenu + 25 S : flocon de départ 14, flocon riche 9, restes au sol 2', 'Entretien − 6 S : veines 2, combat 2, cellules 1, pompe du cœur 1', 'Pertes − 30 S', '· coupe d\'Azur : 20 S, vers la droite', '· cellules qui maigrissent : 5 S',
+    // (T2b-16, décision 244) Forme d'avant : « · coupe d'Azur : 20 S »
+    'Revenu + 25 S : flocon de départ 14, flocon riche 9, restes au sol 2', 'Entretien − 6 S : veines 2, combat 2, cellules 1, pompe du cœur 1', 'Pertes − 30 S', '· coupé par Azur : 20 S, vers la droite', '· cellules qui maigrissent : 5 S',
     '· fragment coupé de ton cœur : 3 S', '· usure au contact : 2 S', 'Échanges + 1 S : pris à Azur 3, pris par Azur 2',
   ]);
   for (const o of [{ rendue: 4 }, { scalpel: 4 }, { coeur: 4 }, { coupe: 4 }, { isolee: 4 }, { trop: 4 }]) {

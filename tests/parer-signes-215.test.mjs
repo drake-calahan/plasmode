@@ -26,17 +26,18 @@ const signe = q => q.signes.pose.find(o => o.genre === 'coupeAzur');
 
 test('215 (d) et 206 : à la souris, au doigt et la première fois, les ciseaux disent la coupe et sa parade du moment, dans les mots de la ligne du bas', () => {
   const dit = o => { const q = pageDe(vue(o)), s = signe(q); assert.ok(s, 'les ciseaux sont là'); assert.deepEqual([s.wx, s.wy], o.en ?? PORTEE); const t = net(q.signes.phraseSous(s.x, s.y)); assert.equal(net(q.signes.phraseDuSigne(s)), t); return t; };
-  assert.equal(dit({}), 'Coupe d\'Azur dans 6 s. Touche les ciseaux : ta Lame la pare.');
-  assert.equal(dit({ libres: 0 }), 'Coupe d\'Azur dans 6 s. Aucun Appel libre pour parer : ton corps se refermera seul.');
-  assert.equal(dit({ en: LOIN }), 'Coupe d\'Azur dans 6 s. Trop loin pour ta Lame : ton corps se refermera seul.');
+  // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s », « Coupe d'Azur parée »
+  assert.equal(dit({}), 'Azur te coupe dans 6 s. Touche les ciseaux : ta Lame la pare.');
+  assert.equal(dit({ libres: 0 }), 'Azur te coupe dans 6 s. Aucun Appel libre pour parer : ton corps se refermera seul.');
+  assert.equal(dit({ en: LOIN }), 'Azur te coupe dans 6 s. Trop loin pour ta Lame : ton corps se refermera seul.');
   // aucune cellule ne la porte, ou tu ne la vois pas : la parade d'avant
-  assert.equal(dit({ cible: F.JOUEUR }), 'Coupe d\'Azur dans 6 s. Pour la parer, tranche son bras près d\'ici.');
+  assert.equal(dit({ cible: F.JOUEUR }), 'Azur te coupe dans 6 s. Pour la parer, tranche son bras près d\'ici.');
 });
 
 test('206 et 215 (d) : la carte n\'écrit que l\'alerte ; le geste est en bas dès l\'annonce, aux trois tailles', () => {
   assert.ok(MUETS.has('parade'));
   for (const [l, h] of TAILLES) for (const libres of [1, 0]) {
-    const q = pageDe(vue({ libres }), { l, h }); assert.deepEqual(q.N.mots.map(net), ['Coupe d\'Azur dans 6 s'], `${l}, ${libres}`); assert.deepEqual(q.s.ressenti.etiquettes, []);
+    const q = pageDe(vue({ libres }), { l, h }); assert.deepEqual(q.N.mots.map(net), ['Azur te coupe dans 6 s'], `${l}, ${libres}`); assert.deepEqual(q.s.ressenti.etiquettes, []);
   }
   const r = creerRessenti(); r.trame(vue()); assert.deepEqual(r.annonces().filter(a => a.cle === 'coupe').map(a => net(a.texte)), ['Touche les ciseaux : ta Lame la pare.']);
 });
@@ -55,7 +56,7 @@ const SANS = AZUR.filter(([x]) => x !== 67), morte = o => { const l = vue({ anno
 test('215 (d) : la fin d\'une coupe annoncée se dit au tic même, avant les lignes qui attendent, et n\'est dite qu\'une fois', () => {
   assert.ok(SANS.length > 0); const coups = n => ({ s1: { coups: [n, 3 * n, 0, 0] } }), AVANT = ['Un chemin est rompu.', 'Une épingle est usée.'];
   const paree = [vue({ tic: 329, ...coups(0) }), morte({ tic: 330, ...coups(1), evenements: [tombee()] })];
-  assert.deepEqual(lignes(paree, AVANT), ['Touche les ciseaux : ta Lame la pare.', 'Coupe d\'Azur parée : elle n\'a rien tranché.']);
+  assert.deepEqual(lignes(paree, AVANT), ['Touche les ciseaux : ta Lame la pare.', 'Tu as paré Azur : elle n\'a rien tranché.']);
   const perdue = [vue({ tic: 329, ...coups(0) }), morte({ tic: 330, ...coups(0), evenements: [tombee()] })];
   assert.deepEqual(lignes(perdue, AVANT)[1], 'Pas de coupe : Azur a perdu ce bout de bras.');
   assert.deepEqual(lignes([vue({ tic: 359 }), vue({ tic: 360, annonce: false, evenements: [tombee()] })], AVANT)[1], 'Azur n\'a pas coupé : elle n\'a rien tranché.');
@@ -64,7 +65,7 @@ test('215 (d) : la fin d\'une coupe annoncée se dit au tic même, avant les lig
   assert.deepEqual(lignes([vue({ tic: 330, annonce: false, evenements: [tombee(G.morsure)] })], AVANT), ['Un chemin est rompu.']);
 });
 test('215 (d) : une autre coupe s\'annonce au tic où tu as paré : son alerte d\'abord, puis « parée », qui ne se perd pas', () => {
-  const c = avecAnnonces(creerCarnet()), P = 'Coupe d\'Azur parée : elle n\'a rien tranché.', A = 'Aucun Appel libre pour parer.'; let vraie = true; c.commencer?.(0);
+  const c = avecAnnonces(creerCarnet()), P = 'Tu as paré Azur : elle n\'a rien tranché.', A = 'Aucun Appel libre pour parer.'; let vraie = true; c.commencer?.(0);
   c.annoncer({ cle: 'paree', texte: P, presse: true }, 1); c.annoncer({ cle: 'coupe', texte: A, presse: true, tient: () => vraie }, 1); c.avancer(2); assert.equal(c.ligne().texte, A);
   vraie = false; c.avancer(3); assert.equal(c.ligne().texte, P);
   // une alerte que la suivante remplace ne revient pas

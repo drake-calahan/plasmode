@@ -139,7 +139,8 @@ test('161 (e) et 163 (c) : la croix vise la cellule où elle est dessinée, pas 
 });
 
 test('161 (e) et 153 (e) : le mot « Azur » posé sur une cellule ne la prend pas à la croix : la bulle et Entrée visent la cellule', () => {
-  const b = banc(), p = pageDe(b.vue, b.camera), E = p.azur.etiquette; b.ctl.etiquettes(p.azur, p.scene, p.mots); assert.equal(E.cachee, false);
+  // (T2b-16, décision 244) le mot est « Azur », sans son Humeur, et plus étroit : vu d'un peu plus loin, il couvre encore des cellules libres ; forme d'avant : « Azur · Humeur − 3 », à l'échelle du banc
+  const b = banc(); b.camera.echelle *= 0.6; const p = pageDe(b.vue, b.camera), E = p.azur.etiquette; b.ctl.etiquettes(p.azur, p.scene, p.mots); assert.equal(E.cachee, false);
   // sous le mot, une cellule libre qu'Azur ne prend pas (163 a)
   const W = b.vue.W, sous = []; for (let i = 0; i < b.vue.N; i++) { const c = [i % W, (i - i % W) / W], q = b.ecran(c), loin = AZUR.every(([x, y]) => Math.hypot(x - c[0], y - c[1]) > 3); if (loin && b.vue.proprio[i] === PROPRIO_LIBRE && Math.abs(q.x - E.x) < E.l / 2 && Math.abs(q.y - E.y) < E.h / 2) sous.push(c); }
   assert.ok(sous.length > 0, 'une cellule sous le mot'); mener(b, sous[0]); assert.deepEqual([b.camera.cx, b.camera.cy], [52, 52], 'la vue n\'a pas bougé');

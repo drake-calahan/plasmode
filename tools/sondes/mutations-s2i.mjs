@@ -31,9 +31,9 @@ const MUTATIONS = [
   ['B2', 'celle qui passe d\'abord le dit d\'elle-même', AR, 'premiere !== r + 1 && (servie', '(servie', neuf],
   ['B3', 'une épingle mieux servie que celle qui passe d\'abord le dit aussi', AR, '(servie === 0 || (servie > 0 && servie < part))', 'true', neuf],
   ['B4', 'elle passe avant l\'usure', AR, "S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'", "apres !== 0 ? 'dabord' : S.org !== 0 ? 'usure' : 'sucre'", neuf],
-  ['B5', 'son numéro reste celui d\'avant quand une épingle est levée', AR, "if (d.cause === 'dabord' && S.rang !== 0) { d.rang = S.rang; d.place = S.place; }", '', neuf],
+  ['B5', 'son numéro reste celui d\'avant quand une épingle est levée', AR, 'd.rang = rangDe(vue, l.apres); if (d.rang === 0) d.cause = null;', 'if (rangDe(vue, l.apres) === 0) d.cause = null;', neuf],
   ['B6', 'le remède ne dit pas de retirer [D\'abord]', TE, "dabord: 'Retire-lui [D\\'abord], ou attends qu\\'elle arrive.'", "dabord: 'Attends qu\\'elle arrive.'", neuf],
-  ['B7', 'la feuille le redit deux fois', HU, "cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined)", 'sansService(vue, feuille.numero)', neuf],
+  ['B7', 'la feuille le redit deux fois', HU, "cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined || mot !== null)", 'sansService(vue, feuille.numero)', neuf],
   ['B8', 'derrière [D\'abord], l\'écran annonce que l\'épingle s\'éteint', RE, 'court = premiere < 0 || premiere === r', 'court = true', neuf],
   // C : aucune bulle sur un compte à rebours de l'adversaire (190 c)
   ['C1', 'la bulle ne sait rien des étiquettes datées', HU, 'for (let k = 0; k < datees.length; k++) z.liste[ZONES_FIXES + k] = datees[k];\n  return tronquer(z.liste, ZONES_FIXES + datees.length);', 'return tronquer(z.liste, ZONES_FIXES);', neuf],
@@ -79,10 +79,10 @@ const MUTATIONS = [
   ['H4', '« fixe » se dit là où [Déplacer le cœur] est ouvert', CT, "coeurFixe === true && !ouverte('deplacerCoeur')", 'coeurFixe === true', neuf],
   ['H5', '« fixe » se dit là où il marche de lui-même', CT, "coeurFixe === true && !ouverte('deplacerCoeur')", "!ouverte('deplacerCoeur')", neuf],
   ['H6', 'la page ne donne pas la donnée du lieu au contrôle', PA, '    coeurFixe: lieu.coeurFixe === 1,   // (190 h)', '    // (190 h)', neuf],
-  ['H7', 'le devis d\'une coupe tait sa plaie', HU, '${suite ? `\\n${suite}` : \'\'}${plaie}`;', '${suite ? `\\n${suite}` : \'\'}`;', neuf],
+  ['H7', 'le devis d\'une coupe tait sa plaie', HU, '${promis}${plaie}`;', '${promis}`;', neuf],
   ['H8', 'une entaille annonce une plaie', HU, "c.type === 'couper' && (morts.length > 0 || F[AF_MEURENT] > 0) ?", "c.type === 'couper' ?", neuf],
   ['H9', 'la plaie dure trente secondes', TE, 'DUREE_PLAIE = 360', 'DUREE_PLAIE = 300', neuf],
-  ['H10', '[Épargner] dit l\'écart d\'un pouls', HU, 'humeurVa: humeurDEpargner(vue, c), ', '', neuf],
+  ['H10', '[Épargner] dit l\'écart d\'un pouls', HU, 'humeurVa: epargne ? humeurEpargnee(r.humeur) : \'\'', 'humeurVa: \'\'', neuf],   // (décision 244 : à l'acte II ; avant, humeurDEpargner)
   ['H11', 'l\'Humeur d\'après n\'est pas celle de la règle', A1, 'Math.max(Math.round(h) + 3, 3)', 'Math.round(h) + 3', neuf],
   ['H12', 'la puce « Empreinte » revient', SE, '2, 3, 4, 8, 11]', '2, 3, 4, 8, 10, 11]', neuf],
   // I : les captures de la clôture (190 h)

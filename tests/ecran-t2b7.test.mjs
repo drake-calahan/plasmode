@@ -5,6 +5,7 @@
 // - 212 (a) : un ordre qui suit son cœur porte un petit cœur sur la tête de son épingle (champ 50, OR_SUIT), et sa feuille le dit ; hors de vue, l'écran le dit une fois.
 // - 210-3 : la part que tu touches ne compte plus à rebours, son second cœur attend.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b7.mjs.
+// (décision 241 e, lot T2b-16) Ta force qui manque se dit « ta force 12, il en faut 17 », une de plus que sa tenue ; formes d'avant, ici : « Cœur d'Azur : ta force 12, sa tenue 16 », « Il redescend : ta force 12, sa tenue 16 ».
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -106,13 +107,13 @@ test('210-1 : le compte redescend : l\'étiquette dit « Il redescend » et la c
   r.trame(lire({ tic: 140, corps: SANS_BRAS, presse: null })); assert.equal(mot(r), 'Retour à 0 : Azur a coupé ton bras');
   r.trame(lire({ tic: 140 + DUREE_CHUTE + 1, corps: SANS_BRAS, presse: null })); assert.equal(mot(r), '');
   // il descend et tu le touches de nouveau, trop faible : c'est ta force qui manque maintenant
-  const q = suite(pas); q.trame(lire({ tic: 120, compte: 2, baisse: true })); assert.equal(mot(q), 'Il redescend : ta force 12, sa tenue 16');
+  const q = suite(pas); q.trame(lire({ tic: 120, compte: 2, baisse: true })); assert.equal(mot(q), 'Il redescend : ta force 12, il en faut 17');
   // son cœur bouge ailleurs pendant qu'il descend : la première cause reste
   const u = suite(pas); u.trame(lire({ tic: 120, coeur: [73, 52], corps: SANS_BRAS, presse: null, compte: 2, baisse: true })); assert.equal(mot(u), 'Il redescend : Azur a coupé ton bras');
 });
 
 test('210-1 : il remonte : plus un mot de la chute, au pas même ; et un compte qui redescend sans cause vue ne se dit jamais « pressé »', () => {
-  const r = suite([{ presse: FORT, compte: 4 }, { tic: 110, compte: 3, baisse: true }]); assert.equal(mot(r), 'Il redescend : ta force 12, sa tenue 16');
+  const r = suite([{ presse: FORT, compte: 4 }, { tic: 110, compte: 3, baisse: true }]); assert.equal(mot(r), 'Il redescend : ta force 12, il en faut 17');
   r.trame(lire({ tic: 120, presse: FORT, compte: 4 })); assert.equal(mot(r), 'Cœur d\'Azur pressé : 4/6'); assert.equal(r.modele.pression.chute, false);
   // la page s'ouvre pendant qu'il descend ; ou la chute a commencé pendant qu'il était caché
   assert.equal(mot(suite([{ presse: null, compte: 3, baisse: true }])), 'Cœur d\'Azur : 3/6');
@@ -221,8 +222,8 @@ function part({ tic = 100, promis = 278, corps = CONTRE, coupee = 1, org = AZUR,
   l.revele.fill(1); for (const [u, v] of gris) l.cellules[F.CE_LARGEUR * (v * W + u) + F.CE_SAT] = F.SAT_LAMBEAU; return l;
 }
 const restes = trames => { const r = creerRessenti(); for (const t of trames) r.trame(part(t)); return [...r.modele.restes, ...r.modele.coeurs.filter(c => c.second === true)].map(p => net(p.texte)); };
-test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur » ; tu la lâches, le compte à rebours reprend ; la tienne, qu\'Azur touche, compte à rebours (215 b)', () => {
-  const TOUCHE = 'Garde le contact : pas de second cœur';
+test('210-3 : la part que tu touches : « Tu bloques son second cœur » (249 a, 2 ; forme d\'avant : « Garde le contact : pas de second cœur ») ; tu la lâches, le compte à rebours reprend ; la tienne, qu\'Azur touche, compte à rebours (215 b)', () => {
+  const TOUCHE = 'Tu bloques son second cœur';
   assert.deepEqual(restes([{}]), [TOUCHE]); assert.deepEqual(restes([{}, { tic: 111, promis: 289 }, { tic: 121, promis: 299 }]), [TOUCHE], 'à chaque pas de contact, l\'attente recommence');
   // elle vient d'être coupée, rien ne la touche : le compte à rebours ; lâchée depuis une seconde aussi, même si ton bras revient contre elle entre deux pas
   assert.deepEqual(restes([{ corps: MOI, promis: 279 }]), ['Un second cœur d\'Azur naît ici dans 18 s : 36 cellules, il en faut 15']);
@@ -236,5 +237,5 @@ test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur
 test('210-3 : la feuille de cette part le dit aussi ; et une part tranchée, perdue puis promise de nouveau pendant que tu la touches, garde son mot', () => {
   const f = o => feuilleDe(part(o), { genre: 'rivale', org: AZUR, x: 72, y: 62 }, { notions: ['morsure'], u1: true }).pourquoi.map(net);
   assert.equal(f({})[1], 'Tant que tu la touches, aucun second cœur n\'y naît.'); assert.match(f({ corps: MOI })[1], /^Un second cœur d'Azur naît dans 18 s/); conforme(f({})[1]);
-  assert.deepEqual(restes([{}, { tic: 111, promis: 289, etat: E.sansFlocon, coupee: 0 }, { tic: 131, promis: 309, coupee: 0 }]), ['Garde le contact : pas de second cœur']);
+  assert.deepEqual(restes([{}, { tic: 111, promis: 289, etat: E.sansFlocon, coupee: 0 }, { tic: 131, promis: 309, coupee: 0 }]), ['Tu bloques son second cœur']);
 });

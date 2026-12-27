@@ -340,7 +340,7 @@ const MUTATIONS = [
   ['P103', 'écrit « isolee: cellules mortes »', TG, 'isolee: \'cellules isolées mortes\'', 'isolee: \'cellules mortes\'', dits],
   ['P104', 'écrit « trop: second cœur »', TG, 'trop: \'second cœur fondu\'', 'trop: \'second cœur\'', dits],
   ['P105', 'écrit « usure: usure »', TG, 'usure: \'usure au contact\'', 'usure: \'usure\'', dits],
-  ['P106', 'écrit « coupe d une rivale »', TG, '`coupe ${s > 0 ? deSouche(nomSouche(s)) : \'d\\\'une rivale\'}`', '`coupe d\'une rivale`', dits],
+  ['P106', 'écrit « coupé par une rivale »', TG, '`coupé par ${s > 0 ? nomSouche(s) : \'une rivale\'}`', '`coupé par une rivale`', dits],   // (décision 244 ; avant : « coupe d'une rivale »)
   ['P107', 'écrit « pris: pris par elles , cede: pris aux rivales »', TG, 'pris: \'pris aux rivales\', cede: \'pris par elles\'', 'pris: \'pris par elles\', cede: \'pris aux rivales\'', dits],
   ['P108', 'écrit « pris: pris par nomSouche(s) , cede: pris à nomSouche(s) »', TG, '{ pris: `pris à ${nomSouche(s)}`, cede: `pris par ${nomSouche(s)}` }', '{ pris: `pris par ${nomSouche(s)}`, cede: `pris à ${nomSouche(s)}` }', dits],
   ['P109', 'écrit « le flocon »', TG, '\'un flocon\', \'un flocon riche\'', '\'le flocon\', \'un flocon riche\'', dits],

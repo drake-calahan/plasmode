@@ -105,9 +105,10 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   const deux = { ...base, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }], delie: { n: 2, x: 14 }, corps: [...goutte(52, 52), ...partsDeliees(2)] };   // (T2b-4, décision 193 c) les parts que compte `delie` sont au corps, de cinq cellules chacune ; forme d'avant : le compte de la trame seul
   assert.equal(ALTERNANCE, 3);
   assert.deepEqual([0, 2.9, 3.1, 5.9, 6.2].map(t => bandeau(vueDe(deux), t).alterne),
-    ['Cœur repu', 'Cœur repu', 'Délié : 2 corps déliés, −14 S', 'Délié : 2 corps déliés, −14 S', 'Cœur repu']);
+    // (T2b-16, décision 244) Formes d'avant : « Délié : 2 corps déliés »
+    ['Cœur repu', 'Cœur repu', '2 bras coupés, −14 S', '2 bras coupés, −14 S', 'Cœur repu']);
   assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...deux, delie: { n: 0, x: 0 } }), t).alterne), ['Cœur repu', 'Cœur repu']);
-  assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...base, delie: { n: 1, x: 3.2 }, corps: [...goutte(52, 52), ...partsDeliees(1)] }), t).alterne), ['Délié : 1 corps délié, −3 S', 'Délié : 1 corps délié, −3 S']);
+  assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...base, delie: { n: 1, x: 3.2 }, corps: [...goutte(52, 52), ...partsDeliees(1)] }), t).alterne), ['1 bras coupé, −3 S', '1 bras coupé, −3 S']);
   // sans cœur : pas de trésor
   assert.equal(bandeau(vueDe({ ...base, coeurs: [] }), 0).tresor, null);
 });

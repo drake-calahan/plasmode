@@ -126,11 +126,11 @@ export function additionCourte({ revenu = 0, entretien = 0, pertes = 0, echanges
 }
 /** Le trésor sur son plafond : « 60 / 60 S ». */
 export const tresor = (t, plafond) => `${entier(t)} / ${entier(plafond)} S`;
-/** La ligne Délié : « Délié : 2 corps déliés, −14 S » (x : les pertes des corps déliés sur le dernier pouls). */
+/** La ligne Délié : « 2 bras coupés, −14 S » (244 : le mot de la croix ; avant, « Délié : 2 corps déliés ») (x : les pertes des corps déliés sur le dernier pouls). */
 // des pertes arrondies à zéro s'écrivent « ± 0 S », comme un terme nul de l'addition, jamais « −0 S »
-export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
-/** (S1-2c3) La même au portrait, sur deux lignes de 70 px : « Délié, −1 S », « 2 déliés, −14 S ». */
-export const deliePortrait = (n, x) => `${Math.round(n) > 1 ? `${entier(n)} déliés` : 'Délié'}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
+export const delie = (n, x) => `${entier(n)} bras coupé${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
+/** (S1-2c3) La même au portrait, sur deux lignes de neuf signes, où « Bras coupé » ne tient pas : « 1 coupé, −1 S », « 2 coupés, −14 S » (244 ; avant, « Délié, −1 S », « 2 déliés, −14 S »). Sa perte ne se coupe pas en deux lignes. */
+export const deliePortrait = (n, x) => `${entier(n)} coupé${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '±\u00a00' : `−${entier(Math.abs(x))}`}\u00a0S`;
 // (Lot U1b, U1-5 ; audit D6, D7, § 3.8) Les textes du panneau Économie de l'acte I : le surplus par pouls en tête, puis
 // l'addition sans son total, le trésor nommé, les Appels libres, et la puce Délié entière avec sa perte.
 /** Le surplus du dernier pouls, arrondi : « + 9 S par pouls », « − 1 S par pouls », « ± 0 S par pouls ». */
@@ -170,7 +170,7 @@ export const effetPoussee = (n, s, ...termes) => [`${n} cellule${n > 1 ? 's' : '
 export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
 /** Les jetons libres nommés : « Appels libres : 2 ». */
 export const appelsLibres = n => `Appels libres : ${entier(n)}`;
-/** La puce Délié : « 1 corps délié · −9 S par pouls » (x : les pertes des corps déliés sur le dernier pouls). */
+/** La puce Délié : « 1 bras coupé · −9 S par pouls » (244 ; avant, « 1 corps délié ») (x : les pertes des corps déliés sur le dernier pouls). */
 /**
  * (Lot U1b, U1-8 ; audit-design.md D4, L2, maquette detour-3-flux-joueur-1400) La légende de chaque lentille de l'acte I,
  * par son index (1 : Flux, 2 : Solidité) : `{ titre, ligne, rangs: [[échantillon, sens]], repli }` ; repli : la ligne
@@ -185,7 +185,9 @@ export const LEGENDES_LENTILLE = gele({
   3: gele({ titre: 'Lentille Besoins', ligne: 'Ce qui manque, et le P qui pourrit', repli: 'Besoins',
     rangs: gele([gele(['−9,9 %', 'de P perdu par pouls, hors Citerne']), gele(['−5 %', 'dans une Citerne'])]) }),
 });
-export const delieEtat = (n, x) => `${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''} · ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S par pouls`;
+/** (T2b-15) Ce que fait un toucher sur cette ligne (montrer-part.js). */
+export const MONTRER_DELIE = 'Montrer où ton corps est coupé';
+export const delieEtat = (n, x) => `${entier(n)} bras coupé${Math.round(n) > 1 ? 's' : ''} · ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S par pouls`;
 /**
  * L'objectif abrégé d'Éveil, sur deux lignes de 40 caractères au plus en tout : « Flocons tenus 1/3 », puis
  * « hors le premier · 8:00 » (le temps restant avant la fin datée).

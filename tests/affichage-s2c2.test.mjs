@@ -4,6 +4,7 @@
 // « Rompu ici » ; la bulle de première rencontre qui prend le toucher donné à la carte et couvre les puces de la feuille ou la Route ;
 // au portrait, le texte fixe de l'objectif, sans sa barre ; aucun moyen de couper les raccourcis d'une lettre (WCAG 2.1.4).
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2c2.mjs.
+import { BULLES_TEXTES } from '../src/interface/textes/acte1.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
@@ -119,7 +120,7 @@ test('164 (h) : une bulle de première rencontre ne prend le doigt que sur sa cr
 });
 
 const coupe = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 0 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0;
-const BULLE = (x, y) => ({ id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x, y } });
+const BULLE = (x, y) => ({ id: 'pont', titre: 'Première fois', texte: BULLES_TEXTES.pont.texte(), ancre: { genre: 'monde', x, y } });
 
 // (décision 186 f : au portrait aussi, une première rencontre se montre ; forme d'avant : « au portrait, aucune bulle (disposition sans u1) », et la règle n'y était pas lue)
 test('164 (h) : la bulle de première rencontre évite les puces de la feuille ouverte, tant qu\'il y en a', () => {
@@ -187,7 +188,8 @@ test('164 (h) : au portrait, la barre porte la condition vivante de l\'objectif 
   // (refondu, décision 246 : tant qu'un flocon la nourrit, une seule phrase, la même qu'au panneau. Formes d'avant : « Le cœur d'Azur mange : encore 390 S » ; « Azur a faim : plus que 39 S »)
   const cas = [
     [[[300, [520, A]], [310, [390, A]]], 'Son cœur mange : encore 390 S', '20%', '0'],
-    [[[300, [330, A]], [310, [835, A | B]]], 'Un flocon de plus : encore 835 S', '0%', '1'],
+    // (T2b-16, décision 244 : pour qui ? Forme d'avant : « Un flocon de plus : encore 835 S »)
+    [[[300, [330, A]], [310, [835, A | B]]], 'Son cœur a un flocon de plus : encore 835 S', '0%', '1'],
     [[[300, [520, A]], [310, [39, A, 1]]], 'Son cœur mange : encore 39 S', '74%', '0'],
     [[[300, [520, A]], [310, [0, 0, 1], 2, F.VO_ASSIEGEE]], 'Le cœur d\'Azur ne mange plus : 2 s sur 6', '87%', '0'],
     [[[300, [520, A]], [310, [400, A], 3]], 'Le cœur d\'Azur est pressé : 3 s sur 6', '90%', '0'],
@@ -196,7 +198,8 @@ test('164 (h) : au portrait, la barre porte la condition vivante de l\'objectif 
     const p = portrait(trames, taille);
     assert.equal(p.d.panneaux ? 'panneaux' : 'portrait', 'portrait');
     assert.deepEqual(p.lignes, [texte, '9:29'], taille.join(' × ')); assert.equal(p.barre, barre, texte); assert.equal(p.alerte, alerte, texte); conforme(texte);
-    assert.ok(texte.length <= 40, `deux lignes au plus (§ 5.1) : ${texte.length} caractères`);
+    // (T2b-16, mesuré à la vraie page, 390 et 369 de large : 45 signes y tiennent sur deux lignes de 164 px, la barre garde ses 45 px de haut. Forme d'avant : 40)
+    assert.ok(texte.length <= 45, `deux lignes au plus (§ 5.1) : ${texte.length} caractères`);
   }
   // sans les vivres (un lieu d'avant la donnée), le texte de l'objectif reste
   assert.deepEqual(portrait([[300, [-1, 0, 0, -1]]]).lignes[0], 'Azur : 6 s sans flocon, ou tuée');
