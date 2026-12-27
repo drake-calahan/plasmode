@@ -310,11 +310,11 @@ export const departCourt = secondes => `Ton cœur part dans ${secondes} s`;
  * (0,5 : l'arrondi de rnd, sans l'appeler : à chaque image, son nombre rendu coûtait 16 octets, essai ecran-allocations.)
  */
 export const aFaim = (tresor, surplus) => !(tresor >= 0.5) && !(surplus >= 0.5);
-/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire ; `ordre` : ses pas vers la cellule où le joueur l'envoie, 0 sans ordre ; `libres` : ses Appels libres ; `secondes`, avant qu'il parte) ; aucun bouton. */
-export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null, ordre = 0, libres = 1, secondes } = {}) {
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire ; `ordre` : ses pas vers la cellule où le joueur l'envoie, 0 sans ordre ; `attend` : au bout de son corps, `coupe` : et coupé de ce corps (phraseCoupure) ; `libres` : ses Appels libres ; `secondes`, avant qu'il parte) ; aucun bouton. */
+export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null, ordre = 0, attend = false, coupe = 0, libres = 1, secondes } = {}) {
   const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 && aFaim(t, surplus) ? ETIQUETTES.coeurAffame : null;
   return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`,
-    pourquoi: ordre > 0 ? [`${etiquetteOrdre(ordre)}.`, `Surplus du pouls : ${signe(rnd(surplus))} S`] : marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche, { gain: rnd(surplus), affame: aFaim(t, surplus), libres, secondes }), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
+    pourquoi: ordre > 0 ? [coupe > 0 ? phraseCoupure(coupe) : `${etiquetteOrdre(ordre, attend)}.`, `Surplus du pouls : ${signe(rnd(surplus))} S`] : marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche, { gain: rnd(surplus), affame: aFaim(t, surplus), libres, secondes }), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
 }
 /** La feuille d'une structure : `{ t, c, longueur, debit (null : « — »), cause }` (cause : la phrase de cause) ; aucun bouton. */
 export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cause = phraseCause(null) } = {}) {
@@ -424,9 +424,14 @@ export const COEUR_CHERCHE = 'Ton cœur cherche à manger';
 export const etiquetteFaim = (vers, affame = true) => (vers ? (affame ? 'Ton cœur a faim : il part vers ce qui te nourrit' : 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit') : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
 /** (Décision 172 c, point 6) La même, quand elle prendrait plus des deux tiers de la largeur de l'écran (au portrait d'un téléphone). */
 export const COEUR_FAIM_COURT = 'Ton cœur a faim : il part manger', COEUR_PART_COURT = 'Ton cœur part manger';
-/** (Décision 186 b) Un déplacement ordonné, `pas` pas devant lui (80 au plus au champ 52) : l'étiquette de sa flèche, et le mot court à l'étroit. */
-const pasDits = pas => `${entier(pas)} pas${pas >= 80 ? ' ou plus' : ''}`;
-export const etiquetteOrdre = pas => `Ton cœur va où tu l’envoies : ${pasDits(pas)}`, ordreCourt = pas => `Ton cœur y va : ${pasDits(pas)}`;
+/** (Décision 186 b) Un déplacement ordonné, `pas` pas devant lui : l'étiquette de sa flèche, et le mot court à l'étroit. (Décision 230 a, lot T3-1) `attend` : il est au bout de son corps, et son
+ * ordre va plus loin. Forme d'avant : « 80 pas ou plus » (le champ 52 en portait 80 ; le champ 60 les compte tous). */
+export const COEUR_ATTEND = 'Ton cœur attend que ton corps avance', COEUR_ATTEND_COURT = 'Ton cœur attend ton corps';
+/** (T3-1, jugement 3 de 230) Le même, quand son morceau est coupé du reste : ton corps n'avancera pas jusqu'à lui. L'étiquette, et la phrase avec quoi faire ; `coupe` (vue-ecran.js, coeurCoupe) : 1, [Relier]
+ * joint les deux ; 2, aucun passage assez court, et l'Appel qu'un toucher y pose la recoud. */
+export const COEUR_COUPE = 'Ton cœur est coupé de ton corps', COEUR_COUPE_COURT = 'Ton cœur est coupé';
+export const phraseCoupure = coupe => `${COEUR_COUPE}. ${coupe === 1 ? '[Relier] : touche les deux bords du trou.' : 'Touche l\'autre part pour la recoudre.'}`;
+export const etiquetteOrdre = (pas, attend = false) => (attend ? COEUR_ATTEND : `Ton cœur va où tu l’envoies : ${entier(pas)} pas`), ordreCourt = pas => `Ton cœur y va : ${entier(pas)} pas`;
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
 export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 

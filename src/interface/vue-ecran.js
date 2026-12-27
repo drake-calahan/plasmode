@@ -23,12 +23,13 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_LARGEUR, TJ_APERCU, ETATS_TRAJET, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerCoeurPerdu } from './coeur-perdu.js';
 import { creerSuiviRepas, suivreRepas } from './repas-azur.js';
 import { creerSuiviCompte, suivreCompte } from './ce-qui-a-compte.js';
+import { RELIER_MAX } from './relier.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
 export const LOIN = 0x3fffffff;
@@ -44,7 +45,7 @@ const COTE = 7, CENTRE = 24;   // fenêtre du Lobe : 7 × 7 cellules autour du c
 
 // Tableaux de travail, refaits quand la maille change de taille.
 let nTravail = -1, seaux = null, marques = null, file = null;
-const tailles = new Int32Array(8), generation = new Int32Array(1);
+const tailles = new Int32Array(8), generation = new Int32Array(2);   // la dernière marque posée ; combien de cellules marquerCorps vient de marquer
 const fenetre = new Int32Array(COTE * COTE), fenetreAvant = new Int32Array(COTE * COTE), exclue = new Uint8Array(COTE * COTE);
 
 function preparer(N) {
@@ -215,8 +216,8 @@ function celluleCoeur(vue, c) {
 function marquerCorps(vue, h) {
   if (generation[0] >= 0x3fffffff) { marques.fill(0); generation[0] = 0; }
   const g = ++generation[0], W = vue.W, H = vue.H, P = vue.proprio, V = vue.veines;
-  marques[h] = g; file[0] = h;
-  for (let debut = 0, fin = 1; debut < fin;) {
+  marques[h] = g; file[0] = h; let fin = 1;
+  for (let debut = 0; debut < fin;) {
     const i = file[debut++], y = (i / W) | 0, x = i - y * W;
     for (let k = 0; k < 4; k++) {
       // l'arête « avant » k de i, puis celle de la voisine d'en face qui arrive sur i
@@ -232,7 +233,7 @@ function marquerCorps(vue, h) {
       }
     }
   }
-  return g;
+  generation[1] = fin; return g;
 }
 
 // Les distances au plus PORTEE_LOBE depuis la cellule h, sur la fenêtre 7 × 7 centrée sur h (F[(dy + 3)·7 + dx + 3],
@@ -1221,10 +1222,56 @@ const POULS_FAIM = 60;
  * 102 fois sur 119 à l'Éveil, le Trésor montant).
  */
 export const FAIM_MUETTE = -2;
-/** (Décision 186 b) Les pas qui restent au cœur du rang `r` que le joueur envoie quelque part (champ 52 : 80 au plus) ; 0 sans ordre en cours. */
+/**
+ * (Décision 186 b) Les pas qui restent au cœur du rang `r` que le joueur envoie quelque part ; 0 sans ordre en cours. (Décision 230 a, lot T3-1) Jusqu'à sa cible, au-delà de son corps compris, lus
+ * au champ 60 ; une trame qui ne le remplit pas (les cartes d'essai), au champ 52. Forme d'avant : le champ 52 seul, 80 pas au plus, et 0 d'un cœur qui attend.
+ */
 export function ordreDuCoeur(vue, r) {
+  const T = vue.trajets, t = r * TJ_LARGEUR; if (T !== undefined && T[t + TJ_ETAT] !== 0) return r === 0 && borne.vue === vue && borne.tic === vue.tic && borne.coeur > 0 ? borne.coeur : T[t + TJ_PAS] + T[t + TJ_AU_DELA];
   const C = vue.chemins, b = r * CM_LARGEUR;
   return C !== undefined && (C[b + CM_PREMIER] & CM_ORDONNE) !== 0 ? C[b + CM_PAS] : 0;
+}
+/**
+ * (Décision 242 a 4, lot T3-1) Là où ton premier cœur sort du lieu, la partie est gagnée : les pas d'après ne se feront pas, et aucun compte ne les dit. Écrit par creerSortie (reperes.js), pour cette trame : les
+ * pas de son trajet jusque là, et ceux de l'aperçu ; −1, il n'en sort pas. Ailleurs qu'au dédale, rien n'est écrit et rien ne change.
+ */
+export function bornerTrajets(vue, coeur, apercu) { borne.vue = vue; borne.tic = vue.tic; borne.coeur = coeur; borne.apercu = apercu; }
+const borne = { vue: null, tic: -1, coeur: -1, apercu: -1 };
+/** Ce qui reste au trajet de l'aperçu une fois les `pas` de ton corps faits (TJ_AU_DELA), la sortie comprise. */
+export function auDelaApercu(vue, pas) {
+  if (vue.trajets === undefined) return 0; const n = vue.trajets[TJ_APERCU * TJ_LARGEUR + TJ_AU_DELA];
+  return borne.vue === vue && borne.tic === vue.tic && borne.apercu >= pas ? Math.min(n, borne.apercu - pas) : n;
+}
+/** (Décision 230 a) Le cœur du rang `r` est-il au bout de ton corps, son ordre plus loin ? Il attend que ton corps avance. */
+export const coeurAttendCorps = (vue, r) => vue.trajets !== undefined && vue.trajets[r * TJ_LARGEUR + TJ_ETAT] === ETATS_TRAJET.attend;
+const coupure = { vue: null, tic: -1, r: -1, dit: 0 };   // (la dernière lue : l'étiquette, la feuille et la phrase d'une image la partagent)
+/**
+ * (T3-1, jugement 3 de 230) Le cœur du rang `r` attend-il au bout d'un morceau coupé de ton corps ? 0 non ; 1 oui, et [Relier] peut joindre les deux (relier.js, RELIER_MAX cellules libres au plus) ; 2 oui,
+ * et il ne le peut pas. Coupé : une autre part de ton corps, de cinq cellules au moins (190 e), est plus grosse que la sienne ; sinon c'est elle qui est coupée de lui, et « Bras coupé » le dit.
+ */
+export function coeurCoupe(vue, r) {
+  if (!coeurAttendCorps(vue, r)) return 0;
+  if (coupure.vue !== vue || coupure.tic !== vue.tic || coupure.r !== r) { coupure.vue = vue; coupure.tic = vue.tic; coupure.r = r; coupure.dit = lireCoupure(vue, celluleCoeur(vue, r)); }
+  return coupure.dit;
+}
+const PART_MIN = 5;
+function lireCoupure(vue, h) {
+  if (h < 0 || !vue.veines) return 0;
+  preparer(vue.N); if (generation[0] >= 0x3fffffff - vue.N) { marques.fill(0); generation[0] = 0; }
+  const { W, H, N, proprio: P } = vue, sien = marquerCorps(vue, h); let gros = Math.max(PART_MIN - 1, generation[1]), autre = 0;
+  for (let i = 0; i < N; i++) if (P[i] === JOUEUR && marques[i] < sien) { const g = marquerCorps(vue, i); if (generation[1] > gros) { gros = generation[1]; autre = g; } }
+  if (autre === 0) return 0;
+  // le plus court trou entre les deux, par les cellules libres ; un coin de mur ou d'une rivale ferme une diagonale. Collées, elles se referment seules
+  const vues = ++generation[0]; let fin = 0, debut = 0; for (let i = 0; i < N; i++) if (marques[i] === sien) file[fin++] = i;
+  for (let n = 0; debut < fin; n++) for (const bord = fin; debut < bord; debut++) {
+    const c = file[debut], x = c % W, y = (c - x) / W;
+    for (let d = 0; d < 8; d++) {
+      const u = x + VX[d], v = y + VY[d], j = v * W + u; if (u < 0 || v < 0 || u >= W || v >= H || (d >= 4 && (P[y * W + u] > JOUEUR || P[v * W + x] > JOUEUR))) continue;
+      if (P[j] === JOUEUR && marques[j] === autre) return n === 0 ? 0 : n <= RELIER_MAX ? 1 : 2;
+      if (P[j] === 0 && marques[j] !== vues) { marques[j] = vues; file[fin++] = j; }
+    }
+  }
+  return 2;
 }
 /** (T2b-4, 206 b) Dans combien de tics part le cœur du rang `r` dont marcheDuCoeur dit le départ (champ 48) ; − 1 sans date. */
 export function departDuCoeur(vue, r) {

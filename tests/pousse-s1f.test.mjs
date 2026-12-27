@@ -37,7 +37,7 @@ test('154 a : pousseChoisie est une donnée de lieu — 1 dans les six lieux, lu
     assert.equal(d.pousseChoisie, 1, `${nom} : la donnée`);
     const M = chargerLieu(d, { graine: 1 });
     assert.equal(M.etatJ2.lieu.pousseChoisie, 1, nom);
-    assert.deepEqual(M.organismes.slice(1).map(o => porteeSeule(M, o)), M.organismes.slice(1).map((o, a) => (a > 0 ? 2 : d.notions.includes('curiosite') ? 1 : 0)), `${nom} : le joueur seul`);
+    assert.deepEqual(M.organismes.slice(1).map(o => porteeSeule(M, o)), M.organismes.slice(1).map((o, a) => (a > 0 ? 2 : d.notions.includes('curiosite') ? d.curiositeDepart : 0)), `${nom} : le joueur seul`);   // (T3-1, décision 230 f : au Dédale la Curiosité part à 0, et rien n'y part seul ; forme d'avant : 1 partout où elle se règle)
     const s = sansS1(d);
     assert.equal('pousseChoisie' in s, false, nom);
     const A = chargerLieu(s, { graine: 1 });

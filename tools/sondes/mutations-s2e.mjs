@@ -17,6 +17,7 @@ const EV = 'src/interface/textes/eveil.js', TR = 'src/interface/textes/ressenti.
 const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], mots = ['tests/mots-181.test.mjs'], causes = ['tests/causes-184.test.mjs'], arret = ['tests/arret-183.test.mjs'], plaie = ['tests/plaie-185.test.mjs'], captures = ['tests/captures-s2e.test.mjs'], cede = ['tests/arret-187.test.mjs'];
 const large = ['tests/lentilles.test.mjs', 'tests/etiquettes-163.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; C4 : la flèche a une part pleine, jusqu'à m, et une part en tirets)
   // [id, nom, fichier, motif, remplacement, essais]
   // P : la prévision ne compte que ce que l'acte change (point 1)
   ['P1', 'l\'aperçu ne joue plus le pouls sans l\'acte', FA, 'F.finTemoin = c === null ? 0 : mord && mordDeja(o1) ? FANTOME.prise : tics;', 'F.finTemoin = 0;', apercu],
@@ -89,7 +90,7 @@ const MUTATIONS = [
   ['C1', 'le chemin d\'un cœur que la règle retient se publie', CO, 'return affame && irait && vraie ? n : 0;', 'return n;', coeur],
   ['C2', 'le chemin part de la cible au lieu du cœur', CO, 'distancesCorps(monde, T, id, t, c, SANS_BORNE);\n  let n = 0;', 'distancesCorps(monde, T, id, c, t, SANS_BORNE);\n  let n = 0;', coeur],
   ['C3', 'les pas se rangent l\'un sur l\'autre', TA, '<< (3 * (k % PAS_PAR_ENTIER)); }', '<< (2 * (k % PAS_PAR_ENTIER)); }', coeur],
-  ['C4', 'la flèche est un trait droit', LE, 'for (let k = 1; k <= n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke();', 'ctx.lineTo(f.x1, f.y1); ctx.stroke();', coeur],
+  ['C4', 'la flèche est un trait droit', LE, 'for (let k = 1; k <= m; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke();', 'ctx.lineTo(f.x1, f.y1); ctx.stroke();', coeur],
   ['C5', 'l\'étiquette ne dit pas qu\'il a faim', EV, '\'Ton cœur a faim : il part vers ce qui te nourrit\'', '\'Ton cœur → ce qui te nourrit\'', mots],
   ['C6', 'avant son premier pas non plus', EV, '`${affame ? \'Ton cœur a faim : il\' : \'Peu de sucre arrive ici : ton cœur\'} part dans', '`Ton cœur part dans', coeur],
   ['C7', 'au téléphone, l\'étiquette longue déborde', LE, '(repu || 3 * f.l > 2 * camera.largeurEcran)', 'repu', coeur],
