@@ -130,7 +130,7 @@ export const VISE = 102, DERNIER = 3, PLANCHER = 64;
  * La règle essayée en mémoire par `paie` (proposition B du rapport) : à la fin des rondes 2, 3 et 4, `[tic, P]`, le lieu prend ce P au stock ; s'il n'y est pas, la partie est perdue là. Les colonies ne
  * sont plus jugées. Le joueur qui suit la phrase vise alors le paiement qui vient : il laisse repousser, pille, ne descend pas une colonie sous PLANCHER_PAIE, sauf au dernier.
  */
-export const PAIEMENTS = Object.freeze([[3600, 40], [5400, 80], [7200, 120]]), PLANCHER_PAIE = 40, REPOS_PAIE = 24;
+export const PAIEMENTS = Object.freeze([[3600, 40], [5400, 80], [7200, 120]]), PLANCHER_PAIE = 40, REPOS_PAIE = 24, TARD = 6.1;
 /** Les paiements d'un jeu, datés sur l'examen de son lieu : à sa moitié, à ses trois quarts, à sa fin (6:00, 9:00 et 12:00 quand il est à 12:00). */
 const paiementsDe = J => (J.paiements ?? PAIEMENTS).map(([t, q]) => [t * FIN / 7200, q]);
 /** Ôte `q` P au stock de `org`, à parts égales de tout ce que l'Objectif compte ; au livre, c'est un achat. */
@@ -192,7 +192,7 @@ export const JEUX = Object.freeze({
  * depuis le 30e pouls avant l'examen (`d30`) ; `relais` : il garde deux flocons de sucre qui ont encore RELAIS S (relayer) ; `s80` : l'examen demande 80 P, et la phrase avec lui (`etat` compte encore 100 : lire `stock` et `n`) ; `q40.60.80` : les montants des trois paiements ;
  * `sud` : le flocon du sud après C1 et le nord, avant le centre et C2 (allerAuSud) ; `pare` : il garde un Appel libre et touche les ciseaux (parer) ; `coud` : il recoud son corps rompu (recoudre) ; `fuit` : il écarte son cœur
  * de Carmin (fuir) ; `l70` : il revient à [Cueillir] sur une colonie descendue à 70 P ; `juste` : et dès que la phrase dit que c'est assez ;
- * avec les paiements, il reste à [Récolter] tant que ça suffit.
+ * avec les paiements, il reste à [Récolter] tant que ça suffit, et ne pille qu'aux six derniers pouls.
  */
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
@@ -359,7 +359,7 @@ function politique(vue, distances, sortie, m) {
     if (Y.but !== but[0]) { Y.but = but[0]; Y.dit = null; m.pille.clear(); }
     const pouls = (but[0] - vue.tic) / 60, tiens = CARMIN_COLONIES.map(c => { const g = ligneGisement(vue, c); return g >= 0 && tenu(vue, g) && !m.antibiotique.has(c); }), vise = but[1] + 2;
     const plancher = J.paie !== true ? J.plancher ?? PLANCHER : but[0] === FIN ? 0 : PLANCHER_PAIE, repos = J.repos ?? (J.paie === true ? REPOS_PAIE : 0);
-    const dire = cran => prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? cran : x)), garde: plancher }).stock, dit = dire(2), tranquille = J.paie === true && J.juste === true && Y.dit === null && (dire(1) >= vise || pouls < 0.5);   // (au tic du paiement, le monde a déjà payé)
+    const dire = cran => prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? cran : x)), garde: plancher }).stock, dit = dire(2), tranquille = J.paie === true && J.juste === true && Y.dit === null && (dire(1) >= vise || pouls < 0.5 || pouls > TARD);   // (au tic du paiement, le monde a déjà payé)
     if (Y.dit === null && !tranquille && (dit >= vise || pouls <= DERNIER)) { Y.dit = [arrondi(pouls), arrondi(dit)]; Y.dits.push(Y.dit); }
     const assez = (J.juste === true || (J.paie === true && but[0] !== FIN)) && Y.dit !== null && dire(0) >= vise;
     CARMIN_COLONIES.forEach((c, k) => {
