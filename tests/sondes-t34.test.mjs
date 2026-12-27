@@ -97,3 +97,8 @@ test('fumée : `q20.30.40`, les trois paiements ont ces montants-là', () => {
   assert.deepEqual(T34.jeuDe('phrase-paie-q40.60.80').paiements, [[3600, 40], [5400, 60], [7200, 80]]); assert.equal(T34.jeuDe('phrase-paie').paiements, undefined); assert.equal(T34.jeuDe('q40.60'), null);
   const w = T34.jouer('attend', 'base', 3832, { jeu: 'paie-q0.500.500', duree: 5500 }); assert.deepEqual(w.paies.map(q => q[2]), [1, 0]); assert.equal(w.cause, 'paiement 2');
 });
+test('fumée : au calme, sa bouche reste petite sur une colonie ; [Tenir] posé trente pouls avant l\'examen (`t78-d30`) la fait grossir, et [Piller] y prend plus', () => {
+  assert.equal(T34.jeuDe('phrase-t78-d30').des, 30); assert.deepEqual(T34.jeuDe('phrase-t78-d30').tient, [7, 8]);
+  const bouche = r => { const a = r.avant.find(q => q[0] === 6); return a[4] + a[5]; }, [sans, avec] = ['phrase', 'phrase-t78-d30'].map(jeu => T34.jouer('ecran', 'calmeTenir', 3805, { jeu }));
+  assert.ok(bouche(avec) > bouche(sans) + 5, JSON.stringify([bouche(sans), bouche(avec), sans.stock, avec.stock]));
+});
