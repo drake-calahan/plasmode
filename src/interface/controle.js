@@ -685,8 +685,8 @@ export function creerControle({
   // (T3-2) La cellule touchée de la forme ouverte, `feuille.part` (branche.js, partTouchee) : [Rétracter] part avec elle. `doigt` : le point du monde touché, gardé d'une puce à l'autre ; null, la forme s'est
   // ouverte par son nom : sa puce
   function poserPart() {
-    if (feuille === null || feuille.genre !== 'structure') return;
-    const r = j2 && ouverte('rendre') ? ligneStructure(vue, feuille.numero, feuille.t) : -1;
+    if (feuille === null || feuille.genre !== 'structure' || !j2 || !ouverte('rendre')) return;
+    const r = ligneStructure(vue, feuille.numero, feuille.t);
     feuille.part = r < 0 ? null : partTouchee(vue, r, doigt === null ? feuille.x + 0.5 : doigt.x, doigt === null ? feuille.y + 0.5 : doigt.y);
   }
 
