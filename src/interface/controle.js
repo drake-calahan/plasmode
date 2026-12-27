@@ -1223,7 +1223,8 @@ export function creerControle({
   // Entrée, la croix posée : l'ordre armé y part ; la Route pose un jalon, puis part (avec Maj, elle reste) ; la Lame pose un bout de son
   // trait, puis l'autre ; au repos ou sur un état ouvert, un toucher (la loupe, qui grossit la carte sous le doigt, se ferme d'abord)
   function entreeCroix(maj) {
-    loupe = null;
+    // (254 b 2) comme au doigt : l'Entrée qui ferme la loupe sur une tache floue ou du sol nu ne fait que la fermer
+    if (loupe !== null) { loupe = null; const v = arme === null && !lame && question === null ? aLaCroix(viseeSous) : null; if (v !== null && !v.nette) { dire('feuilleFermee'); return; } }
     if (lame) {
       const b = boutTrait;
       if (b === null) { boutTrait = { ...croix, valide: true, de: 0, a: 1 }; suivie = proposee; return; }
