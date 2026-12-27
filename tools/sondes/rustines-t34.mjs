@@ -8,8 +8,9 @@
 // Les deux se lisent à chaque partie dans globalThis.T34 ({ scelle, raid }) ; éteintes, le jeu est au bit près celui du dépôt.
 import { registerHooks } from 'node:module';
 
-globalThis.T34 = { scelle: false, raid: false };
+globalThis.T34 = { scelle: false, raid: false, elle: process.env.ELLE === '1' };
 export const MOTIFS = Object.freeze([
+  ['/src/logique/lieux/charger.js', 'poserRivale(monde, d, r, curiosite, ouvertes);', 'poserRivale(monde, d, r, globalThis.T34.elle ? 1 : curiosite, ouvertes);'],
   ['/src/logique/organes/organes.js', 'monde.travail.organes.citerne[i] === 1 ? PERTE_CITERNE : taux;', 'monde.travail.organes.citerne[i] === 1 ? (globalThis.T34.scelle && monde.proprio[i] === 1 ? 0 : PERTE_CITERNE) : taux;'],
   ['/src/logique/rivales/rivale.js', 'const c = T.candidats[T.n++]; utiliteDans(c, g, w); }\n  // le Front commun', 'const c = T.candidats[T.n++]; utiliteDans(c, g, w); if (globalThis.T34.raid) c.U = 1e9; }\n  // le Front commun'],
 ]);

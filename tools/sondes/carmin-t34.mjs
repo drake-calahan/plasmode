@@ -150,6 +150,7 @@ export const REGLES = Object.freeze({
   toutes: d => { usure(d); usureMorsure(d); appelDroit(d); priorite(d); tenir(d); coeur(d); coeurFixe(d); coeurCourt(d); route(d); relier(d); curiosite(d); tresor(d); },
   sansDroit: d => { REGLES.toutes(d); delete d.appelDroit; },   // (décision 239 : l'Appel droit fait perdre au dédale)
   calme: d => { REGLES.coeurCourt(d); curiosite(d); },   // rien ne part sans ordre, et le partage du sucre reste celui du lieu
+  course: d => { REGLES.calmeTenir(d); const p = JSON.parse(process.env.PLACES ?? '{}'); for (const k in p) if (k === 'elle') Object.assign(d.rivales[0].depart, p[k]); else if (k === 'goutte') d.rivales[0].goutte = p[k]; else Object.assign(d.gisements[k], p[k]); },
   calmeTenir: d => { REGLES.calme(d); tenir(d); },   // et [Tenir]
   sansCarmin: d => { d.rivales = []; d.ambitions = d.ambitions.filter(a => ![3, 4].includes(a)); }, riche: d => { for (const g of d.gisements.slice(0, 3)) g.richesse10 = 22; },   // qui prive le joueur de sa seconde colonie : elle, ou le débit de ses trois flocons (15, et 22 ici) ?
   depart: d => { d.gisements[0].parCellule = d.gisements[1].parCellule; }, calmeDepart: d => { REGLES.calme(d); REGLES.depart(d); },   // aucune règle : son flocon de départ, 299 S, en a 715 comme les deux d'à côté
@@ -178,7 +179,7 @@ export const JEUX = Object.freeze({
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais') J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais') J[f] = true; else if (f === 'centre' || f === 'centre1') J.centre = f === 'centre' ? [1] : [1, C1]; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
   return J;
 }
 const FIN = 7200, FAIM = 3, AVANT = 30, CARMIN_COLONIES = [C1, C2];
@@ -240,6 +241,17 @@ function relayer(vue, distances, sortie) {
   }
   if (nourris < 2 && choix !== null) sortie.push({ type: 'appeler', x: choix.x, y: choix.y, typeAppel: choix.type });
 }
+// (la course au centre : dès 0:00, un Appel au centre à la place de celui du nord, jusqu'à ce que l'un des deux y soit)
+function courir(vue, sortie, apres) {
+  const c = cibleGisement(vue, 3); if (c === null || (c.ligne >= 0 && (touche(vue, c) || !(vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 0)))) return false;
+  for (let y = c.y - 2; y <= c.y + 2; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (vue.proprio[y * vue.W + x] === 2) return false;
+  const pres = (o, n, d) => (o.x - n.x) ** 2 + (o.y - n.y) ** 2 <= d * d, autres = apres.map(n => cibleGisement(vue, n)).filter(n => n !== null);
+  for (let k = sortie.length - 1; k >= 0; k--) if ((sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') && autres.some(n => pres(sortie[k], n, 8))) sortie.splice(k, 1);
+  for (let q = 0; q < EP_LIGNES; q++) { const b = q * EP_LARGEUR; if (vue.epingles[b + EP_NUMERO] === VIDE || !pres({ x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }, c, 8)) continue;
+    if (c.type === 'gisement' && vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.gisement && !sortie.some(o => o.type === 'remplacer' && pres(o, c, 8))) sortie.push({ type: 'remplacer', epingle: vue.epingles[b + EP_NUMERO], x: c.x, y: c.y }); return true; }
+  if (!sortie.some(o => o.type === 'appeler' && pres(o, c, 8)) && jetonsLibres(vue) - sortie.filter(o => o.type === 'appeler').length > 0) sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: c.type });
+  return true;
+}
 // ([Tenir] sur un gisement que son corps touche : une épingle, un jeton, tant qu'elle est là)
 function tenirSesColonies(vue, sortie, m) {
   let libres = jetonsLibres(vue) - sortie.filter(c => c.type === 'appeler' || c.type === 'pousser').length;
@@ -255,7 +267,7 @@ function politique(vue, distances, sortie, m) {
   const n = politiqueCarmin(vue, distances, sortie, m), J = m.jeu;
   if (!decide(vue.tic) || (n > 0 && sortie[0].type === 'pioche')) return n;
   if (J.plan !== undefined) { for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') sortie.splice(k, 1); suivrePlan(vue, sortie, m); }
-  if (J.relais === true) relayer(vue, distances, sortie);
+  if (!(J.centre !== undefined && courir(vue, sortie, J.centre)) && J.relais === true) relayer(vue, distances, sortie);
   if (J.tient !== undefined && m.tenir && vue.tic >= FIN - 60 * (J.des ?? 120) - 1) tenirSesColonies(vue, sortie, m);
   if (J.moisson !== undefined && vue.tic >= FIN - 60 * J.moisson - 1) {
     for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
@@ -269,7 +281,7 @@ function politique(vue, distances, sortie, m) {
   if (L !== null) {
     if (Y.but !== but[0]) { Y.but = but[0]; Y.dit = null; m.pille.clear(); }
     const pouls = (but[0] - vue.tic) / 60, tiens = CARMIN_COLONIES.map(c => { const g = ligneGisement(vue, c); return g >= 0 && tenu(vue, g) && !m.antibiotique.has(c); }), vise = but[1] + 2;
-    const plancher = J.paie !== true ? PLANCHER : but[0] === FIN ? 0 : PLANCHER_PAIE, repos = J.repos ?? (J.paie === true ? REPOS_PAIE : 0);
+    const plancher = J.paie !== true ? J.plancher ?? PLANCHER : but[0] === FIN ? 0 : PLANCHER_PAIE, repos = J.repos ?? (J.paie === true ? REPOS_PAIE : 0);
     const dire = cran => prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? cran : x)), garde: plancher }).stock, dit = dire(2);
     if (Y.dit === null && (dit >= vise || pouls <= DERNIER)) { Y.dit = [arrondi(pouls), arrondi(dit)]; Y.dits.push(Y.dit); }
     const assez = J.paie === true && but[0] !== FIN && Y.dit !== null && dire(0) >= vise;
