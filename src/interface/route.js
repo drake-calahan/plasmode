@@ -12,6 +12,7 @@
 // en une fois ; la commande s'arrête au premier refusé, `refus` ici. Et la logique met à jour les morceaux déliés une fois par
 // seconde : dans la seconde qui suit une rupture, l'aperçu les voit avant elle.
 import { tronquer } from './garde.js';
+import { gisementDe } from './vue-ecran.js';
 import { JOUEUR, PROPRIO_MUR, RAISONS, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES } from './lecteur-trame.js';
 
 /** Le nombre de jalons d'une Route, et la portée d'un Appel en cellules (parametres.js, porteeIntention). */
@@ -123,21 +124,69 @@ export function morceauRompu(vue, c) {
   }
   return mieux;
 }
+/**
+ * (T2b-11, le huitième joueur neuf) Le bras d'une Route : la cellule la plus proche de la cible de `t.dist` (distancesA) sur le bras qui a passé la cellule `p`, son jalon d'avant ; −1 si ton corps
+ * n'y passe plus. Ce bras : ce que ton corps atteint depuis `p`, ou depuis la cellule de ton corps à BRAS_PRES pas de lui au plus (il a maigri), en BRAS_LONG fois le chemin qui reste au plus ;
+ * un autre bras, qu'on ne rejoint qu'en repassant par le cœur, n'en est pas.
+ */
+const BRAS_PRES = 2, BRAS_LONG = 1.5, BRAS_PLUS = 5;
+function boutDuBras(vue, p, t) {
+  const { W, H, proprio } = vue, { dist, vu, cellule } = t, px = p % W, py = (p - px) / W;
+  if (!(dist[p] < LOIN)) return -1;
+  corpsRelieDans(vue, t);
+  let a = -1;
+  for (let y = Math.max(0, py - BRAS_PRES); y <= Math.min(H - 1, py + BRAS_PRES); y++) for (let x = Math.max(0, px - BRAS_PRES); x <= Math.min(W - 1, px + BRAS_PRES); x++) {
+    const i = y * W + x; if (vu[i] === 1 && (a < 0 || (x - px) * (x - px) + (y - py) * (y - py) < (a % W - px) * (a % W - px) + (((a - a % W) / W) - py) * (((a - a % W) / W) - py))) a = i;
+  }
+  if (a < 0) return -1;
+  const longueur = BRAS_LONG * dist[p] / PAS + BRAS_PLUS;
+  let mieux = a; vu[a] = 2; cellule[0] = a;
+  for (let q = 0, n = 1, bout = 1, pas = 0; q < n; q++) {
+    if (q === bout) { bout = n; if (++pas > longueur) break; }
+    const i = cellule[q], x = i % W, y = (i - x) / W;
+    if (dist[i] < dist[mieux] || (dist[i] === dist[mieux] && i < mieux)) mieux = i;
+    for (let v = 0; v < 8; v++) { const j = pasOuvert(proprio, W, H, x, y, v); if (j >= 0 && vu[j] === 1) { vu[j] = 2; cellule[n++] = j; } }
+  }
+  return mieux;
+}
+const MANQUE = { n: 0, c: -1 };
+/** (T2b-11) Ce qui manque au bras d'une Route, celui du jalon d'avant `p`, pour toucher sa cible `c` (une cellule du flocon, s'il y en a un là), ou ton corps qui y est déjà : `{ n, c }`, le moins de
+ * cellules à pousser, et le bout du bras ; n = 0, il y est ; n = −1, ton corps ne passe plus en `p`. L'objet est repris à l'appel suivant. */
+export function manqueDeRoute(vue, p, c) {
+  const { W, H, proprio } = vue, t = tamponsDe(vue.N), { dist, vu, cellule } = t, g = gisementDe(vue, c), la = i => i === c || (g >= 0 && gisementDe(vue, i) === g);
+  distancesA(vue, c, t); const b = boutDuBras(vue, p, t);
+  MANQUE.c = b; MANQUE.n = b < 0 ? -1 : 0;
+  if (b < 0 || la(b)) return MANQUE;
+  // de proche en proche depuis le bout, hors de ton corps (1, et 2 le bras de la Route) ; 3 : déjà vu
+  cellule[0] = b;
+  for (let q = 0, n = 1, bout = 1, pas = 0; q < n; q++) {
+    if (q === bout) { if (MANQUE.n > 0) break; bout = n; pas++; }   // MANQUE.n > 0 : le flocon à un pas de ce rang-ci ; toucher l'autre bras, au même rang, est plus court
+    const i = cellule[q], x = i % W, y = (i - x) / W;
+    for (let v = 0; v < 8; v++) {
+      const j = pasOuvert(proprio, W, H, x, y, v); if (j < 0 || vu[j] === 3) continue;
+      if (vu[j] !== 0) { if (dist[j] < dist[b]) { MANQUE.n = pas; return MANQUE; } continue; }   // l'autre bras, plus près de la cible
+      if (la(j)) MANQUE.n = pas + 1;
+      vu[j] = 3; cellule[n++] = j;
+    }
+  }
+  return MANQUE;
+}
 /** Dans `dist` (Int32Array de N cases) : les distances à la cellule c (distancesA), INATTEIGNABLE sans chemin. */
 export function distancesVers(vue, c, dist) { const t = tamponsDe(vue.N); distancesA(vue, c, t); dist.set(t.dist); }
 export const INATTEIGNABLE = LOIN;
 /**
  * Juge le jalon (x, y), étape partie de la cellule `depart` (−1 : le corps) : rend sa cause (CAUSES_JALON ; null s'il est accepté), et laisse
- * dans `t.dist` les distances à lui, dans `t.depart` la cellule d'où part l'étape, −1 si elle n'a pas de chemin.
+ * dans `t.dist` les distances à lui, dans `t.depart` la cellule d'où part l'étape, −1 si elle n'a pas de chemin. (T2b-11) `avant` : la cellule du jalon déjà passé (−1 : aucun), dont le bras
+ * porte la suite ; ce bras mort, l'étape part du plus près.
  */
-function jugerJalon(vue, x, y, depart, t) {
+function jugerJalon(vue, x, y, depart, t, avant = -1) {
   const { W, H, proprio } = vue;
   t.depart = -1;
   if (!(Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < W && y < H)) return CAUSES_JALON.maille;
   if (proprio[y * W + x] === PROPRIO_MUR) return CAUSES_JALON.mur;
   distancesA(vue, y * W + x, t);
   const { dist, corps } = t;
-  let a = depart;
+  let a = depart < 0 && avant >= 0 ? boutDuBras(vue, avant, t) : depart;
   if (a < 0) for (let q = 0, n = corpsRelieDans(vue, t); q < n; q++) { const i = corps[q]; if (a < 0 || dist[i] < dist[a] || (dist[i] === dist[a] && i < a)) a = i; }
   if (a >= 0 && dist[a] < LOIN) t.depart = a;
   return a < 0 || !(dist[a] < PORTEE_JALON * PAS) ? CAUSES_JALON.portee : null;
@@ -174,13 +223,13 @@ export function apercuRoute(vue, jalons) {
   sortie.complete = sortie.refus === null && jalons.length >= JALONS_MIN;
   return sortie;
 }
-/** Le `chemin` d'apercuRoute seul, écrit dans la liste `sortie`, reprise d'un appel à l'autre : il n'alloue rien (trace-ordres.js). */
-export function cheminRouteDans(vue, jalons, sortie) {
+/** Le `chemin` d'apercuRoute seul, écrit dans la liste `sortie`, reprise d'un appel à l'autre : il n'alloue rien (trace-ordres.js). (T2b-11) `avant` : la cellule du jalon déjà passé, −1 sans lui. */
+export function cheminRouteDans(vue, jalons, sortie, avant = -1) {
   const t = tamponsDe(vue.N);
   let n = 0, depart = -1;
   for (let k = 0; k < jalons.length && k < JALONS_MAX; k++) {
     const x = jalons[k][0], y = jalons[k][1];
-    if (jugerJalon(vue, x, y, depart, t) !== null) continue;
+    if (jugerJalon(vue, x, y, depart, t, avant) !== null) continue;
     n = cheminDans(vue, t.dist, t.depart, sortie, n > 0 ? n - 1 : 0);   // le jalon d'avant finit une étape et commence l'autre
     depart = y * vue.W + x;
   }

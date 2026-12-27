@@ -43,14 +43,15 @@ test('J3-87 (Traces) : la lentille Traces n\'est dans la rotation que si le lieu
     const ctl = creerControle({ camera: cam, ...options });
     ctl.trame(creerLecteur().lire(tampon));
     const l = [];
-    for (let k = 0; k < n; k++) { ctl.bouton('lentille'); l.push(ctl.etat().lentille); }
+    // (refondu, T2b-11 : allumée, elle s'éteint au premier coup, et le coup d'après ouvre la suivante. Forme d'avant : chaque coup passait à la suivante, l'extinction après la dernière)
+    for (let k = 0; k < n; k++) { if (k > 0) { ctl.bouton('lentille'); assert.equal(ctl.etat().lentille, 0); } ctl.bouton('lentille'); l.push(ctl.etat().lentille); }
     return l;
   };
   const notions = ['appel', 'coupe'];
-  assert.deepEqual(suite({ notions, solidite: 2, besoins: true, traces: true }, 6), [1, 2, 3, 4, 0, 1], 'Flux → Solidité → Besoins → Traces → aucune');
-  assert.deepEqual(suite({ notions, solidite: 0, traces: true }, 4), [1, 4, 0, 1], 'Flux → Traces → aucune');
-  assert.deepEqual(suite({ notions, solidite: 2, besoins: true }, 5), [1, 2, 3, 0, 1], 'Traces fermée : hors de la rotation');
-  assert.deepEqual(suite({ traces: true }, 3), [1, 0, 1], 'le contrôle du J1 (sans notions) garde Flux et aucune');
+  assert.deepEqual(suite({ notions, solidite: 2, besoins: true, traces: true }, 5), [1, 2, 3, 4, 1], 'Flux → Solidité → Besoins → Traces → Flux');
+  assert.deepEqual(suite({ notions, solidite: 0, traces: true }, 3), [1, 4, 1], 'Flux → Traces → Flux');
+  assert.deepEqual(suite({ notions, solidite: 2, besoins: true }, 4), [1, 2, 3, 1], 'Traces fermée : hors de la rotation');
+  assert.deepEqual(suite({ traces: true }, 2), [1, 1], 'le contrôle du J1 (sans notions) garde Flux et aucune');
 });
 
 test('J3-87 (Traces) : sur une trame fabriquée, un point par case salée et un voile par cellule habituée, lus du champ 43', () => {
