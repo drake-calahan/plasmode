@@ -26,10 +26,12 @@ import { lireLieu } from '../automates/scriptes.mjs';
 import { evenements, soumettreJoueur } from '../../src/jeu/partie.js';
 import { creerPropositions, brasARelier, conseilCoeur, PAS_PROPOSITION } from '../../src/interface/propositions.js';
 import { apercuRoute } from '../../src/interface/route.js';
-import { traitQuiAffame } from '../../src/interface/coupe-proposee.js';
+import { traitQuiAffame, BRAS_TRAIT } from '../../src/interface/coupe-proposee.js';
+import { coeurAzur } from '../../src/interface/vue-ecran.js';
+import { refusCoupe, surLaLame, traitALaPortee } from '../../src/interface/offre.js';
 import { coeursMobiles } from '../../src/interface/ordres.js';
 import { jetonsLibres } from '../../src/interface/automates/scripte.js';
-import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, BI_REVENU, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, JOUEUR, VIDE } from '../../src/interface/lecteur-trame.js';
+import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, PL_BOUT, PL_TRAIT, BI_REVENU, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, JOUEUR, VIDE } from '../../src/interface/lecteur-trame.js';
 
 /** Le temps de lire la bulle, et celui d'attendre un jeton levé (tics). */
 export const REACTION = 20, ATTENTE = 120, MINUTE = 600;
@@ -62,11 +64,29 @@ export function creerMarche() {
     },
   };
 }
+/** Le témoin de 217-3 (décision 218, lot T2b-10) : la Lame du même joueur, au même moment et au même prix, sans lire l'annonce. `ou` : « proche », en travers de la ligne qui va de son cœur à la cellule
+ * d'Azur en vue la plus proche de lui, parmi celles à portée ; « hasard », une cellule d'Azur en vue et à portée, et une inclinaison, tirées de `des`. Aussi longue que la lumière le permet, comme le
+ * trait proposé, et jamais refusée ; null sans une telle cellule. */
+export function coupeSansLire(vue, ou, des = () => 0.5) {
+  const { W, H, proprio: P, porteeLame: Z } = vue, coeur = coeurAzur(vue); if (coeur < 0) return null;
+  const hx = coeur % W, hy = (coeur - hx) / W, cible = P[coeur], eclairee = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (Z[y * W + x] & (PL_TRAIT | PL_BOUT)) !== 0, L = [];
+  for (let i = 0; i < vue.N; i++) { const x = i % W, y = (i - x) / W; if (P[i] === cible && i !== coeur && eclairee(x, y)) L.push({ i, x, y, d: ou === 'proche' ? (x - hx) ** 2 + (y - hy) ** 2 : des() }); }
+  for (const { x, y } of L.sort((a, b) => a.d - b.d || a.i - b.i)) {
+    const a = ou === 'proche' ? Math.atan2(y - hy, x - hx) + Math.PI / 2 : des() * Math.PI, bout = s => { let u = x, w = y; for (let t = 1; t <= BRAS_TRAIT; t++) { const p = Math.round(x + s * t * Math.cos(a)), q = Math.round(y + s * t * Math.sin(a)); if (!eclairee(p, q)) break; u = p; w = q; } return [u, w]; };
+    const [x0, y0] = bout(-1), [x1, y1] = bout(1), c = { type: 'couper', x0, y0, x1, y1, cible };
+    if ((x0 !== x1 || y0 !== y1) && traitALaPortee(vue, c) === c && !surLaLame(c, hx, hy) && refusCoupe(vue, c, x, y) === 0) return c;
+  }
+  return null;
+}
+// un tirage par graine (mélange de 32 bits) : le témoin au hasard est le même à chaque rejeu
+function des(graine) { let h = Math.imul(graine + 1, 0x9E3779B1) | 0; return () => { h = Math.imul(h ^ (h >>> 15), 0x85EBCA6B) + 0x6D2B79F5 | 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; }; }
+
 /** Le joueur qui suit l'écran : à donner à partieEcranJ2 (`suivre`, `voir`) ; `suit` : false, il lit et ne fait rien ; `sauf` : les propositions qu'il lit et ne suit
- * pas ; `leve` : sans Appel libre, l'épingle qu'un « joueur » lèverait (quiLever), ou la plus « vieille » (forme d'avant) ; `coeur` : il mène aussi son cœur affamé là où [Cœur] armé le marque. */
-export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur', coeur = false } = {}) {
+ * pas ; `leve` : sans Appel libre, l'épingle qu'un « joueur » lèverait (quiLever), ou la plus « vieille » (forme d'avant) ; `coeur` : il mène aussi son cœur affamé là où [Cœur] armé le marque ;
+ * `aveugle` : à la coupe proposée, il coupe au même moment sans la lire (coupeSansLire, « proche » ou « hasard », tiré de `graine`). */
+export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur', coeur = false, aveugle = null, graine = 0 } = {}) {
   const L = lireLieu(lieu), Q = creerPropositions({ notions: [...L.notions, ...(L.aides ?? [])] }), propositions = [], refus = {}, envois = [], ob = L.objectif?.type === 'relie' ? L.objectif : null, mesures = { revenu: 0, ...(ob ? { coupure: ob.prelevements.map(() => 0) } : {}) };
-  const marche = creerMarche(); let P = null, courante = null, attente = null, marquee = null, repos = 0;
+  const marche = creerMarche(), hasard = des(graine); let P = null, courante = null, attente = null, marquee = null, repos = 0;
   const ctx = arme => ({ etat: { jusquici: null, ...(arme ? { arme } : {}) }, rencontre: false, carte: false });
   const donner = c => { envois.push(c.type); soumettreJoueur(P, c); };
   // l'ordre `c` avec un Appel libre, ou celui que rend l'épingle `aLever` (celle que choisit `leve`, sinon)
@@ -79,7 +99,7 @@ export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur', coe
     const { x, y } = p.ancre;
     if (p.id === 'dabord') { const e = epingles(vue).find(q => q.x === x && q.y === y); o.fait = e ? 'fait' : 'impossible'; if (e) donner({ type: 'prioriser', epingle: e.n }); return; }
     if (p.id === 'lever') { o.fait = epingles(vue).some(q => q.n === p.numero) ? 'fait' : 'impossible'; if (o.fait === 'fait') donner({ type: 'rappeler', epingle: p.numero }); return; }
-    if (p.id === 'lame') { const t = traitQuiAffame(vue); o.fait = t === null ? 'impossible' : 'fait'; if (t !== null) donner(t.coupe); return; }
+    if (p.id === 'lame') { const t = traitQuiAffame(vue); o.fait = t === null ? 'impossible' : 'fait'; if (t === null) return; const c = aveugle === null ? t.coupe : coupeSansLire(vue, aveugle, hasard); if (c === null) o.fait = 'impossible'; else donner(c); return; }
     if (p.id === 'relier') { poser(vue, o, v => { const b = brasARelier(v); return b === null ? null : { type: 'appeler', ordre: 'relier', x: b.a[0], y: b.a[1], x2: b.b[0], y2: b.b[1] }; }); return; }
     if (p.id === 'tenir') { poser(vue, o, v => (v.proprio[y * v.W + x] === JOUEUR ? { type: 'appeler', x, y, ordre: 'tenir' } : null)); return; }
     if (p.id === 'route') { const e = epingles(vue).find(q => q.x === x && q.y === y); poser(vue, o, v => { const jalons = routeVers(v, x, y); return jalons === null ? null : { type: 'appeler', ordre: 'route', jalons }; }, e?.n ?? null); }

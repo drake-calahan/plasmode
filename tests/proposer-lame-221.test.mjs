@@ -15,7 +15,7 @@ import { creerHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, versEcranDans } from '../src/interface/camera.js';
 import { COULEURS_LAME } from '../src/interface/trace-lame.js';
-import { creerPartie, avancerPartie, mondeDe, prendreTrame, rendreTrame, republierTrame } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, journal, mondeDe, prendreTrame, rendreTrame, republierTrame } from '../src/jeu/partie.js';
 import { lancerFantome, ecrireFantome, annulerFantome } from '../src/jeu/fantome.js';
 import { naitre } from '../src/logique/corps.js';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
@@ -23,7 +23,7 @@ import { creerDocument, role } from './aides/dom.mjs';
 import { vueDe } from './aides/viser-163.mjs';
 import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
-import { suivreEcran, REACTION } from '../tools/sondes/suivre-ecran.mjs';
+import { suivreEcran, coupeSansLire, REACTION } from '../tools/sondes/suivre-ecran.mjs';
 
 const AZUR = 2, NOTIONS = ['appel', 'coupe', 'morsure'], net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** Premier contact au tic 1 300, où deux flocons nourrissent Azur, le sien (4) et celui du centre (3) ; `vides` : ceux qu'on vide ; `vue` : ce que le joueur voit ; `k` : une cellule du joueur est
@@ -122,6 +122,15 @@ test('221 (b) : qui suit l\'écran la joue, REACTION tics après l\'avoir vue : 
   const s = scene(), S = suivreEcran('contact', { suit: true }), mange = () => s.lire(v => v.repasFlocons[F.RF_NUMERO] >= 0); let avant = null;
   for (let k = 0; k < 60; k++) { if (avancerPartie(s.P, 1, { auDela: true }) !== 1) break; S.suivre(s.P); s.lire(v => S.voir(v)); const q = S.propositions[0]; if (q?.fait === 'fait' && avant === null) avant = k; if (avant !== null && k > avant + 2) break; }
   assert.deepEqual([S.propositions[0]?.id, S.propositions[0]?.fait], ['lame', 'fait']); assert.ok(S.propositions[0].suivi - S.propositions[0].tic >= REACTION); assert.equal(mange(), false); assert.deepEqual(S.refus, {});
+});
+test('217-3 (218), le témoin : au même tic que qui suit l\'écran, au même prix, la Lame du même joueur qui ne lit pas l\'annonce ; « proche », en travers, au plus près de son cœur ; « hasard », le même tirage pour la même graine', () => {
+  const jouer = aveugle => { const s = scene(), S = suivreEcran('contact', { suit: true, aveugle, graine: 7 }), l = []; for (let k = 0; k < 40 && l.length === 0; k++) { avancerPartie(s.P, 1, { auDela: true }); S.suivre(s.P, []); s.lire(v => S.voir(v)); l.push(...journal(s.P).filter(e => e.commande.type === 'couper').map(e => ({ ...e.commande, tic: e.tic }))); } return [l[0], S.propositions[0]]; };
+  const [lit, p] = jouer(null), [proche, q] = jouer('proche'), [hasard] = jouer('hasard'), [encore] = jouer('hasard'), bouts = c => [c.x0, c.y0, c.x1, c.y1];
+  assert.equal(p.fait, 'fait'); assert.deepEqual([q.tic, q.suivi, q.fait], [p.tic, p.suivi, 'fait']); assert.deepEqual([proche.tic, hasard.tic], [lit.tic, lit.tic]); assert.deepEqual(bouts(hasard), bouts(encore)); assert.notDeepEqual(bouts(proche), bouts(hasard));
+  // sur un bras droit, son cœur en (76, 60), la Lame éclairée de x = 83 à 85 : la plus proche est (83, 60), et le trait va en travers, de haut en bas
+  const v = fabrique(); assert.deepEqual(coupeSansLire(v, 'proche'), { type: 'couper', x0: 83, y0: 54, x1: 83, y1: 66, cible: AZUR });
+  for (const d of [0.1, 0.4, 0.9]) { const c = coupeSansLire(v, 'hasard', () => d); assert.equal(refusCoupe(v, c), 0); assert.equal(traitALaPortee(v, c), c); }
+  v.porteeLame.fill(0); assert.equal(coupeSansLire(v, 'proche'), null, 'hors de portée');
 });
 
 // ---------------------------------------------------------------- ce qui se referme en une naissance n'est pas coupé (217-1 : vraie 98 fois sur 100)

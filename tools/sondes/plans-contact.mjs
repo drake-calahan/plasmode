@@ -10,7 +10,7 @@
 // Tous traitent (épargnent) dès que son cœur est à leur merci. Une ligne JSON par partie (issue, tic, ordres décidés, coupes jouées par
 // lui et par Azur, refus et leur raison), puis un résumé par plan.
 //   node tools/sondes/plans-contact.mjs [--graines 1-20] [--plans attendre,vivres,…] [--sauf relier,route] [--leve vieille] [--coeur] [--suit]
-//     --suit : chaque plan suit en plus ce que l'écran propose (la Lame ; décision 221 b, lot T2b-10)
+//     --suit : chaque plan suit en plus ce que l'écran propose (la Lame ; décision 221 b, lot T2b-10) ; --aveugle proche|hasard, avec --suit : au même moment, la Lame sans lire où l'écran la montre (217-3)
 //     --sauf, --leve, --coeur (`ordres` ou --suit ; décision 209, lot T2b-6) : les propositions qu'il ne suit pas ; l'épingle qu'il lève sans Appel libre ; il mène son cœur là où [Cœur] armé
 //     le marque, ce que l'écran ne propose plus (suivre-ecran.mjs)
 import { pathToFileURL } from 'node:url';
@@ -120,10 +120,10 @@ export function joueurDePlan(plan) {
   };
 }
 
-/** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide) ; `sauf`, `leve`, `coeur` : voir suivreEcran ; `suit` : ce
+/** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide) ; `sauf`, `leve`, `coeur` : voir suivreEcran ; `aveugle` : son témoin (217-3) ; `suit` : ce
  * plan donne en plus les ordres que l'écran propose (décision 221 b), comme `ordres` le fait sur `vivres`. */
-export function mesurerPlan(plan, graine, { fin = null, sauf = [], leve = 'joueur', coeur = false, suit = false } = {}) {
-  const joueur = joueurDePlan(plan), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: suit || PLANS[plan].suit === true, sauf, leve, coeur });
+export function mesurerPlan(plan, graine, { fin = null, sauf = [], leve = 'joueur', coeur = false, suit = false, aveugle = null } = {}) {
+  const joueur = joueurDePlan(plan), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: suit || PLANS[plan].suit === true, sauf, leve, coeur, aveugle, graine });
   const p = partieEcranJ2('contact', graine, {
     duree: fin, decider: (o, sortie) => { const n = joueur(o, sortie); r.ordres += n; return n; },
     voir: S.voir,
@@ -136,12 +136,12 @@ export function mesurerPlan(plan, graine, { fin = null, sauf = [], leve = 'joueu
       }
     },
   });
-  return { ...r, ...(suit ? { suit } : {}), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus };
+  return { ...r, ...(suit ? { suit } : {}), ...(aveugle ? { aveugle } : {}), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
-  const [a, b = a] = lire('graines', '1-20').split('-').map(Number), suite = { sauf: lire('sauf', '').split(',').filter(Boolean), leve: lire('leve', 'joueur'), coeur: process.argv.includes('--coeur'), suit: process.argv.includes('--suit') };
+  const [a, b = a] = lire('graines', '1-20').split('-').map(Number), suite = { sauf: lire('sauf', '').split(',').filter(Boolean), leve: lire('leve', 'joueur'), coeur: process.argv.includes('--coeur'), suit: process.argv.includes('--suit'), aveugle: lire('aveugle', null) };
   for (const plan of lire('plans', Object.keys(PLANS).join(',')).split(',')) {
     const L = [];
     for (let g = a; g <= b; g++) { L.push(mesurerPlan(plan, g, suite)); console.log(JSON.stringify(L.at(-1))); }
