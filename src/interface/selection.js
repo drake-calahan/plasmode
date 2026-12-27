@@ -103,6 +103,12 @@ export function surGoutte(vise, x, y, echelle, jalon = false) {
   const e = jalon && vise.ecran > 0 ? vise.ecran : 1;
   return Math.hypot(ECART[0] * echelle, ECART[1] * echelle + (jalon ? TETE_JALON * e : TETE_EPINGLE)) <= (jalon ? RAYON_JALON * e : RAYON_TETE);
 }
+/** (T2b-11) La distance du doigt `vise` à la goutte d'une épingle que la trame ne montre pas encore, à la cellule (x, y), en px ; Infinity si le doigt ne l'a pas : les mêmes places que pour
+ * une épingle posée (choisir, plus bas), sa pointe à l'aimant `aimant` près, ou sa tête. */
+export function presDeGoutte(vise, x, y, echelle, aimant, jalon = false) {
+  const d = ecartDessin(vise.x, vise.y, x + 0.5, y + 0.5, vise) * echelle;
+  return surGoutte(vise, x, y, echelle, jalon) ? 0 : d <= aimant + RAYON_EPINGLE ? d : Infinity;
+}
 const celluleSous = (vue, x, y) => (fini(x) && fini(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H) ? Math.floor(y) * vue.W + Math.floor(x) : -1;
 
 /** Le rayon du cœur de rang `rang` dans coeurs[] (champ 11), en cellules : 0,6, 1 gonflé, 0 pour une ligne vide. */

@@ -217,11 +217,12 @@ test('J1-17 : dans la loupe, le toucher choisit sous le doigt (la forme la plus 
 });
 
 test('J1-17 : toucher son corps sur un flocon révélé — l\'Appel sur le flocon ; à côté du flocon, rien (pas d\'aimant depuis le corps)', () => {
-  const b = banc({ structures: [], coeurs: [{ x: 60, y: 70 }], epingles: [], jetons: { libres: 2 } });
-  b.toucher(b.ecran(50, 52));   // une cellule de la goutte, dans le disque de F0
+  const neuf = () => banc({ structures: [], coeurs: [{ x: 60, y: 70 }], epingles: [], jetons: { libres: 2 } });
+  let b = neuf(); b.toucher(b.ecran(50, 52));   // une cellule de la goutte, dans le disque de F0
   assert.deepEqual(b.soumis, [appeler(50, 52, 'gisement')]);
-  b.toucher(b.ecran(50, 54));   // une cellule de la goutte hors du disque de F0, à 0,7 cellule de lui
-  assert.deepEqual(b.soumis, [appeler(50, 52, 'gisement')]);
+  // (refondu, T2b-11 : sur une table neuve ; forme d'avant : le même banc, où le second toucher, à deux cases de l'épingle encore en route, ouvre maintenant sa feuille)
+  b = neuf(); b.toucher(b.ecran(50, 54));   // une cellule de la goutte hors du disque de F0, à 0,7 cellule de lui
+  assert.deepEqual(b.soumis, []);
   assert.deepEqual([b.etat().feuille, b.etat().loupe, b.etat().question], [null, null, null]);
 });
 
@@ -230,14 +231,15 @@ test('J1-17 : toucher son corps sur un flocon révélé — l\'Appel sur le floc
 // (centre de la cellule à r au plus) laisse dehors, est sur le flocon dessiné : l'Appel va à la cellule du disque la plus
 // proche. Hors du cercle dessiné, toucher son corps ne produit toujours rien (essai précédent).
 test('J1-17 : toucher son corps dans le cercle dessiné d\'un flocon révélé, hors du disque des cellules — l\'Appel sur le flocon', () => {
-  const b = banc({ structures: [], coeurs: [{ x: 60, y: 70 }], epingles: [], jetons: { libres: 2 } });
+  const neuf = () => banc({ structures: [], coeurs: [{ x: 60, y: 70 }], epingles: [], jetons: { libres: 2 } });
+  let b = neuf();
   // F0 en (52, 52), rayon 2 : la cellule (51, 54) est hors du disque (√5 > 2), le point (51,66 ; 54,17) est à 1,87 cellule
   // du centre (52,5 ; 52,5), dans le cercle dessiné de rayon 2,5
   b.toucher(b.ecran(51.66, 54.17));
   assert.deepEqual(b.soumis, [appeler(51, 53, 'gisement')]);
-  // juste hors du cercle dessiné (2,6 cellules du centre), toujours sur le corps : rien
-  b.toucher(b.ecran(52.5 - 2.6 * Math.SQRT1_2, 52.5 + 2.6 * Math.SQRT1_2));
-  assert.equal(b.soumis.length, 1);
+  // juste hors du cercle dessiné (2,6 cellules du centre), toujours sur le corps : rien (refondu, T2b-11 : une table neuve, comme à l'essai précédent)
+  b = neuf(); b.toucher(b.ecran(52.5 - 2.6 * Math.SQRT1_2, 52.5 + 2.6 * Math.SQRT1_2));
+  assert.equal(b.soumis.length, 0);
   assert.deepEqual([b.etat().feuille, b.etat().loupe, b.etat().question], [null, null, null]);
 });
 

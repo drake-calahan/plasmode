@@ -89,11 +89,15 @@ test('les relevés de la troisième réunion portent les bornes de 191 (d) que l
   const S = r => X.filter(x => x.sonde === 'detour' && x.regle === r).flatMap(x => x.coupure); assert.deepEqual(['v2', 'droit'].map(r => [S(r).length, S(r).filter(x => x > 0).length, Math.round(S(r).reduce((n, x) => n + x, 0) / 40)]), [[40, 21, 143], [40, 17, 127]], 'Le détour : les prélèvements qui privent le corps du flocon riche, et les tics sans lui');
 });
 
-test('le cas nommé du rapport (§ 11) : Premier contact, graine 3, tic 1470 — l\'Appel vers (76, 55) passe au-dessus d\'Azur, la Poussée vers la même épingle bute sur elle, et quinze cellules le long du trait la mèneraient seize cases plus près', () => {
+// refondu à la décision 211 (d) (cahier du J3, § 0.93 : la Poussée contourne Azur, comme l'Appel) ; forme d'avant : « l'Appel vers (76, 55) passe au-dessus d'Azur, la Poussée vers la même épingle bute sur elle, et quinze
+// cellules le long du trait la mèneraient seize cases plus près » et « assert.deepEqual([jugerChemin(m, org, e, …, 15, 15, false), W.cause], [0, CAUSES_POUSSEE.rivale]); » : c'est encore vrai là où l'Appel ne va pas droit
+test('le cas nommé du rapport (§ 11) : Premier contact, graine 3, tic 1470 — l\'Appel vers (76, 55) passe au-dessus d\'Azur, la Poussée vers la même épingle en fait le tour, et ses quinze cellules la mènent seize cases plus près', () => {
   const c = JSON.parse(readFileSync(new URL('../docs/v2/s1/releves/t2b1c-poussee-cas.json', import.meta.url), 'utf8')), P = creerPartie(lireLieu(c.lieu), { graine: c.graine, journal: c.journal });
   assert.deepEqual([c.lieu, c.graine, c.tic, c.journal.map(o => [o.tic, o.commande.x, o.commande.y])], ['contact', 3, 1470, [[1, 49, 55], [1, 34, 35], [540, 76, 55]]]);
   avancerPartie(P, c.tic, { auDela: true }); const m = mondeDe(P), org = m.organismes[1], e = org.etat.intentions.find(x => x.x === c.epingle[0] && x.y === c.epingle[1]), W = m.travail.cheminPoussee;
   assert.deepEqual([m.tic, org.etat.intentions.length, [...e.passage].filter(v => v >= 0)], [1470, 1, [49, 55, 49, 52, 73, 53, 75, 55, 76, 55]]);
-  assert.deepEqual([jugerChemin(m, org, e, m.corps[org.etat.coeurs[0].cellule], 15, 15, false), W.cause], [0, CAUSES_POUSSEE.rivale]);
+  const juger = () => [jugerChemin(m, org, e, m.corps[org.etat.coeurs[0].cellule], 15, 15, false), W.cause], lieu = m.etatJ2.lieu;
+  m.etatJ2.lieu = { ...lieu, appelDroit: 0 }; assert.deepEqual(juger(), [0, CAUSES_POUSSEE.rivale]); m.etatJ2.lieu = lieu;
+  assert.deepEqual(juger(), [15, 0]); assert.equal(W.cellules[14], 53 * m.L + 64);
   assert.deepEqual([W.dOuvert - W.ouvert[53 * m.L + 64], W.dOuvert - W.ouvert[55 * m.L + 49]], [79, 0], 'en cinquièmes de case ; et le tronc est la cellule la plus proche par ce passage');
 });
