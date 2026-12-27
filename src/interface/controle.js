@@ -646,7 +646,9 @@ export function creerControle({
     garderQuestion(); loupe = null; feuille = null; feuilleGardee = null; lame = false;
   }
   // (décision 155 b) Ce que viserait un toucher au point de l'écran s'il n'y avait rien d'ouvert : la cible de son Appel, et
-  // `nette` si c'est un flocon ou une tache (le sol nu ne l'est pas) ; null s'il n'appellerait rien (une forme, Azur, le corps, un mur)
+  // `nette` si c'est un flocon montré où il reste à manger ; null s'il n'appellerait rien (une forme, Azur, le corps, un mur). (254 b 2) forme d'avant : une tache floue et un flocon vide aussi, et un bras partait où le
+  // joueur n'avait voulu que fermer
+  const montre = c => { const g = c.typeAppel === 'gisement' ? gisementDe(vue, c.y * vue.W + c.x) : -1; return g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0; };
   function viseeSous(sx, sy) {
     const w = pointVise(camera, sx, sy), sel = choisir(vue, w, camera.echelle, aimant()), x = Math.floor(w.x), y = Math.floor(w.y);
     if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H) || (j2 && surAzur(sx, sy, azurToile !== null && azurToile.repere)) || rivaleSous(sx, sy, w, sel.candidats) !== null) return null;
@@ -654,11 +656,11 @@ export function creerControle({
     if (formes.candidats.length > 0 && !(j2 && appelSurCorps(formes))) return null;
     const i = y * vue.W + x, p = vue.proprio[i];
     if (p === PROPRIO_MUR) return null;
-    if (p === JOUEUR) { const f = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w); return f === null ? null : { cible: f, nette: true }; }
+    if (p === JOUEUR) { const f = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w); return f === null || !montre(f) ? null : { cible: f, nette: true }; }
     const cible = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
-    return cible === null ? null : { cible, nette: cible.typeAppel === 'gisement' || tacheDe(vue, i) >= 0 };
+    return cible === null ? null : { cible, nette: montre(cible) };
   }
-  // Le toucher qui ferme un état : l'Appel s'il vise un flocon ou une tache ; sinon `mot` s'il visait le sol nu. (décision 157 b)
+  // Le toucher qui ferme un état : l'Appel s'il vise un flocon montré ; sinon `mot` s'il visait le sol. (décisions 157 b, 254 b 2)
   // Sur une autre épingle que celle de la feuille fermée (`numero`), sa feuille s'ouvre : un toucher, un effet
   function appelerEnFermant(sx, sy, mot, numero = VIDE) {
     const w = pointVise(camera, sx, sy), candidats = choisir(vue, w, camera.echelle, aimant()).candidats, c = candidats[0];
