@@ -71,7 +71,7 @@ const MUTATIONS = [
   ['T3', 'le refus 33 sans rang dans la trame', TR, '(e.cause === CAUSES_RELIER.loin ? e.cellules : e.rang) | 0', '(e.cause === CAUSES_RELIER.loin ? e.cellules : e.epingle) | 0', vite],   // (S1-2a2 : 33 porte aussi une longueur ; motif d'avant : 'r === REFUS_JALON ? e.rang | 0 : ')
   // l'aperçu de l'écran
   ['A1', 'l\'aperçu s\'arrête au premier jalon', AP, 'k < JALONS_MAX; k++) {\n    const x = jalons[k][0], y = jalons[k][1], rang', 'k < 1; k++) {\n    const x = jalons[k][0], y = jalons[k][1], rang', vite],
-  ['A2', 'l\'aperçu part toujours du corps', AP, 'let a = depart;', 'let a = -1;', vite],
+  ['A2', 'l\'aperçu part toujours du corps', AP, 'boutDuBras(vue, avant, t) : depart;', 'boutDuBras(vue, avant, t) : -1;', vite],   // (refondue, T2b-11 : la suite d'une Route part de son bras ; forme d'avant, let a = depart)
   ['A3', 'l\'aperçu sans la portée', AP, 'return a < 0 || !(dist[a] < PORTEE_JALON * PAS) ?', 'return a < 0 ?', vite],
   ['A4', 'l\'aperçu mesure depuis un morceau délié', AP, 'for (let q = 0, n = corpsRelieDans(vue, t); q < n; q++) { const i = corps[q]; if (a < 0', 'for (let i = 0; i < proprio.length; i++) { if (proprio[i] !== JOUEUR) continue; if (a < 0', vite],
   ['A6', 'dans l\'aperçu, à égalité, l\'origine est la cellule du plus grand indice (K9, m4)', AP, '(dist[i] === dist[a] && i < a)', '(dist[i] === dist[a] && i > a)', vite],

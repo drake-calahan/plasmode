@@ -120,7 +120,7 @@ export const AIDE_GESTES = gele({
   pouls: 'Le bouton Pouls ouvre les crans ; chacun montre son effet chiffré avant le choix.',
   // (le bouton de la pioche garde son nom provisoire tant que la décision 49 n'est pas appliquée : rapport du lot d92)
   pioche: 'Touche une carte pour l\'ouvrir en grand, puis son bouton pour la choisir.',
-  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V change de lentille. B tenue ralentit le temps. Le bouton du milieu ou les flèches déplacent la vue.',
+  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V ou le bouton Lentille l\'allume et l\'éteint ; éteinte à l\'instant, un appui de plus ouvre la suivante, s\'il y en a une. B tenue ralentit le temps. Le bouton du milieu ou les flèches déplacent la vue.',
   croix: 'C pose une croix sur ton cœur, les flèches la mènent. Entrée donne l\'ordre, comme un toucher. Deux fois sur ton cœur : [Déplacer le cœur], là où il s\'ouvre. Échap range la croix.',
 });
 

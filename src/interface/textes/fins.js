@@ -212,6 +212,27 @@ export function ligneCoupes(compte, nommee = false) {
   return l.length === 0 ? null : l.join(' ');
 }
 
+/**
+ * (T2b-11, le huitième joueur neuf, nº 9) Le Détour : une ligne par coupe du scalpel dont il y a quelque chose à dire, d'après le suivi `compte` (compte-detour.js) : ton passage qui la contourne, l'autre
+ * chemin qui a tenu, ou ce qui s'est détaché, le second chemin déjà rompu, et qui l'a recousu. Forme d'avant : « Le flocon riche est resté relié » seulement, la même carte pour toutes les parties.
+ */
+export function lignesDetour(compte) {
+  const heure = t => duree(t + 1);
+  return compte.coupes.map(c => {
+    const tete = `À ${heure(c.t)}, le scalpel a`, une = c.n === 1;
+    if (c.genre === 'second') return `${tete} coupé un de tes deux chemins : l'autre a tenu.`;
+    if (c.genre === 'contourne') return `${tete} coupé ton bras : ton passage de ${heure(c.pose)} l'a contourné${c.entier ? ', et rien ne s\'est détaché' : ''}.`;
+    const part = `${tete} détaché ${une ? '1 cellule' : `${c.n} cellules`}${c.flocon ? ', et le flocon riche avec' : ''}${c.rompu >= 0 ? ` : le second chemin qui ${une ? 'la' : 'les'} tenait s'était rompu à ${heure(c.rompu)}` : ''}.`;
+    if (c.recousue < 0) return part;
+    const qui = PAR[c.par] ?? null, toutes = c.reste >= c.n, restes = c.reste === 1 ? 'celle qui restait' : `les ${c.reste} qui restaient`;
+    const fin = qui === null ? (toutes ? (une ? 'elle s\'est recousue' : 'elles se sont recousues') : `${restes} ${c.reste === 1 ? 's\'est recousue' : 'se sont recousues'}`) : toutes ? `${qui} ${une ? 'l\'a recousue' : 'les a recousues'}` : `${qui} a recousu ${restes}`;
+    return `${part} À ${heure(c.recousue)}, ${fin}.`;
+  });
+}
+/** (T2b-11) La victoire du Détour quand une coupe a détaché le flocon riche : « resté relié » serait faux, sa ligne le dit ; gagnée, il l'a été de nouveau avant la fin de la fenêtre. */
+export const DETOUR_REPRIS = 'Détaché par le scalpel, le flocon riche a été relié de nouveau à temps.';
+const PAR = gele({ poussee: 'ta Poussée', relier: 'ton passage', appel: 'ton Appel' });
+
 /** Ce qui a donné la victoire, ou null. */
 export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'contact' && (voieContact(choix, azur) ?? CHOIX_AZUR[choix])) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
 
@@ -219,18 +240,20 @@ export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'cont
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
  * défaite, sa cause puis « Pour gagner : … » (à Premier contact, sous un geste, le but seul : butContact). Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
  * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact, ligneCompte) ; `fin` : où elle en était au temps
- * écoulé (releverFin, fin-azur.js) ; à La lampe, { tenu } (finLampe).
+ * écoulé (releverFin, fin-azur.js) ; à La lampe, { tenu } (finLampe). (T2b-11) `detour` : au Détour, ce que le suivi des coupes a retenu (lignesDetour).
  */
-export function lignesFin(lieu, cause, choix = null, azur = null, fin = null) {
+export function lignesFin(lieu, cause, choix = null, azur = null, fin = null, detour = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
+  const coupes = lieu === 'detour' && detour !== null ? lignesDetour(detour) : [];
   if (cause === 'objectif') {
     const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
-    return [victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null].filter(l => l);
+    return [coupes.length > 0 && detour.coupes.some(c => c.flocon) ? DETOUR_REPRIS : victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter(l => l);
   }
   const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur, fin) : lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : null) ?? raisonFin(lieu, cause), g = (lieu === 'contact' ? butContact(cause, azur, fin) : null) ?? pourGagner(lieu);
   if (r !== null) lignes.push(r);
   const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null;
   if (c !== null) lignes.push(c);
+  lignes.push(...coupes);
   if (g) lignes.push(g);
   return lignes;
 }

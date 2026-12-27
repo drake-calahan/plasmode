@@ -24,7 +24,6 @@ export const MESSAGES_GESTE = gele({
   coeurFixe: 'Ton cœur est fixe dans ce lieu.',   // (décision 190 h)
   corps: 'C\'est ton corps : glisse d\'ici vers le sol ou un flocon pour appeler.',
   // (décision 155 b) ce qu'un état ouvert a pris d'un ordre : le toucher l'a fermé, il reste à refaire
-  dejaAppele: 'Un Appel part déjà vers ce flocon.',   // (décision 157 b)
   feuilleFermee: 'Feuille fermée : touche de nouveau pour appeler.',
   questionFermee: 'Ordre annulé : aucune épingle n\'a été remplacée.',
   apercuFerme: 'Aperçu fermé, rien n\'est fait : touche de nouveau pour appeler.',
@@ -470,6 +469,11 @@ export const LIGNE_AUTRE_BRAS = I('Ton Appel repart de ce bras : il est plus pr�
 /** (T2b-1b, décision 192 c) La fin d'une Route suit une odeur de même. */
 export const ODEUR_SUIVIE_ROUTE = I('L\'odeur menait ici : ta Route finit à ce flocon');
 export const LIGNE_ODEUR_ROUTE = I('L\'odeur que suivait ta Route s\'est montrée : elle finit maintenant à ce flocon.');
+/** (T2b-11, le huitième joueur neuf, nº 6) Une Route qu'un autre bras a finie avant elle : ce qui manque au sien, `n` cellules, au bout du bras et au carnet ; n < 0 : ce bras n'est plus là, rien ne se
+ * compte. Forme d'avant : l'épingle s'effaçait sans un mot. */
+const courte = n => `${n} cellule${n > 1 ? 's' : ''} trop courte`;
+export const routeCourte = n => `Route finie : ${courte(n)}`;
+export const ligneRouteFinie = n => `Route finie : un autre bras est arrivé le premier.${n > 0 ? ` Celle-ci reste ${courte(n)}.` : ''}`;
 /** (§ 3.3, point 7) Un site : sa maturité sur 10. */
 export const siteMaturite = k => (k >= 10 ? 'mûr' : `${k} sur 10`);
 
