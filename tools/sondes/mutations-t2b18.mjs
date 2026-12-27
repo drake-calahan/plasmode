@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const SI = 'src/interface/signes.js', EB = 'src/interface/etat-bras.js', MP = 'src/interface/montrer-part.js', PP = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', suite = ['tests/suite-t2b18.test.mjs'], ordre = ['tests/ordre-247.test.mjs'], mots = ['tests/mots-249.test.mjs'], MB = 'src/interface/textes/mots-bras.js', RE = 'src/interface/textes/ressenti.js', ET = 'src/interface/etiquettes.js';
+const SI = 'src/interface/signes.js', SO = 'tools/sondes/signes-204.mjs', EB = 'src/interface/etat-bras.js', MP = 'src/interface/montrer-part.js', PP = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', suite = ['tests/suite-t2b18.test.mjs'], ordre = ['tests/ordre-247.test.mjs'], mots = ['tests/mots-249.test.mjs'], MB = 'src/interface/textes/mots-bras.js', RE = 'src/interface/textes/ressenti.js', ET = 'src/interface/etiquettes.js';
 
 const MUTATIONS = [
   ['A1', 'le mot revient dès que celui du combat s\'est tu', SI, 'return tic >= t && tic - t < POULS;', 'return false;', suite],
@@ -130,7 +130,16 @@ const MUTATIONS = [
   ['F26', 'le mot ouvre une feuille', ET, 'mange: null', 'mange: \'gisement\'', mots],
   ['F27', 'la feuille de n\'importe quel flocon le ramène', SI, 'f.genre === \'gisement\' && f.numero === cle - CLE_MANGE', 'f.genre === \'gisement\'', mots],
   ['F28', 'celle du sien ne le ramène pas', SI, 'f.genre === \'gisement\' && f.numero === cle - CLE_MANGE', 'false', mots],
-  ['F29', 'une épingle à toi sur son cœur vu plus tôt : son âge se tait', SI, 'o.genre === \'coeurPerdu\' && tientSeul(o)', 'o.genre === \'coeurPerdu\'', mots]
+  ['F29', 'une épingle à toi sur son cœur vu plus tôt : son âge se tait', SI, 'o.genre === \'coeurPerdu\' && tientSeul(o)', 'o.genre === \'coeurPerdu\'', mots],
+  ['F30', '« Azur mange ici » revient à la place qu\'il préfère', SI, 'o.fidele = true; o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r;', 'o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r;', mots],
+  ['F31', 'gêné, il saute', SI, 'if (tic - des >= PATIENCE) return;', 'return;', mots],
+  ['F32', 'gêné, il attend sans fin', SI, 'if (tic - des >= PATIENCE) return;', '', mots],
+  ['F33', 'une partie reprise attend une date à venir', SI, 'const des = depuis < 0 || depuis > tic ? tic : depuis;', 'const des = depuis < 0 ? tic : depuis;', mots],
+  ['F34', 'tu, il tient encore une place', SI, 'if (o.montree) { textes--; if (o.proche) textesPres--; }', '', mots],
+  ['F35', 'à une autre échelle, il attend', SI, 'const tenait = o.posee && o.echelle === camera.echelle,', 'const tenait = o.posee,', mots],
+  ['F36', 'tu, il perd sa place', SI, 'o.montree = false; o.posee = true; o.dx = dx; o.dy = dy; o.recule = recule; o.depuis = des;', 'o.montree = false; o.posee = false; o.recule = recule; o.depuis = des;', mots],
+  ['F37', 'la sonde compte un saut quand un mot paraît à côté d\'une pastille immobile', SO, 'return p !== null && q.pastille !== null &&', 'return false && p !== null && q.pastille !== null &&', ['tests/signes-204.test.mjs']],
+  ['F38', 'elle ne voit plus une pastille qui monte ou descend', SO, ' && Math.abs(q.y - o.y) <= BOUGE; };', '; };', ['tests/signes-204.test.mjs']]
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

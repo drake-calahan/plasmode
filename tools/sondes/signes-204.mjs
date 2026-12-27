@@ -5,6 +5,7 @@
 //
 // `sauts` (206 f) : un signe qui reste et change de place à l'écran, sans que ce qu'il nomme ait bougé d'autant ; par minute de jeu où il y a des signes. La caméra est fixe. (216 a) Une flèche qui se retourne passe de l'autre côté
 // du contact : ce n'est pas un saut, `tours` la compte à part, et dit les sauts avec elle.
+// `sautent.parole` (249 a) : le mot d'un signe est venu, parti ou changé, et sa pastille est restée : ce n'est pas un saut. Forme d'avant : la sonde suivait le milieu du signe et de son mot, et le comptait.
 // `fleches` (219 b) : les images où un combat a sa flèche (`muettes` : sans place pour elle) ; de celles qui se voient, celles dont la pointe est à douze pixels au plus d'une cellule du
 // perdant au contact (`touche`), celles qu'un trait y relie (`trait`), et celles qui couvrent une cellule du perdant (`perdant`). (225) `motsMuets` : le combat
 // qui a le mot ne le montre pas, sans place ; `motsLoin` : il est à plus de quatorze pixels de la queue de sa flèche, un trait l'y tient.
@@ -38,6 +39,10 @@ function pointeDe(M, vue, camera, contacts, o, toi) {
   for (const i of contacts) { if ((vue.proprio[i] === JOUEUR) === toi) continue; const x = i % vue.W; M.versEcranDans(camera, 2 * x + 1, 2 * ((i - x) / vue.W) + 1, p, 0.5); loin = Math.min(loin, Math.hypot(p.x - o.x - o.r * u, p.y - o.y - o.r * w)); const s = (p.x - o.x) * u + (p.y - o.y) * w, t = Math.abs((p.y - o.y) * u - (p.x - o.x) * w); if (Math.abs(s) <= o.r && t <= (s > 0 ? 0.76 * (o.r - s) : 0.34 * o.r)) couvre++; }
   return { loin, couvre };
 }
+/** Où est cette marque, où elle est de ce qu'elle nomme, et où est sa pastille : le rond ou le losange, du côté de ce qu'elle nomme, son texte de l'autre (signes.js, milieu). */
+export const placeDe = o => ({ x: o.x, y: o.y, dx: o.x - o.ax, dy: o.y - o.ay, azur: o.azur, pastille: o.large > 0 ? o.x + (o.x >= o.ax ? -1 : 1) * (o.l / 2 - o.large) : null });
+/** (249 a) Son mot vient ou s'en va, à côté d'une pastille qui n'a pas bougé : le signe n'a pas sauté. `parole` les compte à part. */
+export const parole = (q, o) => { const p = placeDe(o).pastille; return p !== null && q.pastille !== null && Math.abs(q.pastille - p) <= BOUGE && Math.abs(q.y - o.y) <= BOUGE; };
 /** (225) Le mot d'un combat a suivi sa flèche, qui vient de changer de place : un seul saut, le sien. */
 function saSuite(o, avant, pose) { const f = pose.find(q => q.genre === 'combat' && q.wx === o.wx && q.wy === o.wy), q = f === undefined ? undefined : avant.get(f.cle); return q !== undefined && Math.hypot(q.x - f.x, q.y - f.y) > BOUGE; }
 /** La demi-largeur de la croix d'un bras coupé, son bord sombre compris (ressenti.js, tracerCoupe). */
@@ -101,9 +106,9 @@ export function mesurerSignes(M, plan, graine, { tailles = TAILLES, fin = null }
     let n = 0, sur = false; const vives = signes.front.fleches.filter(f => f.vive); t.fleches.vives += vives.length; if (vives.some(f => f.mot)) t.fleches.mots++;
     for (const o of signes.pose) {
       if (o.genre === 'bras' && (o.part >= 0 || o.etat === 'finit')) { t.comptes++; if (o.texte === null) t.muets++; }
-      const q = avant.get(o.cle); t.places.set(o.cle, { x: o.x, y: o.y, dx: o.x - o.ax, dy: o.y - o.ay, azur: o.azur });
+      const q = avant.get(o.cle); t.places.set(o.cle, placeDe(o));
       // il a bougé à l'écran, et son écart à ce qu'il nomme a changé : il n'a pas seulement suivi son épingle
-      if (q !== undefined && Math.hypot(q.x - o.x, q.y - o.y) > BOUGE && Math.hypot(q.dx - o.x + o.ax, q.dy - o.y + o.ay) > BOUGE) if ((o.genre === 'combat' || o.genre === 'perte') && q.azur !== o.azur) t.tours[m] += o.genre === 'combat' ? 1 : 0; else if (o.genre === 'perte' && saSuite(o, avant, signes.pose)) t.sautent.suite = (t.sautent.suite ?? 0) + 1; else { t.minutes[m]++; t.sautent[o.genre] = (t.sautent[o.genre] ?? 0) + 1; }
+      if (q !== undefined && Math.hypot(q.x - o.x, q.y - o.y) > BOUGE && Math.hypot(q.dx - o.x + o.ax, q.dy - o.y + o.ay) > BOUGE) if (parole(q, o)) t.sautent.parole = (t.sautent.parole ?? 0) + 1; else if ((o.genre === 'combat' || o.genre === 'perte') && q.azur !== o.azur) t.tours[m] += o.genre === 'combat' ? 1 : 0; else if (o.genre === 'perte' && saSuite(o, avant, signes.pose)) t.sautent.suite = (t.sautent.suite ?? 0) + 1; else { t.minutes[m]++; t.sautent[o.genre] = (t.sautent[o.genre] ?? 0) + 1; }
       const b = { x: o.x - o.l / 2, y: o.y - o.h / 2, l: o.l, h: o.h }; if (o.genre !== 'combat' && o.nom !== 'mot' && contacts.length > 0 && presDuContact(vue, contacts, camera, b, M.versEcranDans)) n++;
       if (o.genre === 'combat') { const l = pointeDe(M, vue, camera, contacts, o, !o.azur), F = t.fleches; F.montrees++; if (o.relie) F.trait++; else if (l.loin <= TOUCHE + 0.01 || contacts.length === 0) F.touche++; if (l.couvre > 0) F.perdant++; continue; }
       if (o.genre === 'perte') { t.fleches.dits++; if (Math.hypot(Math.max(0, Math.abs(o.x - o.ax) - o.l / 2), Math.max(0, Math.abs(o.y - o.ay) - o.h / 2)) > LOIN * Math.max(1, d.e)) t.fleches.loin++; }
