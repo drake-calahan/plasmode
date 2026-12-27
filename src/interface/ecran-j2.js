@@ -13,6 +13,7 @@
 //     et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
+import { presser } from './appui-bouton.js';
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGEE, placeRefus, surDisque, zoneFantome, placeAlerte } from './hud.js';
 export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, soucheDe, tracerMenace } from './lentilles.js';
@@ -30,7 +31,7 @@ import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
 import { releverFin } from './fin-azur.js';
 import { lignesFin, ligneStockFin, COEUR_DEVORE } from './textes/fins.js';
-import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
+import { ligneMarque, ligneProfilFin, lireReglage } from './textes/ressenti.js';
 import { insecable } from './textes/typographie.js';
 import { pageDesSignes } from './legende-signes.js';
 
@@ -124,7 +125,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     b.setAttribute('type', 'button'); b.tabIndex = -1;
     if (nom) b.setAttribute('data-nom', nom);
     b.textContent = insecable(texte);
-    b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
+    presser(b, controle, action);
     return b;
   };
   const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
@@ -638,7 +639,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           // (lot U1e, 138 c) ce que fait le cran et ce qu'il risque, puis « en cours » en haut à droite du cran tenu
           if (d.u1 && cr.nom && cr.effet) creer('span', 'effet', null, b).textContent = insecable(cr.effet);
           if (d.u1 && cr.nom && cr.etat) creer('span', 'etat', null, b).textContent = insecable(cr.etat);
-          b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
+          b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0'); b.lireHud = lireReglage(cr.nom, cr.fait || cr.detail);
           placer(b, c); enfants.push(b);
         }
         crans.replaceChildren(...enfants);

@@ -68,6 +68,7 @@ import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } f
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, REGLAGE_TENU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { SANS_PROGRES } from './ressenti.js';
+import { presser } from './appui-bouton.js';
 import { deliesDits } from './delies.js';
 import { phraseForme } from './textes/formes.js';
 import { ligneForme } from './formes.js';
@@ -3489,7 +3490,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     const b = creer('button', classe, role, parent);
     b.setAttribute('type', 'button'); b.tabIndex = -1;
     if (texte !== undefined) b.textContent = insecable(texte);
-    b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
+    presser(b, controle, action);
     return b;
   };
   // Poser le modèle n'alloue rien quand rien ne change (arbitrage du 08/12, J1-21) : un texte, un attribut, une place ou

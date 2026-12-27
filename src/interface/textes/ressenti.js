@@ -81,6 +81,7 @@ export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOt
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné
  * sur une rivale : `{ cle: 'rivale', ordre, souche }` ; 158 d, un Relier : `{ cle: 'relier', cause, cellules }`) ; null sans message. */
 export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.`
+  : message.cle === 'lu' ? message.texte
   : message.cle === 'morsureRestee' ? `${DEFAUTS_QUESTION[message.defaut].replace(/\.?$/, '.')} Ta Morsure reste où elle est.`
   : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.`
     : message.cle === 'couture' ? texteCoutureRefusee(message.cause, message.cellules, message.part) : MESSAGES_GESTE[message.cle] ?? null);
@@ -176,7 +177,7 @@ export const bullePoussee = (n, s) => I(`${n} cellules, ${Math.round(s)} S`);
 export function tousLesTextesDeGeste() {
   const t = [...Object.values(MESSAGES_GESTE), coutPoussee(6), coutPoussee(15), bullePoussee(8, 6)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
-  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), texteCoupeRefusee(R.coeur, true), TROP_LOIN_DU_CORPS);
+  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), texteCoupeRefusee(R.coeur, true), TROP_LOIN_DU_CORPS, lireReglage('Fort', 'plus de chemins, cher'), lireBouton('Lentille'));
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
   return [...new Set(t)];
 }
@@ -508,6 +509,9 @@ const avecSigne = x => (x > 0 ? `+ ${x}` : x < 0 ? `${N} ${-x}` : '± 0');
 
 /** (§ 3.3, point 10) Le réglage : le choix que le prochain pouls prendra, puis son verrou. */
 export const REGLAGE_ATTENDU = 'au prochain pouls';
+/** (Décision 245 c) Ce que dit l'appui long sur un réglage, qu'il ne choisit pas ; sur un bouton qui n'a rien d'autre à dire, son nom. */
+export const lireReglage = (nom, quoi) => `${nom} : ${quoi}. Pour choisir, un toucher bref.`;
+export const lireBouton = nom => `${nom} : pour presser, un toucher bref.`;
 /** (Décision 245 c) À l'arrêt, le choix attend la reprise, et se reprend jusque-là. */
 export const REGLAGE_TENU = 'part à la reprise';
 export const verrouille = secondes => `verrouillé · ${secondes} s`;

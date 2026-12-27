@@ -107,8 +107,8 @@ const MUTATIONS = [
   ['C1', 'la parade ne regarde pas où la Lame s\'arrête', PA, 'const r = refusCoupe(vue, q, x, y);', 'const r = refusCoupe(vue, q);', parer],
   // (C2, forme d'avant : la parade avait sa propre lecture du cœur ; elle est à l'offre, avec le tracé, depuis I7)
   ['C2', 'un cœur dans l\'ombre arrête la parade', OF, 'const arret = arretDuCoeur(vue, court);\n  if (arret <= 1 && (x >= 0 ? !(projection(court, x, y) < arret)', 'const arret = arretDuCoeur(vue, c);\n  if (arret <= 1 && (x >= 0 ? !(projection(c, x, y) < arret)', parer],
-  ['C3', '« trop loin » perd sa phrase', PA, 'raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte)) raison = r;', 'raison === RAISONS.horsTerritoire)) raison = r;', parer],
-  ['C4', 'une parade que son cœur arrête ne dit pas « son cœur »', PA, 'r === RAISONS.coeur || (raison', '(raison', parer],
+  ['C3', '« trop loin » perd sa phrase', PA, 'raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte) raison = r;', 'raison === RAISONS.horsTerritoire) raison = r;', parer],
+  // (C4, « son cœur » passe devant une Morsure qui n'a pas pris, ôtée : aucun essai ne tenait cet ordre, et la première raison lue suffit, T2b-17)
   // I : son cœur arrête la Lame avant toute cellule (essai I7)
   ['I1', 'le trait que son cœur arrête part quand même', OF, 'if (arret <= 1 && (x >= 0', 'if (false && (x >= 0', portee],
   ['I2', 'un trait qui prend une cellule avant son cœur se refuse', OF, '!prend(vue, court, arret))) return', 'true)) return', portee],

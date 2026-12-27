@@ -38,6 +38,9 @@ export const AIDES = Object.freeze({
   coeur: (_, court) => prix('Cœur : touche où l\'envoyer, même plus loin que ton corps', `${PRIX_PAS}\u00a0S par pas, ${court ? 'gratuit et lent sans Trésor' : 'gratuit s\'il a faim'}`),
   lame: () => aideLame(),
 });
+/** (Décision 245 c) Ce que dit l'appui long sur la case d'un ordre, sans l'armer : son geste et son prix. */
+export const LIRE_APPEL = prix('Appel : touche un endroit, ton corps y pousse un bras');
+export const lireOrdre = (nom, mot) => (nom === 'appel' ? LIRE_APPEL : nom === 'lame' ? I(`Lame : ${aideLame()[0].toLowerCase()}${aideLame().slice(1)}`) : AIDES[nom] !== undefined ? AIDES[nom](0) : mot);
 /** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : la ligne du bas le dit avant le trait, au survol, au clavier et quand on l'arme ; `nom` : celui de la
  * case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf) ; puis la case changeait de mot (« Lame chez toi ») :
  * un bouton qui change de nom fait douter du nom (208 b, 5, réponse du 26/12). Il garde ses tirets. */
@@ -128,6 +131,7 @@ export function tousLesTextesDOrdre() {
   for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));
   for (const c of Object.values(CAUSES)) t.push(texteRelierRefuse(c, 27), texteChuteRelier(c));
+  t.push(LIRE_APPEL, lireOrdre('lame', 'Lame'));
   t.push(bulleRelier(1), bulleRelier(14), etapeRelier(0, 14, false), etapeRelier(8, 14, false), etapeRelier(14, 14, true), etapeRelier(13, 14, true), etapeRelier(12, 14, true), PASSAGE_OUVERT, PASSAGE_PERDU, TIENDRA);
   for (const n of [1, 2]) t.push(...['Servir', 'Prendre', 'Explorer'].map(v => bulleDabord(v, n)), dabordRalentit(n));
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
