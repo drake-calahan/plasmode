@@ -165,9 +165,11 @@ test('162 (g) : perdue au temps sans qu\'Azur ait eu faim une seconde, la carte 
   };
   const nourrie = (bits, c = 0) => ({ vivres: [74, 60, 165, bits, 0, c] });
   // (refondu, lot T2b-7, décision 210-1. Formes d'avant : « 6 s de suite sans flocon ou le cœur pressé. », « Après 6 s de suite, elle est à ta merci »)
-  const GAGNER = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon, ou le cœur pressé 6 s.', FACONS = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis.';
-  assert.deepEqual(carte([nourrie(0b0010), nourrie(0b0110), nourrie(0b0100), nourrie(0b1000)]), ['Azur mangeait encore sur un flocon, depuis 0:30. Tranche à la Lame le bras qui la nourrit.', GAGNER], 'le dernier seul');
-  assert.equal(carte([nourrie(0b0010), nourrie(0b0010)])[0], 'Azur mangeait encore sur un flocon. Tranche à la Lame le bras qui la nourrit.');
+  // (refondu à T3-3, retouche de la décision 250 : une cause, un geste. Formes d'avant : « … Tranche à la Lame le bras qui la nourrit. » sur la première ligne, puis « Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon, ou le cœur
+  // pressé 6 s. » ; sans le champ 51, « Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis. »)
+  const GAGNER = ['Ce qui a manqué : une coupe. Un seul trait l\'affamait à la fin.', 'Pour gagner : tranche à la Lame le bras qui la nourrit.'], FACONS = 'Pour gagner : coupe ce qui nourrit Azur, ou presse son cœur, jusqu\'à ce qu\'elle soit à ta merci.';
+  assert.deepEqual(carte([nourrie(0b0010), nourrie(0b0110), nourrie(0b0100), nourrie(0b1000)]), ['Azur mangeait encore sur un flocon, depuis 0:30.', ...GAGNER], 'le dernier seul');
+  assert.equal(carte([nourrie(0b0010), nourrie(0b0010)])[0], 'Azur mangeait encore sur un flocon.');
   assert.deepEqual(carte([{ vivres: null }]), ['Azur a toujours gardé un flocon.', FACONS], 'sans le champ : les lignes d\'avant');
   assert.equal(carte([{ vivres: [-1, -1, -1, -1, -1, -1] }])[0], 'Azur a toujours gardé un flocon.', 'un champ vide n\'est pas trente-deux flocons');
   assert.match(carte([nourrie(0b0010), { ...nourrie(0), voies: VOIES(3, F.VO_ASSIEGEE) }])[0], /^Au temps écoulé, Azur n'avait plus de flocon depuis 3 s : il en faut 6\./);

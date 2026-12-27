@@ -16,8 +16,8 @@ import { deuxAllures, cequiManque, cequiTue } from '../compte-dedale.js';
 import { ALLURES } from '../allure.js';
 
 const gele = o => Object.freeze(o);
-// (T3-3, décision 250 b) Où une phrase se coupe à la carte de fin : ce qui suit SUITE est une cause de plus, ce qui suit GESTE le geste de cette partie-là. À l'écran seulement : lignesFin les rend en espaces.
-const SUITE = '\u2028', GESTE = '\u2029';
+// (T3-3, décision 250 b) En tête d'une ligne : un fait de plus, qui n'est ni la cause ni le geste ; la carte le dit sous eux. À l'écran seulement : lignesFin l'ôte.
+const FAIT = '\u2063', MANQUE = 'Ce qui a manqué : ', GAGNER = 'Pour gagner : ';
 // (T2b-4, décision 199 d) Une date de la carte est celle que l'écran montrait, le temps qui restait (`fin` : la fin datée du lieu, champ 14) ; sans fin datée, le temps écoulé. Forme
 // d'avant : toujours le temps écoulé, « ta coupe de 9:06 », quand l'écran disait 5:54. « Durée 14:59 », en tête de la carte, est une durée : elle ne change pas.
 const datee = fin => fin >= 0, reste = (tic, fin) => duree(Math.max(0, fin - tic));
@@ -31,7 +31,8 @@ export const POUR_GAGNER = gele({
   detour: `garde le flocon riche relié ; s'il est coupé, relie-le en ${DELAI_DETOUR}.`,
   // (décision 162 g : les façons de faire, et non la seule condition ; avant, lot S1-1b, décision 153 a : « prive Azur de flocons,
   // 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules. »)
-  contact: 'trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis.',   // (210-1) « de suite » ne vaut plus que sans flocon
+  // (T3-3, retouche de la décision 250 : un seul geste, sans nombre ni nom de flocon ; avant, « trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis. »)
+  contact: 'coupe ce qui nourrit Azur, ou presse son cœur, jusqu\'à ce qu\'elle soit à ta merci.',
   lampe: 'touche le flocon caché, puis tiens le riche après la lampe.',
   dedale: 'mène ton cœur de départ hors du dernier cercle de murs.',
   carmin: `garde ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P jusqu'à la fin de la ronde 4 sur 4.`,
@@ -75,7 +76,7 @@ export const VICTOIRE_LAMPE = `${nomLieu(rangLieu('lampe'))} : tu as touché le 
 export const finLampe = tenu => (tenu ? 'Tu tenais le flocon riche, mais tu n\'as pas touché le flocon caché.' : 'Le flocon riche n\'était pas tenu à la fin.');
 
 /** « Pour gagner : … » du lieu, ou null (un lieu sans ce texte). */
-export const pourGagner = lieu => (POUR_GAGNER[lieu] ? `Pour gagner : ${POUR_GAGNER[lieu]}` : null);
+export const pourGagner = lieu => (POUR_GAGNER[lieu] ? `${GAGNER}${POUR_GAGNER[lieu]}` : null);
 
 /** La cause d'une défaite en clair, ou null. */
 export const raisonFin = (lieu, cause) => RAISONS_FIN[lieu]?.[cause] ?? ligneIssue(lieu, cause) ?? RAISONS_FIN.commun[cause] ?? null;
@@ -95,25 +96,25 @@ const secondes = n => `${n} s`;   // (un pas de merci par seconde : contact.js, 
  * et « Azur n'a été ni épargnée ni dévorée. » ne disait pas jusqu'où on était allé. (Décision 194 e) `fin` : où en était Azur au temps écoulé (fin-azur.js) ; la carte
  * dit alors ce qui a manqué et un geste (manqueContact). Forme d'avant, gardée sans lui : « Azur a mangé jusqu'au bout, sur un seul flocon. », la même pour 66 parties sur 106.
  */
-export const causeContact = (...a) => { const l = phraseContact(...a); return l === null ? null : enUneLigne(l); };
-/** (T3-3, décision 250 b) La même, avec ses coupes. */
+export const causeContact = (...a) => phraseContact(...a)?.join(' ') ?? null;
+/**
+ * (T3-3, retouche de la décision 250) Ses lignes, comme au dédale : ce qui s'est passé, puis une cause (« Ce qui a manqué : … », sauf quand la première ligne la dit) et un geste (« Pour gagner : … »), sans nombre ni nom de
+ * flocon. Formes d'avant : le geste sur la première ligne, puis un second conseil, « mets Azur à ta merci, 6 s de suite sans flocon, ou le cœur pressé 6 s. » (195 c), qui le disputait et répétait l'objectif.
+ */
 function phraseContact(cause, azur, fin = null) {
   if (azur === null || !(azur.pas > 0)) return null;
   if (cause === 'plusDeCellule' || cause === 'plusDeCoeur') {
-    return azur.devore ? `Azur a pressé ton cœur ${secondes(azur.pas)}, puis l'a dévoré, et ton corps avec.${GESTE}À la Lame, tranche ce qui le presse.` : null;
+    return azur.devore ? [`Azur a pressé ton cœur ${secondes(azur.pas)}, puis l'a dévoré, et ton corps avec.`, `${GAGNER}tranche à la Lame ce qui presse ton cœur, sans attendre.`] : null;
   }
   if (cause !== 'finDatee') return null;
-  if (azur.merci === 'coeurMort') return `Azur a été à ta merci, mais son cœur est mort avant ton choix.${GESTE}${CHOISIS}`;
-  if (azur.merci !== null) return `Azur a été à ta merci, mais tu n'as pas choisi à temps.${GESTE}${CHOISIS}`;
-  if (fin !== null) return manqueContact(azur, fin);
-  if (azur.serie === 0) return repas(azur.flocons ?? 0);
-  return tropPeu(azur);
+  if (azur.merci !== null) return [`Azur a été à ta merci, mais ${azur.merci === 'coeurMort' ? 'son cœur est mort avant ton choix' : 'tu n\'as pas choisi à temps'}.`, `${GAGNER}choisis Dévorer ou Épargner tant que le temps est arrêté.`];
+  if (fin !== null) { const [manque, geste] = manqueContact(azur, fin); return [jusquOu(azur, fin), `${MANQUE}${manque}`, `${GAGNER}${geste}`]; }
+  return [azur.serie === 0 ? repas(azur.flocons ?? 0) : tropPeu(azur)];
 }
 // (décision 210-1) un compte pressé monte et redescend : il est allé jusqu'à là ; « de suite » reste au siège. Forme d'avant : « Tu as pressé le cœur d'Azur 4 s : il en faut 6 de suite. »
 const tropPeu = azur => `${azur.melee ? 'Sans flocon ou le cœur pressé, le compte d\'Azur n\'est monté qu\'à' : azur.siege ? 'Azur n\'a été privée de flocons que' : 'Tu as pressé le cœur d\'Azur jusqu\'à'} ${secondes(azur.serie)} : il en faut ${azur.pas}${azur.siege && !azur.melee ? ' de suite' : ''}.`;
-const CHOISIS = 'Choisis Dévorer ou Épargner tant que le temps est arrêté.';
 
-/** (Décision 194 e) À partir de quel tic « Prends-le avant elle » est un geste possible (3:00) : ton corps a eu le temps d'y aller ; et combien de pas de sa merci font un geste à refaire plus tôt. */
+/** (Décision 194 e) À partir de quel tic prendre son flocon avant elle est un geste possible (3:00) : ton corps a eu le temps d'y aller ; et combien de pas de sa merci font un geste à refaire plus tôt. */
 const A_PORTEE = 1800, ASSEZ = 3;
 /** « , depuis 1:22 et 9:06 » : depuis quand ils la nourrissent ; '' sans dates sûres, une seule quand elles sont pareilles. */
 function depuisQuand(dates, fin) {
@@ -122,47 +123,31 @@ function depuisQuand(dates, fin) {
   const tete = l.map((t, k) => (k < premiere ? t : `${premiere === 1 && (k === 1 || !datee(fin)) ? 'depuis ' : ''}${k === premiere && datee(fin) ? 'qu\'il restait ' : ''}${t}`));
   return `, depuis ${tete.length === 1 ? tete[0] : `${tete.slice(0, -1).join(', ')} et ${tete.at(-1)}`}`;
 }
+// (décision 194 e) la première ligne : le compte qui courait encore ; sinon le plus long ; sinon où elle mangeait, et depuis quand. (T3-3) Le plus long ne dit plus aussi où elle mangeait à la fin : une cause suffit
+const courait = (azur, f) => f.compte > 0 && f.compte === azur.serie;
+function jusquOu(azur, f) {
+  // (210-1) un compte pressé peut redescendre à cet instant : où il en était, non depuis quand ; forme d'avant : « tu pressais le cœur d'Azur depuis 4 s »
+  if (courait(azur, f)) return `Au temps écoulé, ${f.siege ? 'Azur n\'avait plus de flocon depuis' : 'le compte de son cœur était à'} ${secondes(f.compte)} : il en faut ${azur.pas}.`;
+  if (azur.serie > 0) return tropPeu(azur);
+  return f.n > 0 ? `Azur mangeait encore sur ${flocons(f.n)}${depuisQuand(f.depuis, f.fin)}.` : `Au temps écoulé, Azur venait de perdre son dernier flocon : elle doit en manquer ${secondes(azur.pas)} de suite.`;
+}
 /**
- * (Décision 194 e) Le geste qui changeait cette partie-là, par façon de la perdre, mesuré dans le jeu même (tools/sondes/gestes-194.mjs ; docs/v2/s1/lot-t2b-3b.md) : un trait qui
- * l'affame, s'il y en a un ; sinon son dernier flocon, gagné à 3:00 ou plus tard ; sinon son cœur, s'il est posé dessus ; sinon la voir. Jamais « un seul trait ne suffit pas » :
+ * (Décision 194 e) Ce qui a manqué à cette partie-là, et le geste qui la changeait, [cause, geste], par façon de la perdre, mesuré dans le jeu même (tools/sondes/gestes-194.mjs ; docs/v2/s1/lot-t2b-3b.md) : un compte qui
+ * courait encore, plus tôt ; un trait qui l'affame, s'il y en a un ; sinon son dernier flocon, gagné à 3:00 ou plus tard ; sinon son cœur, s'il est posé dessus ; sinon la voir. Jamais « un seul trait ne suffit pas » :
  * l'écran ne le voit pas toujours, et trois fois sur trois il y en avait un.
  */
-function gesteContact(f) {
-  const seul = f.n === 1;
-  if (f.trait) return 'Tranche à la Lame le bras qui la nourrit.';
-  if (f.dernier >= A_PORTEE && !f.encore) {
-    if (f.tenu >= 0) return `${seul ? 'Tu le tenais' : 'Tu tenais le dernier'} ${datee(f.fin) ? `encore quand il restait ${reste(f.tenu, f.fin)}` : `jusqu'à ${duree(f.tenu + 1)}`} : repose un Appel dessus.`;
-    return seul ? 'Prends-le avant elle.' : 'Prends le dernier avant elle.';
-  }
-  if (f.dessus) return `Son cœur est posé ${seul ? 'dessus' : 'sur l\'un d\'eux'} : presse-le.`;
-  if (!f.vu) return 'Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher.';
-  return f.ombre && f.n > 0 ? 'Pose un Appel vers elle, pour voir quoi trancher.' : 'Presse son cœur.';
-}
-// (décision 194 e) ce qui a manqué, puis le geste : le compte qui courait encore ; sinon le plus long, et où elle mangeait à la fin ; sinon où elle mangeait
 function manqueContact(azur, f) {
-  const geste = gesteContact(f), repas = `mangeait ${azur.serie > 0 ? '' : 'encore '}sur ${flocons(f.n)}${depuisQuand(f.depuis, f.fin)}.`;
-  if (f.compte > 0 && f.compte === azur.serie) {
-    // (210-1) un compte pressé peut redescendre à cet instant : où il en était, non depuis quand ; forme d'avant : « tu pressais le cœur d'Azur depuis 4 s »
-    const reste = `${secondes(f.compte)} : il en faut ${azur.pas}.`;
-    return `Au temps écoulé, ${f.siege ? 'Azur n\'avait plus de flocon depuis' : 'le compte de son cœur était à'} ${reste}${GESTE}${!f.siege && !f.melee ? 'Presse-le plus tôt.' : f.compte >= ASSEZ ? 'Fais la même chose plus tôt.' : geste}`;
+  const presser = 'presser son cœur assez longtemps.', plus = azur.serie > 0 ? `${secondes(azur.pas - azur.serie)} de plus.` : presser, SON_COEUR = 'pose un Appel sur son cœur, et presse-le jusqu\'à ce qu\'elle soit à ta merci.', VERS_ELLE = 'pose un Appel vers elle, puis coupe ce qui la nourrit.';
+  if (courait(azur, f)) { if (!f.siege && !f.melee) return [plus, 'presse son cœur plus tôt.']; if (f.compte >= ASSEZ) return [plus, 'fais la même chose plus tôt.']; }
+  if (f.trait) return ['une coupe. Un seul trait l\'affamait à la fin.', 'tranche à la Lame le bras qui la nourrit.'];
+  if (f.dernier >= A_PORTEE && !f.encore) {
+    // (T3-3) tous ceux qui la nourrissaient : sans le dernier seul, elle mangeait encore aux autres
+    const siens = `lui prendre ${f.n === 1 ? 'son dernier flocon' : `ses ${f.n} flocons`}.`; if (f.tenu < 0) return [siens, 'pose un Appel sur les flocons avant qu\'elle les prenne.'];
+    return [`${siens} Tu ${f.n === 1 ? 'le tenais encore' : 'tenais encore le dernier'} ${datee(f.fin) ? `quand il restait ${reste(f.tenu, f.fin)}` : `à ${duree(f.tenu + 1)}`}.`, 'dès que tu perds un flocon, repose un Appel dessus.'];
   }
-  if (azur.serie > 0) return `${tropPeu(azur)}${f.n > 0 ? `${SUITE}À la fin, elle ${repas}` : ''}${GESTE}${geste}`;
-  return f.n > 0 ? `Azur ${repas}${GESTE}${geste}` : `Au temps écoulé, Azur venait de perdre son dernier flocon : elle doit en manquer ${secondes(azur.pas)} de suite.${GESTE}${geste}`;
-}
-
-/**
- * (Décision 195 c) Un seul conseil par carte. Le but, sous un geste choisi pour cette partie (causeContact) : les 6 s, en une phrase courte ; '' quand la cause les dit déjà
- * (un compte de sa merci, trop court ou qui courait encore, ou son dernier flocon perdu), ou que tu l'as eue à ta merci ; null sans geste : la carte dit alors les trois façons
- * de gagner. Forme d'avant : les trois façons sous toute défaite, et le geste juste s'y noyait.
- */
-function butContact(cause, azur, fin) {
-  if (azur === null || !(azur.pas > 0)) return null;
-  const but = `Pour gagner : mets Azur à ta merci, ${secondes(azur.pas)} de suite sans flocon, ou le cœur pressé ${secondes(azur.pas)}.`;
-  if (cause === 'plusDeCellule' || cause === 'plusDeCoeur') return azur.devore === true ? but : null;
-  if (cause !== 'finDatee') return null;
-  if (azur.merci !== null) return '';
-  if (fin === null) return null;
-  return azur.serie > 0 || fin.n === 0 ? '' : but;
+  if (f.dessus) return [`${presser} Il était posé sur un flocon.`, SON_COEUR];
+  if (!f.vu) return ['tu ne voyais pas son cœur.', VERS_ELLE];
+  return f.ombre && f.n > 0 ? ['tu ne voyais pas tout autour d\'elle.', VERS_ELLE] : [plus, SON_COEUR];
 }
 
 const CHOIX_FAIT = gele({ epargnee: 'tu l\'as épargnée.', devoree: 'tu l\'as dévorée.' });
@@ -283,12 +268,12 @@ export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'cont
 
 /**
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
- * défaite, sa cause puis « Pour gagner : … » (à Premier contact, sous un geste, le but seul : butContact). Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
+ * défaite, sa cause puis « Pour gagner : … » (à Premier contact, ceux de cette partie : phraseContact). Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
  * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact, ligneCompte) ; `fin` : où elle en était au temps
  * écoulé (releverFin, fin-azur.js) ; à La lampe, { tenu } (finLampe). (T2b-11) `detour` : au Détour, ce que le suivi des coupes a retenu (lignesDetour) ; (T3-3) `dedale` : le suivi de ton cœur (creerCompteDedale).
  */
-export const lignesFin = (...a) => phrasesFin(...a).map(enUneLigne);
-/** (T3-3, décision 250 b) Les mêmes, avec les coupes que lit blocsFin. */
+export const lignesFin = (...a) => phrasesFin(...a).map(sansMarque);
+/** (T3-3, décision 250 b) Les mêmes, avec la marque que lit blocsFin. */
 export function phrasesFin(lieu, cause, choix = null, azur = null, fin = null, detour = null, dedale = null) {
   if (lieu === 'dedale' && dedale !== null && dedale.compte.tic >= 0) return lignesDedale(cause, dedale);   // (T3-3)
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
@@ -297,29 +282,21 @@ export function phrasesFin(lieu, cause, choix = null, azur = null, fin = null, d
     const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
     return [(lieu === 'detour' ? victoireDetour(detour) : null) ?? victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter(l => l);
   }
-  const lignes = [], r = (lieu === 'contact' ? phraseContact(cause, azur, fin) : lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : null) ?? raisonFin(lieu, cause), g = (lieu === 'contact' ? butContact(cause, azur, fin) : null) ?? pourGagner(lieu);
-  if (r !== null) lignes.push(r);
-  const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null;
-  if (c !== null) lignes.push(c);
-  lignes.push(...coupes);
-  if (g) lignes.push(g);
-  return lignes;
+  const dite = lieu === 'contact' ? phraseContact(cause, azur, fin) : null, raison = dite === null && lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : raisonFin(lieu, cause);
+  const lignes = [...(dite ?? [raison]), ...coupes]; if (!lignes.some(l => l?.startsWith(GAGNER))) lignes.push(pourGagner(lieu));
+  const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null; if (c !== null) lignes.push(FAIT + c);   // (T3-3) un fait, sous le geste ; forme d'avant : au-dessus de lui, blanc comme la cause
+  return lignes.filter(l => l);
 }
 
-/** Une phrase et ses coupes, sur une seule ligne. */
-export const enUneLigne = l => l.replaceAll(SUITE, ' ').replaceAll(GESTE, ' ');
+/** Une ligne de phrasesFin, sans sa marque. */
+export const sansMarque = l => l.replace(FAIT, '');
 /**
- * (T3-3, décision 250 b) Les phrases d'une carte de fin dans l'ordre où elles se lisent, [{ genre, texte }] : la 'premiere' (combien), les autres 'cause', puis le 'geste' (celui de cette partie, et « Pour
- * gagner : … »). Forme d'avant : toutes pareilles, dans l'ordre où elles venaient ; la cause se perdait au milieu de sept lignes.
+ * (T3-3, décision 250 b) Les phrases d'une carte de fin dans l'ordre où elles se lisent, [{ genre, texte }] : la 'premiere' (combien), les autres 'cause', le 'geste' (« Pour gagner : … »), puis les faits de plus, 'suite'.
+ * Forme d'avant : toutes pareilles, dans l'ordre où elles venaient ; la cause se perdait au milieu de sept lignes.
  */
 export function blocsFin(phrases) {
-  const causes = [], gestes = [];
-  for (const p of phrases) {
-    const [dit, ...faire] = p.split(GESTE);
-    if (dit.startsWith('Pour gagner')) gestes.push(dit); else causes.push(...dit.split(SUITE));
-    gestes.push(...faire);
-  }
-  return [...causes.map((texte, k) => ({ genre: k === 0 ? 'premiere' : 'cause', texte })), ...gestes.map(texte => ({ genre: 'geste', texte }))];
+  const faits = phrases.filter(p => p.startsWith(FAIT)), gestes = phrases.filter(p => p.startsWith(GAGNER)), causes = phrases.filter(p => !faits.includes(p) && !gestes.includes(p));
+  return [...causes.map((texte, k) => ({ genre: k === 0 ? 'premiere' : 'cause', texte })), ...gestes.map(texte => ({ genre: 'geste', texte })), ...faits.map(p => ({ genre: 'suite', texte: sansMarque(p) }))];
 }
 /** (Décision 250 b, 4) Le plus grand nombre de cellules de la partie. Forme d'avant : « Pic de cellules : 214 ». */
 export const cellulesAuPlus = n => `${n} cellule${n > 1 ? 's' : ''} au plus`;

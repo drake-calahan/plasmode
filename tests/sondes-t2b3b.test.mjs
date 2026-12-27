@@ -22,7 +22,7 @@ test('fumée : tools/sondes/coups-194.mjs (critère 167-1) — des coupes au has
 test('fumée : tools/sondes/cartes-194.mjs — la carte d\'une partie, et ce que le monde en dit : son cœur, ce qu\'il mange, ses faims', () => {
   // (forme d'avant : graine 251, tic 2 399, [[2341, 6]], 24 repas, « Tes 2 coupes ont tué 13 cellules d'Azur. » ; puis graine 252, tic 3 179, [[3121, 6]], 56 repas, « Tes 3 coupes ont tué 23 cellules d'Azur. » ;
   // puis, avant le lot T2b-7, décision 210, graine 253, tic 2 099, [[2041, 6]], 40 repas, « Tes 2 coupes ont tué 9 cellules d'Azur. » ; puis, avant le lot T2b-10, décision 224 a, graine 253, tic 2 639, [[2581, 6]], 40 repas, « Tes 3 coupes ont tué 5 cellules d'Azur. »)
-  const r = relever('trancher', 305, { fin: 2820 }); assert.deepEqual([r.etat, r.tic, r.faims, r.repas, r.fin.coeurs, r.fin.mange], ['enCours', 2819, [[2761, 6]], 44, 1, 0]); assert.match(r.carte[0], /^Tes 4 coupes ont tué 18 cellules d'Azur\./);
+  const r = relever('trancher', 305, { fin: 2820 }); assert.deepEqual([r.etat, r.tic, r.faims, r.repas, r.fin.coeurs, r.fin.mange], ['enCours', 2819, [[2761, 6]], 44, 1, 0]); assert.match(r.carte[1], /^Tes 4 coupes ont tué 18 cellules d'Azur\./);   // (T3-3, retouche de la décision 250 : tes coupes, un fait, viennent sous le geste ; forme d'avant : au-dessus, r.carte[0])
 });
 test('fumée : tools/sondes/gestes-194.mjs (194 e) — une partie perdue au temps, le trait que la carte conseille tombe dans le monde du dernier tic : à ta merci 6 s plus tard', () => {
   // (formes d'avant : graine 233, [[5], [961], true, 5, null] ; graine 255, [[5], [771], true, 5, null])

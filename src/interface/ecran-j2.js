@@ -29,7 +29,7 @@ import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { nomLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
 import { releverFin } from './fin-azur.js';
-import { blocsFin, cellulesAuPlus, enUneLigne, phrasesFin, ligneStockFin, COEUR_DEVORE, TON_PROFIL } from './textes/fins.js';
+import { blocsFin, cellulesAuPlus, sansMarque, phrasesFin, ligneStockFin, COEUR_DEVORE, TON_PROFIL } from './textes/fins.js';
 import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
 import { insecable } from './textes/typographie.js';
 import { pageDesSignes } from './legende-signes.js';
@@ -77,7 +77,7 @@ export function carteFinLieuModele(carte) {
   }
   // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : le lieu suivant n'est pas encore livré à l'écran
   if (carte.aSuivre === true) suite.push(A_SUIVRE);
-  return { titre, lignes: [nomLieu(carte.rang), duree(carte.tic + 1), cellulesAuPlus(carte.pic), ...phrases.map(enUneLigne), ...suite], blocs: [...blocsFin(phrases), ...suite.map(texte => ({ genre: 'suite', texte }))], profil };
+  return { titre, lignes: [nomLieu(carte.rang), duree(carte.tic + 1), cellulesAuPlus(carte.pic), ...phrases.map(sansMarque), ...suite], blocs: [...blocsFin(phrases), ...suite.map(texte => ({ genre: 'suite', texte }))], profil };
 }
 /**
  * (Lot L2-5, décision 119 c) Le modèle du bouton du carnet : `{ montre, marque }`. Montré dans un lieu de l'acte II qui a
@@ -833,12 +833,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     l.setAttribute('data-role', 'nouvelle-version');
     if (boutons) boutons.replaceChildren(l);
   }
+  /** (T3-3) Une ligne d'une carte de fin ne commence ni par une ponctuation, ni par un point médian : « · Alliance 55 % ». */
+  const surUneCarte = t => insecable(t).replaceAll(' ·', '\u00a0·');
   /** La carte de fin d'un lieu (`carte` : seance.issue()). */
   function montrerFin(carte) {
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes'), mo = carteFinLieuModele(carte);
     // (décision 159 b) la cause juste sous le titre, sur des lignes courtes. (Décision 250 b) chacune à son rang : la première ligne, la plus grande ; les causes, blanches ; le geste, jaune ; le lieu, la durée et le
     // pic sur une seule ligne grise (hud.js, STYLE). Forme d'avant : toutes pareilles, et l'en-tête sur trois lignes
-    const ligne = (genre, dit, dans = lignes) => { const l = creer('div', null, null, dans); l.textContent = insecable(dit).replaceAll(' ·', '\u00a0·'); if (genre) l.setAttribute('data-genre', genre); return l; };
+    const ligne = (genre, dit, dans = lignes) => { const l = creer('div', null, null, dans); l.textContent = surUneCarte(dit); if (genre) l.setAttribute('data-genre', genre); return l; };
     for (const b of mo.blocs) ligne(b.genre, b.texte);
     ligne('entete', mo.lignes.slice(0, ENTETE_FIN).join(' · '));
     // (250 c) les axes et le Profil d'une victoire, pliés sous un mot à toucher
@@ -862,7 +864,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   function montrerFinActe(carte) {
     const mo = carteFinActeModele({ sort: carte.sort, profil: carte.profil, locus: carte.locus, allele: carte.allele });
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes');
-    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = insecable(l);
+    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = surUneCarte(l);
     if (Array.isArray(carte.boutons) && carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, mo.bouton.nom, boutons, mo.bouton.texte, () => A.rejouerActe());
     remplir(acte, [titreDe('h2', mo.titre), lignes, boutons]);

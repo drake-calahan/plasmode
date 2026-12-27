@@ -24,10 +24,11 @@ const T = prendreTrame(P), VUE = creerLecteur().lire(T.buffer.slice(0)); rendreT
 // flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis. »)
 // (refondu, lot T2b-7, décision 210-1 : un compte pressé redescend, il ne repart plus de zéro : « de suite » ne se dit que du siège. Formes d'avant, ici et plus bas : « 6 s de suite sans flocon ou le cœur pressé. »,
 // « Azur a pressé ton cœur 6 s de suite, puis l'a dévoré », « Tu as pressé le cœur d'Azur 2 s : il en faut 6 de suite. »)
-const POUR_GAGNER = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon, ou le cœur pressé 6 s.';
+// (refondu à T3-3, retouche de la décision 250 : une cause, « Ce qui a manqué : … », puis un seul geste, chacun sur sa ligne ; tests/temps-194.test.mjs. Formes d'avant : « Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon, ou le
+// cœur pressé 6 s. » sous le geste ; « Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher. » ; « À la fin, elle mangeait sur un flocon. »)
 // (refondu, décision 194 e : la carte dit ce qui a manqué et un geste. Forme d'avant : « Azur a mangé jusqu'au bout, sur un seul flocon. ». Ces trames sont toutes celles du
 // tic 60, son cœur caché, et sans le départ : la carte ne dit pas depuis quand ; les façons de perdre, une à une : tests/temps-194.test.mjs)
-const GESTE = 'Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher.', JAMAIS = `Azur mangeait encore sur un flocon. ${GESTE}`, REPAS = ` À la fin, elle mangeait sur un flocon. ${GESTE}`;
+const JAMAIS = 'Azur mangeait encore sur un flocon.', CACHE = ['Ce qui a manqué : tu ne voyais pas son cœur.', 'Pour gagner : pose un Appel vers elle, puis coupe ce qui la nourrit.'];
 /** Une trame : Azur (organisme 2) vue, son compte de pas `k`, assiégée ou non, et les événements du tic ; `coeur` : son cœur au champ 51 (−1 : aucun). */
 function trame({ k = 0, siege = true, reste = 40, ev = [], pas = MERCI.pas, coeur }) {
   const v = {}; for (const [c, x] of Object.entries(VUE)) v[c] = ArrayBuffer.isView(x) ? x.slice() : x;
@@ -52,7 +53,7 @@ test('159 (b) : dévoré par Azur, la carte le dit, avec la durée de la règle 
   for (const cause of ['plusDeCellule', 'plusDeCoeur']) {
     const c = carte(cause, [{ k: 2 }, devore]);
     assert.equal(c.titre, 'Cœur dévoré');
-    assert.deepEqual(c.lignes, ['Azur a pressé ton cœur 6 s, puis l\'a dévoré, et ton corps avec. À la Lame, tranche ce qui le presse.', POUR_GAGNER]);
+    assert.deepEqual(c.lignes, ['Azur a pressé ton cœur 6 s, puis l\'a dévoré, et ton corps avec.', 'Pour gagner : tranche à la Lame ce qui presse ton cœur, sans attendre.']);
   }
   assert.match(carte('plusDeCellule', [devore].map(t => ({ ...t, pas: 9 }))).lignes[0], /pressé ton cœur 9 s, puis/, 'le nombre vient de la règle (VO_PAS)');
   const autre = carte('plusDeCellule', [{ k: 2 }, { ev: [['organismeMort', F.JOUEUR, 0]] }]);
@@ -63,18 +64,18 @@ test('159 (b) : dévoré par Azur, la carte le dit, avec la durée de la règle 
 
 const COMPTE = 'Ce qui a compté : tu tenais un flocon, et Azur ne mangeait plus sur aucun.';
 test('159 (b) : le temps écoulé, la carte dit jusqu\'où tu es allé : jamais, k s sur 6 par le siège ou par la pression', () => {
-  const l = trames => { const c = carte('finDatee', trames); assert.equal(c.titre, 'Temps écoulé'); assert.deepEqual(c.lignes.slice(1), / il en faut \d/.test(c.lignes[0]) ? [] : [POUR_GAGNER]); return c.lignes[0]; };
+  const l = (trames, suite = CACHE) => { const c = carte('finDatee', trames); assert.equal(c.titre, 'Temps écoulé'); assert.deepEqual(c.lignes.slice(1), suite); return c.lignes[0]; };
   assert.equal(l([{ k: 0, siege: false }, { k: 0, siege: false }]), JAMAIS);
-  assert.equal(l([{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 0, siege: false }, { k: 2 }, { k: 0, siege: false }]), `Azur n'a été privée de flocons que 4 s : il en faut 6 de suite.${REPAS.replace('flocon.', 'flocon, depuis qu\'il restait 9:54.')}`, 'la plus longue suite, pas la dernière');   // (T2b-4, décision 199 d) au temps qui restait ; forme d'avant : « depuis 0:06 »
-  assert.equal(l([{ k: 1, siege: false }, { k: 2, siege: false }, { k: 0, siege: false }]), `Tu as pressé le cœur d'Azur jusqu'à 2 s : il en faut 6.${REPAS}`);
-  assert.match(l([{ k: 4, pas: 8 }, { k: 0, pas: 8 }]), /il en faut 8 de suite/, 'le nombre vient de la règle'); assert.match(l([{ k: 4, pas: 8 }]), /depuis 4 s : il en faut 8\./, 'et quand il court encore');
+  assert.equal(l([{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 0, siege: false }, { k: 2 }, { k: 0, siege: false }]), 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.', 'la plus longue suite, pas la dernière');
+  assert.equal(l([{ k: 1, siege: false }, { k: 2, siege: false }, { k: 0, siege: false }]), 'Tu as pressé le cœur d\'Azur jusqu\'à 2 s : il en faut 6.');
+  assert.match(l([{ k: 4, pas: 8 }, { k: 0, pas: 8 }]), /il en faut 8 de suite/, 'le nombre vient de la règle'); assert.match(l([{ k: 4, pas: 8 }], ['Ce qui a manqué : 4 s de plus.', 'Pour gagner : fais la même chose plus tôt.']), /depuis 4 s : il en faut 8\./, 'et quand il court encore');
 });
 
 test('159 (b) : Azur a été à ta merci, puis ne l\'a plus été : son cœur mort avant ton choix, ou le temps du choix passé', () => {
-  const l = trames => carte('finDatee', trames).lignes[0], merci = { k: 6, ev: [['coeurAMerci', 0, 2, F.JOUEUR]] }, CHOISIS = 'Choisis Dévorer ou Épargner tant que le temps est arrêté.';   // (refondu, 194 e : le geste. Forme d'avant : la cause seule)
-  assert.equal(l([merci, { k: 6 }, { k: 0, ev: [['merciLeve', -1, 2]] }, { k: 3 }]), `Azur a été à ta merci, mais son cœur est mort avant ton choix. ${CHOISIS}`);
-  assert.equal(l([merci, { k: 0, ev: [['merciLeve', 0, 2]] }]), `Azur a été à ta merci, mais tu n'as pas choisi à temps. ${CHOISIS}`);
-  assert.equal(l([merci, { k: 6 }]), `Azur a été à ta merci, mais tu n'as pas choisi à temps. ${CHOISIS}`, 'encore à merci quand le temps s\'écoule');
+  const l = trames => { const c = carte('finDatee', trames).lignes; if (c[0] === JAMAIS) return c[0]; assert.deepEqual(c.slice(1), [CHOISIS]); return c[0]; }, merci = { k: 6, ev: [['coeurAMerci', 0, 2, F.JOUEUR]] }, CHOISIS = 'Pour gagner : choisis Dévorer ou Épargner tant que le temps est arrêté.';   // (refondu, 194 e : le geste. Forme d'avant : la cause seule)
+  assert.equal(l([merci, { k: 6 }, { k: 0, ev: [['merciLeve', -1, 2]] }, { k: 3 }]), `Azur a été à ta merci, mais son cœur est mort avant ton choix.`);
+  assert.equal(l([merci, { k: 0, ev: [['merciLeve', 0, 2]] }]), `Azur a été à ta merci, mais tu n'as pas choisi à temps.`);
+  assert.equal(l([merci, { k: 6 }]), `Azur a été à ta merci, mais tu n'as pas choisi à temps.`, 'encore à merci quand le temps s\'écoule');
   // la merci d'Azur sur ton cœur, levée, n'est pas celle-là
   assert.equal(l([{ k: 0, siege: false, ev: [['merciLeve', 0, F.JOUEUR]] }]), JAMAIS);
 });
