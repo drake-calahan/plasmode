@@ -8,8 +8,13 @@
 // Les deux se lisent à chaque partie dans globalThis.T34 ({ scelle, raid }) ; éteintes, le jeu est au bit près celui du dépôt.
 import { registerHooks } from 'node:module';
 
-globalThis.T34 = { scelle: false, raid: false };
+globalThis.T34 = { scelle: false, raid: false, annonce: false };
 export const MOTIFS = Object.freeze([
+  ['/src/logique/lieux/charger.js', 'poserRivale(monde, d, r, curiosite, ouvertes);', 'poserRivale(monde, d, r, r.curiositeDepart ?? curiosite, ouvertes);'],
+  ['/src/logique/rivales/rivale.js', ': reglee ? jetonsDisponibles(org) > 0 :', ': (reglee || globalThis.T34.annonce) ? jetonsDisponibles(org) > 0 :'],
+  ['/src/logique/rivales/rivale.js', 'acte === 0 && conduite(monde)) porter(', 'acte === 0 && (conduite(monde) || globalThis.T34.annonce)) porter('],
+  ['/src/logique/rivales/rivale.js', '  if (!conduite(monde)) return;\n  const O = monde.organismes;\n  for (let o = 1; o < O.length; o++) {', '  if (!conduite(monde) && !globalThis.T34.annonce) return;\n  const O = monde.organismes;\n  for (let o = 1; o < O.length; o++) {'],
+  ['/src/logique/rivales/rivale.js', 'if (conduite(monde) && genre !== G.sort && refuseDepuis', 'if ((conduite(monde) || globalThis.T34.annonce) && genre !== G.sort && refuseDepuis'],
   ['/src/logique/organes/organes.js', 'monde.travail.organes.citerne[i] === 1 ? PERTE_CITERNE : taux;', 'monde.travail.organes.citerne[i] === 1 ? (globalThis.T34.scelle && monde.proprio[i] === 1 ? 0 : PERTE_CITERNE) : taux;'],
   ['/src/logique/rivales/rivale.js', 'const c = T.candidats[T.n++]; utiliteDans(c, g, w); }\n  // le Front commun', 'const c = T.candidats[T.n++]; utiliteDans(c, g, w); if (globalThis.T34.raid) c.U = 1e9; }\n  // le Front commun'],
 ]);
