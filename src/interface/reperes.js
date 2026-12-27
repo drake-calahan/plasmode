@@ -5,6 +5,7 @@
 import { CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, REPU_PROVISOIRE, PROPRIO_MUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, VIDE } from './lecteur-trame.js';
 import { COULEURS_SIGNES as C, tracerPastille, tracerFleche, demiPastille } from './dessins-signes.js';
 import { SORTIE } from './textes/acte2.js';
+import { insecable } from './textes/typographie.js';
 import { versEcranDans } from './camera.js';
 
 /** Le rayon du signe de ton cœur, à l'échelle 1 (px) : celui des pastilles de tes bras. */
@@ -102,7 +103,7 @@ export function creerReperes() {
       if (fleche.vue) {
         tracerFleche(ctx, fleche.x, fleche.y, fleche.ux, fleche.uy, LONG * e, C.or, false, e);
         ctx.font = `700 ${Math.round(MOT * e)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const y = fleche.y + (LONG / 2 + MOT / 2) * e;
-        ctx.strokeStyle = C.noir; ctx.lineWidth = 4.5 * e; ctx.strokeText(SORTIE, fleche.x, y); ctx.fillStyle = C.or; ctx.fillText(SORTIE, fleche.x, y);
+        ctx.strokeStyle = C.noir; ctx.lineWidth = 4.5 * e; ctx.strokeText(insecable(SORTIE), fleche.x, y); ctx.fillStyle = C.or; ctx.fillText(insecable(SORTIE), fleche.x, y);
       }
       if (coeurs.length > 0) tracerPastille(ctx, 'coeur', boite.x + boite.l / 2, boite.y + boite.h / 2, RAYON * e, C.or, false, -1, e);
       ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
