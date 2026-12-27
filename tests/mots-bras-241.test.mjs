@@ -1,0 +1,139 @@
+// Décision 241 (a) du J3 (cahier, § 0.123), lot T2b-15 : après un pouls, un mot ; avant, rien. La moitié des pastilles jaunes vivaient moins d'un pouls, et personne ne les lisait ; et une pastille sans mot ne dit
+// pas quoi. Un seul mot par épingle, le premier vrai dans cet ordre : « Bras coupé », « Appel s'éteint : 9 s », « S'use contre Azur » (rien si le mot d'un combat est à moins de six cases), « Bras bloqué » (aucun pas
+// libre depuis un pouls), « L'Appel 2 d'abord », « Peu de sucre ». Sans place pour le mot, pas de signe. Aucun de ces mots ne reste plus d'un pouls après que sa cause a cessé. La phrase longue et le geste restent à la feuille.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/interface/lecteur-trame.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import { creerSignes, COULEURS_SIGNES } from '../src/interface/signes.js';
+import { DESSINS } from '../src/interface/dessins-signes.js';
+import { creerPremieres, SIGNES_DITS } from '../src/interface/premieres.js';
+import { LEGENDE_SIGNES } from '../src/interface/textes/signes.js';
+import { feuilleDe } from '../src/interface/hud.js';
+import { versEcran } from '../src/interface/camera.js';
+import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { CORPS, AZUR, lire as lireContacts, pageDe } from './aides/signes-206.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+
+const W = 104, POULS = 60, LU = 20, { or: OR, orange: ORANGE } = COULEURS_SIGNES, TAILLES = [[1400, 966], [823, 707], [390, 844]];
+const net = t => (t ?? '').replaceAll('\u00a0', ' '), conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
+const APPEL = { numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES_EPINGLE.etendue }, AUTRE = { ...APPEL, numero: 5, x: 52, y: 80 }, bras = n => [...goutte(52, 52), ...segment(55, 52, 60 + n, 52)];
+const barre = x => segment(x, 48, x, 56).map(([a, b]) => [a, b, 2]), ENCLOS = [...segment(77, 49, 83, 49), ...segment(77, 55, 83, 55), ...segment(77, 50, 77, 54), ...segment(83, 50, 83, 54)];
+const ordre = ({ o = 2, dabord = 0, servie = 3, tenues = 0, sans = 0, seuil = 1, reste = 300 - sans } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[F.OR_ORDRE] = o; l[F.OR_DABORD] = dabord; l[F.OR_SERVIE] = servie; l[F.OR_TENUES] = tenues; l[F.OR_SANS_PROGRES] = sans; l[F.OR_JALON] = 0; l[F.OR_NB_JALONS] = 0; l[F.OR_SEUIL] = seuil; l[F.OR_RESTE] = reste; return l; };
+function lire({ corps = bras(0), etrangers = [], murs = [], ordres = [ordre()], epingles = [APPEL], tic = 300, ...o } = {}) {
+  const v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles, jetons: { libres: 1 }, tic, s1: { ordres }, j2: codeAzur(corps.length, etrangers.length), ...o }));
+  v.revele.forEach((_, i) => { if (v.proprio[i] !== 255) v.revele[i] = 1; }); for (const [x, y] of murs) v.proprio[y * W + x] = 255; return v;
+}
+/** La page au tic `tic`, les tics d'avant joués un par un depuis 300 ; `pas(t)` : ce qui change. */
+const page = (pas, tic, o = {}) => { const avant = []; for (let t = 300; t < tic; t++) avant.push(lire({ tic: t, ...pas(t) })); return pageDe(lire({ tic, ...pas(tic) }), { avant, ...o }); };
+const marques = q => q.signes.pose.filter(s => s.genre === 'bras'), mots = q => marques(q).map(s => [net(s.texte), s.numero]);
+/** L'état dit du bras 3 à chaque tic de 300 à `fin`, celui que la carte écrit. */
+function etats(pas, fin) { const r = creerRessenti(), L = []; for (let tic = 300; tic <= fin; tic++) { r.trame(lire({ tic, ...pas(tic) })); L[tic] = r.modele.causes.find(c => c.numero === 3)?.mot ?? null; } return L; }
+const suites = (L, de = 300) => { const R = []; for (let t = de; t < L.length; t++) if (R.length === 0 || R.at(-1)[0] !== L[t]) R.push([L[t], t]); return R; };
+const NOTIONS = ['appel', 'poussee', 'priorite', 'tenir', 'coupe', 'morsure'], feuille = (q, notions = NOTIONS, numero = 3) => feuilleDe(q.vue, { genre: 'epingle', numero }, { notions, actes: [], arrets: q.modele.arrets, causes: q.modele.causes }).pourquoi.map(net);
+
+// chaque état, tenu tout du long : une cellule naît sur la case libre et meurt contre Azur toutes les 1,2 s ; Azur, un mur, ferment tout pas ; l'autre épingle prend le sucre ; le sucre manque
+const USE = t => ({ corps: bras(Math.floor((t - 300) / 6) % 2 === 0 ? 1 : 0), etrangers: barre(62) }), FERME = () => ({ etrangers: barre(61) }), MUR = () => ({ murs: ENCLOS }), RIEN = () => ({});
+const DEUX = t => ({ epingles: [APPEL, AUTRE], ordres: [ordre({ servie: 3 }), ordre({ servie: 40, tenues: Math.floor((t - 300) / 5) })] });
+const TABLE = [[USE, 'S\'use contre Azur', 'usure'], [FERME, 'Bras bloqué', 'bloque'], [MUR, 'Bras bloqué', 'bloque'], [DEUX, 'L\'Appel 2 d\'abord', 'dabord'], [RIEN, 'Peu de sucre', 'sucre']];
+
+test('241 a : moins d\'un pouls sans avancer, rien ; au-delà, un mot à côté de la tête de l\'épingle, en or, et jamais une image', () => {
+  for (const [pas, mot] of TABLE) for (const [l, h] of TAILLES) {
+    assert.deepEqual(marques(page(pas, 300 + POULS - 1, { l, h })), [], `${mot}, ${l} : avant`); const q = page(pas, 300 + POULS, { l, h }), [m, ...plus] = marques(q); assert.ok(m, `${mot}, ${l}`); assert.equal(plus.length, 0);
+    assert.deepEqual([net(m.texte), m.nom, m.couleur, m.numero], [mot, 'mot', OR, 3], `${l}`); assert.ok(q.N.mots.map(net).includes(mot)); assert.equal(q.N.traits.filter(t => t.tirets.length === 2 && t.tirets[1] > 40).length, 0, 'aucun anneau');
+    const p = versEcran(q.camera, 80.5, 52.5); assert.ok(Math.abs(m.x - p.x) - m.l / 2 < 60 * Math.max(1, q.d.e) && Math.abs(m.y - p.y) < 90 * Math.max(1, q.d.e), `${mot}, ${l} : à son épingle`);
+  }
+  for (const mot of new Set(TABLE.map(t => t[1]))) conforme(mot);
+});
+test('241 a : les deux barres, la flèche contre un trait et la goutte ont quitté les bras : plus de dessin, plus de ligne aux « Signes » ; la goutte reste à ton cœur', () => {
+  for (const nom of ['pause', 'barre', 'croix']) assert.equal(DESSINS[nom], undefined, nom); assert.equal(typeof DESSINS.goutte, 'function');
+  assert.deepEqual(LEGENDE_SIGNES.filter(s => ['passe', 'bloque'].includes(s.cle)), []); assert.doesNotMatch(LEGENDE_SIGNES.map(s => s.dit).join(' '), /ce bras (attend|est bloqué)|au bras/);
+});
+test('241 a : un seul mot par épingle, le premier vrai de la table : coupé, puis il s\'éteint, puis il s\'use, puis bloqué, puis une autre d\'abord, puis le sucre', () => {
+  const COUPE = { corps: [...bras(0), ...segment(63, 52, 70, 52)] }, FIN = { ordres: [ordre({ sans: 215 })] };
+  // coupé : à la croix, et rien à l'épingle, même dans ses dix dernières secondes
+  const q = page(t => ({ ...COUPE, ordres: [ordre({ sans: 215 + t - 300 })] }), 340); assert.deepEqual(marques(q), []); assert.deepEqual(q.signes.pose.filter(s => s.genre === 'brasCoupe').map(s => net(s.texte)), ['Bras coupé']);
+  // il s'éteint : avant tout autre mot, en orange, sans anneau
+  for (const [pas] of TABLE) { const [m, ...plus] = marques(page(t => ({ ...pas(t), ...(pas === DEUX ? { ordres: [ordre({ sans: 215 }), ordre({ servie: 40, sans: 0 })] } : FIN) }), 300 + POULS)); assert.equal(plus.length, 0); assert.deepEqual([net(m.texte), m.nom, m.couleur], ['Appel s\'éteint : 8 s', 'mot', ORANGE]); }
+  // il s'use, sa voie fermée ou non, et une autre épingle prend le sucre : il s'use
+  const deux = o => t => ({ ...DEUX(t), ...o(t) }); assert.deepEqual(mots(page(deux(USE), 400)), [['S\'use contre Azur', 3]]);
+  assert.deepEqual(mots(page(deux(FERME), 400)), [['Bras bloqué', 3]]); assert.deepEqual(mots(page(DEUX, 400)), [['L\'Appel 2 d\'abord', 3]]);
+});
+test('241 a : « S\'use contre Azur », pas libre ou non : Azur prend chaque case où il meurt, aucun pas ne s\'ouvre, et ce n\'est pas « Bras bloqué »', () => {
+  const recule = t => { const n = 8 - Math.floor((t - 300) / 25); return { corps: bras(n), etrangers: [...barre(61 + n), ...segment(61 + n, 52, 69, 52).map(([x, y]) => [x, y, 2])] }; };
+  const L = etats(recule, 470); assert.deepEqual([...new Set(L.slice(360, 471))], ['usure']);
+});
+test('241 a et 233 a : « Bras bloqué » demande un pouls entier sans pas libre ; un pas qui s\'ouvre l\'ôte dans les deux secondes, et un bras qui avance et meurt ne le dit jamais', () => {
+  // sa voie se ferme au tic 330 : jusque-là le sucre lui manque ; le mot attend 390
+  const ferme = etats(t => (t < 330 ? {} : FERME()), 420); assert.equal(ferme[389] === 'bloque', false); assert.equal(ferme[390], 'bloque');
+  // elle s'ouvre au tic 400
+  const ouvre = etats(t => (t < 400 ? FERME() : {}), 440); assert.equal(ouvre[399], 'bloque'); assert.notEqual(ouvre[400 + LU], 'bloque');
+  for (const [vie, pas] of [[15, 20], [30, 40], [48, 55]]) { const L = etats(t => ({ corps: bras((t - 300) % pas < vie ? 1 : 0), etrangers: barre(62) }), 520); assert.ok(!L.includes('bloque'), `${vie} sur ${pas}`); assert.ok(L.slice(300 + pas + POULS + LU).every(e => e === 'usure'), `${vie} sur ${pas}`); }
+});
+test('241 a : aucun mot ne reste plus d\'un pouls après que sa cause a cessé : les quatre états, vers chacun des autres et vers un bras qui avance', () => {
+  const FIN = 420, AVANCE = t => ({ corps: bras(1 + Math.floor((t - FIN) / 8)) });
+  for (const [pas, , etat] of TABLE) for (const [apres, , suivant] of [...TABLE, [AVANCE, null, 'rien']]) {
+    if (etat === suivant) continue; const L = etats(t => (t < FIN ? pas(t) : apres(t)), FIN + 130); assert.equal(L[FIN - 1], etat, `${etat} d'abord`);
+    // la dernière cellule morte au contact est encore de sa cause : elle compte de là
+    const dernier = L.lastIndexOf(etat); assert.ok(dernier <= FIN + POULS, `${etat}, puis ${suivant} : jusqu'à ${dernier - FIN}`); if (suivant !== 'rien') assert.equal(L[FIN + 130], suivant, `${etat}, puis ${suivant}`);
+  }
+});
+test('241 a : le mot ne clignote pas : le sucre et le tour d\'une autre se relaient d\'un tic à l\'autre, ou une voie s\'ouvre et se ferme, et le mot tient', () => {
+  const relais = etats(t => ({ epingles: [APPEL, AUTRE], ordres: [ordre({ servie: t % 3 === 0 ? 0 : 3 }), ordre({ servie: 20, tenues: Math.floor((t - 300) / 5) })] }), 480); assert.equal(suites(relais, 360).length, 1, JSON.stringify(suites(relais, 360))); assert.ok(['sucre', 'dabord'].includes(relais[360]), `${relais[360]}`);
+  const voie = etats(t => ((t - 300) % 45 < 5 ? {} : FERME()), 520); assert.ok(suites(voie, 360).length <= 2, JSON.stringify(suites(voie, 360))); assert.equal(voie[520], 'sucre');
+});
+test('241 a : « L\'Appel 2 d\'abord » nomme l\'épingle, et non son rang : une autre levée, il suit son numéro ; elle levée, il se tait ou dit autre chose', () => {
+  const UNE = { ...APPEL, numero: 1, x: 30, y: 30 }, trois = t => ({ epingles: t < 380 ? [UNE, APPEL, AUTRE] : t < 440 ? [APPEL, AUTRE] : [APPEL], ordres: t < 380 ? [ordre({ servie: 9, tenues: t }), ordre(), ordre({ servie: 40, tenues: t })] : t < 440 ? [ordre(), ordre({ servie: 40, tenues: t })] : [ordre()] });
+  assert.deepEqual(mots(page(trois, 379)).filter(m => m[1] === 3), [['L\'Appel 3 d\'abord', 3]]); assert.deepEqual(mots(page(trois, 380)).filter(m => m[1] === 3), [['L\'Appel 2 d\'abord', 3]]);
+  assert.doesNotMatch(JSON.stringify(mots(page(trois, 440))), /d'abord/); assert.deepEqual(mots(page(trois, 440 + POULS)), [['Peu de sucre', 3]]);
+});
+
+// ---------------------------------------------------------------- la place : trois textes sur la carte, un seul près d'un contact
+const service = (numero, x, y, o = {}) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: F.TYPES_EPINGLE.etendue, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null, rompu: false, ...o });
+const cause = (numero, mot, o = {}) => ({ numero, cause: { usure: 'usure', bloque: 'rivale', dabord: 'dabord', sucre: 'sucre' }[mot], fin: 0, org: 2, rang: 2, reste: false, place: true, route: false, lent: false, mot, motOrg: 2, motRang: 2, ...o });
+/** La page où chaque épingle `[numero, x, y, état, service]` a cet état ; `K` : les contacts. */
+const poser = (L, o = {}, K = []) => pageDe(lireContacts(K, { gisements: [], taches: [], epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { ...o, modele: m => { for (const [n, x, y, mot, s] of L) { m.services.push(service(n, x, y, s)); if (mot) m.causes.push(cause(n, mot)); } } });
+test('241 a : sans place pour le mot, pas de signe : trois textes au plus sur la carte, dans l\'ordre de la table ; ta Morsure aussi se tait plutôt que de n\'être qu\'une image', () => {
+  const L = [[1, 30, 30, 'sucre'], [2, 30, 70, 'dabord'], [3, 60, 20, 'bloque'], [4, 45, 85, 'usure'], [5, 85, 85, null, { dans: 60 }]], q = poser(L); assert.deepEqual(marques(q).map(s => s.numero).sort(), [3, 4, 5]); assert.ok(marques(q).every(s => s.texte !== null));
+  const ecrit = (x, y) => ({ genre: 'gain', texte: 'un mot', x, y, l: 80, h: 20 }), plein = { mots: [ecrit(900, 700), ecrit(950, 800), ecrit(300, 700)] }; assert.deepEqual(marques(poser(L, plein)), []); assert.match(net(poser(L, plein).au(30, 30)), /Peu de sucre/, 'il reste à la souris');
+  assert.deepEqual(marques(poser([[1, 60, 40, null, { type: F.TYPE_MORSURE, rang: undefined, dans: 80 }]], plein)), []); assert.equal(marques(poser([[1, 60, 40, null, { type: F.TYPE_MORSURE, rang: undefined, dans: 80 }]])).length, 1);
+});
+test('241 a : « S\'use contre Azur » se tait quand le mot d\'un combat est à moins de six cases de son épingle ou de son bout ; plus loin, il se dit', () => {
+  const K = [[66, 52, 1]], pres = poser([[1, 63, 50, 'usure']], {}, K), loin = poser([[1, 30, 30, 'usure']], {}, K), bout = poser([[1, 30, 30, 'usure', { x0: 65, y0: 52 }]], {}, K);
+  for (const q of [pres, loin, bout]) assert.equal(q.signes.pose.filter(s => s.genre === 'perte').length, 1, 'le mot du combat est là'); assert.deepEqual([pres, loin, bout].map(q => mots(q).map(m => m[0])), [[], ['S\'use contre Azur'], []]);
+  assert.deepEqual(mots(poser([[1, 63, 50, 'bloque']], {}, K)).map(m => m[0]).filter(m => /use/.test(m)), []); assert.equal(marques(poser([[1, 63, 50, 'usure']])).length, 1, 'sans combat, il se dit');
+});
+test('241 a et 225 : le mot d\'un bras ne déplace ni « Tu perds ici » ni « Bras coupé » : il leur laisse la place à la même image', () => {
+  for (const [l, h] of TAILLES) {
+    const K = [[66, 52, 1]], seul = pageDe(lireContacts(K, { gisements: [], taches: [] }), { l, h }), m = seul.signes.pose.find(s => s.genre === 'perte'); assert.ok(m, `${l}`);
+    // une épingle dont le mot, seul, se poserait sur la place de celui du combat
+    let essais = 0, dits = 0; for (const dx of [-4, 0, 4]) for (const dy of [-1, 0, 1]) {
+      const c = seul.camera.echelle, x = Math.round(52 + (m.x - versEcran(seul.camera, 52.5, 52.5).x) / c) + dx, y = Math.round(52 + (m.y + 27 - versEcran(seul.camera, 52.5, 52.5).y) / c) + dy; if (x < 2 || y < 2 || x > 101 || y > 101) continue; const signes = creerSignes(), L = [[1, x, y, 'sucre']];
+      poser(L, { l, h, signes }); const q = poser(L, { l, h, signes }, K), n = q.signes.pose.find(s => s.genre === 'perte'), b = marques(q)[0]; assert.ok(n, `${l}, ${dx}, ${dy}`); essais++;
+      if (b !== undefined) dits++; if (b !== undefined) assert.ok(Math.abs(b.x - n.x) >= (b.l + n.l) / 2 - 1 || Math.abs(b.y - n.y) >= (b.h + n.h) / 2 - 1, `${l}, ${dx}, ${dy} : l'un sur l'autre`);
+    }
+    assert.ok(essais > 0 && dits > 0, `${l} : ${dits} mots sur ${essais}`);
+  }
+});
+
+// ---------------------------------------------------------------- la même chose à la souris, en bas et dans la feuille
+test('241 a : la souris, la ligne du bas et la feuille disent la phrase longue du mot de la carte, et la feuille le geste', () => {
+  const sucre = page(RIEN, 360), LENT = 'Peu de sucre arrive : ce bras pousse lentement.'; assert.equal(net(sucre.au(80, 52)), LENT); assert.equal(feuille(sucre)[0], LENT);
+  const deux = page(DEUX, 360), APRES = 'L\'épingle 2 passe d\'abord : ce bras pousse lentement.'; assert.equal(net(deux.au(80, 52)), `Épingle 1. ${APRES}`); assert.equal(feuille(deux)[0], `${APRES} Donne [D'abord] à celle-ci, ou lève l'autre.`); assert.equal(feuille(deux, NOTIONS.filter(n => n !== 'priorite'))[0], `${APRES} Lève-la, ou attends qu'elle arrive.`);
+  assert.equal(feuille(deux).filter(t => /passe d'abord/.test(t)).length, 1);
+  assert.match(net(page(FERME, 360).au(80, 52)), /^Azur lui barre le passage\. Mords-la/); assert.match(net(page(MUR, 360).au(80, 52)), /^Un mur l'arrête\./); assert.match(net(page(USE, 400).au(80, 52)), /^Ce bras s'use contre Azur\. Mords-la/); assert.match(feuille(page(USE, 400))[0], /^Ce bras s'use contre Azur\. Mords-la/);
+  for (const t of [LENT, APRES, feuille(deux)[0], feuille(deux, NOTIONS.filter(n => n !== 'priorite'))[0]]) conforme(t);
+});
+test('241 a : le mot de la carte et la phrase forte ne se contredisent jamais : quel que soit le tic, la souris parle du mot', () => {
+  const DE = { 'S\'use contre Azur': /s'use contre/, 'Bras bloqué': /lui barre|l'arrête/, 'L\'Appel 2 d\'abord': /passe d'abord/, 'Peu de sucre': /[Ss]ucre/ };
+  const pas = t => (t < 480 ? DEUX(t) : t < 560 ? { ...DEUX(t), ...FERME() } : t < 640 ? { ...DEUX(t), ...USE(t) } : DEUX(t)); let vus = new Set();
+  for (let t = 360; t <= 760; t += 8) { const q = page(pas, t), [m] = marques(q); if (m === undefined) continue; const mot = net(m.texte); vus.add(mot); assert.match(net(q.au(80, 52)), DE[mot], `${t} : ${mot}`); assert.match(net(q.signes.phraseSous(m.x, m.y)), DE[mot]); assert.match(feuille(q)[0], DE[mot], `${t} : feuille`); }
+  assert.ok(vus.size >= 3, [...vus].join());
+});
+test('241 a : la première fois d\'un mot a ce mot pour titre, et pour phrase celle de la souris', () => {
+  for (const [pas, mot, cle] of [[RIEN, 'Peu de sucre', 'attend'], [DEUX, 'L\'Appel 2 d\'abord', 'passe'], [FERME, 'Bras bloqué', 'bloque'], [USE, 'S\'use contre Azur', 'bloque']]) {
+    const q = page(pas, 400), rang = SIGNES_DITS.indexOf(cle), o = q.signes.premiers[rang]; assert.ok(o !== null, mot); const P = creerPremieres({ vus: (1 << SIGNES_DITS.length) - 1 & ~(1 << rang) }); for (let t = 0; t <= 20; t++) P.trame(400 + t, 40 + t / 10, q.signes);
+    assert.equal(net(P.bulle()?.titre), mot); assert.equal(net(P.bulle()?.texte), net(q.signes.phraseSous(o.x, o.y)));
+  }
+});
