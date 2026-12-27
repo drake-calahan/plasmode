@@ -31,7 +31,7 @@ export function creerMontre(modele, min, duree) {
     const t = vue.tic, L = parts(vue); if (L.length === 0) return null;
     for (const p of L) Object.assign(p, lieu(vue, p));
     faites = faites.filter(f => t >= f.t && t - f.t <= duree); const autre = p => dite === null || p.x !== dite.x || p.y !== dite.y; let q = L.find(p => autre(p) && !faites.some(f => f.x === p.x && f.y === p.y)); if (q === undefined) { faites = []; q = L.find(autre) ?? L[0]; }
-    faites.push({ x: q.x, y: q.y, t }); for (const o of modele.ruptures) o.montree = false; modele.montree = q.fixe ? { numero: q.numero, jusqua: t + duree } : null;   // (T2b-18) « Bras coupé » va à celle que le joueur demande, dix-huit secondes : signes.js
+    faites.push({ x: q.x, y: q.y, t }); for (const o of modele.ruptures) o.montree = false; modele.montree = { numero: q.fixe ? q.numero : -1, jusqua: t + duree };   // (T2b-18) « Bras coupé » va à celle que le joueur demande, dix-huit secondes : signes.js
     if (!q.fixe) {
       const o = q.croix ?? { x: q.x, y: q.y, texte: PART_COUPEE, dit: LIGNE_PART, soi: true, coupe: true }; if (q.croix === null) modele.ruptures.push(o);
       o.t0 = t; o.age = 0; o.part = q.part; o.masse = q.masse; o.montree = true;   // (croix-coupe.js) elle suit cette part, et elle seule

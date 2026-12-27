@@ -40,7 +40,7 @@ const MUTATIONS = [
   ['C8', 'il ne va pas à la part que rien n\'appelle', SI, 'if (o.coupe !== true || o.montree !== true) continue;', 'continue;', suite],
   ['C9', 'il y reste au-delà de dix-huit secondes', SI, 'M !== null && tic <= M.jusqua ? M.numero : -1', 'M !== null ? M.numero : -1', suite],
   ['C10', 'il en part un tic trop tôt', SI, 'tic <= M.jusqua', 'tic < M.jusqua', suite],
-  ['C11', 'l\'Appel demandé d\'avant garde le mot quand une rupture est demandée', MP, 'modele.montree = q.fixe ? { numero: q.numero, jusqua: t + duree } : null;', 'if (q.fixe) modele.montree = { numero: q.numero, jusqua: t + duree };', suite],
+  ['C11', 'l\'Appel demandé d\'avant garde le mot quand une rupture est demandée', MP, 'modele.montree = { numero: q.fixe ? q.numero : -1, jusqua: t + duree };', 'if (q.fixe) modele.montree = { numero: q.numero, jusqua: t + duree };', suite],
   ['C12', 'la rupture demandée d\'avant garde le mot quand un Appel est demandé', MP, 'for (const o of modele.ruptures) o.montree = false;', '', suite],
   ['C13', 'la croix demandée prend le mot même hors de l\'écran', SI, 'ecran(o.x, o.y, p); if (!dehors(p.x, p.y, 0, 0) && !sousPanneau(p.x, p.y)) c = o; }', 'c = o; }', suite],
   ['C14', 'la page ne sait pas quelle croix porte le mot', SI, 'if (pose[k].genre === \'brasCoupe\') return', 'if (false) return', suite],
