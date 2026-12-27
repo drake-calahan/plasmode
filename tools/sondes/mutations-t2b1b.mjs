@@ -102,7 +102,8 @@ const MUTATIONS = [
   // (refondu au lot T3-2, décision 242 b : une structure porte les mêmes rangs. Forme d'avant : « cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : 1; »)
   ['E18', 'le bras meurt par son milieu', RN, 'rendue[i] = pas[i] < 0 ? 1 : Math.min(RANG_MAX, pas[i] - fourche + 1);', 'rendue[i] = 1;', branche],
   ['E19', 'le bras meurt par la fourche', RN, 'pas[i] - fourche + 1)', 'RANG_MAX - pas[i] + fourche)', branche],
-  ['E20', 'sous le seuil, une cellule n\'attend pas', CR, '(r > 0) & (rendue[j] > r)', '0', branche],
+  // (refondu au lot T3-2 : à rang égal, celle qui n'a plus d'appui part d'abord. Forme d'avant : « (r > 0) & (rendue[j] > r) »)
+  ['E20', 'sous le seuil, une cellule n\'attend pas', CR, '(r > 0) & ((rendue[j] > r) | ', '0 & ((rendue[j] > r) | ', branche],
   ['E21', 'elle fond de tout son rang', RN, 'ri = rendue[i] === 0 ? 0 : 1;', 'ri = rendue[i];', branche],
   ['E22', 'elle lègue de tout son rang', CP, 'rr = monde.rendue[i] === 0 ? 0 : 1', 'rr = monde.rendue[i]', branche],
   ['E23', 'les murs ne se contournent pas', BR, 'distances.calculer(monde.mur, source, 1)', 'distances.calculer(new Uint8Array(monde.N), source, 1)', branche],
