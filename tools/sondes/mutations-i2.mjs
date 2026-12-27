@@ -41,7 +41,7 @@ const MUTATIONS = [
   // regardait un refus en calcul (contre-i2.md, m2). Remplacée par l'oubli du calcul des pas restants. Depuis la
   // correction de m2, qui pose x = 0 pour un refus dès le calcul, elle est équivalente au code : F3 tient la branche.)
   ['F1', 'pas restants jamais lus à la fin du fantôme', 'src/jeu/fantome.js',
-    '  resteActe(m, F);\n', '', ['tests/fantome-acte2.test.mjs']],
+    '  resteActe(m, F, C.suivi[2]);\n', '', ['tests/fantome-acte2.test.mjs']],
   ['F2', 'coût sans le prix du pas', 'src/jeu/fantome.js',
     'C.suivi[1] : F.actePrix * F.actePas);', 'C.suivi[1] : F.actePas);', ['tests/fantome-acte2.test.mjs']],
   // (contre-i2.md, m2 et m3)

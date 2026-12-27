@@ -80,12 +80,12 @@ const MUTATIONS = [
   ['C15', 'le Scripté renvoie un cœur déjà sur son flocon', PC, 'if (pas <= LOIN_DU_FLOCON) return;', '', scriptes],
   // (C16 ôtée, lot T2b-6 : la proposition du [Cœur], qui disait que c'est gratuit, se tait)
   // (197 a) l'ordre donné à un cœur affamé est gratuit jusqu'au bout
-  ['C17', 'rassasié en route, il paie', CO, 'return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H); }', 'return coeurAffame(monde, org, H); }', deplacer],
+  ['C17', 'rassasié en route, il paie', CO, 'return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H);', 'return coeurAffame(monde, org, H);', deplacer],
   ['C18', 'rassasié en route, il garde le pas de la faim', CO, 'coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse', deplacer],
-  ['C19', 'l\'ordre donné sans faim est gratuit aussi', CM, 'D.actif = coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1;', 'D.actif = ORDRE_GRATUIT;', deplacer],
-  ['C20', 'l\'aperçu croit arrêté l\'ordre gratuit', FA, 'else if (H === undefined || H.deplacement.actif === 0) F.marche = -1;', 'else if (H === undefined || H.deplacement.actif !== 1) F.marche = -1;', duree],
+  ['C19', 'l\'ordre donné sans faim est gratuit aussi', CM, 'D.actif = !coeurCourt(monde, org) && coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1;', 'D.actif = ORDRE_GRATUIT;', deplacer],
+  ['C20', 'l\'aperçu croit arrêté l\'ordre gratuit', FA, 'else if (H === undefined || H.deplacement.actif === 0 ||', 'else if (H === undefined || H.deplacement.actif !== 1 ||', duree],
   ['C21', 'la fiche ne promet gratuit que tant qu\'il a faim', A2, "tu en as ${entier(tresor)}` : 'gratuit';", "tu en as ${entier(tresor)}` : su ? 'gratuit' : 'gratuit tant qu\\'il a faim';", duree],
-  ['C22', 'le chemin d\'un ordre gratuit n\'est pas marqué', TR, 'cs[h].deplacement.actif !== 0 ? CM_ORDONNE', 'cs[h].deplacement.actif === 1 ? CM_ORDONNE', ['tests/coeur-ordonne-186.test.mjs']],
+  ['C22', 'le chemin d\'un ordre gratuit n\'est pas marqué', TR, 'D = cs[h].deplacement, envoye = D.actif !== 0', 'D = cs[h].deplacement, envoye = D.actif === 1', ['tests/coeur-ordonne-186.test.mjs']],
   // F : la fenêtre et la vérification (197 e)
   ['F1', 'le disque du portrait garde toute la largeur', HU, 'Math.max(0, Math.min(L, Math.max(Math.min(DISQUE_PORTRAIT, reste), reste - FEUILLE_PORTRAIT)));', 'L;', fenetre],
   ['F2', 'la bande de l\'aperçu ne remonte pas quand la place manque', HU, 'Math.max(0, Math.min(q.y, bas - h))', 'q.y', fenetre],

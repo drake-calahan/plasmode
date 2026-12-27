@@ -20,7 +20,7 @@ const reunion = ['tests/reunion-186.test.mjs'], rejeu = ['tests/automate-ecran-l
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : l'aperçu d'un déplacement dit le prix, ce qu'on a, et la durée au rythme vrai (186 a)
-  ['A1', 'la durée ne se sait jamais', FA, 'if (coeur) { suivreMarche(C.J.monde, F); F.suite = F.marche === 0; }', 'if (coeur) { F.suite = false; }', duree],
+  ['A1', 'la durée ne se sait jamais', FA, 'if (coeur) { suivreMarche(C.J.monde, F, C.suivi[2]); F.suite = F.marche === 0; }', 'if (coeur) { F.suite = false; }', duree],
   ['A2', 'un cœur qui n\'arrive pas se dit « plus de 3 min »', FA, 'F.marche = -1;', 'F.marche = FANTOME.marche;', duree],
   ['A3', 'un pas gratuit se compte payé', FA, 'o.etat.cumul.pertes[0] - p > PRIX_PAS_COEUR - 1e-6) suivi[1]++', 'o.etat.cumul.pertes[0] - p >= 0) suivi[1]++', duree],
   ['A4', 'le prix reste celui du premier pas pour tous', FA, 'PRIX_PAS_COEUR * C.suivi[1] : F.actePrix * F.actePas', 'F.actePrix * F.actePas : F.actePrix * F.actePas', duree],
@@ -30,11 +30,11 @@ const MUTATIONS = [
   ['A8', 'un cœur qui n\'arrivera pas ne le dit pas', A2, 'if (duree < 0) return', 'if (duree < -9) return', duree],
   ['A9', 'au portrait, la bande ne dit ni les pas, ni le prix, ni la durée', HU, 'if (d.portrait && m.fantome !== null && e.fantome.type', 'if (d.portrait && m.fantome === null && e.fantome.type', duree],
   // B : la flèche suit un déplacement ordonné (186 b)
-  ['B1', 'la trame ne porte que le chemin de la faim', CO, 'if (H.deplacement.actif !== 0) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);', '', ordonne],
-  ['B2', 'le chemin d\'un ordre n\'est pas marqué', TR, 'cs[h].deplacement.actif !== 0 ? CM_ORDONNE : 0', 'cs[h].deplacement.actif !== 0 ? 0 : 0', ordonne],
+  ['B1', 'la trame ne porte que le chemin de la faim', TR, 'long = envoye ? ecrireTrajet(monde, org, cs[h].cellule, D.x, D.y, tj, h * TJ_LARGEUR) : cheminDuCoeur(', 'long = cheminDuCoeur(', ordonne],
+  ['B2', 'le chemin d\'un ordre n\'est pas marqué', TR, 'n > 0 && envoye ? CM_ORDONNE : 0', 'n > 0 && envoye ? 0 : 0', ordonne],
   ['B3', 'le premier pas annoncé n\'est pas celui de la règle', CO, 'for (let d = 0; d < 8; d++) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] - 1 && ouverte(monde, c, d)) return v; }\n  return -1;\n}\n/**\n * (Décision 186 b) Le chemin', 'for (let d = 7; d >= 0; d--) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] + 1 && ouverte(monde, c, d)) return v; }\n  return -1;\n}\n/**\n * (Décision 186 b) Le chemin', ordonne],
-  ['B4', 'la flèche d\'un ordre dit la faim', LE, 'f.texte = ordre > 0 ? motOrdre(ordre) : enPlace', 'f.texte = enPlace', ordonne],
-  ['B5', 'au téléphone aussi', LE, 'f.court = ordre > 0 ? motOrdreCourt(ordre) : affame', 'f.court = affame', ordonne],
+  ['B4', 'la flèche d\'un ordre dit la faim', LE, 'COEUR_ATTEND : ordre > 0 ? motOrdre(ordre) : enPlace', 'COEUR_ATTEND : enPlace', ordonne],
+  ['B5', 'au téléphone aussi', LE, 'COEUR_ATTEND_COURT : ordre > 0 ? motOrdreCourt(ordre) : affame', 'COEUR_ATTEND_COURT : affame', ordonne],
   ['B6', 'pendant l\'ordre, la faim annonce encore un départ', VE, ' || ordreDuCoeur(vue, r) > 0) return null;', ') return null;', ordonne],
   ['B7', 'la fiche ne dit pas l\'ordre', EV, 'pourquoi: ordre > 0 ? [', 'pourquoi: false ? [', ordonne],
   ['B8', 'pendant l\'ordre, [Cœur] armé marque encore où l\'envoyer', PR, 'envoye = (r, vue) => ordreDuCoeur(vue, r) > 0;', 'envoye = () => false;', ordonne],
@@ -73,7 +73,7 @@ const MUTATIONS = [
   // Q : ce que la clôture de T2a trouvait faux à l'écran (189 a)
   // (lot T2b-1a, décision 191 a : le pas d'un cœur affamé est gratuit partout ; formes d'avant : Q1, « l'aide promet un pas gratuit là où aucun ne l'est »,
   // le motif « ${fixe === true ? » ; Q2, « la page ne dit pas à la barre que le lieu tient le cœur en place », barre qui n'en a plus besoin)
-  ['Q1', 'l\'aide du [Cœur] tait le pas gratuit', TO, 'S par pas, gratuit s\\\'il a faim`', 'S par pas`', cloture],
+  ['Q1', 'l\'aide du [Cœur] tait le pas gratuit', TO, ', ${court ? \'gratuit et lent sans Trésor\' : \'gratuit s\\\'il a faim\'}`', '`', cloture],
   ['Q2', 'la page ne dit pas au geste que le lieu tient le cœur en place (190 h)', PA, 'coeurFixe: lieu.coeurFixe === 1,', 'coeurFixe: false,', ['tests/neuf-190.test.mjs']],
   ['Q3', '« Trop loin » avant que l\'aperçu ait calculé', HU, 'defaut === \'loin\' && enCalcul(vue) ? MORSURE_CALCUL', 'false ? MORSURE_CALCUL', cloture],
   ['Q4', 'une Morsure refusée se dit « en calcul », pour toujours', HU, '(A[AA_RAISON] === 0 && !(A[AA_Y] > 0))', '!(A[AA_Y] > 0)', cloture],

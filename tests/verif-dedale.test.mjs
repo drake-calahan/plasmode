@@ -85,10 +85,13 @@ test('verif-dedale (1) : la base est dedale.json ; les leviers 1, 2 et 5 ne chan
   // refondu à la tâche S1-2a1 (décision 158 b du J3 : la notion route et la donnée ordres, une règle de lieu du directeur) ; forme
   // d'avant : « assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)']); »
   // (lot T2b-1a, décision 191 a : `coeurFixe`, une règle de lieu du directeur ; forme d'avant : la même liste sans elle)
-  assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)', '158 b (directeur)', '191 a (directeur)']);
-  assert.deepEqual([de('158 b').cles, base.notions.indexOf('route'), base.ordres], [['notions[15]', 'ordres', 'aides[6]'], 15, ['prendre', 'explorer', 'route', 'relier']]);   // (refondu à la tâche S1-2a2, décision 158 b : Le dédale ouvre Relier, une aide ; forme d'avant : « [['notions[15]', 'ordres'], 15, ['prendre', 'explorer', 'route']] »)
+  // (lot T3-1, décisions 230 c et f : `coeurCourt`, puis la Curiosité à 0, le service, l'usure, [D'abord] et [Tenir], des règles de lieu du directeur ; forme d'avant : la même liste sans elles)
+  assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)', '158 b (directeur)', '191 a (directeur)', '230 c (directeur)', '230 f (directeur)']);
+  assert.deepEqual([de('158 b').cles, base.notions.indexOf('route'), base.ordres], [['notions[15]', 'ordres', 'aides[6]'], 15, ['prendre', 'explorer', 'tenir', 'route', 'relier']]);   // (T3-1, 230 f : [Tenir] s'ouvre ; forme d'avant : sans lui) (refondu à la tâche S1-2a2, décision 158 b : Le dédale ouvre Relier, une aide ; forme d'avant : « [['notions[15]', 'ordres'], 15, ['prendre', 'explorer', 'route']] »)
   assert.deepEqual([de('154 a').cles, base.pousseChoisie], [['pousseChoisie'], 1]);
   assert.deepEqual([de('191 a').cles, base.coeurFixe], [['coeurFixe'], 1]);
+  assert.deepEqual([de('230 c').cles, base.coeurCourt], [['coeurCourt'], 1]);
+  assert.deepEqual([de('230 f').cles, base.curiositeDepart, base.service, base.usure, base.notions[16], base.aides[7]], [['curiositeDepart', 'service', 'usure', 'notions[16]', 'aides[7]', 'ordres'], 0, 'relatif', 300, 'priorite', 'tenir']);
   assert.deepEqual(clesChangees(base, l1).sort(), de('1').cles.sort(), 'levier 1 : ses clés au registre');
   assert.deepEqual(clesChangees(base, l2).sort(), de('2').cles.sort(), 'levier 2 : ses clés au registre');
   for (const q of RELAIS_LEVIER_5.filter(x => x !== DONNEES_BASE.relais)) assert.deepEqual(clesChangees(base, donneesEssai(base, { relais: q })).sort(), de('5').cles.sort(), `levier 5 (${q} S) : ses clés au registre`);

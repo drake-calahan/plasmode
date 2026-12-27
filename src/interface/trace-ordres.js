@@ -117,19 +117,22 @@ function poserPoussee(t, vue, camera, r) {
 const marque = (M, W, H, x, y) => (x >= 0 && y >= 0 && x < W && y < H ? M[y * W + x] : 0), marquee = (M, W, H, x, y) => marque(M, W, H, x, y) === 1;
 // (161 b) Les cellules où l'ordre `nom` peut aller : leurs bandes (trois nombres : y, x de début, x de fin exclue) et leurs bords (quatre : les deux
 // coins), refaites toutes les dix tics, comme les chemins (le corps pousse) ; `seul` : du seul cœur de ce rang
+function refaireEclairees(E, vue, nom, seul, dizaine) {
+  const { W, H, N } = vue;
+  if (E.marques.length !== N) { E.marques = new Uint8Array(N); E.bandes = new Int16Array(3 * N); E.bords = new Int16Array(16 * N); }   // la place du pire : rien ne s'alloue ensuite
+  E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul); E.conseil = nom === 'coeur' ? conseilCoeur(vue, seul, undefined, MOBILES) : null;
+  const M = E.marques, B = E.bandes, S = E.bords;
+  let b = 0, s = 0;
+  // (décision 230 a) ton corps d'abord (1), puis le sol qu'un passage y relie (2), d'une lueur plus faible ; le bord fait le tour de ton corps, les murs celui du sol
+  for (let v = 1; v <= 2; v++) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (marque(M, W, H, x, y) === v) { const de = x; while (marque(M, W, H, x, y) === v) x++; B[b++] = y; B[b++] = de; B[b++] = x; } if (v === 1) E.nCorps = b; }
+  for (let y = 0; y <= H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) { const de = x; while (x < W && marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) x++; S[s++] = de; S[s++] = y; S[s++] = x; S[s++] = y; }
+  for (let x = 0; x <= W; x++) for (let y = 0; y < H; y++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) { const de = y; while (y < H && marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) y++; S[s++] = x; S[s++] = de; S[s++] = x; S[s++] = y; }
+  E.nBandes = b; E.nBords = s;
+}
+// À chaque dessin, la place du coin de la carte seulement : le reste est à part, sinon l'optimiseur n'y fond plus versEcranDans et chaque dessin alloue (ecran-allocations, lot T3-1)
 function eclairer(t, vue, camera, nom, seul) {
-  const E = t.eclairees, dizaine = Math.floor(vue.tic / 10), { W, H, N } = vue, p = t.p;
-  if (E.nom !== nom || E.seul !== seul || E.dizaine !== dizaine || E.marques.length !== N) {
-    if (E.marques.length !== N) { E.marques = new Uint8Array(N); E.bandes = new Int16Array(3 * N); E.bords = new Int16Array(16 * N); }   // la place du pire : rien ne s'alloue ensuite
-    E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul); E.conseil = nom === 'coeur' ? conseilCoeur(vue, seul, undefined, MOBILES) : null;
-    const M = E.marques, B = E.bandes, S = E.bords;
-    let b = 0, s = 0;
-    // (décision 230 a) ton corps d'abord (1), puis le sol qu'un passage y relie (2), d'une lueur plus faible ; le bord fait le tour de ton corps, les murs celui du sol
-    for (let v = 1; v <= 2; v++) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (marque(M, W, H, x, y) === v) { const de = x; while (marque(M, W, H, x, y) === v) x++; B[b++] = y; B[b++] = de; B[b++] = x; } if (v === 1) E.nCorps = b; }
-    for (let y = 0; y <= H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) { const de = x; while (x < W && marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) x++; S[s++] = de; S[s++] = y; S[s++] = x; S[s++] = y; }
-    for (let x = 0; x <= W; x++) for (let y = 0; y < H; y++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) { const de = y; while (y < H && marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) y++; S[s++] = x; S[s++] = de; S[s++] = x; S[s++] = y; }
-    E.nBandes = b; E.nBords = s;
-  }
+  const E = t.eclairees, dizaine = Math.floor(vue.tic / 10), p = t.p;
+  if (E.nom !== nom || E.seul !== seul || E.dizaine !== dizaine || E.marques.length !== vue.N) refaireEclairees(E, vue, nom, seul, dizaine);
   versEcranDans(camera, 0, 0, p, 0.5); E.x = p.x; E.y = p.y; E.cote = camera.echelle;
   return E;
 }

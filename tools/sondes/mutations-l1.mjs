@@ -65,7 +65,7 @@ const MUTATIONS = [
   ['D83b', 'J3-83 (b) : pas fait sous 2 S', 'src/logique/coeur.js',
     'rythme - 1 || (!gratuit && !(H.tresor[0] >= PRIX_PAS_COEUR))) continue;', 'rythme - 1) continue;', DEP],
   ['D83c', 'J3-83 (c) : cible hors du corps acceptée', 'src/logique/commandes.js',
-    "  if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }\n", '', DEP],
+    "  if (butDuCoeur(monde, org, cs[h].cellule, i) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }\n", '', DEP],
   // (forme d'avant : appelé aussi au tic ≡ 4 ; depuis la décision 165 e, avancerDeplacements vérifie lui-même son rythme (rythmePas) et cet appel n'y fait plus rien)
   ['D83d', 'J3-83 (d) : deux pas par seconde (deux passages au tic ≡ 9)', 'src/logique/coeur.js',
     '  if (neuf) avancerDeplacements(monde);', '  if (neuf) { avancerDeplacements(monde); avancerDeplacements(monde); }', DEP],

@@ -43,7 +43,8 @@ test('161 (a) : les places d\'un lieu se réservent au chargement — la barre n
   assert.equal(places('detour'), 'appel dabord route relier');
   assert.equal(places('contact'), 'appel dabord tenir route relier coeur lame');
   assert.equal(places('lampe'), 'appel dabord tenir route relier coeur lame');
-  assert.equal(places('dedale'), 'appel route relier coeur lame');
+  // (refondu, décision 230 f : [D'abord] et [Tenir] s'ouvrent au Dédale, comme 158 b le voulait. Forme d'avant : « appel route relier coeur lame »)
+  assert.equal(places('dedale'), 'appel dabord tenir route relier coeur lame');
   // une place réservée dont la notion n'est pas ouverte reste vide, et ne se rend pas aux autres
   assert.equal(casesBarre(['appel', 'priorite', 'tenir', 'route']).map(c => (c.ouverte ? c.nom : `(${c.nom})`)).join(' '), 'appel dabord tenir route (relier) (coeur)');
   assert.equal(places('carmin'), 'appel lame');

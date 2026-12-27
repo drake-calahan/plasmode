@@ -89,7 +89,7 @@ const MUTATIONS = [
   ['C1', 'le chemin d\'un cœur que la règle retient se publie', CO, 'return affame && irait && vraie ? n : 0;', 'return n;', coeur],
   ['C2', 'le chemin part de la cible au lieu du cœur', CO, 'distancesCorps(monde, T, id, t, c, SANS_BORNE);\n  let n = 0;', 'distancesCorps(monde, T, id, c, t, SANS_BORNE);\n  let n = 0;', coeur],
   ['C3', 'les pas se rangent l\'un sur l\'autre', TA, '<< (3 * (k % PAS_PAR_ENTIER)); }', '<< (2 * (k % PAS_PAR_ENTIER)); }', coeur],
-  ['C4', 'la flèche est un trait droit', LE, 'for (let k = 1; k <= n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke();', 'ctx.lineTo(f.x1, f.y1); ctx.stroke();', coeur],
+  ['C4', 'la flèche est un trait droit', LE, 'for (let k = 1; k <= m; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke();', 'ctx.lineTo(f.x1, f.y1); ctx.stroke();', coeur],
   ['C5', 'l\'étiquette ne dit pas qu\'il a faim', EV, '\'Ton cœur a faim : il part vers ce qui te nourrit\'', '\'Ton cœur → ce qui te nourrit\'', mots],
   ['C6', 'avant son premier pas non plus', EV, '`${affame ? \'Ton cœur a faim : il\' : \'Peu de sucre arrive ici : ton cœur\'} part dans', '`Ton cœur part dans', coeur],
   ['C7', 'au téléphone, l\'étiquette longue déborde', LE, '(repu || 3 * f.l > 2 * camera.largeurEcran)', 'repu', coeur],

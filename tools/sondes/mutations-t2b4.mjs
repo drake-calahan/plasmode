@@ -206,10 +206,10 @@ const MUTATIONS = [
   ['D8', 'le trait dépasse la croix, et y revient', FI, '{ f.ax = f.x; f.ay = f.y; }', '{}', trait],
   ['D7', 'le liseré orange d\'un bras qui s\'use vient au milieu de son compte', RE, '(muets === null || o.dans <= DERNIERES)', 'true', trait],
   // L : la ligne du bas (206 d, 208 b, 4)
-  ['L1', 'la bulle et la ligne du carnet se couvrent', LB, 'return bulle !== null ? null : dite;', 'return dite;', bulles],
+  ['L1', 'la bulle et la ligne du carnet se couvrent', LB, 'return bulle !== null || feuille ? null : dite;', 'return dite;', bulles],
   ['L2', 'la ligne remplacée n\'attend pas', LB, 'if (oui) depuis = t; else', 'if (oui) return; else', bulles],
   ['L3', 'la ligne perd le temps passé sous la bulle', LB, 'perdu += Math.max(0, t - depuis);', '', bulles],
-  ['L4', 'une ligne qui répète la bulle revient après elle', LB, 'bulle !== null && !redite(bulle, dite)', 'bulle !== null', bulles],
+  ['L4', 'une ligne qui répète la bulle revient après elle', LB, 'bulle !== null ? !redite(bulle, dite)', 'bulle !== null ? true', bulles],
   ['L5', 'la bulle pend sous le bas de la ligne', HU, 'bas = C.y + C.h - h;', 'bas = C.y;', bulles],
   ['L6', 'la bulle couvre ce qu\'elle désigne', HU, 'let couvre = u > 0 && v > 0 ? u * v * 100 : 0;', 'let couvre = 0;', bulles],
   ['L7', 'elle couvre la légende d\'une lentille', HU, 'z.liste[10] = legende !== null ? legende.place : null;', 'z.liste[10] = null;', bulles],

@@ -52,17 +52,17 @@ const MUTATIONS = [
   ['C3', 'un passage tenu garde un compte à rebours d\'usure', TR, 'appel && !(type === TYPE_RELIER && e.tenu === 1) ?', 'appel ?', traces],
   // le pas gratuit
   ['G1', 'un cœur affamé paie encore', CE, 'if (!gratuit) { H.tresor[0] -=', 'if (true) { H.tresor[0] -=', faim],
-  ['G2', 'un cœur affamé marche d\'un pas par seconde', CE, '!coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS; }', '!coeurPresse(monde, org, h) ? TICS_PAS : TICS_PAS; }', faim],
+  ['G2', 'un cœur affamé marche d\'un pas par seconde', CE, '!coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS;', '!coeurPresse(monde, org, h) ? TICS_PAS : TICS_PAS;', faim],
   ['G3', 'la faim lue avant son compte du tic', CE, 'faimDuTic(monde, org, H) >= 3; }', 'H.faim >= 3; }', faim],
   ['G4', 'gratuit dès deux pouls de faim', CE, 'faimDuTic(monde, org, H) >= 3; }', 'faimDuTic(monde, org, H) >= 2; }', faim],
   ['G5', 'gratuit à quatre pouls de faim seulement', CE, 'faimDuTic(monde, org, H) >= 3; }', 'faimDuTic(monde, org, H) >= 4; }', faim],
   ['G6', 'gratuit aussi pour une rivale', CE, 'return org.id === 1 && faimDuTic(', 'return faimDuTic(', faim],
   // (lot T2b-1a, décision 191 a : la règle s'est retournée ; forme d'avant : « gratuit aussi où le cœur reste en place », la condition ôtée)
   ['G7', 'payé là où le cœur reste en place', CE, 'org.id === 1 && faimDuTic(', 'org.id === 1 && !coeurFixe(monde, org) && faimDuTic(', faim],
-  ['G8', 'un pas ordonné et un pas de faim au même tic', CE, 'if (j === t && !gratuit) D.actif = 0;', 'if (j === t) D.actif = 0;', faim],
+  ['G8', 'un pas ordonné et un pas de faim au même tic', CE, 'if (j === t && !gratuit) { D.actif = 0;', 'if (j === t) { D.actif = 0;', faim],
   ['G9', 'gratuit seulement quand le trésor ne paie pas', CE, 'const gratuit = pasGratuit(monde, org, H), rythme', 'const gratuit = pasGratuit(monde, org, H) && !(H.tresor[0] >= PRIX_PAS_COEUR), rythme', faim],
   ['G10', 'le pouls qui le nourrit ne finit pas la faim', CE, '< P.faimCoeur ? H.faim + 1 : 0;\n}', '< P.faimCoeur ? H.faim + 1 : H.faim;\n}', faim],
-  ['G11', 'le rythme d\'un pouls, quel que soit pasFaim', CE, '? org.P.pasFaim | 0 : TICS_PAS; }', '? org.P.periodePouls | 0 : TICS_PAS; }', faim],
+  ['G11', 'le rythme d\'un pouls, quel que soit pasFaim', CE, '!coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS;', '!coeurPresse(monde, org, h) ? org.P.periodePouls | 0 : TICS_PAS;', faim],
   // affamé et pressé, il court (165 e)
   ['P1', 'pressé ou non, un cœur affamé marche', CE, '&& !coeurPresse(monde, org, h) ? org.P.pasFaim', '? org.P.pasFaim', presse],
   ['P2', 'pressé seulement quand la merci est acquise, au sixième pas', CE, '&& M[a].attaquant !== id && (M[a].redescend === 0 || M[a].fin >= 0)) return true;', '&& M[a].attaquant !== id && M[a].fin >= 0) return true;', presse],
@@ -82,7 +82,7 @@ const MUTATIONS = [
   // (V3 et V4 suivent la décision 186 a : le champ 45 dit la durée jusqu'à l'arrivée, non plus le rythme d'un pas ; formes d'avant : « a[5] = F.acteY; »
   // ôté, et « rythmePas(m, org, c.coeur) » lu pour le cœur 0)
   ['V3', 'l\'aperçu ne dit pas la durée', FA, 'a[4] = F.refus !== 0 ? 0 : F.acteK2; a[5] = F.fini ? F.marche : 0;', 'a[4] = F.refus !== 0 ? 0 : F.acteK2;', prix],
-  ['V4', 'l\'aperçu suit le premier cœur', FA, 'H = org.etat.coeurs[F.commande.coeur];\n  if (H !== undefined && H.cellule === F.acteCible)', 'H = org.etat.coeurs[0];\n  if (H !== undefined && H.cellule === F.acteCible)', prix],
+  ['V4', 'l\'aperçu suit le premier cœur', FA, 'H = org.etat.coeurs[F.commande.coeur];\n  if (H !== undefined && (H.cellule === F.acteCible', 'H = org.etat.coeurs[0];\n  if (H !== undefined && (H.cellule === F.acteCible', prix],
   ['Z11', 'l\'aperçu lit la faim du premier cœur', FA, 'F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;', 'F.actePrix = pasGratuit(m, org, org.etat.coeurs[0]) ? 0 : PRIX_PAS_COEUR;', prix],
   // les gardes de Relier sans essai (contre-s1-2a3.md, m1 ; contre-s1-2a2-b.md, n2)
   ['Z5', 'le second bout mort d\'un passage tenu n\'est jamais regardé', RE, 'for (let k = 0; k < n; k += n - 1) if (proprio', 'for (let k = 0; k < n; k += n) if (proprio', gardes],
