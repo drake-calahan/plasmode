@@ -44,16 +44,16 @@ export function joueurDeBreche() {
     return 0;
   };
 }
-/** Le journal d'une partie : { lieu, ordres } ; `joueur` : un autre joueur que celui du plan, `{ lieu, decider }`. */
-export function journalDe(quoi, graine, joueur = null) {
+/** Le journal d'une partie jusqu'au tic `fin` : { lieu, ordres } ; `joueur` : un autre joueur que celui du plan, `{ lieu, decider }`. */
+export function journalDe(quoi, graine, joueur = null, fin = Infinity) {
   let P0; const suivre = P => { P0 = P; }, lieu = joueur !== null ? joueur.lieu : LIEUX.includes(quoi) ? quoi : 'contact';
   const decider = joueur !== null ? joueur.decider : lieu === quoi ? null : quoi === 'breche' ? joueurDeBreche() : joueurDePlan(quoi);
-  partieEcranJ2(lieu, graine, { suivre, ...(decider === null ? {} : { decider }) }); return { lieu, ordres: journal(P0) };
+  partieEcranJ2(lieu, graine, { suivre, duree: fin === Infinity ? null : fin, ...(decider === null ? {} : { decider }) }); return { lieu, ordres: journal(P0) };
 }
 const neuf = () => ({ mots: {}, tics: {}, plaie: {}, sansPointe: {}, temps: [0, 0] });
 /** Une partie jugée : [nom, compte] par module. */
 export function juger(quoi, graine, modules = [['écran', creerArrets]], fin = Infinity) {
-  const { lieu, ordres } = journalDe(quoi, graine), P = creerPartie(lireLieu(lieu), { graine, journal: ordres }), m = mondeDe(P), verite = creerVerite(m), lecteur = creerLecteur(), M = modules.map(([nom, creer]) => ({ nom, ecran: creer(), R: neuf() })), arrete = new Map();
+  const { lieu, ordres } = journalDe(quoi, graine, null, fin), P = creerPartie(lireLieu(lieu), { graine, journal: ordres }), m = mondeDe(P), verite = creerVerite(m), lecteur = creerLecteur(), M = modules.map(([nom, creer]) => ({ nom, ecran: creer(), R: neuf() })), arrete = new Map();
   while (m.tic < fin && avancerPartie(P, 1) !== 0 && m.organismes[1]) {
     const S = verite.suivre(), t = prendreTrame(P); if (!t) break;
     const v = lecteur.lire(t.buffer);

@@ -132,8 +132,8 @@ const MUTATIONS = [
   ['B19', '« Un seul bras ici » à la croix d\'une petite boucle', CO, 'if (c !== null || !k.boucle) direCouture(c);', 'direCouture(c);', bou],
   ['B20', 'un organe dans un petit morceau se perd sans un mot', RE, ' && !organePerdu(vue, a2)', '', bou],
   ['B21', 'un germe se dit un organe', BO, 's === null || s.etat === ETATS_SITE.germe || s.etat === ETATS_SITE.mur ||', 's === null ||', bou],
-  ['B23', 'sur une plaie fraîche, elle conseille un Appel qui n\'y recoud rien', RE, ', (vue.porteeLame[o.c] & PL_SOL_EN_PLAIE) !== 0) });', ') });', bou],
   ['B22', 'l\'organe resté du côté du cœur se dit perdu', BO, 'if (tenu[i] === 1) continue;', '', bou],
+  ['B23', 'sur une plaie fraîche, elle conseille un Appel qui n\'y recoud rien', RE, ', (vue.porteeLame[o.c] & PL_SOL_EN_PLAIE) !== 0) });', ') });', bou],
   // D : au doigt, le mot du ruban et la croix d'une bulle éteinte (211, 211-7)
   ['D1', 'le mot du ruban passe sous la ligne, comme avant', LE, 'poserRuban(MOT_RUBAN, r, haut, largeur, hauteur, eviter)', 'poserRuban(MOT_RUBAN, r, haut, largeur, hauteur)', doi],
   ['D2', 'il se met du côté d\'où vient le doigt', TO, 'sens = x1 < x0 ? -1 : 1,', 'sens = x1 < x0 ? 1 : -1,', doi],

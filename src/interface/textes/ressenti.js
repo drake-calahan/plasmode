@@ -186,7 +186,7 @@ export const etiquetteRupture = (cause, souche = 0, reste = false) => (cause ===
  * part déliée quand une épingle y est posée (décision 155 f, intention.js). Forme d'avant : la phrase sans la suite.
  */
 export const ligneRupture = (cause, souche = 0, reste = false) => `${etiquetteRupture(cause, souche, reste)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
-/** (Décision 211-6) Une cellule meurt, et de deux chemins de ton corps il n'en reste qu'un : l'étiquette, et la ligne, avec la cause si la règle la donne (une cellule détachée au même tic) ; `plaie` : la croix est sur une plaie fraîche, un Appel n'y recoud rien. */
+/** (Décision 211-6) Une cellule meurt, et de deux chemins de ton corps il n'en reste qu'un : l'étiquette, et la ligne, avec la cause si la règle la donne (une cellule détachée au même tic) ; `plaie` : la croix est sur une plaie fraîche, rien n'y naît ; un Appel ne recoud plus à coup sûr, seulement s'il passe à côté. */
 export const BOUCLE_PERDUE = 'Rompu ici : un chemin de moins';
 export const ligneBoucle = (cause = 0, souche = 0, reste = false, plaie = false) => `${BOUCLE_PERDUE}${MOTS_RUPTURE[cause] ? ` (${etiquetteRupture(cause, souche, reste).slice('Rompu ici : '.length)})` : ''}. Ton corps se tient encore, mais par un chemin plus long. ${plaie ? 'Une plaie fraîche est là : rien n\'y repousse encore.' : 'Pose un Appel dessus : ton corps le recoud.'}`;
 

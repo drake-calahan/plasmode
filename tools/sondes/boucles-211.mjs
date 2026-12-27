@@ -112,7 +112,7 @@ export const ATTENDENT = Object.freeze(['attendre', 'attendre3', 'detour-regarde
  * détours lus par boucle.js dès quatre pas, pour choisir le seuil sur les graines de tri.
  */
 export function bouclesDe(quoi, graine, { fin = Infinity, tri = false } = {}) {
-  const { lieu, ordres } = journalDe(quoi, graine, JOUEURS[quoi] ? { lieu: 'detour', decider: JOUEURS[quoi]() } : null), P = creerPartie(lireLieu(lieu), { graine, journal: ordres }), m = mondeDe(P), S = suivreBoucles(), lecteur = creerLecteur(), R = creerRessenti(), B = tri ? creerBoucles(4) : null, E = [], D = [], vues = new Map();
+  const { lieu, ordres } = journalDe(quoi, graine, JOUEURS[quoi] ? { lieu: 'detour', decider: JOUEURS[quoi]() } : null, fin), P = creerPartie(lireLieu(lieu), { graine, journal: ordres }), m = mondeDe(P), S = suivreBoucles(), lecteur = creerLecteur(), R = creerRessenti(), B = tri ? creerBoucles(4) : null, E = [], D = [], vues = new Map();
   while (m.tic < fin && avancerPartie(P, 1) !== 0 && m.organismes[1]) {
     S.voir(P); const t = prendreTrame(P); if (!t) break;
     const v = lecteur.lire(t.buffer); R.trame(v);
