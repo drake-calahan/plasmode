@@ -220,8 +220,8 @@ export function lancerFantome(P, commande, options) {
 // est la cellule de la place du site (y·L + x de sa ligne ; −1 sans site), k1 le site, x l'effet dans la jumelle après
 // la commande (vouer : le code de la vocation du site ; fermer, ouvrir : 1 fermé, 0 ouvert), sans coût (Choix du lot I3).
 // Les autres actes de l'acte II viendront avec leurs lots. (T2b-1b, 5) Pour rendre, une structure ou une cellule : x les cellules qui partent, k1 le S que
-// leur fonte rend au corps en 3 pouls, × 1 000 (rendre.js, apercuRendre), lus dans la partie avant l'acte ; refusé, sa raison (ecrireFantome). (T3-2) k2 : 1 quand un seul côté du cœur se rend.
-const RENDU = new Float64Array(4), ENTIERE = [];   // ENTIERE : (T3-2) la même forme, sans la cellule touchée
+// leur fonte rend au corps en 3 pouls, × 1 000 (rendre.js, apercuRendre), lus dans la partie avant l'acte ; refusé, sa raison (ecrireFantome). (T3-2) k2 : 1 quand un seul côté du cœur se rend ; y : 1 quand ce bras mange.
+const RENDU = new Float64Array(5), ENTIERE = [];   // ENTIERE : (T3-2) la même forme, sans la cellule touchée
 function apercuActe(m, F, c, src, trajet) {
   F.acteCode = 0; F.acteCible = -1; F.acteLoin = false; F.actePas = 0; F.actePrix = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0; F.acteY = 0;
   if (c !== null && ((c.type === 'traiter' && c.acte === 'troc') || c.type === 'accepter')) { apercuTroc(src, F, c); return; }
@@ -234,7 +234,7 @@ function apercuActe(m, F, c, src, trajet) {
   }
   if (c !== null && (c.type === 'vouer' || c.type === 'fermer' || c.type === 'ouvrir')) { apercuSite(m, F, c); return; }
   if (c !== null && c.type === 'rendre') {
-    if (F.refus === 0 && apercuRendre(src, 1, c, RENDU)) { F.acteCode = COMMANDES.rendre; F.acteX = RENDU[0]; F.acteK1 = Math.round(1000 * RENDU[2]); F.acteK2 = !parCellule(c) && brancheRendre(src, 1, c.structure, ENTIERE) !== RENDU[0] ? 1 : 0; }
+    if (F.refus === 0 && apercuRendre(src, 1, c, RENDU)) { F.acteCode = COMMANDES.rendre; F.acteX = RENDU[0]; F.acteK1 = Math.round(1000 * RENDU[2]); F.acteY = RENDU[4]; F.acteK2 = !parCellule(c) && brancheRendre(src, 1, c.structure, ENTIERE) !== RENDU[0] ? 1 : 0; }
     return;
   }
   if (c === null || c.type !== 'deplacerCoeur') return;
@@ -623,7 +623,7 @@ export function ecrireFantome(P, F) {
   } else if (F.acteCode === COMMANDES.traiter || F.acteCode === COMMANDES.accepter) {   // (lot R6) le Troc
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir, (T2b-1b, 5) rendre : connus dès le lancement
-    a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[7] = F.refus;
+    a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
   } else if (F.refus !== 0 && !(F.code === COMMANDES.couper && F.refus === RAISONS['cœur'])) {
     // (décision 155 d) le refus qu'aurait un acte de l'acte I (Morsure, Poussée, Rétracter, Trancher, Dévorer, Épargner) : l'aperçu
     // ne le chiffre pas, il le dit (controle.js). La coupe arrêtée au cœur (commandes.js, couper) a bien lieu : elle garde le sien.

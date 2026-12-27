@@ -8,10 +8,10 @@ import { avancerFantome, ecrireFantome, lancerFantome } from '../src/jeu/fantome
 import { lireStructures } from '../src/logique/structures/api.js';
 import { brancheRendre } from '../src/logique/rendre.js';
 import { coteDuCoeur, pasDuCoeur, RAYON_COEUR } from '../src/logique/branche.js';
-import { AA_CODE, AA_K1, AA_K2, AA_X, COMMANDES, creerLecteur } from '../src/interface/lecteur-trame.js';
+import { AA_CODE, AA_K1, AA_K2, AA_X, AA_Y, COMMANDES, creerLecteur } from '../src/interface/lecteur-trame.js';
 import * as B from '../src/interface/branche.js';
 import { disposition, modeleHud, texteFantome } from '../src/interface/hud.js';
-import { effetRetracter, SUR_TON_COEUR, UN_COTE } from '../src/interface/textes/ordres.js';
+import { BRAS_NOURRIT, effetRetracter, SUR_TON_COEUR, UN_COTE } from '../src/interface/textes/ordres.js';
 import { banc as bancNu, COEUR, resume, TOUT } from './aides/ordres-s2c1.mjs';
 import { goutte, segment } from './aides/eveil-trame.mjs';
 import { decrireManques, relever } from './aides/lexique.mjs';
@@ -58,4 +58,18 @@ test('T3-2, 2 : l\'aperçu d\'une forme touchée d\'un côté dit les cellules e
   const { n, sans, ...c } = cible, a = dire(c); assert.deepEqual([a.A[AA_CODE], a.A[AA_X], a.A[AA_K2], a.q], [COMMANDES.rendre, n, 1, n]); assert.ok(a.l.startsWith(net(effetRetracter(n, a.A[AA_K1] / 1000, true))), a.l); assert.match(a.l, /^Rétracter : \d+ cellules te rendent \d+ S en 18 s, de ce côté de ton cœur(\n|$)/); assert.doesNotMatch(a.l, /Pertes/); conforme(effetRetracter(n, 12, true));
   const e = dire({ structure: simple.structure, x: simple.x, y: simple.y }); assert.deepEqual([e.A[AA_X], e.A[AA_K2], e.q], [simple.n, 0, simple.n]); assert.doesNotMatch(e.l, /de ce côté|Pertes/); assert.match(e.l, /^Rétracter : .* en 18 s(\n|$)/);
   evenements(P); soumettreJoueur(P, { type: 'rendre', ...c }); avancerPartie(P, 1); assert.deepEqual(evenements(P).filter(e => e.type === 'retracte' && e.org === 1).map(e => e.cellules), [n]);
+});
+// Mesuré sur les 200 parties de la borne (docs/v2/s1/releves/t32-termes.jsonl) : de 118 bras qui mangent, 117 font baisser le Revenu un pouls après la fin de la fonte ; « ton gain baissera » n'est vrai que 109 fois
+test('T3-2 : l\'aperçu d\'un bras qui mange prévient que ton Revenu baissera, et il baisse ; d\'un bras qui ne mange rien, il n\'en dit rien', () => {
+  let P = null, mangeur = null, autre = null; jouerScripte('dedale', { graine: 3709, duree: 3600, suivre: Q => {
+    const m = mondeDe(Q); if (P !== null || m.tic % 300 !== 0 || m.tic === 0) return; const org = m.organismes[1], S = [], n = lireStructures(m, org, S), mange = m.travail.absorbe; mangeur = autre = null;
+    for (let s = 0; s < n; s++) for (const c of S[s].cellules.subarray(0, S[s].nCellules)) { const q = { structure: S[s].id, x: c % m.L, y: Math.floor(c / m.L) }, l = []; l.length = Math.max(0, brancheRendre(m, 1, q, l)); if (l.length <= 10) continue; if (l.some(i => mange[i] > 0)) mangeur ??= q; else autre ??= q; }
+    if (mangeur !== null && autre !== null) P = structuredClone(instantanePartie(Q));
+  } }); assert.ok(P, 'un bras qui mange, et un qui ne mange rien');
+  const neuve = () => restaurerPartie(lireLieu('dedale'), structuredClone(P)), revenu = p => mondeDe(p).organismes[1].etat.cumul.extrait[0];
+  // l'aperçu lit ce que le bras a mangé au dernier tic : un tic joué après la reprise
+  const dire = c => { const p = neuve(); avancerPartie(p, 1); const F = lancerFantome(p, { type: 'rendre', ...c }); avancerFantome(F, 10000); ecrireFantome(p, F); const t = prendreTrame(p), v = creerLecteur().lire(t.buffer), r = [v.apercuActe[AA_Y], net(texteFantome(v, { type: 'rendre', ...c })).split('\n')]; rendreTrame(p, t.buffer); return r; };
+  const a = dire(mangeur), b = dire(autre); assert.equal(net(BRAS_NOURRIT), 'Ce bras te nourrit : ton Revenu baissera.'); conforme(BRAS_NOURRIT);
+  assert.equal(a[0], 1); assert.match(a[1][0], /^Rétracter : /); assert.equal(a[1][1], net(BRAS_NOURRIT)); assert.equal(b[0], 0); assert.ok(!b[1].includes(net(BRAS_NOURRIT)), b[1].join(' | '));
+  const jouer = c => { const p = neuve(); avancerPartie(p, 1); if (c !== null) soumettreJoueur(p, { type: 'rendre', ...c }); avancerPartie(p, 180); const r = revenu(p); avancerPartie(p, 60); return revenu(p) - r; }; assert.ok(jouer(mangeur) < jouer(null) - 0.5, `${jouer(mangeur)}, ${jouer(null)}`);
 });

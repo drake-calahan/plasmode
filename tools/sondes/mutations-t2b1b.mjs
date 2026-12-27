@@ -121,7 +121,7 @@ const MUTATIONS = [
   ['F2', 'il promet toute la matière du bras', FA, 'F.acteK1 = Math.round(1000 * RENDU[2])', 'F.acteK1 = Math.round(1000 * RENDU[1])', branche],
   ['F3', 'seules les cellules déjà mortes se montrent', FA, '(rentre && vu[i] !== 0 ? direct[i] & 2 : 0)', '0', branche],
   ['F4', 'les cellules du bras se comptent aussi comme mortes', FA, 'const i = C.morts[a]; if (!rentre || (direct[i] & 2) === 0) { b[i] |= 1; k0++; }', 'const i = C.morts[a]; { b[i] |= 1; k0++; }', branche],
-  ['F5', 'la ligne ne dit pas combien partent', HU, '${termes}${rentre}${suite', '${termes}${suite', branche],
+  ['F5', 'la ligne ne dit pas combien partent', HU, '${rentre || `${tete}${termes}`}${suite', '${`${tete}${termes}`}${suite', branche],
   ['F6', 'à l\'aperçu, le bras rentré rougeoie comme une chute', EJ, "etat.fantome?.type === 'rendre' ? COULEURS.rentre : COULEURS.tombe", 'COULEURS.tombe', branche],
   // G : toucher un bras mort (point 5)
   ['G1', 'le toucher ne l\'ouvre pas', CT, 'if (mort !== null && sel.candidats.length === 0) return effet(() => ouvrirBranche(mort));', '', branche],   // (motif refondu, décision 211 a : lireRien)

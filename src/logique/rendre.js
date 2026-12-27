@@ -225,9 +225,10 @@ export function brancheRendre(monde, o, structure, sortie) {
  * recyclage du jeu : 0,95 avec l'Autotomie, lot E1b),
  * P.recyclage (0,6, la résorption) × (1 − e^(−18/P.tauTissu))]. Rend false, sortie à 0, quand rendre refuserait la structure (inconnue, cœur dans l'empreinte).
  * Ne change rien au monde. (T2b-1b) `structure` : aussi `{ x, y }`, la cellule d'une branche morte ; (T3-2) ou `{ structure, x, y }`, une structure et sa cellule touchée.
+ * (T3-2) Une sortie de cinq places reçoit à la cinquième 1 si une de ses cellules reliées a mangé au dernier tic (travail.absorbe, transport.js), 0 sinon.
  */
 export function apercuRendre(monde, o, structure, sortie) {
-  sortie[0] = 0; sortie[1] = 0; sortie[2] = 0; sortie[3] = 0;
+  sortie.fill(0);
   const org = monde.organismes[o];
   if (org === undefined || o < 1) return false;
   const touchee = structure !== null && typeof structure === 'object', cellule = touchee && structure.structure === undefined, s = cellule ? null : structureDe(monde, org, touchee ? structure.structure : structure);
@@ -238,18 +239,18 @@ export function apercuRendre(monde, o, structure, sortie) {
   const marque = monde.travail.rendre.marque, liste = org.liste, c0 = org.P.composition[0];
   // le recyclage du jeu (Autotomie : 0,95, lot E1b) : celui du corps, ou celui de chaque cellule pendant une onde
   const mode = modeJeu(monde, org, JEU_FONTE), recyCorps = mode === 0 ? RENDRE.recyclage : JEU_FONTE[PC.recyclage];
-  let M = 0, MR = 0;
-  const e0 = monde.mtEcart[0];
+  let M = 0, MR = 0, mange = 0;
+  const e0 = monde.mtEcart[0], absorbe = monde.travail.absorbe;
   for (let a = 0; a < org.n; a++) {
     const i = liste[a]; if (dansBranche(marque[i]) !== 1 || monde.tDelie[i] >= 0) continue;   // (T3-2) une part coupée du cœur ne lui rend rien : son sucre tombe au sol
-    const x = c0 * monde.m[i] + e0[i]; M += x;
+    const x = c0 * monde.m[i] + e0[i]; M += x; if (absorbe[i] > 0) mange = 1;
     if (mode === 2) { monde.appels.parametresCellule(monde, o, i, JEU_FONTE); MR += JEU_FONTE[PC.recyclage] * x; }
   }
   effacer(monde, org);
   // Rétracter rend en 3 pouls 0,8 × (1 − e^−3) (τM = 6 s) ; laissée, la branche se résorbe en 180 tics de
   // 0,6 × (1 − e^(−18/tauTissu)) (le tissu suit sa cible en tauTissu : décision 54, ≈ 0,50 à 10 s)
   const f = UN_MOINS_E_M3, fT = unMoinsExpMoins(18 / org.P.tauTissu);
-  sortie[0] = n; sortie[1] = M; sortie[2] = mode === 2 ? f * MR : recyCorps * f * M; sortie[3] = org.P.recyclage * fT * M;
+  sortie[0] = n; sortie[1] = M; sortie[2] = mode === 2 ? f * MR : recyCorps * f * M; sortie[3] = org.P.recyclage * fT * M; if (sortie.length > 4) sortie[4] = mange;
   return true;
 }
 
