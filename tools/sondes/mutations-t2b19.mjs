@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-19, « les panneaux en mots » (décisions 249 c et 251 du cahier du J3, § 0.131 et 0.133 ; docs/v2/s1/lot-t2b-19.md), sur le modèle de mutations-t2b18.mjs.
 // (A, les vivres de son cœur, est laissé.) B : le Trésor au téléphone ; C : la Lame sans Appel libre ; D : ce qu'Azur t'a pris ; E : « Cœur repu » ; F : l'enceinte et la chair sombre ; G : « Trésor plein » ; H : un flocon
-// vide ; I : les deux traits bleus et la vitesse nulle. Décision 251 : J, le cercle et son mot ; K, « 216 de sucre » ; L, « perd ici dans 3 s » ; M, la cellule morte et le bras coupé d'Azur ; N, « Un flocon caché ».
+// vide ; I : les deux traits bleus et la vitesse nulle. Décision 251 : J, le cercle et son mot ; K, « 216 de sucre » ; L, « perd ici dans 3 s » ; M, la cellule morte et le bras coupé d'Azur ; N, « Un flocon caché ». P : les trois mots de la relecture du 27/12 (249 c).
 // Une mutation par règle. Relevé : docs/v2/s1/releves/t2b19-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b19.mjs <copie> [--json] [--seules=A1,B2,…]
@@ -15,7 +15,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const A1 = 'src/interface/textes/acte1.js', GA = 'src/interface/textes/gain.js', GI = 'src/interface/gain.js', EV = 'src/interface/textes/eveil.js', OR = 'src/interface/textes/ordres.js', RE = 'src/interface/textes/ressenti.js', TS = 'src/interface/textes/signes.js',
   HU = 'src/interface/hud.js', BA = 'src/interface/barre.js', E2 = 'src/interface/ecran-j2.js', SI = 'src/interface/signes.js', PR = 'src/interface/premieres.js', VU = 'src/interface/vue-ecran.js', lot = ['tests/panneaux-249.test.mjs'],
-  CH = 'src/interface/chair-vue.js', PN = 'src/interface/pression.js', VA = 'src/interface/vivres-azur.js', LU = 'src/interface/lieu-usure.js', CO = 'src/interface/controle.js', JP = 'src/jeu/principal.js', mots = ['tests/mots-251.test.mjs'], presse = ['tests/pression-203.test.mjs'];
+  CH = 'src/interface/chair-vue.js', PN = 'src/interface/pression.js', VA = 'src/interface/vivres-azur.js', LU = 'src/interface/lieu-usure.js', CO = 'src/interface/controle.js', JP = 'src/jeu/principal.js', mots = ['tests/mots-251.test.mjs'], relu = ['tests/relecture-249.test.mjs'], presse = ['tests/pression-203.test.mjs'];
 
 const MUTATIONS = [
   ['B1', 'au téléphone, la ligne perd le mot Trésor', GA, '? 0 : sens](nombre));', '? 0 : sens](nombre)).slice(etroit ? 7 : 0);', lot],
@@ -102,8 +102,8 @@ const MUTATIONS = [
   ['L6', 'une place de mot qui manque se prend pour un couloir étroit', SI, 'if (m.montree || textes >= TEXTES_MAX) return;', 'if (m.montree) return;', mots],
   ['L7', 'un autre combat hérite de la courte', SI, 'o.fidele = false; o.courte = false; o.proche = false;', 'o.fidele = false; o.proche = false;', mots],
   ['L8', 'la longue se pose loin quand la courte tient à la flèche', SI, 'if (tientLa(m, long, auBout) || !tientLa(m, court, auBout)) {', 'if (tientLa(m, long, auBout) || textes < TEXTES_MAX) {', mots],
-  ['M1', '« la cellule pressée est tombée »', RE, '\'sa cellule que tu pressais est morte, avance\'', '\'la cellule pressée est tombée\'', mots],
-  ['M2', 'la barre du téléphone a la phrase entière', RE, 'court ? \'sa cellule est morte, avance\'', 'court ? \'sa cellule que tu pressais est morte, avance\'', mots],
+  ['M1', '« la cellule pressée est tombée »', RE, '`la ${c} que tu pressais est morte, avance vers son cœur`', '\'la cellule pressée est tombée\'', mots],
+  ['M2', 'la barre du téléphone a la phrase entière', RE, 'return court ? `${c} morte, vise son cœur` :', 'return false ? \'\' :', mots],
   ['M3', 'la barre ne prend pas la forme courte', VA, 'o.texte = pression.court;', 'o.texte = pression.texte;', presse],
   ['M4', 'hors d\'une chute, la barre garde la dernière', PN, 'etat.court = etat.chute ? bref : etat.texte;', 'etat.court = bref;', presse],
   ['M5', '« un reste d\'Azur »', RE, 'BRAS_COUPE = \'un bras coupé\';', 'BRAS_COUPE = \'un reste\';', mots],
@@ -130,6 +130,18 @@ const MUTATIONS = [
   ['M26', 'plus personne : la feuille d\'avant reste ouverte', CO, 'garderQuestion(); feuille = null; versPoint(q.x, q.y, couverte); if (q.org > 0)', 'garderQuestion(); versPoint(q.x, q.y, couverte); if (q.org > 0)', mots],
   ['N1', '« Tache moyenne : l\'odeur d\'un flocon… »', TS, 'PHRASE_ODEUR = \'Un flocon caché. ', 'PHRASE_ODEUR = \'L\\\'odeur d\\\'un flocon que tu ne vois pas encore. ', mots],
   ['N2', 'elle ne dit pas quoi faire', TS, 'Un flocon caché. Pose un Appel ici pour le voir.', 'Un flocon caché.', mots],
+  // la relecture du 27/12 (249 c)
+  ['P1', 'la cellule morte n\'est à personne', RE, 'const c = `cellule ${deSouche(nomSouche(souche))}`;', 'const c = \'cellule\';', relu],
+  ['P2', '« avance », sans dire où', RE, 'est morte, avance vers son cœur`', 'est morte, avance`', relu],
+  ['P3', 'à la barre, son début reste entier : trois lignes', RE, 'court && cause === \'cedee\' ? \'bref\'', 'false ? \'bref\'', relu],
+  ['P4', 'toutes les causes ont le début court', RE, 'court && cause === \'cedee\' ?', 'court ?', relu],
+  ['P5', 'la bulle reprend le nom du dessin', PR, 'signes.titreDuSigne?.(o) ?? NOMS[k]', 'NOMS[k]', relu],
+  ['P6', 'ta part a le titre d\'une rivale', SI, 'titreSecond(q.mien ? 0 : soucheDe(vue, q.org))', 'titreSecond(soucheDe(vue, q.org) || 2)', relu],
+  ['P7', 'un second cœur qui naît n\'est à personne', TS, '`Second cœur ${deSouche(nomSouche(souche))}` : \'Ton second cœur\'', '\'Second cœur\' : \'Ton second cœur\'', relu],
+  ['P8', '« Mords-la » revient', RE, 'MORDS = \'puis [Morsure]\'', 'MORDS = \'puis mords-la\'', relu],
+  ['P9', 'couper n\'a pas le nom de son bouton', RE, 'COUPE = \'ou coupe-la avec [Lame].\'', 'COUPE = \'ou coupe-la.\'', relu],
+  ['P10', 'un flocon couvert dit « mords-la d\'abord »', RE, '} : [Morsure] d\'abord.`', '} : mords-la d\'abord.`', relu],
+  ['P11', 'un bras coupé est « la »', RE, 'arret.reste ? `Touche-le,', 'arret.reste ? `Touche-la,', relu],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

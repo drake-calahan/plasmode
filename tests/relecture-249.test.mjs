@@ -44,7 +44,7 @@ function part(seconds, tic) {
 function bulle(seconds) { const signes = creerSignes(), P = creerPremieres({ vus: ~(1 << SIGNES_DITS.indexOf('nait')) & ((1 << SIGNES_DITS.length) - 1) }); for (let tic = 300; tic <= 300 + VU + 1; tic++) { const q = pageDe(part(seconds, tic), { signes }); P.trame(tic, tic / 10, q.signes); } return P.bulle(); }
 test('relecture du 27/12 (249 c), 2 : la bulle d\'un second cœur qui naît a pour titre ce que c\'est, et à qui ; son texte ne change pas ; la légende, qui montre le dessin, garde le nom du dessin', () => {
   const elle = bulle([[2, E.attend, 82, 32, 480, 36, 1, 1]]), moi = bulle([[1, E.attend, 38, 30, 480, 18, 1, 1]]);
-  dit(elle.titre, 'Second cœur d\'Azur', 'forme d\'avant : « Cœur creux dans un anneau »'); assert.match(net(elle.texte), /^Un second cœur d'Azur naît ici dans \d+ s\. Amène ton corps contre cette part : tant qu'il la touche, aucun n'y naît\.$/);
+  dit(elle.titre, 'Second cœur d\'Azur', 'forme d\'avant : « Cœur creux dans un anneau »'); assert.match(net(elle.texte), /^Un second cœur d'Azur naît ici dans \d+ s : \d+ cellules, il en faut \d+\. Amène ton corps contre cette part : tant qu'il la touche, aucun n'y naît\.$/);
   dit(moi.titre, 'Ton second cœur'); assert.match(net(moi.texte), /^Cette part de ton corps est coupée : un second cœur y naît dans \d+ s\. Touche-la pour la recoudre\.$/);
   assert.deepEqual([0, 2, 3, 4].map(s => net(TS.titreSecond(s))), ['Ton second cœur', 'Second cœur d\'Azur', ...[3, 4].map(s => `Second cœur ${net(deSouche(nomSouche(s)))}`)]);
   assert.equal(TS.LEGENDE_SIGNES.find(s => s.cle === 'nait').nom, 'Cœur creux dans un anneau');

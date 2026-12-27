@@ -36,9 +36,9 @@ export function creerPremieres({ vus = 0 } = {}) {
   // son signe n'est plus là : elle non plus
   function orpheline(signes) { if (courante < 0 || signes.premiers[courante] !== null) return false; noter(); finir(); return true; }
   function finir() { courante = -1; efface = -1; version++; }
-  const titreDe = (k, o) => (o.nom === 'mot' ? o.texte : NOMS[k]);
+  const titreDe = (k, o, signes) => (o.nom === 'mot' ? o.texte : signes.titreDuSigne?.(o) ?? NOMS[k]);   // (relecture du 27/12, 249 c) une part où naît un second cœur dit à qui il est
   function suivre(o, signes) {
-    const dit = signes.phraseDuSigne(o), titre = titreDe(courante, o); retard = dit === null; if (retard) return;
+    const dit = signes.phraseDuSigne(o), titre = titreDe(courante, o, signes); retard = dit === null; if (retard) return;
     if (dit !== sortie.texte || titre !== sortie.titre) version++;
     sortie.titre = titre;
     sortie.texte = dit; sortie.ancre.x = o.wx; sortie.ancre.y = o.wy;
