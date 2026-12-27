@@ -378,7 +378,8 @@ test('194 (a, b, c) : au portrait, la rangée est sous l\'addition, et l\'ouvre 
   const A = d.places.addition, P = m.gain.place, O = d.places.objectif; assert.deepEqual([P.x, P.y, P.l], [A.x, A.y + A.h, A.l]); assert.ok(P.x + P.l <= O.x && P.y + P.h <= d.disque.cy - d.disque.rayon, 'dans le bandeau : ni sur l\'Objectif, ni sur le disque');
   r('gain').declencher('click'); assert.deepEqual(clics, [['bilan']]);
   image(GAIN({ texte: 'Ton corps tient', tresor: 4 })); assert.equal(net(r('gain').textContent), 'Ton corps tient'); assert.equal(net(r('tresor-texte').textContent), 'reste à 7 / 15 S'); image(GAIN({})); assert.equal(r('gain').hidden, true); assert.equal(net(r('tresor-texte').textContent), '7 / 15 S');
-  const repu = ecranA(TAILLES[2], { coeurs: [{ x: 52, y: 52, tresor: [7, 0, 0], plafond: [15, 0, 0], repu: 1 }] });
+  // (T2b-12, 4 : « Cœur repu » ne se dit plus sous neuf dixièmes du plafond ; forme d'avant : un Trésor à 7 sur 15, que la règle n'écrit repu qu'à la trame où une Poussée se paie)
+  const repu = ecranA(TAILLES[2], { coeurs: [{ x: 52, y: 52, tresor: [14, 0, 0], plafond: [15, 0, 0], repu: 1 }] });
   repu.image(GAIN({ texte: 'Ton corps tient' })); assert.equal(repu.r('gain').hidden, true); assert.equal(repu.r('alterne').hidden, false); repu.image(CAUSE); assert.equal(repu.r('gain').hidden, false); assert.equal(repu.r('alterne').hidden, true);
   // une menace tient cet étage : la cause prend la place de l'addition, le temps d'être lue ; l'état du corps se tait
   const menace = ecranA(TAILLES[2], { j2: { ...codeAzur(40, 12), mercisCicatrices: [[2, 0, 480, 1]] } }); m = menace.image(CAUSE); assert.ok(m.menace, 'l\'essai veut une menace');

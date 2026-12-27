@@ -958,7 +958,8 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
   for (let k = 0; k < CO_LIGNES; k++) {
     if (C[k * CO_LARGEUR + CO_X] < 0) continue;
     if (premier < 0) premier = k;
-    if (coeurRepu(vue, k)) repu = true;   // (décision 157 m : jamais le second cœur, dont la jauge n'est pas celle du panneau)
+    // (décision 157 m : jamais le second cœur, dont la jauge n'est pas celle du panneau) (T2b-12, 4) ni sous neuf dixièmes, où la règle ne l'est plus : à la trame où une Poussée se paie, elle l'écrit encore
+    if (coeurRepu(vue, k) && C[k * CO_LARGEUR + CO_TRESOR] >= 0.9 * C[k * CO_LARGEUR + CO_PLAFOND]) repu = true;
   }
   // avant le premier pouls, la trame porte un bilan tout nul : l'attente du premier pouls, pas « ± 0 ± 0 ± 0 ± 0 = ± 0 »
   b.addition = vue.tic < 59 && B[BI_REVENU] === 0 && B[BI_ENTRETIEN] === 0 && B[BI_PERTES] === 0 && B[BI_ECHANGES] === 0
