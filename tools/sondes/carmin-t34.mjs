@@ -206,7 +206,7 @@ const FAIM = 3, AVANT = 30, CARMIN_COLONIES = [C1, C2];
 // (`fuit` : une cellule d'elle à PRESSE cases de son cœur ou moins, il l'écarte le long de son corps jusqu'à la première cellule qui en est à ABRI au moins ; un cœur pressé finit à merci, et la partie avec lui)
 const PRESSE = 3, ABRI = 7;
 function elleA(vue, i, r) { const W = vue.W, x = i % W, y = (i - x) / W; for (let v = Math.max(0, y - r); v <= Math.min(vue.H - 1, y + r); v++) for (let u = Math.max(0, x - r); u <= Math.min(W - 1, x + r); u++) if (vue.proprio[v * W + u] === 2) return true; return false; }
-function fuir(vue, sortie, m, depart) {
+export function fuir(vue, sortie, m, depart) {
   const W = vue.W, P = vue.proprio; if (depart < 0 || P[depart] !== 1 || !elleA(vue, depart, PRESSE)) return false;
   const vu = new Set([depart]), file = [depart]; let mieux = -1;
   for (const i of file) { if (!elleA(vue, i, ABRI)) { mieux = i; break; } for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const j = i + v * W + u; if (P[j] === 1 && !vu.has(j)) { vu.add(j); file.push(j); } } }

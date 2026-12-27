@@ -134,6 +134,11 @@ test('fumée : son raid se pare, son corps se recoud, son cœur s\'écarte (grai
   // (elle presse son cœur au pouls 71 ; s'il reste là, 40 P au pouls 73)
   assert.ok(a[2].stock > 65, `${a[2].stock}`);
 });
+test('fumée : `fuit`, un cœur qu\'elle presse s\'écarte le long de son corps, à huit cases d\'elle, et l\'ordre ne se répète pas', () => {
+  const W = 30, H = 20, proprio = new Uint8Array(W * H).fill(255), vue = { W, H, proprio }; for (let x = 3; x < 25; x++) proprio[10 * W + x] = 1; proprio[10 * W + 2] = 2;
+  const m = { vers: -1 }, s = []; assert.equal(T34.fuir(vue, s, m, 10 * W + 5), true); assert.deepEqual(s, [{ type: 'deplacerCoeur', coeur: 0, x: 10, y: 10 }]); assert.equal(T34.fuir(vue, s, m, 10 * W + 5), true); assert.equal(s.length, 1);
+  assert.equal(T34.fuir(vue, s, { vers: -1 }, 10 * W + 6), false, 'à quatre cases, il reste');
+});
 test('fumée : `juste`, il revient à [Cueillir] dès que la phrase dit que c\'est assez : le but est tenu et ses colonies sont plus hautes', () => {
   const [sans, avec] = ['phrase-s80', 'phrase-juste-s80'].map(jeu => T34.jouer('scripte', 'base', 3832, { jeu })); assert.ok(avec.stock >= 80 && Math.min(...avec.n) > Math.min(...sans.n) + 2, JSON.stringify([sans.stock, sans.n, avec.stock, avec.n]));
 });
