@@ -28,7 +28,7 @@ const MUTATIONS = [
   ['C8', 'pressé, aucun mot : ses parts seules', SI, 'mot = pressee() ? motMerci(q) : null;', 'mot = pressee() ? \'\' : null;', par],
   ['C9', 'pressé, sans place pour le mot, les parts restent', SI, 'if (dite) { o.compte = compte; o.pas = pas; } else {', 'o.compte = compte; o.pas = pas; if (!dite) {', par],
   ['C10', 'sans place pour le mot, son cœur n\'a plus de marque', SI, 'o.h = 2 * o.demi; poserCompte(o, null, 0, surElle, ECART_CONTACT); }', 'o.h = 2 * o.demi; o.montree = false; }', par],
-  ['C11', 'son mot passe après celui d\'un combat', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'azurAnnonce(0); combats(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts(); if (pressee()) sonCoeur();', par],   // (motif refondu, décision 247)
+  ['C11', 'son mot passe après celui d\'un combat', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'azurAnnonce(0); combats(); azurAnnonce(1); coeurs(2);\n    motsCourts(); if (pressee()) sonCoeur();', par],   // (motif refondu, décision 247)
   ['C12', 'le compte redescend, et « dans 3 s » reste', TS, 'p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.pas - p.compte) : null', 'versMerci(p.pas - p.compte)', par],
   ['C13', 'il mange de nouveau, et le compte à rebours court encore', PR, 'siege && M[VI_RESTE] > 0 ? 0 : 1; }', '1; }', par],
   ['C14', 'une seconde de trop', TS, 'versMerci(p.pas - p.compte)', 'versMerci(p.pas - p.compte + 1)', par],

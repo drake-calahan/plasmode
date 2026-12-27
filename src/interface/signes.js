@@ -375,7 +375,7 @@ export function creerSignes() {
   function attendus() {
     let n = 0; for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k], etat = etatDe(q); if (etat !== null && !(etat === 'usure' && parPlus(q))) n++; }
     for (let r = 0; r < CO_LIGNES; r++) { if (faimDe(r) === 1 && premiere(CLE_FAIM + r)) n++; if (vue.coeurs[r * CO_LARGEUR + CO_X] >= 0 && second(r) && premiere(CLE_MIEN + r)) n++; }
-    for (let k = 0; k < modele.parts.length; k++) if (modele.parts[k].fin === '' && modele.parts[k].mien) n++;
+    for (let k = 0; k < modele.parts.length; k++) if (modele.parts[k].fin === '') n++;
     return ageDit() ? n + 1 : n;
   }
   // il s'use depuis moins de dix secondes, à côté du combat dont le compte se dit : le compte parle pour lui
@@ -544,7 +544,7 @@ export function creerSignes() {
   const partDe = o => { const L = modele.parts; for (let k = 0; k < L.length; k++) if (L[k].numero === o.numero) return L[k]; return null; };
   // (238 b, 241) celles qui attendent leur cœur, la plus pressée d'abord, dès le début, avec leur mot : la sienne en bleu, la tienne en jaune. Ce qui a fini se tait. Formes d'avant : grise, muette
   // jusqu'à ses dix dernières secondes, puis trois secondes de son cœur barré
-  // (247) `mienne` : celles d'Azur, qui peuvent te coûter, d'abord ; la tienne, après les bras
+  // (247) `mienne` : celles d'Azur, un compte à rebours, devant les bras arrêtés mais après ton Appel qui s'éteint (il a un temps aussi, et c'est le tien) ; la tienne, après les bras
   function parts(mienne) {
     const L = modele.parts; let n = 0;
     for (let r = 0; r < L.length && n < presses.length; r++) { if (L[r].fin !== '' || L[r].mien !== mienne) continue; let k = n++; while (k > 0 && L[presses[k - 1]].part > L[r].part) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
@@ -693,13 +693,13 @@ export function creerSignes() {
   // (T2b-18) trois mots sur la carte, noms de structures compris : « vide » cède le premier, et le cercle en tirets de son flocon reste seul (lentilles.js, à l'image suivante). Il revient quand une place a été libre un pouls entier
   const muets = new Set(MUETS); let plein = -POULS;
   function taireVides(n) { if (n >= TEXTES_MAX) { plein = tic; muets.add('vide'); } else if (tic < plein || tic - plein >= POULS) muets.delete('vide'); }
-  // (247) trois mots, servis dans cet ordre : 1, ce qui a un compte à rebours et peut coûter (sa coupe, son sort, son cœur que tu presses, 241 c, sa Morsure, ton cœur qui part, sa part qui
-  // attend un second cœur) ; 2, « Bras coupé » ; 3, le mot d'un bras arrêté, puis ta part qui attend, puis un état durable la première fois ; 4, le compte d'un combat ; 5, les états durables,
+  // (247) trois mots, servis dans cet ordre : 1, ce qui a un compte à rebours et peut coûter (sa coupe, son sort, son cœur que tu presses, 241 c, sa Morsure, ton cœur qui part) ;
+  // 2, « Bras coupé » ; 3, ton Appel qui s'éteint, sa part qui attend un second cœur, le mot d'un bras arrêté, ta part qui attend, puis un état durable la première fois ; 4, le compte d'un combat ; 5, les états durables,
   // puis ce qui n'est qu'à elle ; 6, « vide ». Les flèches des combats n'ont pas de mot : elles se posent avec le rang 1. Forme d'avant (206 b, 3 ; 228 a) : le compte du combat, puis ton cœur, ton second
   // cœur et ta part, devant les bras
   function demanderTout() {
-    azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);
-    motsCourts(); bras(0); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);
+    azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);
+    motsCourts(); bras(0); parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);
     parts(true); coeurs(1, true); secondsCoeurs(true); if (ageDit()) sonCoeur();
     if (apres) motDe(parlee, fleche);
     coeurs(1, false); secondsCoeurs(false); azur();

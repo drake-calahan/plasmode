@@ -2,7 +2,7 @@
 // tenaient deux des trois places tant qu'ils duraient, devant les mots des bras (80 parties : 21 silences, puis 58).
 //   1. ce qui a un compte à rebours et peut coûter ; 2. « Bras coupé » ; 3. le mot d'un bras arrêté ; 4. le compte d'un combat ; 5. les états durables ; 6. « vide » (suite-t2b18.test.mjs).
 //   Un état durable se dit une première fois dix secondes au rang 3, derrière les bras, puis descend au rang 5 : son signe reste, son mot revient quand une place est libre, ou quand on touche le signe.
-// Mutations : tools/sondes/mutations-t2b18.mjs, E1 à E36.
+// Mutations : tools/sondes/mutations-t2b18.mjs, E1 à E38.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -122,9 +122,9 @@ test('247 : le cœur d\'Azur vu plus tôt : son âge, dès qu\'un ordre à toi e
   for (const q of joue(signes, 300 + DIX, 450, o)) { assert.deepEqual(dits(q), [PERD], `${q.vue.tic}`); assert.equal(q.signes.pose.filter(s => s.genre === 'coeurPerdu').length, 1); }
   assert.deepEqual(dits(image({ signes, tic: 455, ...o, feuille: { genre: 'rivale', org: 2 } })), [AGE]); assert.deepEqual(dits(image({ signes, tic: 460, ...o, feuille: { genre: 'coeur', rang: 0 } })), [PERD]); assert.deepEqual(dits(image({ ...o, L: [bras(5, 78, 42, 'rivale')] })), [BRAS]);
 });
-test('247 : ta part qui attend son second cœur parle après les bras et devant le combat ; celle d\'Azur, qui peut te coûter, devant « Bras coupé »', () => {
-  const ATTEND = 'Ton second cœur dans N s'; assert.deepEqual(servis({ attend: true, L: [BLOQUE] }), [[BRAS], [BRAS, ATTEND].sort(), [BRAS, ATTEND, PERD].sort()]);
-  const [un, deux] = servis({ elle: true, L: [COUPE] }); assert.match(un[0], /^Second cœur( d'Azur)? dans N s$/); assert.equal(deux.length, 2); assert.ok(deux.includes(COUPEE));
+test('247 : ta part qui attend son second cœur parle après les bras et devant le combat ; celle d\'Azur, un compte à rebours, après « Bras coupé » et ton Appel qui s\'éteint, et devant les bras arrêtés', () => {
+  const ATTEND = 'Ton second cœur dans N s', SIEN = 'Second cœur d\'Azur dans N s', ETEINT = 'Appel s\'éteint : N s'; assert.deepEqual(servis({ attend: true, L: [BLOQUE] }), [[BRAS], [BRAS, ATTEND].sort(), [BRAS, ATTEND, PERD].sort()]);
+  assert.deepEqual(servis({ elle: true, L: [COUPE, BLOQUE] }), [[COUPEE], [COUPEE, SIEN].sort(), [COUPEE, SIEN, BRAS].sort()]); assert.deepEqual(servis({ elle: true, L: [{ ...BLOQUE, o: { mot: 'eteint', dans: 60 } }, AUTRE] }), [[ETEINT], [ETEINT, SIEN].sort(), [ETEINT, SIEN, SUCRE].sort()]);
 });
 test('247 : trois mots au plus, à toute heure, tout ensemble ; et chaque état durable garde son signe', () => {
   const signes = creerSignes(); for (const q of joue(signes, 300, 520, { annonce: true, second: true, L: [COUPE, BLOQUE, AUTRE] })) { assert.ok(dits(q).length <= TEXTES_MAX, dits(q).join(' | ')); assert.ok(signe(q, 'secondCoeur')); }

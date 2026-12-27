@@ -130,9 +130,9 @@ const MUTATIONS = [
   ['C13', 'les secondes d\'un signe s\'arrêtent en dessous', SI, 'const s = Math.ceil(l.decompte / 10);', 'const s = Math.floor(l.decompte / 10);', coupe],
   ['C14', 'la coupe cherche mieux pendant son compte', SI, 'o.fidele = true; o.couleur = C.rouge;', 'o.couleur = C.rouge;', coupe],
   // (T2b-15, décision 241 a) B1, B2, B3 (le signe d'un bras selon sa cause, et sous une coupe) sont parties avec les pastilles : un mot par état, mutations-t2b15.mjs, E, A et S
-  ['B4', 'les bras qui se perdent passent après les autres', SI, 'bras(0); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', 'mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); bras(0);', bras],   // (motif refondu, décision 247)
+  ['B4', 'les bras qui se perdent passent après les autres', SI, 'bras(0); parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', 'parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); bras(0);', bras],   // (motif refondu, décision 247)
   ['B5', 'quatre signes près du contact', SI, 'SIGNES_MAX = 3,', 'SIGNES_MAX = 4,', bras],
-  ['B6', 'le bras d\'une épingle passe avant la coupe', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts(); bras(0);', 'bras(0); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', bras],   // (motif refondu, décision 247)
+  ['B6', 'le bras d\'une épingle passe avant la coupe', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0);', 'bras(0); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', bras],   // (motif refondu, décision 247)
   ['B7', 'un signe loin du contact compte parmi les trois', SI, 'if (o.montree && o.proche) { if (pres', 'if (o.montree) { if (pres', bras],
   ['B9', 'le temps d\'un bras se dit en minutes', TS, 'phraseArret(nu(ligne), tic, souche, enSecondes)', 'phraseArret(nu(ligne), tic, souche)', bras],
   ['B10', 'le compte d\'un bras s\'arrondit au-dessus, quand sa feuille arrondit au-dessous', TS, 'Math.max(1, Math.floor(tics / 10))', 'Math.max(1, Math.ceil(tics / 10))', bras],
@@ -182,7 +182,7 @@ const MUTATIONS = [
   ['A7', 'sa Morsure pour une autre a un signe', SI, 'l.genre === G.morsure && l.cible === JOUEUR ? 1', 'l.genre === G.morsure ? 1', azur],
   ['A8', 'un reste use encore, même mort de faim', SI, '${phraseReste(souche, resteUse(vue, i))}', '${phraseReste(souche, true)}', azur],
   ['A12', 'd\'une part à une autre, le même signe saute', SI, '2000 + q.numero % 900', '2000', azur],
-  ['A9', 'ce qui est à elle passe avant tes bras', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'azur(); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', azur],   // (motif refondu, décision 247)
+  ['A9', 'ce qui est à elle passe avant tes bras', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'azur(); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', azur],   // (motif refondu, décision 247)
   ['A10', 'toucher son cœur n\'ouvre rien', ET, 'coeurAzur: \'rivale\'', 'coeurAzur: null', azur],
   ['A11', 'la carte écrit encore son nom', SI, '\'fleche\', \'azur\', \'reste\',', '\'fleche\', \'reste\',', azur],
   // N : un nombre porte son mot (208 a et b, 1), et 204-1
@@ -373,7 +373,7 @@ const MUTATIONS = [
   ['S4', 'la part d\'Azur est ronde', SI, 'pastilleDe(o, !q.mien, q.mien ? C.or : C.bleu', 'pastilleDe(o, false, q.mien ? C.or : C.bleu', parts],
   ['S5', 'ta part a la couleur de la sienne', SI, 'q.mien ? C.or : C.bleu, q.part', 'C.bleu, q.part', parts],
   ['S6', 'trois comptes, et non les trois plus pressés', SI, 'while (k > 0 && L[presses[k - 1]].part > L[r].part)', 'while (false)', parts],
-  ['S7', 'une part passe avant ton bras qui s\'éteint', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false); parts(true);\n    motsCourts();', parts],   // (motif refondu, décision 247)
+  ['S7', 'une part passe avant ton bras qui s\'éteint', SI, 'bras(0); parts(false);', 'parts(false); bras(0);', parts],   // (motif refondu, décision 247)
   ['S8', 'une part qui n\'aura pas de cœur montre encore le cœur promis', SI, 'if (L[r].fin !== \'\' || L[r].mien !== mienne) continue;', 'if (L[r].fin === \'ne\' || L[r].mien !== mienne) continue;', parts],   // (motif refondu, décision 247)
   ['S9', 'né, son cœur garde aussi le signe de la part', SI, 'if (L[r].fin !== \'\' || L[r].mien !== mienne) continue;', 'if ((L[r].fin !== \'\' && L[r].fin !== \'ne\') || L[r].mien !== mienne) continue;', parts],   // (motif refondu, décision 247)
   ['S10', 'son vrai cœur mort, celui qui compte est creux', SI, 'demander(\'secondAzur\', cle, \'coeur\', x, y)', 'demander(\'secondAzur\', cle, rang === 1 ? \'creux\' : \'coeur\', x, y)', parts],
@@ -428,7 +428,7 @@ const MUTATIONS = [
   ['Y8', 'il se dit d\'une croix hors de l\'écran', SI, 'ecran(f.x, f.y, p); if (dehors(p.x, p.y, 0, 0) || sousPanneau(p.x, p.y)) continue;', 'ecran(f.x, f.y, p); if (sousPanneau(p.x, p.y)) continue;', coupes],
   // (T2b-15, décision 241 a) Y9, « la pastille d'un bras coupé porte la flèche contre une barre », est partie avec elle ; mutations-t2b15.mjs, S7
   ['Y10', 'le mot du combat se pose avant lui', SI, 'motDuBras(); if (parlee === null', 'if (parlee !== null) motDe(parlee, fleche); motDuBras(); if (parlee === null', coupes],   // (motif refondu, décision 247)
-  ['Y11', 'il se pose avant la coupe d\'Azur', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts(); azurAnnonce(0);', coupes],   // (motif refondu, décision 247)
+  ['Y11', 'il se pose avant la coupe d\'Azur', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts(); azurAnnonce(0);', coupes],   // (motif refondu, décision 247)
   ['Y12', 'le mot du combat reste sur une croix qui vient', SI, ' || surCroix(o.ax + o.dx, o.ay + o.dy, o.l, o.h)', '', croix225],
   ['Y13', 'le mot du combat reste sous « Bras coupé »', SI, '(q.genre === \'brasCoupe\' && m.genre === \'perte\')', 'false', coupes],
   ['Y15', 'une croix n\'a pas de place à elle', SI, 'if (q.coupe) reserves.ajouter(', 'if (q === null) reserves.ajouter(', [...coupes, ...croix225]],
