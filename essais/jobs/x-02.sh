@@ -1,2 +1,2 @@
-export PLACES='{"0":{"parCellule":85},"1":{"parCellule":85},"2":{"parCellule":85},"relier":1,"eveil":1,"jetons":4,"miens":4,"examen":5400,"annonce":1,"raidParable":1,"5":{"x":72,"y":40},"6":{"x":72,"y":74}}'
-bash essais/outils/par4.sh d-proches4 3801 3840 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs ecran --regles course --jeux sud-phrase-relais-t78-d30-l70-pare-coud-fuit-juste-s90
+export PLACES='{"0":{"parCellule":85},"1":{"parCellule":85},"2":{"parCellule":85},"relier":1,"eveil":1,"jetons":3,"miens":4,"but":90,"examen":5400,"annonce":1,"raidParable":1,"5":{"x":76,"y":35},"6":{"x":76,"y":79}}'
+bash essais/outils/par4.sh e-mi 3801 3840 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs ecran --regles course --jeux sud-phrase-relais-t78-d30-l70-pare-coud-fuit-juste-s90
