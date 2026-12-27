@@ -48,6 +48,18 @@ test('215 (d) : quand ta Lame ne peut pas, l\'écran dit pourquoi en une ligne, 
   for (const t of [SANS_APPEL, TROP_LOIN, SON_COEUR]) conforme(t);
 });
 
+// (vu sur la vraie page : la coupe tombée depuis cinq secondes, un Appel revenu, et l'écran disait encore « Aucun Appel libre pour parer »)
+test('215 (d), 219 (c) : ce refus ne reste que tant qu\'il est vrai : la coupe tombée ou tranchable, il s\'en va ; un autre refus garde ses neuf secondes', () => {
+  const suite = (v, apres, en = P) => { const d = doigt(v, VUE), r = d.toucher(d.ecran(...en)), l = [refus(r)]; for (const w of apres) { r.ctl.trame(w); l.push(refus(r)); } return l; };
+  const V = { libres: 0 }, a = tic => ({ ...V, tic });
+  assert.deepEqual(suite(lire(V), [lire(a(301)), lire(a(340)), lire({ ...a(341), annonce: false })]), [SANS_APPEL, SANS_APPEL, SANS_APPEL, ''], 'la coupe est tombée');
+  assert.deepEqual(suite(lire(V), [lire({ tic: 310, libres: 1 })]), [SANS_APPEL, ''], 'un Appel est revenu : la ligne du bas dit le geste');
+  assert.deepEqual(suite(lire({ en: [76, 52] }), [lire({ en: [76, 52], tic: 310 }), lire({ en: [76, 52], tic: 311, libres: 0 }), lire({ tic: 320 })], [76, 52]), [TROP_LOIN, TROP_LOIN, '', ''], 'l\'empêchement change : la ligne du bas dit le neuf');
+  // la Lame partie, la règle la refuse : cette ligne répond à un ordre donné, elle reste
+  const d = doigt(lire(), VUE), r = d.toucher(d.ecran(...P)); assert.equal(r.soumis.length, 1); r.ctl.trame(lire({ tic: 301, evenements: [{ type: 'refus', a1: F.COMMANDES.couper, a2: F.RAISONS.aucunJeton, a3: 0 }] })); const dite = refus(r); assert.notEqual(dite, '');
+  r.ctl.trame(lire({ tic: 345, annonce: false })); assert.equal(refus(r), dite); r.ctl.trame(lire({ tic: 391, annonce: false })); assert.equal(refus(r), '');
+});
+
 test('215 (d) : le trait des ciseaux, là où ta Lame porte : en travers de son bras, sinon penché, sinon depuis ton corps ; et dans l\'autre sens si son cœur l\'arrêterait avant elle', () => {
   // ta Lame ne porte qu'aux bouts posés sur `cases` (champ 53) ; le trait passe toujours par la cellule qui porte la coupe
   const trait = (cases, o = {}) => { const v = lire(o); if (cases !== null) { v.porteeLame.fill(0); for (const [x, y] of cases) v.porteeLame[y * W + x] = F.PL_BOUT; } const p = parade(v, AZUR, ...P); if (p.commande !== null) assert.ok(passe(p.commande, P)); return p; };
