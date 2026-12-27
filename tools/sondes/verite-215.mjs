@@ -3,7 +3,7 @@
 //   le geste     « Touche les ciseaux : ta Lame la pare » : la partie est copiée, la Lame de ce toucher y est jouée, et l'annonce y tombe sans avoir coupé ; à la première trame qui le dit, deux secondes
 //                après, et à la dernière ;
 //   l'empêchement  « Aucun Appel libre » : le monde n'a pas de jeton libre ; « Trop loin », « Son cœur » : aucun des huit traits de quatre cellules à travers elle, joués sur une copie, ne la tranche ;
-//   l'issue      « parée » : à cet instant, ta coupe a tué la cellule qui la portait, ou l'a coupée de son cœur (au pas de corps d'après) ; « perdue » : morte ou coupée sans elle ; « n'a pas coupé » :
+//   l'issue      « parée » : à cet instant, ta coupe, faite pendant l'annonce, a tué la cellule qui la portait, ou l'a coupée de son cœur (au pas de corps d'après) ; « perdue » : morte ou coupée sans elle ; « n'a pas coupé » :
 //                vivante et reliée à l'échéance, la règle l'a refusée ; et jamais une coupe d'Azur au tic où l'une d'elles se dit ;
 //   la suite     « Elle ne recommence pas ici avant 3 pouls » : après une annonce tombée avec sa cellule (à l'échéance, une coupe que la règle refuse n'est pas parée), aucune autre dont le milieu soit à deux cases du même endroit pendant 180 tics.
 //   node tools/sondes/verite-215.mjs [--graines 1-10] [--plans trancher,assaut+pare,vivres…]   (+pare : le même joueur, qui touche les ciseaux deux secondes après chaque annonce)
@@ -47,7 +47,7 @@ export function mesurer(plan, graine) {
       if (e.type === 'telegraphe' && e.org === AZUR && e.genre === COUPE && e.cible === JOUEUR) {
         const l = lire(m); if (l === null) continue; annonces++; const x = Math.round((l.x + l.x1) / 2), y = Math.round((l.y + l.y1) / 2);
         if (fermes.some(f => t < f.fin && Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) <= 2)) { reprises++; dire(t, 'elle recommence au même endroit'); }
-        a = { i: m.organismes[AZUR].etatJ2.coupe.porteuse, fin: l.tEffet, x, y, vivait: true, lue: -1, quand: t + REACTION, faite: false };
+        a = { i: m.organismes[AZUR].etatJ2.coupe.porteuse, fin: l.tEffet, x, y, vivait: true, lue: -1, ne: t, quand: t + REACTION, faite: false };
       }
       if (e.type === 'annonceTombee' && e.org === AZUR && e.genre === COUPE && a !== null && (m.proprio[a.i] !== AZUR || !reliee(m, a.i))) fermes.push({ x: a.x, y: a.y, fin: t + PRIS });
     }
@@ -59,7 +59,7 @@ export function mesurer(plan, graine) {
     for (const o of M.parees) if (o.t0 === t && /coup/i.test(o.texte) && !/Ordre|Morsure/.test(o.texte)) {
       const d = net(o.texte), i = o.y * m.L + o.x, morte = m.proprio[i] !== AZUR, seule = !morte && !reliee(m, i); compter(issues, d); relues++;
       if (coupeAzur === t) dire(t, `${d} : elle a coupé`);
-      const parLame = (morte && lame === t) || (seule && t - lame <= 10);
+      const parLame = a !== null && lame >= a.ne && ((morte && lame === t) || (seule && t - lame <= 10));   // une coupe faite avant l'annonce ne l'a pas parée
       if (/parée/.test(d) && !parLame) dire(t, `parée ? morte ${morte} seule ${seule} lame ${lame}`);
       if (/perdu/.test(d) && (!(morte || seule) || parLame)) dire(t, `perdue ? morte ${morte} seule ${seule} lame ${lame}`);
       if (/n'a pas coupé|assez près/.test(d) && a !== null && i === a.i && (morte || seule)) dire(t, `${d} : morte ${morte} seule ${seule}`);
