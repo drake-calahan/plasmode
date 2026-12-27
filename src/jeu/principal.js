@@ -55,7 +55,7 @@ import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } fro
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { casesBarre, ordreEnCours } from '../interface/ordres.js';
-import { creerHud, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesOuvertes } from '../interface/hud.js';
+import { creerHud, gardeForte, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesOuvertes } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace, placesDatees, rectanglesToile } from '../interface/lentilles.js';
 import { creerSurvol } from '../interface/survol.js';
 import { creerRaccourcis } from '../interface/raccourcis.js';
@@ -63,6 +63,7 @@ import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireL
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
 import { creerSignes } from '../interface/signes.js';
 import { creerReperes, creerSortie } from '../interface/reperes.js';
+import { creerCompteDedale } from '../interface/compte-dedale.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
 import { annonce, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
@@ -615,7 +616,8 @@ async function demarrer() {
     enJeu = false;
     // (lot U1e, décision 138 c) la carte de fin de Premier contact dit le choix fait sur Azur, suivi de trame en trame
     // (la dernière trame seule ne le dit plus après Dévorer : la ligne d'Azur au champ 23 est vide)
-    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix, azur: suiviAzur, marques: ressenti.modele.marques, detour: ressenti.modele.detour, profil: marquesDe(vue).profil, coeurs: coeursVivants(vue), stockP: lieuEcran !== null && lieuEcran.objectif && vue.budget ? vue.budget[BP_STOCK_P] : undefined });
+    if (compteDedale !== null) compteDedale.trame(vue, sortieDuLieu.lire(vue), gardeForte(vue));   // (T3-3) la dernière trame, que l'écran n'a pas encore montrée
+    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix, azur: suiviAzur, marques: ressenti.modele.marques, detour: ressenti.modele.detour, dedale: compteDedale, profil: marquesDe(vue).profil, coeurs: coeursVivants(vue), stockP: lieuEcran !== null && lieuEcran.objectif && vue.budget ? vue.budget[BP_STOCK_P] : undefined });
   }
 
   // La surcouche (lentilles.js) et le HUD : ils ne se refont que si ce qu'ils montrent a pu changer depuis la dernière
@@ -670,7 +672,7 @@ async function demarrer() {
     if (d.ligneDite) entreeLentilles.eviterRessenti.push(d.ligneDite);   // (211) ce que dit l'écran, écrit sur la table : un refus, ou « Aucun Appel : … » au portrait (ecran-j2.js)
     placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
     // (230 e) les repères prennent leur place les premiers, hors de tout panneau ; les mots de la carte la leur laissent
-    entreeHud.versSortie = sortieDuLieu !== null ? sortieDuLieu.lire(vue) : null; entreeLentilles.organe = (ligne !== null && ORGANE_CONSEILLE.has(ligne.id)) || (bulleVue !== null && bulleVue.id === 'citerne');
+    entreeHud.versSortie = sortieDuLieu !== null ? sortieDuLieu.lire(vue) : null; if (compteDedale !== null) compteDedale.trame(vue, entreeHud.versSortie, gardeForte(vue)); entreeLentilles.organe = (ligne !== null && ORGANE_CONSEILLE.has(ligne.id)) || (bulleVue !== null && bulleVue.id === 'citerne');
     if (signesMontres) {
       entreeReperes.vue = vue; entreeReperes.sortie = entreeHud.versSortie !== null && entreeHud.versSortie.pas > 0 ? entreeHud.versSortie : null; entreeReperes.e = d.e; entreeReperes.largeur = camera.largeurEcran; entreeReperes.hauteur = camera.hauteurEcran; entreeReperes.jalons = etat.jalons ?? null;
       reperes.poser(entreeReperes); for (let k = 0; k < reperes.coeurs.length; k++) entreeLentilles.eviterRessenti.push(reperes.coeurs[k]); if (reperes.sortie.vue) entreeLentilles.eviterRessenti.push(reperes.sortie.boite);
@@ -741,6 +743,7 @@ async function demarrer() {
   const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
   const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], datees: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, causes: ressenti.modele.causes, pression: ressenti.modele.pression, placeLigne: null, suiviAzur, signes: null, versSortie: null };
   const sortieDuLieu = lieuEcran !== null && lieuEcran.sortie ? creerSortie(lieuEcran.sortie) : null, entreeReperes = { vue: null, camera, sortie: null, e: 1, largeur: 0, hauteur: 0, durs: entreeLentilles.eviterRessenti, jalons: null };   // (230 e)
+  const compteDedale = sortieDuLieu !== null ? creerCompteDedale() : null;   // (T3-3) ce que la carte de fin du Dédale dira
   const ORGANE_CONSEILLE = new Set(['dedale.siteMur', 'carmin.siteMur']);   // les lignes du carnet qui conseillent un organe : « mûr » s'écrit alors sur la carte
   const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, placeLigneMontee = { x: 0, y: 0, l: 0, h: 0 };
 

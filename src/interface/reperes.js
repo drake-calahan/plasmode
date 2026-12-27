@@ -22,12 +22,12 @@ const REMONTE = 2, JEU = 4, PRES = 6;   // la brèche : les cellules de dehors �
 
 /**
  * La sortie du disque `zone` ({ cx, cy, rayon }) : `lire(vue)` rend `{ pas, x, y, ux, uy, allure, dans }`, les pas de ton premier cœur à la première cellule de dehors (0 : il y est ; − 1 : aucun chemin, ou
- * aucun cœur), la brèche (x, y, en cellules) et la direction de dehors, ou null tant qu'aucune n'est connue ; `allure` et `dans` : allure.js. Les murs seuls ferment, coins compris.
+ * aucun cœur), la brèche (x, y, en cellules) et la direction de dehors, ou null tant qu'aucune n'est connue ; `allure` et `dans` : allure.js ; `tenu` : ton corps tient déjà tout le chemin de ton cœur jusqu'à elle. Les murs seuls ferment, coins compris.
  * (Décision 242 a 4) Un seul compte : envoyé, les pas du chemin qu'il suit (champ 60), et tout compte de ce chemin s'arrête là (bornerTrajets) ; sa cible dedans, de là au plus court ; sans ordre, à pied au
  * plus court. Son chemin se refait quand ton corps change : un pas ou deux de plus ne se disent pas (REMONTE). Forme d'avant : au plus court, ordre ou pas ; un joueur neuf lisait 140 pour 152 à marcher.
  */
 export function creerSortie(zone) {
-  const o = { pas: -1, x: -1, y: -1, ux: 1, uy: 0, allure: 0, dans: -1 }, allure = creerAllure(), r2 = zone.rayon * zone.rayon, dehors = (x, y) => (x - zone.cx) ** 2 + (y - zone.cy) ** 2 > r2;
+  const o = { pas: -1, x: -1, y: -1, ux: 1, uy: 0, allure: 0, dans: -1, tenu: false }, allure = creerAllure(), r2 = zone.rayon * zone.rayon, dehors = (x, y) => (x - zone.cx) ** 2 + (y - zone.cy) ** 2 > r2;
   let dist = new Int32Array(0), file = new Int32Array(0), de = -1, W = 0, court = -1, cible = -1, reste = -1, bout = -1, dit = -1, vers = -1;
   function parcourir(vue, c) {
     const N = vue.N, H = vue.H, mur = vue.proprio; W = vue.W;
@@ -60,14 +60,14 @@ export function creerSortie(zone) {
   }
   return {
     lire(vue) {
-      const hx = vue.coeurs[CO_X], c = hx < 0 ? -1 : vue.coeurs[CO_Y] * vue.W + hx; if (c < 0) { de = -1; o.pas = -1; o.allure = 0; o.dans = -1; return o.x < 0 ? null : o; }
+      const hx = vue.coeurs[CO_X], c = hx < 0 ? -1 : vue.coeurs[CO_Y] * vue.W + hx; if (c < 0) { de = -1; o.pas = -1; o.allure = 0; o.dans = -1; o.tenu = false; return o.x < 0 ? null : o; }
       if (c !== de || dist.length !== vue.N) { de = c; cible = -1; parcourir(vue, c); court = o.pas; }
       const T = vue.trajets, envoye = T !== undefined && T[TJ_ETAT] !== 0, n = envoye ? suivre(vue, 0, c) : -1; let tenu = false; o.pas = court;
       if (n >= 0) { o.pas = n; tenu = n <= T[TJ_PAS]; }
       else if (envoye) { if (bout !== cible) { cible = bout; reste = compter(vue, bout); } if (reste >= 0) o.pas = Math.min(TJ_CHEMIN, T[TJ_PAS] + T[TJ_AU_DELA]) + reste; }
       const ou = envoye ? T[TJ_Y] * W + T[TJ_X] : -1; if (ou >= 0 && ou === vers && o.pas > dit && o.pas <= dit + REMONTE) o.pas = dit; dit = o.pas; vers = ou;
       bornerTrajets(vue, n >= 0 ? o.pas : n, T !== undefined && T[TJ_APERCU * TJ_LARGEUR + TJ_ETAT] !== 0 ? suivre(vue, TJ_APERCU, c) : -1);
-      const a = allure.lire(vue, o.pas, tenu); o.allure = o.pas === 0 ? 0 : a.allure; o.dans = o.pas === 0 ? -1 : a.dans;   // sorti, il n'est plus ni lent ni pressé
+      const a = allure.lire(vue, o.pas, tenu); o.allure = o.pas === 0 ? 0 : a.allure; o.dans = o.pas === 0 ? -1 : a.dans; o.tenu = tenu;   // sorti, il n'est plus ni lent ni pressé
       return o.x < 0 ? null : o;
     },
   };

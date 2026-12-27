@@ -128,7 +128,15 @@ test('243 : ce que dit l\'Objectif, ouvert et plié ; ses mots', () => {
   const COURTS = { rien: '', bras: 'Cœur lent : ton bras prend le sucre', vide: 'Cœur lent : ton Trésor est presque vide', revient: 'Ton bras est arrivé : ton cœur va courir', court: 'Ton cœur court : 1 pas toutes les 2 s',
     vite: 'Ton cœur court : 1 pas par seconde', attend: 'Ton cœur attend que ton corps avance', coupe: 'Ton cœur est coupé de ton corps', loin: 'Ton cœur est coupé de ton corps' };
   assert.deepEqual(Object.keys(L), Object.keys(PHRASES));
-  for (const [k, t] of Object.entries(PHRASES)) { assert.equal(net(p(L[k]).condition), t); conforme(t);
+  // (refondu, lot T3-3, décision 245 b : le remède du cœur lent suit sa cause, à l'Objectif aussi, tant que la Garde n'est pas Forte. Forme d'avant : la phrase seule, à toute Garde)
+  const forte = vue({ garde: REGLAGES.garde[0] }), CHOIX = '[Garde Forte] : il va plus vite tout de suite, ton bras pousse moins.', BOUT = '[Garde Forte] : ton bras est à la sortie, ton cœur ira plus vite.';
+  const condition = (allure, tenu, w = v) => net(ecran(w, { pas: 31, x: 81, y: 52, ux: 1, uy: 0, allure, dans: -1, tenu }).bandeau.panneau.condition).split('\n');
+  for (const [k, t] of Object.entries(PHRASES)) {
+    assert.deepEqual(condition(L[k], false), k === 'bras' ? [t, CHOIX] : [t], k); assert.deepEqual(condition(L[k], true), k === 'bras' ? [t, CHOIX] : ['vide', 'revient', 'court'].includes(k) ? [t, BOUT] : [t], `${k}, ton bras à la sortie`);
+    for (const tenu of [true, false]) assert.deepEqual(condition(L[k], tenu, forte), [t], `${k}, déjà Forte`);
+  }
+  conforme(CHOIX); conforme(BOUT); assert.equal(ecran(v, { pas: 0, x: 81, y: 52, ux: 1, uy: 0, allure: L.bras, dans: -1, tenu: true }).bandeau.panneau.condition, '', 'sorti, plus rien à faire');
+  for (const [k, t] of Object.entries(PHRASES)) { conforme(t);
     const court = net(dire(L[k], -1, { taille: [390, 844], plie: true }).objectifCourt); assert.equal(court, `Encore 31 pas · 11:00${COURTS[k] ? `\n${COURTS[k]}` : ''}`); for (const x of court.split('\n')) conforme(x); }
   assert.equal(net(p(L.vite, 78).issue), 'Sorti dans 1 min 20'); assert.equal(net(p(L.vite, 34).issue), 'Sorti dans 30 s'); assert.equal(net(p(L.vite, 2).issue), 'Sorti dans 10 s'); assert.equal(net(p(L.vite, 118).issue), 'Sorti dans 2 min'); assert.equal(p(L.vite).issue, '');
   conforme('Sorti dans 1 min 20');
