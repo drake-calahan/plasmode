@@ -17,7 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { insecable } from './textes/typographie.js';
-import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter } from './textes/ordres.js';
+import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter, BRAS_NOURRIT, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -1474,9 +1474,10 @@ export function texteFantome(vue, c) {
   const termes = c.type === 'deplacerCoeur' && Math.max(Math.abs(F[0]), Math.abs(F[1]), Math.abs(F[2]), Math.abs(F[3])) < 0.5 ? GAIN_INCHANGE : c.type === 'pousser' ? effetPoussee(n, n * vue.cheminsPoussee[P + PP_PRIX] / 1000, F[0], F[1], F[2], F[3]) : effetNomme(F[0], F[1], F[2], F[3]);
   // (décision 190 h) une coupe qui tue laisse une plaie où rien ne naît, chez toi non plus : le joueur neuf l'apprenait quand ses bras s'y arrêtaient
   const plaie = c.type === 'couper' && (morts.length > 0 || F[AF_MEURENT] > 0) ? `\n${PLAIE_DE_COUPE}` : '';
-  // (T2b-1b, 5) [Rétracter] : les cellules qui partent, et ce que leur fonte rend au corps (champ 45)
-  const R = vue.apercuActe, rentre = c.type === 'rendre' && R !== undefined && R[AA_CODE] === COMMANDES.rendre && R[AA_X] > 0 ? `\n${effetRetracter(R[AA_X], R[AA_K1] / 1000)}` : '';
-  return `${tient ? `${MORSURE_TIENT}\n` : ''}${tete}${termes}${rentre}${suite ? `\n${suite}` : ''}${plaie}`;
+  // (T2b-1b, 5) [Rétracter] : les cellules qui partent, et ce que leur fonte rend au corps (champ 45). (T3-2) Les quatre termes ne s'y ajoutent plus : ce sont ceux du premier pouls de la fonte, et leurs
+  // Pertes, la chair qui brûle, sont déjà ôtées de ce qui est rendu. Forme d'avant : « Rétracter · Pertes : 3 S de plus », sur la ligne du dessus
+  const R = vue.apercuActe, rentre = c.type === 'rendre' && R !== undefined && R[AA_CODE] === COMMANDES.rendre && R[AA_X] > 0 ? `${effetRetracter(R[AA_X], R[AA_K1] / 1000, R[AA_K2] === 1)}${R[AA_Y] === 1 ? `\n${BRAS_NOURRIT}` : ''}` : '';
+  return `${tient ? `${MORSURE_TIENT}\n` : ''}${rentre || `${tete}${termes}`}${suite ? `\n${suite}` : ''}${plaie}`;
 }
 // (Décision 182 b) ce qu'un refus de Poussée sait de ce qui bouche son chemin (controle.js, `detail`) : le tic où la plaie se referme, ou la rivale
 const detailRefus = (vue, r) => ({ detail: r.detail ?? 0, tic: vue.tic, souche: r.raison === RAISONS.rivaleDevant && r.detail > 0 ? soucheDe(vue, r.detail) : 0 });
@@ -1593,7 +1594,10 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       // (T2b-1b, 5) sur un bras qui ne mène à rien, [Rétracter] rentre le bras entier, et la feuille le dit d'abord (controle.js)
       const mort = ouverte('rendre') ? feuille.branche ?? null : null;
       if (mort !== null) base.vu = [ligneBrasMort(mort.n), ...base.vu];
-      if (ouverte('rendre') && (mort !== null || !coeurDansEmpreinte(vue, r))) decisions.push(decision('retracter'));
+      // (T3-2, décision 242 b) ton cœur est sur cette forme : touchée loin de lui, son côté seul se rend. Forme d'avant : [Rétracter] absent, sans un mot
+      const part = feuille.part ?? null, dessus = ouverte('rendre') && mort === null && coeurDansEmpreinte(vue, r);
+      if (dessus && part !== null && (part.loin || part.ailleurs)) base.pourquoi = [part.loin ? UN_COTE : SUR_TON_COEUR, ...[base.pourquoi].flat()];
+      if (ouverte('rendre') && (!dessus || part?.loin === true)) decisions.push(decision('retracter'));
       // (décision 155 d) sans veine sous la puce, il n'y a rien à trancher : le bouton ne faisait rien, sans un mot
       if (ouverte('coupe') && r >= 0 && normaleA(vue, vue.structures[r * ST_LARGEUR + ST_X], vue.structures[r * ST_LARGEUR + ST_Y]) !== null) decisions.push(decision('trancher'));
       return { ...base, decision: decisions[0] ?? null, decisions };
