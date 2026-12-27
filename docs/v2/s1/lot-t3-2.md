@@ -1,6 +1,6 @@
 # Lot T3-2 : un bras se rend par le bout (décision 242 b du cahier du J3)
 
-Tête du code : `claude/t3-2`, avec v2 (3333e0ca, sortie 25) et T2b-10 (6b858f06).
+Tête du code : `claude/t3-2`, avec v2 (3333e0ca, sortie 25) et T2b-10 (a5ad778b).
 
 **En bref.** En ligne, [Rétracter] sur une forme (Tronc, Pont, Artère…) cassait le bras 139 fois sur 156 : il fondait partout à la fois, sa racine lâchait, et le reste mourait avec son sucre. L'aperçu annonçait 7 057 S en tout ; le corps en perdait 931.
 Avec ce lot, aucun bras n'est rompu par l'ordre, et le corps reçoit 7 146 S pour 6 938 annoncés. Deux joueurs neufs sur trois l'avaient payé : 56 S promis et 61 perdus, 63 promis et 95 perdus.
@@ -64,7 +64,7 @@ Le nombre joué sur 24 s n'est juste que si le joueur ne fait rien d'autre penda
 ## 4. Les autres lieux
 
 - **200 journaux des six lieux**, rejoués dans la version en ligne et dans celle-ci : 195 au bit près. Les 5 autres sont à Carmin, où le joueur scripté rend un bras : tout est pareil jusqu'à ce tic. L'une des cinq, perdue avant, court encore à la fin du journal ; les quatre autres courent encore dans les deux. Relevé [t32-ident](releves/t32-ident.jsonl).
-- **Suivre l'écran**, sur la tête réunie avec T2b-10 (cd6b2c67), contre lui seul : 140 parties sur 140 pareilles. À Premier contact, graines 1 à 40, qui suit les ordres proposés gagne 36 fois, qui n'en suit aucun 34, qui suit la Lame 36. Au Détour, graines 1 à 20 : 19. Relevé [t32-suivre](releves/t32-suivre.jsonl).
+- **Suivre l'écran**, sur la tête réunie avec T2b-10 (cd6b2c67), contre lui seul : 140 parties sur 140 pareilles. À Premier contact, graines 1 à 40, qui suit les ordres proposés gagne 36 fois, qui n'en suit aucun 34, qui suit la Lame 36. Au Détour, graines 1 à 20 : 19. Rejoué contre 6b858f06, où la Lame a changé : les mêmes 140 parties, au même tic. Relevé [t32-suivre](releves/t32-suivre.jsonl).
 - **La borne, rejouée sur cette tête réunie** (T2b-10 change Premier contact) : 0 bras rompu par l'ordre sur 155, 193 justes sur 195, 7 035 S annoncés et 7 245 rendus.
 
 - **Les cartes de la pioche.** L'expert de l'arène rend des bras : leurs chiffres et leurs planches changent. Refaits sur les mêmes 240 parties (run 52122184346) ; 14 parties seulement sont restées pareilles. Seize planches sur vingt-deux changent. Vu par la CI, pas par moi : les six lieux n'y suffisaient pas.
