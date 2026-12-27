@@ -78,6 +78,7 @@ test('244 : « bras coupé », le mot de la croix, à la puce, à la plaque, à 
   assert.deepEqual([EV.delieEtat(1, -9), EV.delieEtat(2, -9)].map(net), ['1 bras coupé · −9 S par pouls', '2 bras coupés · −9 S par pouls']);
   assert.deepEqual([EV.delie(1, -9), EV.delie(2, -9), EV.delie(1, -0.2)].map(net), ['1 bras coupé, −9 S', '2 bras coupés, −9 S', '1 bras coupé, ± 0 S']);
   assert.deepEqual([EV.deliePortrait(1, -9), EV.deliePortrait(3, -9)].map(net), ['1 coupé, −9 S', '3 coupés, −9 S'], 'deux lignes de neuf signes : « Bras coupé » n\'y tient pas');
+  assert.deepEqual([EV.deliePortrait(1, 0), EV.deliePortrait(2, -14)], ['1 coupé, ±\u00a00\u00a0S', '2 coupés, −14\u00a0S'], 'vu à 390 : « 1 coupé, ± », puis « 0 S » à la ligne ; sa perte ne se coupe pas en deux');
   assert.match(net(A1.BULLES_TEXTES.delie.texte(-9)), /^Bras coupé : cette part de ton corps n'est plus reliée au cœur\. /);
   assert.equal(net(A1.BULLES_TEXTES.pont.texte()), 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.');
   assert.equal(net(R.MORSURE_DELIEE), 'Ce bout est coupé de ton cœur. Recouds-le d\'abord.'); assert.equal(net(A1.EFFETS_CRANS[0]), 'un seul chemin, fragile'); assert.equal(ICONES.delies, 'Bras coupés');
