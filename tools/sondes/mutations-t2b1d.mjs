@@ -1,6 +1,7 @@
 // PLASMODE v2 — les mutations du lot T2b-1d (décision 211 du cahier du J3, § 0.93 ; docs/v2/s1/lot-t2b-1d.md), sur le modèle de mutations-t2b1c.mjs.
 // S : le trait au survol (211 a), ce qu'il montre, ce qu'il dit, quand il se tait et quand il se relit ; C : la carte de lecture ; M : les mots de la carte ne bougent pas sous la souris ; T : ses toiles, qui ne refont pas la carte ;
-// R : [Remplacer] garde l'ordre (211-4) ; P : la plaie qui arrête un bras (211-5) ; B : la boucle perdue (211-6) ; D : au doigt, le mot du ruban et la croix d'une bulle éteinte (211, 211-7).
+// R : [Remplacer] garde l'ordre (211-4) ; P : la plaie qui arrête un bras (211-5) ; B : la boucle perdue (211-6) ; D : au doigt, le mot du ruban et la croix d'une bulle éteinte (211, 211-7) ;
+// K : la Poussée contourne Azur, et le trait de l'épingle est son chemin (211 d).
 // Relevé : docs/v2/s1/releves/t2b1d-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b1d.mjs <copie> [--json] [--seules=S1,C2,…]
@@ -14,7 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const CO = 'src/interface/controle.js', LE = 'src/interface/lentilles.js', TO = 'src/interface/trace-ordres.js', SU = 'src/interface/survol.js', JP = 'src/jeu/principal.js', EJ = 'src/interface/ecran-j2.js', AR = 'src/interface/arret.js', CP = 'src/logique/coupe.js', BO = 'src/interface/boucle.js', RE = 'src/interface/ressenti.js', TX = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', OR = 'src/interface/ordres.js',
-  vu = ['tests/survol-211.test.mjs'], rem = ['tests/remplacer-211.test.mjs'], pla = ['tests/plaie-211.test.mjs'], bou = ['tests/boucle-211.test.mjs'], doi = ['tests/doigt-211.test.mjs'];
+  vu = ['tests/survol-211.test.mjs'], rem = ['tests/remplacer-211.test.mjs'], pla = ['tests/plaie-211.test.mjs'], bou = ['tests/boucle-211.test.mjs'], doi = ['tests/doigt-211.test.mjs'], tou = ['tests/poussee-211.test.mjs'], cas = ['tests/sondes-t2b1c.test.mjs'];
+const CH = 'src/logique/chemin-poussee.js', PA = 'src/interface/passage-appel.js', RS = 'src/interface/ressenti.js';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // S : le trait au survol
@@ -143,6 +145,29 @@ const MUTATIONS = [
   ['D6', 'nulle part de libre, il finit sous le doigt', TO, '  B.y = y; return B;\n', '  return B;\n', doi],
   ['D7', 'la croix d\'une bulle éteinte n\'est gardée que 300 ms', HU, 'export const DUREE_GARDE = 1000;', 'export const DUREE_GARDE = 300;', doi],
   ['D8', 'une bulle remplacée ne garde rien', HU, '(bu === null || bu.id !== croixVue.id)', '(bu === null)', doi],
+  // K : la Poussée contourne Azur (211 d)
+  ['K1', 'elle se refuse devant Azur, comme avant', CH, 'return org.id === 1 && appelDroit(monde); }', 'return false; }', tou],
+  ['K2', 'une rivale contourne aussi le joueur', CH, 'return org.id === 1 && appelDroit(monde); }', 'return appelDroit(monde); }', tou],
+  ['K3', 'elle contourne là où l\'Appel ne va pas droit', CH, 'return org.id === 1 && appelDroit(monde); }', 'return org.id === 1; }', tou],
+  ['K4', 'un chemin accepté devient un tour', CH, '&& (passage || avance(W, gain))) return n;', '&& (passage || avance(W, gain))) return !passage && contourne(monde, org) ? chercher(monde, org, lab, max, gain, 0, W.ouvert) : n;', tou],
+  ['K5', 'le tour passe par une plaie', CH, 'contourne(monde, org) && chercher(monde, org, lab, max, gain, 0, W.ouvert) > 0)', 'contourne(monde, org) && chercher(monde, org, lab, max, gain, SANS_PLAIE, W.ouvert) > 0)', tou],
+  ['K6', 'le tour touche Azur', CH, 'contourne(monde, org) && chercher(monde, org, lab, max, gain, 0, W.ouvert) > 0)', 'contourne(monde, org) && chercher(monde, org, lab, max, gain, SANS_RIVALE, W.ouvert) > 0)', tou],
+  ['K7', 'le tour part pour une cellule gagnée', CH, 'contourne(monde, org) && chercher(monde, org, lab, max, gain, 0, W.ouvert) > 0)', 'contourne(monde, org) && chercher(monde, org, lab, max, PAS, 0, W.ouvert) > 0)', tou],
+  ['K8', 'le tour part du coin opposé du corps, et recule', CH, 'W, best, sans, de === W.ouvert ? de : null);', 'W, best, sans, null);', tou],
+  ['K9', 'un chemin accepté se remonte autrement', CH, 'W, best, sans, de === W.ouvert ? de : null);', 'W, best, sans, de);', tou],
+  ['K10', 'refait en route, il revient buter sur Azur', CH, 'if (passage || !contourne(monde, org)) return tracerPoussee(monde, org, e, lab, max, gain, passage);', 'return tracerPoussee(monde, org, e, lab, max, gain, passage);', tou],
+  ['K11', 'refait en route, sans tour, elle s\'arrête', CH, 'return tour > 0 ? tour : tracerPoussee(monde, org, e, lab, max, gain, false);', 'return tour;', tou],
+  ['K12', 'refait en route, un chemin qui gagne devient un tour', CH, '  if (n > 0 && avance(W, gain)) return n;\n  const tour', '  const tour', tou],
+  ['K13', 'elle part, et sa cause reste écrite', CH, '{ W.cause = 0; W.detail = 0; return W.n; }', '{ return W.n; }', cas],
+  ['K14', 'le trait reste celui du passage, tout droit', RS, 'const pousse = traitPousse(vue, r);', 'const pousse = null;', tou],
+  ['K15', 'à l\'aperçu, le trait reste celui du passage', PA, 'l < PP_LIGNES; l++', 'l < 1; l++', tou],
+  ['K16', 'la Poussée d\'une épingle change le trait d\'une autre', PA, '|| T[b + PP_EPINGLE] !== E[e + EP_NUMERO]', '', tou],
+  ['K17', 'le chemin fini, le trait y reste', PA, ' || T[b + PP_FAITES] >= n) continue;', ') continue;', tou],
+  ['K18', 'le trait saute la dernière cellule née', PA, 'Math.max(0, T[b + PP_FAITES] - 1)', 'T[b + PP_FAITES]', tou],
+  ['K19', 'le trait passe par les seuls tournants, à côté des ronds', PA, 'for (let k = de + 1; k < n - 1; k++) detour', 'for (let k = de + 1; k < n - 1; k++) if (T[c + k + 1] - T[c + k] !== T[c + k] - T[c + k - 1]) detour', tou],
+  ['K20', 'arrivé à l\'épingle, le trait y passe deux fois', PA, 'if (x !== E[e + EP_X] || y !== E[e + EP_Y]) detour.push', 'detour.push', tou],
+  ['K21', 'au bout du chemin, la suite du passage est perdue', PA, 'detour.push(x, y, ...(detourAppel(vue, r, x, y) ?? []));', 'detour.push(x, y);', tou],
+  ['K22', 'le trait part encore du bras', RS, 'x0: pousse?.x ?? p.x, y0: pousse?.y ?? p.y,', 'x0: p.x, y0: p.y,', tou],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
