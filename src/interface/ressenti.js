@@ -18,6 +18,7 @@ import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur,
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
 import { creerFils } from './fil-coupe.js';
+import { DEMI_CROIX } from './noms-carte.js';
 import { morceauRompu, manqueDeRoute } from './route.js';
 import { conseilDe } from './conseil.js';
 import { creerBoucles, organePerdu } from './boucle.js';
@@ -839,6 +840,13 @@ function croix(ctx, x, y, r, couleur, epaisseur) {
   ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.beginPath();
   ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
 }
+// la `k`-ième croix de la pose toucherait-elle celle d'un bras coupé, ou une plus neuve, déjà tracée ? À moins de `d` px dans les deux sens
+function doublee(s, k, d) {
+  const o = s.croix[k];
+  for (let j = 0; j < s.traits.length; j++) { const q = s.traits[j]; if (q.coupe && Math.abs(q.xc - o.x) < d && Math.abs(q.yc - o.y) < d) return true; }
+  for (let j = 0; j < k; j++) { const q = s.croix[j]; if (Math.abs(q.x - o.x) < d && Math.abs(q.y - o.y) < d && !doublee(s, j, d)) return true; }
+  return false;
+}
 // le trait d'un saut et les deux ailes de sa pointe
 function saut(ctx, o, r, couleur, epaisseur) {
   const a = Math.atan2(o.y1 - o.y0, o.x1 - o.x0);
@@ -915,7 +923,8 @@ export function tracerRessenti(ctx, s, e = 1) {
   if (s.butes) for (let k = 0; k < s.butes.length; k++) { const o = s.butes[k]; ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = 7 * e; cercle(ctx, o.x, o.y, o.r); ctx.strokeStyle = COULEURS.rupture; ctx.lineWidth = 4 * e; cercle(ctx, o.x, o.y, o.r); }
   if (s.pression) marquePression(ctx, s.pression, e);
   for (let k = 0; k < s.usees.length; k++) { const o = s.usees[k]; ctx.strokeStyle = COULEURS.use; ctx.lineWidth = 2 * e; ctx.globalAlpha = Math.max(0.1, o.part); cercle(ctx, o.x, o.y, 8 * e * (2 - o.part)); ctx.globalAlpha = 1; }
-  for (let k = 0; k < s.croix.length; k++) { const o = s.croix[k]; croix(ctx, o.x, o.y, 7 * e, COULEURS.noir, 6 * e); croix(ctx, o.x, o.y, 7 * e, COULEURS.rupture, 3 * e); }
+  // (232 d) la croix d'une rupture est celle d'un bras coupé : orange, et une seule là où deux se toucheraient. Forme d'avant : rouge, sur l'orange
+  for (let k = 0; k < s.croix.length; k++) { const o = s.croix[k]; if (doublee(s, k, 2 * DEMI_CROIX * e)) continue; croix(ctx, o.x, o.y, 7 * e, COULEURS.noir, 6 * e); croix(ctx, o.x, o.y, 7 * e, COULEURS.use, 3 * e); }
   for (let k = 0; k < s.etiquettes.length; k++) {
     const o = s.etiquettes[k];
     ctx.fillStyle = o.alerte ? COULEURS.fondAlerte : COULEURS.fond; ctx.fillRect(o.x - o.l / 2, o.y - o.h / 2, o.l, o.h);

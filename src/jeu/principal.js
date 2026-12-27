@@ -678,7 +678,7 @@ async function demarrer() {
     if (ecranJ2) {
       optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.muets = entreeLentilles.muets; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
-      if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; entreeSignes.temps = temps; if (signes.image(ecranJ2.contexte(), entreeSignes) > 0) hud.image(m); }   // (228 c) un signe neuf a ôté le nom d'une structure
+      if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; entreeSignes.temps = temps; entreeSignes.vuAu = suiviAzur.perdu.au; if (signes.image(ecranJ2.contexte(), entreeSignes) > 0) hud.image(m); }   // (228 c) un signe neuf a ôté le nom d'une structure
       // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve » ; (m3 de contre-l2-5.md) sans
       // allocation : l'entrée est reprise d'une image à l'autre, et pageVue() rend la page sans copie
       entreeCarnet.rang = rangJ2; entreeCarnet.page = carnet.pageVue();
