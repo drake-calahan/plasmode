@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const RI = 'src/logique/rivales/rivale.js', PO = 'src/logique/rivales/porteuse.js', CO2 = 'src/logique/coupe.js', TR = 'src/logique/trame.js', PA = 'src/interface/parer.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js';
+const RI = 'src/logique/rivales/rivale.js', PO = 'src/logique/rivales/porteuse.js', CO2 = 'src/logique/coupe.js', TR = 'src/logique/trame.js', PA = 'src/interface/parer.js', OF = 'src/interface/offre.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js';
 const ET = 'src/interface/etiquettes.js', RE = 'src/interface/ressenti.js', CA = 'src/interface/carnet.js', IS = 'src/interface/issues.js', TP = 'src/interface/textes/parades.js', TE = 'src/interface/textes/ressenti.js';
 const SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js', FO = 'src/logique/trame-format.js';
 const signes = ['tests/parer-signes-215.test.mjs'], ligne = ['tests/ligne-presse-215.test.mjs'], fin = ['tests/fin-coupe-215.test.mjs'], regle = ['tests/coupe-paree-215.test.mjs'], ecran = ['tests/parer-ecran-215.test.mjs'], coupe = ['tests/coupe-paree-215.test.mjs', 'tests/coupe-etrangere.test.mjs'];
@@ -42,7 +42,7 @@ const MUTATIONS = [
   ['A23', 'arrêtée par ton cœur sans rien prendre, elle se dit partie', RI, 'e.attaquant === o && e.cellules > 0)', 'e.attaquant === o)', regle],
   ['B2', 'la coupe contre une autre souche se tranche', PA, '&& cible === -JOUEUR;', '&& cible < 0;', ecran],
   ['B3', 'un seul trait essayé, droit en travers', PA, 'const INCLINAISONS = Object.freeze([0, 1, -1, 2, -2, 3, -3, 4]);', 'const INCLINAISONS = Object.freeze([0]);', ecran],
-  ['B4', 'son cœur n\'arrête rien', PA, 'return p.d <= RAYON && p.t <= t; }', 'return p.d < 0 && p.t <= t; }', ecran],
+  ['B4', 'son cœur n\'arrête rien', OF, '(surLaLame(c, x, y) ? Math.min(t, projection(c, x, y)) : t)', 't', ecran],
   ['B5', 'le trait n\'est pas essayé dans l\'autre sens', PA, 'for (const q of [c, retourne(c)])', 'for (const q of [c])', ecran],
   ['B6', 'le trait qui part de ton corps manque', PA, '  if (m !== null) {\n    const x1', '  if (m === undefined) {\n    const x1', ecran],
   ['B7', 'sans Appel libre, l\'écran dit qu\'elle part', PA, 'vue.jetons[JE_LIBRES] > 0 ? 0 : RAISONS.aucunJeton', '0', ecran],
@@ -56,8 +56,8 @@ const MUTATIONS = [
   ['B15', '[Trancher] offert quand la Lame ne peut pas', HU, 'COMMANDES.couper, refusParade(coupe));', 'COMMANDES.couper, 0);', ecran],
   ['B16', '[Trancher] sur une coupe que rien ne porte', HU, 'ouverte(\'coupe\') && seTranche(l.genre, l.cible) ?', 'ouverte(\'coupe\') ?', ecran],
   ['B17', 'le mot de la carte ne se touche pas', ET, 'parade: \'epingleRivale\'', 'parade: null', ecran],
-  ['B18', 'un second cœur d\'elle n\'arrête rien', PA, 'if (S !== undefined) for (', 'if (S === null) for (', ecran],
-  ['B19', 'un second cœur qui n\'est pas né l\'arrête déjà', PA, 'S[b + SC_ETAT] >= ETATS_SECOND.ne', 'S[b + SC_ETAT] >= ETATS_SECOND.attend', ecran],
+  ['B18', 'un second cœur d\'elle n\'arrête rien', OF, 'if (S !== undefined) for (', 'if (S === null) for (', ecran],
+  ['B19', 'un second cœur qui n\'est pas né l\'arrête déjà', OF, 'S[b + SC_ETAT] >= ETATS_SECOND.ne', 'S[b + SC_ETAT] >= ETATS_SECOND.attend', ecran],
   ['C1', 'le geste se dit encore après ta première parade', PA, 'paree() { sue = true; }', 'paree() { sue = false; }', ecran],
   ['C2', 'après ta première parade, l\'empêchement se tait', PA, 'if (raison === 0 && sue) return;', 'if (sue) return;', ecran],
   ['C3', 'la ligne se redit à chaque trame', PA, 'if (!deja.has(raison)) { deja.add(raison);', 'if (raison >= 0) {', ecran],
