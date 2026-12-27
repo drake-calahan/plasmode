@@ -90,7 +90,7 @@ const MUTATIONS = [
   // A : la ligne du carnet s'arrête avec le jeu
   ['A1', 'elle passe pendant la pause', LB, 'carnet.attendre(tue || arret, t);', 'carnet.attendre(tue, t);', pause],
   ['A2', 'elle se tait en pause', LB, 'return bulle !== null || feuille ? null : dite;', 'return bulle !== null || feuille || arret ? null : dite;', pause],
-  ['A3', 'la page ne dit pas l\'arrêt', PR, '(!!etat.feuille || !!etat.question), arrete(etat))', '(!!etat.feuille || !!etat.question))', pause],
+  ['A3', 'la page ne dit pas l\'arrêt', PR, ' || !!etat.question), arrete(etat))', ' || !!etat.question))', pause],
   ['A4', 'un aperçu ne l\'arrête pas', PR, 'auTemps(e).pause === true || !!e.fantome || !!e.pioche;', 'auTemps(e).pause === true || !!e.pioche;', pause],
   ['A5', 'au rythme des tics, elle attend une reprise qui ne vient pas', PR, '(EN_TICS && e.pause === true ? { ...e, pause: false } : e)', 'e', pause],
   // V : [× 4]
