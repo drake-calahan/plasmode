@@ -10,7 +10,7 @@ import { joueurDePlan } from '../tools/sondes/plans-contact.mjs';
 import { coupeAnnoncee, parade } from '../src/interface/parer.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerCarnet, avecAnnonces } from '../src/interface/carnet.js';
-import { IA_ORG, IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LIGNES, IA_LARGEUR, GENRES_INTENTION, CAUSES_RUPTURE } from '../src/interface/lecteur-trame.js';
+import { IA_ORG, IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LIGNES, IA_LARGEUR, GENRES_INTENTION, CAUSES_RUPTURE, SO_NUMERO, SO_SOUCHE, SO_LARGEUR } from '../src/interface/lecteur-trame.js';
 import { CORPS, lire } from './aides/signes-206.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' ');
@@ -55,6 +55,9 @@ test('215 (d) : « Azur a coupé : tu perds N cellules. », le nombre de la règ
   assert.deepEqual(dire([coupe(4, AZUR, 1)]).map(a => net(a.texte)), ['Azur a coupé : tu perds 4 cellules.'], 'arrêtée par ton cœur, elle a coupé quand même');
   assert.deepEqual(dire([coupe(3), rupture]).map(a => net(a.texte).slice(0, 34)), ['Rompu ici : coupe d\'une rivale. Ce']);
   assert.deepEqual(dire([coupe(5, 1)]), [], 'ta Lame sur ton corps');
+  // qui a coupé : la rivale que dit la trame, même quand une autre est là
+  const deux = lire([], { corps, tic: 360, evenements: [coupe(2, 3, 1)] }); deux.souches.fill(-1); [[2, 2], [3, 3]].forEach(([n, code], k) => { deux.souches[k * SO_LARGEUR + SO_NUMERO] = n; deux.souches[k * SO_LARGEUR + SO_SOUCHE] = code; });
+  const q = creerRessenti(); q.trame(deux); assert.deepEqual(q.annonces().filter(a => a.cle === 'coupee').map(a => net(a.texte)), ['Carmin a coupé : tu perds 2 cellules.']);
   // elle n'a trouvé aucune cellule à toi : la phrase d'avant, une fois, que la règle ait refusé la coupe ou non
   const RIEN = ['Azur n\'a pas coupé : elle n\'a rien tranché.'], tombee = { type: 'annonceTombee', a1: AZUR, a2: 52 * 104 + 67, a3: GENRES_INTENTION.coupeEtrangere };
   assert.deepEqual(dire([coupe(0)]).map(a => net(a.texte)), RIEN); assert.deepEqual(dire([coupe(0, AZUR, 1), tombee]).map(a => net(a.texte)), RIEN);
