@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { creerSignes } from '../src/interface/signes.js';
+import { creerNoms } from '../src/interface/noms-carte.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerLentilles, etiquettesScene } from '../src/interface/lentilles.js';
@@ -12,7 +13,7 @@ import { versEcran } from '../src/interface/camera.js';
 import { CE_LARGEUR, CE_SAT, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { lire, cameraDe, AZUR } from './aides/signes-206.mjs';
 import { lireNoms } from '../tools/sondes/signes-204.mjs';
-import { chargerEcran204, cellulesDeContact } from '../tools/sondes/carte-204.mjs';
+import { chargerEcran204, cellulesDeContact, mesurerCarte } from '../tools/sondes/carte-204.mjs';
 
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], nom = (x, y, o = {}) => ({ numero: 7, t: 1, rang: 0, nom: 'Avancée', x, y, ...o });
 const service = (numero, x, y, o = {}) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false, rompu: false, ...o });
@@ -72,4 +73,12 @@ test('228 c : la sonde compte les noms montrés, et ceux qui couvrent un contact
   const M = await chargerEcran204(), v = lire([[66, 52, 90]], { taches: [], gisements: [] }), camera = cameraDe(v), K = cellulesDeContact(v), au = (x, y) => { const p = versEcran(camera, x + 0.5, y + 0.5); return { boite: { x: p.x - 10, y: p.y - 10, l: 20, h: 20 } }; }, S = { services: [service(1, 30, 30, { coupe: { x: 34, y: 34 } })] };
   const lu = (L, pose = []) => { const r = lireNoms(M, v, camera, L, [1, 2], K, pose, S); return [r.actifs, r.montres, r.contact, r.coeur, r.croix, r.signe, r.azur]; }, p = versEcran(camera, 40.5, 80.5);
   assert.deepEqual(lu([]), [2, 0, 0, 0, 0, 0, 0]); assert.deepEqual(lu([au(40, 80)]), [2, 1, 0, 0, 0, 0, 0]); assert.deepEqual(lu([au(66, 52)]), [2, 1, 1, 0, 0, 0, 1]); assert.deepEqual(lu([au(52, 52), au(34, 34)]), [2, 2, 0, 1, 1, 0, 0]); assert.deepEqual(lu([au(40, 80)], [{ x: p.x + 15, y: p.y, l: 12, h: 12 }]), [2, 1, 0, 0, 0, 1, 0]);
+});
+test('228 c et 204-1 : trois textes sont écrits, il n\'est pas le quatrième', () => {
+  const v = calme(), c = cameraDe(v), p = versEcran(c, 30.5, 30.5), dit = textes => creerNoms().lire(v, c, { scene: null, marques: [], contacts: { t: [], n: 0 }, mots: null, e: 1, textes }, []).libre({ x: p.x - 30, y: p.y - 40, l: 60, h: 20 }, 30, 30); assert.deepEqual([0, 2, 3].map(dit), [true, true, false]);
+  // la page le sait : trois mots de l'autre toile, et le nom se tait
+  const mots = [[60, 60], [60, 100], [60, 140]].map(([x, y]) => ({ x, y, l: 40, h: 16 })), signes = creerSignes(), q = pageDe(v, [nom(30, 30)], { signes, fois: 1 }); assert.equal(q.noms.length, 1); assert.equal(signes.image(null, { vue: v, camera: q.camera, d: q.d, m: q.m, s: q.s, modele: creerRessenti().modele, mots }), 1); assert.deepEqual(q.m.emergences, []);
+});
+test('228 c : la sonde des parties suit les structures, comme la page : leurs noms y sont', async () => {
+  const M = await chargerEcran204(); let n = 0; mesurerCarte(M, 'assaut', 1, { tailles: [[1400, 966]], fin: 700, signes: true, suivre: ({ actives }) => { n += actives.length; } }); assert.ok(n >= 10, `${n}`);
 });
