@@ -121,7 +121,7 @@ test('206 f : le mot tient en place tant que sa flèche y est, et que son compte
 });
 test('204-4 et 206 b, 5 : la souris et le doigt sur le mot disent le combat ; il n\'est pas un signe de plus dans la page « Les signes »', () => {
   const q = page([[66, 52, 1, 5.4]]), [m] = mots(q), [f] = fleches(q); assert.equal(net(q.signes.phraseSous(m.x, m.y)), 'Ta cellule tombe en moins de 6 s contre Azur.'); assert.equal(q.signes.phraseSous(m.x, m.y), q.signes.phraseSous(f.x, f.y)); assert.equal(SUJETS.perte, 'rivale');
-  assert.equal(SIGNES_DITS.length, 17); assert.equal(q.signes.premiers[SIGNES_DITS.indexOf('recule')], f, 'la première fois est celle de la flèche');
+  assert.equal(SIGNES_DITS.length, 18, '(228 d) dix-sept, et le cercle en tirets'); assert.ok(!SIGNES_DITS.includes('perte')); assert.equal(q.signes.premiers[SIGNES_DITS.indexOf('recule')], f, 'la première fois est celle de la flèche');
   const { premiers } = page([[67, 52, 1, 5.4]]).signes; assert.equal(premiers[SIGNES_DITS.indexOf('recule')], null, 'Azur perd ici : tu ne recules pas'); assert.equal(premiers[SIGNES_DITS.indexOf('avance')].genre, 'combat');
 });
 test('225 : lire le front n\'alloue rien, et une trame déjà lue n\'est pas relue', () => {

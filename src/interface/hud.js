@@ -2516,17 +2516,18 @@ function surTonCoeur(b, vue, camera) {
   }
   return false;
 }
-function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places) {
+// (T2b-4, décision 228 c) `garde` : les signes de la carte (noms-carte.js), qu'un nom ne couvre pas ; sans place, il n'est pas dessiné ; null, la carte d'avant
+function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places, garde = null) {
   const L = camera.largeurEcran, H = camera.hauteurEcran, fortes = etiquettes.fortes | 0;
   let n = 0;
   for (let k = 0; k < actives.length; k++) {
     const a = actives[k];
     let o = reserve[k];
-    if (o === undefined) { o = { numero: 0, t: 0, rang: 0, nom: '', x: 0.5, y: 0.5, place: 'dessus', dessus: false, boite: { l: 0.5, h: 0.5, x: 0.5, y: 0.5 } }; reserve[k] = o; }
+    if (o === undefined) { o = { numero: 0, t: 0, rang: 0, nom: '', x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, place: 'dessus', dessus: false, boite: { l: 0.5, h: 0.5, x: 0.5, y: 0.5 } }; reserve[k] = o; }
     // (la pointe dans un point de travail de la forme { x, y }, comme ceux de lentilles.js : versEcranDans, partagé, reste
     // monomorphe, et ses écritures de nombres à virgule ne sont pas mises en boîte)
     const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, POINTE, 0.5);
-    o.x = p.x; o.y = p.y; o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom;
+    o.x = p.x; o.y = p.y; o.cx = a.x; o.cy = a.y; o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom;
     const l = largeurPuce(a.nom);
     let choisie = -1, moindre = Infinity, sous = false;
     for (let c = 0; c < TOUTES_PLACES.length; c++) {
@@ -2537,13 +2538,14 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
       // (lot U1d, U1-12) jamais sur une étiquette plus forte (menace, objectif, cœur, Azur : les `fortes` premières)
       if (fortes > 0 && coupeFortes(b, etiquettes, fortes)) continue;
       if (coupePanneaux(b, places) || coupePosees(b, liste, n)) { sous = true; continue; }   // (S1-2c2) ni sous un panneau, ni sur un autre nom
+      if (garde !== null && !garde.libre(b, a.x, a.y)) { sous = true; continue; }
       const dessus = surTonCoeur(b, vue, camera);   // (203 b) sur ton cœur, en dernier recours
       const r = recouvrement(b, etiquettes, places, liste, n) + (couvrePointe(b, actives, k, camera) ? 1 : 0) + (dessus ? SUR_COEUR : 0);
       if (r < moindre) { moindre = r; choisie = c; }
       if (r === 0) break;
     }
     // (lot U1d, U1-12) sous u1, une puce sans place hors des étiquettes plus fortes se cache (audit § 3.6)
-    if (choisie < 0 && (fortes > 0 || sous)) continue;
+    if (choisie < 0 && (fortes > 0 || sous || garde !== null)) continue;
     // aucune place dans l'écran : la règle d'avant (dessus, ou dessous près du haut)
     if (choisie < 0) choisie = p.y >= PUCE_TOUCHER + ECART ? 0 : 1;
     o.place = TOUTES_PLACES[choisie]; o.dessus = choisie === 0;
@@ -3062,7 +3064,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const V = d.vraies ?? null;
   F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition; F[12] = V !== null && V.menace.h > 0 ? V.menace : P.addition; F[13] = V !== null && V.economie.h > 0 ? V.economie : P.addition;
   F[14] = ouvert ?? (m.question ? P.question ?? P.feuille : P.addition); F[15] = e.fantome ? bandeDe(d) : P.addition; F[16] = m.puces.length > 0 ? P.puces : P.addition;
-  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
+  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F, signes?.noms?.(vue, camera, etiquettes) ?? null);
   // (contre-s1-1d.md, D1) sous le panneau Pouls monté sur le disque du portrait, la ligne du carnet passe dans la feuille, vide
   if (m.carnet !== null && surDisque(d, m.pouls ?? null)) m.carnet.place.y = d.places.feuille.y + 64;
   // (lot V1, joueur neuf, m3) la légende ne passe pas sous la feuille du bas ni sous le panneau Pouls ouverts : elle monte

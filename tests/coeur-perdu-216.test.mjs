@@ -54,7 +54,7 @@ test('216 b : au doigt posé, la même phrase ; un toucher bref ouvre sa feuille
   assert.equal(net(m.lecture?.lignes[0]), PERDU); assert.equal(a.repere, false, 'ce n\'est pas son départ : le toucher ouvre la feuille d\'Azur (controle.js, choisirAzur)');
 });
 test('216 b : son cœur jamais vu : l\'anneau est en tirets aussi, au milieu de ce que tu vois d\'elle, et ne dit pas « vu ici »', () => {
-  const voir = partie(), q = voir(300, [-1, -1]), i = celluleSouche(q.vue, 2), x = i % q.vue.W, y = (i - x) / q.vue.W; assert.deepEqual(q.anneaux, [[...la(q, x, y), true]]); assert.equal(net(q.au(x, y)), 'Azur.');
+  const voir = partie(), q = voir(300, [-1, -1]), i = celluleSouche(q.vue, 2), x = i % q.vue.W, y = (i - x) / q.vue.W; assert.deepEqual(q.anneaux, [[...la(q, x, y), true]]); assert.equal(net(q.au(x, y)), 'Azur. Son cœur n\'est pas en vue.', '(228 d) forme d\'avant : « Azur. », et rien de ses tirets');
   // tu as vu un de ses cœurs, et c'est un autre, jamais vu, dont la trame parle
   const autre = partie(); autre(300, [84, 60]); const r = autre(310, [-1, -1], { rang: 1 }); assert.deepEqual(r.anneaux, [[...la(r, x, y), true]]); assert.equal(net(r.au(84, 60)), ''); assert.equal(net(autre(320, [-1, -1], { rang: 0 }).au(84, 60)), PERDU);
 });

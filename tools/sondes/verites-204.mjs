@@ -33,7 +33,7 @@ export function morceaux(m, org) {
 function auContact(m, org, autre) { const S = new Set(), { L, N, proprio } = m; for (let i = 0; i < N; i++) if (proprio[i] === org) for (const [dx, dy] of PAS) { const j = i + dx + dy * L; if (j >= 0 && j < N && proprio[j] === autre) { S.add(i); break; } } return S; }
 
 /** L'Appel `e` : sa tête est la case à toi la plus proche de sa cible par le chemin (les murs se contournent, les corps non) ; `devant`, à qui sont les cases où elle irait. */
-function brasVers(m, miens, e) {
+export function brasVers(m, miens, e) {
   const { L, N, mur, proprio, cicatrice, tic } = m, D = new Int32Array(N).fill(-1), F = [e.y * L + e.x]; D[F[0]] = 0;
   for (let k = 0; k < F.length; k++) for (const [dx, dy] of PAS) { const i = F[k], j = i + dx + dy * L; if (j < 0 || j >= N || mur[j] !== 0 || D[j] >= 0 || (dx !== 0 && dy !== 0 && (mur[i + dx] !== 0 || mur[i + dy * L] !== 0))) continue; D[j] = D[i] + 1; F.push(j); }
   let tete = -1, mor = null; for (const p of miens) for (const i of p.cases) if (D[i] >= 0 && (tete < 0 || D[i] < D[tete])) { tete = i; mor = p; }
