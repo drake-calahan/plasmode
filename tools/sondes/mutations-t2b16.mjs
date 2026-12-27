@@ -103,6 +103,7 @@ const MUTATIONS = [
   ['L24', 'la bulle garde « Délié »', TA, 'texte: c => `Bras coupé : ${c < 0', 'texte: c => `Délié : ${c < 0', mot],
   ['L25', 'son nom à la lentille porte encore son Humeur', LE, 'coeurAzur(vue) >= 0 ? COEUR_AZUR : ETIQUETTE_AZUR;', 'coeurAzur(vue) >= 0 ? `${COEUR_AZUR} · Humeur` : ETIQUETTE_AZUR;', ['tests/azur-206.test.mjs']],
   ['L26', 'un mot attend sa seconde sur la croix qui naît sous lui', SI, ' || surCroix(o.ax + o.dx, o.ay + o.dy, o.l, o.h)', '', ['tests/signes-parlants-241.test.mjs']],
+  ['L27', 'au téléphone, « ± » finit une ligne, et « 0 S » commence l\'autre', EV, '\'±\\u00a00\' : `−${entier(Math.abs(x))}`}\\u00a0S`;', '\'± 0\' : `−${entier(Math.abs(x))}`} S`;', mot],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

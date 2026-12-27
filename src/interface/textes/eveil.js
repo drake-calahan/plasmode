@@ -129,8 +129,8 @@ export const tresor = (t, plafond) => `${entier(t)} / ${entier(plafond)} S`;
 /** La ligne Délié : « 2 bras coupés, −14 S » (244 : le mot de la croix ; avant, « Délié : 2 corps déliés ») (x : les pertes des corps déliés sur le dernier pouls). */
 // des pertes arrondies à zéro s'écrivent « ± 0 S », comme un terme nul de l'addition, jamais « −0 S »
 export const delie = (n, x) => `${entier(n)} bras coupé${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
-/** (S1-2c3) La même au portrait, sur deux lignes de neuf signes, où « Bras coupé » ne tient pas : « 1 coupé, −1 S », « 2 coupés, −14 S » (244 ; avant, « Délié, −1 S », « 2 déliés, −14 S »). */
-export const deliePortrait = (n, x) => `${entier(n)} coupé${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
+/** (S1-2c3) La même au portrait, sur deux lignes de neuf signes, où « Bras coupé » ne tient pas : « 1 coupé, −1 S », « 2 coupés, −14 S » (244 ; avant, « Délié, −1 S », « 2 déliés, −14 S »). Sa perte ne se coupe pas en deux lignes. */
+export const deliePortrait = (n, x) => `${entier(n)} coupé${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '±\u00a00' : `−${entier(Math.abs(x))}`}\u00a0S`;
 // (Lot U1b, U1-5 ; audit D6, D7, § 3.8) Les textes du panneau Économie de l'acte I : le surplus par pouls en tête, puis
 // l'addition sans son total, le trésor nommé, les Appels libres, et la puce Délié entière avec sa perte.
 /** Le surplus du dernier pouls, arrondi : « + 9 S par pouls », « − 1 S par pouls », « ± 0 S par pouls ». */
