@@ -1,7 +1,8 @@
 // Lot T2b-16 (docs/v2/s1/lot-t2b-16.md, décision 238 e) : combien de temps chaque signe de la carte vit à l'écran, et ce qu'il devient, dans de vraies parties.
 //   nice -n 19 node tools/sondes/vies-t2b16.mjs <eveil|lampe|detour|contact:<plan>> <a-b> [1400x966,823x707,390x844]
 // Une ligne par partie et par taille. Une vie : du premier instant où le signe est montré au dernier, un trou de moins d'une seconde compris ; elle se compte en dixièmes de seconde du jeu. Par sorte :
-// `n`, les vies ; `la`, les images où un signe de cette sorte est là ; `mot`, celles où l'un d'eux porte un mot ; `vies`, leurs durées ; `fins`, ce que le monde montre quand il s'en va.
+// `n`, les vies ; `la`, les images où un signe de cette sorte est là ; `mot`, celles où l'un d'eux porte un mot ; `vies`, leurs durées ; `fins`, ce que le monde montre quand il s'en va ;
+// `causes`, ce qui arrêtait le bras quand le signe est venu ; `dites`, les vies pendant lesquelles la ligne du bas a écrit « n'avance plus ».
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import * as F from '../../src/interface/lecteur-trame.js';
@@ -29,17 +30,18 @@ export async function mesurerVies(joueur, graine, { tailles = TAILLES, duree = n
   const fin = (k, q, vue) => {
     const s = R[k].sortes[q.sorte]; s.vies.push(q.vu - q.de + PAS); let f = 'cache';
     if (vue === null) f = 'partie finie';
-    else if (q.sorte.startsWith('bras')) f = !epingle(vue, q.numero) ? 'levee' : q.arrets.some(a => a.numero === q.numero) ? 'autre signe' : 'repart';
-    else if (q.genre === 'mange' || q.genre === 'ordreAzur') f = rivaleLa(vue, q.x, q.y) ? 'elle y est' : 'elle renonce';
+    else if (q.sorte.startsWith('bras')) { const suite = [...vives[k].values()].find(o => o !== q && o.numero === q.numero && o.sorte.startsWith('bras') && o.vu >= q.vu); f = !epingle(vue, q.numero) ? 'levee' : suite !== undefined ? suite.sorte : q.arrets.some(a => a.numero === q.numero) ? 'sans place' : 'repart'; }
+    if (q.dite) s.dites++;
+    if (vue !== null && (q.genre === 'mange' || q.genre === 'ordreAzur')) f = rivaleLa(vue, q.x, q.y) ? 'elle y est' : 'elle renonce';
     s.fins[f] = (s.fins[f] ?? 0) + 1;
   };
-  const suivre = ({ k, vue, signes, scene, ressenti }) => {
-    const c = R[k], V = vives[k], la = new Set(), dits = new Set(); derniere = vue; c.images++; let muets = 0;
+  const suivre = ({ k, vue, signes, scene, ressenti, ligne }) => {
+    const c = R[k], V = vives[k], la = new Set(), dits = new Set(); derniere = vue; c.images++; let muets = 0; const dit = ligne !== null && ligne !== undefined && /n'avance plus/.test(typeof ligne === 'string' ? ligne : ligne.texte ?? '');
     const noter = (sorte, cle, mot, plus) => {
-      const s = c.sortes[sorte] ??= { n: 0, la: 0, mot: 0, vies: [], fins: {} }; if (!la.has(sorte)) { la.add(sorte); s.la++; } if (mot && !dits.has(sorte)) { dits.add(sorte); s.mot++; }
-      const id = `${sorte}:${cle}`; let q = V.get(id); if (q === undefined) { s.n++; V.set(id, q = { sorte, de: vue.tic, vu: vue.tic, ...plus }); } q.vu = vue.tic; if (!mot) muets++;
+      const s = c.sortes[sorte] ??= { n: 0, la: 0, mot: 0, vies: [], fins: {}, causes: {}, dites: 0 }; if (!la.has(sorte)) { la.add(sorte); s.la++; } if (mot && !dits.has(sorte)) { dits.add(sorte); s.mot++; }
+      const id = `${sorte}:${cle}`; let q = V.get(id); if (q === undefined) { s.n++; if (plus.cause) s.causes[plus.cause] = (s.causes[plus.cause] ?? 0) + 1; V.set(id, q = { sorte, de: vue.tic, vu: vue.tic, ...plus }); } q.vu = vue.tic; if (dit) q.dite = true; if (!mot) muets++;
     };
-    for (const o of signes.pose) { const sorte = sorteDe(o); if (sorte !== null) noter(sorte, o.cle, o.texte !== null, { genre: o.genre, numero: o.numero, x: Math.floor(o.wx), y: Math.floor(o.wy), arrets: ressenti.arrets }); }
+    for (const o of signes.pose) { const sorte = sorteDe(o); if (sorte !== null) noter(sorte, o.cle, o.texte !== null, { genre: o.genre, numero: o.numero, x: Math.floor(o.wx), y: Math.floor(o.wy), arrets: ressenti.arrets, cause: o.genre === 'bras' ? (ressenti.arrets.find(a => a.numero === o.numero) ?? ressenti.causes.find(a => a.numero === o.numero))?.cause ?? '' : '' }); }
     const a = scene.azur, P = scene.ressenti === undefined || scene.ressenti === null ? null : scene.ressenti.pression;
     if (a) { if (a.repere) noter('cercle', 0, true, {}); else if (a.perdu) noter('coeurPerdu', 0, false, {}); else if (!a.corps) { noter('anneau', 0, !a.etiquette.cachee, {}); if (!la.has('coeurAzur')) c.anneauSansLosange++; } }
     if (P) noter(P.compte > 0 ? 'compte' : 'compte.vide', 0, a !== null && a !== undefined && !a.etiquette.cachee, {});
