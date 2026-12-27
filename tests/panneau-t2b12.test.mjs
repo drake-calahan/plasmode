@@ -11,6 +11,9 @@ import { CORPS } from './aides/ordres-s2c1.mjs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { corpsSur, GISEMENTS, jouer, net, pouls, vueDe as vueDuPouls } from './aides/gain-194.mjs';
+import { ligneTresor, SENS_TRESOR } from '../src/interface/textes/gain.js';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import { juger } from '../tools/sondes/juger-194.mjs';
 
 const E = await import('../tools/sondes/panneau-t2b12.mjs');
 function economie(tresor, pouls, sens = 0, repu = 0) {
@@ -54,4 +57,38 @@ test('T2b-12, 4 : « coupé de toi », « perdu », « vide » et « Fragment co
   }
   // un fragment mort dans le pouls n'est pas recousu : ce qu'il a coûté reste dit
   const r = creerRessenti(), lecteur = F.creerLecteur(), p = { ...D, delie: 7, corps: trou }; jouer([D, D, p], { r, lecteur }); r.trame(vueDuPouls(lecteur, { ...p, corps: corpsSur([]) }, 200)); assert.equal(net(r.modele.gain.texte), 'Fragment coupé de toi : − 7 S');
+});
+
+// ---------------------------------------------------------------- décision 228 (e) : « Trésor 12 / 15 S : rien n'y arrive », à côté de « + 3 S par pouls »
+// Treize réponses de lecteurs neufs la disent incompréhensible. Relevé d'avant (rapport, point 5) : sur 1 183 pouls, 225 fois ; le corps grandissait ou épaississait 145 fois, gardait le sucre 80 fois.
+test('228 (e) : un gain, et un Trésor qui ne bouge pas : la ligne dit où va le gain, comme la rangée du corps : au corps s\'il grandit ou épaissit, en sucre s\'il le garde ; sans gain, ou quand le bilan ne tranche pas, « reste à »', () => {
+  const S = SENS_TRESOR, n = k => corpsSur([], k), dit = (o, q = {}) => jouer([pouls({ tresor: 6, ...q }), pouls({ tresor: 6, ...q, ...o })]).at(-1);
+  for (const phi of [0.4, 0.7]) for (const [o, texte, sens] of [[{ corps: n(44) }, /grandit/, S.corps], [{ m: 1.2 }, /épaissit/, S.corps], [{}, /garde du sucre/, S.sucre], [{ corps: n(38) }, /garde du sucre/, S.sucre]]) {
+    const d = dit({ phi, ...o }); assert.match(d.texte, texte); assert.equal(d.tresor, sens, `${d.texte}, φ du cœur ${phi}`);
+    assert.equal(d.vu.some(t => t.startsWith('Rien n\'arrive à ton Trésor')), phi <= 0.6, 'la feuille, elle, ne dit « rien n\'arrive » que si le cœur n\'a jamais eu de quoi');
+  }
+  assert.equal(dit({ corps: n(44), flocons: { 0: 4 } }, { flocons: { 0: 4 } }).tresor, S.reste, 'pas de gain : rien à expliquer'); assert.equal(dit({ corps: n(44), tresor: 7 }).tresor, S.monte); assert.equal(dit({ corps: n(44), tresor: 4 }).tresor, S.baisse);
+  // un second cœur prend le gain : il ne va ni au corps, ni en sucre
+  const coeurs = t => [{ x: 52, y: 52, tresor: [6, 0, 0], plafond: [15, 0, 0] }, { x: 54, y: 52, tresor: [t, 0, 0], plafond: [15, 0, 0] }], deux = (t, k) => jouer([pouls({ coeurs: coeurs(0) }), pouls({ coeurs: coeurs(t), corps: n(k) })]).at(-1).tresor;
+  assert.equal(deux(8, 44), S.reste); assert.equal(deux(2, 44), S.corps, 'il n\'en prend qu\'un peu');
+  // le scalpel vient d'ôter des cellules, le bilan ne le compte pas encore
+  assert.equal(dit({ corps: n(44), evenements: [{ type: 'intervention', a1: 1, a2: 4, a3: 0 }] }).tresor, S.reste);
+});
+
+test('228 (e) : les mots : « Trésor 12 / 15 S : le gain va au corps », « le corps garde le sucre » ; au téléphone, à côté des trois pastilles, « reste à 12 / 15 S », et la rangée du corps dessous', () => {
+  const S = SENS_TRESOR, t = (sens, etroit) => net(ligneTresor('12 / 15 S', sens, etroit));
+  assert.equal(t(S.corps), 'Trésor 12 / 15 S : le gain va au corps'); assert.equal(t(S.sucre), 'Trésor 12 / 15 S : le corps garde le sucre'); for (const k of [S.corps, S.sucre]) { assert.equal(t(k, true), 'reste à 12 / 15 S'); const m = relever(t(k)); assert.deepEqual(m, [], decrireManques(t(k), m)); }
+  for (const k of Object.values(S)) assert.doesNotMatch(t(k), /rien n'y arrive/);
+  for (const sens of [S.corps, S.sucre]) assert.equal(economie(9, 0, sens).sens, sens);
+});
+
+test('228 (e) : une seule lecture du Trésor : ce que la ligne écrit, sa jauge, « Trésor plein : dépense-le » et le sens que dit le gain disent « plein » à la même trame', () => {
+  for (const [tresor, plein] of [[15, true], [14.5, true], [14.49, false], [9, false]]) {
+    const e = economie(tresor, 3); assert.equal(e.jauge >= 1000, plein, `${tresor}`); assert.equal(e.plein !== null, plein, `${tresor}`); assert.equal(net(e.tresor).startsWith('Trésor 15 /'), plein);
+    assert.equal(jouer([pouls({ tresor }), pouls({ tresor, corps: corpsSur([], 44) })]).at(-1).tresor === 0, plein, `${tresor} : plein, le gain ne dit rien du Trésor`);
+  }
+});
+
+test('228 (e) : dans deux parties, l\'une d\'un joueur qui attend, l\'autre d\'un joueur qui agit, ce que la ligne dit du gain est vrai au livre du monde', async () => {
+  for (const [quoi, o] of [['attendre', {}], ['assaut', { pousser: true }]]) { const J = await juger(quoi, 1, { fin: 2400, ...o }); assert.ok(J.corps >= 2 && J.sucre >= 1, `témoin : ${quoi}, ${J.corps} et ${J.sucre}`); assert.equal(J.tresorsJustes, J.tresors, J.ecarts.filter(t => /Trésor/.test(t)).join(' | ')); }
 });
