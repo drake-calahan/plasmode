@@ -1881,9 +1881,9 @@ export function creerControle({
   function trameJ2(v) {
     verrousDuTic(v);
     refusDuTic(v);
-    if (offreCoupe()?.sansAppel === true && libres() > 0) { const o = coupeOfferte; annulerFantome(); lancer(o.acte, null, o.autre); }   // (236 b) un Appel est revenu
     apercuRefuse(v);
     reglagesDuTic(v);
+    if (offreCoupe()?.sansAppel === true && libres() > 0) { const o = coupeOfferte; annulerFantome(); lancer(o.acte, null, o.autre); }   // (236 b) un Appel est revenu
     rendreTenir(v);
     issueTroc(v);
     rendreMorsure(v);
