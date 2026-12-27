@@ -13,8 +13,11 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { appelerEpingle, TYPE_ETENDUE } from '../src/logique/intention.js';
 import { pousseeUtile } from '../src/logique/poussee.js';
-import { creerRessenti } from '../src/interface/ressenti.js';
+import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
+import { ordresDans } from '../src/interface/trace-ordres.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { ondesDe } from './aides/viser-163.mjs';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
 
 const W = 60, H = 40, ix = (x, y) => y * W + x, xy = i => [i % W, Math.floor(i / W)];
@@ -135,10 +138,10 @@ test('211 (d) : le cas nommé (Premier contact, graine 3, tic 1470) : l\'aperçu
   const A = lancerFantome(P, { type: 'pousser', epingle: n }, { mode: 'complet' }); ecrireFantome(P, A);
   const vu = lue(F.PP_APERCU, o => o), au = i => [i % m.L, Math.floor(i / m.L)];
   assert.deepEqual([A.refus, vu.raison, vu.cellules.length, au(vu.cellules[0]), au(vu.cellules.at(-1))], [0, 0, 15, [50, 54], [64, 53]]);
-  assert.deepEqual(vu.trait, [50, 54, 51, 53, 64, 53, 76, 55], 'le chemin, puis la suite, droite à deux cases près'); annulerFantome(A); ecrireFantome(P, A);
+  assert.deepEqual(vu.trait, [...vu.cellules.flatMap(au), 76, 55], 'le chemin, puis la suite, droite à deux cases près'); annulerFantome(A); ecrireFantome(P, A);
   soumettreJoueur(P, { type: 'pousser', epingle: n }); avancerPartie(P, 1, { auDela: true });
   assert.deepEqual(lue(0, o => o.cellules), vu.cellules); avancerPartie(P, 40, { auDela: true });
-  const la = lue(0, o => o); assert.ok(la.faites >= 9, `${la.faites} nées`); assert.deepEqual(la.cellules, vu.cellules); assert.deepEqual(la.trait, [...au(la.cellules[la.faites - 1]), 64, 53, 76, 55]);
+  const la = lue(0, o => o); assert.ok(la.faites >= 9, `${la.faites} nées`); assert.deepEqual(la.cellules, vu.cellules); assert.deepEqual(la.trait, [...la.cellules.slice(la.faites - 1).flatMap(au), 76, 55]);
   avancerPartie(P, 30, { auDela: true }); assert.ok(vu.cellules.every(i => m.proprio[i] === 1), 'quinze cellules à lui, tout le long');
 });
 
@@ -180,6 +183,18 @@ test('211 (d) : pendant la Poussée, le trait part de la dernière cellule née 
 test('211 (d) : la Poussée d\'une autre épingle, ou un aperçu refusé, ne change pas le trait ; celle qui arrive à l\'épingle finit sur elle, une fois ; sans passage, il suit le chemin aussi', () => {
   assert.deepEqual(trait({ ligne: 1, epingle: 4 }), trait()); assert.deepEqual(trait({ ligne: 1, cellules: [] }), trait());
   const arrive = [...segment(67, 51, 79, 51), [80, 52]], l = trait({ ligne: 1, cellules: arrive });
-  assert.deepEqual(l, [[67, 51], [79, 51], [80, 52]]);
+  assert.deepEqual(l, arrive);
   const sans = trait({ ligne: 1, passage: null }); assert.ok(ecart(TOUR, sans) < 1e-9); assert.deepEqual(sans.slice(-2), [[74, 46], [80, 52]]);
+});
+
+test('211 (d), vu sur la vraie page (graine 3, 2:27) : l\'écran courbe la maille ; le trait passe quand même par chaque rond de la Poussée, à l\'aperçu et pendant', () => {
+  const c = creerCamera({ largeur: L, hauteur: L }); redimensionner(c, 1400, 966); poserBoite(c, { cx: 66, cy: 50, rayon: 20 });
+  for (const graine of [0, 3, 41]) for (const o of [{ ligne: 1 }, { ligne: 0, faites: 4 }]) {
+    c.ondes = graine === 0 ? undefined : ondesDe(graine, L, L);
+    const v = trame(o), r = creerRessenti(); r.trame(v);
+    const t = placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: q => 7 * q.length }).traits[0], p = [t.x0, t.y0, ...t.detour, t.x1, t.y1], l = [];
+    for (let k = 0; k < p.length; k += 2) l.push([p[k], p[k + 1]]);
+    const P = ordresDans({}, v, { jalons: [], attendus: [] }, c, q => 7 * q.length).poussees[0], ronds = Array.from(P.xs.slice(P.faites, P.n), (x, k) => [x, P.ys[P.faites + k]]);
+    assert.equal(ronds.length, TOUR.length - (o.faites ?? 0)); assert.ok(ecart(ronds, l) <= 1, `ondes ${graine}, ligne ${o.ligne} : ${ecart(ronds, l).toFixed(1)} px`);
+  }
 });
