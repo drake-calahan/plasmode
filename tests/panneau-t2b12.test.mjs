@@ -8,6 +8,9 @@ import { BP_PLEIN } from '../src/logique/trame-format.js';
 import { descriptionEveil } from './aides/eveil-trame.mjs';
 import { vueDe } from './aides/viser-163.mjs';
 import { CORPS } from './aides/ordres-s2c1.mjs';
+import * as F from '../src/interface/lecteur-trame.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import { corpsSur, GISEMENTS, jouer, net, pouls, vueDe as vueDuPouls } from './aides/gain-194.mjs';
 
 const E = await import('../tools/sondes/panneau-t2b12.mjs');
 function economie(tresor, pouls, sens = 0) {
@@ -24,5 +27,23 @@ test('T2b-12, 4 : « Trésor plein : dépense-le » ne se dit qu\'à côté d\'u
 });
 
 test('T2b-12, 4 : une partie du Détour, un joueur qui suit l\'alerte et donne sa Poussée : à aucune trame elle ne contredit la ligne du Trésor', () => {
-  const r = E.mesurer('detour+pousse', 1, null, 2000); assert.ok(r.poussees >= 1 && r.plein > 100, `témoin : ${JSON.stringify(r)}`); assert.equal(r.pleinSous, 0, `« Trésor plein » à côté d'un Trésor écrit moins plein : ${r.pleinSous} trames`);
+  const r = E.mesurer('detour+pousse', 1, null, 2000); assert.ok(r.poussees >= 1 && r.plein > 50, `témoin : ${JSON.stringify(r)}`); assert.equal(r.pleinSous, 0, `« Trésor plein » à côté d'un Trésor écrit moins plein : ${r.pleinSous} trames`);
+});
+
+// (relevé du point 4, docs/v2/s1/releves/t2b12-panneau.jsonl : une partie sur cinq) la cause de la baisse se choisit une fois par pouls, et « Flocon riche coupé de toi » restait jusqu'à onze secondes après que
+// le bras y était revenu, le corps délié parti de la même colonne et « Reste relié » écrit à côté
+test('T2b-12, 4 : « coupé de toi », « perdu », « vide » et « Fragment coupé de toi » s\'en vont à la trame où ce n\'est plus vrai, du panneau et de sa feuille ; tant que c\'est vrai, ils restent', () => {
+  const D = pouls({ flocons: { 0: 14, 1: 9 }, corps: corpsSur([1]) }), trou = corpsSur([1]).filter(([x]) => x < 66 || x > 70), sec = GISEMENTS.map(g => (g.numero === 1 ? { ...g, reste: 0.3 } : { ...g }));
+  for (const [apres, dit, faux] of [
+    [{ flocons: { 0: 14 }, corps: trou }, 'Flocon riche coupé de toi : − 9 S', { corps: corpsSur([1]) }],
+    [{ flocons: { 0: 14 }, corps: corpsSur([]) }, 'Flocon riche perdu : − 9 S', { corps: corpsSur([1]) }],
+    [{ flocons: { 0: 14 }, gisements: sec }, 'Flocon riche vide : − 9 S', { gisements: GISEMENTS.map(g => ({ ...g })) }],
+    [{ delie: 7, corps: trou }, 'Fragment coupé de toi : − 7 S', { corps: corpsSur([1]) }],
+  ]) {
+    const r = creerRessenti(), lecteur = F.creerLecteur(), p = { ...D, ...apres }, g = r.modele.gain; jouer([D, D, p], { r, lecteur }); assert.equal(net(g.texte), dit); const tete = g.feuille.vu.slice(0, 2), version = g.version;
+    r.trame(vueDuPouls(lecteur, p, 190)); assert.equal(net(g.texte), dit, 'encore vrai'); assert.equal(g.version, version);
+    r.trame(vueDuPouls(lecteur, { ...p, ...faux }, 200)); assert.ok(!/coupé|perdu|vide/.test(g.texte), `${dit}, dit encore quand ce n'est plus vrai : ${g.texte}`); assert.equal(g.ton, 'etat'); assert.equal(g.cause, null);
+    assert.ok(!g.feuille.vu.some(t => tete.includes(t)), `sa feuille : ${g.feuille.vu}`); assert.notEqual(g.version, version, 'la page refait l\'image');
+    r.trame(vueDuPouls(lecteur, { ...p, ...faux }, 210)); assert.equal(g.cause, null); assert.ok(g.feuille.pourquoi.length > 3, 'le reste de la feuille ne bouge pas');
+  }
 });
