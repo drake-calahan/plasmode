@@ -1,6 +1,6 @@
 // PLASMODE v2 — lot T3-2 (décision 242 b) : [Rétracter] rompt-il le bras qu'il rend, et rend-il le sucre que l'aperçu promet ? (docs/v2/s1/lot-t3-2.md)
 //
-//   nice -n 19 node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes]
+//   nice -n 19 node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes] [--dit]
 //   node tools/sondes/rendre-t32.mjs --resume <relevé.jsonl>
 //
 // Le Scripté du lieu joue jusqu'à un tic tiré par la graine. Un doigt tiré par la graine touche alors une cellule du corps, et [Rétracter] part comme l'écran le donne (controle.js) : le bras mort de cette cellule,
@@ -10,6 +10,7 @@
 //   ruptures : [tic après l'ordre, cellules du bras coupées, cause] où une de ses mortes a coupé le corps (cause 0 : la fonte de l'ordre ; 7, l'usure d'une rivale : CAUSES_RUPTURE) ; sol : ce que ses mortes ont laissé au sol ; fini : au bout de combien de tics il n'en reste rien (null) ;
 //   deliees : les cellules du bras déjà coupées du cœur à l'ordre ; coeur : son cœur vit-il encore, et vivait-il sans l'ordre.
 //   --termes : mange et mangeTout, ce que le bras et le corps entier mangent à ce tic (S par seconde) ; à la fin de chaque pouls, `seul`, les termes cumulés sans l'ordre (Revenu, Entretien, Pertes, Échanges, recyclé, brûlé), et `cumuls`, ce que l'ordre y change.
+//   --dit (T3-3 ; avec --termes) : `dit`, ce que l'aperçu de l'écran a mis au champ 45, sa suite finie : [y, les bits RENDRE_*, coût en S], `suite`, ses tics joués derrière la première ligne, et `ms`, leur temps.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,10 +20,10 @@ const ICI = fileURLToPath(new URL('../..', import.meta.url)), FENETRES = { eveil
 const tirer = (graine, k) => { let x = (graine * 2654435761 + k * 40503) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; x = Math.imul(x, 3266489917) >>> 0; x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 
 /** Une partie du lieu `lieu` sur le jeu de la copie `racine` : sa ligne. */
-export async function jouer(lieu, graine, { racine = ICI, duree = 600, termes = false } = {}) {
+export async function jouer(lieu, graine, { racine = ICI, duree = 600, termes = false, dit = false } = {}) {
   const imp = p => import(pathToFileURL(join(resolve(racine), p)).href), { jouerScripte, lireLieu } = await imp('tools/automates/scriptes.mjs'), PA = await imp('src/jeu/partie.js'), { lireStructures } = await imp('src/logique/structures/api.js');
-  const { brancheMorte } = await imp('src/logique/branche.js'), [a, b] = FENETRES[lieu], quand = a + Math.floor(tirer(graine, 0) * (b - a)); let photo = null;
-  jouerScripte(lieu, { graine, duree: quand, suivre: P => { if (PA.mondeDe(P).tic === quand) photo = PA.instantanePartie(P); } });
+  const { brancheMorte } = await imp('src/logique/branche.js'), [a, b] = FENETRES[lieu], quand = a + Math.floor(tirer(graine, 0) * (b - a)); let photo = null, bouche = null;
+  jouerScripte(lieu, { graine, duree: quand, suivre: P => { if (PA.mondeDe(P).tic === quand) { photo = PA.instantanePartie(P); bouche = PA.mondeDe(P).travail.absorbe.slice(); } } });
   const o = { lieu, graine, tic: quand, genre: null }; if (photo === null) return { ...o, tic: null };
   const copie = () => PA.restaurerPartie(lireLieu(lieu), photo), A = copie(), T = copie(), m = PA.mondeDe(A), org = m.organismes[1], W = m.L;
   const S = [], ns = lireStructures(m, org, S), coeurDans = s => org.etat.coeurs.some(h => s.cellules.subarray(0, s.nCellules).includes(h.cellule));
@@ -36,6 +37,12 @@ export async function jouer(lieu, graine, { racine = ICI, duree = 600, termes = 
   if (ordre === null) return o;
   // l'aperçu de l'ordre qui part, cellule touchée comprise ; une copie d'avant ne la connaît pas
   const ap = new Float64Array(4); PA.apercuRetracter(A, o.genre === 'mort' ? { x: ordre.x, y: ordre.y } : racine === ICI ? { structure: ordre.structure, x: ordre.x, y: ordre.y } : ordre.structure, ap);
+  // (T3-3) l'aperçu de l'écran, jusqu'au bout de sa suite, sur une copie à part ; ce que le bras mange au dernier tic n'est pas dans une photo : il y est remis
+  if (dit) {
+    const FA = await imp('src/jeu/fantome.js'), P = copie(); PA.mondeDe(P).travail.absorbe.set(bouche); const c = o.genre === 'mort' ? { type: 'rendre', x: ordre.x, y: ordre.y } : { ...ordre }, F = FA.lancerFantome(P, c, { mode: 'complet' });
+    while (!F.fini) FA.avancerFantome(F, 1000); const t0 = performance.now(), n0 = F.joues; while (F.suite) FA.avancerFantome(F, 1000);
+    o.ms = Math.round(performance.now() - t0); o.suite = F.joues - n0 + F.sans; FA.ecrireFantome(P, F); const t = PA.prendreTrame(P), a = (await imp('src/interface/lecteur-trame.js')).creerLecteur().lire(t.buffer).apercuActe; o.dit = [a[5], a[6] / 1000]; PA.rendreTrame(P, t.buffer);
+  }
   // le reste du corps : ses cellules reliées hors du bras, et ses Trésors ; ce que tient la cellule i
   const c0 = org.P.composition[0], tissu = (w, i) => c0 * w.m[i] + w.mtEcart[0][i], tient = (w, g, i) => tissu(w, i) + (g.P.capacite[0] * w.m[i] + g.P.capaciteVeine[0] * w.vol[i]) * w.facteurC[i] * w.phi[0][i] + w.provision[0][i] + w.chantier[0][i];
   const reste = P => { const w = PA.mondeDe(P), g = w.organismes[1]; let q = 0; if (!g) return 0; for (let k = 0; k < g.n; k++) { const i = g.liste[k]; if (w.tDelie[i] < 0 && !B.has(i)) q += tient(w, g, i); } for (const h of g.etat.coeurs) q += h.tresor[0]; return q; };
@@ -95,10 +102,10 @@ export function resumer(L) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2), usage = () => { console.error('usage : node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes] | --resume <relevé.jsonl>'); process.exit(2); };
+  const args = process.argv.slice(2), usage = () => { console.error('usage : node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes] [--dit] | --resume <relevé.jsonl>'); process.exit(2); };
   const opt = (nom, d) => { const k = args.indexOf(nom); if (k < 0) return d; const v = args[k + 1]; args.splice(k, 2); return v; };
   if (args[0] === '--resume') { if (args.length !== 2) usage(); console.log(JSON.stringify(resumer(readFileSync(args[1], 'utf8').trim().split('\n').map(x => JSON.parse(x))), null, 1)); process.exit(0); }
-  const termes = args.includes('--termes') && args.splice(args.indexOf('--termes'), 1).length === 1, racine = opt('--racine', ICI), duree = Number(opt('--duree', 600)), [lieu, plage] = args, g = /^(\d+)-(\d+)$/.exec(plage ?? '');
+  const dit = args.includes('--dit') && args.splice(args.indexOf('--dit'), 1).length === 1, termes = args.includes('--termes') && args.splice(args.indexOf('--termes'), 1).length === 1, racine = opt('--racine', ICI), duree = Number(opt('--duree', 600)), [lieu, plage] = args, g = /^(\d+)-(\d+)$/.exec(plage ?? '');
   if (args.length !== 2 || FENETRES[lieu] === undefined || g === null || !(duree >= 180)) usage();
-  for (let k = Number(g[1]); k <= Number(g[2]); k++) console.log(JSON.stringify(await jouer(lieu, k, { racine, duree, termes })));
+  for (let k = Number(g[1]); k <= Number(g[2]); k++) console.log(JSON.stringify(await jouer(lieu, k, { racine, duree, termes, dit })));
 }

@@ -111,6 +111,8 @@ export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
 export const effetRetracter = (n, s, cote = false) => I(`Rétracter : ${cellules(n)} te rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s${cote ? ', de ce côté de ton cœur' : ''}`);
 /** (T3-2) Sous elle, quand le bras rendu mange : ce qui change ensuite. Le Revenu, pas le gain : un pouls après la fonte, l'un baisse 123 fois sur 125, l'autre 115 (docs/v2/s1/lot-t3-2.md). */
 export const BRAS_NOURRIT = I('Ce bras te nourrit : ton Revenu baissera.');
+/** (T3-3) À sa place dès que l'aperçu le sait (fantome.js, suivreRendu) : ce que le gain d'un pouls perd après la fonte, et pourquoi si ce bras mangeait. */
+export const apresRendu = (n, mange) => I(`Ensuite : ${n} S de moins par pouls${mange ? ', ce bras mangeait' : ''}.`);
 /** (T3-2) La feuille d'une forme où est ton cœur : touchée loin de lui, ce que [Rétracter] en rend ; touchée contre lui, où toucher. */
 export const UN_COTE = I('Ton cœur est sur ce bras : [Rétracter] ne rend que le côté touché.'), SUR_TON_COEUR = I('Ton cœur est là. Pour rendre un côté de ce bras, touche-le plus loin de lui.');
 /** (T2b-1b, 4) L'Appel d'une croix que Relier ne sait pas recoudre : la cause ; `part` : l'Appel est parti (sinon l'écran demande lequel remplacer). `cause` null : un seul bras. */
@@ -140,7 +142,7 @@ export function tousLesTextesDOrdre() {
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
   for (const n of [1, 5]) { const f = feuilleCouture(n); t.push(...f.vu, ...f.pourquoi); }
   for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, effetRetracter(n, n / 2), effetRetracter(n, n / 2, true)); }
-  t.push(BRAS_NOURRIT);
+  t.push(BRAS_NOURRIT, apresRendu(7, true), apresRendu(3, false));
   t.push(UN_COTE, SUR_TON_COEUR);
   for (const etat of ['part', 'attend']) for (const levee of [true, false]) { const f = feuilleAttendue({ etat, levee, flocon: levee }); t.push(...f.vu, ...f.pourquoi); }
   for (const c of [null, ...Object.values(CAUSES)]) for (const part of [true, false]) t.push(texteCoutureRefusee(c, 27, part));
