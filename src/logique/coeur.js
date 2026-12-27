@@ -1269,7 +1269,17 @@ function faimDuTic(monde, org, H) {
  * et jusqu'au bout d'un ordre donné quand il avait faim (décision 197 a : un ordre garde le prix annoncé ; avant, le prix revenait avec le sucre).
  * Lue par avancerDeplacements et par l'aperçu (fantome.js). Pur.
  */
-export function pasGratuit(monde, org, H) { return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H); }
+export function pasGratuit(monde, org, H) {
+  if (coeurCourt(monde, org)) return !(H.tresor[0] >= PRIX_PAS_COEUR) || affamePresse(monde, org, H);
+  return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H);
+}
+/**
+ * (Décision 230 c, lot T3-1) Le cœur ordonné d'`org` court-il tant qu'il a de quoi payer ? Le joueur d'un lieu qui donne `coeurCourt` 1 (lieux/charger.js ; Le dédale) : à PRIX_PAS_COEUR S au Trésor ou
+ * plus, un pas par seconde, payé, faim ou non ; en dessous, gratuit et au rythme de la marche de faim, sans attendre. Absente, la règle d'avant : l'affamé va gratuit et lent, même Trésor plein.
+ */
+export function coeurCourt(monde, org) { return org.id === 1 && monde.etatJ2.lieu.coeurCourt === 1; }
+// (décision 165 e) affamé et pressé, il court sans payer, là aussi
+function affamePresse(monde, org, H) { return coeurAffame(monde, org, H) && coeurPresse(monde, org, org.etat.coeurs.indexOf(H)); }
 /** Le cœur du joueur a-t-il faim, au sens de la marche de faim (3 pouls) ? Ce que demande un ordre pour être gratuit jusqu'au bout (deplacerCoeur, commandes.js). */
 export function coeurAffame(monde, org, H) { return org.id === 1 && faimDuTic(monde, org, H) >= 3; }
 /** (décision 197 a) `deplacement.actif` d'un ordre donné au cœur affamé du joueur : ses pas ne coûtent rien jusqu'à sa cible ; 1 : un ordre dont les pas se paient, 0 : aucun. */
@@ -1296,7 +1306,10 @@ export function coeurPresse(monde, org, h) {
  * marche de faim (pasFaim), sauf quand une rivale le presse : affamé, il marche ; affamé et pressé, il court. Lue par avancerDeplacements et par
  * l'aperçu (fantome.js). Pur.
  */
-export function rythmePas(monde, org, h) { return coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS; }
+export function rythmePas(monde, org, h) {
+  if (coeurCourt(monde, org)) { const H = org.etat.coeurs[h]; return H.tresor[0] >= PRIX_PAS_COEUR || affamePresse(monde, org, H) ? TICS_PAS : org.P.pasFaim | 0; }
+  return coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS;
+}
 
 // (230 b) la fin d'un ordre du joueur, dite : il est arrivé, ou plus aucun passage n'y mène
 function finirOrdre(monde, id, h, cellule, type) { if (id === 1) publier(monde, type, { org: id, coeur: h, cellule }); }
@@ -1309,6 +1322,7 @@ function finirOrdre(monde, id, h, cellule, type) { if (id === 1) publier(monde, 
  * (décision 164 g du J3) Tant que ses pas sont gratuits (pasGratuit), il ne paie rien, trésor vide ou non, et va au rythme de sa marche de
  * faim : un pas aux tics ≡ pasFaim − 1 seulement ; (décision 165 e) un par seconde tant qu'une rivale le presse (rythmePas). Rassasié, le pas par
  * seconde revient, et le prix aussi, sauf si l'ordre a été donné affamé (décision 197 a). La faim lue est celle de la cellule qu'il quitte ; la marche de faim la compte ensuite sur celle où il arrive.
+ * (Décision 230 c) Sous `coeurCourt`, il paie et court tant que son Trésor a 2 S, et va gratuit et lent en dessous (coeurCourt).
  * La cible atteinte : le déplacement finit (au passage suivant pour un pas gratuit : la marche de faim n'en ajoute pas un second au même tic), et coeurArrive est publié.
  * (Décision 230 b, lot T3-1) La cible sortie du corps du joueur ou coupée de lui : l'ordre reste, et le cœur va à la cellule de son corps la plus proche d'elle, où il attend
  * (butDuCoeur). Plus aucun passage : l'ordre finit, et coeurArrete est publié. Avant : l'ordre tombait sans un mot. Un cœur ne change jamais de corps.
