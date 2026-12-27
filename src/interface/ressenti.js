@@ -19,7 +19,7 @@ import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
 import { morceauRompu } from './route.js';
 import { creerBoucles, organePerdu } from './boucle.js';
-import { teteAppel, detourAppel, creerSuiviBras } from './passage-appel.js';
+import { teteAppel, detourAppel, traitPousse, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
@@ -359,11 +359,12 @@ export function creerRessenti() {
       const suit = teteAppel(vue, r, tete), p = suit ? { x: tete.x, y: tete.y } : plusProche(vue, x, y);
       if (p === null) continue;
       if (suit && suiviBras.repart(vue, r, numero, p.x, p.y)) annonces.push({ cle: 'autreBras', texte: LIGNE_AUTRE_BRAS });
+      const pousse = traitPousse(vue, r);   // (211 d) sous une Poussée, le trait est son chemin
       const servie = O[b + OR_SERVIE] > 0, dabord = O[b + OR_DABORD] === 1, arret = modele.arrets.find(a => a.numero === numero) ?? null, mot = arret === null ? null : motArret(arret, vue.tic, soucheDe(vue, arret.org));
       const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       // (décision 157 l) mise d'abord, une épingle ne se dit plus « en attente », servie ou non
       const garde = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : prend || null, texte = garde ?? (servie ? null : SERVICE_ATTENTE);
-      L.push({ numero, rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, reste: arret !== null && arret.cause === 'usure' && arret.reste, route: o === TYPES_EPINGLE.route, detour: suit ? detourAppel(vue, r, p.x, p.y) : null });
+      L.push({ numero, rang: r + 1, x0: pousse?.x ?? p.x, y0: pousse?.y ?? p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, reste: arret !== null && arret.cause === 'usure' && arret.reste, route: o === TYPES_EPINGLE.route, detour: pousse !== null ? pousse.detour : suit ? detourAppel(vue, r, p.x, p.y) : null });
       if (arret !== null && arret.neuf) direArret(vue, arret, x, y);
     }
     // (157 l) dès qu'une épingle attend à côté d'une autre, chacune porte le numéro que disent les feuilles ; `nu`, son mot sans lui, pendant
