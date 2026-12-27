@@ -98,12 +98,13 @@ test('163 (f) : à plusieurs cœurs, le moins nourri compte', () => {
   azur.etat.coeurs[0].cellule = -1; assert.equal(vivres(monde, azur), 159);
 });
 
-test('163 (f) : sans la donnée `conduite`, rien ne change — ni faim, ni flocon redevenu cible, −1 au champ 51', () => {
+// (décision 258 a : le champ 51 dit la même chose dans tout lieu ; ce qui ne change pas sans la donnée, c'est sa conduite. Forme d'avant : « ni faim, ni flocon redevenu cible, −1 au champ 51 », les six colonnes à −1)
+test('163 (f) : sans la donnée `conduite`, rien ne change à ce qu\'elle fait — ni faim, ni flocon redevenu cible ; le champ 51, lui, dit ses vivres comme avec elle', () => {
   for (const conduite of [null, 0]) {
     const s = scene({ conduite, flocons: [[30, 20, 1, 30], [46, 20, 2, 60], [80, 20, 1, 140]] }), l = lire(s);
     assert.deepEqual(l.filter(c => c.cible === 2), []);
     assert.ok(!(l.find(c => c.cible === 3).U > 0), 'à 33 cellules, la règle d\'avant n\'y va pas');
-    assert.deepEqual(champ(s), [-1, -1, -1, -1, -1, -1]);
+    assert.deepEqual(champ(s), champ(scene({ conduite: 1, flocons: [[30, 20, 1, 30], [46, 20, 2, 60], [80, 20, 1, 140]] }))); assert.deepEqual(champ(s), [-1, -1, 150, 1, 1, 0]);
   }
 });
 

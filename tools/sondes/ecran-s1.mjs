@@ -34,6 +34,8 @@ export const INTERDITS = Object.freeze([
   ['Fin datée', /Fin datée/], ['Vigilance n/m', /Vigilance \d+\/\d+/], ['lysat', /lysat/i], ['ronde sans « sur 4 »', /\brondes?\b(?! \d sur 4)/i],
   ['Voracité', /Voracité/], ['U −', /\bU [−-]/], ['addition sans mots', /^[+−±] ?\d+( (= )?[+−±] ?\d+)+$/],
 ]);
+/** (Décision 258 a) Dans un lieu dont la rivale n'est pas Azur, un signe ou une phrase écrits pour elle ne portent pas son nom. */
+export const SANS_AZUR = ['Azur hors de ses lieux', /Azur/];
 /** Le délai du critère S1-03, en tics. */
 export const DELAI = 10;
 /** Les genres de coup que la sonde relève (S1-03) : le numéro est celui de ressenti.md § 2.1. */
@@ -157,7 +159,8 @@ export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220,
     releve.coups.push({ genre: 'fin', tic: issue.tic, lieu: issue.tic, cause: c.lignes.length > 3 && c.titre !== 'Fin datée' ? issue.tic : null });
   }
   releve.textes = textes.size;
-  for (const t of textes) for (const [nom, re] of INTERDITS) if (re.test(t)) releve.interdits.push({ mot: nom, texte: t });
+  const defendus = donnees.rivales?.some(r => (r.souche ?? r) === 'azur' || r.souche === F.SOUCHE_AZUR) ?? false ? INTERDITS : acteII ? [...INTERDITS, SANS_AZUR] : INTERDITS;
+  for (const t of textes) for (const [nom, re] of defendus) if (re.test(t)) releve.interdits.push({ mot: nom, texte: t });
   Object.defineProperty(releve, 'tous', { value: textes, enumerable: false });
   return releve;
 }
