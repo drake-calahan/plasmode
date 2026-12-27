@@ -3168,9 +3168,16 @@ function jetonPose(vue, fin) {
   for (let j = 0; j < JE_LIGNES; j++) { const b = JE_PREMIER + j * JE_LARGEUR; if (vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0) return true; }
   return false;
 }
-/** (Décision 249 c, 3) Dans combien de secondes un Appel se libère : le verrou le plus proche que n'attend aucun Appel ; − 1, aucun : ce que porte la case de la Lame sans Appel libre (barre.js). */
+/**
+ * (Décision 249 c, 3) Dans combien de secondes un Appel se libère : le plus proche des verrous que n'attend aucun Appel et des Appels qu'une coupe a pris (champ 35, dix-huit secondes) ; − 1 : aucun compte ne court.
+ * C'est ce que porte la case de la Lame sans Appel libre (barre.js).
+ */
 function attenteAppel(vue) {
-  let fin = -1; for (let j = 0; j < JE_LIGNES; j++) { const b = JE_PREMIER + j * JE_LARGEUR, f = vue.jetons[b + JE_FIN]; if (f >= 0 && vue.jetons[b + JE_X] < 0 && (fin < 0 || f < fin)) fin = f; }
+  const T = vue.epinglesJetons; let fin = -1;
+  for (let j = 0; j < JE_LIGNES; j++) {
+    const b = JE_PREMIER + j * JE_LARGEUR, o = (JJ_PREMIERE + j) * EJ_LARGEUR, f = T !== undefined && T[o] === 2 ? T[o + 1] : vue.jetons[b + JE_FIN];
+    if (f >= 0 && vue.jetons[b + JE_X] < 0 && (fin < 0 || f < fin)) fin = f;
+  }
   return fin < 0 ? -1 : Math.max(0, Math.ceil((fin - vue.tic) / 10)) | 0;
 }
 const ORDRE_MORSURE = 5;

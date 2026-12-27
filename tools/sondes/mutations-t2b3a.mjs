@@ -106,7 +106,7 @@ const MUTATIONS = [
   ['E6', 'moins de cellules dessus ne se dit pas', GA, 'return a.miennes[g] < b.miennes[g] ? ETATS_FLOCON.moins : ', 'return ', dits],
   ['E7', 'une rivale déjà là compte comme si elle arrivait', GA, 'a.rivales[g] > b.rivales[g]', 'a.rivales[g] > 0', dits],
   ['E8', 'deux flocons riches sont chacun « le flocon riche »', GA, 'if (riche(b) && seul(riche))', 'if (riche(b))', dits],
-  ['E9', 'le flocon du cœur se nomme par un côté', GA, '    if (floconSous(G, cx, cy) === numero) return NOMS_FLOCON.sous;\n', '', dits],
+  ['E9', 'le flocon du cœur se nomme par un côté', GA, 'if (dessous === numero) return NOMS_FLOCON.sous;', '', dits],
   ['E10', 'deux flocons du même côté ont le même nom', GA, 'return seul(croix) ? croix(b) :', 'return true ? croix(b) :', dits],
   ['E11', 'repris en route, un flocon est « de départ »', GA, 'if (vus++ === 0 && t < POULS)', 'if (vus++ === 0)', dits],
   ['E12', 'un flocon prend la direction d\'un autre', GA, ': montre(k) ? k :', ': true ? k :', dits],
@@ -247,7 +247,7 @@ const MUTATIONS = [
   ['P10', 'écrit « Trésor vide à t »', TG, '`Trésor baisse à ${t}`', '`Trésor vide à ${t}`', dits],
   ['P11', 'écrit « Trésor tient t »', TG, '`Trésor reste à ${t}`', '`Trésor tient ${t}`', dits],
   ['P12', 'écrit « Trésor t : il ne prend rien »', TG, '\'le gain va au corps\', \'le corps garde', '\'il ne prend rien\', \'le corps garde', dits],   // (refait à T2b-12, 228 e)
-  ['P13', 'écrit au téléphone la phrase entière', TG, 'etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens', 'sens', dits],   // (refait à T2b-12, 228 e)
+  ['P13', 'écrit au téléphone la phrase entière', TG, '(etroit && senSansJauge(sens)) || ', '', dits],   // (refait à T2b-12, 228 e)
   ['P14', 'écrit « Détail »', TG, '\'Détail ›\'', '\'Détail\'', dits],
   ['P15', 'écrit « Ouvrir »', TG, '\'Ouvrir le détail de ton gain\'', '\'Ouvrir\'', dits],
   ['P16', 'écrit « de gauche , du bas à droite »', TG, '\'de droite\', \'du bas à droite\'', '\'de gauche\', \'du bas à droite\'', dits],
@@ -255,7 +255,7 @@ const MUTATIONS = [
   ['P18', 'écrit « du début : nom »', TG, '\'de départ\' : nom', '\'du début\' : nom', dits],
   ['P19', 'écrit « le plus gros : nom === NOMS_FLOCON.sous »', TG, '\'riche\' : nom === NOMS_FLOCON.sous', '\'le plus gros\' : nom === NOMS_FLOCON.sous', dits],
   ['P20', 'écrit « du cœur : DE_LIEU »', TG, '\'sous ton cœur\' : DE_LIEU', '\'du cœur\' : DE_LIEU', dits],
-  ['P21', 'écrit « nom === NOMS_FLOCON.depart ? le : ton »', TG, '`${nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? \'ton\' : \'le\'}', '`${nom === NOMS_FLOCON.depart ? \'le\' : \'ton\'}', dits],
+  ['P21', 'écrit « nom === NOMS_FLOCON.depart ? le : ton »', TG, '`${nom === NOMS_FLOCON.depart ? \'ton\' : \'le\'}', '`${nom === NOMS_FLOCON.depart ? \'le\' : \'ton\'}', dits],
   ['P22', 'écrit « à ton nomFlocon(nom) : à ton nomFlocon(nom) »', TG, '`à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`', '`à ton ${nomFlocon(nom)}` : `à ton ${nomFlocon(nom)}`', dits],
   ['P23', 'écrit « [ la gauche , le bas à droite , le bas , le bas à gauche , la droite »', TG, '[\'la droite\', \'le bas à droite\', \'le bas\', \'le bas à gauche\', \'la gauche\'', '[\'la gauche\', \'le bas à droite\', \'le bas\', \'le bas à gauche\', \'la droite\'', dits],
   ['P24', 'écrit « , versOu(lieu) »', TG, '`, surtout ${versOu(lieu)}`', '`, ${versOu(lieu)}`', dits],

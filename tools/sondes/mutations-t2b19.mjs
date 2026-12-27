@@ -31,6 +31,7 @@ const MUTATIONS = [
   ['C8', 'le lecteur d\'écran n\'entend plus pourquoi', BA, ' f.b.setAttribute(\'aria-label\', prive.nom); }', ' }', lot],
   ['C9', 'le lecteur d\'écran l\'entend encore, l\'Appel venu', BA, 'dessiner(document, f.signe, f.c.signe); if (typeof f.b.removeAttribute === \'function\') f.b.removeAttribute(\'aria-label\'); }', 'dessiner(document, f.signe, f.c.signe); }', lot],
   ['C10', 'la ligne du bas ne dit plus jusqu\'à quand', OR, 'texte: lameSansAppel(attente).aide', 'texte: LAME_SANS_APPEL.aide', lot],
+  ['C12', 'l\'Appel que la Lame a pris ne compte pas', HU, 'T !== undefined && T[o] === 2 ? T[o + 1] : vue.jetons[b + JE_FIN];', 'vue.jetons[b + JE_FIN];', lot],
   ['C11', 'le compte garde la place d\'un dessin de 22 px', BA, 'attribut(f.signe, \'data-compte\', prive !== null ? \'1\' : \'0\');', 'attribut(f.signe, \'data-compte\', \'1\');', lot],
   ['D1', '« Échanges » revient', HU, 'nutrimentsEnJeu(vue) >= 2 ? ADDITION_NOMMEE(r, e, p, x) : ADDITION_DITE', 'nutrimentsEnJeu(vue) >= 1 ? ADDITION_NOMMEE(r, e, p, x) : ADDITION_DITE', lot],
   ['D2', 'à l\'acte II, un Troc est « pris »', HU, 'nutrimentsEnJeu(vue) >= 2 ? ADDITION_NOMMEE(r, e, p, x) : ADDITION_DITE', 'nutrimentsEnJeu(vue) >= 3 ? ADDITION_NOMMEE(r, e, p, x) : ADDITION_DITE', lot],
