@@ -77,6 +77,11 @@ test('187 (a) : entre deux causes du même remède, rien ne change — un pouls 
   assert.deepEqual(mots([[300, RIVALE], [345, meurt], [346, use]], 400), [[300, BARRE_DIT], [351, USE_DIT]], 'une demi-seconde');
   // dans l'autre sens, rien ne change trop tôt : sa voie se ferme au tic 340, il s'use un pouls encore (233 a), puis « lui barre le passage » attend d'être le plus fréquent des huit dernières secondes
   assert.deepEqual(mots([[299, meurt], [300, use], [340, RIVALE]], 480).slice(1), [[319, USE_DIT], [399, BARRE_DIT]]);
+  // une cellule meurt au tic 346, sa voie se ferme au tic 347 : l'usure est vraie un pouls, et reste la plus fréquente des huit dernières secondes encore quarante tics
+  assert.deepEqual(mots([[300, RIVALE], [345, meurt], [346, use], [347, RIVALE]], 460), [[300, BARRE_DIT], [351, USE_DIT], [445, BARRE_DIT]], 'la plus fréquente');
+  // un pas libre au seul tic 331 ; au tic 381 une cellule meurt et Azur prend sa case : l'usure n'est vraie que neuf tics, et son mot, écrit au tic 386, tient un pouls
+  const fermee = { corps: [...CORPS, [67, 52]], etrangers: segment(68, 48, 68, 56).map(([x, y]) => [x, y, AZUR]) };
+  assert.deepEqual(mots([[300, RIVALE], [331, use], [332, fermee], [381, RIVALE]], 460), [[300, BARRE_DIT], [386, USE_DIT], [446, BARRE_DIT]], 'un pouls');
 });
 
 test('187 (a) : le temps d\'une plaie se relit à chaque tic, dans le premier pouls aussi, même quand le bras vient d\'être coupé devant une plaie neuve', () => {
