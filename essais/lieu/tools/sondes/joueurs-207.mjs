@@ -262,15 +262,15 @@ function complet(t, sauf = '') {
 // l'autre ; la Lame garde toujours un jeton. Le cœur, quand elle n'a plus qu'un flocon (on ne la voit plus à aucun des trois autres), ou, `tot`, dès son bras
 // coupé ; la prise passe devant tant que le cœur n'a pas sa raison, et derrière ensuite. `sauf` : le geste ôté ; sans prise, il ne tient que le centre.
 function complet2(t, sauf = '', tot = false) {
-  const { v, m } = t;
-  if (sauf !== 'lame' && sauf !== 'garde' && t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
-  const centre = t.aPrendre(RICHE), garder = sauf === 'lame' ? 0 : 1;
+  const { v, m } = t, ote = k => sauf.split('+').includes(k);
+  if (!ote('lame') && !ote('garde') && t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
+  const centre = t.aPrendre(RICHE), garder = ote('lame') ? 0 : 1;
   if (centre !== null) t.appel(t.odeurs[RICHE], REPIT.vivres); else m.riche = true;
   if (m.riche !== true && v.tic < 900) return;
   if (m.cible === undefined) m.cible = azurPres(v, t.odeurs[5].x, t.odeurs[5].y) && !azurPres(v, t.odeurs[4].x, t.odeurs[4].y) ? 4 : 5;
   const seule = v.tic > 1200 && !azurPres(v, t.odeurs[4].x, t.odeurs[4].y) && !azurPres(v, t.odeurs[5].x, t.odeurs[5].y) && !azurPres(v, t.odeurs[RICHE].x, t.odeurs[RICHE].y);
-  const prendre = () => { if (sauf === 'prise') return; for (const n of [m.cible, PROCHE, 9 - m.cible]) { const p = t.aPrendre(n); if (p === null) continue; if (t.libres() > garder) t.appel(p, REPIT.vivres); return; } };
-  if (sauf !== 'coeur' && t.libres() > 0 && (seule || (tot && m.repousse === true) || v.tic > 2400)) auCoeur(t, garder);
+  const prendre = () => { if (ote('prise')) return; for (const n of [m.cible, PROCHE, 9 - m.cible]) { const p = t.aPrendre(n); if (p === null) continue; if (t.libres() > garder) t.appel(p, REPIT.vivres); return; } };
+  if (!ote('coeur') && t.libres() > 0 && (seule || (tot && m.repousse === true) || v.tic > 2400)) auCoeur(t, garder);
   prendre();
 }
 
@@ -325,6 +325,8 @@ export const PLANS = Object.freeze({
   complet4SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur', true), trait: true, pare: true }, complet4SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise', true), trait: true, pare: true },
   // un seul des usages de la Lame à la fois
   complet4Garde: { ouverture: [RICHE], suite: t => complet2(t, '', true) }, complet4Trait: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true }, complet4Pare: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), pare: true },
+  // (après le premier tri de 224 e : la garde, seule, coûte 25 parties sous la règle de la portée) complet5 : la Lame comme l'écran la montre, le trait proposé et les ciseaux ; sans elle, complet4SansLame
+  complet5: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: true }, complet5SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'garde+coeur', true), trait: true, pare: true }, complet5SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'garde+prise', true), trait: true, pare: true },
   ordres4: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true }, ordres4Pare: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true, pare: true },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
