@@ -25,9 +25,9 @@ function retirees(c, W) {
  * Le trait qui laisse le cœur posé sur la cellule `coeur` sans rien à manger (coeurAzur, vue-ecran.js ; −1 : caché).
  * `{ etat, coupe, lieu }`. etat : 'cache' (le cœur n'est pas vu), 'dessus' (il est posé sur son flocon : aucun trait ne l'en prive),
  * 'affame' (il ne mange plus), 'nourri'. coupe : la commande `couper` qui l'affame et que le jeu acceptera ici, ou null. lieu : sans
- * coupe à portée, la cellule libre au bord du bras la plus proche du joueur (`distances`, distancesCorps), où poser un Appel, ou −1.
+ * coupe à portée, la cellule libre au bord du bras la plus proche du joueur (`distances`, distancesCorps), où poser un Appel, ou −1 ; jamais une cellule où `vaine(i)` : un Appel y va déjà, ou s'y est usé.
  */
-export function coupeQuiAffame(vue, coeur, distances) {
+export function coupeQuiAffame(vue, coeur, distances, vaine = RIEN) {
   const rien = etat => ({ etat, coupe: null, lieu: -1 });
   if (coeur < 0) return rien('cache');
   const W = vue.W, H = vue.H, P = vue.proprio, org = P[coeur];
@@ -42,17 +42,21 @@ export function coupeQuiAffame(vue, coeur, distances) {
     const x = i % W, y = (i - x) / W;
     for (const [nx, ny] of NORMALES) {
       const c = { type: 'couper', x0: Math.round(x - DEMI * nx), y0: Math.round(y - DEMI * ny), x1: Math.round(x + DEMI * nx), y1: Math.round(y + DEMI * ny), cible: org };
-      const porte = refusCoupe(vue, c) !== RAISONS.horsTerritoire, ote = retirees(porte ? traitALaPortee(vue, c) ?? c : c, W);
-      if (ote(coeur) || coeurMange(vue, coeur, ote, ombre)) continue;
-      if (porte) {
-        // un trait sûr, qui l'affame même si une voisine cachée la nourrissait, passe avant un trait qui l'affame dans ce qu'on voit
-        const s = ombre || !coeurMange(vue, coeur, ote, true);
-        if (coupe === null || (s && !sure)) { coupe = c; sure = s; }
-        if (sure) return { etat: 'nourri', coupe, lieu: -1 };
+      if (refusCoupe(vue, c) !== RAISONS.horsTerritoire) {
+        const ote = retirees(traitALaPortee(vue, c) ?? c, W);
+        if (!ote(coeur) && !coeurMange(vue, coeur, ote, ombre)) {
+          // un trait sûr, qui l'affame même si une voisine cachée la nourrissait, passe avant un trait qui l'affame dans ce qu'on voit
+          const s = ombre || !coeurMange(vue, coeur, ote, true);
+          if (coupe === null || (s && !sure)) { coupe = c; sure = s; }
+          if (sure) return { etat: 'nourri', coupe, lieu: -1 };
+        }
       }
+      // (décision 224 a) la portée arrête le trait avant le bras : d'un peu plus près, le même trait entier l'affamerait
+      const entier = retirees(c, W);
+      if (coupe !== null || entier(coeur) || coeurMange(vue, coeur, entier, ombre)) continue;
       for (let v = -BORD; v <= BORD; v++) for (let u = -BORD; u <= BORD; u++) {
         const a = x + u, b = y + v, j = b * W + a;
-        if (a >= 0 && b >= 0 && a < W && b < H && P[j] === PROPRIO_LIBRE && distances[j] < dLieu) { dLieu = distances[j]; lieu = j; }
+        if (a >= 0 && b >= 0 && a < W && b < H && P[j] === PROPRIO_LIBRE && distances[j] < dLieu && !vaine(j)) { dLieu = distances[j]; lieu = j; }
       }
     }
   }
@@ -63,7 +67,7 @@ export function coupeQuiAffame(vue, coeur, distances) {
  * (Décision 171) Quand aucun trait seul n'affame ce cœur, posé à un carrefour de plusieurs bras : le trait qui lui ôte le plus de flocons.
  * `{ coupe, lieu }`, comme coupeQuiAffame. Le bras tranché ne repousse pas avant la fin de la cicatrice ; un second trait finit le travail.
  */
-export function coupeQuiPrive(vue, coeur, distances) {
+export function coupeQuiPrive(vue, coeur, distances, vaine = RIEN) {
   const W = vue.W, H = vue.H, P = vue.proprio, org = P[coeur], tous = floconsMange(vue, coeur, RIEN);
   let coupe = null, restent = tous, lieu = -1, dLieu = Infinity, restentLieu = tous;
   if (tous < 2) return { coupe, lieu };
@@ -72,15 +76,17 @@ export function coupeQuiPrive(vue, coeur, distances) {
     const x = i % W, y = (i - x) / W;
     for (const [nx, ny] of NORMALES) {
       const c = { type: 'couper', x0: Math.round(x - DEMI * nx), y0: Math.round(y - DEMI * ny), x1: Math.round(x + DEMI * nx), y1: Math.round(y + DEMI * ny), cible: org };
-      const porte = refusCoupe(vue, c) !== RAISONS.horsTerritoire, ote = retirees(porte ? traitALaPortee(vue, c) ?? c : c, W);
-      if (ote(coeur)) continue;
-      const n = floconsMange(vue, coeur, ote);
-      if (n >= tous) continue;
-      if (n < restent && porte) { coupe = c; restent = n; }
-      if (n > restentLieu) continue;
+      if (refusCoupe(vue, c) !== RAISONS.horsTerritoire) {
+        const ote = retirees(traitALaPortee(vue, c) ?? c, W), m = ote(coeur) ? tous : floconsMange(vue, coeur, ote);
+        if (m < restent) { coupe = c; restent = m; }
+      }
+      const entier = retirees(c, W);
+      if (coupe !== null || entier(coeur)) continue;
+      const n = floconsMange(vue, coeur, entier);
+      if (n >= tous || n > restentLieu) continue;
       for (let v = -BORD; v <= BORD; v++) for (let u = -BORD; u <= BORD; u++) {
         const a = x + u, b = y + v, j = b * W + a;
-        if (a >= 0 && b >= 0 && a < W && b < H && P[j] === PROPRIO_LIBRE && (n < restentLieu || distances[j] < dLieu)) { dLieu = distances[j]; lieu = j; restentLieu = n; }
+        if (a >= 0 && b >= 0 && a < W && b < H && P[j] === PROPRIO_LIBRE && (n < restentLieu || distances[j] < dLieu) && !vaine(j)) { dLieu = distances[j]; lieu = j; restentLieu = n; }
       }
     }
   }
