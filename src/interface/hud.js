@@ -59,9 +59,9 @@ import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, 
   titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
-import { VI_RESTE, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
+import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
-import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
+import { vivresAuPanneau, vifAuPortrait, sensDuCompte, floconsDuCoeur } from './vivres-azur.js';
 import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } from './textes/gain.js';
@@ -1095,13 +1095,13 @@ function panneauDans(vue, id, p) {
     // (champ 23) ; sans le champ, les voies sans leurs nombres
     if (id === OBJECTIFS.rivale) {
       const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1, vu = pas > 0;
-      // (décision 162 e) ce qui reste à manger à son cœur (champ 51)
-      const M = vue.vivres, mange = M !== undefined && M[VI_COEUR] >= 0 ? M[VI_RESTE] | 0 : -1;
+      // (décision 253 d) sur combien de flocons son cœur mange (champ 51), à l'instant ; vivresAuPanneau y met le compte du suivi
+      const mange = floconsDuCoeur(vue);
       const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, vu ? sensDuCompte(V) : 0, coeurCache(vue));
       p.but = w.but; p.condition = w.condition; p.etape = w.etape;
       // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
-      // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait ; (décision 163 h) avec le suivi de la
-      // page, la barre part des vivres de son cœur, écrits eux aussi au-dessus d'elle (vivresAuPanneau) : celle-ci reste d'une trame sans eux
+      // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait ; (décision 253 d) elle montre la victoire
+      // elle-même, vide tant que son cœur mange, puis les secondes tenues sur 6, qu'il soit affamé ou pressé. Avant (163 h) : ce qu'elle avait mangé
       p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;
     }
     // (lot U1e, 138 b) ce qui arrive à 0:00, sous le temps restant

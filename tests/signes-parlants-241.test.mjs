@@ -219,9 +219,10 @@ test('238 a, 249 a : son âge se dit dès qu\'il y a la place, qu\'un ordre à t
   assert.equal(age(78, 40, { mots: PLEINE }), null); assert.equal(net(signe(perdu(305, { epingles: [{ numero: 1, x: 78, y: 40, t0: 100 }] }), 'coeurPerdu')[0].texte), 'Vu il y a 1 s');
 });
 test('238 a : l\'objectif dit que son cœur n\'est plus en vue, qu\'il mange ou qu\'il n\'ait plus rien, au panneau comme au portrait ; en vue, il ne le dit pas', () => {
-  const breve = (cache, sans = false) => net(conditionBreve(0, 6, sans, 12, 0, cache)), panneau = (cache, sans = false) => net(voiesRivale(0, 6, 47, 12, sans, 12, 0, cache).condition);
+  const breve = (cache, sans = false) => net(conditionBreve(0, 6, sans, sans ? 0 : 2, 0, cache)), panneau = (cache, sans = false) => net(voiesRivale(0, 6, 47, 12, sans, sans ? 0 : 2, 0, cache).condition);
+  // (refondu, décision 253 d : l'état d'Azur, plus son sucre. Formes d'avant : « Cœur hors de vue, il mange : encore 12 S », « Son cœur mange : encore 12 S »)
   // (réunion avec T2b-10, décision 246 : tant qu'un flocon le nourrit, il mange ; forme d'avant : affamée, « Cœur hors de vue, il a faim : encore 12 S », et avant encore « Azur a faim : plus que 12 S »)
-  assert.deepEqual([breve(true), breve(true, true), breve(false)], ['Cœur hors de vue, il mange : encore 12 S', 'Cœur hors de vue, sans flocon : 0 s sur 6', 'Son cœur mange : encore 12 S']);
+  assert.deepEqual([breve(true), breve(true, true), breve(false)], ['Cœur hors de vue, il mange sur 2 flocons', 'Cœur hors de vue, sans flocon : 0 s sur 6', 'Son cœur mange sur 2 flocons']);
   for (const s of [false, true]) { assert.match(panneau(true, s), /Son cœur n'est pas en vue\./, `${s}`); assert.doesNotMatch(panneau(false, s), /en vue/); assert.doesNotMatch(breve(false, s), /hors de vue/); conforme(panneau(true, s)); conforme(breve(true, s)); }
 });
 

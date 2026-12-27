@@ -24,7 +24,7 @@ function ecran(v, suiviAzur, [L, H] = TAILLES[0]) {
   const d = disposition(L, H, { j2: true, u1: true }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
   redimensionner(c, L, H, d.marges); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
   const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, suiviAzur }, {}), p = m.bandeau.panneau;
-  return { condition: net(p.condition), etape: net(p.etape), alerte: p.alerte, bref: m.objectifVif === null ? null : net(m.objectifVif.texte) };
+  return { condition: net(p.condition), etape: net(p.etape), alerte: p.alerte, bref: m.objectifVif === null ? null : net(m.objectifVif.texte), barres: [p.progres, m.objectifVif === null ? p.progres : m.objectifVif.progres] };
 }
 /** L'écran après chacune de ces trames, vues par la page dans l'ordre. */
 const suite = (trames, taille) => { const s = creerSuiviAzur(); return trames.map(t => { const v = lire(...t); suivreAzur(v, s); return ecran(v, s, taille); }); };
@@ -98,7 +98,7 @@ test('253 (d) : la phrase dite reste, même quand le calcul change d\'avis ; ell
   // à partir de 3:00 elle mange trois fois trop vite pour tenir : la phrase tient quand même (jugée ainsi : tools/sondes)
   assert.deepEqual(s(t => (t < 1800 ? 800 - t / 100 : 782 - (t - 1800) / 100 * 40), A | C).at(-1), 2400);
   // un flocon perdu à 3:00, et trop peu ensuite : elle part
-  assert.deepEqual(s(t => (t < 1800 ? 800 - t / 100 : Math.max(1, 200 - (t - 1800) / 100 * 40)), t => (t < 1800 ? A | C : C)).at(-1), 1700);
+  assert.deepEqual(s(t => (t < 1800 ? 900 - t / 100 * 8 : 200 - (t - 1800) / 100 * 8), t => (t < 1800 ? A | C : C)).at(-1), 1700);
   // le même flocon perdu, mais assez dans l'autre : elle revient après deux lectures neuves, pas avant
   assert.deepEqual(s(t => 800 - t / 100, t => (t < 1800 ? A | C : C)).filter(t => t >= 1700), [1700, 1900, 2000, 2100, 2200, 2300, 2400]);
   // un trou de 2 s n'est pas une perte
@@ -115,10 +115,18 @@ test('253 (d) : la phrase se tait sous le compte, d\'un autre cœur, et dans une
   const s = creerSuiviVivres(); for (const t of l) suivreVivres(lire(...t), s); assert.equal(s.table, true); suivreVivres(lire(10, [800, C]), s); assert.equal(s.table, false);
 });
 
+// Sans nombre au-dessus d'elle, une barre jaune aux trois quarts pleine se lisait « j'ai presque gagné » pendant qu'Azur mangeait encore.
+test('253 (d) : la barre montre la victoire elle-même : vide tant que son cœur mange, puis les secondes tenues sur 6, qu\'il soit affamé ou pressé', () => {
+  for (const taille of TAILLES) {
+    const e = suite([[1300, [800, A | B]], [1400, [40, A]], [1500, [1, A]], [1510, [0, 0], 0], [1520, [0, 0], 1], [1540, [0, 0], 3], [1550, [57, A], 0], [1560, [300, A], 2], [1570, [300, A], 5]], taille);
+    assert.deepEqual(e.map(x => x.barres), [0, 0, 0, 0, 167, 500, 0, 333, 833].map(q => [q, q]), taille.join(' × '));
+  }
+});
+
 test('253 (d) : au téléphone, une seule phrase tient dans la barre : l\'état, ou l\'état et 0:00 ensemble ; deux lignes au plus', () => {
   const T = TAILLES[2], bref = l => suite(l, T).at(-1).bref;
   assert.equal(bref([[1300, [800, A | B]]]), 'Son cœur mange sur 2 flocons'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A]]]), 'Il ne lui reste qu\'un flocon'); assert.equal(bref([[10, [800, C]]]), 'Son cœur mange sur un seul flocon');
-  assert.equal(bref([[1300, [800, A | B, 0, 0]]]), 'Cœur hors de vue, il mange sur 2 flocons'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A, 0, 0]]]), 'Cœur hors de vue, un seul flocon le nourrit');
+  assert.equal(bref([[1300, [800, A | B, 0, 0]]]), 'Cœur hors de vue, il mange sur 2 flocons'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A, 0, 0]]]), 'Cœur hors de vue, un seul flocon');
   assert.equal(bref(long(600, 1500, t => 800 - t / 100, A | C)), 'Ses 2 flocons lui suffisent jusqu\'à 0:00'); assert.equal(bref(long(600, 1500, t => 800 - t / 100, C)), 'Un flocon lui suffit jusqu\'à 0:00');
   assert.equal(bref([[1300, [800, A | B]], [1310, [0, 0], 1]]), 'Le cœur d\'Azur ne mange plus : 1 s sur 6');
   const toutes = [0, 1, 2, 3, 4, 5].flatMap(n => [false, true].flatMap(cache => [false, true].flatMap(avant => [false, true].map(table => A1.conditionBreve(0, 6, n === 0, n, 0, cache, avant, table)))));
