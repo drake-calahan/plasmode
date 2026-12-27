@@ -2086,6 +2086,15 @@ export function creerControle({
       default: return false;
     }
   }
+  // le réglage `p` à `t` : soumis, et tenu pour choisi dès le clic ; vrai s'il l'est déjà
+  function choisirReglage(p, t) {
+    if (reglages !== null && reglages[p] === t) return true;   // déjà choisi : il attend le prochain pouls
+    // (contre-s1-1d.md, m2) sous son verrou, le refus de la règle dès le clic, en pause aussi : rien n'est soumis
+    if (verrouille(p)) { refus = { commande: COMMANDES.regler, raison: RAISONS.verrou, tic: vue.tic }; return false; }
+    soumettre({ type: 'regler', parametre: p, valeur: t });
+    reglages = { ...reglages, [p]: t }; reglagesTic = Math.max(0, ticVu);
+    return true;
+  }
   // (J2) Les boutons du § 5.4 et du § 6.2 : rend vrai ou faux s'il a tranché, undefined pour laisser faire le J1.
   function boutonJ2(nom, k, t) {
     switch (nom) {
@@ -2106,15 +2115,18 @@ export function creerControle({
         if (feuille && feuille.genre === 'pouls') { feuille = feuilleGardee; feuilleGardee = null; }
         else { feuilleGardee = feuille !== null && feuille.genre === 'troc' ? feuille : null; feuille = { genre: 'pouls', puces: [] }; }
         return true;
+      // (décision 254 c, 2) le conseil de l'Objectif mène à son bouton : le panneau Pouls s'ouvre, l'aperçu en cours s'en va ; déjà ouvert, il le reste
+      case 'conseilGarde':
+        if (!ouverte('garde')) return false;
+        if (feuille !== null && feuille.genre === 'pouls') return true;
+        if (fantome) annuler();
+        return boutonJ2('pouls');
+      // (254 c, 2) [Garde Forte] de la feuille du cœur : le même réglage qu'au panneau Pouls
+      case 'gardeForte': return !fantome && vue !== null && feuille !== null && feuille.genre === 'coeur' && ouverte('garde') && choisirReglage('garde', RANGEES.garde[0]);
       case 'cran': {
         const rangee = RANGEES[k];
         if (!rangee || !feuille || feuille.genre !== 'pouls' || !ouverte(k) || !rangee.includes(t)) return false;
-        if (reglages !== null && reglages[k] === t) return true;   // déjà choisi : il attend le prochain pouls
-        // (contre-s1-1d.md, m2) sous son verrou, le refus de la règle dès le clic, en pause aussi : rien n'est soumis
-        if (verrouille(k)) { refus = { commande: COMMANDES.regler, raison: RAISONS.verrou, tic: vue.tic }; return false; }
-        soumettre({ type: 'regler', parametre: k, valeur: t });
-        reglages = { ...reglages, [k]: t }; reglagesTic = Math.max(0, ticVu);
-        return true;
+        return choisirReglage(k, t);
       }
       case 'retracter': {
         if (fantome || !vue || !ouverte('rendre') || !feuille || (feuille.genre !== 'structure' && feuille.genre !== 'branche')) return false;
