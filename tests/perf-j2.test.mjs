@@ -63,8 +63,8 @@ test('perf --trame : une trame du J2 remplie (63·N + 13 812 octets), moyenne, p
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 79 * t.N + 18700 », « les champs 36 à 56' »
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(t.octets, 79 * t.N + 18700, 'la trame du J2 (63·N + 13 820 octets) et les champs 36 à 56'); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-  // aux décisions 218 et 224 d (lot T2b-10), les champs 57 et 60 suivent le champ 59 : 60 champs, 80·N + 19 608 octets
-  assert.equal(t.octets, 80 * t.N + 19608, 'la trame du J2 (63·N + 13 820 octets) et les champs 36 à 60');
+  // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
+  assert.equal(t.octets, 80 * t.N + 20208, 'la trame du J2 (63·N + 13 820 octets) et les champs 36 à 61');
   assert.equal(t.appels, 20); assert.equal(t.executions, 1);
   assert.ok(Array.isArray(t.charge) && t.charge.length === 2 && t.charge.every(fini), 'charge avant et après');
 });

@@ -22,6 +22,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const GESTES = ['tests/gestes-acte2.test.mjs'], REFUS = ['tests/refus-acte2.test.mjs'], ECRAN = ['tests/phage-site-ecran.test.mjs'];
 const OBS = ['tests/phage-site-ecran.test.mjs', 'tests/observer-acte2.test.mjs'], AUTO = ['tests/automate-ecran-sites.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; A1, A2 : cibleCoeur passe par celluleDuCoeur, qui prend celluleCorpsAimantee d'abord)
   // [id, nom, fichier, motif, remplacement, essais]
   // paire A : n1, décision 96 (g), décision 106 (d)
   ['X1', 'n1 : la feuille d\'un site mûr passe à l\'organe', 'src/interface/controle.js',
@@ -30,9 +31,9 @@ const MUTATIONS = [
   // camera.echelle, aimant())' → '…, 0)' (A1) et '…, 3)' (A2)
   // (lot S1-2c3, 163 a : cibleCoeur lit l'aimant de ton corps, `aimantCorps` ; motif d'avant : « camera.echelle, aimant() »)
   ['A1', '96 g : la cible de Déplacer le cœur sans aimant', 'src/interface/controle.js',
-    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 0, depuis)', GESTES],
+    'celluleDuCoeur(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis)', 'celluleDuCoeur(vue, w.x, w.y, camera.echelle, 0, depuis)', GESTES],
   ['A2', '96 g : l\'aimant de la cible à 3 px (souris) au doigt', 'src/interface/controle.js',
-    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 3, depuis)', GESTES],
+    'celluleDuCoeur(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis)', 'celluleDuCoeur(vue, w.x, w.y, camera.echelle, 3, depuis)', GESTES],
   ['T1', '106 d : a3 des refus 29 à 32 resté l\'épingle', 'src/logique/trame.js',
     // (lot S1-1b du sprint S1 : la raison 34 aussi porte l'organisme ; motif d'avant : 'r >= REFUS_ORGANISME_MIN && r <=
     // REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0')

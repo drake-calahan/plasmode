@@ -22,7 +22,7 @@ import { SANS_PROGRES } from './ressenti.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
   observateurDe, piocheDe, nutrimentsEnJeu, siteDe,
-  coeurRepu,
+  coeurRepu, ordreDuCoeur,
 } from './vue-ecran.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { feuilleDe } from './hud.js';
@@ -65,7 +65,7 @@ function serviceVu(vue, r) {
  * (l'état du contrôle et la ligne du carnet). Rend :
  * `{ tic, jetons: { libres, pris, verrouilles, prochainLibre, attentes }, epingles: [{ numero, x, y, type, age, cible, service }],
  *   flocons: [{ numero, x, y, reste, resteInitial, debit, tenu, rayon, touche, distance }],
- *   taches: [{ numero, cx, cy, rayon, classe, distance }], coeur: { x, y, tresor, plafond, repu, affame, cible } | null,
+ *   taches: [{ numero, cx, cy, rayon, classe, distance }], coeur: { x, y, tresor, plafond, repu, affame, cible, ordre } | null (T3-1 : `ordre`, les pas qui lui restent, 0 sans ordre),
  *   bilan: { revenu, entretien, pertes, echanges, surplus, arrondi, ecart }, delie: { n, x },
  *   objectif: { progres, cible, resteTics }, structures: [{ numero, type, classe, nom, x, y, longueur, sursis }], ligne }`.
  * La cible d'une épingle : `{ genre: 'flocon', numero, reste, distance }`, `{ genre: 'tache', numero, classe, distance }`
@@ -112,7 +112,7 @@ export function observer(vue, ecran = {}) {
   if (C[CO_X] >= 0) {
     const cx = C[CO_CIBLE_X], cy = C[CO_CIBLE_Y];
     coeur = { x: C[CO_X], y: C[CO_Y], tresor: C[CO_TRESOR], plafond: C[CO_PLAFOND], repu: (C[CO_REPU] & 1) === 1, affame: C[CO_FAIM] >= FAIM_AFFAME,
-      cible: cx >= 0 && cy >= 0 ? { x: cx, y: cy } : null };
+      cible: cx >= 0 && cy >= 0 ? { x: cx, y: cy } : null, ordre: ordreDuCoeur(vue, 0) };
   }
   const structures = [];
   // ce que l'écran montre (§ 1.5) ; au J2, les types qu'une puce nomme (J2-58)

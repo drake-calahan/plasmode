@@ -16,6 +16,7 @@ const AN = 'src/interface/annonces.js', RA = 'src/interface/raccourcis.js', VA =
 const A1 = 'src/interface/textes/acte1.js', A2 = 'src/interface/textes/acte2.js', TY = 'src/interface/textes/typographie.js', LX = 'src/interface/textes/lexique.js', BA = 'src/interface/barre.js';
 const ordres = ['tests/ordres-s2c2.test.mjs'], ecran = ['tests/affichage-s2c2.test.mjs'], textes = ['tests/textes-s2c2.test.mjs'], aveux = ['tests/aveux-s2c2.test.mjs'], coeur = ['tests/deplacer-coeur.test.mjs'], lame = ['tests/lame-dabord-163.test.mjs'], captures = ['tests/captures-s2c2.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; M11 : le prix d'une marche se dit aussi à moitié)
   // [id, nom, fichier, motif, remplacement, essais]
   // A : un ordre armé lève le doute, et dit pourquoi il refuse (166 a à d)
   ['A1', '[D\'abord] armé ne prend pas le flocon douteux', OR, 'const c = doute !== null ? doute : p !== JOUEUR', 'const c = p !== JOUEUR', ordres],
@@ -79,7 +80,7 @@ const MUTATIONS = [
   ['M8', 'sa feuille ne dit pas qu\'Azur a faim', 'src/interface/feuille-azur.js', 'return M[VI_FAIM] === 1 && !(M[VI_RESTE] > 0) ? ligneFaimRivale(nomSouche(souche)) : null;', 'return null;', aveux],
   ['M9', 'elle le dit repue', 'src/interface/feuille-azur.js', 'return M[VI_FAIM] === 1 && !(M[VI_RESTE] > 0)', 'return !(M[VI_RESTE] > 0)', aveux],
   ['M10', 'le déplacement tait sa durée', HU, 'duree: apercu.duree, ', '', aveux],
-  ['M11', 'une marche de faim dit « 0 S »', A2, 'prix = cout > 0 ? `${entier(cout / 1000)} S', 'prix = cout >= 0 ? `${entier(cout / 1000)} S', aveux],
+  ['M11', 'une marche de faim dit « 0 S »', A2, 'cout > 0 ? `${entier(cout / 1000)} S', 'cout >= 0 ? `${entier(cout / 1000)} S', aveux],
   ['M12', '« ou éloigne-le » là où le cœur ne bouge pas', HU, 'ligne: part ? LIGNE_SORT_PART : LIGNE_SORT', 'ligne: LIGNE_SORT_PART', aveux],
   ['M13', 'il ne se dit nulle part', HU, 'ligne: part ? LIGNE_SORT_PART : LIGNE_SORT', 'ligne: LIGNE_SORT', aveux],
   // W : les deux gardes de contre-s1-2a3-b.md, n2' (169 c)

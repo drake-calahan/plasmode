@@ -86,7 +86,10 @@ test('163 (a), 161 (b, d) : à la souris, ton corps se vise là où il est dessi
   const f = bancBras(); f.clic([52, 52]); assert.ok(f.ctl.bouton('deplacerCoeur')); f.clic(pres); assert.deepEqual(f.lances, [{ type: 'deplacerCoeur', coeur: 0, x: HAUT[0], y: HAUT[1] }], 'depuis la feuille du cœur');
   const t = bancBras(); t.ordre('tenir'); t.clic(pres); assert.deepEqual(t.soumis.map(o => [o.ordre, o.x, o.y]), [['tenir', ...HAUT]]);
   const g = bancBras(); g.glisser(pres, BAS); assert.deepEqual(g.soumis, [relier(HAUT, BAS)], 'le glisser parti du bras dessiné');
-  for (const [nom, cle] of [['relier', 'relierCorps'], ['coeur', 'coeurCorps'], ['tenir', 'tenirCible']]) {
+  // (refondu, décision 230 a, lot T3-1 : plus loin, [Cœur] vise le sol touché. Forme d'avant : « ['coeur', 'coeurCorps'] » dans la liste qui suit)
+  const s = bancBras(); s.ordre('coeur'); s.clic(loin); assert.deepEqual([s.soumis, s.lances], [[], [{ type: 'deplacerCoeur', coeur: 0, x: 70, y: 48 }]]);
+  const z = bancBras(); z.ordre('coeur'); mener(z, [70, 47]); z.touche('Enter'); assert.deepEqual(z.lances, [{ type: 'deplacerCoeur', coeur: 0, x: 70, y: 47 }], 'à la croix, la cellule sous elle');
+  for (const [nom, cle] of [['relier', 'relierCorps'], ['tenir', 'tenirCible']]) {
     const b = bancBras(); b.ordre(nom); b.clic(loin); assert.deepEqual([b.soumis, b.lances, message(b)], [[], [], cle], nom);
     const k = bancBras(); k.ordre(nom); mener(k, [70, 47]); k.touche('Enter'); assert.deepEqual([k.soumis, k.lances, message(k)], [[], [], cle], `${nom}, à la croix`);
   }
@@ -257,9 +260,11 @@ test('165 : la chute d\'un Relier dit sa cause, à sa place et au carnet — un 
 test('161 (b), 158 (d) : Cœur armé — la ligne dit le geste et le prix, les cellules que ton cœur atteint s\'éclairent, un toucher ouvre l\'aperçu, [Confirmer] l\'envoie', () => {
   for (const genre of ['souris', 'doigt', 'croix']) {
     const b = bancBras({ genre: genre === 'croix' ? 'souris' : genre }); assert.equal(toile(b).ordres.eclairees, null);
-    assert.ok(b.ordre('coeur')); assert.equal(net(TEXTES.aideOrdre(b.etat()).texte), 'Cœur : touche une cellule éclairée de ton corps · 2 S par pas, gratuit s\'il a faim');
-    // les cellules éclairées sont celles que la commande accepte : tout le corps que le cœur atteint, et lui seul
-    const E = toile(b).ordres.eclairees, sien = corpsAtteint(b.vue, 52 * W + 52); assert.equal(E.n, DEUX_BRAS.filter(([x, y]) => sien(y * W + x)).filter((c, k, l) => l.findIndex(d => d[0] === c[0] && d[1] === c[1]) === k).length, genre);
+    assert.ok(b.ordre('coeur')); assert.equal(net(TEXTES.aideOrdre(b.etat()).texte), 'Cœur : touche où l\'envoyer, même plus loin que ton corps · 2 S par pas, gratuit s\'il a faim');   // (décision 230 a, lot T3-1) forme d'avant : « touche une cellule éclairée de ton corps »
+    // les cellules éclairées sont celles que la commande accepte : tout le corps que le cœur atteint, et (décision 230 a, lot T3-1) d'une autre lueur, le sol qu'un passage y relie : ici, tout ce qui
+    // n'est ni un mur, ni une rivale vue. Forme d'avant : « et lui seul », E.n
+    const E = toile(b).ordres.eclairees, sien = corpsAtteint(b.vue, 52 * W + 52), enCorps = E.bandes.slice(0, E.nCorps).reduce((n, q, k) => n + (k % 3 === 2 ? q : k % 3 === 1 ? -q : 0), 0); assert.equal(E.n, b.vue.proprio.filter((q, i) => q <= 1 || (q !== 255 && b.vue.revele[i] === 0)).length);
+    assert.equal(enCorps, DEUX_BRAS.filter(([x, y]) => sien(y * W + x)).filter((c, k, l) => l.findIndex(d => d[0] === c[0] && d[1] === c[1]) === k).length, genre);
     if (genre === 'souris') { b.survol(HAUT); assert.equal(mot(b), 'Ton cœur ici'); }
     if (genre === 'croix') { mener(b, HAUT); b.touche('Enter'); } else b.clic(HAUT);
     assert.deepEqual([b.lances, b.soumis, resume(b)], [[{ type: 'deplacerCoeur', coeur: 0, x: HAUT[0], y: HAUT[1] }], [], 'apercu + feuille coeur'], genre);
@@ -348,12 +353,14 @@ test('161 (b) : les nombres que les mots de Relier et du Cœur disent sont ceux 
   assert.ok(net(TEXTES.texteRelierRefuse(CAUSES_RELIER.loin, 23)).includes(`23 cellules, ${RELIER_MAX} au plus`));
 });
 
-test('161 (b), 164 (h) : hors de ce que ton cœur atteint — le sol, une part détachée, Azur — la cause se dit là où l\'on touche, l\'ordre reste armé', () => {
-  for (const [monde, c] of [[{}, NU], [{ corps: DETACHES }, HAUT]]) {
-    const b = bancBras({ monde }); b.ordre('coeur'); b.clic(c);
+test('161 (b), 164 (h) : hors de ce que ton cœur atteint — un mur, Azur — la cause se dit là où l\'on touche, l\'ordre reste armé', () => {
+  // (refondu, décision 230 a, lot T3-1 : le sol et une part détachée se visent, le cœur va au plus près et attend ; un mur, non. Forme d'avant : « [[{}, NU], [{ corps: DETACHES }, HAUT]] », tous deux refusés)
+  for (const [monde, c] of [[{}, NU], [{ corps: DETACHES }, HAUT]]) { const b = bancBras({ monde }); b.ordre('coeur'); b.clic(c); assert.deepEqual([b.lances, message(b)], [[{ type: 'deplacerCoeur', coeur: 0, x: c[0], y: c[1] }], null]); }
+  for (const c of [[10, 12], [94, 94]]) {
+    const b = bancBras({}); assert.equal(b.vue.proprio[c[1] * W + c[0]], 255); b.ordre('coeur'); b.clic(c);
     assert.deepEqual([b.lances, resume(b), message(b), mot(b), b.etat().visee.refus], [[], 'coeur', 'coeurCorps', 'Ton cœur ne va pas ici', true], JSON.stringify(c));
   }
-  assert.equal(net(texteGeste({ cle: 'coeurCorps' })), 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.');
+  assert.equal(net(texteGeste({ cle: 'coeurCorps' })), 'Ton cœur ne peut pas aller là : aucun passage n\'y mène.');   // (décision 230 a, lot T3-1) forme d'avant : « Trop loin : ton cœur n'atteint que les cellules éclairées. Touche l'une d'elles. »
   const r = banc(); r.ordre('coeur'); r.clic([78, 70]); assert.deepEqual([r.lances, resume(r), message(r)], [[], 'coeur', 'rivale']); assert.equal(mot(r), 'C\'est Azur : touche une cellule éclairée');
   conforme(texteGeste({ cle: 'coeurCorps' })); conforme(mot(r));
 });
@@ -362,7 +369,8 @@ test('157 (m) : deux cœurs — Cœur prend celui dont le corps contient la cell
   const deux = [{ x: 52, y: 45, tresor: [30, 0, 0], plafond: [60, 0, 0] }, { x: 52, y: 60, tresor: [30, 0, 0], plafond: [60, 0, 0] }];
   for (const [c, rang] of [[HAUT, 0], [BAS, 1]]) { const b = bancBras({ monde: { coeurs: deux } }); b.ordre('coeur'); b.clic(c); assert.equal(b.lances[0]?.coeur, rang, JSON.stringify(c)); }
   const b = bancBras({ monde: { corps: DETACHES, coeurs: [{ x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] }, { x: 72, y: 45, tresor: [1, 0, 0], plafond: [60, 0, 0], provisoire: true }] } });
-  b.ordre('coeur'); b.clic(HAUT); assert.deepEqual([b.lances, message(b)], [[], 'coeurCorps']);
+  // (décision 230 a, lot T3-1) le premier cœur y va aussi près qu'il peut. Forme d'avant : « [[], 'coeurCorps'] »
+  b.ordre('coeur'); b.clic(HAUT); assert.deepEqual([b.lances, message(b)], [[{ type: 'deplacerCoeur', coeur: 0, x: HAUT[0], y: HAUT[1] }], null]);
 });
 
 test('161 (e), (j) : ni « 1 Appel » ni un début de ligne par « · » ne se coupe dans les aides neuves ; [Annuler] reste à la Route ; tous les textes neufs sont du lexique', () => {

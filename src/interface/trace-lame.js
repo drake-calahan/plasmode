@@ -32,7 +32,7 @@ export function tracerTraitLame(ctx, r, e = 1) {
 }
 
 const p = new PointEcran(), R = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, A = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 };
-/** (Décision 224 d) Les coupes qu'une rivale t'annonce (champ 60) : leur trait sur ton corps, là où tu le vois : deux rails à sa couleur. Tout ce qui se dessine coupera : plein, sans barre. */
+/** (Décision 224 d) Les coupes qu'une rivale t'annonce (champ 61) : leur trait sur ton corps, là où tu le vois : deux rails à sa couleur. Tout ce qui se dessine coupera : plein, sans barre. */
 export function tracerTraitsAnnonces(ctx, camera, vue, e = 1) {
   const T = vue.traitsAnnonces; if (T === undefined) return;
   for (let b = 0; b < TC_LIGNES * TC_LARGEUR; b += TC_LARGEUR) {

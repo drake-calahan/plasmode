@@ -31,7 +31,7 @@
 import {
   JOUEUR, PROPRIO_MUR, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, COMMANDES, RAISONS, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, GI_TENU_RAYON, GI_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
-import { cibleAppel, celluleCorpsAimantee, floconDessine, marquerAtteint } from './selection.js';
+import { cibleAppel, celluleCorpsAimantee, celluleDuCoeur, floconDessine, marquerAtteint } from './selection.js';
 import { gisementDe, passageVersPart, tenirConvient, tenirAttire, RAYON_Z } from './vue-ecran.js';
 import { JAMAIS, brasRalentis, epinglePremiere, refusDabord, refusTenir } from './offre.js';
 import { apercuRoute, cheminRouteDans, JALONS_MIN, JALONS_MAX } from './route.js';
@@ -203,14 +203,14 @@ export function coeursMobiles(vue, dans = []) {
   }
   return dans;
 }
-// Cœur : une cellule de ton corps que l'un de tes cœurs atteint, à l'aimant près ; de deux cœurs, le plus proche. La commande ouvre son
-// aperçu (sa feuille : le prix et la durée), que [Confirmer] envoie.
+// Cœur : une cellule de ton corps que l'un de tes cœurs atteint, ou tout sol qu'un passage y relie (décision 230 a ; celluleDuCoeur) ; de deux cœurs, le plus proche. La commande ouvre son
+// aperçu (sa feuille : le prix et la durée), que [Confirmer] envoie. Avant : ton corps seul.
 function viserCoeur({ vue, w, echelle, aimant, rivale = null, souche = 2 }) {
   const x0 = Math.floor(w.x), y0 = Math.floor(w.y), C = coeursMobiles(vue);
   if (rivale !== null) return surRivale('coeur', x0, y0, souche);
   let coeur = -1, cible = -1, dMin = Infinity;
   for (let r = 0; r < C.length; r++) {
-    const i = C[r] < 0 ? -1 : celluleCorpsAimantee(vue, w.x, w.y, echelle, aimantCorps(echelle, aimant), C[r]);
+    const i = C[r] < 0 ? -1 : celluleDuCoeur(vue, w.x, w.y, echelle, aimantCorps(echelle, aimant), C[r]);
     if (i < 0) continue;
     const d = Math.hypot((C[r] % vue.W) + 0.5 - w.x, Math.floor(C[r] / vue.W) + 0.5 - w.y);
     if (d < dMin) { dMin = d; coeur = r; cible = i; }
@@ -221,7 +221,7 @@ function viserCoeur({ vue, w, echelle, aimant, rivale = null, souche = 2 }) {
 }
 /** Les cellules des cœurs qui se déplacent, à la dernière lecture d'eclairerCoeur (repris de trace-ordres.js, eclairer). */
 export const MOBILES = [];
-/** (161 b) Les cellules où ton cœur peut aller, éclairées tant que l'ordre est armé : `marques[i]` = 1. Rend leur nombre. */
+/** (161 b) Les cellules où ton cœur peut aller, éclairées tant que l'ordre est armé : `marques[i]` = 1 dans ton corps, 2 au sol (décision 230 a). Rend leur nombre. */
 export function eclairerCoeur(vue, marques, seul = -1) {
   const C = coeursMobiles(vue, MOBILES); let n = 0;
   marques.fill(0);

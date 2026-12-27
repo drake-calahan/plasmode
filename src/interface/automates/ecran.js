@@ -395,11 +395,25 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     return true;
   }
 
+  // (lot T3-1, décision 230) la Route : sa case de la barre, un toucher par jalon (refait quand l'écran le refuse), puis la même case, qui dit alors [Envoyer] ; 3 essais
+  function poserRoute(d) {
+    for (let k = 0; k < ESSAIS; k++) {
+      fermer(); bouton('annulerOrdre');
+      if (!bouton('ordre', 'route')) return false;
+      const poses = () => controle.etat().jalons.length;
+      for (let n = 0; n < d.jalons.length && poses() === n; n++) for (let e = 0; e < ESSAIS && poses() === n; e++) toucher(point(d.jalons[n][0], d.jalons[n][1]));
+      if (poses() === d.jalons.length && bouton('envoyer')) return true;
+    }
+    bouton('annulerOrdre');
+    return false;
+  }
+
   /** Joue la commande `d` par gestes (J2) ; `o` : la sortie d'observer() de la décision. Rend vrai si elle est soumise. */
   function jouerJ2(d, o) {
     const C = o.carte;
     switch (d.type) {
       case 'appeler': {
+        if (d.ordre === 'route') return poserRoute(d);
         // (lot I3b) l'Appel de soin : [Nourrir d'abord] sur la feuille du site (siteSoin)
         if (d.typeAppel === 'soin') {
           const s = siteSoin(o, d);

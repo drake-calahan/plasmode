@@ -27,12 +27,14 @@ export function avecAttente(c) {
 /**
  * Ce que dit la ligne du bas à l'instant `t` : null sous une bulle (`bulle`, première rencontre ou proposition, ou null), sinon la ligne du carnet. Une ligne qui répète la bulle
  * (redite, rencontres.js) n'attend pas : elle est déjà dite. À appeler à chaque image, après carnet.avancer(t).
+ * (Décision 230 h) `feuille` : une feuille ou une question ouverte prend sa place. Montée au-dessus d'elle, la ligne s'écrivait sur la carte, sur le trajet qu'on lit : elle attend, comme sous une bulle ;
+ * celle d'une coupe annoncée (`presse`) n'est vraie qu'un moment, son temps court.
  */
-export function ligneDuBas(carnet, bulle, t) {
+export function ligneDuBas(carnet, bulle, t, feuille = false) {
   if (carnet === null) return null;
-  const dite = carnet.ligne();
-  carnet.attendre(bulle !== null && !redite(bulle, dite), t);
-  return bulle !== null ? null : dite;
+  const dite = carnet.ligne(), tue = bulle !== null ? !redite(bulle, dite) : feuille && dite?.presse !== true;
+  carnet.attendre(tue, t);
+  return bulle !== null || feuille ? null : dite;
 }
 
 /** La bulle de la première fois des ciseaux (premieres.js) : elle dit la coupe et le geste, comme la ligne qui presse. */

@@ -220,6 +220,7 @@ Deux autres textes le disaient aussi au mauvais moment. La feuille de l'endroit 
 - Une coupe annoncée par Azur fait taire la bulle « Coupe ici ». Le trait reste si la Lame est en main.
 - Le trait proposé reste dessiné tant que la Lame est en main, même sans sa bulle.
 - La sonde des parades de T2b-9 (`parades-215.mjs`) compte les coupes d'Azur parées sans regarder où la Lame s'arrête.
+- **Réunion avec T3-1** : les deux lots avaient pris le champ 60 de la trame. T3-1 garde le 60 (les trajets des cœurs) ; le trait des coupes annoncées est au champ 61, après le 57. La trame fait 80·N + 20 208 octets.
 - **Coût de l'image (217-4)**, borne + 10 % : tenu dans la vraie page, contre la réunion de la sortie 23 (6e5d8ee2). Rapport des deux temps, au banc distant :
 
 | | 1400 | 823 | 390 |

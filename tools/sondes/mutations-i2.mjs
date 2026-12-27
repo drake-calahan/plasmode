@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; F1 : resteActe lit aussi le compte des pas « C.suivi[2] »)
   // [id, nom, fichier, motif, remplacement, essais]
   ['G1', 'autodigestion hors de son cumul (89 g)', 'src/logique/sel.js',
     ' cu.pertes[k] += q; ad[k] += q;', ' cu.pertes[k] += q;', ['tests/sel-habituation.test.mjs']],
@@ -41,7 +42,7 @@ const MUTATIONS = [
   // regardait un refus en calcul (contre-i2.md, m2). Remplacée par l'oubli du calcul des pas restants. Depuis la
   // correction de m2, qui pose x = 0 pour un refus dès le calcul, elle est équivalente au code : F3 tient la branche.)
   ['F1', 'pas restants jamais lus à la fin du fantôme', 'src/jeu/fantome.js',
-    '  resteActe(m, F);\n', '', ['tests/fantome-acte2.test.mjs']],
+    '  resteActe(m, F, C.suivi[2]);\n', '', ['tests/fantome-acte2.test.mjs']],
   ['F2', 'coût sans le prix du pas', 'src/jeu/fantome.js',
     'C.suivi[1] : F.actePrix * F.actePas);', 'C.suivi[1] : F.actePas);', ['tests/fantome-acte2.test.mjs']],
   // (contre-i2.md, m2 et m3)

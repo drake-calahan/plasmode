@@ -385,7 +385,7 @@ test('S1-02, § 3.3 point 7 : un glyphe permanent par site, « 7 sur 10 » puis 
 // ---------------------------------------------------------------- § 3.4 et S1-07 les textes
 
 test('S1 § 3.4 : les réécritures retenues', () => {
-  assert.equal(T2.LIGNES_DEPLACER.horsCorps, 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.');
+  assert.equal(T2.LIGNES_DEPLACER.horsCorps, 'Ton cœur ne peut pas aller là : aucun passage n\'y mène.');   // (décision 230 a, lot T3-1) forme d'avant : « Trop loin : ton cœur n'atteint que les cellules éclairées. Touche l'une d'elles. »
   assert.equal(T2.LIGNES_ISSUE.dedale.plusDeCoeur, 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.');
   // (refondu à la tâche S1-2d, décision 189 : à 6 points, il agit ; forme d'avant : « (au-delà de 6, il agit) »)
   assert.equal(T1.menaceVigilance(8), 'Le laborantin t\'observe : 8 (dès 6, il agit).');
@@ -459,8 +459,9 @@ test('S1 § 3.4 : au Dédale, la carte de fin ne dit « Plus de cœur » que si 
 test('S1 § 3.5 : au Dédale, le panneau Objectif d\'U1 dit le but, l\'avancement et le temps', () => {
   const v = lire({ tic: 600, j3: { objectifActe: [11, 400, 0, 120, 0, 0, 0, 7200] } });
   for (const [l, h] of [[1400, 966], [823, 707], [369, 905]]) {
-    const p = modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(l, h, { j2: true, u1: true, portraitU1: true }), notions: [], lieuEcran: ecranDuLieu(lireLieu('dedale')) }).bandeau.panneau;
-    assert.deepEqual([p.but, p.condition, p.etape, p.temps, p.progres], ['Sors ton premier cœur', 'Mène-le hors du dernier cercle de murs.', 'Fait à 40 %', 'Temps restant 11:00', 400]);
+    const p = modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(l, h, { j2: true, u1: true, portraitU1: true }), notions: [], lieuEcran: ecranDuLieu(lireLieu('dedale')), versSortie: { pas: 62 } }).bandeau.panneau;
+    // (refondu, décision 230 e, lot T3-1 : les pas qui restent, tests/reperes-t31.test.mjs ; forme d'avant : « Fait à 40 % ») la barre reste
+    assert.deepEqual([p.but, p.condition, p.etape, p.temps, p.progres].map(t => (typeof t === 'string' ? t.replaceAll('’', '\'').replaceAll('\u00a0', ' ') : t)), ['Sors ton premier cœur', 'Mène-le hors du dernier cercle de murs.', 'Encore 62 pas jusqu\'à la sortie', 'Temps restant 11:00', 400]);
   }
 });
 

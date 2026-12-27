@@ -38,7 +38,8 @@ test('186 (a) : l\'aperçu dit les pas, le prix, ce que tu as et la durée : « 
   // au-delà de trois minutes, et celui qui n'arrive pas
   assert.equal(dit(31, 62, 0, FANTOME.marche), 'Déplacement : 31 pas · 62 S au plus, tu en as 0 · plus de 3 min');
   assert.equal(dit(27, 0, 0, FANTOME.marche), 'Déplacement : 27 pas · gratuit · plus de 3 min');
-  assert.equal(dit(31, 62, 15, -1), 'Déplacement : 31 pas · il n\'arrivera pas : ce bras se retire avant');
+  // (décision 230 b, lot T3-1 : l'ordre reste, il attend) forme d'avant : « 31 pas · il n'arrivera pas : ce bras se retire avant »
+  assert.equal(dit(31, 62, 15, -1), 'Déplacement : 31 pas · ce bras se retire avant : il attendra au bout');
   for (const t of [dit(31, 62, 15, 800), dit(27, 0, 0, 0), dit(31, 62, 0, 1800), dit(31, 62, 15, -1)]) conforme(t);
   // (vu à 390 × 844) la durée ne se coupe pas en deux : « environ 1 » en fin de ligne, « min 30 » dessous
   const brut = feuilleCoeurActe2({ tresor: 15, plafond: 15, apercu: { pas: 31, restants: 4, duree: 900, cout: 62000, refus: false, coeur: 0 } }).pourquoi.at(-1);
