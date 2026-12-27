@@ -1,5 +1,5 @@
 // T2b-10, critère 217-4 : l'image entière, peinture comprise, et son calcul, dans la vraie page, la version d'avant contre celle d'après, tour à tour.
-//   node essais/outils/image-217.mjs <copie d'avant> <copie d'après> <journal.json> <largeur> <hauteur> [--paires 24] [--images 32]
+//   node essais/outils/image-217.mjs <copie d'avant> <copie d'après> <journal.json> <largeur> <hauteur> [--paires 24] [--images 32] [--sansPeau 1] [--main 0|1|2]
 // Les deux copies reçoivent le même crochet de banc (rejouerEssai) : les ordres du journal, puis l'arrêt au même tic. Une seule page vit à la fois, l'autre est gelée ;
 // l'ordre change d'une paire à l'autre (A B B A). Trois mains : la souris au repos ; la souris qui court en cercles, un point neuf par image ; la Lame armée, le doigt qui
 // tire un trait et le promène. `image` : ms par image (32 images de suite, cadence libre) ; `calcul` : ms de JavaScript par image, geste compris.
@@ -29,12 +29,14 @@ const COMPTE = `(() => { let n = 0; const raf = window.requestAnimationFrame.bin
   window.__image = () => new Promise(ok => raf(t => { const l = [...file.values()]; file.clear(); const a = performance.now(); for (const f of l) try { f(t); } catch (e) { reportError(e); } window.__calcul += performance.now() - a;
     for (const g of toiles) { const f = g.getParameter(g.READ_FRAMEBUFFER_BINDING); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); g.bindFramebuffer(g.READ_FRAMEBUFFER, f); } ok(); }));
   const suite = () => setTimeout(async () => { if (!window.__mesure) await window.__image(); suite(); }, 250); suite(); })()`;
+// --sansPeau 1 : les dessins WebGL ne font rien (le corps et le fond, que ce lot ne touche pas, prennent plus d'une seconde par image sans carte graphique) : restent le calcul, les toiles de la carte et leur peinture
+const SANS = `(() => { for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; })()`;
 const nav = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--no-sandbox'] });
 const T0 = Date.now(), noter = (...x) => console.error(((Date.now() - T0) / 1000).toFixed(1), ...x), dormir = ms => new Promise(r => setTimeout(r, ms));
 async function ouvrir(racine, nom) {
   const s = await servir(racine), cx = await nav.newContext({ viewport: { width: larg, height: haut }, deviceScaleFactor: 1 }), page = await cx.newPage(), fautes = [];
   page.on('pageerror', e => fautes.push(String(e.message))); page.on('console', m => { if (m.type() === 'error') fautes.push(m.text()); });
-  await page.addInitScript(COMPTE);
+  await page.addInitScript(COMPTE); if (opt('sansPeau', 0) === 1) await page.addInitScript(SANS);
   await page.goto(`http://127.0.0.1:${s.address().port}/index.html?mute&banc&campagne=1&lieu=contact&graine=${J.graine}&vitesse=0&dpr=1`, { waitUntil: 'load' });
   const { seanceBanc } = await import(pathToFileURL(path.resolve(racine, 'tools/banc/seance-banc.mjs')).href), { LIEUX_ACTE_I } = await import(pathToFileURL(path.resolve(racine, 'src/jeu/campagne.js')).href);
   const lieux = Object.fromEntries([...LIEUX_ACTE_I, 'dedale', 'carmin'].map(n => [n, JSON.parse(readFileSync(path.join(racine, 'src/logique/lieux', n + '.json'), 'utf8'))]));
@@ -70,12 +72,14 @@ const TOUR = `async (main, n, cx, cy, r) => {
   if (main === 'lame') ev('pointercancel', cx, cy, 0, genre);
   window.__mesure = false; return out;
 }`;
+const compter = P => P.page.evaluate('(() => { const c = {}; for (const p of window.__v2.vue().proprio) c[p] = (c[p] ?? 0) + 1; return c; })()');
 const A = await ouvrir(AVANT, 'avant'), B = await ouvrir(APRES, 'après');
-console.log(JSON.stringify({ taille: [larg, haut], graine: J.graine, tics: [A.tic, B.tic], memeEtat: A.etat === B.etat, etats: [A.etat, B.etat] }));
+console.log(JSON.stringify({ taille: [larg, haut], graine: J.graine, tics: [A.tic, B.tic], memeEtat: A.etat === B.etat, sansPeau: opt('sansPeau', 0), cellules: [await compter(A), await compter(B)] }));
 const m = await A.page.evaluate(`(() => { const p = window.__v2.versEcran(${J.trait[2] + 0.5}, ${J.trait[3] + 0.5}), q = window.__v2.camera(); return { x: p.x, y: p.y, r: 10 * q.echelle }; })()`);
 await geler(A, true); await geler(B, true);
 const med = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[n >> 1] : (b[n / 2 - 1] + b[n / 2]) / 2; }, f = x => +x.toFixed(3);
-for (const main of ['repos', 'survol', 'lame']) {
+const MAINS = ['repos', 'survol', 'lame'].filter((n, k) => opt('main', k) === k);
+for (const main of MAINS) {
   const l = [];
   for (let k = 0; k < PAIRES; k++) {
     const o = {};
