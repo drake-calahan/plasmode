@@ -76,7 +76,8 @@ test('partie : création sur Éveil, rien de publié avant le premier tic, 3 tam
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « assert.equal(t.buffer.byteLength - (16 * 104 * 104 + 4880), 695228, »
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(t.buffer.byteLength - (16 * 104 * 104 + 4880), 695228, 'les champs du J2 : 63·N + 13 820 octets'); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-  assert.equal(t.buffer.byteLength - (16 * 104 * 104 + 5592), 695228, 'les champs du J2 : 63·N + 13 820 octets');
+  // à la décision 218 (lot T2b-10), le champ 57 suit le champ 59, N + 100 octets de plus ; forme d'avant : « 16 * 104 * 104 + 5592 »
+  assert.equal(t.buffer.byteLength - (17 * 104 * 104 + 5692), 695228, 'les champs du J2 : 63·N + 13 820 octets');
   assert.equal(prendreTrame(P), null, 'la même trame ne se prend pas deux fois');
   rendreTrame(P, t.buffer);
   assert.throws(() => rendreTrame(P, t.buffer), RangeError);

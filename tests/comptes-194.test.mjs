@@ -35,8 +35,8 @@ test('194 (b) : le champ 55 suit le champ 54 ; quarante-quatre colonnes, une par
   // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(D.champs.at(-1).numero, 55); […] assert.equal(D.taille, 79 * D.N + 18284 + 176); »
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « D.champs.at(-2).numero, 55 »
   // refondu à la troisième réunion (décision 199 (b), cahier du J3, § 0.81 : `passages`, 59, suit le champ 56) ; forme d'avant : « assert.equal(D.champs.at(-2).numero, 55); »
-  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-  assert.equal(D.champs.at(-4).numero, 55); assert.equal(P.decalage, D.parties.coups.decalage + 36); assert.equal(D.parties.cheminsPoussee.decalage, 79 * D.N + 18284 + 176);
+  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets ; à la décision 218 (lot T2b-10), 57 après eux : la place se lit depuis le champ 54, non depuis la fin (forme d'avant : « D.champs.at(-4).numero, 55 »)
+  assert.equal(D.champs[D.champs.findIndex(c => c.numero === 54) + 1].numero, 55); assert.equal(P.decalage, D.parties.coups.decalage + 36); assert.equal(D.parties.cheminsPoussee.decalage, 79 * D.N + 18284 + 176);
   assert.deepEqual([CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR, CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE], [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]);
 });
 

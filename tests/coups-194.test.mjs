@@ -63,8 +63,8 @@ test('194 (d), trame : le champ 54 suit le champ 53, Int32 × 9 ; colonnes nomm�
     // (puis `cheminsPoussee`, 56, par la même décision ; forme d'avant : « c = d.champs[d.champs.length - 2] »)
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », suit le champ 56) ; forme d'avant : « c = d.champs[d.champs.length - 3] »
     // (puis `passages`, 59, décision 199 (b), cahier du J3, § 0.81 ; la trame fait 79·N + 19 132 octets ; forme d'avant : « c = d.champs[d.champs.length - 3] » et « 79 * N + 18700 »)
-    // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.length - 5];
+    // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets ; à la décision 218 (lot T2b-10), 57 après eux : la place se lit depuis le champ 53 (forme d'avant : « d.champs[d.champs.length - 5] »)
+    const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.findIndex(x => x.numero === 53) + 1];
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [54, 'coups', 'Coups du joueur sur la rivale', 79 * N + 18248, 36]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['coups', 'Int32', 1, 9]]);
     // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : le champ 55, `comptes`, suit le champ 54 ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18284); »
