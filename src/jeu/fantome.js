@@ -23,13 +23,13 @@ import { FANTOME_SAUVEE } from '../logique/trame-format.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
 import { TYPE_MORSURE } from '../logique/intention.js';
-import { coeurAttend, pasGratuit, PRIX_PAS_COEUR, TICS_PAS } from '../logique/coeur.js';
+import { coeurAttend, pasGratuit, PRIX_PAS_COEUR, TICS_PAS, partsPromises, PROMESSES, DELAI_SECOND } from '../logique/coeur.js';
 import { ecrireTrajet } from '../logique/trame.js';
 import { trocRendu } from '../logique/troc.js';
 import { apercuRendre, brancheRendre, parCellule } from '../logique/rendre.js';
 import { RENDRE_MANGE, RENDRE_SU } from '../logique/trame-format.js';
 import { ecrireChemin } from '../logique/poussee.js';
-import { PP_LARGEUR, PP_EPINGLE, PP_RAISON, PP_DETAIL, TJ_LARGEUR, TJ_AU_DELA, TJ_COURUS, RP_RESTE, RF_LIGNES, PHRASES_LAME } from '../logique/trame-format.js';
+import { PP_LARGEUR, PP_EPINGLE, PP_RAISON, PP_DETAIL, TJ_LARGEUR, TJ_AU_DELA, TJ_COURUS, RP_RESTE, RF_LIGNES, PHRASES_LAME, ETATS_SECOND } from '../logique/trame-format.js';
 import { cheminsDuRepas } from '../logique/repas.js';
 import { coeurVise, rivaleVisee } from '../logique/trame.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
@@ -117,6 +117,8 @@ function creerContexte(P) {
     marche: 0,
     // (T3-3) un bras rendu : `fondu`, le tic, compté par pouls, où il a fini de fondre (0 : pas encore) ; `sans`, les tics joués sans l'ordre dans la suite ; `gain`, ce que l'ordre change au gain du pouls qui suit la fonte (S) ; `gainSu`, elle est finie
     fondu: 0, sans: 0, gain: 0, gainSu: false,
+    // (T3-3, décision 242 b) une coupe : dans combien de tics un second cœur naît dans la part qu'elle détache (0 : aucun promis), la cellule où, et si quelqu'un la touche : son attente recommence
+    second: 0, secondLieu: -1, secondTouche: false,
   };
   return c;
 }
@@ -184,7 +186,7 @@ export function lancerFantome(P, commande, options) {
   F.commande = c; F.code = c !== null && typeof c.type === 'string' && COMMANDES[c.type] !== undefined ? COMMANDES[c.type] : (c === null ? 0 : 7);
   F.cible = c !== null && Number.isInteger(c.cible) ? c.cible : 0;
   F.tics = tics; F.joues = 0; F.fini = false; F.annule = false; F.moyenneTic = 0; F.refus = 0;
-  F.nMorts = 0; F.nChutes = 0; F.humeur = 0; F.prise = -1; F.marche = 0; F.temoin = 0; F.fondu = 0; F.sans = 0; F.gain = 0; F.gainSu = false;
+  F.nMorts = 0; F.nChutes = 0; F.humeur = 0; F.prise = -1; F.marche = 0; F.temoin = 0; F.fondu = 0; F.sans = 0; F.gain = 0; F.gainSu = false; F.second = 0; F.secondLieu = -1; F.secondTouche = false;
   C.suivi[0] = c !== null && c.type === 'deplacerCoeur' && Number.isInteger(c.coeur) ? c.coeur + 1 : 0;
   // copie et commande ; l'effet direct
   copierEtAppliquer(C, P, c, null);
@@ -602,8 +604,27 @@ function conclure(C, F) {
   for (let o = 2; o < m.organismes.length && o < C.humeur0.length; o++) if (F.cible === 0 || F.cible === o) h += m.organismes[o].humeur[0] - h0[o];
   F.humeur = h;
   resteActe(m, F, C.suivi[2]);
+  promettreSecond(C, F);
   void t1;
   F.statut = PRET; F.fini = true;
+}
+
+// (T3-3, décision 242 b) Au bout du pouls, la règle promet-elle un second cœur à une part que cette coupe a détachée ? La même lecture que le champ 58 (coeur.js, partsPromises), dans la
+// jumelle : ce que le joueur ne voit pas d'une rivale n'y est pas dit. De deux parts, la plus grande. Mesuré : docs/v2/s1/lot-t3-3.md.
+function promettreSecond(C, F) {
+  if (F.code !== COMMANDES.couper || (F.refus !== 0 && F.refus !== RAISONS['cœur'])) return;
+  const m = C.J.monde, id = F.cible > 0 ? F.cible : 1, org = m.organismes[id], P = PROMESSES, corps = m.corps, d = C.direct;
+  if (org === undefined) return;
+  const n = partsPromises(m, org, id === 1 ? null : m.organismes[1].revele), t0 = m.tic - F.joues;   // t0 : le tic de l'ordre
+  let mieux = -1;
+  for (let p = 0; p < n; p++) {
+    if (P.etat[p] !== ETATS_SECOND.attend || (id !== 1 && P.vue[p] < 0) || (mieux >= 0 && P.cellules[p] <= P.cellules[mieux])) continue;
+    let detachee = false;
+    for (let a = 0; a < org.n && !detachee; a++) { const i = org.liste[a]; detachee = corps[i] === P.corps[p] && (d[i] & 2) !== 0; }
+    if (detachee) mieux = p;
+  }
+  if (mieux < 0) return;
+  F.second = P.depuis[mieux] + DELAI_SECOND - t0; F.secondLieu = id === 1 ? P.place[mieux] : P.vue[mieux]; F.secondTouche = P.depuis[mieux] - t0 >= 10;
 }
 
 /**
