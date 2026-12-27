@@ -94,6 +94,8 @@ test('221 (b) : elle paraît à la seconde lecture, s\'en va quand la Lame est a
   let t = 0; const suite = (sc, n, etat) => Array.from({ length: n }, () => lire(sc, t += PAS_PROPOSITION, etat));
   const un = suite(s, 8); assert.ok(un.indexOf('lame') >= 1 && un.indexOf('lame') <= 3, un.join()); assert.equal(lire(s, t += 5, { lame: true }), null, 'la Lame armée, elle a servi'); assert.ok(suite(s, 6).every(x => x === null), 'désarmée, elle ne se redit pas aussitôt');
   suite(u, 4); assert.ok(suite(s, 2 * (REVIENT_LAME - 10)).every(x => x === null), 'avant l\'heure'); assert.ok(suite(s, 40).includes('lame'), 'elle revient');
+  const R = creerPropositions({ notions: NOTIONS }); let n = 0, avant = null; for (let k = 1; k <= 2 * (DUREE_PROPOSITION + REVIENT_LAME) + 20; k++) { const id = s.lire(v => { v.tic = PAS_PROPOSITION * k; R.avancer(v.tic / 10, { etat: {} }); R.trame(v, v.tic / 10, { etat: {} }); return R.proposition()?.id ?? null; }); if (id === 'lame' && avant !== 'lame') n++; avant = id; }
+  assert.equal(n, 1, 'sa cause jamais tue, une seule fois');
   assert.ok(REVIENT_LAME >= DUREE_PROPOSITION);
 });
 test('221 (b), 224 (e) : le trait proposé se dessine avec sa bulle, puis reste tant que la Lame est armée ; ni sans l\'une ou l\'autre, ni pendant l\'aperçu d\'une coupe, ni sans trait à trouver', () => {
@@ -161,6 +163,9 @@ test('221 (b), 217-1 : un flocon à une case de ce qui reste, un bout d\'elle à
   const rayon = 2, ras = COEUR[1] - 1 - rayon; assert.deepEqual([dit({ flocon: { x: 78, y: ras, rayon } }), dit({ flocon: { x: 78, y: ras - 2, rayon } })], [false, true], 'un flocon');
   // un second bras contourne la coupe par le haut, jusqu'au bout qui mange ; son pied est à `trou` cases du corps qui reste
   const detour = trou => [...segment(78, 60 - 1 - trou, 78, 50), ...segment(78, 50, 90, 50), ...segment(90, 50, 90, 60)]; assert.deepEqual([dit({ plus: detour(0) }), dit({ plus: detour(1) }), dit({ plus: detour(2) })], [false, false, true], 'un bout d\'elle');
+  // le bout qui mange, sous la pénombre : la carte montre son chemin, et un bras d'elle, vu, en est à une case libre
+  const ombre = trou => { const v = fabrique({ plus: [...segment(76, 59, 76, 50), ...segment(76, 50, 90, 50), ...segment(90, 50, 90, 60 - 1 - trou)] }); for (let x = 87; x <= 90; x++) { v.proprio[un([x, 60])] = F.PROPRIO_LIBRE; v.revele[un([x, 60])] = 0; } return traitQuiAffame(v) !== null; };
+  assert.deepEqual([ombre(1), ombre(3)], [false, true], 'dans l\'ombre');
   // un bras part du cœur en diagonale : la règle le dit coupé de lui tant que ses deux coins sont pris ; tes cellules peuvent mourir, un mur non
   const biais = [...segment(75, 59, 75, 50), ...segment(75, 50, 90, 50), ...segment(90, 50, 90, 60)]; assert.deepEqual([dit({ plus: biais, moi: [[76, 59], [75, 60]] }), dit({ plus: biais, murs: [[76, 59], [75, 60]] })], [false, true], 'une diagonale');
 });
@@ -168,4 +173,6 @@ test('221 (b) : le trait proposé coupe d\'un bout à l\'autre : ses cases, lues
   for (const k of [6, 10, 14, 18, 22, 26, 30]) { const s = scene({ k }), t = trait(s); if (t !== null) assert.equal(s.lire(v => traitALaPortee(v, t.coupe) === t.coupe), true, `case ${k}`); }
   // un escalier de lumière : ses cases se touchent par les coins, le demi-pas entre deux tombe dans l'ombre
   const v = fabrique(); v.porteeLame.fill(0); for (const q of [[83, 61], [84, 60], [85, 59]]) v.porteeLame[un(q)] = F.PL_TRAIT; const t = traitQuiAffame(v); if (t !== null) assert.equal(traitALaPortee(v, t.coupe), t.coupe);
+  // quatre cases éclairées en travers de son bras : le trait de la première à la dernière sort de la lumière en route, celui de deux d'entre elles, non
+  const w = fabrique(); w.porteeLame.fill(0); for (const q of [[80, 60], [80, 61], [80, 62], [81, 63]]) w.porteeLame[un(q)] = F.PL_TRAIT; const q = traitQuiAffame(w); assert.notEqual(q, null); assert.equal(traitALaPortee(w, q.coupe), q.coupe);
 });

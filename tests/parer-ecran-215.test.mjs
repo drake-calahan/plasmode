@@ -81,11 +81,12 @@ test('215 (d) : le trait des ciseaux, là où ta Lame porte : en travers de son 
 
 test('224 (a, c) : la Lame s\'arrête où s\'arrête sa portée : le trait des ciseaux est celui dont la part éclairée prend la cellule, et c\'est cette part qu\'un cœur arrête ; sans lui, « trop loin »', () => {
   // éclairé case par case, tout le trait (PL_TRAIT) ; la règle coupe la part de suite depuis le départ (coupe.js, bornee)
-  const trait = (cases, o = {}) => { const v = lire(o); v.porteeLame.fill(0); for (const [x, y] of cases) v.porteeLame[y * W + x] = F.PL_TRAIT; const p = parade(v, AZUR, ...P); if (p.commande !== null) assert.ok(passe(traitALaPortee(v, p.commande), P)); return p; };
+  const trait = (cases, o = {}) => { const v = lire(o); v.porteeLame.fill(0); for (const [x, y] of cases) v.porteeLame[y * W + x] = F.PL_TRAIT | F.PL_BOUT; const p = parade(v, AZUR, ...P); if (p.commande !== null) assert.ok(passe(traitALaPortee(v, p.commande), P)); return p; };
   const bouts = ({ commande: c }) => [[c.x0, c.y0], [c.x1, c.y1]].map(String).sort();
   assert.deepEqual(bouts(trait([[66, 50], [64, 52], [65, 52]])), ['64,51', '68,53'], 'en travers, elle s\'arrête deux cases avant');
+  assert.deepEqual(bouts(trait([[66, 50], [64, 52], [65, 52]], { elle: [...BRAS, [66, 49], [66, 50], [66, 51]] })), ['64,51', '68,53'], 'une autre cellule d\'elle sous la part éclairée ne suffit pas');
   assert.deepEqual([trait([[66, 50]]).commande, trait([[66, 50]]).raison], [null, F.RAISONS.horsTerritoire]);
-  const v = lire(); v.porteeLame.fill(0); v.porteeLame[50 * W + 66] = F.PL_TRAIT; const d = doigt(v, VUE), r = d.toucher(d.ecran(...P)); assert.deepEqual([r.soumis.length, refus(r)], [0, TROP_LOIN]);
+  const v = lire(); v.porteeLame.fill(0); v.porteeLame[50 * W + 66] = F.PL_TRAIT | F.PL_BOUT; const d = doigt(v, VUE), r = d.toucher(d.ecran(...P)); assert.deepEqual([r.soumis.length, refus(r)], [0, TROP_LOIN]);
   // son cœur en (66, 49), contre le bout dans l'ombre : la part éclairée part après lui
   const elle = [...BRAS, [66, 49], [66, 50], [66, 51]], c = trait([[66, 51], [66, 52], [66, 53], [66, 54]], { elle, s1: { vivres: [66, 49, 200, 3, 0, 0] } }).commande; assert.deepEqual([c.x0, c.y0, c.x1, c.y1], [66, 50, 66, 54]);
 });

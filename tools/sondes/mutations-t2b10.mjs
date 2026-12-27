@@ -23,7 +23,8 @@ const MUTATIONS = [
   ['N2', 'un flocon vide nourrit encore', RE, 'if (r > 0) { bits', 'if (r >= 0) { bits', repas],
   ['N3', 'l\'annonce lit une cellule cachée', RE, '(revele !== null && revele[j] !== 1 && montre[j] === 0) || ', '', repas],
   ['N4', 'l\'annonce oublie les cellules des chemins montrés', RE, 'revele[j] !== 1 && montre[j] === 0', 'revele[j] !== 1', repas],
-  ['N5', 'son cœur caché, son repas paraît', TR, 'if (az === null || vi[VI_X] < 0) return;\n  const n = cheminsDuRepas', 'if (az === null) return;\n  const n = cheminsDuRepas', repas],
+  // (forme d'avant : la garde seule ôtée ; elle survivait, le parcours parti d'une case hors du monde ne trouvant rien)
+  ['N5', 'son cœur caché, son repas paraît', TR, 'if (az === null || vi[VI_X] < 0) return;\n  const n = cheminsDuRepas(monde, az.id, vi[VI_Y] * monde.L + vi[VI_X],', 'if (az === null) return;\n  const n = cheminsDuRepas(monde, az.id, az.etat.coeurs[0].cellule,', repas],
   ['N6', 'l\'aperçu parle d\'un cœur que tu ne vois pas', FA, 'if (revele[coeur] !== 1) { t.phrase = PHRASES_LAME.pasVu; return; }', '', repas],
   ['N7', 'l\'aperçu promet une faim déjà là', FA, 'if (cheminsDuRepas(src, az.id, coeur, null, null, W.montre, 0) === 0) { t.phrase = PHRASES_LAME.dejaPlus; return; }', 'cheminsDuRepas(src, az.id, coeur, null, null, W.montre, 0);', repas],
   ['N8', 'il dit toujours « ne mangera plus »', FA, 't.phrase = t.n > 0 ? PHRASES_LAME.encore : PHRASES_LAME.plus;', 't.phrase = PHRASES_LAME.plus;', repas],
@@ -49,7 +50,7 @@ const MUTATIONS = [
   ['L11', 'aucune barre où elle s\'arrête', TL, "  if (a < 1) ligne(ctx, vx - bx, vy - by, vx + bx, vy + by, COULEURS_LAME.trait, PLEIN, e);\n", '', portee],
   ['L12', 'le refus ne dit pas quoi faire', RT, ' : approche ton corps.', '.', portee],
   // P : la coupe que l'écran propose (221 b)
-  ['P1', 'elle se propose sans Appel libre', CP, ' || !(vue.jetons[JE_LIBRES] > 0)', '', propose],
+  // (P1, « elle se propose sans Appel libre », ôtée : refusCoupe le refuse aussi ; la garde de traitQuiAffame n'évite que la recherche)
   ['P2', 'elle se propose quand un autre flocon le nourrit', CP, ' || mangeEncore(vue, coeur, c)) continue;', ') continue;', propose],
   ['P3', 'un flocon que tu n\'as pas vu ne compte pas', CP, 'if (F[r * RF_LARGEUR + RF_NUMERO] >= 0) sol[', 'if (false) sol[', propose],
   ['P4', 'un flocon à une case ne compte pas', CP, 'const TOUT_PRES = 1;', 'const TOUT_PRES = 0;', propose],
@@ -76,7 +77,7 @@ const MUTATIONS = [
   ['A6', 'la page ne le dessine pas', EC, '    tracerTraitsAnnonces(ctx, camera, vue, d.e);', '    void tracerTraitsAnnonces;', azur],
   ['A7', 'il se dessine en tirets, comme refusé', TL, 'ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS_LAME.noir; ctx.lineWidth = FOND_RAILS * e;', 'ctx.setLineDash(TIRETS); ctx.strokeStyle = COULEURS_LAME.noir; ctx.lineWidth = FOND_RAILS * e;', azur],
   ['A8', 'il est à une demi-case', TL, 'versEcranDans(camera, 2 * T[b + TC_X0] + 1, 2 * T[b + TC_Y0] + 1, p, 0.5)', 'versEcranDans(camera, 2 * T[b + TC_X0], 2 * T[b + TC_Y0], p, 0.5)', azur],
-  ['A9', 'sa ligne vide se dessine', TL, 'if (!(T[b + TC_ORG] > 0)) continue;', '', azur],
+  // (A9, « sa ligne vide se dessine », ôtée : une ligne vide a ses deux bouts au même point, et un trait sans longueur ne se dessine pas)
   ['A10', 'il a la couleur du tien', TL, 'ctx.strokeStyle = COULEURS_LAME.sienne;', 'ctx.strokeStyle = COULEURS_LAME.trait;', azur],
   ['A11', 'ses deux rails n\'en font qu\'un', TL, 'const RAIL = 2.6,', 'const RAIL = 1.2,', azur],
   ['A12', 'la tige des ciseaux passe sur le trait', SI, 'if (aCote(x, y, o.ax, o.ay, u, w) < PRES_TRAIT * e) return false;', '', azur],
