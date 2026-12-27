@@ -7,7 +7,7 @@
 import {
   JOUEUR, VIDE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE,
   EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES,
-  OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
+  OR_SEUIL, OR_RESTE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
   IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE,
@@ -17,7 +17,7 @@ import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selecti
 import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
-import { morceauRompu } from './route.js';
+import { morceauRompu, manqueDeRoute } from './route.js';
 import { creerBoucles, organePerdu } from './boucle.js';
 import { teteAppel, detourAppel, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
@@ -26,7 +26,7 @@ import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './
 import {
   etiquetteRupture, ligneRupture, BOUCLE_PERDUE, ligneBoucle, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ODEUR_SUIVIE, LIGNE_ODEUR, COEUR_HORS_DE_VUE, LIGNE_HORS_DE_VUE, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ODEUR_SUIVIE, LIGNE_ODEUR, COEUR_HORS_DE_VUE, LIGNE_HORS_DE_VUE, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS, routeCourte, ligneRouteFinie,
 } from './textes/ressenti.js';
 import { creerGain } from './gain.js';
 import { creerSeconds, DUREE_NOMME } from './seconds.js';
@@ -198,7 +198,7 @@ export function creerRessenti() {
         // (165) sa chute dit sa cause ; son Appel est rendu
         modele.ruptures.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: PASSAGE_PERDU, t0: t, soi: true });
         annonces.push({ cle: 'relierTombe', texte: texteChuteRelier(a2) });
-      } else if (type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);
+      } else if (type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) { if (!routeFinie(vue, a1)) trou(vue, a3); }
       else if (type === EVENEMENTS.poussee && a1 === JOUEUR) onde(vue, a2);
       else if (type === EVENEMENTS.marque && a3 === JOUEUR) modele.marques.push({ categorie: a1, fait: a2 });
       else if (type === EVENEMENTS.coeurSuccede && a3 === JOUEUR) relais(vue, a2 % W, (a2 - a2 % W) / W);
@@ -216,6 +216,26 @@ export function creerRessenti() {
     if (delie >= 0 && t - ticRupture > APPARIEMENT) separe(vue, delie);
     const perdue = boucles.suivre(vue); if (perdue !== null) boucle(vue, perdue);
     while (modele.ruptures.length > RUPTURES_MAX) modele.ruptures.shift();
+  }
+  // (T2b-11, nº 6) les Routes du joueur à leur dernier jalon, à la trame d'avant : numéro, cellule du jalon d'avant, cellule du dernier. Celle qu'un autre bras vient de finir le dit, au bout du sien
+  const finales = new Int32Array(3 * EP_LIGNES).fill(VIDE);
+  function suivreRoutes(vue) {
+    const E = vue.epingles, O = vue.ordres, W = vue.W;
+    for (let r = 0; r < EP_LIGNES; r++) {
+      const b = r * OR_LARGEUR, n = O === undefined || E[r * EP_LARGEUR + EP_TYPE] !== TYPES_EPINGLE.route ? 0 : O[b + OR_NB_JALONS], p = b + OR_X1 + 2 * n;
+      finales[3 * r] = n > 1 && O[b + OR_JALON] === n ? E[r * EP_LARGEUR + EP_NUMERO] : VIDE;
+      if (finales[3 * r] !== VIDE) { finales[3 * r + 1] = O[p - 3] * W + O[p - 4]; finales[3 * r + 2] = O[p - 1] * W + O[p - 2]; }
+    }
+  }
+  function routeFinie(vue, numero) {
+    for (let k = 0; k < finales.length; k += 3) if (finales[k] === numero) {
+      const m = manqueDeRoute(vue, finales[k + 1], finales[k + 2]);
+      if (m.n === 0) return false;   // son bras y est
+      if (m.n > 0) modele.parees.push({ x: m.c % vue.W, y: (m.c - m.c % vue.W) / vue.W, texte: routeCourte(m.n), age: 0, t0: vue.tic });
+      annonces.push({ cle: 'route', texte: ligneRouteFinie(m.n) });
+      return true;
+    }
+    return false;
   }
   // (décision 155 f) un bras est arrivé sur son épingle, qui s'efface : le trou qui reste devant l'autre bras, et quoi faire
   function trou(vue, i) {
@@ -531,7 +551,7 @@ export function creerRessenti() {
   return {
     trame(vue) {
       annonces = [];
-      if (vue.tic < dernierTic) { suiviBras.oublier(); tues.length = 0; perdus.clear(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); ticRupture = ticSecond = -Infinity; coeursAvant = []; }
+      if (vue.tic < dernierTic) { finales.fill(VIDE); suiviBras.oublier(); tues.length = 0; perdus.clear(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); ticRupture = ticSecond = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic, reprise = dernierTic < 0 || vue.tic < dernierTic;
       if (neuve) { issues.trame(vue); for (const o of issues.finies) modele.parees.push({ x: o.x, y: o.y, texte: (o.prise ? morsurePrise : morsureSansCible)(o.n), age: 0, t0: vue.tic, prise: o.prise }); evenements(vue); }
       if (reprise) { reprendreSorts(vue); if (ticSecond < 0) ticSecond = vue.tic; }   // (203 d) une partie reprise nomme d'abord ses seconds cœurs
@@ -541,7 +561,7 @@ export function creerRessenti() {
       vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic); vieillir(modele.parees, DUREE_PAREE, vue.tic);
       trous(vue); bouclesRefaites(vue); brasDesRivales(vue, neuve);
       seconds.trame(vue); pression.trame(vue); services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); part(); sites(vue);
-      coeursAvant = coeursDe(vue);
+      coeursAvant = coeursDe(vue); suivreRoutes(vue);
     },
     annonces: () => annonces,
     modele,

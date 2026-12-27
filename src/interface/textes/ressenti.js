@@ -428,6 +428,11 @@ export const LIGNE_AUTRE_BRAS = I('Ton Appel repart de ce bras : il est plus pr�
 /** (T2b-1b, décision 192 c) La fin d'une Route suit une odeur de même. */
 export const ODEUR_SUIVIE_ROUTE = I('L\'odeur menait ici : ta Route finit à ce flocon');
 export const LIGNE_ODEUR_ROUTE = I('L\'odeur que suivait ta Route s\'est montrée : elle finit maintenant à ce flocon.');
+/** (T2b-11, le huitième joueur neuf, nº 6) Une Route qu'un autre bras a finie avant elle : ce qui manque au sien, `n` cellules, au bout du bras et au carnet ; n < 0 : ce bras n'est plus là, rien ne se
+ * compte. Forme d'avant : l'épingle s'effaçait sans un mot. */
+const courte = n => `${n} cellule${n > 1 ? 's' : ''} trop courte`;
+export const routeCourte = n => `Route finie : ${courte(n)}`;
+export const ligneRouteFinie = n => `Route finie : un autre bras est arrivé le premier.${n > 0 ? ` Celle-ci reste ${courte(n)}.` : ''}`;
 /** (§ 3.3, point 7) Un site : sa maturité sur 10. */
 export const siteMaturite = k => (k >= 10 ? 'mûr' : `${k} sur 10`);
 

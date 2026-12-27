@@ -30,15 +30,15 @@ function departs(vue) {
 test('T2b-11 (nº 6) : son cas rejoué — le second trait de sa Route de gauche part du bras gauche, qui a passé le premier jalon, même quand le droit est plus près ; elle s\'efface quand le droit arrive, et l\'écran dit ce qui lui manque', () => {
   const R = creerRessenti(), vus = [], dits = []; let fin = null;
   rejouer(1900, vue => {
-    R.trame(vue); if ([1150, 1400, 1800].includes(vue.tic)) vus.push(departs(vue));
+    R.trame(vue); if ([1150, 1400, 1600].includes(vue.tic)) vus.push(departs(vue));
     for (const a of R.annonces()) if (a.cle === 'route') dits.push([vue.tic, net(a.texte)]);
-    if (dits.length > 0 && fin === null) fin = { vue, tic: vue.tic, proprio: Uint8Array.from(vue.proprio), W: vue.W, gisement: vue.gisement, mots: R.modele.parees.filter(p => p.t0 === vue.tic).map(p => [p.x, p.y, net(p.texte)]) };
+    if (dits.length > 0 && fin === null) fin = { proprio: Uint8Array.from(vue.proprio), W: vue.W, mots: R.modele.parees.filter(p => p.t0 === vue.tic).map(p => [p.x, p.y, net(p.texte)]) };
   });
   for (const [gauche, droite] of vus) { assert.ok(gauche[0] <= 53, `le trait de gauche part en ${gauche}`); assert.ok(droite[0] >= 60, `celui de droite en ${droite}`); }
   assert.equal(vus.length, 3); assert.equal(dits.length, 1, JSON.stringify(dits)); assert.equal(dits[0][0], 1879);
-  // la vérité, refaite sans le module : les pas du bout gauche (le corps à gauche de la case 56, sous le rocher) à la première case du flocon
-  const G = v => F.JOUEUR === fin.proprio[v]; let mieux = Infinity, ou = null;
-  for (let y = 62; y < 76; y++) for (let x = 44; x < 56; x++) if (G(y * fin.W + x)) for (let v = 60; v < 88; v++) for (let u = 44; u < 72; u++) if (fin.vue.gisement[v * fin.W + u] === fin.vue.gisement[73 * fin.W + 57]) { const d = Math.max(Math.abs(u - x), Math.abs(v - y)); if (d < mieux) { mieux = d; ou = [x, y]; } }
+  // la vérité, refaite sans le module, à la trame où elle s'efface : les cases vides entre le bras gauche (ton corps à gauche de la case 56, sous le rocher) et ce qui est déjà au flocon (à 3 cases de la cible)
+  const P = fin.proprio, moi = (x, y) => P[y * fin.W + x] === F.JOUEUR; let mieux = Infinity, ou = null;
+  for (let y = 62; y < 70; y++) for (let x = 44; x < 55; x++) if (moi(x, y)) for (let v = 69; v < 78; v++) for (let u = 53; u < 62; u++) if ((u - 57) ** 2 + (v - 73) ** 2 <= 9 && moi(u, v)) { const d = Math.max(Math.abs(u - x), Math.abs(v - y)) - 1; if (d < mieux) { mieux = d; ou = [x, y]; } }
   const n = Number(/reste (\d+) cellules? trop courte/.exec(dits[0][1])[1]); assert.equal(n, mieux); assert.deepEqual(fin.mots, [[...ou, `Route finie : ${n} cellules trop courte`]]);
   assert.equal(dits[0][1], `Route finie : un autre bras est arrivé le premier. Celle-ci reste ${n} cellules trop courte.`); conforme(dits[0][1]); conforme(fin.mots[0][2]);
 });
@@ -53,11 +53,11 @@ const ATTEINTE = [{ type: 'intentionAtteinte', a1: 4, a2: 1, a3: 60 * W + 52 }];
 function dit(avant, apres, o = {}) { const R = creerRessenti(); R.trame(lire(300, avant, o)); R.annonces(); R.trame(lire(301, apres, { ...o, posee: false, evenements: ATTEINTE, ...o.fin })); return R.annonces().filter(a => a.cle === 'route' || a.cle === 'trou').map(a => net(a.texte)); }
 
 test('T2b-11 : arrivée par son propre bras, la Route s\'efface sans un mot ; à une cellule, le singulier ; son bras mort, la phrase sans le nombre ; levée par le joueur, rien', () => {
-  const pres = [...G, ...segment(40, 49, 49, 49), ...segment(49, 50, 49, 56)];
-  assert.deepEqual(dit([...G, ...D], [...G, ...D]), ['Route finie : un autre bras est arrivé le premier. Celle-ci reste 10 cellules trop courte.']);
-  assert.deepEqual(dit([...pres, ...D], [...pres, ...D]), ['Route finie : un autre bras est arrivé le premier. Celle-ci reste 2 cellules trop courte.']);
-  assert.deepEqual(dit([...pres, [49, 57], ...D], [...pres, [49, 57], ...D]), ['Route finie : un autre bras est arrivé le premier. Celle-ci reste 1 cellule trop courte.']);
-  const la = [...pres, [49, 57], [50, 58]]; assert.deepEqual(dit(la, la), [], 'arrivée'); assert.deepEqual(dit([...la, ...D], [...la, ...D]), [], 'les deux arrivées');
+  const pres = [...G, ...segment(40, 49, 49, 49), ...segment(49, 50, 49, 56)], bout = [...pres, [49, 57], [50, 58]];
+  assert.deepEqual(dit([...G, ...D], [...G, ...D]), ['Route finie : un autre bras est arrivé le premier. Celle-ci reste 11 cellules trop courte.'], 'de (40, 48) à (51, 59), au bord du flocon');
+  assert.deepEqual(dit([...pres, ...D], [...pres, ...D]), ['Route finie : un autre bras est arrivé le premier. Celle-ci reste 3 cellules trop courte.'], 'de (49, 56) à (51, 59)');
+  assert.deepEqual(dit([...bout, ...D], [...bout, ...D]), ['Route finie : un autre bras est arrivé le premier. Celle-ci reste 1 cellule trop courte.'], 'de (50, 58) à (51, 59)');
+  const la = [...bout, [51, 59]]; assert.deepEqual(dit(la, la), [], 'arrivée'); assert.deepEqual(dit([...la, ...D], [...la, ...D]), [], 'les deux arrivées');
   assert.deepEqual(dit([...G, ...D], D), ['Route finie : un autre bras est arrivé le premier.'], 'son bras est mort');
   assert.deepEqual(dit([...G, ...D], [...G, ...D], { fin: { evenements: [] } }), [], 'levée');
   // une Route dont aucun jalon n'était passé : le monde ne la finit pas ; sans bras à elle, rien ne se dit de lui
