@@ -69,7 +69,7 @@ test('232 d : « Les signes » la nomment par ce qu\'on en voit', () => {
 const TRONC = [...goutte(52, 52), ...segment(55, 52, 60, 52)], BOUT = segment(63, 52, 70, 52), ligne = () => { const l = new Array(OR_LARGEUR).fill(-1); l[0] = 2; l[1] = 0; l[2] = 1; l[3] = 0; l[4] = 60; l[5] = 0; l[6] = 0; l[15] = 1; l[16] = 240; return l; };
 const trame = (tic, bout, ou = []) => { const corps = [...TRONC, ...bout]; return creerLecteur().lire(trameEveil({ corps, epingles: [{ numero: 3, x: 80, y: 52, t0: 100, type: TYPES_EPINGLE.etendue }], jetons: { libres: 1 }, tic, gisements: [], taches: [], evenements: ou.map(([x, y]) => ({ type: 'rupture', a1: 1, a2: y * 104 + x, a3: 2 })), s1: { ordres: [ligne()] }, j2: codeAzur(corps.length, 0) })); };
 /** Un bras relié au tic 299, coupé au tic 300 ; `ou` : les cellules des ruptures dites. */
-const coupee = (ou, [l, h]) => pageDe(trame(300, BOUT, ou), { l, h, avant: [trame(299, [...segment(61, 52, 62, 52), ...BOUT])] });
+const coupee = (ou, [l, h], modele = null) => pageDe(trame(300, BOUT, ou), { l, h, modele, avant: [trame(299, [...segment(61, 52, 62, 52), ...BOUT])] });
 /** Les croix que la carte trace, sans leur bord sombre : leur milieu et leur couleur. */
 const croix = q => { const { c, T } = toile(); tracerRessenti(c, q.s.ressenti, q.d.e); return T.filter(t => t.quoi === 'trait' && t.couleur !== NOIR && !/^rgba\(/.test(t.couleur) && t.chemins.length === 2 && t.chemins.every(L => L.length === 2)).map(t => { const b = boite(t.chemins.flat()); return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, couleur: t.couleur, large: b[2] - b[0] }; }).filter(k => k.large > 6); };
 
@@ -82,7 +82,7 @@ test('232 d : un bras coupé là où ton corps s\'est rompu : une seule croix, o
 test('232 d : deux croix qui se toucheraient n\'en font qu\'une ; loin l\'une de l\'autre, deux croix pareilles', () => {
   for (const T of TAILLES) {
     const q0 = coupee([[62, 52]], T), cases = Math.ceil(20 * q0.d.e / q0.camera.echelle) + 1, une = coupee([[62, 52], [62, 53]], T); assert.equal(une.s.ressenti.croix.length, 2); assert.equal(croix(une).length, 1, `${T[0]} : à une case`);
-    const deux = croix(coupee([[62, 52], [62, 52 - cases]], T)); assert.equal(deux.length, 2, `${T[0]} : à ${cases} cases`); assert.deepEqual([...new Set(deux.map(k => `${k.couleur} ${k.large.toFixed(1)}`))].length, 1, 'le même dessin'); assert.equal(deux[0].couleur, ORANGE);
+    const deux = croix(coupee([[62, 52]], T, m => m.ruptures.unshift({ ...m.ruptures[0], y: 52 - cases, t0: 290 }))); assert.equal(deux.length, 2, `${T[0]} : à ${cases} cases`); assert.deepEqual([...new Set(deux.map(k => `${k.couleur} ${k.large.toFixed(1)}`))].length, 1, 'le même dessin'); assert.equal(deux[0].couleur, ORANGE);
   }
 });
 test('232 d : une croix que l\'autre cache se touche encore, et dit encore ce qui l\'a faite', () => {
