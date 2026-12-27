@@ -45,7 +45,10 @@ test('194, point 4 : déjà affamée quand ta Morsure tue une de ses cellules �
 test('194 (e), point 4 : perdue au temps — depuis quand elle mangeait, et le geste de cette partie-là : trancher, reposer, presser', () => {
   const { p, carte } = lire('attendre3', 305);
   assert.deepEqual(carte, ['Azur mangeait encore sur un flocon, depuis qu\'il restait 8:40. Tranche à la Lame le bras qui la nourrit.']);
-  for (const l of [carte[0].replace('8:41', '6:41'), carte[0].replace('un flocon', '2 flocons'), 'Azur mangeait encore sur un flocon, depuis qu\'il restait 8:40. Prends-le avant elle.', 'Azur mangeait encore sur un flocon, depuis qu\'il restait 8:41. Tu le tenais encore quand il restait 6:50 : repose un Appel dessus.', 'Au temps écoulé, Azur n\'avait plus de flocon depuis 5 s : il en faut 6. Fais la même chose plus tôt.', 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.', 'Au temps écoulé, le compte de son cœur était à 2 s : il en faut 6. Presse-le plus tôt.']) assert.ok(juger({ ...p, carte: [l] }).length > 0, `jugée vraie : ${l}`);
+  // le but reste sur la carte jugée : sans lui, toute carte serait fausse, et cette liste ne montrerait rien
+  const but = p.carte.filter(l => POUR.test(l)), juge = l => juger({ ...p, carte: [l, ...but] }).length;
+  assert.equal(juge(carte[0]), 0);
+  for (const l of [carte[0].replace('8:40', '6:40'), carte[0].replace('un flocon', '2 flocons'), 'Azur mangeait encore sur un flocon, depuis qu\'il restait 8:40. Prends-le avant elle.', 'Azur mangeait encore sur un flocon, depuis qu\'il restait 8:40. Tu le tenais encore quand il restait 6:50 : repose un Appel dessus.', 'Au temps écoulé, Azur n\'avait plus de flocon depuis 5 s : il en faut 6. Fais la même chose plus tôt.', 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.', 'Au temps écoulé, le compte de son cœur était à 2 s : il en faut 6. Presse-le plus tôt.']) assert.ok(juge(l) > 0, `jugée vraie : ${l}`);
   assert.deepEqual(lire('attendre3', 221).carte, ['Azur mangeait encore sur 2 flocons, depuis qu\'il restait 7:38 et 3:03. Tu tenais le dernier encore quand il restait 5:19 : repose un Appel dessus.']);
   // (refondu, lot T2b-7, décision 210-1 : un compte pressé monte et redescend ; la carte dit jusqu'où. Formes d'avant : « Tu as pressé le cœur d'Azur 1 s : il en faut 6 de suite. », et assaut 271,
   // 5 s, gagnée depuis)
