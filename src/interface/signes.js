@@ -82,7 +82,7 @@ class Marque {
     this.ecrite = false; this.courte = false; this.fidele = false; this.proche = false;     // proche : à moins de six cases d'un contact, à sa dernière place
     this.ecart = ECART_CONTACT; this.recule = 0;     // cases qu'elle laisse entre elle et un contact ; recule : 1, son texte s'écrit à plus de six cases d'un contact ; − 1, il n'y a pas la place
     this.compte = 0; this.pas = 0; this.chezElle = false;     // (241 c) les parts autour du losange de son cœur ; et ce qui est à sa place sur ce qu'elle nomme : le cœur, et le flocon qui le tient
-    this.etat = ''; this.lus = 0;     // (241 a) l'état d'un bras que dit son mot (ETATS), et combien de tics ce mot a été à l'écran
+    this.etat = ''; this.lus = 0; this.dit = false;     // (241 a) l'état d'un bras que dit son mot (ETATS), combien de tics ce mot a été à l'écran, et s'il a laissé sa place à un bras qui n'avait pas parlé
     this.petite = false;     // la flèche d'un combat : la place lui a manqué, elle reste petite
     this.bx = 0.5; this.by = 0.5; this.vise = 0; this.fil = false; this.relie = false;     // (219 b) où est sa pointe, en cases, et où elle va ; sa place est loin du contact ; un trait l'y relie
     this.chez = false; this.angle = 0.5; this.de = 0.5; this.tour = 0.5;     // chez qui elle est posée (toi : vrai) ; où elle est tournée, et en chemin : de tel angle, de tant
@@ -194,7 +194,7 @@ export function creerSignes() {
   function demander(genre, cle, nom, wx, wy, oy = 0) {
     let o = null, vide = null;
     for (let k = 0; k < marques.length && o === null; k++) { const q = marques[k]; if (q.cle === cle) o = q; else if (vide === null && q.cle === -1) vide = q; }
-    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.fidele = false; o.courte = false; o.proche = false; o.cede = false; o.petite = false; o.recule = 0; o.l = 0; o.etat = ''; o.lus = 0; o.dx = 0; }
+    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.fidele = false; o.courte = false; o.proche = false; o.cede = false; o.petite = false; o.recule = 0; o.l = 0; o.etat = ''; o.lus = 0; o.dit = false; o.dx = 0; }
     ecran(wx, wy, p);
     o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.part = -1; o.compte = 0; o.chezElle = false; o.ecrite = false; o.ecart = ECART_CONTACT; nSouhaits = 0;
     ordre.push(o); return o;
@@ -537,19 +537,20 @@ export function creerSignes() {
   let tete = 0;
   // à droite de la tête de son épingle, à gauche, ou au-dessus
   const cotes = o => { const g = tete + 3 + o.l / 2, t = o.large > 0 ? o.l / 2 - o.large : 0, h = tete + 3 + (o.large > 0 ? o.demi : o.h / 2); souhaiter(g, 0); souhaiter(-g, 0); souhaiter(t, -h); if (t > 0) souhaiter(-t, -h); };
-  // (241 a) son tour, trois places au plus : 0, son mot n'a pas eu un pouls à l'écran ; 1, il est lu, et il y est ; 2, il est lu, et n'y est plus. Sa marque s'en va avec son état : un bras reparti, puis arrêté, recommence
-  function tourDe(q, etat) { for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (o.cle === 1000 + q.numero) return o.etat !== etat || o.lus < MOT_LU ? 0 : o.montree ? 1 : 2; } return 0; }
-  const mis = new Set();
+  // (241 a) son tour, trois places au plus : 0, son mot n'a pas eu un pouls à l'écran ; 1, il est lu, et il y est ; 2, il est lu, et un texte plus pressé l'a ôté ; 3, il a laissé sa place à un bras qui n'avait pas parlé : pour la même cause, il ne revient pas, la carte clignoterait. Sa marque s'en va avec son état : un bras reparti, puis arrêté, recommence
+  function tourDe(q, etat) { for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (o.cle === 1000 + q.numero) return o.etat !== etat || o.lus < MOT_LU ? 0 : o.dit ? 3 : o.montree ? 1 : 2; } return 0; }
+  const mis = new Set(); let neuf = false;     // les bras déjà vus à cette image ; un mot neuf vient d'y prendre une place
   // les bras de l'état ETATS[rang] dont c'est le tour ; ceux qui s'éteignent, le plus pressé d'abord
   function bras(rang, tour = -1) {
     const L = modele.services; let n = 0;
     for (let r = 0; r < L.length && n < presses.length; r++) { const etat = etatDe(L[r]); if (etat !== ETATS[rang] || (tour >= 0 && (mis.has(L[r].numero) || tourDe(L[r], etat) !== tour))) continue; let k = n++; while (rang === 0 && k > 0 && L[presses[k - 1]].dans > L[r].dans) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
     for (let k = 0; k < n; k++) {
       const q = L[presses[k]], mord = q.type === TYPE_MORSURE, o = demander('bras', 1000 + q.numero, mord ? 'machoires' : 'mot', q.x1, q.y1, q.route ? TETE_JALON * e : TETE_EPINGLE); if (o === null) return;
-      tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; mis.add(q.numero); if (o.etat !== ETATS[rang]) { o.etat = ETATS[rang]; o.lus = 0; } o.couleur = rang === 0 ? C.orange : C.or; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1; if (tu(q, o.etat)) continue;
+      const la = o.montree; tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; mis.add(q.numero); if (o.etat !== ETATS[rang]) { o.etat = ETATS[rang]; o.lus = 0; o.dit = false; } o.couleur = rang === 0 ? C.orange : C.or; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1; if (tour === 3 || tu(q, o.etat)) { o.montree = false; continue; }
       if (mord) { mordre(o, q); continue; }
       const f = causeDe(q), texte = rang === 0 ? motExtinction(secondesDe(q.dans)) : motEtat(f, soucheDe(vue, f.motif.org), numeros()); o.fidele = true; o.cede = false; o.h = 18 * e;
       ecrireLa(o, texte, largeur(rang === 0 ? motExtinction(10) : texte, 15) + 8 * e, cotes);
+      if (tour === 0 && o.montree && !la) neuf = true; else if (tour === 1 && !o.montree && neuf) o.dit = true;
     }
   }
   // ta Morsure qui s'éteint : sa gueule dans son anneau, et son mot ; sans place pour lui, rien (241 a)
@@ -626,7 +627,7 @@ export function creerSignes() {
   // dans l'ordre de leur force (206 b, 3 ; 228 a) : la coupe d'Azur, la flèche de chaque combat, « Bras coupé », le mot du combat, le bras qui se perd ; un cœur affamé, un second cœur, une part et leurs
   // comptes ; ce que font tes autres bras (241 a), qui ne presse pas : les trois textes sont d'abord à ce qui a un temps ; puis ce qui n'est qu'à elle. (241 c) son cœur que tu presses passe
   // devant tous les mots : c'est ce que tu es en train de gagner
-  function demanderTout() { azurAnnonce(0); combats(); if (pressee()) sonCoeur(); motsCourts(); bras(0); azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); mis.clear(); for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); azur(); }
+  function demanderTout() { azurAnnonce(0); combats(); if (pressee()) sonCoeur(); motsCourts(); bras(0); azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); azur(); }
 
   // ---------------------------------------------------------------- le tracé
   // le milieu de la pastille : du côté de ce qu'elle nomme, son texte de l'autre
@@ -794,6 +795,8 @@ export function creerSignes() {
     image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); savoir(entree.mots ?? null); return noms.oter(entree.m.emergences); },
     /** (228 c) Où le nom d'une structure peut se poser, à cette image (hud.js, pucesEcranDans). */
     noms(v, c, etiquettes) { savoir(su.mots); return noms.lire(v, c, su, etiquettes); },
+    /** (241 a) Le mot de cette épingle a laissé sa place à un bras qui n'avait pas parlé : lu une fois, il ne revient pas pour la même cause (tools/sondes/bras-233.mjs). */
+    aCede: numero => marques.some(o => o.cle === 1000 + numero && o.dit),
     /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti) et ceux de l'écran du J2 (une annonce, par son geste). */
     muets: MUETS,
     /** Les mots de la carte à cette image, ceux de l'écran compris (204-1) : TEXTES_MAX au plus pour un signe de plus. */

@@ -133,6 +133,22 @@ test('241 a : trois places, plus de bras : un mot lu un pouls laisse la sienne �
   // à états neufs, l'ordre de la table ; un bras reparti puis arrêté de nouveau recommence
   assert.equal(marques(poser(E.map(([n, x, y]) => [n, x, y, n === 4 ? 'usure' : 'sucre']))).some(s => s.numero === 4), true);
 });
+test('241 a, le tour : un mot qui a cédé ne revient pas pour la même cause, même quand une place se libère ; sa cause changée, il se dit', () => {
+  const signes = creerSignes(), E = [[1, 30, 30], [2, 30, 70], [3, 60, 20], [4, 45, 85]]; let tic = 300; const la = (n, qui = [1, 2, 3, 4], etat = () => 'sucre') => { let q = null; for (const fin = tic + n; tic < fin; tic += 5) q = marques(poser(E.filter(([k]) => qui.includes(k)).map(([k, x, y]) => [k, x, y, etat(k)]), { signes }, [], tic)).map(s => s.numero).sort().join(''); return q; };
+  assert.equal(la(POULS), '123'); assert.equal(la(10), '124'); assert.equal(la(30, [1, 3, 4]), '14', 'une place libre, et le troisième a cédé la sienne'); assert.equal(la(200, [3, 4]), '4');
+  assert.equal(la(5, [3, 4], k => (k === 3 ? 'bloque' : 'sucre')), '34', 'une autre cause'); assert.equal(la(100, [3, 4], k => (k === 3 ? 'bloque' : 'sucre')), '34', 'lu, il reste : personne n\'attend'); assert.equal(la(5, [4]), '4'); assert.equal(la(5, [3, 4]), '34', 'son bras est reparti, puis arrêté de nouveau');
+  // poussé par un texte plus pressé, il n'a pas cédé son tour : il revient avec sa place
+  const autre = creerSignes(), plein = { mots: [{ genre: 'gain', texte: 'un mot', x: 900, y: 700, l: 80, h: 20 }] }, page = (t, o = {}) => marques(poser([[1, 30, 30, 'sucre'], [2, 30, 70, 'sucre'], [3, 60, 20, 'sucre']], { signes: autre, ...o }, [], t)).map(s => s.numero).sort().join('');
+  for (let t = 300; t < 400; t += 5) assert.equal(page(t), '123'); assert.equal(page(400, plein), '12'); assert.equal(page(405, plein), '12'); assert.equal(page(410), '123');
+});
+test('241 a, le tour : « Bras coupé » ne cède jamais : c\'est le seul qui attend un geste, et sa disparition se lirait « c\'est réparé »', () => {
+  const signes = creerSignes(), L = [[9, 85, 30, null, { coupe: { bout: 0, ax: 80, ay: 30, x: 76, y: 30, masse: 9 }, rompu: true }], [1, 30, 30, 'sucre'], [2, 30, 70, 'sucre'], [3, 60, 20, 'usure'], [4, 45, 85, 'bloque'], [5, 85, 85, 'dabord']], dits = new Set();
+  for (let tic = 300; tic < 300 + 6 * POULS; tic += 5) { const q = poser(L, { signes }, [], tic); assert.equal(q.signes.pose.filter(s => s.genre === 'brasCoupe' && net(s.texte) === 'Bras coupé').length, 1, `${tic}`); for (const s of marques(q)) dits.add(s.numero); assert.ok(q.signes.pose.filter(s => s.texte !== null).length <= 3); }
+  assert.deepEqual([...dits].sort(), [1, 2, 3, 4, 5], 'les autres ont tous parlé');
+});
+test('241 a : « S\'use contre Azur » était dit, un combat s\'ouvre à côté : le mot s\'en va à la même image, et rien n\'en reste', () => {
+  const signes = creerSignes(); assert.equal(marques(poser([[1, 63, 50, 'usure']], { signes })).length, 1); assert.deepEqual(marques(poser([[1, 63, 50, 'usure']], { signes }, [[66, 52, 1]], 305)), []);
+});
 test('241 a : « S\'use contre Azur » se tait quand le mot d\'un combat est à moins de six cases de son épingle ou de son bout ; plus loin, il se dit', () => {
   const K = [[66, 52, 1]], pres = poser([[1, 63, 50, 'usure']], {}, K), loin = poser([[1, 30, 30, 'usure']], {}, K), bout = poser([[1, 30, 30, 'usure', { x0: 65, y0: 52 }]], {}, K);
   for (const q of [pres, loin, bout]) assert.equal(q.signes.pose.filter(s => s.genre === 'perte').length, 1, 'le mot du combat est là'); assert.deepEqual([pres, loin, bout].map(q => mots(q).map(m => m[0])), [[], ['S\'use contre Azur'], []]);

@@ -114,9 +114,9 @@ test('204 c et 163 c : la flèche dit le combat à la souris et au doigt, en sec
   const q = pageDe(lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]])), [o] = fleches(q); assert.equal(net(q.signes.phraseSous(o.x, o.y)), '2 cellules à toi et 1 d\'Azur s\'usent, une à toi tombe en moins de 6 s.');
   assert.equal(SUJETS.combat, 'rivale'); const signes = creerSignes(); pageDe(lire([[66, 52, 1]], { tic: 295 }), { signes, tenu: 5 }); const b = doigt(lire([[66, 52, 1]]), { genre: 'doigt', page: { signes } }), [f] = signes.pose.filter(m => m.genre === 'combat'), r = b.toucher([f.x, f.y]); assert.equal(r.etat.feuille?.genre, 'rivale'); assert.deepEqual(r.soumis, []);
 });
-test('206 b, 3 : une flèche et trois parts coupées près du même contact : les quatre signes sont là (décision 241 a : un bras n\'a plus de pastille, une part coupée si)', () => {
-  const part = (numero, x, y) => ({ numero, x, y, mien: true, org: 1, fin: '', secondes: 30, part: 0.5, cause: '', n: 9, touche: false }), v = lire([[66, 52, 1]], { gisements: [], taches: [], epingles: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0) } });
-  const q = pageDe(v, { modele: m => { m.parts.push(part(1, 60, 48), part(2, 60, 58), part(3, 74, 46)); } }); assert.equal(fleches(q).length, 1); assert.equal(q.signes.pose.filter(o => o.genre === 'part' && o.proche).length, 3);
+test('206 b, 3 : une flèche et trois ordres d\'Azur près du même contact : les quatre signes sont là (décision 241 a : un bras n\'a plus de pastille ; réunion de T2b-15 et T2b-16, forme d\'avant : trois parts coupées, qui ont leur mot)', () => {
+  const ordres = [[62, 49], [62, 57], [70, 49]].map(([x, y]) => [2, G.appelEtendue, x, y, 0, -1]), v = lire([[66, 52, 1]], { gisements: [], taches: [], epingles: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: ordres } });
+  const q = pageDe(v); assert.equal(fleches(q).length, 1); assert.equal(q.signes.pose.filter(o => o.genre === 'ordreAzur' && o.proche).length, 3);
 });
 test('206 b, 3 : la flèche ne compte pas parmi les trois signes, et la coupe garde sa phrase à côté d\'elle', () => {
   // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »

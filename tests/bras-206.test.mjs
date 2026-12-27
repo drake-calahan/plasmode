@@ -58,10 +58,10 @@ test('206 b, 3 et 204-1 : trois signes et un texte au plus à moins de six cases
   assert.equal(T.length, 3); assert.ok(T.filter(o => o.proche).length <= 1); assert.ok(q.signes.pose.filter(o => o.proche).length <= SIGNES_MAX); assert.ok(bras(q).every(o => o.texte !== null), 'jamais une image seule'); assert.equal(bras(q).length, 2);
   const cache = L.filter(([n]) => !bras(q).some(o => o.numero === n)); assert.equal(cache.length, 3); for (const [n, x, y] of cache) assert.match(q.au(x, y), n === 2 ? /^Épingle 2\. Il attend du sucre/ : /^Épingle \d\. Un mur/);
 });
-test('206 b, 3 : trois signes au plus à moins de six cases d\'un contact, et loin de lui sans compte : quatre parts coupées loin, les quatre ; au contact, trois', () => {
-  // (décision 241 a) les bras n'ont plus de pastille ; une part coupée garde la sienne, et compte encore
-  const part = (numero, x, y) => ({ numero, x, y, mien: true, org: 1, fin: '', secondes: 30, part: 0.5, cause: '', n: 9, touche: false }), parts = (P, contact) => pageDe(lire([], { epingles: [], gisements: [], taches: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact } }), { modele: m => { m.parts.push(...P.map(([x, y], k) => part(k + 1, x, y))); } }).signes.pose.filter(o => o.genre === 'part');
-  assert.equal(parts([[20, 20], [30, 80], [90, 20], [90, 85]], () => 0).length, 4); const pres = parts([[60, 48], [60, 58], [74, 46], [74, 58]], (x, y) => (x === 66 && y === 52 ? 255 : 0)); assert.equal(pres.length, 3); assert.ok(pres.every(o => o.proche));
+test('206 b, 3 : trois signes au plus à moins de six cases d\'un contact, et loin de lui sans compte : quatre ordres d\'Azur loin, les quatre ; au contact, trois', () => {
+  // (décision 241 a) les bras n'ont plus de pastille ; (réunion de T2b-15 et T2b-16 ; forme d'avant : quatre parts coupées, qui ne se disent plus sans leur mot) l'épingle bleue est le seul signe d'une place qui n'a pas de mot
+  const bleues = (P, contact) => pageDe(lire([], { epingles: [], gisements: [], taches: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact, intentionsAutres: P.map(([x, y]) => [2, G.appelEtendue, x, y, 0, -1]) } })).signes.pose.filter(o => o.genre === 'ordreAzur');
+  assert.equal(bleues([[20, 20], [30, 80], [90, 20], [90, 85]], () => 0).length, 4); const pres = bleues([[62, 49], [62, 57], [70, 49], [70, 57]], (x, y) => (x === 66 && y === 52 ? 255 : 0)); assert.equal(pres.length, 3); assert.ok(pres.every(o => o.proche));
 });
 test('204 c : ce que dit chaque état à la souris, au doigt et sur la tête de son épingle : la cause, quoi faire, et ses temps en secondes', () => {
   const dit = (cause, s, a, L = []) => { const q = page([[1, 60, 40, cause, s, a], ...L]), [o] = bras(q), p = versEcran(q.camera, 60.5, 40.5), tete = net(q.signes.phraseSous(p.x, p.y - TETE_EPINGLE)); if (o?.numero === 1) assert.equal(net(q.signes.phraseSous(o.x, o.y)), tete); return tete; };

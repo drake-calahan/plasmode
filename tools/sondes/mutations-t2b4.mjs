@@ -129,7 +129,7 @@ const MUTATIONS = [
   ['C13', 'les secondes d\'un signe s\'arrêtent en dessous', SI, 'const s = Math.ceil(l.decompte / 10);', 'const s = Math.floor(l.decompte / 10);', coupe],
   ['C14', 'la coupe cherche mieux pendant son compte', SI, 'o.fidele = true; o.couleur = C.rouge;', 'o.couleur = C.rouge;', coupe],
   // (T2b-15, décision 241 a) B1, B2, B3 (le signe d'un bras selon sa cause, et sous une coupe) sont parties avec les pastilles : un mot par état, mutations-t2b15.mjs, E, A et S
-  ['B4', 'les bras qui se perdent passent après les autres', SI, 'bras(0); azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); mis.clear(); for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', 'azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); mis.clear(); for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); bras(0);', bras],
+  ['B4', 'les bras qui se perdent passent après les autres', SI, 'bras(0); azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', 'azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); bras(0);', bras],
   ['B5', 'quatre signes près du contact', SI, 'SIGNES_MAX = 3,', 'SIGNES_MAX = 4,', bras],
   ['B6', 'le bras d\'une épingle passe avant la coupe', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); motsCourts(); bras(0);', 'bras(0); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); motsCourts();', bras],
   ['B7', 'un signe loin du contact compte parmi les trois', SI, 'if (o.montree && o.proche) { if (pres', 'if (o.montree) { if (pres', bras],
@@ -181,7 +181,7 @@ const MUTATIONS = [
   ['A7', 'sa Morsure pour une autre a un signe', SI, 'l.genre === G.morsure && l.cible === JOUEUR ? 1', 'l.genre === G.morsure ? 1', azur],
   ['A8', 'un reste use encore, même mort de faim', SI, '${phraseReste(souche, resteUse(vue, i))}', '${phraseReste(souche, true)}', azur],
   ['A12', 'd\'une part à une autre, le même signe saute', SI, '2000 + q.numero % 900', '2000', azur],
-  ['A9', 'ce qui est à elle passe avant tes bras', SI, 'bras(0); azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); mis.clear(); for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); azur();', 'azur(); azurAnnonce(1); bras(0); coeurs(); secondsCoeurs(); parts(); mis.clear(); for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', azur],
+  ['A9', 'ce qui est à elle passe avant tes bras', SI, 'bras(0); azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); azur();', 'azur(); azurAnnonce(1); bras(0); coeurs(); secondsCoeurs(); parts(); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', azur],
   ['A10', 'toucher son cœur n\'ouvre rien', ET, 'coeurAzur: \'rivale\'', 'coeurAzur: null', azur],
   ['A11', 'la carte écrit encore son nom', SI, '\'fleche\', \'azur\', \'reste\',', '\'fleche\', \'reste\',', azur],
   // N : un nombre porte son mot (208 a et b, 1), et 204-1
