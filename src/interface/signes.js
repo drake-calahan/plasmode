@@ -88,7 +88,7 @@ class Marque {
  * est sous le point de l'écran, ou null ; `pose` : les marques montrées à la dernière image.
  */
 export function creerSignes() {
-  const front = creerFront(), marques = Array.from({ length: 40 }, () => new Marque()), ordre = [], pose = [], reserves = new Rectangles(), p = { x: 0.5, y: 0.5 }, ancre = { x: 0.5, y: 0.5 }, essai = { x: 0.5, y: 0.5 };
+  const front = creerFront(), marques = Array.from({ length: 40 }, () => new Marque()), ordre = [], pose = [], reserves = new Rectangles(), ecrits = new Rectangles(), p = { x: 0.5, y: 0.5 }, ancre = { x: 0.5, y: 0.5 }, essai = { x: 0.5, y: 0.5 };
   // les places que chaque genre préfère, autour de ce qu'il nomme : des écarts, dans l'ordre
   const SX = new Float64Array(128), SY = new Float64Array(128); let nSouhaits = 0;
   const annonces = { n: 0, lignes: [] }, enCours = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), presses = new Int32Array(Math.max(64, EP_LIGNES)), largeurs = new Map(); let toile = null;
@@ -101,10 +101,10 @@ export function creerSignes() {
   const coin = b => { if (b !== null && b !== undefined && b.l > 0 && b.h > 0) reserves.ajouter(b.x + b.l / 2, b.y + b.h / 2, b.l, b.h); };
   const centre = b => { if (b !== null && b !== undefined && b.l > 0) reserves.ajouter(b.x, b.y, b.l, b.h); };
   // un mot que la carte écrit encore : il compte parmi les trois (204-1)
-  const mot = b => { if (b === null || b === undefined || !(b.l > 0)) return; centre(b); textes++; if (proche(b.x, b.y, b.l, b.h)) textesPres++; };
+  const mot = b => { if (b === null || b === undefined || !(b.l > 0)) return; centre(b); ecrits.ajouter(b.x, b.y, b.l, b.h); textes++; if (proche(b.x, b.y, b.l, b.h)) textesPres++; };
   const PLACES = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage', 'aide'], VRAIES = ['objectif', 'menace', 'economie'];
   function reserver(s, m, d, mots) {
-    reserves.n = 0;
+    reserves.n = ecrits.n = 0;
     for (let k = 0; k < PLACES.length; k++) if (PLACES[k] !== 'aide' || m.aide) coin(d.places[PLACES[k]]);
     if (d.vraies) for (let k = 0; k < VRAIES.length; k++) coin(d.vraies[VRAIES[k]]);
     if (m.carnet) coin(m.carnet.place);
@@ -159,20 +159,32 @@ export function creerSignes() {
   // compte pas
   const barre = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, PRES_TRAIT = 9, PIED_TRAIT = 10;
   function barree(o) {
-    const T = vue.traitsAnnonces; if (o.genre !== 'coupeAzur' || T === undefined) return false;
+    const T = vue.traitsAnnonces; if (T === undefined) return false;
     for (let b = 0; b < TC_LIGNES * TC_LARGEUR; b += TC_LARGEUR) if (T[b + TC_ORG] === o.org) { ecran(T[b + TC_X0], T[b + TC_Y0], p); barre.x0 = p.x; barre.y0 = p.y; ecran(T[b + TC_X1], T[b + TC_Y1], p); barre.x1 = p.x; barre.y1 = p.y; return true; }
     return false;
   }
   function franche(o, dx, dy) {
-    const u = o.ax + dx + (dx >= 0 ? -1 : 1) * (o.l / 2 - o.large), w = o.ay + dy;
+    const u = o.ax + dx + (dx >= 0 ? -1 : 1) * (o.l / 2 - o.large), w = o.ay + dy, R = ecrits.t;
+    // (227) un mot ne se fait jamais barrer par un signe
+    for (let k = 0; k < ecrits.n; k++) if (barreLe(o.ax, o.ay, u, w, R[4 * k], R[4 * k + 1], R[4 * k + 2] / 2 + 4 * e, R[4 * k + 3] / 2 + 4 * e)) return false;
+    if (!barree(o)) return true;
     for (let k = 0; k <= 8; k++) {
       const x = barre.x0 + (barre.x1 - barre.x0) * k / 8, y = barre.y0 + (barre.y1 - barre.y0) * k / 8; if (Math.hypot(x - o.ax, y - o.ay) < PIED_TRAIT * e) continue;
       if (aCote(x, y, o.ax, o.ay, u, w) < PRES_TRAIT * e) return false;
     }
     return true;
   }
-  // la première place libre, d'abord celles qu'il préfère, puis de plus en plus loin ; dans `essai`, et son rang (− 2 : aucune)
-  function chercher(o) { const la = barree(o) ? trouver(o, true) : -2; return la === -2 ? trouver(o, false) : la; }
+  // le segment (x0, y0)-(x1, y1) passe-t-il dans le rectangle de centre (x, y), de demi-côtés l et h ? Sa part dans la bande des x, puis dans celle des y
+  function barreLe(x0, y0, x1, y1, x, y, l, h) {
+    let de = 0, a = 1;
+    for (let k = 0; k < 2; k++) {
+      const s = k === 0 ? x0 - x : y0 - y, d = k === 0 ? x1 - x0 : y1 - y0, r = k === 0 ? l : h; if (d === 0) { if (Math.abs(s) >= r) return false; continue; }
+      const u = (-r - s) / d, v = (r - s) / d; de = Math.max(de, Math.min(u, v)); a = Math.min(a, Math.max(u, v));
+    }
+    return de < a;
+  }
+  // la première place libre, d'abord celles qu'il préfère, puis de plus en plus loin ; dans `essai`, et son rang (− 2 : aucune) ; pour les ciseaux, d'abord celles d'où leur tige ne barre rien
+  function chercher(o) { const la = o.genre === 'coupeAzur' ? trouver(o, true) : -2; return la === -2 ? trouver(o, false) : la; }
   function trouver(o, libreDuTrait) {
     for (let k = 0; k < nSouhaits; k++) if (vaut(o, k) && (!libreDuTrait || franche(o, SX[k], SY[k]))) { essai.x = SX[k]; essai.y = SY[k]; return k; }
     for (let d = 5 * e; d < 200 * e; d += 6 * e) for (let k = 0; k < 16; k++) {
@@ -544,10 +556,24 @@ export function creerSignes() {
   // le milieu de la pastille : du côté de ce qu'elle nomme, son texte de l'autre
   const milieu = o => (o.large === 0 ? o.x : o.x + (o.dx >= 0 ? -1 : 1) * (o.l / 2 - o.large));
   // le fil d'une marque à ce qu'elle nomme, quand elle a dû s'en écarter
+  const file = o => Math.hypot(milieu(o) - o.ax, o.y - o.ay) >= (o.pres > 0 ? o.pres : o.r + 5 * e);
   function fil(ctx, o) {
-    const x1 = milieu(o), d = Math.hypot(x1 - o.ax, o.y - o.ay); if (d < (o.pres > 0 ? o.pres : o.r + 5 * e)) return;
+    if (!file(o)) return; const x1 = milieu(o), d = Math.hypot(x1 - o.ax, o.y - o.ay);
     const x0 = o.ax + (x1 - o.ax) * o.vide / d, y0 = o.ay + (o.y - o.ay) * o.vide / d, x = x1 + (x0 - x1) * o.r / d, y = o.y + (y0 - o.y) * o.r / d, epais = o.ecrite ? 2.5 : 1.5;
     relierA(ctx, x0, y0, x, y, epais, o.couleur, o.vide === 0);
+  }
+  // (décision 227) ce que les signes de la dernière image tiennent, ajouté à `liste` en boîtes { x, y, l, h } (x, y : un coin) : la pastille et son texte, sa tige, et le trait qu'elle annonce.
+  // Le mot du ruban s'écrit avant eux, sous eux : il se met ailleurs
+  const tenues = Array.from({ length: 200 }, () => ({ x: 0.5, y: 0.5, l: 0.5, h: 0.5 })); let nTenues = 0;
+  function tenue(liste, x, y, l, h) { if (nTenues === tenues.length) return; const b = tenues[nTenues++]; b.x = x - l / 2; b.y = y - h / 2; b.l = l; b.h = h; liste.push(b); }
+  function long(liste, x0, y0, x1, y1, c) { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / c)); for (let k = 0; k <= n; k++) tenue(liste, x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, c, c); }
+  function prises(liste) {
+    nTenues = 0; if (vue === null) return liste;
+    for (let k = 0; k < pose.length; k++) {
+      const o = pose[k]; if (o.genre === 'combat' || o.genre === 'ordreAzur') continue; tenue(liste, o.x, o.y, o.l, o.h);
+      if (o.genre !== 'perte' && file(o)) long(liste, o.ax, o.ay, milieu(o), o.y, 8 * e); if (o.genre === 'coupeAzur' && barree(o)) long(liste, barre.x0, barre.y0, barre.x1, barre.y1, 10 * e);
+    }
+    return liste;
   }
   // celui du mot d'un combat, de la queue de sa flèche au bord du mot
   function tenir(ctx, o) { const x = Math.max(o.x - o.l / 2, Math.min(o.x + o.l / 2, o.ax)), y = Math.max(o.y - o.h / 2, Math.min(o.y + o.h / 2, o.ay)); if (Math.hypot(x - o.ax, y - o.ay) > 14 * e) relierA(ctx, o.ax, o.ay, x, y, 1.5, o.couleur, false); }
@@ -684,7 +710,7 @@ export function creerSignes() {
   }
 
   return {
-    poser, tracer, phraseSous, pose, front: front.modele, premiers,
+    poser, tracer, phraseSous, prises, pose, front: front.modele, premiers,
     /** Ce que dit un signe de `premiers` : la phrase de la souris ; null s'il ne montre plus ce que le monde dit maintenant. */
     phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === presse ? azurIci() : o === odeur ? phraseOdeur(odeur.classe) : o === repasVu ? (filetDit(vue) ? PHRASE_REPAS : null) : change(o) ? null : phraseDe(o)),
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur). */

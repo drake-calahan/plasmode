@@ -1,6 +1,6 @@
 // Décision 224 (d) du J3 (cahier, § 0.106), lot T2b-10 : la coupe d'Azur ne change pas, mais son trait se dessine. L'annonce montre sur ton corps la ligne qu'elle va couper, pleine
 // comme la tienne et à sa couleur, là où tu vois. Champ 60 de la trame, `traitsAnnonces` : écrit par la règle, raccourci à ce que tu vois par la même lecture que ta Lame (morceauAPortee).
-// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs, A1 à A13.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs, A1 à A18.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,6 +15,8 @@ import { segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
 import { creerHud } from '../src/interface/hud.js';
+import { poserRuban } from '../src/interface/trace-ordres.js';
+import { creerLentilles } from '../src/interface/lentilles.js';
 
 const ANNONCE = 60, PORTEUSE = ix(22, 25), VIDE = [-1, -1, -1, -1, -1, -1];
 const annoncee = o => { const s = scene(o); pas(s); return s; };
@@ -74,13 +76,14 @@ test('224 (d) : l\'écran le dessine à chaque annonce, la Lame armée ou non, e
   const md = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`traitsAnnonces`', '| 60 |', '80·N + 19 608 octets']) assert.ok(md.includes(mot), mot);
 });
 
+// les ciseaux d'une coupe annoncée en (67, 52), au contact, et la page qui les pose ; `loin` : d'un point à un segment
+const PORTEE = [67, 52], ELLE = [...AZUR, ...segment(68, 52, 80, 52).map(([x, y]) => [x, y, 2])], pose = (trait, l, h, cadre = null, boites = [], mots = []) => {
+  const v = lireVue([], { etrangers: ELLE, s1: trait === null ? {} : { traitsAnnonces: [trait] }, j2: { ...codeAzur(CORPS.length, ELLE.length), contact: () => 0, intentionsAutres: [[2, F.GENRES_INTENTION.coupeEtrangere, ...PORTEE, -F.JOUEUR, 360]] } });
+  const q = pageDe(v, { l, h, cadre, boites, mots }), s = q.signes.pose.find(o => o.genre === 'coupeAzur'); assert.ok(s, 'les ciseaux sont là'); return { q, s, e: q.d.e > 1 ? q.d.e : 1 };
+};
+const loin = (px, py, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - a.x - t * dx, py - a.y - t * dy); };
 // (vu sur la vraie page à 823 et à 390 px : la tige des ciseaux passait sur le trait, et le cachait à moitié)
-test('224 (d) : la tige des ciseaux et leur losange laissent voir le trait : une autre place, quand il y en a une ; sans trait, la place d\'avant', () => {
-  const PORTEE = [67, 52], ELLE = [...AZUR, ...segment(68, 52, 80, 52).map(([x, y]) => [x, y, 2])], pose = (trait, l, h, cadre = null, boites = []) => {
-    const v = lireVue([], { etrangers: ELLE, s1: trait === null ? {} : { traitsAnnonces: [trait] }, j2: { ...codeAzur(CORPS.length, ELLE.length), contact: () => 0, intentionsAutres: [[2, F.GENRES_INTENTION.coupeEtrangere, ...PORTEE, -F.JOUEUR, 360]] } });
-    const q = pageDe(v, { l, h, cadre, boites }), s = q.signes.pose.find(o => o.genre === 'coupeAzur'); assert.ok(s, 'les ciseaux sont là'); return { q, s, e: q.d.e > 1 ? q.d.e : 1 };
-  };
-  const loin = (px, py, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - a.x - t * dx, py - a.y - t * dy); };
+test('224 (d) : la tige des ciseaux laisse voir le trait : une autre place, quand il y en a une ; sans trait, la place d\'avant', () => {
   // du plus près de la cellule au plus loin : ce qui touche encore les ciseaux ne compte pas
   const cache = ({ q, s, e }, [, , x0, y0, x1, y1], pres = 7.5) => {
     const a = versEcran(q.camera, x0 + 0.5, y0 + 0.5), b = versEcran(q.camera, x1 + 0.5, y1 + 0.5), pied = { x: s.ax, y: s.ay }, tete = { x: s.x + (s.dx >= 0 ? -1 : 1) * (s.l / 2 - s.large), y: s.y }; let n = 0;
@@ -100,4 +103,38 @@ test('224 (d) : la tige des ciseaux et leur losange laissent voir le trait : une
   // une seule place, à son aplomb, sur le trait : ils s'y montrent quand même ; l'alerte passe avant le trait
   const l = 1400, h = 966, { s } = pose(null, l, h), x = s.ax, y = s.ay, B = (a, b, c, d) => ({ x: a, y: b, l: c - a, h: d - b }), bas = [2, 360, 67, 53, 67, 57];
   const serre = pose(bas, l, h, null, [B(0, 0, l, y + 6), B(0, 0, x - s.large - 6, h), B(x - s.large + s.l + 8, 0, l, h)]); assert.ok(cache(serre, bas) > 0); assert.ok(serre.s.y > y);
+});
+
+// (décision 227, vu sur trois images : la tige passait sur le mot « Coupe » du trait que tu traces) un mot ne se fait jamais barrer par un signe
+const touche = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+const tige = ({ s }) => [{ x: s.ax, y: s.ay }, { x: s.x + (s.dx >= 0 ? -1 : 1) * (s.l / 2 - s.large), y: s.y }];
+const passe = ([a, b], m) => { for (let k = 0; k <= 60; k++) if (touche({ x: a.x + (b.x - a.x) * k / 60, y: a.y + (b.y - a.y) * k / 60, l: 2, h: 2 }, m)) return true; return false; };
+const barre = (o, m) => passe(tige(o), m) || touche(o.s, m);
+test('227 : le mot du trait que tu traces se met où ni les ciseaux, ni leur tige, ni le trait d\'Azur ne passent, aux trois tailles, le doigt n\'importe où autour', () => {
+  let changes = 0, n = 0;
+  for (const [l, h] of [[1400, 966], [823, 707], [390, 844]]) {
+    const o = pose([2, 360, 66, 52, 63, 55], l, h), sien = [versEcran(o.q.camera, 66.5, 52.5), versEcran(o.q.camera, 63.5, 55.5)], prises = o.q.signes.prises([]); assert.ok(prises.length > 3);
+    for (let a = 0; a < 16; a++) for (const r of [10, 30, 60]) {
+      const x1 = o.s.ax + r * Math.cos(a * Math.PI / 8), y1 = o.s.ay + r * Math.sin(a * Math.PI / 8), ruban = { x0: x1 - 40, y0: y1, x1, y1 }, mot = () => ({ x: 0, y: 0, l: 48, h: 20 });
+      const m = poserRuban(mot(), ruban, 28, l, h, prises), avant = poserRuban(mot(), ruban, 28, l, h, []); n++;
+      assert.ok(!barre(o, m) && !passe(sien, m), `${l} px, le doigt à ${r} px, ${a}`); assert.ok(Math.hypot(m.x - x1, m.y - y1) < 110, 'près du doigt'); if (barre(o, avant)) changes++; else if (!prises.some(p => touche({ x: p.x + p.l / 2, y: p.y + p.h / 2, l: p.l, h: p.h }, avant))) assert.deepEqual(m, avant, 'rien ne le barrait : il reste');
+    }
+  }
+  assert.ok(changes > n / 10, `${changes} sur ${n}`);
+  // la page donne ces places au mot, à chaque image d'un trait tenu ; la toile s'en sert (`eviterRuban`), et le reste de la carte n'en bouge pas
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(etat\.ruban\) \{ for \(const p of entreeLentilles\.eviterRessenti\) entreeLentilles\.eviterRuban\.push\(p\); if \(signesMontres\) signes\.prises\(entreeLentilles\.eviterRuban\); \}/);
+  const ecrit = (eviterRuban) => {
+    const v = lireVue([], {}), camera = cameraDe(v, 823, 707), mots = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? q => ({ width: 7 * q.length }) : (...q) => { if (k === 'fillText') mots.push(q); return { addColorStop() {} }; }), set: () => true });
+    creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0, ruban: { x0: 300, y0: 340, x: 400, y: 340, genre: 'lame', valide: true, de: 0, a: 1 } }, camera, { largeur: 823, hauteur: 707, u1: true, eviter: [], eviterRessenti: [], eviterRuban });
+    const m = mots.find(q => q[0] === 'Coupe'); return [m[1], m[2]];
+  };
+  assert.deepEqual(ecrit([]), [400, 312]); assert.notDeepEqual(ecrit([{ x: 390, y: 200, l: 8, h: 120 }]), [400, 312]);
+});
+test('227 : la tige des ciseaux ne barre pas un mot de la carte, quand une autre place existe', () => {
+  let changes = 0;
+  for (const [l, h] of [[1400, 966], [823, 707], [390, 844]]) {
+    const avant = pose(null, l, h), [a, b] = tige(avant);
+    for (const part of [0.35, 0.5, 0.65]) { const m = { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part, l: 44, h: 12 }; assert.ok(barre(avant, m)); const o = pose(null, l, h, null, [], [m]); assert.ok(!barre(o, m), `${l} px, ${part}`); changes++; }
+  }
+  assert.equal(changes, 9);
 });

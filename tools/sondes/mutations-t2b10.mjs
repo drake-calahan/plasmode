@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const RE = 'src/logique/repas.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js', FI = 'src/interface/filet-coeur.js', CO = 'src/logique/coupe.js', TF = 'src/logique/trame-format.js', OF = 'src/interface/offre.js',
-  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js', SI = 'src/interface/signes.js';
+  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js', SI = 'src/interface/signes.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js';
 const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -81,6 +81,12 @@ const MUTATIONS = [
   ['A11', 'ses deux rails n\'en font qu\'un', TL, 'const RAIL = 2.6,', 'const RAIL = 1.2,', azur],
   ['A12', 'la tige des ciseaux passe sur le trait', SI, 'if (aCote(x, y, o.ax, o.ay, u, w) < PRES_TRAIT * e) return false;', '', azur],
   ['A13', 'sans place qui le laisse voir, les ciseaux ne se montrent plus', SI, 'return la === -2 ? trouver(o, false) : la; }', 'return barree(o) ? la : trouver(o, false); }', azur],
+  // (227) un mot ne se fait jamais barrer par un signe
+  ['A14', 'le mot du trait tracé ne voit pas la tige', SI, "if (o.genre !== 'perte' && file(o)) long(liste, o.ax, o.ay, milieu(o), o.y, 8 * e);", '', azur],
+  ['A15', 'il ne voit pas le trait d\'Azur', SI, "if (o.genre === 'coupeAzur' && barree(o)) long(liste, barre.x0, barre.y0, barre.x1, barre.y1, 10 * e);", '', azur],
+  ['A16', 'la tige barre un mot de la carte', SI, 'R[4 * k + 3] / 2 + 4 * e)) return false;', 'R[4 * k + 3] / 2 + 4 * e)) break;', azur],
+  ['A17', 'le mot ne va ni de côté en haut, ni de côté en bas', TO, 'for (let k = 0; k < 6; k++) { B.x = x1 + (k % 2', 'for (let k = 6; k < 6; k++) { B.x = x1 + (k % 2', azur],
+  ['A18', 'la toile n\'a pas les places du ruban', LE, ': 28, eviterRuban);', ': 28, eviterRessenti);', azur],
   // C : la parade se cale sur la portée (224 c)
   ['C1', 'la parade ne regarde pas où la Lame s\'arrête', PA, 'const r = refusCoupe(vue, q, x, y);', 'const r = refusCoupe(vue, q);', parer],
   ['C2', 'un cœur dans l\'ombre arrête la parade', PA, 'arretee(vue, traitALaPortee(vue, q), org, x, y)', 'arretee(vue, q, org, x, y)', parer],

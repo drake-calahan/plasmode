@@ -209,7 +209,9 @@ export function poserRuban(B, { x0, x1, y1 }, haut, largeur, hauteur, eviter = J
   B.y = Math.min(Math.max(y1, B.h / 2 + m), hauteur - B.h / 2 - m);
   for (let k = 0; k < 2; k++) { B.x = x1 + (k === 0 ? sens : -sens) * cote; if (B.x === borner(B.x) && !sousPanneau(B, eviter)) return B; }
   B.x = borner(x1); B.y = y1 + RAYON_DOIGT + m + B.h / 2; if (B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B;
-  B.y = y; return B;
+  // (227) un signe passe là : de côté, au-dessus puis au-dessous du doigt, puis deux fois plus haut
+  for (let k = 0; k < 6; k++) { B.x = x1 + (k % 2 === 0 ? sens : -sens) * (k < 4 ? cote : 0); B.y = k < 2 ? y : k < 4 ? y1 + RAYON_DOIGT + m + B.h / 2 : y - (k - 3) * (B.h + m); if (B.x === borner(B.x) && B.y - B.h / 2 >= m && B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B; }
+  B.x = borner(x1); B.y = y; return B;
 }
 
 /**
