@@ -1,5 +1,5 @@
 // Décision 249 (c) du J3 (cahier, § 0.131), lot T2b-19 : les panneaux en mots. Neuf lignes que quatre lecteurs neufs n'ont pas comprises ; aucune ligne ne s'ajoute au panneau.
-//   1. Les vivres de son cœur : laissé ; la règle qui dit quand aller au cœur d'Azur en décidera. Un temps serait faux une fois sur trois : tools/sondes/temps-vivres-249.mjs.
+//   1. Les vivres de son cœur : « Azur a encore 445 S à manger » (« Son cœur mange : encore 445 S » : 445 S de quoi ?). En temps, ce serait faux deux fois sur cinq : tools/sondes/temps-vivres-249.mjs.
 //   2. Le Trésor garde son nom au téléphone. 3. La Lame sans Appel libre dit « 0 Appel », ou les secondes qui l'en séparent. 4. Ce qu'Azur t'a pris, ce que tu lui as pris, à la place d'« Échanges ».
 //   5. « Cœur repu » part des panneaux. 6. L'enceinte et la chair sombre d'Azur ont leur première phrase, comme l'épingle bleue. 7. « Trésor plein » dit le geste.
 //   8. Un flocon vide dit où il est, et quoi faire. 9. Les deux traits bleus répondent, et la vitesse nulle se dit « arrêt ».
@@ -12,7 +12,7 @@ import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerCamera, versEcran } from '../src/interface/camera.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { aideOrdre } from '../src/interface/textes/ordres.js';
-import { BULLES_TEXTES } from '../src/interface/textes/acte1.js';
+import { conditionBreve, FLOCON_DE_PLUS, ligneRepasRivale, MANGE_DE_NOUVEAU, SUCRE_DE_PLUS, voiesRivale, BULLES_TEXTES } from '../src/interface/textes/acte1.js';
 import { additionNommee } from '../src/interface/textes/eveil.js';
 import * as GAINS from '../src/interface/textes/gain.js';
 import { GESTES_TRESOR, tresorPlein } from '../src/interface/textes/ressenti.js';
@@ -39,6 +39,21 @@ function page([l, h], o = {}, { notions = ['morsure'], tic = 299, gain = null, r
   return { d, m, v, hud, j2, camera, r: n => role(hud.racine, n), texte: n => net(role(hud.racine, n)?.textContent), la: n => { const e = role(hud.racine, n); return e !== null && e !== undefined && e.hidden !== true; } };
 }
 const GAIN = o => ({ texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 1, ...o });
+
+// ---------------------------------------------------------------- 1. les vivres de son cœur
+test('249 c, 1 : ce qui reste à manger à Azur se dit d\'un seul tour, au panneau, à la barre, dans sa feuille et quand elle trouve du sucre', () => {
+  dits(voiesRivale(0, 6, 40, 12, false, 406).condition, 'Prive-la de flocons, 6 s de suite. Azur a encore 406 S à manger.', 'forme d\'avant : « … Son cœur mange : encore 406 S. »');
+  dits(voiesRivale(0, 6, 40, 12, false, 406, 0, true).condition, 'Son cœur n\'est pas en vue. Azur a encore 406 S à manger.');
+  dits(conditionBreve(0, 6, false, 406), 'Azur a encore 406 S à manger'); dits(conditionBreve(0, 6, false, 406, 0, true), 'Cœur hors de vue, encore 406 S à manger');
+  dits(FLOCON_DE_PLUS(152), 'Azur a trouvé un flocon : 152 S à manger', 'forme d\'avant : « Son cœur a un flocon de plus : encore 152 S » ; un lecteur : de plus que quoi ?');
+  dits(MANGE_DE_NOUVEAU(152), 'Azur a de nouveau 152 S à manger'); dits(SUCRE_DE_PLUS(445), 'Azur s\'étend : encore 445 S à manger', 'forme d\'avant : « Azur couvre plus de sucre : encore 445 S »');
+  dits(ligneRepasRivale(0, 90), 'Son cœur mange ici : encore 90 S à manger.'); dits(ligneRepasRivale(1, 90), 'Son cœur mange au bout du filet bleu : encore 90 S à manger.');
+  // la barre du téléphone a deux lignes de vingt signes ; un nombre ne quitte pas son « S »
+  for (const t of [conditionBreve(0, 6, false, 1406), FLOCON_DE_PLUS(152), MANGE_DE_NOUVEAU(1152), SUCRE_DE_PLUS(1445)]) assert.ok(t.length <= 42, `${t} : ${t.length}`);
+  for (const t of [voiesRivale(0, 6, 40, 12, false, 406).condition, conditionBreve(0, 6, false, 406), FLOCON_DE_PLUS(152), MANGE_DE_NOUVEAU(152), SUCRE_DE_PLUS(445), ligneRepasRivale(1, 90)]) assert.match(t, /\d\u00a0S/, t);
+  // le compte d'un cœur pressé ou sans flocon garde sa phrase
+  assert.match(net(conditionBreve(3, 6, false, 406)), /pressé : 3 s sur 6/); assert.match(net(voiesRivale(0, 6, 40, 12, true, 0).condition), /^Son cœur ne mange plus/);
+});
 
 // ---------------------------------------------------------------- 2. le mot Trésor, au téléphone
 test('249 c, 2 : au téléphone aussi, la ligne dit « Trésor » ; « monte à 0 » ne se dit pas', () => {

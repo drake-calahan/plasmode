@@ -40,9 +40,9 @@ const SOUS = [COEUR], LOIN = segment(92, 60, 76, 60), BAS = segment(76, 74, 76, 
 const premiere = (v, [x, y] = COEUR) => net(feuilleDe(v, { genre: 'rivale', org: AZUR, x, y }, { notions: ['morsure'], u1: true }).pourquoi[0]), CHERCHE = 'Azur a faim : elle cherche un flocon.';
 test('244 (C2) : un flocon nourrit son cœur : la feuille d\'Azur dit d\'où il mange, et combien, qu\'elle ait faim ou non ; elle ne dit pas qu\'elle en cherche un', () => {
   for (const faim of [0, 1]) {
-    assert.equal(premiere(vue({ chemins: [SOUS], faim })), 'Son cœur mange ici : encore 154 S.', 'touchée sur son cœur, sur son flocon');
-    assert.equal(premiere(vue({ chemins: [SOUS], faim }), [88, 60]), 'Son cœur mange au bout du filet bleu : encore 154 S.', 'touchée ailleurs, « ici » serait faux');
-    assert.equal(premiere(vue({ chemins: [LOIN], faim })), 'Son cœur mange au bout du filet bleu : encore 154 S.'); assert.equal(premiere(vue({ chemins: [SOUS, LOIN], faim })), 'Son cœur mange aux bouts du filet bleu : encore 154 S.');
+    assert.equal(premiere(vue({ chemins: [SOUS], faim })), 'Son cœur mange ici : encore 154 S à manger.', 'touchée sur son cœur, sur son flocon ; (refondu, décision 249 c) forme d\'avant : « … encore 154 S. »');
+    assert.equal(premiere(vue({ chemins: [SOUS], faim }), [88, 60]), 'Son cœur mange au bout du filet bleu : encore 154 S à manger.', 'touchée ailleurs, « ici » serait faux');
+    assert.equal(premiere(vue({ chemins: [LOIN], faim })), 'Son cœur mange au bout du filet bleu : encore 154 S à manger.'); assert.equal(premiere(vue({ chemins: [SOUS, LOIN], faim })), 'Son cœur mange aux bouts du filet bleu : encore 154 S à manger.');
   }
   for (const o of [{ chemins: [SOUS] }, { chemins: [LOIN] }, { chemins: [LOIN, BAS] }]) conforme(premiere(vue(o)));
 });
@@ -58,10 +58,11 @@ test('244 (C2) : sa feuille ouverte, où qu\'on l\'ait touchée, la carte montre
 
 // ---------------------------------------------------------------- 246 : une chose, une phrase
 // Au second test, 32 sur 32 ; cinq fois, un lecteur a trouvé que « Azur a faim : plus que 196 S », en haut, disait le contraire de la feuille, « Son cœur mange ici : encore 196 S. »
-test('246 : tant qu\'un flocon la nourrit, le panneau et la barre du téléphone disent « Son cœur mange : encore N S », même affamée, même quand il reste peu ; plus rien : « ne mange plus »', () => {
+// (refondu, décision 249 c, T2b-19 : personne ne savait ce que le nombre compte ; forme d'avant : « Son cœur mange : encore N S »)
+test('246 : tant qu\'un flocon la nourrit, le panneau et la barre du téléphone disent « Azur a encore N S à manger », même affamée, même quand il reste peu ; plus rien : « ne mange plus »', () => {
   const bandeau = (o, [l, h]) => { const v = vue(o), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }); v.objectif[F.OB_ID] = F.OBJECTIFS.rivale; v.objectif[F.OB_FIN] = 6000; v.voies.set([0, 6, 47, o.reste === 0 ? F.VO_ASSIEGEE : 0]);
     const s = creerSuiviVivres(); suivreVivres(v, s); const p = modeleHud({ vue: v, etat: {}, camera: cameraDe(v, l, h), disposition: d }, {}).bandeau.panneau; vivresAuPanneau(v, s, p); return [net(p.condition), net(vifAuPortrait(v, p, {}).texte)]; };
-  for (const t of TAILLES) for (const faim of [0, 1]) for (const reste of [1, 12, 196]) assert.deepEqual(bandeau({ chemins: [SOUS], reste, faim }, t), [`Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${reste} S.`, `Son cœur mange : encore ${reste} S`], `${t[0]}, faim ${faim}`);
+  for (const t of TAILLES) for (const faim of [0, 1]) for (const reste of [1, 12, 196]) assert.deepEqual(bandeau({ chemins: [SOUS], reste, faim }, t), [`Prive-la de flocons, 6 s de suite. Azur a encore ${reste} S à manger.`, `Azur a encore ${reste} S à manger`], `${t[0]}, faim ${faim}`);
   assert.deepEqual(bandeau({ reste: 0, faim: 1 }, TAILLES[0]), ['Son cœur ne mange plus : 6 s de suite (0/6)', 'Le cœur d\'Azur ne mange plus : 0 s sur 6']);
 });
 test('246 : tant qu\'un flocon la nourrit, rien d\'autre à l\'écran ne dit qu\'elle a faim : ni sa feuille, ni celle de l\'endroit où elle va manger, ni la ligne du carnet qui vient alors', () => {

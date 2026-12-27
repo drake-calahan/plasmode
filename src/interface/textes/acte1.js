@@ -213,24 +213,27 @@ export const OBJECTIFS_PANNEAU = gele({
  * (Décision 246) Tant qu'un flocon la nourrit, « Son cœur mange : encore 196 S », même affamée, même quand il reste peu : la même phrase au panneau, à la barre et dans sa feuille. Avant, « Azur a faim :
  * plus que 196 S » : cinq fois, un lecteur a trouvé qu'elle disait le contraire de sa feuille. Plus rien ne la nourrit : « Son cœur ne mange plus ».
  */
+/** (Décision 249 c, 1) Ce qui reste sous son corps, dans les flocons qui nourrissent son cœur : un seul tour de phrase partout. En temps, ce serait faux : un reste qui baisse sans que rien ne change ne donne
+ * sa durée à 15 % près que deux secondes sur trois (tools/sondes/temps-vivres-249.mjs). Forme d'avant : « Son cœur mange : encore 445 S » ; quatre lecteurs sur quatre : 445 S de quoi, et de qui ? */
+const resteAManger = mange => `encore ${mange}\u00a0S à manger`, aManger = mange => `Azur a ${resteAManger(mange)}`;
 const COMPTE = ['Son cœur est pressé', 'Le compte redescend', 'Son cœur'], COMPTE_BREF = ['Le cœur d\'Azur est pressé', COMPTE[1], 'Le cœur d\'Azur'];
 /** (Décision 232 d) Ce que disent d'un cœur que tu ne vois pas le panneau, la feuille d'Azur et son corps ; la carte n'en montre pas d'endroit. */
 export const COEUR_PAS_EN_VUE = 'Son cœur n\'est pas en vue.';
 // (Décision 238 a) qu'il mange ou qu'il n'ait plus rien, le panneau et la barre disent qu'il n'est plus en vue. (Décision 246) tant qu'un flocon le nourrit, il mange, même quand il reste peu
 const etatDuCoeur = (compte, pas, sansFlocon, mange, sens, cache) => sansFlocon ? `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} ne mange plus : ${pas} s de suite (${compte}/${pas})`
   : compte > 0 ? `${COMPTE[+sens]} : ${compte} s sur ${pas}`
-    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} mange : encore ${mange}\u00a0S.`;
+    : `${cache ? COEUR_PAS_EN_VUE : `${OBJECTIFS_PANNEAU.rivale.condition}.`} ${aManger(mange)}.`;
 /**
  * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
  * les vivres de son cœur, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres.
  */
 export const conditionBreve = (compte, pas, sansFlocon, mange, sens = 0, cache = false) => sansFlocon ? `${cache ? 'Cœur hors de vue, sans flocon' : 'Le cœur d\'Azur ne mange plus'} : ${compte} s sur ${pas}`
-  : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}` : `${cache ? 'Cœur hors de vue, il' : 'Son cœur'} mange : encore ${mange}\u00a0S`;
+  : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}` : cache ? `Cœur hors de vue, ${resteAManger(mange)}` : aManger(mange);
 /** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
-export const FLOCON_DE_PLUS = mange => `Son cœur a un flocon de plus : encore ${mange}\u00a0S`;
+export const FLOCON_DE_PLUS = mange => `Azur a trouvé un flocon : ${mange}\u00a0S à manger`;   // (249 c, 1) forme d'avant : « Son cœur a un flocon de plus : encore 152 S » ; de plus que quoi ?
 /** (Décision 244) Il ne mangeait plus rien, et un flocon le nourrit : le même, ou un autre. Forme d'avant : « Un flocon retrouvé » (203-4), qui ne disait pas par qui. (203-4) Et, sur les mêmes flocons, plus de ses cellules ont du sucre sous elles : le compte est ce qu'elle a sous elle. */
-export const MANGE_DE_NOUVEAU = mange => `Son cœur mange de nouveau : encore ${mange}\u00a0S`;
-export const SUCRE_DE_PLUS = mange => `Azur couvre plus de sucre : encore ${mange}\u00a0S`;
+export const MANGE_DE_NOUVEAU = mange => `Azur a de nouveau ${mange}\u00a0S à manger`;
+export const SUCRE_DE_PLUS = mange => `Azur s'étend : ${resteAManger(mange)}`;   // (249 c, 1) forme d'avant : « Azur couvre plus de sucre : encore 445 S »
 export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, sens = 0, cache = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,
@@ -350,7 +353,7 @@ export const ligneFaimRivale = nom => `${nom} a faim : elle cherche un flocon.`;
  * ouverte sur son cœur, et le flocon est sous lui. `mange` : le même nombre qu'au panneau. Avant, la feuille disait « elle cherche un flocon » pendant qu'elle en mangeait un : quatre lecteurs sur quatre ne
  * savaient pas d'où.
  */
-export const ligneRepasRivale = (n, mange) => `Son cœur mange ${n === 0 ? 'ici' : n === 1 ? 'au bout du filet bleu' : 'aux bouts du filet bleu'} : encore ${mange}\u00a0S.`;
+export const ligneRepasRivale = (n, mange) => `Son cœur mange ${n === 0 ? 'ici' : n === 1 ? 'au bout du filet bleu' : 'aux bouts du filet bleu'} : ${resteAManger(mange)}.`;
 // (S1-1d) `contact` : { pression, tenue, ici } de la cellule touchée (`ici`) ou de la plus pressée (null : pas de contact ; undefined : non
 // passé) ; `besoins` : la lentille Besoins allumée. Sous u1 sans elle, des mots. Avant, sous u1 : « Humeur − 1 · au plus + 5 »
 // et la ligne des pulsions, « U 0,0 · prix 0,0 ». (244) L'Humeur : ligneRancune.

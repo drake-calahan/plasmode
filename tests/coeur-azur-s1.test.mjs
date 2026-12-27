@@ -76,10 +76,11 @@ test('162 (e) : l\'Objectif dit le moyen et où en est son cœur : il mange, il 
   const objectif = { id: F.OBJECTIFS.rivale, fin: 6000 };
   const p = (vivres, voies) => panneau(lire({ vivres, voies, objectif })).condition;
   // (refondu à la tâche S1-2c2 : le nombre ne quitte plus son « S », U+00A0 ; forme d'avant : une espace ordinaire, « encore 165 S. »)
-  assert.equal(p(VIVRES), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165\u00a0S.');
+  // (refondu, décision 249 c, T2b-19 : la phrase dit ce que le nombre compte ; formes d'avant : « Son cœur mange : encore 165 S. », « Il mange : encore 165 S. »)
+  assert.equal(p(VIVRES), 'Prive-la de flocons, 6 s de suite. Azur a encore 165\u00a0S à manger.');
   // (refondu, décision 246 : tant qu'un flocon la nourrit, qu'elle ait faim ou non, une seule phrase. Forme d'avant, à sa faim : « Azur a faim : plus que 60 S. »)
-  for (const faim of [0, 1]) assert.equal(p([74, 60, 60, 32, faim, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60\u00a0S.');
-  assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange : encore 165\u00a0S.', 'son cœur caché, l\'état reste dit');   // (décision 232 d) forme d'avant : « Son cœur mange : encore 165 S. »
+  for (const faim of [0, 1]) assert.equal(p([74, 60, 60, 32, faim, 0]), 'Prive-la de flocons, 6 s de suite. Azur a encore 60\u00a0S à manger.');
+  assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Son cœur n\'est pas en vue. Azur a encore 165\u00a0S à manger.', 'son cœur caché, l\'état reste dit');   // (décision 232 d) forme d'avant : « Son cœur mange : encore 165 S. »
   assert.equal(p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE)), 'Son cœur ne mange plus : 6 s de suite (3/6)');
   assert.equal(p(VIVRES, VOIES(2)), 'Son cœur est pressé : 2 s sur 6');   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
   assert.equal(p(null), 'Prive-la de flocons : 6 s de suite (0/6)', 'une trame sans le champ : la forme d\'avant');

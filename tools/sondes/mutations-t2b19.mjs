@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-19, « les panneaux en mots » (décision 249 c du cahier du J3, § 0.131 ; docs/v2/s1/lot-t2b-19.md), sur le modèle de mutations-t2b18.mjs.
-// (A, les vivres de son cœur, est laissé.) B : le Trésor au téléphone ; C : la Lame sans Appel libre ; D : ce qu'Azur t'a pris ; E : « Cœur repu » ; F : l'enceinte et la chair sombre ; G : « Trésor plein » ; H : un flocon
+// A : les vivres de son cœur ; B : le Trésor au téléphone ; C : la Lame sans Appel libre ; D : ce qu'Azur t'a pris ; E : « Cœur repu » ; F : l'enceinte et la chair sombre ; G : « Trésor plein » ; H : un flocon
 // vide ; I : les deux traits bleus et la vitesse nulle. Une mutation par règle. Relevé : docs/v2/s1/releves/t2b19-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b19.mjs <copie> [--json] [--seules=A1,B2,…]
@@ -16,6 +16,15 @@ const A1 = 'src/interface/textes/acte1.js', GA = 'src/interface/textes/gain.js',
   HU = 'src/interface/hud.js', BA = 'src/interface/barre.js', E2 = 'src/interface/ecran-j2.js', SI = 'src/interface/signes.js', PR = 'src/interface/premieres.js', VU = 'src/interface/vue-ecran.js', lot = ['tests/panneaux-249.test.mjs'];
 
 const MUTATIONS = [
+  ['A1', 'le panneau dit encore « Son cœur mange : encore 406 S »', A1, 'aManger = mange => `Azur a ${resteAManger(mange)}`;', 'aManger = mange => `Son cœur mange : encore ${mange}\\u00a0S`;', lot],
+  ['A2', 'le reste perd « à manger »', A1, 'const resteAManger = mange => `encore ${mange}\\u00a0S à manger`', 'const resteAManger = mange => `encore ${mange}\\u00a0S`', lot],
+  ['A3', 'un cœur hors de vue garde le moyen, et perd « pas en vue »', A1, '`${cache ? COEUR_PAS_EN_VUE : `${OBJECTIFS_PANNEAU.rivale.condition}.`} ${aManger(mange)}.`', '`${OBJECTIFS_PANNEAU.rivale.condition}. ${aManger(mange)}.`', lot],
+  ['A4', 'au téléphone, un cœur hors de vue ne se dit plus', A1, 'cache ? `Cœur hors de vue, ${resteAManger(mange)}` : aManger(mange)', 'aManger(mange)', lot],
+  ['A5', 'un flocon trouvé reste « un flocon de plus »', A1, '`Azur a trouvé un flocon : ${mange}\\u00a0S à manger`', '`Son cœur a un flocon de plus : encore ${mange}\\u00a0S`', lot],
+  ['A6', 'le nombre d\'un flocon trouvé quitte son S à la ligne', A1, '`Azur a trouvé un flocon : ${mange}\\u00a0S à manger`', '`Azur a trouvé un flocon : ${mange} S à manger`', lot],
+  ['A7', 'le sucre de plus reste « couvre plus de sucre »', A1, '`Azur s\'étend : ${resteAManger(mange)}`', '`Azur couvre plus de sucre : ${resteAManger(mange)}`', lot],
+  ['A8', 'son cœur « mange de nouveau »', A1, '`Azur a de nouveau ${mange}\\u00a0S à manger`', '`Son cœur mange de nouveau : encore ${mange}\\u00a0S`', lot],
+  ['A9', 'sa feuille garde l\'ancien tour', A1, ': \'aux bouts du filet bleu\'} : ${resteAManger(mange)}.`', ': \'aux bouts du filet bleu\'} : encore ${mange}\\u00a0S.`', lot],
   ['B1', 'au téléphone, la ligne perd le mot Trésor', GA, '? 0 : sens](nombre));', '? 0 : sens](nombre)).slice(etroit ? 7 : 0);', lot],
   ['B2', '« monte à 0 » s\'écrit', GA, ' || (sens === SENS_TRESOR.monte && nombre.startsWith(\'0 \'))', '', lot],
   ['B3', 'une baisse à 0 se tait aussi', GA, '(sens === SENS_TRESOR.monte && nombre.startsWith(\'0 \'))', 'nombre.startsWith(\'0 \')', lot],
