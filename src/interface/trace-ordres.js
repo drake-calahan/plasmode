@@ -13,8 +13,11 @@ import { bulleJalonRefuse, BULLES } from './textes/ordres.js';
 import { bullePoussee } from './textes/ressenti.js';
 import { conseilCoeur } from './propositions.js';
 import { tronquer } from './garde.js';
+import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { apercuDuClic } from './passage-appel.js';
+import { tracerTraitLame } from './trace-lame.js';
 import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON,
+  TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, TJ_APERCU, PAS_X, PAS_Y, PAS_PAR_ENTIER, CO_X, CO_Y, CO_LARGEUR,
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON, RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
 
@@ -27,15 +30,15 @@ const JALONS_VIDES = Object.freeze([]);
 const centreDans = (camera, x, y, p) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, p, 0.5);   // en entiers doublés, comme lentilles.js : rien n'est mis en boîte
 
 const TRAVAUX = new WeakMap();
-const memoChemin = () => ({ jalons: null, dizaine: -1, chemin: [] }), bulleNeuve = () => ({ x: 0, y: 0, l: 0, h: 0, texte: '', refus: false });
+const memoChemin = () => ({ jalons: null, dizaine: -1, chemin: [], avant: -1 }), bulleNeuve = () => ({ x: 0, y: 0, l: 0, h: 0, texte: '', refus: false });
 function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
+      cellulesTrajet: new Int32Array(TJ_CHEMIN + 1), o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, apercu: false, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, rang: -1, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
-      trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
-      eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
+      trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5, de: 0.5, a: 0.5, valide: true }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
+      eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, nCorps: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
     };
     TRAVAUX.set(sortie, t);
   }
@@ -46,26 +49,36 @@ function travail(sortie) {
 function cheminDe(vue, memo, jalons, k) {
   const dizaine = Math.floor(vue.tic / 10);
   if (memo.jalons === jalons && memo.dizaine === dizaine) return memo.chemin;
-  if (memo.jalons !== jalons || k.vaut === null || memo.chemin.length === 0 || !k.vaut(vue, memo.chemin)) k.chemin(vue, jalons, memo.chemin);
+  if (memo.jalons !== jalons || k.vaut === null || memo.chemin.length === 0 || !k.vaut(vue, memo.chemin)) k.chemin(vue, jalons, memo.chemin, memo.avant);
   memo.jalons = jalons; memo.dizaine = dizaine;
   return memo.chemin;
 }
 const ROUTE = pointsDe('route');
-// un jalon de plus à montrer ; `texte` : la cause d'un refusé
-function poserJalon(t, camera, mesurer, rang, genre, x, y, texte) {
-  const p = t.p, m = t.jalons[t.nJalons] ?? (t.jalons[t.nJalons] = { rang: 0, genre: '', x: 0, y: 0, texte: null, bulle: bulleNeuve() });
+// un jalon de plus à montrer ; `texte` : la cause d'un refusé ; `chiffre` : ce que sa tête porte, '' : rien (numeros.js)
+function poserJalon(t, camera, mesurer, rang, genre, x, y, texte, chiffre) {
+  const p = t.p, m = t.jalons[t.nJalons] ?? (t.jalons[t.nJalons] = { rang: 0, chiffre: '', genre: '', x: 0, y: 0, texte: null, bulle: bulleNeuve() });
   centreDans(camera, x, y, p);
-  m.rang = rang; m.genre = genre; m.x = Math.round(p.x) | 0; m.y = Math.round(p.y) | 0; m.texte = texte; t.o.jalons[t.nJalons++] = m;
+  m.rang = rang; m.chiffre = chiffre; m.genre = genre; m.x = Math.round(p.x) | 0; m.y = Math.round(p.y) | 0; m.texte = texte; t.o.jalons[t.nJalons++] = m;
   if (texte !== null) poserBulle(m.bulle, t, texte, true, camera, mesurer);
 }
 // un chemin de plus à montrer, par ses cellules, de la `de`-ième à celle d'avant la `a`-ième
 function poserChemin(t, camera, W, cellules, genre, de = 0, a = cellules === null ? 0 : cellules.length) {
   const n = a - de, p = t.p;
   if (n < 2) return;
-  const c = t.chemins[t.nChemins] ?? (t.chemins[t.nChemins] = { n: 0, genre: '', xs: [], ys: [] });
-  c.n = n; c.genre = genre; t.o.chemins[t.nChemins++] = c;
+  const c = t.chemins[t.nChemins] ?? (t.chemins[t.nChemins] = { n: 0, genre: '', rang: -1, xs: [], ys: [] });
+  c.n = n; c.genre = genre; c.rang = t.rang; t.o.chemins[t.nChemins++] = c;
   for (let k = 0; k < n; k++) { const i = cellules[de + k], x = i % W; centreDans(camera, x, (i - x) / W, p); c.xs[k] = p.x; c.ys[k] = p.y; }
   tronquer(c.xs, n); tronquer(c.ys, n);
+}
+
+// (décision 230 a) Le trajet de la ligne `b` du champ 60, de la cellule du cœur de rang `r`.
+function poserTrajet(t, vue, camera, b, r) {
+  const S = vue.trajets, W = vue.W, l = t.cellulesTrajet, h = r * CO_LARGEUR, pas = S[b + TJ_PAS], n = Math.min(TJ_CHEMIN, pas + S[b + TJ_AU_DELA]);
+  if (vue.coeurs[h + CO_X] < 0) return;
+  let i = vue.coeurs[h + CO_Y] * W + vue.coeurs[h + CO_X]; l[0] = i;
+  for (let k = 0; k < n; k++) { const d = (S[b + TJ_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] >> (3 * (k % PAS_PAR_ENTIER))) & 7; i += PAS_Y[d] * W + PAS_X[d]; l[k + 1] = i; }
+  if (n > pas) poserChemin(t, camera, W, l, 'coeurLoin', Math.min(pas, n), n + 1);
+  if (pas > 0) poserChemin(t, camera, W, l, 'coeur', 0, Math.min(pas, n) + 1);
 }
 
 // (205 c) le trait de l'Appel visé (controle.js, visee.trait), par ses points à plat ; `limite` : à la limite de la portée, où il ne promet rien
@@ -102,21 +115,25 @@ function poserPoussee(t, vue, camera, r) {
   for (let k = 0; k < n; k++) { const i = T[b + PP_PREMIER + k], x = i % W; centreDans(camera, x, (i - x) / W, p); c.xs[k] = p.x; c.ys[k] = p.y; }
   tronquer(c.xs, n); tronquer(c.ys, n);
 }
-const marquee = (M, W, H, x, y) => x >= 0 && y >= 0 && x < W && y < H && M[y * W + x] === 1;
+const marque = (M, W, H, x, y) => (x >= 0 && y >= 0 && x < W && y < H ? M[y * W + x] : 0), marquee = (M, W, H, x, y) => marque(M, W, H, x, y) === 1;
 // (161 b) Les cellules où l'ordre `nom` peut aller : leurs bandes (trois nombres : y, x de début, x de fin exclue) et leurs bords (quatre : les deux
 // coins), refaites toutes les dix tics, comme les chemins (le corps pousse) ; `seul` : du seul cœur de ce rang
+function refaireEclairees(E, vue, nom, seul, dizaine) {
+  const { W, H, N } = vue;
+  if (E.marques.length !== N) { E.marques = new Uint8Array(N); E.bandes = new Int16Array(3 * N); E.bords = new Int16Array(16 * N); }   // la place du pire : rien ne s'alloue ensuite
+  E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul); E.conseil = nom === 'coeur' ? conseilCoeur(vue, seul, undefined, MOBILES) : null;
+  const M = E.marques, B = E.bandes, S = E.bords;
+  let b = 0, s = 0;
+  // (décision 230 a) ton corps d'abord (1), puis le sol qu'un passage y relie (2), d'une lueur plus faible ; le bord fait le tour de ton corps, les murs celui du sol
+  for (let v = 1; v <= 2; v++) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (marque(M, W, H, x, y) === v) { const de = x; while (marque(M, W, H, x, y) === v) x++; B[b++] = y; B[b++] = de; B[b++] = x; } if (v === 1) E.nCorps = b; }
+  for (let y = 0; y <= H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) { const de = x; while (x < W && marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) x++; S[s++] = de; S[s++] = y; S[s++] = x; S[s++] = y; }
+  for (let x = 0; x <= W; x++) for (let y = 0; y < H; y++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) { const de = y; while (y < H && marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) y++; S[s++] = x; S[s++] = de; S[s++] = x; S[s++] = y; }
+  E.nBandes = b; E.nBords = s;
+}
+// À chaque dessin, la place du coin de la carte seulement : le reste est à part, sinon l'optimiseur n'y fond plus versEcranDans et chaque dessin alloue (ecran-allocations, lot T3-1)
 function eclairer(t, vue, camera, nom, seul) {
-  const E = t.eclairees, dizaine = Math.floor(vue.tic / 10), { W, H, N } = vue, p = t.p;
-  if (E.nom !== nom || E.seul !== seul || E.dizaine !== dizaine || E.marques.length !== N) {
-    if (E.marques.length !== N) { E.marques = new Uint8Array(N); E.bandes = new Int16Array(3 * N); E.bords = new Int16Array(16 * N); }   // la place du pire : rien ne s'alloue ensuite
-    E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul); E.conseil = nom === 'coeur' ? conseilCoeur(vue, seul, undefined, MOBILES) : null;
-    const M = E.marques, B = E.bandes, S = E.bords;
-    let b = 0, s = 0;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y)) { const de = x; while (marquee(M, W, H, x, y)) x++; B[b++] = y; B[b++] = de; B[b++] = x; }
-    for (let y = 0; y <= H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) { const de = x; while (x < W && marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) x++; S[s++] = de; S[s++] = y; S[s++] = x; S[s++] = y; }
-    for (let x = 0; x <= W; x++) for (let y = 0; y < H; y++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) { const de = y; while (y < H && marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) y++; S[s++] = x; S[s++] = de; S[s++] = x; S[s++] = y; }
-    E.nBandes = b; E.nBords = s;
-  }
+  const E = t.eclairees, dizaine = Math.floor(vue.tic / 10), p = t.p;
+  if (E.nom !== nom || E.seul !== seul || E.dizaine !== dizaine || E.marques.length !== vue.N) refaireEclairees(E, vue, nom, seul, dizaine);
   versEcranDans(camera, 0, 0, p, 0.5); E.x = p.x; E.y = p.y; E.cote = camera.echelle;
   return E;
 }
@@ -190,31 +207,113 @@ export function cederMenaces(o, M, E, camera, eviter = JALONS_VIDES) {
   }
 }
 const libre = (B, E, camera, eviter) => B.y - B.h / 2 >= BORD_BULLE && B.y + B.h / 2 <= camera.hauteurEcran - BORD_BULLE && (E === null || E.cachee || !coupent(B, E)) && !sousPanneau(B, eviter);
-function sousPanneau(B, Q) {
+export function sousPanneau(B, Q) {
   for (let k = 0; k < Q.length; k++) { const q = Q[k]; if (Math.abs(2 * (B.x - q.x) - q.l) < B.l + q.l && Math.abs(2 * (B.y - q.y) - q.h) < B.h + q.h) return true; }
   return false;
 }
 
+/** (Décision 211) Le bout du doigt, son rayon (px) : le mot du ruban se met à côté, jamais dessous. */
+const RAYON_DOIGT = 22;
+// (décision 235) le mot de la Lame, barré au-dessus du doigt : contre son trait, à ECART_TRAIT px, au-dessus puis au-dessous, de son milieu vers le bout d'où il part ; puis au-delà de ce bout. Hors du
+// doigt, de l'écran et de ce que tient `eviter` ; faux, sans place, et `B` ne vaut rien
+const ECART_TRAIT = 8;
+function contreLeTrait(B, r, largeur, hauteur, eviter) {
+  for (let k = 0; k < 7; k++) if (contre(B, r, k < 6 ? 0.5 - 0.25 * (k >> 1) : 0, k < 6 ? 1 - 2 * (k % 2) : 0, largeur, hauteur) && Math.hypot(Math.max(0, Math.abs(r.x1 - B.x) - B.l / 2), Math.max(0, Math.abs(r.y1 - B.y) - B.h / 2)) >= RAYON_DOIGT && !sousPanneau(B, eviter)) return true;
+  return false;
+}
+// `B` contre ce trait, à la hauteur de sa `part` : au-dessus (`cote` 1), au-dessous (-1), ou au-delà de ce bout-là (0) ; faux hors de l'écran. De côté, le mot s'écarte du trait de ce qu'il tient en
+// travers ; au bout, de ce qu'il tient en long
+function contre(B, { x0, y0, x1, y1 }, part, cote, largeur, hauteur) {
+  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy); if (!(l > 0)) return false; const u = dx / l, w = dy / l, c = u < 0 ? cote : -cote, bout = part > 0.5 ? 1 : -1, m = 4;
+  const ex = cote !== 0 ? c * -w : bout * u, ey = cote !== 0 ? c * u : bout * w, d = ECART_TRAIT + Math.abs(ex) * B.l / 2 + Math.abs(ey) * B.h / 2;
+  B.x = x0 + dx * part + ex * d; B.y = y0 + dy * part + ey * d;
+  return B.x - B.l / 2 >= m && B.x + B.l / 2 <= largeur - m && B.y - B.h / 2 >= m && B.y + B.h / 2 <= hauteur - m;
+}
+// Le trait passe-t-il à moins d'ECART_TRAIT px de `B` ?
+function touche(B, { x0, y0, x1, y1 }) {
+  let de = 0, a = 1;
+  for (let k = 0; k < 2; k++) {
+    const p = k === 0 ? x0 : y0, d = k === 0 ? x1 - x0 : y1 - y0, demi = (k === 0 ? B.l : B.h) / 2 + ECART_TRAIT, bas = (k === 0 ? B.x : B.y) - demi, haut = bas + 2 * demi;
+    if (d === 0) { if (p <= bas || p >= haut) return false; continue; }
+    const u = (bas - p) / d, v = (haut - p) / d; de = Math.max(de, Math.min(u, v)); a = Math.min(a, Math.max(u, v)); if (de >= a) return false;
+  }
+  return true;
+}
+// (236 c) `B`, posé par contre(), rapproché du trait tant qu'il ne le touche pas : une phrase large, à côté d'un trait penché, en était à 80 px ; faux s'il sort de l'écran
+function rapprocher(B, r, part, largeur, hauteur) {
+  const px = r.x0 + (r.x1 - r.x0) * part, py = r.y0 + (r.y1 - r.y0) * part, ex = B.x - px, ey = B.y - py, m = 4; let de = 0, a = 1;
+  for (let k = 0; k < 8; k++) { const q = (de + a) / 2; B.x = px + ex * q; B.y = py + ey * q; if (touche(B, r)) de = q; else a = q; }
+  B.x = px + ex * a; B.y = py + ey * a; return B.x - B.l / 2 >= m && B.x + B.l / 2 <= largeur - m && B.y - B.h / 2 >= m && B.y + B.h / 2 <= hauteur - m;
+}
+// (part, côté) : du milieu vers les bouts, au-dessus puis au-dessous ; au-delà d'un bout, puis de l'autre
+const PLACES_MOT = Object.freeze([[0.5, 1], [0.5, -1], [0.25, 1], [0.25, -1], [0.75, 1], [0.75, -1], [0, 1], [0, -1], [1, 1], [1, -1], [0, 0], [1, 0]]);
+// Les douze d'après : au-dessus du bout du haut, au-dessous de celui du bas, à gauche, à droite ; chaque fois au milieu, puis calé par un bord sur ce bout. Faux hors de l'écran
+const AUTOUR = 12, LOIN_TRAIT = 72, TOURS = 8;
+function caler(B, { x0, y0, x1, y1 }, k, ecart, largeur, hauteur) {
+  const cote = (k / 3) | 0, cale = k % 3 === 0 ? 0 : k % 3 === 1 ? 1 : -1, debout = cote < 2, sens = cote % 2 === 0 ? -1 : 1, m = 4;
+  const un = debout ? (y0 - y1) * sens >= 0 : (x0 - x1) * sens >= 0, x = un ? x0 : x1, y = un ? y0 : y1;
+  B.x = x + (debout ? cale * (B.l / 2 - ECART_TRAIT) : sens * (B.l / 2 + ecart)); B.y = y + (debout ? sens * (B.h / 2 + ecart) : cale * (B.h / 2 - ECART_TRAIT));
+  return B.x - B.l / 2 >= m && B.x + B.l / 2 <= largeur - m && B.y - B.h / 2 >= m && B.y + B.h / 2 <= hauteur - m;
+}
 /**
- * (161 b, c, e) Les ordres de la vue et de l'état du contrôle, en px de l'écran : `{ jalons: [{ rang, genre, x, y, texte }], chemins: [{ n,
- * genre, xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
+ * (Décision 236 c) La place de « Coupe ici » contre le trait `r` que l'écran propose ({ x0, y0, x1, y1 }, px), son centre, dans `B` (l et h donnés) : à ECART_TRAIT px de lui, hors de l'écran jamais, hors de
+ * ce que tient `eviter`. Rend son rang, ou -1 : aucune place, rien ne s'écrit (227 : un mot ne se fait jamais barrer). `rang` : celui de l'image d'avant, gardé tant qu'il est libre.
+ * `loin` : au milieu des signes d'un combat, contre lui rien n'est libre ; de plus en plus loin, à LOIN_TRAIT px au plus, et un fil l'y tient (lentilles.js, motDuTrait).
+ */
+export function poserMotTrait(B, r, largeur, hauteur, eviter = JALONS_VIDES, rang = -1, loin = false) {
+  if (r.x0 === r.x1 && r.y0 === r.y1) return -1;
+  if (loin) {
+    for (let k = rang >= 0 ? -1 : 0; k < TOURS * AUTOUR; k++) { const q = k < 0 ? rang : k; if (caler(B, r, q % AUTOUR, ECART_TRAIT + ((q / AUTOUR | 0) + 1) * (LOIN_TRAIT - ECART_TRAIT) / TOURS, largeur, hauteur) && !sousPanneau(B, eviter)) return q; }
+    return -1;
+  }
+  for (let k = rang >= 0 ? -1 : 0; k < PLACES_MOT.length + AUTOUR; k++) {
+    const q = k < 0 ? rang : k; let libre;
+    if (q >= PLACES_MOT.length) libre = caler(B, r, q - PLACES_MOT.length, ECART_TRAIT, largeur, hauteur);
+    else { const [part, cote] = PLACES_MOT[q]; contre(B, r, part, cote, largeur, hauteur); libre = rapprocher(B, r, part, largeur, hauteur); }
+    if (libre && !sousPanneau(B, eviter)) return q;
+  }
+  return -1;
+}
+/**
+ * (Décision 211, au doigt) La place du mot d'un ruban, son centre, dans `B` ({ x, y, l, h }, l et h donnés) : `haut` px au-dessus du doigt (x1, y1) ; si un panneau ou une ligne de l'écran (`eviter`)
+ * l'y couvre, à côté du doigt, du côté où il va (il vient de x0), puis de l'autre, puis dessous ; nulle part de libre, au-dessus. Forme d'avant : toujours au-dessus, sous la ligne « Aucun Appel : … ».
+ */
+export function poserRuban(B, r, haut, largeur, hauteur, eviter = JALONS_VIDES) {
+  const { x0, x1, y1 } = r;
+  const m = 4, borner = x => Math.min(Math.max(x, B.l / 2 + m), largeur - B.l / 2 - m), sens = x1 < x0 ? -1 : 1, cote = RAYON_DOIGT + m + B.l / 2, y = Math.max(y1 - haut, B.h / 2 + m);
+  B.x = borner(x1); B.y = y; if (!sousPanneau(B, eviter)) return B;
+  if (r.genre === 'lame' && contreLeTrait(B, r, largeur, hauteur, eviter)) return B;
+  B.y = Math.min(Math.max(y1, B.h / 2 + m), hauteur - B.h / 2 - m);
+  for (let k = 0; k < 2; k++) { B.x = x1 + (k === 0 ? sens : -sens) * cote; if (B.x === borner(B.x) && !sousPanneau(B, eviter)) return B; }
+  B.x = borner(x1); B.y = y1 + RAYON_DOIGT + m + B.h / 2; if (B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B;
+  // (227) un signe passe là : de côté, au-dessus puis au-dessous du doigt, puis deux fois plus haut
+  for (let k = 0; k < 6; k++) { B.x = x1 + (k % 2 === 0 ? sens : -sens) * (k < 4 ? cote : 0); B.y = k < 2 ? y : k < 4 ? y1 + RAYON_DOIGT + m + B.h / 2 : y - (k - 3) * (B.h + m); if (B.x === borner(B.x) && B.y - B.h / 2 >= m && B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B; }
+  B.x = borner(x1);
+  B.y = y; return B;
+}
+
+/**
+ * (161 b, c, e) Les ordres de la vue et de l'état du contrôle, en px de l'écran : `{ jalons: [{ rang, chiffre, genre, x, y, texte }], chemins: [{ n,
+ * genre, rang (la ligne de son épingle, −1 sans elle), xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus }, apercu }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
- * chemin : 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'limite' (le même, à la limite de ta portée), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
+ * chemin : 'coeur' et 'coeurLoin' (décision 230 a : le trajet du cœur qu'on va envoyer, dans ton corps et au-delà), 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'limite' (le même, à la limite de ta portée), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
  * encore) ; (182 c) `poussees: [{ n, faites, genre, cote, xs, ys }]`, le chemin d'une Poussée par ses cellules, 'apercu' ou 'cours' ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
  * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
- * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). Repris de `sortie`.
+ * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). (T2b-14) `apercu` : la bulle est celle d'un aperçu ouvert, le prix d'une Poussée ou la place du cœur ; les signes la lui laissent (signes.js). Repris de `sortie`.
  */
 export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
   const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
   const p = t.p, v = apercuDuClic(etat.visee) === null ? etat.visee ?? null : null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null, W = vue.W;
   t.nJalons = 0; t.nChemins = 0; t.nPoussees = 0;
+  const numeros = numerosDe(vue, etat);   // (199 d) une seule numérotation par image (numeros.js)
   o.survol = v !== null && v.survol === true;   // (211 a) le passage d'une rupture, sous la souris : aucun mot de la carte ne lui cède (lentilles.js)
   // les Routes posées : le chemin du corps au dernier jalon par ceux qui restent
   const E = vue.epingles, R = vue.ordres;
   if (R !== undefined) for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * OR_LARGEUR, courant = R[b + OR_JALON], n = R[b + OR_NB_JALONS];
     if (E[r * EP_LARGEUR + EP_NUMERO] === VIDE || !(n > 0)) continue;
+    t.rang = r;   // (226 b) le chemin de cette épingle, que sa feuille garde visible (vue-feuille.js)
     if (R[b + OR_ORDRE] === TYPES_EPINGLE.relier) { poserPassage(t, vue, camera, r, b); continue; }
     if (R[b + OR_ORDRE] !== TYPES_EPINGLE.route) continue;
     const m = t.routes[r];
@@ -223,11 +322,14 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     if (change) {
       m.cle[0] = courant; m.cle[1] = n; for (let k = 0; k < 8; k++) m.cle[2 + k] = R[b + OR_X1 + k];
       m.jalons = []; for (let k = Math.max(1, courant); k <= n; k++) m.jalons.push([R[b + OR_X1 + 2 * k - 2], R[b + OR_X1 + 2 * k - 1]]);
+      m.avant = courant > 1 ? R[b + OR_X1 + 2 * courant - 3] * W + R[b + OR_X1 + 2 * courant - 4] : -1;   // (T2b-11) son trait part du bras qui a passé le jalon d'avant
       m.dizaine = -1;
     }
     poserChemin(t, camera, W, cheminDe(vue, m, m.jalons, ROUTE), R[b + OR_SERVIE] === 0 ? 'attente' : 'route');
-    for (let k = 1; k <= n; k++) poserJalon(t, camera, mesurer, k, k < courant ? 'passe' : k === courant ? 'courant' : 'suite', R[b + OR_X1 + 2 * k - 2], R[b + OR_X1 + 2 * k - 1], null);
+    for (let k = 1; k <= n; k++) poserJalon(t, camera, mesurer, k, k < courant ? 'passe' : k === courant ? 'courant' : 'suite', R[b + OR_X1 + 2 * k - 2], R[b + OR_X1 + 2 * k - 1], null,
+      numeros === NUMEROS.jalons ? CHIFFRES[k] : numeros === NUMEROS.epingles && k === courant ? CHIFFRES[r + 1] : '');
   }
+  t.rang = -1;
   // les Routes et les Relier partis que la trame ne montre pas encore
   const A = etat.attendus ?? JALONS_VIDES;
   let na = 0;
@@ -235,22 +337,25 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     const js = A[a].jalons;
     if (js === undefined) continue;
     poserChemin(t, camera, W, cheminDe(vue, t.attendues[na] ?? (t.attendues[na] = memoChemin()), js, pointsDe(A[a].ordre)), 'attendue'); na++;
-    for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, 'attendu', js[k][0], js[k][1], null);
+    for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, 'attendu', js[k][0], js[k][1], null, numeros === NUMEROS.aucun ? CHIFFRES[k + 1] : '');
   }
   // l'esquisse : jusqu'au point visé, sinon jusqu'au dernier jalon ; et celle dont la question attend une épingle à remplacer
   // (S1-2c3, décision 161 d) un glisser d'un bras à l'autre montre les deux bras et le passage, comme les deux touchers de [Relier] : `depart`
   const k0 = pointsDe(etat.arme), enQuestion = q !== null && Array.isArray(q.jalons), direct = k0 === null && v !== null && (v.depart ?? null) !== null, k = k0 ?? (direct ? pointsDe(v.nom) : enQuestion ? pointsDe(q.ordre) : null);
   const js = k0 !== null ? J : direct ? v.depart : enQuestion ? q.jalons : JALONS_VIDES, refus = etat.jalonRefuse ?? null, vise = direct || (k0 !== null && v !== null && v.nom === etat.arme) ? v : null;
   if (vise !== null && vise.chemin !== null) poserChemin(t, camera, W, vise.chemin, vise.refus && k.corps ? 'refusee' : 'esquisse'); else if (js.length > 0) poserChemin(t, camera, W, cheminDe(vue, t.esquisse, js, k), 'esquisse');
-  for (let n = 0; n < js.length; n++) poserJalon(t, camera, mesurer, n + 1, 'pose', js[n][0], js[n][1], null);
+  for (let n = 0; n < js.length; n++) poserJalon(t, camera, mesurer, n + 1, 'pose', js[n][0], js[n][1], null, numeros === NUMEROS.esquisse ? CHIFFRES[n + 1] : '');
   if (k0 !== null && refus !== null) {
     if (t.refus !== refus) { t.refus = refus; t.texteRefus = bulleJalonRefuse(refus.rang, refus.cause); }
-    poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus);
+    poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus, CHIFFRES[refus.rang]);
   }
   const vers = v !== null && !etat.ruban ? v.trait ?? null : null;   // (205 c) au glisser, le ruban le porte
   if (vers !== null) poserTrait(t, camera, vers, v.limite === true);
-  if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null);
+  if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null, CHIFFRES[js.length + 1]);
   if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);
+  // (décision 230 a) le trajet entier du cœur qu'on va envoyer : plein dans ton corps, en tirets là où il n'est pas encore
+  const deCoeur = etat.feuille ?? null, S = vue.trajets, s0 = TJ_APERCU * TJ_LARGEUR;
+  if (deCoeur !== null && deCoeur.genre === 'coeur' && v === null && S !== undefined && S[s0 + TJ_ETAT] !== 0) poserTrajet(t, vue, camera, s0, deCoeur.rang | 0);
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
   o.demande = null;
   if (q !== null && !Array.isArray(q.jalons)) { centreDans(camera, q.x, q.y, p); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
@@ -264,9 +369,9 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   o.croix = null; o.trait = null;
   const c = etat.croix ?? null, bout = etat.boutTrait ?? null;
   if (c !== null) { centreDans(camera, c.x, c.y, p); o.croix = t.croix; o.croix.x = Math.round(p.x) | 0; o.croix.y = Math.round(p.y) | 0; }
-  if (c !== null && bout !== null) { o.trait = t.trait; o.trait.x1 = p.x; o.trait.y1 = p.y; centreDans(camera, bout.x, bout.y, p); o.trait.x0 = p.x; o.trait.y0 = p.y; }
+  if (c !== null && bout !== null) { o.trait = t.trait; o.trait.x1 = p.x; o.trait.y1 = p.y; centreDans(camera, bout.x, bout.y, p); o.trait.x0 = p.x; o.trait.y0 = p.y; o.trait.de = bout.de ?? 0; o.trait.a = bout.a ?? 1; o.trait.valide = bout.valide ?? true; }
   // la bulle, au-dessus du point visé ; un glisser la porte déjà au bout de son ruban ; un jalon refusé porte déjà sa cause
-  o.bulle = null;
+  o.bulle = null; o.apercu = false;
   if (v !== null && !etat.ruban && !(refus !== null && v.refus && v.x === refus.x && v.y === refus.y)) {
     let depuis = Infinity;
     if (vise !== null && k.corps && js.length > 0) { const d = js[js.length - 1]; centreDans(camera, d[0], d[1], p); depuis = p.y; }
@@ -279,21 +384,21 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (duCoeur && v === null && P !== undefined && P[AA_CODE] === COMMANDES.deplacerCoeur && P[AA_RAISON] === 0 && P[AA_CIBLE] >= 0) {
     const i = P[AA_CIBLE], x = i % W; centreDans(camera, x, (i - x) / W, p);
     o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
-    poserBulle(t.bulle, t, BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
+    poserBulle(t.bulle, t, BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.apercu = true; o.yVise = p.y;
   }
   // (décision 191 a) le Cœur armé, ou sa feuille qui attend la destination : l'endroit où l'envoyer s'il a faim ; la bulle d'une visée passe devant la sienne
   const Q = o.eclairees === null ? null : o.eclairees.conseil;
   if (Q !== null) {
     centreDans(camera, Q.x, Q.y, p);
     o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
-    if (v === null) { poserBulle(t.bulle, t, BULLES.coeurConseil, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y; }
+    if (v === null) { poserBulle(t.bulle, t, etat.coeurCourt === true ? BULLES.coeurIci : BULLES.coeurConseil, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y; }
   }
   // (182 c) le prix du chemin de l'aperçu, au bout du chemin
   const A1 = PP_APERCU * PP_LARGEUR, T = vue.cheminsPoussee;
   if (v === null && T !== undefined && T[A1 + PP_N] > 0) {
     const n = T[A1 + PP_N], q1 = t.prix, i = T[A1 + PP_PREMIER + n - 1], x = i % W; centreDans(camera, x, (i - x) / W, p);
     if (q1.n !== n || q1.prix !== T[A1 + PP_PRIX]) { q1.n = n; q1.prix = T[A1 + PP_PRIX]; q1.texte = bullePoussee(n, n * q1.prix / 1000); }
-    poserBulle(t.bulle, t, q1.texte, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
+    poserBulle(t.bulle, t, q1.texte, false, camera, mesurer); o.bulle = t.bulle; o.apercu = true; o.yVise = p.y;
   }
   return o;
 }
@@ -326,7 +431,7 @@ function autour(t, scene, eviter) {
 }
 function boite(Q, n, x, y, l, h) { const q = Q[n] ?? (Q[n] = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }); q.x = x; q.y = y; q.l = l; q.h = h; return n + 1; }
 
-const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', limite: 'rgba(240, 232, 205, 0.6)', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)' });
+const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', limite: 'rgba(240, 232, 205, 0.6)', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)', lueurSol: 'rgba(255, 210, 122, 0.12)' });
 const PLEIN = [], ESQUISSE = [2, 7], ATTENDUE = [9, 6], TIRETS_JALON = [4, 3], TIRETS_PLAQUE = [5, 3];
 
 // un chemin d'un trait, ses coins arrondis (par les milieux de ses pas : un escalier de cellules se lit comme une courbe) ; celui d'un Appel garde les siens, ceux du mur
@@ -359,7 +464,7 @@ const DEMI_GOUTTE = Math.acos(RAYON_JALON / TETE_JALON), GOUTTE_DE = Math.PI / 2
 function goutte(ctx, x, y, M) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y - M.tete, M.rayon, GOUTTE_DE, GOUTTE_A); ctx.closePath(); }
 function tracerChemins(ctx, o, L) {
   for (let k = 0; k < o.chemins.length; k++) {
-    const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' || g === 'appel' || g === 'limite' ? ESQUISSE : ATTENDUE;
+    const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' || g === 'coeur' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' || g === 'appel' || g === 'limite' ? ESQUISSE : ATTENDUE;
     ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E6]; suivre(ctx, c);
     ctx.setLineDash(tirets); ctx.strokeStyle = g === 'refusee' ? COULEURS.refus : g === 'limite' ? COULEURS.limite : COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
   }
@@ -379,7 +484,7 @@ export function tracerOrdres(ctx, o, e) {
     ctx.fillStyle = COULEURS.voile; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TOUR); ctx.fill();
     for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS.noir : COULEURS.ordre; ctx.lineWidth = L[k === 0 ? E5 : E2_5]; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TOUR); ctx.stroke(); }
   }
-  if (o.trait !== null) for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS.noir : COULEURS.refus; ctx.lineWidth = L[k === 0 ? E6 : E2_5]; ctx.beginPath(); ctx.moveTo(o.trait.x0, o.trait.y0); ctx.lineTo(o.trait.x1, o.trait.y1); ctx.stroke(); }
+  if (o.trait !== null) tracerTraitLame(ctx, o.trait, e);
 }
 // (182 c) une marque ronde par cellule du chemin d'une Poussée, sur un fond sombre : pleine quand la cellule est née, creuse tant qu'elle est à venir
 function tracerPoussee(ctx, c, L) {
@@ -400,12 +505,13 @@ export function tracerJalons(ctx, o, e, police, grasse) {
 function tracerEclairees(ctx, E, L) {
   const B = E.bandes, S = E.bords, x = E.x, y = E.y, c = E.cote;
   ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.lueur;
-  ctx.beginPath(); for (let k = 0; k < E.nBandes; k += 3) ctx.rect(x + B[k + 1] * c, y + B[k] * c, (B[k + 2] - B[k + 1]) * c, c); ctx.fill();
+  ctx.beginPath(); for (let k = 0; k < E.nCorps; k += 3) ctx.rect(x + B[k + 1] * c, y + B[k] * c, (B[k + 2] - B[k + 1]) * c, c); ctx.fill();
+  if (E.nBandes > E.nCorps) { ctx.fillStyle = COULEURS.lueurSol; ctx.beginPath(); for (let k = E.nCorps; k < E.nBandes; k += 3) ctx.rect(x + B[k + 1] * c, y + B[k] * c, (B[k + 2] - B[k + 1]) * c, c); ctx.fill(); }
   ctx.beginPath(); for (let k = 0; k < E.nBords; k += 4) { ctx.moveTo(x + S[k] * c, y + S[k + 1] * c); ctx.lineTo(x + S[k + 2] * c, y + S[k + 3] * c); }
   ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E5]; ctx.stroke(); ctx.strokeStyle = COULEURS.ordre; ctx.lineWidth = L[E2]; ctx.stroke();
 }
-// Un jalon : plein (posé, courant), creux (le suivant, une étape qui attend), en tirets (refusé, visé, parti ; la cible d'un ordre en question, « ? ») ; passé, une pastille cochée. Le rang se
-// lit dans tous.
+// Un jalon : plein (posé, courant), creux (le suivant, une étape qui attend), en tirets (refusé, visé, parti ; la cible d'un ordre en question, « ? ») ; passé, une pastille cochée. Son chiffre
+// y est, s'il en a un (numeros.js : jamais deux numérotations par image). Forme d'avant : le rang, dans tous.
 function tracerJalon(ctx, j, M, police, grasse) {
   const refuse = j.genre === 'refuse', plein = j.genre === 'pose' || j.genre === 'courant', couleur = refuse ? COULEURS.refus : COULEURS.ordre, L = M.epais;
   if (j.genre === 'passe') {
@@ -419,9 +525,8 @@ function tracerJalon(ctx, j, M, police, grasse) {
   ctx.fillStyle = plein ? COULEURS.ordre : COULEURS.fond; ctx.fill();
   ctx.setLineDash(refuse || j.genre === 'vise' || j.genre === 'attendu' || j.genre === 'demande' ? TIRETS_JALON : PLEIN); ctx.strokeStyle = couleur; ctx.lineWidth = L[E2]; ctx.stroke();
   ctx.setLineDash(PLEIN);
-  ctx.font = grasse; ctx.fillStyle = plein ? COULEURS.encre : couleur; ctx.fillText(CHIFFRES[j.rang], j.x, j.y - M.tete); ctx.font = police;
+  ctx.font = grasse; ctx.fillStyle = plein ? COULEURS.encre : couleur; if (j.chiffre !== '') ctx.fillText(insecable(j.chiffre), j.x, j.y - M.tete); ctx.font = police;
 }
-const CHIFFRES = ['?', '1', '2', '3', '4', '5'];
 
 /** Trace en dernier la cause d'un jalon refusé, la bulle de visée et la croix : elles répondent au geste en cours. */
 export function tracerVisee(ctx, o, e) {

@@ -289,10 +289,12 @@ test('m2 (X11), 161 (b) : « d\'abord » donné à une cible neuve s\'oublie qua
 });
 
 test('m2 (X12), 161 (e) : [Lame] rangée oublie le premier bout de son trait — réarmée, Entrée pose un premier bout, elle ne coupe pas', () => {
-  const b = banc(); b.touche('KeyC'); b.ordre('lame'); b.touche('Enter'); assert.deepEqual(b.etat().boutTrait, { x: 52, y: 52 });
+  // (décision 224 a : le premier bout dit aussi s'il est à portée et de quelle part à quelle part la Lame coupera ; forme d'avant : « { x, y } » seuls)
+  const bout = b => { const { x, y } = b.etat().boutTrait; return { x, y }; };
+  const b = banc(); b.touche('KeyC'); b.ordre('lame'); b.touche('Enter'); assert.deepEqual(bout(b), { x: 52, y: 52 });
   b.ordre('lame'); assert.deepEqual([b.etat().lame, b.etat().boutTrait], [false, null]);
   b.ordre('lame'); for (let k = 0; k < 2; k++) b.touche('Shift+ArrowRight'); b.touche('Enter');
-  assert.deepEqual([b.etat().boutTrait, resume(b), b.lances, b.soumis, message(b)], [{ x: 62, y: 52 }, 'lame', [], [], null]);
+  assert.deepEqual([bout(b), resume(b), b.lances, b.soumis, message(b)], [{ x: 62, y: 52 }, 'lame', [], [], null]);
 });
 
 test('m2 (X13), 161 (c) : la fenêtre perd la main, Maj tenue — l\'esquisse reste, et un relâcher de Maj, plus tard, n\'envoie rien', () => {

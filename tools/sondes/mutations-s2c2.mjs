@@ -16,6 +16,7 @@ const AN = 'src/interface/annonces.js', RA = 'src/interface/raccourcis.js', VA =
 const A1 = 'src/interface/textes/acte1.js', A2 = 'src/interface/textes/acte2.js', TY = 'src/interface/textes/typographie.js', LX = 'src/interface/textes/lexique.js', BA = 'src/interface/barre.js';
 const ordres = ['tests/ordres-s2c2.test.mjs'], ecran = ['tests/affichage-s2c2.test.mjs'], textes = ['tests/textes-s2c2.test.mjs'], aveux = ['tests/aveux-s2c2.test.mjs'], coeur = ['tests/deplacer-coeur.test.mjs'], lame = ['tests/lame-dabord-163.test.mjs'], captures = ['tests/captures-s2c2.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; M11 : le prix d'une marche se dit aussi à moitié)
   // [id, nom, fichier, motif, remplacement, essais]
   // A : un ordre armé lève le doute, et dit pourquoi il refuse (166 a à d)
   ['A1', '[D\'abord] armé ne prend pas le flocon douteux', OR, 'const c = doute !== null ? doute : p !== JOUEUR', 'const c = p !== JOUEUR', ordres],
@@ -26,7 +27,7 @@ const MUTATIONS = [
   ['A6', 'Entrée va à l\'aperçu, un ordre armé', CT, 'if (croix !== null && (arme !== null || lame) && pioche === null) {', 'if (croix !== null && fantome === null && (arme !== null || lame) && pioche === null) {', ordres],
   ['A7', 'l\'aide d\'un ordre armé laisse passer le toucher', BA, '.hud .aideOrdre .dit { pointer-events: auto; ', '.hud .aideOrdre .dit { ', ordres],
   ['A8', 'l\'aimant qui survole reste celui du dernier clic', CT, 'if (entree && entree.phase === \'bouge\' && contacts.size === 0 && typeof entree.genre === \'string\') { genre = entree.genre; majTenue = entree.maj === true; }', 'if (entree && entree.phase === \'bouge\') majTenue = entree.maj === true;', ordres],   // (motif refondu, décision 211 a : Maj tenue)
-  ['A9', 'l\'aide de la Lame arrête son trait', HU, '.refus > span, .carte, .aideOrdre .dit) { pointer-events: none; }', '.refus > span, .carte) { pointer-events: none; }', lame],
+  ['A9', 'l\'aide de la Lame arrête son trait', HU, '.refus > span, .carte, .aideOrdre .dit, .etage2) { pointer-events: none; }', '.refus > span, .carte, .etage2) { pointer-events: none; }', lame],
   ['A10', 'la bulle le dit, et la ligne du haut le redit à l\'œil', J2, 'refusLigne.style.clipPath = muet ? \'inset(50%)\' : \'\'', 'refusLigne.style.clipPath = \'\'', ordres],
   // H : ce qu'un ordre remplace (164 h)
   ['H1', 'Tenir posé sur l\'épingle « d\'abord » le lui ôte sans rien dire', CT, 'if (garde) { if (tenirAttire(vue, x, y)) devoirDabord(x, y); else dire(\'dabordOte\'); }', '', ordres],
@@ -76,10 +77,10 @@ const MUTATIONS = [
   ['M5', 'l\'écran le garde pour lui', HU, '${tient ? `${MORSURE_TIENT}\\n` : \'\'}', '', aveux],
   ['M6', 'il le dit avant de le savoir', HU, 'A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1] <', 'A[AA_RAISON] === 0 && A[AA_K1] <', aveux],
   ['M7', 'une cellule prise se dit « elle tient »', HU, 'export const CELLULE_PRISE = 0.3;', 'export const CELLULE_PRISE = 3;', aveux],
-  ['M8', 'sa feuille ne dit pas qu\'Azur a faim', HU, 'vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;', 'false;', aveux],
-  ['M9', 'elle le dit repue', HU, 'vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;', 'vue.vivres[VI_COEUR] >= 0;', aveux],
+  ['M8', 'sa feuille ne dit pas qu\'Azur a faim', 'src/interface/feuille-azur.js', 'return M[VI_FAIM] === 1 && !(M[VI_RESTE] > 0) ? ligneFaimRivale(nomSouche(souche)) : null;', 'return null;', aveux],
+  ['M9', 'elle le dit repue', 'src/interface/feuille-azur.js', 'return M[VI_FAIM] === 1 && !(M[VI_RESTE] > 0)', 'return !(M[VI_RESTE] > 0)', aveux],
   ['M10', 'le déplacement tait sa durée', HU, 'duree: apercu.duree, ', '', aveux],
-  ['M11', 'une marche de faim dit « 0 S »', A2, 'prix = cout > 0 ? `${entier(cout / 1000)} S', 'prix = cout >= 0 ? `${entier(cout / 1000)} S', aveux],
+  ['M11', 'une marche de faim dit « 0 S »', A2, 'cout > 0 ? `${entier(cout / 1000)} S', 'cout >= 0 ? `${entier(cout / 1000)} S', aveux],
   ['M12', '« ou éloigne-le » là où le cœur ne bouge pas', HU, 'ligne: part ? LIGNE_SORT_PART : LIGNE_SORT', 'ligne: LIGNE_SORT_PART', aveux],
   ['M13', 'il ne se dit nulle part', HU, 'ligne: part ? LIGNE_SORT_PART : LIGNE_SORT', 'ligne: LIGNE_SORT', aveux],
   // W : les deux gardes de contre-s1-2a3-b.md, n2' (169 c)
@@ -96,12 +97,11 @@ const MUTATIONS = [
   ['V8', 'les mots de la carte passent sous la feuille ouverte', HU, 'if (etat.feuille || etat.question) liste.push(d.places.feuille);', '', captures],
   ['V9', 'et sous la bande de l\'aperçu', HU, 'if (etat.fantome) liste.push(bandeDe(d));', '', captures],
   ['V10', 'un Appel parti reste compté libre', HU, 'm.bandeau, e.enVol | 0, ', 'm.bandeau, 0, ', captures],
-  // (207-2 : l'état se dit en temps ; forme d'avant : « `Azur a faim : plus que ${mange}\\u00a0S` »)
-  ['V11', 'un nombre quitte son unité', A1, '`${sec}\\u00a0s`', '`${sec} s`', captures],
+  ['V11', 'un nombre quitte son « S »', A1, '\'Son cœur\'} mange : encore ${mange}\\u00a0S`;', '\'Son cœur\'} mange : encore ${mange} S`;', captures],
   ['V12', 'un nom coupé à demi par un panneau s\'écrit quand même', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePosees(b, liste, n))', captures],
   ['V13', '« Pont » s\'écrit sur « Tronc »', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePanneaux(b, places))', captures],
   ['V14', 'un nom couvre la pointe de son voisin, qui n\'a plus de place', HU, '(couvrePointe(b, actives, k, camera) ? 1 : 0)', '0', captures],
-  ['V15', 'les quatre côtés pris, un nom se tait', HU, 'if (c === PLACES_PUCE.length && (choisie >= 0 || !sous)) break;', 'if (c === PLACES_PUCE.length) break;', captures],
+  ['V15', 'les quatre côtés pris, un nom se tait', HU, 'if (c === PLACES_PUCE.length && ((choisie >= 0 && moindre < SUR_COEUR) || !sous)) break;', 'if (c === PLACES_PUCE.length) break;', captures],
   ['V16', 'les mots de la carte passent sous les puces de la feuille', HU, 'if (etat.feuille && Array.isArray(etat.feuille.puces) && etat.feuille.puces.length > 0) liste.push(d.places.puces);', '', captures],
   ['V17', 'et sous l\'Objectif', HU, 'if (V.objectif.h > 0) liste.push(V.objectif);', '', captures],
   ['V18', 'et sous la Menace', HU, 'if (V.menace.h > 0) liste.push(V.menace);', '', captures],

@@ -140,6 +140,15 @@ Trois parties d'automate rejouées aux trois tailles, console vide. Captures : `
 - Trancher, graine 1 : l'Appel posé sur le flocon d'une part d'Azur : « Garde le contact : pas de second cœur », le cercle reste plein à 18 ; le contact lâché, « Un second cœur d'Azur naît ici dans 17 s ». Le second cœur a été empêché.
 - Une feuille ouverte à 823 et à 1400 ôte les mots de la carte près d'elle, celui-ci compris. Le carnet le garde, et la feuille de l'épingle le dit. C'était ainsi avant pour tous ces mots.
 
+### Après la réunion : le toucher sur son cœur (décision 220, § 0.102)
+
+L'épingle suit son cœur, donc elle est toujours dessus. Sur la page de la réunion (graine 15, tic 2405, 1400 × 966), le toucher y ouvrait une loupe, puis « Charnière d'Azur · Elle relie 0 gisement ».
+
+- L'anneau (15 px) ouvre la feuille de son cœur au premier toucher, avec [Morsure] et [Appel au cœur] ; tes épingles posées sur lui sont en puces. La tête d'une épingle ouvre l'épingle. Le plus près du doigt gagne ; forme d'avant : l'épingle partout.
+- À ta merci, de même : le choix se rouvre, épingle dessus ou non.
+- Dans la loupe, la même règle. La structure d'une autre souche, qui répond à une cellule et demie, ne prend plus le doigt à une épingle ou à un cœur plus proche.
+- Code : `coeurTouche` (visee.js), `coeurDessous` (controle.js), `sousLeDoigt` (selection.js). Essais : `toucher-coeur-220`, vus rouges ; 9 mutations sur 9 prises (groupe J de `mutations-t2b7`).
+
 ## 8. Les phrases
 
 - « Il redescend : » et les causes d'avant ; « Le compte redescend : 2 s sur 6 » ; « Son cœur est pressé : 3 s sur 6 » ; « Son cœur : 3 s sur 6 » quand tous ses pas sont de la faim et qu'il mange de nouveau.

@@ -5,11 +5,12 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  PL_BOUT, PL_BRAS, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  PL_BOUT, PL_BRAS, PL_RENDUE, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
-  ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
+  ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, morceauAPortee, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
+  SC_ORG, SC_ETAT, SC_X, SC_Y, SC_LARGEUR, SC_LIGNES, ETATS_SECOND,
 } from './lecteur-trame.js';
-import { passageDe, tenirAttire, tenirConvient } from './vue-ecran.js';
+import { coeurAzur, passageDe, tenirAttire, tenirConvient } from './vue-ecran.js';
 import { corpsAtteint } from './selection.js';
 import { porteeMorsure } from './portee-morsure.js';
 import { corpsMarque } from './route.js';
@@ -36,12 +37,13 @@ function relierPlein(vue, b) { if (vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.r
 /**
  * (Décision 182 b, lot T2b-1a) Ton bras est-il déjà à l'épingle de la ligne b ? La règle refuse alors la Poussée (chemin-poussee.js, `deja`) : une cellule à toi, reliée, à moins de
  * trois cellules droites, soit deux pas au plus sans traverser un mur ni passer son coin. Le reste de ce qui bouche un chemin est à l'aperçu, qui ne coûte rien.
+ * (204 a) Un bras qui se rétracte n'y est plus : la règle part du corps qui reste. Forme d'avant : il grisait [Poussée], que la règle acceptait.
  */
 function brasDejaLa(vue, b) {
   const W = vue.W, x0 = vue.epingles[b + EP_X], y0 = vue.epingles[b + EP_Y];
   const libre = (x, y) => x >= 0 && y >= 0 && x < W && y < vue.H && vue.proprio[y * W + x] !== PROPRIO_MUR;
   let relie = null;   // (tes cellules reliées à un cœur, cherchées seulement si l'une des tiennes est là ; un bras coupé n'y est pas, la règle le rejoint)
-  const aToi = (x, y) => vue.proprio[y * W + x] === JOUEUR && (relie ??= corpsMarque(vue))[y * W + x] === 1;
+  const aToi = (x, y) => vue.proprio[y * W + x] === JOUEUR && (vue.porteeLame[y * W + x] & PL_RENDUE) === 0 && (relie ??= corpsMarque(vue))[y * W + x] === 1;
   function pas(x, y, reste) {
     if (aToi(x, y)) return true;
     if (reste === 0) return false;
@@ -196,11 +198,88 @@ export function segmentCoupe(px, py, nx, ny, cible) {
  * juge même de la commande (coupe.js, caseAcceptee), couloirs de Morsure compris : l'écran ne relit plus la règle, il la lit. Formes d'avant : une
  * copie de sa mesure sur les cellules (décision 157 g), et rien de jugé dès qu'une Morsure était posée : son couloir ne passait pas par la trame.
  * Hors de cette zone, mais le long du bras qu'une Morsure posée va tracer : REFUS_ECRAN.pasPrise et les secondes qui l'en séparent.
+ * (Décision 224 a) La Lame s'arrête où s'arrête la portée. La règle prend ce trait-là, même s'il ne touche plus rien ; l'écran, non, il coûterait un Appel pour rien : REFUS_ECRAN.courte.
+ * (Décision 224 a, essai I7) Un cœur d'elle arrête la Lame aussi : le trait qui ne prend rien avant lui est refusé, « cœur », comme la règle le dirait une fois l'Appel payé. Forme d'avant :
+ * il partait dès que sa part éclairée touchait une cellule d'elle, même au-delà de son cœur, où la règle ne coupe pas ; un Appel, dix-huit secondes, rien de coupé.
+ * `x`, `y` : la cellule à prendre ([Trancher], une parade, une proposition) ; sans elle, une cellule de la cible, n'importe laquelle.
  */
-export function refusCoupe(vue, c) {
+export function refusCoupe(vue, c, x = -1, y = -1) {
   if (!(c.cible > 0) || c.cible === JOUEUR) return 0;
   if (!surLeTrait(vue, c, (i, bout) => (vue.porteeLame[i] & (bout ? PL_BOUT : PL_TRAIT)) !== 0)) return pasEncorePrise(vue, c) || RAISONS.horsTerritoire;
+  const court = traitALaPortee(vue, c);
+  if (x >= 0 ? !surLaLame(court, x, y) : court !== c && !prend(vue, court)) return REFUS_ECRAN.courte;
+  const arret = arretDuCoeur(vue, court);
+  if (arret <= 1 && (x >= 0 ? !(projection(court, x, y) < arret) : !prend(vue, court, arret))) return RAISONS.coeur;
   return vue.jetons[JE_LIBRES] <= 0 ? RAISONS.aucunJeton : 0;
+}
+/** (J2, décision 91 a, J2-60) Le rayon de coupe du joueur (P.rayonCoupe de parametres.js, en cellules). */
+export const RAYON_COUPE = 1.5;
+const MORCEAU = new Float64Array(6), RAYON2 = RAYON_COUPE * RAYON_COUPE;
+/**
+ * (Décision 224 a) Ce que coupera ce trait chez une rivale : `{ …c, x0, y0, x1, y1, de, a }`, arrêté où s'arrête la portée, `de` et `a` ses parts du trait (0 à 1) ; `c` même s'il coupe en entier, ou
+ * dans un lieu où la portée ne l'arrête pas (PL_TRAIT nulle part) ; null s'il n'a aucune case à portée. Qui trace, montre ou propose un trait le lit ici, et nulle part ailleurs.
+ */
+export function traitALaPortee(vue, c) {
+  if (!(c.cible > 0) || c.cible === JOUEUR) return c;
+  const Z = vue.porteeLame; let suit = false;
+  if (!morceauAPortee(c.x0, c.y0, c.x1, c.y1, vue.W, i => { suit ||= (Z[i] & PL_TRAIT) !== 0; return (Z[i] & (PL_TRAIT | PL_BOUT)) !== 0; }, MORCEAU)) return null;
+  if (MORCEAU[4] === 0 && MORCEAU[5] === 1) return c;
+  if (!suit && !Z.some(z => (z & PL_TRAIT) !== 0)) return c;
+  return { ...c, x0: MORCEAU[0], y0: MORCEAU[1], x1: MORCEAU[2], y1: MORCEAU[3], de: MORCEAU[4], a: MORCEAU[5] };
+}
+/** La Lame qui suit ce trait prend-elle la cellule (x, y) ? À une cellule et demie au plus, comme la règle (coupe.js, projeter). */
+export function surLaLame(c, x, y) {
+  const t = projection(c, x, y);
+  return (x - c.x0 - t * (c.x1 - c.x0)) ** 2 + (y - c.y0 - t * (c.y1 - c.y0)) ** 2 <= RAYON2;
+}
+// où tombe la cellule (x, y) le long du trait, de 0, là où la Lame part, à 1 (coupe.js, projeter)
+function projection(c, x, y) {
+  const u = c.x1 - c.x0, v = c.y1 - c.y0, d = u * u + v * v;
+  return d > 0 ? Math.max(0, Math.min(1, ((x - c.x0) * u + (y - c.y0) * v) / d)) : 0;
+}
+// où un cœur de la cible arrête la Lame le long de ce trait (coupe.js, projectionCoeur) : le vrai, s'il est vu (champ 51), ou celui d'une part coupée de lui, une fois né (champ 58) ; Infinity sans
+function arretDuCoeur(vue, c) {
+  let t = Infinity; const h = coeurAzur(vue), S = vue.seconds;
+  if (h >= 0 && vue.proprio[h] === c.cible) t = arretEn(c, h % vue.W, Math.floor(h / vue.W), t);
+  if (S !== undefined) for (let b = 0; b < SC_LIGNES * SC_LARGEUR; b += SC_LARGEUR) if (S[b + SC_ORG] === c.cible && S[b + SC_ETAT] >= ETATS_SECOND.ne) t = arretEn(c, S[b + SC_X], S[b + SC_Y], t);
+  return t;
+}
+const arretEn = (c, x, y, t) => (surLaLame(c, x, y) ? Math.min(t, projection(c, x, y)) : t);
+const COMPTE = new Int32Array(5), CORPS = { rivale: 0, moi: false, loin: 0 };
+// les cellules de chaque corps vivant sous la Lame de `c`, dans COMPTE ; `vives` : celles qui sont dans la lumière, sans regarder où elle s'arrête
+function compter(vue, c, vives = false) {
+  COMPTE.fill(0);
+  for (let y = Math.max(0, Math.min(c.y0, c.y1) - 2); y <= Math.min(vue.H - 1, Math.max(c.y0, c.y1) + 2); y++) for (let x = Math.max(0, Math.min(c.x0, c.x1) - 2); x <= Math.min(vue.W - 1, Math.max(c.x0, c.x1) + 2); x++) {
+    const p = vue.proprio[y * vue.W + x]; if (p >= 1 && p <= 4 && surLaLame(c, x, y) && (!vives || (vue.porteeLame[y * vue.W + x] & (PL_TRAIT | PL_BOUT)) !== 0)) COMPTE[p]++;
+  }
+}
+const plusGros = () => { let q = 0; for (let p = 2; p < COMPTE.length; p++) if (COMPTE[p] > 0 && (q === 0 || COMPTE[p] > COMPTE[q])) q = p; return q; };
+/**
+ * (Décision 236 a) Les corps que croise un trait de la Lame, d'où qu'il parte : `rivale`, celle dont il croise une cellule dans la lumière (celle que la Lame prend, la plus prise s'il y en a deux ; sinon, celle devant qui elle s'arrête, et l'écran le dit), 0 sans ; `moi`, il prend
+ * une cellule du joueur ; `loin`, une rivale croisée hors de la lumière seulement. L'objet rendu est repris. Forme d'avant : le propriétaire de la première cellule croisée ; là où deux corps se
+ * touchent, le trait proposé contre Azur coupait le joueur vingt fois sur quarante et une d'un bout, dix de l'autre.
+ */
+export function corpsDuTrait(vue, { x0, y0, x1, y1 }) {
+  const c = { type: 'couper', x0, y0, x1, y1, cible: 0 }; compter(vue, c); const moi = COMPTE[JOUEUR] > 0; let loin = plusGros(), rivale = 0;
+  if (loin > 0) { const court = traitALaPortee(vue, { ...c, cible: loin }); if (court !== null) { compter(vue, court); rivale = plusGros(); } if (rivale === 0) { compter(vue, c, true); rivale = plusGros(); } }
+  CORPS.rivale = rivale; CORPS.moi = moi; CORPS.loin = rivale > 0 ? 0 : loin; return CORPS;
+}
+/** (Décision 236 a) La commande de la Lame pour ce trait : la rivale qu'il croise dans la lumière, sinon le joueur, sinon la rivale qu'il croise plus loin (l'écran dit pourquoi elle ne se coupe pas) ; null dans le vide. */
+export function coupeDuTrait(vue, t) {
+  const { x0, y0, x1, y1 } = t, q = corpsDuTrait(vue, t), cible = q.rivale > 0 ? q.rivale : q.moi ? JOUEUR : q.loin;
+  return cible === 0 ? null : cible === JOUEUR ? { type: 'couper', x0, y0, x1, y1 } : { type: 'couper', x0, y0, x1, y1, cible };
+}
+/** (Décision 236 b) La même coupe sur l'autre corps que ce trait croise dans la lumière, ou null s'il n'en croise qu'un. */
+export function autreCorps(vue, c) {
+  const q = corpsDuTrait(vue, c), { x0, y0, x1, y1 } = c; if (q.rivale === 0 || !q.moi) return null;
+  return c.cible > 0 && c.cible !== JOUEUR ? { type: 'couper', x0, y0, x1, y1 } : { type: 'couper', x0, y0, x1, y1, cible: q.rivale };
+}
+// une cellule vue de la cible est-elle sous la Lame, avant `arret` (là où un cœur l'arrête) ?
+function prend(vue, c, arret = Infinity) {
+  for (let y = Math.max(0, Math.min(c.y0, c.y1) - 2); y <= Math.min(vue.H - 1, Math.max(c.y0, c.y1) + 2); y++) for (let x = Math.max(0, Math.min(c.x0, c.x1) - 2); x <= Math.min(vue.W - 1, Math.max(c.x0, c.x1) + 2); x++) {
+    if (vue.proprio[y * vue.W + x] === c.cible && surLaLame(c, x, y) && projection(c, x, y) < arret) return true;
+  }
+  return false;
 }
 // une case du trait suffit-elle ? D'un bout à l'autre, par demi-pas, comme la commande les lit (coupe.js, acceptee)
 function surLeTrait(vue, c, suffit) {

@@ -5,6 +5,7 @@
 // refus ; « attend » écrit au cran 2 ; la ligne écrite sous la règle d'avant ; l'Appel redessiné en disque sur sa cible ; la
 // Morsure usée sans ligne de carnet ; [Appel] offert sur une cellule d'Azur ; Z1 et Z12 (les verrous lus après les réglages ;
 // le cran tenu, recliqué, qui ne verrouille rien à l'écran).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/inter
 import { creerLecteur, RAISONS, COMMANDES } from '../src/interface/lecteur-trame.js';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerHud, modeleHud, disposition, panneauPouls, placeBulle, carteDe } from '../src/interface/hud.js';
+import { blocages, placeExiste } from './aides/bulles-208.mjs';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { TEXTES_BULLES } from '../src/interface/rencontres.js';
@@ -50,16 +52,16 @@ test('154 c : sans Appel, une ligne d\'état dit ce que fait le corps — il att
 
 test('160 (f) : une épingle remplacée attend son jeton — la ligne ne dit plus « Aucun Appel », et le décompte dit que l\'Appel se pose, pas qu\'un jeton se libère', () => {
   const attente = (fin, o = {}) => ({ ...seul(3), jetons: { libres: 0, verrous: [{ fin, x: 80, y: 60, type: 'etendue', ...o }] } });
-  for (const [fin, texte] of [[360, 'ton Appel se pose dans 1 pouls'], [330, 'ton Appel se pose dans 0:03'], [301, 'ton Appel se pose dans 0:01']]) {
+  for (const [fin, texte] of [[360, 'ton Appel se pose dans 6 s'], [330, 'ton Appel se pose dans 3 s'], [301, 'ton Appel se pose dans 1 s']]) {
     const m = modele(attente(fin)); assert.equal(m.etatCorps ?? null, null, texte); assert.equal(m.bandeau.decompte, texte); assert.deepEqual(relever(texte), []);
   }
   // une épingle levée : son jeton revient, sans Appel
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 0:03' »)
-  const l = modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: 330 }] } }); assert.equal(l.etatCorps?.texte, ATTEND); assert.equal(l.bandeau.decompte, 'Appel libre dans 0:03');
+  const l = modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: 330 }] } }); assert.equal(l.etatCorps?.texte, ATTEND); assert.equal(l.bandeau.decompte, 'Appel libre dans 3 s');
   // les deux : le décompte est celui du premier qui finit
   const deux = (a, b) => modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: a }, { fin: b, x: 80, y: 60, type: 'etendue' }] } }).bandeau.decompte;
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 0:01' »)
-  assert.equal(deux(310, 340), 'Appel libre dans 0:01'); assert.equal(deux(340, 310), 'ton Appel se pose dans 0:01'); assert.equal(deux(320, 320), 'ton Appel se pose dans 0:02');
+  assert.equal(deux(310, 340), 'Appel libre dans 1 s'); assert.equal(deux(340, 310), 'ton Appel se pose dans 1 s'); assert.equal(deux(320, 320), 'ton Appel se pose dans 2 s');
 });
 
 test('160 (g) : la barre de Premier contact montre le compte écrit au-dessus d\'elle, k pas sur 6, et rien d\'autre', () => {
@@ -112,16 +114,20 @@ test('154 c : le panneau Économie passe à la ligne : « Trésor plein » et la
 // vu au banc de la fenêtre (tools/verifier-ecran.mjs --fenetre, Carmin, 823 × 707 : la bulle coupait l'Économie de 30 × 112 px)
 test('154 c : une bulle évite le panneau Économie à la largeur que lui donnent « Trésor plein » et la ligne d\'état (leur largeur au style, 12 px de marge de chaque côté, le bord), aux deux tailles du paysage', () => {
   const css = readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8'), max = c => Number(css.match(new RegExp(`\\.hud \\.economie \\.${c} \\{[^}]*max-width: calc\\((\\d+)px`))[1]);
+  for (const c of ['plein', 'corps']) assert.equal(max(c), Number(css.match(/const LIGNE_ETAT = (\d+)/)[1]), `${c} : la place que la bulle évite est celle du style`);   // (208 b, 4) en bas, elle n'est plus jamais assez près pour le voir
   const vide = { surplus: '', addition: '', appels: '', tresor: null, stockP: null, pourri: null, plein: null, corps: null, nutriments: false, puces: { repu: false, delie: null } };
   for (const [L, H] of [[823, 707], [1400, 966]]) {
     const d = disposition(L, H, { j2: true, u1: true }), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }), E = d.places.economie;
     redimensionner(c, L, H); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
     for (const ligne of [{ corps: T.ETATS_CORPS[3] }, { plein: T.tresorPlein([...T.GESTES_TRESOR]) }]) {
-      const x = E.x + E.l - Math.max(E.l, (max(Object.keys(ligne)[0]) + 24) * d.e + 2), fautes = [];
-      for (let ay = 4; ay < 100; ay += 4) for (let ax = 4; ax < 100; ax += 4) {
-        const b = placeBulle(d, c, { id: 'essai', titre: 'Première fois', texte: 'Le cœur a trop de sucre, il ne prend plus rien.', ancre: { genre: 'monde', x: ax, y: ay } }, undefined, null, [], { ...vide, ...ligne });
-        if (Math.min(b.x + b.l, E.x + E.l) - Math.max(b.x, x) > 0.5 && Math.min(b.y + b.h, E.y + E.h) - Math.max(b.y, E.y) > 0.5) fautes.push([ax, ay]);
+      const x = E.x + E.l - Math.max(E.l, (max(Object.keys(ligne)[0]) + 24) * d.e + 2), fautes = []; let essais = 0;
+      // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas ; ici le bas de l'écran, et un côté, sont pris, elle monte jusqu'aux panneaux. Forme d'avant : 576 ancres, la bulle près de chacune)
+      for (const zones of blocages(d)) {
+        if (!placeExiste(d, [{ x, y: E.y, l: E.x + E.l - x, h: E.h }, ...zones, ...['objectif', 'menace', 'temps', 'plus', 'moins', 'pouls', 'lame', 'lentille'].map(k => d.places[k]).filter(Boolean)], 270 * d.e, 110 * d.e)) continue; essais++;
+        const b = placeBulle(d, c, { id: 'essai', titre: 'Première fois', texte: 'Le cœur a trop de sucre, il ne prend plus rien.', ancre: { genre: 'monde', x: 52, y: 52 } }, undefined, null, { ...vide, ...ligne }, zones);
+        if (Math.min(b.x + b.l, E.x + E.l) - Math.max(b.x, x) > 0.5 && Math.min(b.y + b.h, E.y + E.h) - Math.max(b.y, E.y) > 0.5) fautes.push(zones);
       }
+      assert.ok(essais > 40, `${essais}`);
       assert.deepEqual(fautes, [], `${L} × ${H}, ${Object.keys(ligne)[0]}`);
     }
   }

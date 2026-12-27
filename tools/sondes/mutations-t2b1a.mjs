@@ -17,6 +17,7 @@ const OF = 'src/interface/offre.js', TO = 'src/interface/trace-ordres.js', TE = 
 const VO = 'src/interface/automates/vue-observee.js', PC = 'src/interface/automates/politique-contact.js', LC = 'src/logique/lieux/contact.json', LD = 'src/logique/lieux/dedale.json', AR = 'src/interface/arret.js', TM = 'src/interface/textes/ordres.js', A2 = 'src/interface/textes/acte2.js', CM = 'src/logique/commandes.js';
 const chemin = ['tests/poussee-chemin.test.mjs'], ecran = ['tests/poussee-ecran.test.mjs'], coeur = ['tests/coeur-ordre-191.test.mjs'], scriptes = ['tests/scriptes.test.mjs'], deplacer = ['tests/deplacer-coeur.test.mjs'], duree = ['tests/duree-coeur-186.test.mjs'], fenetre = ['tests/fenetre-197.test.mjs'], verifie = ['tests/verifier-197.test.mjs'], conseils = ['tests/conseils-209.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; E5 : le motif prend la condition avec lui, ce qui suit n'est plus une instruction seule ; C17, C19, C20, C22 : la même règle, dont la ligne s'est allongée)
   // [id, nom, fichier, motif, remplacement, essais]
   // P : la Poussée fait son chemin (182 a, b, d ; 191 b)
   ['P1', 'le chemin passe contre une rivale', CP, "if ((sans & SANS_RIVALE) === 0 && autreAuContact(monde, id, j) !== 0) return false;", '', chemin],
@@ -34,12 +35,13 @@ const MUTATIONS = [
   ['P13', 'elle paie après les naissances du tic', RG, 'avancerPoussees(monde); bourgeonner(monde);', 'bourgeonner(monde); avancerPoussees(monde);', chemin],
   ['P14', 'Azur annonce une Poussée qui n\'a pas de chemin', RV, 'if (pousseeUtile(monde, org, I[a])) ajouter', 'ajouter', ['tests/front-commun.test.mjs']],
   ['P15', 'la règle d\'un seul arc borne Azur à une cellule', CP, 'return k === 1 ? arcs === 1 && !touchePlusieursCorps(monde, id, j) : arcs === 0;', 'return arcs === 1 && !touchePlusieursCorps(monde, id, j);', chemin],
-  ['P16', 'le chemin zigzague', CP, 'if (v < 0 || d === dir || (v !== dir && d < 4 && v >= 4)) v = d;', 'if (v < 0) v = d;', chemin],
+  // (P16 et P20 refondues à la décision 211 (d) : `remonter` et `chercher` reçoivent leurs distances ; les mêmes fautes, forme d'avant sans `plus` ni `distances.de`)
+  ['P16', 'le chemin zigzague', CP, 'if (v < 0 || plus < 0 || (plus === 0 && (d === dir || (v !== dir && d < 4 && v >= 4)))) v = d;', 'if (v < 0) v = d;', chemin],
   // (197 b) elle se juge par le passage ouvert, avant d'être payée
   ['P17', 'elle part sans rien gagner par le passage ouvert', CP, 'if (n > 0 && n >= assez && (passage || avance(W, gain))) return n;', 'if (n > 0 && n >= assez) return n;', chemin],
   ['P18', 'un passage fermé part quand même', CP, 'return W.dOuvert < LOIN && W.dOuvert -', 'return W.dOuvert >= LOIN || W.dOuvert -', chemin],
   ['P19', 'le corps d\'une rivale ne ferme pas le passage', CP, 'F[i] = mur[i] !== 0 || (p !== 0 && p !== id) ? 1 : 0;', 'F[i] = mur[i] !== 0 ? 1 : 0;', chemin],
-  ['P20', 'la plaie se dit devant le flanc qui bouche', CP, 'chercher(monde, org, lab, max, gain, sans) > 0 && ((sans & SANS_RIVALE) !== 0 || avance(W, gain)));', 'chercher(monde, org, lab, max, gain, sans) > 0);', chemin],
+  ['P20', 'la plaie se dit devant le flanc qui bouche', CP, 'chercher(monde, org, lab, max, gain, sans, monde.travail.distances.de) > 0 && ((sans & SANS_RIVALE) !== 0 || avance(W, gain)));', 'chercher(monde, org, lab, max, gain, sans, monde.travail.distances.de) > 0);', chemin],
   ['P21', 'elle gagne deux cellules par ce passage, et part', CP, 'W.ouvert[W.cellules[W.n - 1]] >= gain; }', 'W.ouvert[W.cellules[W.n - 1]] >= gain - PAS; }', chemin],
   ['P22', 'la rivale au-delà du bout du chemin n\'est pas nommée', CP, 'for (let i = W.cellules[W.n - 1]; de[i] > 0;) {', 'for (let i = W.cellules[W.n - 1]; de[i] < 0;) {', chemin],
   ['P23', 'un reste coupé du même côté de la rivale que le corps passe avant elle', CP, 'W.ouvert[i] < W.dOuvert) W.cause', 'monde.travail.distances.de[i] < W.dCorps) W.cause', chemin],
@@ -48,7 +50,7 @@ const MUTATIONS = [
   ['E2', 'l\'aperçu refusé ne porte pas sa raison', FA, 't[PP_EPINGLE] = c.epingle | 0; t[PP_RAISON] = refus;', '', ecran],
   ['E3', 'l\'aperçu refusé tait le détail', FA, 't[PP_DETAIL] = e.detail | 0;', ';', ecran],
   ['E4', 'la Poussée d\'une rivale entre au champ 56', TR, 'ecrireChemin(monde, 1, po, 0)', 'ecrireChemin(monde, poussee(monde, 1) === null ? 2 : 1, po, 0)', ecran],
-  ['E5', 'la carte ne dessine pas le chemin', TO, 'for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);', '', ecran],
+  ['E5', 'la carte ne dessine pas le chemin', TO, 'if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);', '', ecran],
   ['E6', 'les cellules nées ne se remplissent pas', TO, 'c.faites = T[b + PP_FAITES];', 'c.faites = 0;', ecran],
   ['E7', 'aucun prix au bout du chemin', TO, 'if (v === null && T !== undefined && T[A1 + PP_N] > 0) {', 'if (false) {', ecran],
   ['E8', 'le devis dit un prix de quinze cellules', HU, "c.type === 'pousser' ? vue.cheminsPoussee[P + PP_N] : 0;", "c.type === 'pousser' ? 15 : 0;", ecran],
@@ -74,17 +76,17 @@ const MUTATIONS = [
   ['C10', 'la proposition ne revient pas', PR, 'if (ouverte[k] && p.revient > 0 && finie(k)) {', 'if (false) {', conseils],
   ['C11', 'elle revient pour la même faim', PR, 'if (calme[k] === 1 && temps', 'if (temps', conseils],
   ['C12', 'elle revient aussitôt', PR, 'REVIENT_LEVER = 60', 'REVIENT_LEVER = 1', conseils],
-  ['C13', 'la leçon du Dédale attend un pas qui ne vient plus', CA, "evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR)", "evenement(E.coeurDeplace, (a1, a2, a3) => a3 === JOUEUR)", coeur],
+  ['C13', 'la leçon du Dédale attend un pas qui ne vient plus', CA, "evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR, vue =>", "evenement(E.coeurDeplace, (a1, a2, a3) => a3 === JOUEUR, vue =>", coeur],
   ['C14', 'l\'automate de l\'écran croit son cœur toujours en route', VO, 'o.coeur.cible?.x ?? -1', 'o.coeur.cible?.x ?? 0', coeur],
   ['C15', 'le Scripté renvoie un cœur déjà sur son flocon', PC, 'if (pas <= LOIN_DU_FLOCON) return;', '', scriptes],
   // (C16 ôtée, lot T2b-6 : la proposition du [Cœur], qui disait que c'est gratuit, se tait)
   // (197 a) l'ordre donné à un cœur affamé est gratuit jusqu'au bout
-  ['C17', 'rassasié en route, il paie', CO, 'return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H); }', 'return coeurAffame(monde, org, H); }', deplacer],
+  ['C17', 'rassasié en route, il paie', CO, 'return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H);', 'return coeurAffame(monde, org, H);', deplacer],
   ['C18', 'rassasié en route, il garde le pas de la faim', CO, 'coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse', deplacer],
-  ['C19', 'l\'ordre donné sans faim est gratuit aussi', CM, 'D.actif = coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1;', 'D.actif = ORDRE_GRATUIT;', deplacer],
-  ['C20', 'l\'aperçu croit arrêté l\'ordre gratuit', FA, 'else if (H === undefined || H.deplacement.actif === 0) F.marche = -1;', 'else if (H === undefined || H.deplacement.actif !== 1) F.marche = -1;', duree],
+  ['C19', 'l\'ordre donné sans faim est gratuit aussi', CM, 'D.actif = !coeurCourt(monde, org) && coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1;', 'D.actif = ORDRE_GRATUIT;', deplacer],
+  ['C20', 'l\'aperçu croit arrêté l\'ordre gratuit', FA, 'else if (H === undefined || H.deplacement.actif === 0 ||', 'else if (H === undefined || H.deplacement.actif !== 1 ||', duree],
   ['C21', 'la fiche ne promet gratuit que tant qu\'il a faim', A2, "tu en as ${entier(tresor)}` : 'gratuit';", "tu en as ${entier(tresor)}` : su ? 'gratuit' : 'gratuit tant qu\\'il a faim';", duree],
-  ['C22', 'le chemin d\'un ordre gratuit n\'est pas marqué', TR, 'cs[h].deplacement.actif !== 0 ? CM_ORDONNE', 'cs[h].deplacement.actif === 1 ? CM_ORDONNE', ['tests/coeur-ordonne-186.test.mjs']],
+  ['C22', 'le chemin d\'un ordre gratuit n\'est pas marqué', TR, 'D = cs[h].deplacement, envoye = D.actif !== 0', 'D = cs[h].deplacement, envoye = D.actif === 1', ['tests/coeur-ordonne-186.test.mjs']],
   // F : la fenêtre et la vérification (197 e)
   ['F1', 'le disque du portrait garde toute la largeur', HU, 'Math.max(0, Math.min(L, Math.max(Math.min(DISQUE_PORTRAIT, reste), reste - FEUILLE_PORTRAIT)));', 'L;', fenetre],
   ['F2', 'la bande de l\'aperçu ne remonte pas quand la place manque', HU, 'Math.max(0, Math.min(q.y, bas - h))', 'q.y', fenetre],

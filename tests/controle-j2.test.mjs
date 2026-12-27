@@ -57,6 +57,8 @@ function banc({ monde = {}, j2o = {}, notions = TOUTES, solidite = 2 } = {}) {
   return b.trame();
 }
 
+// (refondu au lot T3-2, décision 242 b : [Rétracter] part avec la cellule touchée, pour ne rendre que son côté du cœur. Forme d'avant : { type: 'rendre', structure: 7 })
+const RENDRE = { type: 'rendre', structure: 7, x: 58, y: 52 };
 // Les états de départ de la table, chacun ouvert par ses propres gestes.
 const ouvrir = {
   rien: b => b,
@@ -64,7 +66,7 @@ const ouvrir = {
   lame: b => { assert.ok(b.ctl.bouton('lame')); assert.equal(b.etat().lame, true); return b; },
   fantome: b => {
     b.toucher(b.ecran(58, 52)); assert.equal(b.etat().feuille?.genre, 'structure');
-    assert.ok(b.ctl.bouton('retracter')); assert.deepEqual(b.etat().fantome, { type: 'rendre', structure: 7 });
+    assert.ok(b.ctl.bouton('retracter')); assert.deepEqual(b.etat().fantome, RENDRE);
     b.lances.length = 0; return b;
   },
   pioche: b => { b.trame({}, { pioche: true }); assert.ok(b.etat().pioche); return b; },
@@ -106,7 +108,7 @@ test('J2-56 : glisser depuis le corps — Appel ou Morsure ; ferme la feuille ; 
   const APPEL_SOL = [{ type: 'appeler', x: 80, y: 40, typeAppel: 'etendue' }];
   b = ouvrir.feuille(banc());
   b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'feuille'); assert.deepEqual(b.soumis, APPEL_SOL);
-  // Lame armée : la coupe, segment du glisser, par son fantôme ; la première cellule croisée est la tienne : ta coupe
+  // Lame armée : la coupe, segment du glisser, par son fantôme ; le trait ne croise que toi : ta coupe (décision 236 a ; forme d'avant : « la première cellule croisée est la tienne »)
   b = ouvrir.lame(banc());
   b.glisser(b.ecran(58, 51), b.ecran(58, 56));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 58, y0: 51, x1: 58, y1: 56 }]); sans(b, 'lame'); assert.deepEqual(b.soumis, []);
@@ -124,7 +126,7 @@ test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe s
   assert.ok(b.camera.cx > cx + 5, 'la vue a glissé'); assert.deepEqual(b.soumis, []);
   b = ouvrir.feuille(banc()); const cx2 = b.camera.cx;
   b.glisser(b.ecran(85, 70), b.ecran(70, 70)); sans(b, 'feuille'); assert.equal(b.camera.cx, cx2, 'le glisser ne fait que fermer');
-  // Lame armée, en travers d'Azur depuis le vide : coupe étrangère sur Azur (la première cellule vivante croisée est à elle)
+  // Lame armée, en travers d'Azur depuis le vide : coupe étrangère sur Azur (décision 236 a : le trait la croise ; forme d'avant : « la première cellule vivante croisée est à elle »)
   b = ouvrir.lame(banc(PRES));
   b.glisser(b.ecran(76, 57), b.ecran(76, 64));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]); sans(b, 'lame');
@@ -205,9 +207,9 @@ test('J2-56 : boutons de la feuille — chaque acte à fantôme met en pause ; [
   // [Rétracter] sur ta structure
   let b = banc();
   b.toucher(b.ecran(58, 52)); assert.ok(b.ctl.bouton('retracter'));
-  assert.deepEqual(b.lances, [{ type: 'rendre', structure: 7 }]);
+  assert.deepEqual(b.lances, [RENDRE]);
   assert.ok(b.ctl.bouton('confirmer'));
-  assert.deepEqual(b.soumis, [{ type: 'rendre', structure: 7 }]); assert.deepEqual(b.confirmes, [{ type: 'rendre', structure: 7 }]);
+  assert.deepEqual(b.soumis, [RENDRE]); assert.deepEqual(b.confirmes, [RENDRE]);
   assert.equal(b.etat().fantome, null); assert.equal(b.etat().feuille, null, 'reprend l\'état d\'avant la pause');
   // [Trancher] sur ta structure : le segment perpendiculaire au squelette à la puce, de puce − 2·n à puce + 2·n
   b = banc(); b.toucher(b.ecran(58, 52)); assert.ok(b.ctl.bouton('trancher'));
@@ -335,8 +337,9 @@ test('J2-56 : Temps — pause et vitesses ; rien pendant le fantôme (il tient l
 test('J2-56 : Lentille — Flux, Solidité, aucune ; dans chaque état sauf la pioche', () => {
   const b = banc();
   const suite = [];
-  for (let k = 0; k < 4; k++) { b.ctl.bouton('lentille'); suite.push(b.etat().lentille); }
-  assert.deepEqual(suite, [1, 2, 0, 1], 'aucune → Flux → Solidité → aucune');
+  // (refondu, T2b-11 : allumée, elle s'éteint au premier coup, et le coup d'après ouvre la suivante. Forme d'avant : chaque coup passait à la suivante, l'extinction après la dernière, [1, 2, 0, 1])
+  for (let k = 0; k < 5; k++) { b.ctl.bouton('lentille'); suite.push(b.etat().lentille); }
+  assert.deepEqual(suite, [1, 0, 2, 0, 1], 'Flux, éteinte, Solidité, éteinte, Flux');
   const sansSolidite = banc({ solidite: 0 });
   sansSolidite.ctl.bouton('lentille'); sansSolidite.ctl.bouton('lentille'); assert.equal(sansSolidite.etat().lentille, 0, 'Éveil : Flux, aucune');
   for (const etat of ['feuille', 'lame', 'fantome']) { const c = ouvrir[etat](banc()); assert.ok(c.ctl.bouton('lentille'), etat); assert.equal(c.etat().lentille, 1); }

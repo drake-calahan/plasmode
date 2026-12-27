@@ -35,14 +35,15 @@ test('194 (b) : le champ 55 suit le champ 54 ; quarante-quatre colonnes, une par
   // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(D.champs.at(-1).numero, 55); […] assert.equal(D.taille, 79 * D.N + 18284 + 176); »
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « D.champs.at(-2).numero, 55 »
   // refondu à la troisième réunion (décision 199 (b), cahier du J3, § 0.81 : `passages`, 59, suit le champ 56) ; forme d'avant : « assert.equal(D.champs.at(-2).numero, 55); »
-  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-  assert.equal(D.champs.at(-4).numero, 55); assert.equal(P.decalage, D.parties.coups.decalage + 36); assert.equal(D.parties.cheminsPoussee.decalage, 79 * D.N + 18284 + 176);
+  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets ; à la décision 218 (lot T2b-10), 57 après eux : la place se lit depuis le champ 54, non depuis la fin (forme d'avant : « D.champs.at(-4).numero, 55 »)
+  assert.equal(D.champs[D.champs.findIndex(c => c.numero === 54) + 1].numero, 55); assert.equal(P.decalage, D.parties.coups.decalage + 36); assert.equal(D.parties.cheminsPoussee.decalage, 79 * D.N + 18284 + 176);
   assert.deepEqual([CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR, CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE], [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]);
 });
 
 test('194 (b) : à chaque pouls, le champ 55 est le livre du monde, terme par terme, dans deux parties de Premier contact, une du Détour, une de La lampe et une de Carmin, où un flocon n\'a que du phosphore', async () => {
   const vus = {};
-  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 4200], ['detour', 1, 3800], ['lampe', 3, 3800], ['carmin', 1, 1900]]) {
+  // (T2b-4, décision 199 d : la vue redescend quand une feuille se ferme, l'automate touche à d'autres pixels, et à la graine 3 de La lampe elle ne brûle plus rien ; forme d'avant : ['lampe', 3, 3800])
+  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 4200], ['detour', 1, 3800], ['lampe', 8, 3800], ['carmin', 1, 1900]]) {
     const L = await deux(quoi, graine, fin); assert.ok(L.length >= 30, `${quoi} : ${L.length} pouls`);
     for (const { la, c, l } of L) {
       const ici = `${quoi} ${graine}, tic ${la.t}`, v = k => la.L[k] ?? 0; let somme = 0;
@@ -78,10 +79,11 @@ test('194 (b) : ce que ta propre coupe te coûte, une branche rendue et son morc
   for (const i of loin) m.rendue[i] = 1; jouer(240); assert.ok(vus.rendue, 'aucune branche rendue');
 });
 
-test('194 (b) : un pas ordonné du cœur se compte à part, 2 S ; un cœur mené par son joueur (graine 6 de T2b-1c)', async () => {
+test('194 (b) : un pas ordonné du cœur se compte à part, 2 S ; un cœur mené par son joueur (graine 9 de T3-1)', async () => {
+  // (refait au lot T3-1, décision 230 (b) ; forme d'avant : t2b9-coeur-merci-g6.json)
   // (refait à la troisième réunion, décision 199 (b) : l'Appel va droit, la partie n'est plus la même ; forme d'avant : t2b1a-coeur-merci-g13.json, que T2b-1c remplace)
   // (refait à la réunion de T2b, décisions 191 a et 195 e ; forme d'avant : s1-2f-coeur-merci-g10.json, que T2b-1a remplace)
-  const { readFileSync } = await import('node:fs'), d = JSON.parse(readFileSync(new URL('./donnees/t2b7-coeur-merci-g6.json', import.meta.url), 'utf8'));
+  const { readFileSync } = await import('node:fs'), d = JSON.parse(readFileSync(new URL('./donnees/t31-coeur-merci-g9.json', import.meta.url), 'utf8'));
   const P = creerPartie(lireLieu('contact'), { graine: d.graine, journal: d.journal }), l = creerLivre(), lecteur = F.creerLecteur(); let vu = 0, n = 0;
   while (n < 3600 && avancerPartie(P, 1) !== 0) {
     n++; l.tic(P); const t = prendreTrame(P), v = lecteur.lire(t.buffer);

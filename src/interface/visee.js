@@ -4,7 +4,7 @@
 // décide, lue par le glisser (Morsure), par le ruban qui l'annonce et par le toucher (sa feuille) : l'écran ne peut pas annoncer
 // une chose et en faire une autre. Fonctions pures, sans état ni navigateur.
 import { gisementDe, tacheDe, estReste, coeurAzur } from './vue-ecran.js';
-import { floconDessine, cibleAppel } from './selection.js';
+import { floconDessine, cibleAppel, RAYON_EPINGLE } from './selection.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
 import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, IA_GENRE, IA_LARGEUR, GENRES_INTENTION, ME_ORG, ME_FIN, ME_ATTAQUANT, ME_LIGNES, MC_LARGEUR } from './lecteur-trame.js';
 
@@ -34,6 +34,23 @@ const etrangere = p => p >= 2 && p <= 4;
 // ce qui passe avant elle parmi les candidats du toucher : une épingle (la tienne ou la sienne), un
 // cœur, un site, un organe, une colonie. Au glisser, ton épingle seule (rivaleGlissee)
 const PASSENT = Object.freeze(['epingle', 'epingleRivale', 'coeur', 'site', 'organe', 'gisement']);
+
+/**
+ * (Décision 220) Ce que touche un doigt sur son cœur quand tes ordres le suivent (212) : `{ genre: 'rivale', … }` à la cellule de ce cœur, le candidat 'epingle' dont la tête
+ * est dessous, ou null, et le toucher suit sa règle d'avant. L'anneau et la tête d'une épingle posée sur lui sont dessinés à 13 px l'un de l'autre : le plus près du doigt gagne.
+ * Une autre épingle ou un autre glyphe plus près que son cœur garde sa place ; tes cellules qui le pressent, dans son anneau, non. À ta merci, il répond de même : sa feuille porte le choix.
+ */
+export function coeurTouche(vue, w, echelle, aimant, candidats) {
+  const i = aimant > 0 ? coeurAzur(vue) : -1;
+  if (i < 0 || !etrangere(vue.proprio[i])) return null;
+  const x = i % vue.W, y = (i - x) / vue.W, d = ecart(w, x + 0.5, y + 0.5) * echelle, dedans = d <= PORTEE_COEUR * (w.echelle > 0 ? echelle / w.echelle : 1);   // la loupe grossit l'anneau aussi
+  let tete = null;
+  for (const c of candidats) {
+    if (c.genre === 'epingle' && c.x === x && c.y === y) { if (tete === null || c.tete < tete.tete) tete = c; } else if (PASSENT.includes(c.genre) && !(c.x === x && c.y === y) && (c.bord ?? Math.max(0, c.distance - RAYON_EPINGLE)) < d) return null;
+  }
+  if (tete !== null && (dedans ? tete.tete < d : tete.tete === 0)) return tete;
+  return dedans ? { genre: 'rivale', org: vue.proprio[i], x, y, distance: 0 } : null;
+}
 
 /**
  * La rivale que vise le point `w` (pointVise) : `{ genre: 'rivale', org, x, y, distance }`, sa cellule montrée la plus proche du doigt

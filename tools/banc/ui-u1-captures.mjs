@@ -265,11 +265,15 @@ export default async (a) => {
     await feuilleGisement('feuille-gisement');
     await feuilleTroncon('feuille-troncon');
     // la rotation du bouton Lentille, jusqu'au retour à « aucune »
-    for (let k = 0; k < 4; k++) {
+    // (T2b-11 : allumée, un coup l'éteint, et le suivant ouvre celle d'après ; forme d'avant : elle s'éteignait après la dernière)
+    const vues = new Set();
+    for (let k = 0; k < 9; k++) {
       if (!(await cliquer('[data-role=lentille]'))) break;
       await attendre(300);
       const e = await etat();
-      if (!e.lentille) break;
+      if (!e.lentille) continue;
+      if (vues.has(e.lentille)) break;
+      vues.add(e.lentille);
       const nl = ['aucune', 'flux', 'solidite', 'besoins', 'traces'][e.lentille] || e.lentille;
       await prendre(`lentille ${nl} (index ${e.lentille}, bouton Lentille pressé ${k + 1} fois)`, `lentille-${nl}`);
     }

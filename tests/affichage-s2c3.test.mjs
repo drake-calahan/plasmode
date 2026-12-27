@@ -57,8 +57,10 @@ test('172 (b) 3 : la croix seule est gardée, à sa taille, et elle prend le doi
   const bloc = STYLE.split('\n').find(l => l.startsWith('.hud .bulle-garde')); assert.ok(bloc, 'sa règle'); assert.match(bloc, /pointer-events: auto/); assert.match(bloc, /touch-action: none/);
   for (const c of ['width', 'height']) assert.match(bloc, new RegExp(`(?:[{;]\\s*)${c}: calc\\(44px \\* var\\(--e, 1\\)\\)`), `${c} : celle de la croix`);
   assert.doesNotMatch(bloc, /background|border(?!-box)/, 'rien ne s\'y voit');
-  const p = page(); p.montrer(bulle('pont', 60, 40)); const B = p.montrer(bulle('azur', 30, 80)); assert.ok(p.garde() !== null, 'la suivante ailleurs : la croix de la première');
-  assert.ok(Math.abs(p.garde().x - (B.x + B.l - 44 * p.d.e)) > 60 || Math.abs(p.garde().y - B.y) > 60, 'à la place d\'avant, pas à celle de la nouvelle');
+  // (refondu, décisions 206 d et 208 b 4 : toutes les bulles sont à la ligne du bas, la première est ici montée au-dessus de ce qu'elle désigne ; forme d'avant : deux places près de deux points, à plus de 60 px)
+  const p = page(), bas = p.montrer(bulle('azur', 30, 40)).y; let A = null; for (let y = 95; y > 60; y--) { A = { ...p.montrer(bulle('pont', 52, y)) }; if (A.y < bas - 20) break; }
+  t.mock.timers.tick(1000); const B = p.montrer(bulle('azur', 30, 40)); assert.ok(A.y < B.y - 20, 'la première est plus haut'); assert.ok(p.garde() !== null, 'la suivante ailleurs : la croix de la première');
+  assert.ok(Math.abs(p.garde().y - A.y) <= 1, 'à la place d\'avant, pas à celle de la nouvelle');
   t.mock.timers.tick(1000); assert.equal(p.garde(), null);
   // elle s'efface d'abord, encore là : sa croix répond ; elle suit sa chose : ce n'est pas un départ
   p.montrer(bulle('azur', 30, 80, { partante: true })); assert.equal(p.garde(), null); p.montrer(bulle('azur', 34, 80)); assert.equal(p.garde(), null);
@@ -69,17 +71,19 @@ test('172 (b) 3 : la croix seule est gardée, à sa taille, et elle prend le doi
 
 const lire = (o = {}) => vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [], jetons: { libres: 1 }, tic: 300, j2: codeAzur(CORPS.length, AZUR.length), ...o }));
 const ressentiDe = v => { const r = creerRessenti(); r.trame(v); return r; };
-const toileDe = () => { const t = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }); return (v, c) => { const a = t.dessiner(v, { lentille: 0 }, c, { largeur: c.largeurEcran, hauteur: c.hauteurEcran, echelle: 1.35, u1: true, emergences: [], ressenti: ressentiDe(v).modele }).azur; return [a.etiquette.x - Math.round(a.x), a.etiquette.y - Math.round(a.y)]; }; };
+const nouvelle = () => creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }), azurDe = (t, v, c) => t.dessiner(v, { lentille: 0 }, c, { largeur: c.largeurEcran, hauteur: c.hauteurEcran, echelle: 1.35, u1: true, emergences: [], ressenti: ressentiDe(v).modele }).azur;
+const toileDe = () => { const t = nouvelle(); return (v, c) => { const a = azurDe(t, v, c); return [a.etiquette.x - Math.round(a.x), a.etiquette.y - Math.round(a.y)]; }; };
 
 test('173 (a) 1 : l\'étiquette d\'Azur, écartée d\'une épingle, reste là tant que la vue ne bouge pas ; la vue bougée, elle reprend sa place près de l\'anneau', () => {
   const vide = lire(), c = creerCamera({ largeur: vide.W, hauteur: vide.H, j2: true }); redimensionner(c, 1400, 966); poserBoite(c, { cx: 60, cy: 60, rayon: 50 });
   const dessiner = toileDe(), E0 = dessiner(vide, c), a = versEcran(c, 0, 0), ech = c.echelle;
   // l'épingle sous le milieu de l'étiquette
-  const i = [...vide.proprio].findIndex((p, k) => p === 2), ax = i % vide.W + 0.5, ay = Math.floor(i / vide.W) + 0.5, q = versEcran(c, ax, ay); assert.ok(a && q);
+  // (T2b-16, décision 244 : son étiquette est « Azur », trois fois moins large que « Azur · Humeur − 10 » ; l'épingle se compte depuis la cellule qu'elle nomme. Forme d'avant : depuis la première cellule d'Azur, six cases à gauche)
+  const { wx, wy } = azurDe(nouvelle(), vide, c), ax = wx + 0.5, ay = wy + 0.5, q = versEcran(c, ax, ay); assert.ok(a && q);
   const la = { epingles: [{ numero: 3, x: Math.floor(ax + E0[0] / ech), y: Math.floor(ay + E0[1] / ech), t0: 100 }] };
   const pris = dessiner(lire(la), c); assert.notDeepEqual(pris, E0, 'elle s\'écarte');
   for (let k = 0; k < 5; k++) assert.deepEqual(dessiner(vide, c), pris, 'l\'épingle levée, la vue immobile : elle ne saute pas');
-  c.cx += 2; assert.deepEqual(dessiner(vide, c), E0, 'la vue a bougé : la place la plus proche, de nouveau libre');
+  c.cx += 2; const apres = dessiner(vide, c); assert.notDeepEqual(apres, pris); assert.deepEqual(apres, toileDe()(vide, c), 'la vue a bougé : la place la plus proche, de nouveau libre');   // (au pixel près, un nombre impair de pixels se pose à 40 ou 41 ; forme d'avant : égale à E0)
   dessiner(lire(la), c); c.echelle *= 1.2; const plusGrand = dessiner(vide, c); c.echelle /= 1.2; c.cx -= 2;
   assert.deepEqual(plusGrand, toileDe()(vide, Object.assign(c, { echelle: c.echelle * 1.2 })), 'un palier de vue aussi');
 });
@@ -101,7 +105,7 @@ test('173 (a) 2 : sous « Elle tient ici », l\'aperçu ne compte plus les morts
 
 test('173 (a) 3 : l\'annonce du sort dit les mots de la plaque : « Azur dévore ton cœur dans 5 s »', () => {
   const G = F.GENRES_INTENTION; assert.equal(net(epingleDans(G.sort, F.SOUCHE_AZUR, 41)), 'Azur dévore ton cœur dans 5 s'); conforme(epingleDans(G.sort, F.SOUCHE_AZUR, 41));
-  assert.equal(net(epingleDans(G.sort, 3, 300)), 'Carmin dévore ton cœur dans 30 s'); assert.equal(net(epingleDans(G.morsure, 2, 50)), 'Morsure d\'Azur dans 5 s', 'les autres ne changent pas');
+  assert.equal(net(epingleDans(G.sort, 3, 300)), 'Carmin dévore ton cœur dans 30 s'); assert.equal(net(epingleDans(G.morsure, 2, 50)), 'Azur te mord dans 5 s', '(244) forme d\'avant : « Morsure d\'Azur dans 5 s »');
 });
 
 // ---------------------------------------------------------------- 173 (a) 4 : la bulle de chaque ordre

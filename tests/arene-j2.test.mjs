@@ -164,11 +164,11 @@ const fixee = (critere, lieu, variante, graine, ticGagne, plus = {}) => ({
 });
 const graines = (a, b) => Array.from({ length: b - a + 1 }, (_, q) => a + q);
 
-test('agregerJ2 sur des lignes fixées : J2-38 (Premier contact gagné après 6 000, Le détour au tic 6 290), J2-40 (30 % de la chronique), J2-33 (part privée), J2-36 (garde-fou)', () => {
+test('agregerJ2 sur des lignes fixées : J2-38 (Premier contact gagné après 6 000, Le détour du tic 5 600 au tic 6 290), J2-40 (30 % de la chronique), J2-33 (part privée), J2-36 (garde-fou)', () => {
   const L = [];
-  // J2-38 : Le détour gagne au tic 6 290 sur les 10 graines ; Premier contact gagne partout, la graine 5 à 6 330 (hors du
+  // J2-38 : Le détour gagne sur les 10 graines, aux deux bouts de ce que la règle permet, 5 600 et 6 290 (refondu, décision 226 a : 6 290 seul avant) ; Premier contact gagne partout, la graine 5 à 6 330 (hors du
   // seuil « avant 6 000 »), la graine 7 à 5 999 ; La lampe perd la graine 2
-  for (const g of graines(1, 10)) L.push(fixee('J2-38', 'detour', 'scripte', g, 6290));
+  for (const g of graines(1, 10)) L.push(fixee('J2-38', 'detour', 'scripte', g, g % 2 === 0 ? 5600 : 6290));
   for (const g of graines(1, 10)) L.push(fixee('J2-38', 'contact', 'scripte', g, g === 5 ? 6330 : g === 7 ? 5999 : 3000 + g));
   for (const g of graines(1, 10)) L.push(fixee('J2-38', 'lampe', 'scripte', g, g === 2 ? null : 4600, g === 2 ? { cause: 'plusDeCoeur' } : {}));
   // J2-40, Le détour : coeurAffame (chronique 2 100, 30 % = 630) à 2 730 et 1 470 (bornes, tenues), 2 100, 2 731 (hors),
@@ -279,7 +279,8 @@ test('J2-41 refondé (décision 64 e) : Curiosité 0, F6 jamais révélé dans a
 // evaluation de [3 600, 3 719] (18/20) » (J2-41, Poussée ; lue sous la décision 87 b comme « jamais tenu dans [3 600,
 // 4 499] » : 2 sur 100, conception-detour.md § 2.6), avec leurs deux lectures publiées ; « detour cran : Calme, F3 non tenu
 // dans [5 400, 5 519] (18/20) » et « Calme, perd (publie) » (J2-41, cran ; 2 sur 100). Restent « premier coeurRepu du
-// Scripté à 30 % de 4:40 » et « complet, victoire au tic 6 290 (18/20) ». Les variantes sansPoussee et cranCalme ne sont
+// Scripté à 30 % de 4:40 » et « complet, victoire du tic 5 600 au tic 6 290 (18/20) »
+// (décision 226 a ; forme d'avant : « au tic 6 290 »). Les variantes sansPoussee et cranCalme ne sont
 // plus jouées par l'arène. Mutations : garder une des lignes retirées ; retirer une ligne qui reste ; garder une variante.
 test('J2-41 refondé (décision 66) : plus de ligne de nécessité de la Poussée ni du cran au Détour ; le premier coeurRepu et la victoire du complet restent ; plus de variante sansPoussee ni cranCalme', () => {
   assert.deepEqual(Object.keys(J2.VARIANTES_41.detour ?? {}), [], 'aucune variante de J2-41 au Détour');
@@ -292,9 +293,9 @@ test('J2-41 refondé (décision 66) : plus de ligne de nécessité de la Poussé
     L.push({ ...fixee('J2-41', 'detour', 'cranCalme', g, null), f3: { tous5400_5519: false } });
   }
   const noms = Object.keys(J2.agregerJ2(L)['J2-41'].lignes).filter(n => n.startsWith('detour'));
-  assert.deepEqual(noms, ['detour Poussee : premier coeurRepu du Scripte a 30 % de 4:40 (mediane)', 'detour cran : complet, victoire au tic 6 290 (decision 87 c ; 5 510 avant) (18/20)']);
+  assert.deepEqual(noms, ['detour Poussee : premier coeurRepu du Scripte a 30 % de 4:40 (mediane)', 'detour cran : complet, victoire du tic 5 600 au tic 6 290 (decision 226 a ; 6 290 avant) (18/20)']);
   const a = J2.agregerJ2(L)['J2-41'].lignes;
-  assert.equal(a['detour cran : complet, victoire au tic 6 290 (decision 87 c ; 5 510 avant) (18/20)'].passe, true);
+  assert.equal(a['detour cran : complet, victoire du tic 5 600 au tic 6 290 (decision 226 a ; 6 290 avant) (18/20)'].passe, true);
   assert.equal(a['detour Poussee : premier coeurRepu du Scripte a 30 % de 4:40 (mediane)'].passe, true);
 });
 
@@ -442,8 +443,9 @@ test('J2-41 (S1-1b, 151 e) : le Scripté sans coupe est une variante de Premier 
   // (décision 197 a et b : son cœur ne paie plus l'ordre donné quand il a faim, les parties changent ; de 1 à 20, il la tranche avant 2 400 aux
   // graines 10, 11, 13, 14, 15 et 20. Forme d'avant : graine 7)
   // (décision 199 b : l'Appel va droit, les parties changent ; de 1 à 20, il la tranche avant 2 400 aux graines 5, 13, 14 et 18. Forme d'avant : graine 10)
-  const r = J2.jouerLieu({ lieu: 'contact', graine: 13, automate: 'scripte', options: V.options, duree: 2400 });
-  const complet = J2.jouerLieu({ lieu: 'contact', graine: 13, automate: 'scripte', duree: 2400 });
+  // (décision 224 a : la Lame s'arrête à sa portée, les parties changent ; de 1 à 20, il la tranche avant 2 400 à la seule graine 14. Forme d'avant : graine 13)
+  const r = J2.jouerLieu({ lieu: 'contact', graine: 14, automate: 'scripte', options: V.options, duree: 2400 });
+  const complet = J2.jouerLieu({ lieu: 'contact', graine: 14, automate: 'scripte', duree: 2400 });
   const coupes = P => journal(P).filter(e => e.commande.type === 'couper' && (e.commande.org ?? 1) === 1).length;
   assert.equal(coupes(r.P), 0, 'aucune coupe du joueur');
   assert.ok(coupes(complet.P) > 0, 'le Scripté complet coupe avant 2 400');

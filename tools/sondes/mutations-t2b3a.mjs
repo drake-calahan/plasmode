@@ -17,6 +17,7 @@ const CO = 'src/logique/comptes.js', CP = 'src/logique/corps.js', OB = 'src/logi
 // (les pouls fabriqués d'abord ; les trois parties jugées par le monde, au premier essai de gain-194, prennent une minute)
 const comptes = ['tests/comptes-194.test.mjs'], dits = ['--test-name-pattern=194 \\((a|b|c|b, c|a, b, c|b, 3)\\)', 'tests/gain-194.test.mjs'], reunion = ['tests/gain-198.test.mjs'], ligne199 = ['--test-name-pattern=199 \\(a, [1-4]\\)', 'tests/gain-199.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; T25 : la feuille dit aussi que le cœur attend)
   // [id, nom, fichier, motif, remplacement, essais]
   // A : le champ 55 est le livre du monde (194 b)
   ['A1', 'ce que ta coupe laisse au sol passe pour une coupe d\'elle', CO, 'COLONNE[CAUSES_RUPTURE.coupe] = CG_COUPE;', 'COLONNE[CAUSES_RUPTURE.coupe] = CG_COUPE_ELLE;', comptes],
@@ -69,11 +70,11 @@ const MUTATIONS = [
   // C : la ligne du Trésor (194 a)
   ['C1', 'il faut 2 S pour qu\'il monte', GA, 'TRESOR_BOUGE = 0.25', 'TRESOR_BOUGE = 2', dits],
   ['C2', 'il baisse quand il monte', GA, 'd >= TRESOR_BOUGE ? SENS_TRESOR.monte : d <= -TRESOR_BOUGE ? SENS_TRESOR.baisse', 'd >= TRESOR_BOUGE ? SENS_TRESOR.baisse : d <= -TRESOR_BOUGE ? SENS_TRESOR.monte', dits],
-  ['C3', '« rien n\'y arrive » quand le gain est négatif', GA, 'a.bon && a.s >= 1 && a.net > NEUTRE && a.phi <=', 'a.phi <=', dits],
+  ['C3', 'le gain négatif passe pour un gain', GA, 'gagne = a => a.bon && a.s >= 1 && a.net > NEUTRE;', 'gagne = a => a.bon;', dits],   // (refait à T2b-12, 228 e : la même condition, écrite une fois)
   ['C4', '« rien n\'y arrive » quand le cœur a de quoi', GA, ' && a.phi <= CONCENTRATION_PUITS', '', dits],
   ['C5', 'la concentration du cœur lue à la fin du pouls seulement', GA, 'phi = Math.max(phi, vue.phi', 'phi = Math.max(0, vue.phi', dits],
-  ['C6', 'plein, il reste', GA, ' || rnd(vue.coeurs[h + CO_TRESOR]) >= rnd(vue.coeurs[h + CO_PLAFOND])', '', dits],
-  ['C7', 'entre deux pouls, la ligne ne suit pas le Trésor', GA, '    modele.tresor = tresor(vue);\n  } };', '  } };', dits],
+  ['C6', 'plein, il reste', GA, 'if (lu.plein || lu.plafond <= 0) return 0;', '', dits],   // (refait à T2b-12, 228 e)
+  ['C7', 'entre deux pouls, la ligne ne suit pas le Trésor', GA, '    modele.tresor = tresor(vue);\n    if (dit !== null && dementie', '    if (dit !== null && dementie', dits],   // (refait à T2b-12)
   ['C8', 'le panneau n\'en dit rien', HU, 'e.enVol | 0, gain !== null ? gain.tresor : 0);', 'e.enVol | 0, 0);', dits],
   // D : la cause la plus lourde (194 b)
   ['D1', 'la chute se compte sur un pouls', GA, 'd2 = e.p === a.p - 2 && a.bon && e.bon ? e.s - a.s : 0', 'd2 = 0', dits],
@@ -144,10 +145,10 @@ const MUTATIONS = [
   ['G8', 'une hausse reste comme une chute', GA, '(dit.cause.hausse || a.s > dit.s ||', '(a.s > dit.s ||', dits],
   ['G9', 'une cause qui s\'alourdit repart pour deux pouls', GA, 'if (dit !== null && meme(c, dit.cause)) c.p = Math.min(c.p, dit.cause.p); ', '', dits],
   // H : la feuille (194 a et c)
-  ['H1', 'elle ne s\'ouvre pas sur la cause', GA, "    if (modele.cause !== null) vu.push(...phraseCause(modele.cause).filter(t => t !== ''));\n", '', dits],
+  ['H1', 'elle ne s\'ouvre pas sur la cause', GA, "    if (modele.cause !== null) vu.push(...phraseCause(modele.cause, vue.jetons[JE_LIBRES], nombreEpingles(vue)).filter(t => t !== ''));\n", '', dits],
   ['H2', 'elle tait où en est le corps', GA, "    if (etat !== AUCUN && dansLeSens(modele.cause, etat.e)) vu.push(`${etat.texte}.`);\n", '', reunion],
   ['H3', 'un Trésor qui baisse : « tes S restent dans ton corps »', GA, ' && dT > -TRESOR_BOUGE) vu', ') vu', dits],
-  ['H4', 'elle tait pourquoi le Trésor ne se remplit pas', GA, '    if (modele.tresor === SENS_TRESOR.sec) vu.push(TRESOR_SEC);\n', '', dits],
+  ['H4', 'elle tait pourquoi le Trésor ne se remplit pas', GA, '    if (modele.tresor >= SENS_TRESOR.reste && gagne(a) && a.phi <= CONCENTRATION_PUITS) vu.push(TRESOR_SEC);\n', '', dits],   // (refait à T2b-12, 228 e)
   ['H5', 'les Pertes sans ordre', GA, '.sort((p, q) => q[1] - p[1])', '', dits],
   ['H6', 'des lignes à 0 S', GA, 'l.filter(q => q[1] >= 1)', 'l.slice()', dits],
   ['H7', 'une coupe sans son côté', GA, '-x[F + FA.coupeElle], lieuPoint(vue, coupeElle)]', '-x[F + FA.coupeElle], -1]', dits],
@@ -206,8 +207,9 @@ const MUTATIONS = [
   ['T22', '« a faim » d\'un Trésor qui n\'est pas vide', EV, ": affame ? 'Ton cœur a faim : il ne reçoit rien.' : 'Peu de sucre arrive à ton cœur.'", ": 'Ton cœur a faim : il ne reçoit rien.'", ligne199],
   ['T23', '« Pose un Appel » sans Appel libre', EV, "${libres > 0 ? ' Pose un Appel vers un flocon.' : ''}", ' Pose un Appel vers un flocon.', ligne199],
   ['T24', 'le conseil n\'est jamais donné', EV, "libres > 0 ? ' Pose un Appel vers un flocon.' : ''", "libres > 9 ? ' Pose un Appel vers un flocon.' : ''", ligne199],
-  ['T25', 'la feuille du cœur ne sait pas combien d\'Appels sont libres', HU, 'ordre: ordreDuCoeur(vue, feuille.rang | 0), libres: vue.jetons[JE_LIBRES] }));', 'ordre: ordreDuCoeur(vue, feuille.rang | 0) }));', ligne199],
-  ['T26', 'l\'annonce ne sait pas combien d\'Appels sont libres', RE, ', libres: vue.jetons[JE_LIBRES] })', ' })', ligne199],
+  // (T3-1, décision 230 : motif refait, la mutation reste la même ; forme d'avant : « attend: coeurAttendCorps(…), libres: … », sans la coupe du trajet)
+  ['T25', 'la feuille du cœur ne sait pas combien d\'Appels sont libres', HU, 'coupe: coeurCoupe(vue, feuille.rang | 0), libres: vue.jetons[JE_LIBRES], secondes:', 'coupe: coeurCoupe(vue, feuille.rang | 0), secondes:', ligne199],
+  ['T26', 'l\'annonce ne sait pas combien d\'Appels sont libres', RE, ', libres: vue.jetons[JE_LIBRES], secondes:', ', secondes:', ligne199],
   ['T27', 'l\'annonce ne sait pas ton gain', RE, 'gain: rnd(vue.bilan[BI_SURPLUS]), ', '', ligne199],
   ['T28', 'au carnet, la phrase reste quand elle n\'est plus vraie', CA, 't >= courante.fin || !courante.tient()', 't >= courante.fin', ligne199],
   ['T29', 'une annonce sans `tient` s\'efface aussitôt', CA, 'TOUJOURS = () => true', 'TOUJOURS = () => false', ligne199],
@@ -215,7 +217,7 @@ const MUTATIONS = [
   ['T31', 'l\'étiquette « ne reçoit rien » d\'un Trésor qui n\'est pas vide', LE, 'enPlace ? (affame ? COEUR_SANS_SUCRE : COEUR_PEU)', 'enPlace ? COEUR_SANS_SUCRE', ligne199],
   ['T32', 'l\'étiquette change de mots', EV, "COEUR_PEU = 'Peu de sucre arrive ici'", "COEUR_PEU = 'Peu de sucre ici'", ligne199],
   // I : le panneau et le portrait (194 a, b, c)
-  ['I1', 'la jauge reste sous « rien n\'y arrive »', HU, 'montrer(ecJauge, ec.sens !== SENS_TRESOR.sec);', '', dits],
+  ['I1', 'la jauge reste sous « le gain va au corps »', HU, 'montrer(ecJauge, !senSansJauge(ec.sens));', '', dits],   // (refait à T2b-12, 228 e ; avant : « rien n\'y arrive »)
   ['I2', 'le signe n\'a pas de nom pour un lecteur d\'écran', HU, "  ecOuvrir.setAttribute('aria-label', OUVRIR_GAIN_DIT);\n", '', dits],
   ['I3', 'le signe ne se touche que sur sa rangée', HU, 'height: calc(44px * var(--e, 1)); transform: translateY(-50%); }\n.hud .economie .cause', 'height: calc(20px * var(--e, 1)); transform: translateY(-50%); }\n.hud .economie .cause', dits],
   ['I4', 'une hausse de la couleur d\'une chute', HU, '.hud .gain[data-ton="hausse"] { color: #9be8b0; }', '.hud .gain[data-ton="hausse"] { color: #ffb3a2; }', dits],
@@ -244,8 +246,8 @@ const MUTATIONS = [
   ['P9', 'écrit « Trésor plein à t »', TG, '`Trésor monte à ${t}`', '`Trésor plein à ${t}`', dits],
   ['P10', 'écrit « Trésor vide à t »', TG, '`Trésor baisse à ${t}`', '`Trésor vide à ${t}`', dits],
   ['P11', 'écrit « Trésor tient t »', TG, '`Trésor reste à ${t}`', '`Trésor tient ${t}`', dits],
-  ['P12', 'écrit « Trésor t : il ne prend rien »', TG, '`Trésor ${t} : rien n\'y arrive`', '`Trésor ${t} : il ne prend rien`', dits],
-  ['P13', 'écrit « sens === SENS_TRESOR.sec ? rien : nombre »', TG, 'sens === SENS_TRESOR.sec ? `reste à ${nombre}`', 'sens === SENS_TRESOR.sec ? `rien : ${nombre}`', dits],
+  ['P12', 'écrit « Trésor t : il ne prend rien »', TG, '\'le gain va au corps\', \'le corps garde', '\'il ne prend rien\', \'le corps garde', dits],   // (refait à T2b-12, 228 e)
+  ['P13', 'écrit au téléphone la phrase entière', TG, 'etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens', 'sens', dits],   // (refait à T2b-12, 228 e)
   ['P14', 'écrit « Détail »', TG, '\'Détail ›\'', '\'Détail\'', dits],
   ['P15', 'écrit « Ouvrir »', TG, '\'Ouvrir le détail de ton gain\'', '\'Ouvrir\'', dits],
   ['P16', 'écrit « de gauche , du bas à droite »', TG, '\'de droite\', \'du bas à droite\'', '\'de gauche\', \'du bas à droite\'', dits],
@@ -277,7 +279,7 @@ const MUTATIONS = [
   ['P42', 'écrit « Une coupe »', TG, '() => \'Ta coupe\'', '() => \'Une coupe\'', dits],
   ['P43', 'écrit « Des cellules meurent , () »', TG, '() => \'Des cellules maigrissent\', ()', '() => \'Des cellules meurent\', ()', dits],
   ['P44', 'écrit « Fragment perdu »', TG, '() => \'Fragment coupé de toi\'', '() => \'Fragment perdu\'', dits],
-  ['P45', 'écrit « Branche perdue »', TG, '() => \'Branche rétractée\'', '() => \'Branche perdue\'', dits],
+  ['P45', 'écrit « Bras perdu »', TG, '() => \'Bras rétracté\'', '() => \'Bras perdu\'', dits],
   ['P46', 'écrit « Le scalpel t a coupé »', TG, '() => \'Le scalpel t\\\'a pris\'', '() => \'Le scalpel t\\\'a coupé\'', dits],
   ['P47', 'écrit « Ton cœur a payé , () »', TG, '() => \'Ton cœur s\\\'est déplacé\', ()', '() => \'Ton cœur a payé\', ()', dits],
   ['P48', 'écrit « Cellules mortes »', TG, '() => \'Cellules isolées mortes\'', '() => \'Cellules mortes\'', dits],
@@ -307,8 +309,8 @@ const MUTATIONS = [
   ['P72', 'écrit « Des cellules meurent surtout »', TG, '`Des cellules maigrissent${surtout', '`Des cellules meurent${surtout', dits],
   ['P73', 'écrit « Nourris-les. »', TG, '\'Mal nourries, elles brûlent leur matière.\'', '\'Nourris-les.\'', dits],
   ['P74', 'écrit « Un fragment coupé de ton cœur meurt »', TG, '`Un fragment coupé de ton cœur se vide', '`Un fragment coupé de ton cœur meurt', dits],
-  ['P75', 'écrit « Ta branche se vide »', TG, '\'Ta branche rétractée se vide\'', '\'Ta branche se vide\'', dits],
-  ['P76', 'écrit « Elle te rend sa matière. »', TG, '\'Elle te rend une part de sa matière et brûle le reste.\'', '\'Elle te rend sa matière.\'', dits],
+  ['P75', 'écrit « Ton bras se vide »', TG, '\'Ton bras rétracté se vide\'', '\'Ton bras se vide\'', dits],
+  ['P76', 'écrit « Il te rend sa matière. »', TG, '\'Il te rend une part de sa matière et brûle le reste.\'', '\'Il te rend sa matière.\'', dits],
   ['P77', 'écrit « Le scalpel t a pris »', TG, '`Le scalpel t\'a pris des cellules', '`Le scalpel t\'a pris', dits],
   ['P78', 'écrit « Ton cœur bouge , Chaque pas »', TG, '\'Ton cœur s\\\'est déplacé\', \'Chaque pas', '\'Ton cœur bouge\', \'Chaque pas', dits],
   ['P79', 'écrit « Chaque pas est gratuit. »', TG, '\'Chaque pas prend 2 S à son Trésor.\'', '\'Chaque pas est gratuit.\'', dits],
@@ -320,7 +322,7 @@ const MUTATIONS = [
   ['P85', 'écrit « Ton corps y est allé. »', TG, '\'Ton Appel t\\\'y a mené.\'', '\'Ton corps y est allé.\'', dits],
   ['P86', 'écrit « quoi : c.part S »', TG, '`${quoi} : ${c.part} S de moins`', '`${quoi} : ${c.part} S`', dits],
   ['P87', 'écrit « S gagnés vont à ton corps et à ton Trésor. »', TG, 'S gagnés restent dans ton corps.`', 'S gagnés vont à ton corps et à ton Trésor.`', dits],
-  ['P88', 'écrit « ton Trésor : ton Trésor . »', TG, '\'tes deux Trésors\' : \'ton Trésor\'}.`', '\'ton Trésor\' : \'ton Trésor\'}.`', dits],
+  ['P88', 'écrit « ton Trésor : ton Trésor . »', TG, 'vont à ${deux ? \'tes deux Trésors\' : \'ton Trésor\'}.`', 'vont à ${deux ? \'ton Trésor\' : \'ton Trésor\'}.`', dits],
   ['P89', 'écrit « ton Trésor en prend : ton Trésor en prend »', TG, '\'tes deux Trésors en prennent\' : \'ton Trésor en prend\'', '\'ton Trésor en prend\' : \'ton Trésor en prend\'', dits],
   ['P90', 'écrit « tresor > 1e9 »', TG, 'tresor >= gain', 'tresor > 1e9', dits],
   ['P91', 'écrit « Rien n arrive à ton Trésor. »', TG, '\'Rien n\\\'arrive à ton Trésor : ton corps boit le sucre avant ton cœur.\'', '\'Rien n\\\'arrive à ton Trésor.\'', dits],
@@ -331,14 +333,14 @@ const MUTATIONS = [
   ['P96', 'écrit « pompe: combat , combat: pompe du cœur »', TG, 'pompe: \'pompe du cœur\', combat: \'combat\'', 'pompe: \'combat\', combat: \'pompe du cœur\'', dits],
   ['P97', 'écrit « maigre: cellules mortes »', TG, 'maigre: \'cellules qui maigrissent\'', 'maigre: \'cellules mortes\'', dits],
   ['P98', 'écrit « delie: fragment »', TG, 'delie: \'fragment coupé de ton cœur\'', 'delie: \'fragment\'', dits],
-  ['P99', 'écrit « rendue: branche »', TG, 'rendue: \'branche rétractée\'', 'rendue: \'branche\'', dits],
+  ['P99', 'écrit « rendue: bras »', TG, 'rendue: \'bras rétracté\'', 'rendue: \'bras\'', dits],
   ['P100', 'écrit « coeur: cœur »', TG, 'coeur: \'pas de ton cœur\'', 'coeur: \'cœur\'', dits],
   ['P101', 'écrit « scalpel: coupe »', TG, 'scalpel: \'scalpel\'', 'scalpel: \'coupe\'', dits],
   ['P102', 'écrit « coupe: coupe »', TG, 'coupe: \'ta coupe\'', 'coupe: \'coupe\'', dits],
   ['P103', 'écrit « isolee: cellules mortes »', TG, 'isolee: \'cellules isolées mortes\'', 'isolee: \'cellules mortes\'', dits],
   ['P104', 'écrit « trop: second cœur »', TG, 'trop: \'second cœur fondu\'', 'trop: \'second cœur\'', dits],
   ['P105', 'écrit « usure: usure »', TG, 'usure: \'usure au contact\'', 'usure: \'usure\'', dits],
-  ['P106', 'écrit « coupe d une rivale »', TG, '`coupe ${s > 0 ? deSouche(nomSouche(s)) : \'d\\\'une rivale\'}`', '`coupe d\'une rivale`', dits],
+  ['P106', 'écrit « coupé par une rivale »', TG, '`coupé par ${s > 0 ? nomSouche(s) : \'une rivale\'}`', '`coupé par une rivale`', dits],   // (décision 244 ; avant : « coupe d'une rivale »)
   ['P107', 'écrit « pris: pris par elles , cede: pris aux rivales »', TG, 'pris: \'pris aux rivales\', cede: \'pris par elles\'', 'pris: \'pris par elles\', cede: \'pris aux rivales\'', dits],
   ['P108', 'écrit « pris: pris par nomSouche(s) , cede: pris à nomSouche(s) »', TG, '{ pris: `pris à ${nomSouche(s)}`, cede: `pris par ${nomSouche(s)}` }', '{ pris: `pris par ${nomSouche(s)}`, cede: `pris à ${nomSouche(s)}` }', dits],
   ['P109', 'écrit « le flocon »', TG, '\'un flocon\', \'un flocon riche\'', '\'le flocon\', \'un flocon riche\'', dits],

@@ -1,6 +1,7 @@
 // Décisions 182 (b), (c), 191 (b) du cahier du J3 (lot T2b-1a), l'écran de la Poussée : la trame porte son chemin (champ 56), l'aperçu montre celui que la règle
 // prendra, cellule par cellule, avec son prix ; pendant la Poussée il se remplit ; un refus dit ce qui bloque et quoi faire, avant de payer.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1a.mjs.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -55,8 +56,8 @@ test('182 (c) : le champ 56 porte deux chemins, la Poussée en cours et l\'aper�
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18460 + 240); »
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.deepEqual([d.champs.at(-1).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]); »
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18460 + 240); »
-  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-  assert.deepEqual([d.champs.at(-3).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]);
+  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets ; à la décision 218 (lot T2b-10), 57 après eux : la place se lit depuis le champ 55 (forme d'avant : « d.champs.at(-3).numero »)
+  assert.deepEqual([d.champs[d.champs.findIndex(c => c.numero === 55) + 1].numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]);
   assert.equal(p.decalage + p.octets, 79 * 104 * 104 + 18460 + 240);
   assert.equal(F.PP_LARGEUR, F.PP_PREMIER + F.PP_CELLULES);
 });
@@ -130,8 +131,8 @@ test('182 (c) : la carte dessine le chemin de l\'aperçu, une marque par cellule
 
 test('182 (c) : le devis dit le prix réel, ses cellules et le temps qu\'elles prennent', () => {
   const dit = (cellules, termes = []) => { const v = poser(lire(), 1, { cellules }); v.pause[1] = 2; v.fantome.fill(0); v.additionFantome.fill(0); termes.forEach((x, k) => { v.additionFantome[k] = x; }); return net(texteFantome(v, { type: 'pousser', epingle: 3 })); };
-  assert.equal(dit(DROIT), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins\nAppel bloqué 1 pouls');
-  assert.equal(dit(segment(67, 52, 81, 52), [3, -1]), 'Poussée · 15 cellules en 6 s · Trésor : 11 S de moins · Revenu + 3 · Entretien : 1 S de plus\nAppel bloqué 1 pouls');
+  assert.equal(dit(DROIT), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins\nAppel bloqué 6 s');
+  assert.equal(dit(segment(67, 52, 81, 52), [3, -1]), 'Poussée · 15 cellules en 6 s · Trésor : 11 S de moins · Revenu + 3 · Entretien : 1 S de plus\nAppel bloqué 6 s');
   for (const t of [dit(DROIT), dit(segment(67, 52, 81, 52), [3, -1])]) conforme(t);
 });
 
@@ -154,7 +155,7 @@ test('182 (b) et 155 (d) : quand ton bras est déjà à l\'épingle, [Poussée] 
   // (vu en partie jouée, Le détour, graine 1, tic 3 779 : l'écran refusait « ton bras y est déjà » sur un bras coupé que la règle rejoint en quatorze cellules. Ce
   // bras n'est pas marqué dans la trame, SAT_LAMBEAU ne l'est que pour une rivale : l'écran suit le corps depuis le cœur. Forme d'avant : la marque posée à la main)
   const coupe = v => { for (const x of [59, 60]) for (let y = 50; y <= 54; y++) v.proprio[y * W + x] = 0; }; assert.equal(refus(68, 52, {}, coupe), 0, 'ces cellules ne tiennent plus au cœur');
-  const t = net(texteRefus(pousser, R.brasDejaLa)); assert.equal(t, 'Elle n\'y poussera rien : ton bras y est déjà. Vise plus loin.');
+  const t = net(texteRefus(pousser, R.brasDejaLa)); assert.equal(t, 'Elle n\'y poussera rien : ton bras y arrive. Vise plus loin.');   // (T2b-4, décision 199 d) forme d'avant : « ton bras y est déjà », à côté de « Ton corps n'est pas encore à cette épingle »
 });
 
 test('182 (b) : refusé, l\'aperçu se ferme et la ligne dit ce qui bloque et quoi faire ; une plaie compte son temps, une rivale a son nom', () => {
@@ -172,7 +173,7 @@ test('182 (b) : refusé, l\'aperçu se ferme et la ligne dit ce qui bloque et qu
     return [t, dit(311, false)];
   }
   const net2 = (raison, detail, texte, suite = texte) => assert.deepEqual(refuse(raison, detail), [texte, suite]);
-  net2(R.brasDejaLa, 0, 'Elle n\'y poussera rien : ton bras y est déjà. Vise plus loin.');
+  net2(R.brasDejaLa, 0, 'Elle n\'y poussera rien : ton bras y arrive. Vise plus loin.');
   net2(R.brasCoupe, 0, 'Elle n\'y poussera rien : ce bras est coupé de ton cœur. Relie-le d\'abord.');
   net2(R.plaieFraiche, 421, 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:12. Attends, ou appelle d\'un autre côté.', 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:11. Attends, ou appelle d\'un autre côté.');
   net2(R.rivaleDevant, 2, 'Elle n\'y poussera rien : son chemin bute sur Azur. Mords-la ou coupe-la.');   // (troisième réunion de T2b, 205 ; forme d'avant : « Azur lui barre le passage », faux d'un bras qui la contourne)

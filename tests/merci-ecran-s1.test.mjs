@@ -10,7 +10,6 @@
 // l'état du siège pris au compte de pas ; M pris au champ 47 ; la mort d'Azur attendue de l'événement seul.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrondirDuree, dureeVivres } from '../src/interface/vivres-azur.js';
 import * as F from '../src/logique/trame-format.js';
 import * as A1 from '../src/interface/textes/acte1.js';
 import { POUR_GAGNER, victoireLieu, lignesFin } from '../src/interface/textes/fins.js';
@@ -60,20 +59,21 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     assert.equal(p.but, 'Mets Azur à ta merci, puis choisis');
     // (refondu à la décision 162 e : le moyen reste dit, l'état de son cœur le suit, lu au champ 51 ; formes d'avant : « Prive-la de flocons : 6 s de suite
     // (0/6) », « Elle est sans flocon : 6 s de suite (3/6) » et (0/6), « Prive-la de flocons : 6 s de suite (2/6) »)
-    // (refondu à la décision 207-2 : l'état se dit en temps, avec sa condition ; forme d'avant : « Son cœur mange : encore ${v.vivres[F.VI_RESTE]} S. »)
-    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour ${arrondirDuree(dureeVivres(v.vivres[F.VI_RESTE])) / 60}\u00a0min, si elle ne prend rien d'autre.`);
+    // (décision 232 d, lot T2b-13) son cœur n'est pas en vue, et le panneau le dit ; formes d'avant : « Son cœur mange : encore … », et (S1-2c2) une espace ordinaire avant « S »
+    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur n'est pas en vue. Il mange : encore ${v.vivres[F.VI_RESTE]}\u00a0S.`);
     assert.ok(v.vivres[F.VI_RESTE] > 0);
     assert.equal(p.issue, 'À 0:00, le lieu est perdu.');
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte
-    assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur ne mange plus : 6 s de suite (3/6)');
-    assert.equal(panneau(voies(copier(v), 0, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur ne mange plus : 6 s de suite (0/6)');
+    // (238 a) qu'il n'est pas en vue se dit là aussi ; forme d'avant : « Son cœur ne mange plus : 6 s de suite (3/6) », lui caché ou non
+    assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur n\'est pas en vue. Il ne mange plus : 6 s de suite (3/6)');
+    assert.equal(panneau(voies(copier(v), 0, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur n\'est pas en vue. Il ne mange plus : 6 s de suite (0/6)');
     // (refondu, lot T2b-7, décision 210-1 : le compte pressé redescend, il ne repart plus de zéro. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
     assert.equal(panneau(voies(copier(v), 2, 47, F.VO_BRECHE), L, H).condition, 'Son cœur est pressé : 2 s sur 6');
     // une trame sans le champ : les voies sans leurs nombres
     const x = copier(v); x.voies.fill(-1); const q = panneau(x, L, H);
     assert.deepEqual([q.but, q.condition, q.etape], ['Mets Azur à ta merci, puis choisis', 'Prive-la de flocons, 6 s de suite', 'ou tue toutes ses cellules']);
   }
-  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 2 min, si elle ne prend rien d\'autre.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
+  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 S.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
 });
 
 test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte de défaite disent la même condition', () => {
@@ -94,7 +94,7 @@ test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte
 test('153 (a) : aucun texte ne donne la Morsure, la brèche ni le contact comme voie de la merci, ni un mot interdit (S1-07)', () => {
   const textes = [ligneCarnet('contact.debut'), ligneCarnet('contact.noue.conseil'), ligneCarnet('contact.merci'), A1.OBJECTIFS_ABREGES.rivale, POUR_GAGNER.contact,
     ...Object.values(A1.OBJECTIFS_PANNEAU.rivale), ...Object.values(A1.voiesRivale(2, 6, 47, 32, false)), ...Object.values(A1.voiesRivale(2, 6, 47, 32, true)),
-    ...[[0, false, false, 0], [0, false, true, 0], [0, false, false, 1], [0, false, false, 2], [2, false, false, 0], [3, true, true, 0]].flatMap(([k, siege, faim, etat]) => Object.values(A1.voiesRivale(k, 6, 47, 32, siege, 60, faim, etat)))];
+    ...[[0, false], [2, false], [3, true]].flatMap(([k, siege]) => Object.values(A1.voiesRivale(k, 6, 47, 32, siege, 60)))];
   for (const t of textes) {
     assert.doesNotMatch(t, /brèche|pression|contact|[Mm]ords-la|lysat|Fin datée|Voracité|ne tient plus/, t);
     // une phrase qui parle de mordre ne parle pas de merci

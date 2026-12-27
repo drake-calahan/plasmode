@@ -103,6 +103,12 @@ export function surGoutte(vise, x, y, echelle, jalon = false) {
   const e = jalon && vise.ecran > 0 ? vise.ecran : 1;
   return Math.hypot(ECART[0] * echelle, ECART[1] * echelle + (jalon ? TETE_JALON * e : TETE_EPINGLE)) <= (jalon ? RAYON_JALON * e : RAYON_TETE);
 }
+/** (T2b-11) La distance du doigt `vise` à la goutte d'une épingle que la trame ne montre pas encore, à la cellule (x, y), en px ; Infinity si le doigt ne l'a pas : les mêmes places que pour
+ * une épingle posée (choisir, plus bas), sa pointe à l'aimant `aimant` près, ou sa tête. */
+export function presDeGoutte(vise, x, y, echelle, aimant, jalon = false) {
+  const d = ecartDessin(vise.x, vise.y, x + 0.5, y + 0.5, vise) * echelle;
+  return surGoutte(vise, x, y, echelle, jalon) ? 0 : d <= aimant + RAYON_EPINGLE ? d : Infinity;
+}
 const celluleSous = (vue, x, y) => (fini(x) && fini(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H) ? Math.floor(y) * vue.W + Math.floor(x) : -1;
 
 /** Le rayon du cœur de rang `rang` dans coeurs[] (champ 11), en cellules : 0,6, 1 gonflé, 0 pour une ligne vide. */
@@ -119,7 +125,7 @@ export function rayonCoeur(vue, rang) {
  *   distance }` (rang au champ 15, x et y de la puce, distance à l'empreinte ou à la cellule de la puce, en cellules) ;
  * - `portee` (J2 seulement) : la portée des structures en cellules, PORTEE_STRUCTURE par défaut ;
  * - `vise` (décision 157 a) : le point de pointVise ; une épingle porte `bord`, la distance du doigt à sa goutte dessinée, en px
- *   (0 dedans) ; dans la loupe, qui grossit l'image, la tête est à l'échelle de la loupe ;
+ *   (0 dedans), et `tete`, celle du doigt à sa tête seule ; dans la loupe, qui grossit l'image, la tête est à l'échelle de la loupe ;
  * - cellule : l'indice de la cellule sous le toucher (−1 hors de la maille), proprio son propriétaire (−1 hors de la
  *   maille), gisement et tache les rangs des lignes des champs 7 et 8 qui la couvrent (−1 sinon).
  */
@@ -141,7 +147,7 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
       ecartDessin(x, y, T.xy[2 * k] + 0.5, T.xy[2 * k + 1] + 0.5, vise);
       tete = Math.min(tete, Math.max(0, Math.hypot(ECART[0] * echelle, ECART[1] * echelle + haut * grossi) - rayon * grossi));
     }
-    if (d <= a + RAYON_EPINGLE || tete === 0) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d, bord: Math.min(tete, Math.max(0, d - RAYON_EPINGLE)) });
+    if (d <= a + RAYON_EPINGLE || tete === 0) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d, tete, bord: Math.min(tete, Math.max(0, d - RAYON_EPINGLE)) });
   }
   epingles.sort((p, q) => p.distance - q.distance || p.numero - q.numero);
   candidats.push(...epingles);
@@ -278,7 +284,7 @@ export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echell
  */
 export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCarte = echelle, vise = null } = {}) {
   const selection = j2 ? selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte, vise) : selectionner(vue, x, y, echelle, aimant, PORTEE_STRUCTURE, vise), a = fini(aimant) && aimant > 0 ? aimant : 0;
-  let choisi = null, dMin = Infinity, puceMin = Infinity;
+  let choisi = null, dMin = Infinity, puceMin = Infinity, glyphe = null, dGlyphe = Infinity;
   for (const c of selection.candidats) {
     const d = c.genre === 'epingle' ? c.bord : c.genre === 'epingleRivale' ? Math.max(0, c.distance - RAYON_EPINGLE)
       : c.genre === 'coeur' ? Math.max(0, c.distance - rayonCoeur(vue, c.rang) * echelle)
@@ -287,11 +293,15 @@ export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCar
           : c.genre === 'site' || c.genre === 'organe' ? Math.max(0, c.distance - c.rayon * echelle)   // (lot I3) le glyphe du site
           : c.distance * echelle;
     if (d > a) continue;
+    if ((c.genre === 'epingle' || c.genre === 'epingleRivale' || c.genre === 'coeur') && d < dGlyphe) { glyphe = c; dGlyphe = d; }
     // entre deux structures à égalité, la puce la plus proche du doigt (la puce est dessinée ; la cellule d'une puce peut
     // être donnée à une autre structure au champ 4, qui serait sinon toujours choisie par l'ordre de la Sélection)
     const puce = c.genre === 'structure' ? distanceCellule(x, y, c.x, c.y) : Infinity;
     if (d < dMin || (d === dMin && choisi !== null && choisi.genre === 'structure' && c.genre === 'structure' && puce < puceMin)) { choisi = c; dMin = d; puceMin = puce; }
   }
+  // (décision 220 d) la structure d'une autre souche répond à une cellule et demie de sa puce, bien plus large qu'un glyphe : une épingle ou un cœur à l'aimant,
+  // plus près du doigt que cette puce, passe devant elle
+  if (choisi !== null && choisi.genre === 'structureAutre' && glyphe !== null && dGlyphe <= choisi.distance * echelle) choisi = glyphe;
   return { choisi, selection };
 }
 
@@ -390,11 +400,62 @@ export function celluleCorpsAimantee(vue, x, y, echelle, aimant, depuis = -1) {
 const atteinte = { marques: new Int32Array(0), file: new Int32Array(0), g: 0 };
 /** (163 e) `i => vrai` pour les cellules du corps que le cœur en `depuis` atteint, jusqu'à la demande suivante. */
 export function corpsAtteint(vue, depuis) { const g = atteintesDuCoeur(vue, depuis); return i => atteinte.marques[i] === g; }
-/** (S1-2c3) Marque 1 dans `marques` les cellules que ce cœur atteint ; rend combien ne l'étaient pas. Rien d'alloué : lue pendant une visée. */
+/** (S1-2c3) Marque 1 dans `marques` les cellules de ton corps que ce cœur atteint, et 2 celles du sol qu'un passage y relie (décision 231 a) ; rend combien ne l'étaient pas. Rien d'alloué :
+ * lue pendant une visée. */
 export function marquerAtteint(vue, depuis, marques) {
-  const g = atteintesDuCoeur(vue, depuis), M = atteinte.marques; let n = 0;
-  for (let i = 0; i < vue.N; i++) if (M[i] === g && marques[i] === 0) { marques[i] = 1; n++; }
+  const g = atteintesDuCoeur(vue, depuis), M = atteinte.marques, s = solDuCoeur(vue, depuis), S = parSol.marques; let n = 0;
+  for (let i = 0; i < vue.N; i++) if (S[i] === s && marques[i] !== 1) { if (marques[i] === 0) n++; marques[i] = M[i] === g ? 1 : 2; }
   return n;
+}
+// (Décision 231 a, lot T3-1) Le sol où l'on peut envoyer le cœur en `depuis` : tout sol sans mur qu'un passage relie à lui, d'après ce que l'écran montre, son corps compris ; la règle est celle de
+// coeur.js (butDuCoeur) : un mur ferme, coins compris, une autre que tu vois aussi ; cachée, elle ne ferme rien, l'écran ne la montre pas. Marque de la génération rendue.
+const parSol = { marques: new Int32Array(0), file: new Int32Array(0), g: 0 };
+const solClos = (vue, i) => { const p = vue.proprio[i]; return p > JOUEUR && (p === PROPRIO_MUR || vue.revele[i] === 1); };
+function solDuCoeur(vue, depuis) {
+  const { N, W, H } = vue;
+  if (parSol.marques.length !== N) { parSol.marques = new Int32Array(N); parSol.file = new Int32Array(N); parSol.g = 0; }
+  if (parSol.g >= 0x3fffffff) { parSol.marques.fill(0); parSol.g = 0; }
+  const g = ++parSol.g, M = parSol.marques, F = parSol.file;
+  if (!(Number.isInteger(depuis) && depuis >= 0 && depuis < N) || vue.proprio[depuis] !== JOUEUR) return g;
+  let debut = 0, fin = 0;
+  M[depuis] = g; F[fin++] = depuis;
+  while (debut < fin) {
+    const i = F[debut++], ix = i % W, iy = (i - ix) / W;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = ix + dx, ny = iy + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const j = ny * W + nx;
+      if (M[j] === g || solClos(vue, j) || (dx !== 0 && dy !== 0 && (solClos(vue, iy * W + nx) || solClos(vue, ny * W + ix)))) continue;
+      M[j] = g; F[fin++] = j;
+    }
+  }
+  return g;
+}
+// un mur entre le point (x, y) et le centre de la cellule c ?
+function murEntre(vue, x, y, c) {
+  const cx = c % vue.W, dx = cx + 0.5 - x, dy = (c - cx) / vue.W + 0.5 - y, n = Math.ceil(4 * Math.hypot(dx, dy));
+  for (let k = 1; k < n; k++) if (vue.proprio[Math.floor(y + dy * k / n) * vue.W + Math.floor(x + dx * k / n)] === PROPRIO_MUR) return true;
+  return false;
+}
+/** (Décision 230 h) Un toucher à côté des cellules éclairées prend la plus proche, à ce nombre de px au plus. */
+export const AIMANT_COEUR = 24;
+/**
+ * (Décisions 230 a et h, 231 a, lot T3-1) La cellule où le point (x, y) envoie le cœur en `depuis` : celle de ton corps, à `aimant` px près (celluleCorpsAimantee : un bras dessiné est plus large que
+ * sa cellule), sauf derrière un mur du sol qu'il touche ; sinon ce sol, si un passage y mène ; sinon la cellule éclairée la plus proche, à AIMANT_COEUR px au plus ; −1 sans elle. La croix du
+ * clavier (aimant 0) vise sa cellule. Forme d'avant : ton corps seul, et « Trop loin » partout ailleurs.
+ */
+export function celluleDuCoeur(vue, x, y, echelle, aimant, depuis) {
+  const i = celluleCorpsAimantee(vue, x, y, echelle, aimant, depuis), s = solDuCoeur(vue, depuis), S = parSol.marques, c = celluleSous(vue, x, y);
+  if (c >= 0 && S[c] === s && (i < 0 || (i !== c && murEntre(vue, x, y, i)))) return c;
+  if (i >= 0 || !(aimant > 0) || !(echelle > 0) || !fini(x) || !fini(y)) return i;
+  const W = vue.W, portee = AIMANT_COEUR / echelle, cx = Math.floor(x), cy = Math.floor(y), r = Math.ceil(portee) + 1;
+  let meilleure = -1, dMin = Infinity;
+  for (let j = Math.max(0, cy - r); j <= Math.min(vue.H - 1, cy + r); j++) for (let k = Math.max(0, cx - r); k <= Math.min(W - 1, cx + r); k++) {
+    if (S[j * W + k] !== s) continue;
+    const d = distanceCellule(x, y, k, j);
+    if (d <= portee && d < dMin) { dMin = d; meilleure = j * W + k; }
+  }
+  return meilleure;
 }
 function atteintesDuCoeur(vue, depuis) {
   const N = vue.N, W = vue.W, H = vue.H, pr = vue.proprio;

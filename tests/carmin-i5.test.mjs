@@ -38,7 +38,7 @@ import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
 import { creerRencontres, BULLES } from '../src/interface/rencontres.js';
 import { disposition, modeleHud, marqueurMenace } from '../src/interface/hud.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
-import { creerLecteur, EVENEMENTS, GENRES_INTENTION } from '../src/interface/lecteur-trame.js';
+import { creerLecteur, ETATS_SITE, EVENEMENTS, GENRES_INTENTION } from '../src/interface/lecteur-trame.js';
 import { LIEUX_CAMPAGNE } from '../src/jeu/campagne.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import {
@@ -311,7 +311,8 @@ test('I5-carmin (7) : 144 (c) — les bulles de première rencontre de Carmin : 
   assert.match(r3.bulle().texte, /0:18/);
   conforme(`${r3.bulle().titre}\n${r3.bulle().texte}`);
   // le site mûr qui offre la Citerne, du joueur, la notion ouverte : la bulle de la Citerne ; sans la notion, rien
-  const murVue = () => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 2400, evenements: [{ type: EVENEMENTS.siteMur, a1: 0, a2: 1, a3: 1 }] }));
+  // (refondu, lot T2b-14 : la bulle se tait quand le site n'attend plus sa carte ; il est donc dans la trame, mûr, comme dans une vraie partie. Forme d'avant : la trame sans `j3`, l'événement seul)
+  const murVue = () => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 2400, evenements: [{ type: EVENEMENTS.siteMur, a1: 0, a2: 1, a3: 1 }], j3: { sitesOrgane: [[0, 0, 2, 3, 10, 0, ETATS_SITE.mur]] } }));
   const r4 = creerRencontres({ vues: 0, lieu: 'carmin', notions: NOTIONS });
   r4.trame(murVue(), 1, {});
   assert.equal(r4.bulle()?.id, 'citerne');

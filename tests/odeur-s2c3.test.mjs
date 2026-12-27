@@ -16,6 +16,7 @@ import * as INTENTION from '../src/logique/intention.js';
 import * as F from '../src/logique/trame-format.js';
 import { creerPartie, avancerPartie, soumettreJoueur, evenements, mondeDe, empreintePartie, prendreTrame, rendreTrame, creerJumelle, copierDans, avancerJumelle } from '../src/jeu/partie.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { sansF } from '../tools/sondes/regles-t30.mjs';
 import { lireLieu, petiteScene, poser, coeurEn } from './aides/s1.mjs';
 
 const VERROUILLE = 3, PRENDRE = 1, EXPLORER = 2;
@@ -141,7 +142,8 @@ test('161 (k) : la règle est celle des lieux du sprint S1 (`pousseChoisie`) ; s
   // empreintes prises à c0c2d318, avant la règle : un Appel au milieu de la tache du flocon 1 du Détour, révélé avant le tic 900
   for (const [graine, empreinte] of SANS_DONNEE) {
     // (refondu, lot T2b-1c, décision 199 b : elles précèdent aussi `appelDroit`. Forme d'avant : la même ligne sans elle)
-    const { pousseChoisie, appelDroit, ...avant } = lireLieu('detour'); assert.deepEqual([pousseChoisie, appelDroit], [1, 1]);
+    // (refondu, lot T2b-12, décision 226 a : ni `suite` à l'objectif. Forme d'avant : la même ligne sans elle)
+    const { pousseChoisie, appelDroit, ...avant } = structuredClone(lireLieu('detour')); assert.deepEqual([pousseChoisie, appelDroit, avant.objectif.suite], [1, 1, 200]); delete avant.objectif.suite;
     const P = creerPartie(avant, { graine }); avancerPartie(P, 1); const M = mondeDe(P), t = tache(M, 2); soumettreJoueur(P, { type: 'appeler', x: t.cx, y: t.cy, typeAppel: 'etendue' }); avancerPartie(P, 900);
     assert.equal(gisementRevele(M, 2, M.organismes[1]), true, 'le flocon s\'est révélé');
     assert.deepEqual([suivies(M).length, empreintePartie(P)], [0, empreinte], `graine ${graine}`);
@@ -170,9 +172,11 @@ const SANS_TACHE = [
 // sont les mêmes, l'étape « odeurs » muette comme avec elle)
 // (refondu, décision 199 b : l'Appel va droit au Détour et à Premier contact, chez Azur aussi ; sans `appelDroit`, 4275027133 et 3245722213, les formes d'avant ; les nouvelles sont les mêmes,
 // l'étape « odeurs » muette comme avec elle)
-const EMPREINTES = [3585719377, 1257505331, 1744338325];
-export function jouerSansTache([lieu, graine, fin, ordres]) {
-  const P = creerPartie(lireLieu(lieu), { graine }), M = mondeDe(P);
+// (refondu, lot T2b-12, décision 226 a : l'objectif du Détour porte `suite`, que l'empreinte compte ; la partie est la même. Forme d'avant : 3585719377, encore vraie sans `suite`, essai ci-dessous)
+// (refondu, lot T3-1, décisions 230 c et f : `coeurCourt` et les règles « rien ne part seul » du Dédale ; sans elles, 1744338325, la forme d'avant, encore vraie, essai ci-dessous)
+const EMPREINTES = [1451878422, 1257505331, 2662370922];
+export function jouerSansTache([lieu, graine, fin, ordres], donnees = lireLieu(lieu)) {
+  const P = creerPartie(donnees, { graine }), M = mondeDe(P);
   for (const [tic, c] of ordres) {
     avancerPartie(P, tic - M.tic); const org = M.organismes[1];
     for (let g = 1; g < M.etat.gisements.length; g++) { const t = tache(M, g); assert.ok(gisementRevele(M, g, org) || (c.x - t.cx) ** 2 + (c.y - t.cy) ** 2 > t.rayon ** 2, `${lieu} : la commande touche la tache ${g}`); }
@@ -184,4 +188,6 @@ export function jouerSansTache([lieu, graine, fin, ordres]) {
 test('161 (k) : une partie où aucune tache n\'est touchée se rejoue au bit près (empreintes prises avant la règle)', () => {
   assert.equal(EMPREINTES.length, SANS_TACHE.length);
   SANS_TACHE.forEach((p, a) => assert.equal(jouerSansTache(p), EMPREINTES[a], `${p[0]} graine ${p[1]}`));
+  const sans = structuredClone(lireLieu('detour')); delete sans.objectif.suite; assert.equal(jouerSansTache(SANS_TACHE[0], sans), 3585719377, 'sans `suite`, au bit près');
+  const dedale = structuredClone(lireLieu('dedale')); sansF(dedale); delete dedale.coeurCourt; assert.equal(jouerSansTache(SANS_TACHE[2], dedale), 1744338325, 'sans les règles de 230, au bit près');
 });

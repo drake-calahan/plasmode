@@ -79,6 +79,20 @@ test('190 (a) : un bras dont une pointe est servie n\'attend pas de sucre, il po
   { const r = creerRessenti(), causes = fin => { mots([[300, servie(-1)]], fin, { r }); return r.modele.arrets.map(a => [a.cause, a.t0]); }; assert.deepEqual(causes(405), [['sucre', 400]]); }
 });
 
+// (décision 225 f, lot T2b-4) « Il attend du sucre » et « l'épingle 2 passe d'abord » disent le même manque, une pointe que rien ne sert ; laquelle, ce qu'une autre épingle vient de
+// recevoir le décide. Quand l'un remplaçait l'autre juste avant l'heure, chacun se comptait seul, et le mot attendait encore jusqu'à quatre secondes que le neuf soit le plus fréquent
+test('225 (f) : le manque de sucre se compte d\'une seule pièce ; quand une autre épingle se met à manger, le mot naît à dix secondes et non quatre secondes plus tard', () => {
+  const autre = n => ({ epingles: [APPEL, AUTRE], ordres: [ordre({ servie: 0 }), ordre({ servie: n })] });
+  assert.deepEqual(mots([[300, autre(0)], [395, autre(40)]], 445), [[300, null], [400, 'l\'épingle 2 passe d\'abord']], 'l\'autre mange depuis une demi-seconde');
+  assert.deepEqual(mots([[300, autre(40)], [395, autre(0)]], 445), [[300, null], [400, SUCRE_DIT]], 'l\'autre ne mange plus');
+  // une cause d'un autre remède, elle, se mesure toujours à chacune des deux : devant une plaie, le bras le dit dès qu'elle l'a arrêté plus souvent que le sucre, et plus souvent que l'autre
+  assert.deepEqual(mots([[300, autre(0)], [365, autre(40)], [385, { ...autre(40), visent: [TETE], plaies: [[...TETE, 3, 900]] }]], 425), [[300, null], [414, PLAIE_DIT]]);
+  // (décision 233 a) barré, il attend en plus un pouls sans pas libre ; le dernier est au tic 384. Forme d'avant, qui faisait ici la preuve de la ligne d'au-dessus : « Azur lui barre le passage » dès le tic 414
+  assert.deepEqual(mots([[300, autre(0)], [365, autre(40)], [385, { ...autre(40), etrangers: BARRE }]], 450), [[300, null], [444, BARRE_DIT]]);
+  // et un mot déjà écrit tient son pouls, puis cède à la plus fréquente des deux, comme avant : il ne change pas à chaque bouchée de l'autre
+  assert.deepEqual(mots([[300, autre(0)], [450, autre(40)]], 500), [[300, null], [400, SUCRE_DIT], [489, 'l\'épingle 2 passe d\'abord']]);
+});
+
 /** Une vraie partie de `lieu`, `ordres` : [[tic, commande], …] ; `voir(v, modele, m)` après chaque tic jusqu'à `fin`. */
 function jouer(lieu, graine, ordres, fin, voir) {
   const P = creerPartie(lireLieu(lieu), { graine }), m = mondeDe(P), lecteur = F.creerLecteur(), r = creerRessenti(); let k = 0;
@@ -108,10 +122,12 @@ test('190 (b) : une épingle qui passe derrière celle qui porte « d\'abord » 
   assert.deepEqual(mots([[300, DEUX]], 485, { numero: 5 }), [[300, null], [480, SUCRE_DIT]], 'elle passe d\'abord et n\'avance pas : du sucre');
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre(), ordre({ dabord: 1 })] }]], 405, { numero: 5 }), [[300, null], [400, SUCRE_DIT]], 'elle passe d\'abord, rien ne la sert : du sucre, elle n\'est pas derrière elle-même');
   // (la décision écrivait « que rien ne sert ») derrière elle, une épingle reçoit encore des miettes, 1 à 15 pointes par pouls contre 80 à 200 dans de vraies parties : elle
-  // passe après, tout autant ; servie autant ou plus que l'autre, non ; sans « d'abord » nulle part non plus ; −1 : la trame ne sait pas ce qui la sert
+  // passe après, tout autant ; servie autant ou plus que l'autre, non ; −1 : la trame ne sait pas ce qui la sert
+  // (décision 208, lot T2b-4 ; causes-208) sans « d'abord » nulle part, celle que rien ne sert passe après aussi, et le dit à dix secondes : dans le monde, 9 de ces bras sur 10 ont du
+  // sucre à leur pointe, et c'est une autre qui est mieux placée ; forme d'avant : « il attend du sucre »
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 15 }), ordre({ dabord: 1, servie: 80 })] }]], 420), [[300, null], [350, DABORD_DIT]]);
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 40 }), ordre({ dabord: 1, servie: 40 })] }]], 485), [[300, null], [480, SUCRE_DIT]]);
-  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 0 }), ordre({ servie: 40 })] }]], 420), [[300, null], [400, SUCRE_DIT]]);
+  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 0 }), ordre({ servie: 40 })] }]], 420), [[300, null], [400, DABORD_DIT]]);
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: -1 }), ordre({ dabord: 1, servie: -1 })] }]], 420), [[300, null]], 'sans le service de la trame, aucun mot de service');
 });
 
@@ -119,7 +135,9 @@ test('190 (b) : la septième cause vient après l\'usure et avant le sucre', () 
   assert.deepEqual(mots([[300, { ...DEUX, etrangers: BARRE }]], 360), [[300, null], [350, BARRE_DIT]]);
   assert.deepEqual(mots([[300, { ...DEUX, corps: [...CORPS, [67, 52]], etrangers: [[68, 53, AZUR]] }], [301, { ...DEUX, etrangers: [[68, 53, AZUR]] }]], 351).at(-1), [350, 'ce bras s\'use contre Azur']);
   // un remède à elle : dès que la cause vraie en demande un autre, elle cède aux conditions de 187 (a), et de même quand [D'abord] est retiré
-  assert.deepEqual(mots([[300, DEUX], [380, { ...DEUX, etrangers: BARRE }]], 390).at(-1), [385, BARRE_DIT]);
+  assert.deepEqual(mots([[300, DEUX], [380, { ...DEUX, visent: [TETE], plaies: [[...TETE, 3, 900]] }]], 390).at(-1), [385, PLAIE_DIT]);
+  // (décision 233 a) la voie barrée, après un pouls sans pas libre : le dernier est au tic 379. Forme d'avant : au tic 385
+  assert.deepEqual(mots([[300, DEUX], [380, { ...DEUX, etrangers: BARRE }]], 460).at(-1), [439, BARRE_DIT]);
   assert.deepEqual(mots([[300, DEUX], [355, { ...DEUX, ordres: [ordre({ servie: 5 }), ordre({ servie: 40 })] }]], 482).slice(-2), [[370, null], [480, SUCRE_DIT]]);
 });
 
@@ -146,7 +164,8 @@ test('190 (b) : derrière une épingle « d\'abord », le temps d\'une épingle 
 
 test('190 (b) : éteinte, elle le dit au passé', async () => {
   const { motArretPasse, ligneUsure } = await import('../src/interface/textes/ressenti.js');
-  assert.equal(net(motArretPasse({ cause: 'dabord', rang: 2 })), 'l\'épingle 2 passait d\'abord'); assert.equal(net(ligneUsure(5, 0, { cause: 'dabord', rang: 2 })), 'Ton Appel vers la droite s\'est éteint : l\'épingle 2 passait d\'abord.');
+  // (décision 245 d, lot T2b-15) sans numéro : les épingles ont pu changer de rang depuis ; forme d'avant : « l'épingle 2 passait d'abord »
+  assert.equal(net(motArretPasse({ cause: 'dabord', rang: 2 })), 'une autre épingle passait d\'abord'); assert.equal(net(ligneUsure(5, 0, { cause: 'dabord', rang: 2 })), 'Ton Appel vers la droite s\'est éteint : une autre épingle passait d\'abord.');
 });
 
 test('190-2 : dans de vraies parties, deux Appels et [D\'abord] à l\'un : l\'autre dit « l\'épingle passe d\'abord », jamais « sucre », tant que l\'épingle qui passe d\'abord est là', () => {
@@ -182,8 +201,9 @@ test('190 (c) : aux trois tailles, où que soient la bulle et l\'annonce, une bu
   const { placesDatees } = await import('../src/interface/lentilles.js'); assert.equal(typeof placesDatees, 'function', 'lentilles.js : placesDatees, pas encore');
   for (const taille of TAILLES) {
     // au téléphone, la bulle a sa place sous le disque, sauf quand une feuille l'a prise
+    // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas, les annonces lues ici sont donc au bas du disque ; forme d'avant : six points au milieu, [30, 30] à [78, 56], la bulle à côté)
     const { d, camera } = await page(taille), etat = taille[0] === 390 ? { feuille: { genre: 'bilan' } } : {}; let avant = 0; const mal = [];
-    for (const [ax, ay] of [[30, 30], [52, 40], [70, 34], [40, 60], [60, 72], [78, 56]]) for (const [dx, dy] of [[-6, -9], [0, -4], [4, 5], [10, -8], [14, 0], [-12, 6]]) for (const scalpel of [false, true]) {
+    for (const [ax, ay] of [[52, 92], [40, 90], [62, 92], [46, 84], [70, 88], [56, 80]]) for (const [dx, dy] of [[-6, -9], [0, -4], [4, 5], [10, -8], [14, 0], [-12, 6]]) for (const scalpel of [false, true]) {
       const v = datee(scalpel ? { scalpel: [ax + dx, ay + dy] } : { annonce: [G.poussee, ax + dx, ay + dy, 320] }), D = placesDatees(v, camera, d.e, []); assert.equal(D.length, 1, `${scalpel ? 'scalpel' : 'annonce'} ${ax + dx}, ${ay + dy}`);
       const pose = datees => modeleHud({ vue: v, etat, camera, disposition: d, notions: OPTIONS, bulle: bulleSur(ax, ay), datees }).bulle;
       if (couvert(pose(undefined), D[0]) > 0) avant++;
@@ -199,7 +219,7 @@ test('190 (c) : une bulle déjà posée s\'en va ailleurs à l\'image où l\'ann
     const { d, camera } = await page(taille), sortie = {}, D = [], image = v => ({ ...modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle: bulleSur(66, 52), datees: placesDatees(v, camera, d.e, D) }, sortie).bulle });
     const a = image(datee({ tic: 299 })), b = image(datee({ tic: 300 })); assert.deepEqual([b.x, b.y], [a.x, a.y], 'elle tient sa place');
     // la cellule dont le mot s'écrirait au milieu de la bulle
-    let sous = null; for (let y = 6; y < 98 && sous === null; y++) for (let x = 6; x < 98; x++) { const p = versEcran(camera, x + 0.5, y + 0.5); if (Math.abs(p.x - a.x - a.l / 2) < 8 && Math.abs(p.y - 18 - a.y - a.h / 2) < 8) { sous = [x, y]; break; } }
+    let sous = null; for (let y = 6; y < 102 && sous === null; y++) for (let x = 6; x < 98; x++) { const p = versEcran(camera, x + 0.5, y + 0.5); if (Math.abs(p.x - a.x - a.l / 2) < 8 && Math.abs(p.y - 18 - a.y - a.h / 2) < 8) { sous = [x, y]; break; } }
     if (sous === null) { assert.equal(taille[0], 390, `${taille} : la bulle est sur le disque`); continue; }   // au téléphone, elle est sous le disque : rien ne s'y écrit
     const v = datee({ annonce: [G.coupe, ...sous, 340], tic: 301 }), c = image(v), q = placesDatees(v, camera, d.e, [])[0];
     assert.ok(couvert(a, q) > 0, `${taille} : le témoin, l'annonce est sous la bulle`); assert.equal(couvert(c, q), 0, taille.join(' × '));
@@ -213,7 +233,8 @@ test('190 (c) : seul un temps daté pèse ainsi — ni le reste de ta Poussée n
   { const { boitesAnnonces } = await import('../src/interface/annonces.js'), { soucheDe } = await import('../src/interface/lentilles.js'), faim = datee({ annonce: [G.appelGisement, 60, 40, -1] }); faim.vivres[F.VI_FAIM] = 1;
     assert.equal(boitesAnnonces(faim, camera, d.e, t => 7.5 * t.length, soucheDe, []).length, 1, '« Azur vient manger » s\'écrit'); assert.deepEqual(placesDatees(faim, camera, d.e, []), []); }
   assert.deepEqual(placesDatees(datee(), camera, d.e, [{}, {}]), [], 'la liste reprise ne garde rien d\'avant');
-  const bulle = { id: 'delie', titre: '', texte: 'Délié : la part coupée coûte.', partante: false, bouton: null, ancre: { genre: 'place', x: 0, y: 0, place: 'economie' } }, v = datee(), pose = datees => ({ ...modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle, datees }).bulle });
+  // (T2b-16, décision 244) Formes d'avant : « Délié : une part de ton corps… »
+  const bulle = { id: 'delie', titre: '', texte: 'Bras coupé : la part coupée coûte.', partante: false, bouton: null, ancre: { genre: 'place', x: 0, y: 0, place: 'economie' } }, v = datee(), pose = datees => ({ ...modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle, datees }).bulle });
   const a = pose([]), q = { x: a.x + 20, y: a.y + 10, l: 150, h: 18 }; assert.equal(couvert(pose([q]), q), 0);
 });
 
@@ -406,7 +427,8 @@ test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en 
   // la tête : le titre et [Fermer], le seul ; elle vient la première, les lignes ensuite, le choix des raccourcis à la fin
   const carte = ouvrir('dedale'), tete = carte.children[0], fermer = chercher(carte, e => e.getAttribute && e.getAttribute('data-nom') === 'fermer');
   assert.equal(tete.getAttribute('data-role'), 'aide-tete'); assert.equal(fermer.length, 1); const dans = (e, x) => e === x || chercher(e, y => y === x).length === 1; assert.ok(dans(tete, fermer[0]) && dans(tete, role(carte, 'aide-titre')));
-  const rang = r => carte.children.findIndex(e => dans(e, role(carte, r))); assert.deepEqual([rang('aide-tete'), rang('geste'), rang('raccourcis')], [0, 1, 2]);
+  // (T2b-4, décision 206 b, 5 : « Les signes », leur titre et leurs lignes, viennent sous les gestes ; forme d'avant : les raccourcis au rang 2)
+  const rang = r => carte.children.findIndex(e => dans(e, role(carte, r))); assert.deepEqual([rang('aide-tete'), rang('geste'), rang('signes-titre'), rang('signe'), rang('raccourcis')], [0, 1, 2, 3, 4]);
   // la tête ne défile pas avec la page, et le bouton y fait 44 px au moins
   const regle = sel => { const r = STYLE.split('\n').filter(l => l.startsWith(`${sel} {`)); assert.equal(r.length, 1, sel); return r[0]; };
   assert.match(regle('.hud .cartePleine .tete'), /position: sticky; top: 0;/); assert.match(regle('.hud .cartePleine[data-role="aide-gestes"]'), /padding-top: 0;/, 'le navigateur compte la marge de la carte : la tête s\'arrêtait 48 px plus bas'); assert.match(regle('.hud .cartePleine .tete'), /background: #/); assert.match(regle('.hud .cartePleine .tete button'), /position: absolute;[^}]*right: \d+px/);
@@ -444,17 +466,20 @@ test('190 (h) : l\'aperçu d\'une coupe qui tue dit que rien ne pousse sur la pl
   for (const t of [dit(couper, []), dit({ type: 'mordre', cible: AZUR, x: 67, y: 50 }, [[67, 50]]), dit({ type: 'pousser', epingle: 3 }, [[60, 52]]), dit(couper, [[60, 52]], 1)]) assert.doesNotMatch(t, /plaie/);
 });
 
-test('190 (h) : l\'aperçu d\'[Épargner] dit l\'Humeur que son bouton annonce, « de − 10 à + 3 », et non l\'écart d\'un pouls', async () => {
-  const { texteFantome } = await import('../src/interface/hud.js'), { feuilleTraiterCartes } = await import('../src/interface/textes/acte1.js');
-  const dit = (humeur, ecart, c = { type: 'traiter', acte: 'epargner', cible: AZUR }) => {
+test('190 (h) et 244 : l\'aperçu d\'[Épargner] dit ce que son bouton annonce, « Elle ne t\'en veut plus » ou « de − 10 à + 3 » à l\'acte II, et non l\'écart d\'un pouls', async () => {
+  const { texteFantome } = await import('../src/interface/hud.js'), { feuilleTraiterCartes, humeurEpargnee } = await import('../src/interface/textes/acte1.js'), { consequencesFantome } = await import('../src/interface/textes/ressenti.js');
+  const dit = (humeur, ecart, c = { type: 'traiter', acte: 'epargner', cible: AZUR }, acte2 = false) => {
     const v = F.creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: BARRE, tic: 300, j2: { ...codeAzur(CORPS.length, BARRE.length, { merci: true }), souches: [[1, 1, 60, 0, 0, 0, 1, CORPS.length, 0, 0], [2, 2, 54, 0, 0, humeur, 9, BARRE.length, 5000, 2000]] } }));
-    v.pause[1] = 2; v.additionFantome.fill(0); v.additionFantome[F.AF_HUMEUR] = ecart; return net(texteFantome(v, c));
+    v.pause[1] = 2; v.additionFantome.fill(0); v.additionFantome[F.AF_HUMEUR] = ecart; if (acte2) { v.relations = new Int32Array(F.RL_LIGNES * F.RL_LARGEUR); v.relations[(AZUR - 2) * F.RL_LARGEUR + F.RL_PACTE] = 600; } return net(texteFantome(v, c));
   };
   // le joueur neuf, tic 3892 : « de − 10 à + 3 » au bouton, « Humeur + 12 » à l'aperçu, + 3 dans la partie (+ 2 à la fin : elle chevauche ton corps)
-  for (const [h, ecart, texte] of [[-10, 12, 'de − 10 à + 3'], [-1, 4, 'de − 1 à + 3'], [2, 3, 'de + 2 à + 5'], [3, 0, 'de + 3 à + 6']]) {
-    assert.match(dit(h, ecart), new RegExp(`Humeur ${texte.replaceAll('+', '\\+')}(?= ·|$)`)); assert.ok(net(feuilleTraiterCartes({ souche: AZUR, humeur: h }).effets.epargner).includes(`passe ${texte}`));
+  for (const [h, ecart, texte] of [[-10, 12, 'de − 10 à + 3'], [-10, 2, 'de − 10 à + 3'], [-1, 4, 'de − 1 à + 3'], [2, 3, 'de + 2 à + 5'], [3, 0, 'de + 3 à + 6']]) {
+    // (T2b-16, décision 244) forme d'avant, à l'acte I aussi : « Humeur de − 10 à + 3 », et « Son Humeur passe de − 10 à + 3 » au bouton
+    assert.equal(/Azur ne t'en veut plus(?= ·|$)/.test(dit(h, ecart)), h <= -5, dit(h, ecart)); assert.doesNotMatch(dit(h, ecart), /Humeur/); assert.equal(/^Elle ne t'en veut plus/.test(net(feuilleTraiterCartes({ souche: AZUR, humeur: h }).effets.epargner)), h <= -5);
+    assert.ok(net(feuilleTraiterCartes({ souche: AZUR, humeur: h, acte2: true }).effets.epargner).includes(`passe ${texte}`)); for (const t of [dit(h, ecart, undefined, true), net(consequencesFantome({ humeur: ecart, humeurVa: humeurEpargnee(h) }))]) assert.match(t, new RegExp(`Humeur ${texte.replaceAll('+', '\\+')}(?= ·|$)`));
   }
-  assert.match(dit(-1, -3, { type: 'couper', x0: 67, y0: 47, x1: 67, y1: 57, cible: AZUR }), /Humeur − 3/, 'les autres actes disent leur écart'); conforme(dit(-10, 12));
+  // (244) les autres actes : le seuil que leur écart passe ; forme d'avant : « Humeur − 3 », à toute Humeur
+  const couper = { type: 'couper', x0: 67, y0: 47, x1: 67, y1: 57, cible: AZUR }; assert.match(dit(-3, -3, couper), /Azur t'en voudra/); for (const h of [-1, -8]) assert.doesNotMatch(dit(h, -3, couper), /en voudra|Humeur/); conforme(dit(-10, 12)); conforme(dit(-3, -3, couper));
 });
 
 test('190 (h) : la puce « Empreinte », que rien n\'ouvre, ne s\'affiche plus ; un robot qui lit l\'écran ne la voit pas non plus', async () => {
@@ -489,19 +514,7 @@ test('190 (h), la clôture : la bulle « Ton Appel : ton corps pousse vers cette
   { const { dit } = await rencontrer(), deux = { epingles: [AUTRE, APPEL] }; assert.deepEqual(dit(300, deux), ['epingle', POUSSE]); assert.deepEqual(dit(301, { ...deux, ...arrive }), ['epingle', POUSSE]); }
 });
 
-test('190 (h), la clôture : au téléphone, le trait d\'une bulle ne traverse aucun bouton ; il part du bord du bouton, vers ce qu\'elle désigne ; aux deux autres tailles, du bord de la bulle', async () => {
-  const { creerRencontres } = await import('../src/interface/rencontres.js'), { casesBarre } = await import('../src/interface/ordres.js'), { versEcranDans } = await import('../src/interface/camera.js');
-  const notions = lireLieu('contact').notions, dedans = (p, q) => p[0] > q.x + 0.5 && p[0] < q.x + q.l - 0.5 && p[1] > q.y + 0.5 && p[1] < q.y + q.h - 0.5; let coupes = 0;
-  for (const [L, H] of [[390, 844], [823, 707], [1400, 966]]) for (const x of [30, 44, 60, 70, 80]) {
-    const v = lire(300, { epingles: [{ ...APPEL, x, y: 40 }] }), R = creerRencontres({ lieu: 'contact', notions }); R.trame(v, 0, {});
-    const d = disposition(L, H, { j2: true, u1: true, barre: casesBarre(notions) }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
-    const b = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions, bulle: R.bulle() }).bulle, t = b.trait, p = versEcranDans(c, 2 * x + 1, 81, {}, 0.5), ou = `${L}, ${x} : ${JSON.stringify(t)}`; assert.ok(t, ou);
-    assert.ok(Math.hypot(t.x1 - p.x, t.y1 - p.y) < 1, `il finit sur l'épingle, ${ou}`);
-    for (const nom of ['lentille', 'pouls', 'moins', 'plus', 'temps', 'lame', 'barre']) { const q = d.places[nom]; if (q) for (let k = 0; k <= 200; k++) assert.ok(!dedans([t.x0 + (t.x1 - t.x0) * k / 200, t.y0 + (t.y1 - t.y0) * k / 200], q), `il traverse ${nom}, ${ou}`); }
-    const bord = t.x0 >= b.x - 0.5 && t.x0 <= b.x + b.l + 0.5 && t.y0 >= b.y - 0.5 && t.y0 <= b.y + b.h + 0.5; if (!bord) { coupes++; assert.equal(L, 390, ou); assert.ok(['lentille', 'pouls', 'moins', 'plus', 'temps'].some(n => Math.abs(t.y0 - d.places[n].y) < 0.5), `du haut d'un bouton, ${ou}`); }
-  }
-  assert.ok(coupes >= 2, `${coupes} traits coupés au téléphone`);
-});
+// (retiré, décisions 206 d et 208 b 4 : « au téléphone, le trait d'une bulle ne traverse aucun bouton ». Une bulle n'a plus de trait ; ce qu'elle désigne est entouré de quatre coins, tests/bulles-208.test.mjs)
 
 test('190 (h), la clôture : Entrée envoie la Route comme J, dès qu\'un jalon est posé et que rien n\'est visé ; sans jalon, elle dit comment viser', async () => {
   const { banc, resume, route, JALONS } = await import('./aides/ordres-s2c1.mjs'), dire = b => b.etat().message?.cle ?? b.etat().message ?? null;

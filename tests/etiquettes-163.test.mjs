@@ -1,6 +1,7 @@
 // Décision 163 (c) du J3 (sprint S1, lot A « Viser juste ») : « toucher une étiquette, c'est toucher ce qu'elle nomme. Jamais un Appel
 // posé sous un mot qu'on voulait lire. » Le joueur neuf (graine 13, 1:11) a touché « Veine en déclin » : un Appel s'est posé dessous.
 // Les mots sont relevés sur les appels faits aux deux toiles de la page (pageDe), non sur ce que le contrôle en lit.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -47,7 +48,8 @@ test('163 (c) : la liste des genres est complète : chaque mot que les trois mod
   assert.equal(appels.length, 6); for (const g of nommes) { assert.ok(g); genres.add(g); }
   assert.deepEqual([...genres].filter(g => !Object.hasOwn(SUJETS, g)), []);
   // (refondu à la décision 203 (d), § 0.85 : « second », le compte à rebours de ta part détachée ; avant : 18)
-  assert.equal(genres.size, 19, [...genres].join(' '));   // (refondu à la décision 172 (c), point 5 : « reste », les restes gris d'une rivale ; avant : 17)
+  // (refondu à la décision 219 (f), lot T2b-9 : « parade », le geste qui pare une coupe annoncée, à ses ciseaux ; avant : 19)
+  assert.equal(genres.size, 20, [...genres].join(' '));   // (refondu à la décision 172 (c), point 5 : « reste », les restes gris d'une rivale ; avant : 17)
     // les cinq autres (vide, objectif, menace, marque, fleche) n'ont pas de genre dans la scène
 });
 
@@ -70,19 +72,20 @@ test('163 (c) et 172 (b) 2 : un mot tracé sur la carte ouvre la feuille de ce q
     }
   }
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; formes d'avant : « 'Ton cœur → flocon' », ici et à la feuille plus bas
-  for (const t of ['vide', 'Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', 'Objectif · flocon riche', '✂ Scalpel 1:00', POUSSE, 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
-  assert.ok([...vus].some(t => /^Coupe d'Azur dans/.test(t)), [...vus].join(' | '));
+  for (const t of ['vide', 'Ta cellule tombe en moins de 12 s', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', 'Objectif · flocon riche', '✂ Scalpel 1:00', POUSSE, 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
+  // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »
+  assert.ok([...vus].some(t => /^Azur te coupe dans/.test(t)), [...vus].join(' | '));
   for (const t of ['vide', 'Objectif · flocon riche', '✂ Scalpel 1:00']) assert.ok(passent.has(t) && !ouvrent.has(t), `${t} n'ouvre rien : ${[...passent].join(' | ')}`);
   // (refondu à la réunion de T2a ; formes d'avant, d'avant la décision 172 c : « 'ta cellule tombe dans 2 pouls', 'Ton cœur → flocon' »)
-  for (const t of ['Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', POUSSE, 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
+  for (const t of ['Ta cellule tombe en moins de 12 s', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', POUSSE, 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
 });
 
 test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annoncée, la cellule qui tombe, le cœur en marche, la Poussée, la structure d\'Azur', () => {
   const b = sur(PLEINE(), { etat: { lentille: 2 }, solidite: 2 });
   const feuille = t => { const m = mot(b, t); return b.toucher([m.x, m.y]).etat.feuille; };
-  assert.deepEqual([feuille(/^Coupe d'Azur/).genre, feuille(/^Coupe d'Azur/).org], ['epingleRivale', 2]);
+  assert.deepEqual([feuille(/^Azur te coupe/).genre, feuille(/^Azur te coupe/).org], ['epingleRivale', 2]);
   // (refondu à la décision 172 (c), point 3 : les deux couches disent à qui est la cellule ; formes d'avant : « ta cellule tombe dans 2 pouls », et de la Solidité « tombe dans 2 pouls »)
-  const tombe = b.ecrits.filter(e => dit(e) === 'Ta cellule tombe dans 2 pouls'); assert.equal(tombe.length, 2);
+  const tombe = b.ecrits.filter(e => dit(e) === 'Ta cellule tombe en moins de 12 s'); assert.equal(tombe.length, 2);
   for (const m of tombe) assert.equal(b.toucher([m.x, m.y]).etat.feuille.genre, 'rivale');
   assert.equal(feuille('Ton cœur a faim : il part vers ce qui te nourrit').genre, 'coeur');
   assert.deepEqual([feuille('2 cellules sur 8').genre, feuille('2 cellules sur 8').numero], ['epingle', 3]);
@@ -103,7 +106,9 @@ test('163 (c) : le mot d\'une épingle ouvre sa feuille, celle-là même : « en
 test('163 (c) et 172 (b) 2 : le cœur affamé, le site, le cœur passé ailleurs ouvrent leur feuille ; une rupture, un trou, une annonce parée laissent passer le toucher', () => {
   const faim = sur(monde({ coeurs: [{ x: 40, y: 52, faim: 2 }], s1: { echeances: [[4, 240, 420, 40, 52, 2]] } })), t = faim.ecrits.find(e => /cœur|sucre/i.test(e.texte));
   assert.ok(t, faim.ecrits.map(e => e.texte).join(' | ')); assert.equal(faim.toucher([t.x, t.y]).etat.feuille?.genre, 'coeur');
-  const s = sur(monde({ j3: { sitesOrgane: [site(54, 52, 7, F.ETATS_SITE.germe)] } })), m = mot(s, '7 sur 10');
+  // (refondu au lot T3-1, décision 230 e : sa maturité ne s'écrit que sur le site touché. Forme d'avant : sans feuille ouverte, le mot y était déjà) le site répond ; sa feuille ouverte, le mot aussi
+  const germe = () => monde({ j3: { sitesOrgane: [site(54, 52, 7, F.ETATS_SITE.germe)] } }), tu = sur(germe()); assert.ok(!tu.ecrits.some(e => /sur 10/.test(dit(e)))); assert.equal(tu.toucher(tu.ecran(54, 52)).etat.feuille?.genre, 'site');
+  const s = sur(germe(), { etat: { feuille: { genre: 'site', numero: tu.toucher(tu.ecran(54, 52)).etat.feuille.numero } } }), m = mot(s, '7 sur 10');
   assert.equal(s.toucher([m.x, m.y]).etat.feuille?.genre, 'site');
   const modele = M => {
     M.ruptures.push({ x: 50, y: 52, texte: 'Rompu ici : ta coupe', t0: 300 }); M.trous.push({ x: 64, y: 58, x0: 63, y0: 58, x1: 65, y1: 58, texte: 'un trou de 2 cases reste', t0: 300 });
@@ -136,7 +141,7 @@ test('163 (c) : une épingle, ou ton cœur, dessiné sous un mot, répond avant 
   assert.equal(b.toucher(q).etat.feuille?.genre, 'coeur'); assert.ok(m);
   // le mot d'une annonce d'Azur, tracé à 18 px au-dessus d'elle, en plein sur ton cœur ou sur la pointe de ton épingle
   for (const [x, y, genre, numero] of [[40, 53, 'coeur'], [50, 43, 'epingle', 3]]) {
-    const n = sur(monde({ epingles: [EPINGLES[0]], j2: { intentionsAutres: [[2, G.coupeEtrangere, x, y, 0, 360]] } })), d = mot(n, /^Coupe d'Azur/);
+    const n = sur(monde({ epingles: [EPINGLES[0]], j2: { intentionsAutres: [[2, G.coupeEtrangere, x, y, 0, 360]] } })), d = mot(n, /^Azur te coupe/);
     let sous = 0;
     const [px, py] = n.ecran(x, y - 1);
     for (const [dx, dy] of [[0, 0], [-5, 0], [5, 0], [0, -4], [0, 4]]) {

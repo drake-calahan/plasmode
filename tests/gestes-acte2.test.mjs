@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CRANS } from '../src/logique/retenue.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
-import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
+import { creerCamera, redimensionner, poserBoite, versEcran, versMonde } from '../src/interface/camera.js';
 import { creerControle } from '../src/interface/controle.js';
 import { feuilleDe } from '../src/interface/hud.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
@@ -95,12 +95,13 @@ test('J3-91 (Retenue) : l\'Appel sur un gisement à colonie reste au glisser dep
 // J3-91 (Déplacer le cœur), lot I2b (décision 92 h) : « toucher le cœur, [Déplacer le cœur], toucher la cible, [Confirmer] »,
 // 4 touchers (partie 5 § 3.3, table des gestes). Après [Déplacer le cœur], la feuille attend la cible (état transitoire,
 // Choix du § 3.3) : le prochain toucher sur une cellule de ton corps est la cible et lance le fantôme
-// { type: 'deplacerCoeur', coeur, x, y } (src/logique/commandes.js) ; [Confirmer] la soumet. Un toucher hors du corps
-// annule, avec le refus « hors du corps » écrit dans la feuille (feuille.refus = 'horsCorps'), sans fantôme ni commande.
-// Mutations qui doivent faire échouer ces essais : le bouton accepté sans la notion deplacerCoeur ; la cible hors du corps
+// { type: 'deplacerCoeur', coeur, x, y } (src/logique/commandes.js) ; [Confirmer] la soumet. Le sol qu'un passage relie au
+// corps est une cible lui aussi (décisions 230 a et 231 a, lot T3-1) ; un toucher où aucun passage ne mène annule, avec le
+// refus écrit dans la feuille (feuille.refus = 'horsCorps'), sans fantôme ni commande. (Forme d'avant : hors du corps.)
+// Mutations qui doivent faire échouer ces essais : le bouton accepté sans la notion deplacerCoeur ; la cible sans passage
 // acceptée ; le glisser pendant l'attente qui pose un Appel.
 const NOTIONS_DEPLACER = ['appel', 'retenue', 'deplacerCoeur'];
-function bancFantome(notions = NOTIONS_DEPLACER) {
+function bancFantome(notions = NOTIONS_DEPLACER, carte = CARTE) {
   const lances = [], annules = [], confirmes = [];
   const camera = creerCamera({ largeur: W, hauteur: H });
   redimensionner(camera, 823, 707);
@@ -112,7 +113,7 @@ function bancFantome(notions = NOTIONS_DEPLACER) {
   const attendre = ms => { t += ms; ctl.image(t, ms / 1000); };
   const b = {
     ctl, soumis, lances, annules, confirmes, touchers: () => touchers,
-    trame() { ctl.trame(lecteur.lire(fabriquerTrame({ carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 2 }, j3: { retenue: RETENUE } }))); return b; },
+    trame() { ctl.trame(lecteur.lire(fabriquerTrame({ carte, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 2 }, j3: { retenue: RETENUE } }))); return b; },
     toucher(x, y) { const q = versEcran(camera, x + 0.5, y + 0.5); p('bas', q); attendre(50); p('haut', q); attendre(50); touchers++; },
     bouton(nom) { touchers++; return ctl.bouton(nom); },
     glisser(a, c) {
@@ -150,11 +151,21 @@ test('J3-91 (Déplacer le cœur) : toucher le cœur, [Déplacer le cœur], touch
   }
 });
 
-test('J3-91 (Déplacer le cœur) : un toucher hors du corps annule avec le refus « hors du corps » ; rien sans la notion ni sans feuille du cœur', () => {
+// Le sol à droite du mur (x de 8 à 10) est fermé : aucun passage n'y mène
+const CLOS = CARTE.map((l, y) => y === 0 || y === H - 1 ? l : `${l.slice(0, 7)}#${l.slice(8)}`);
+test('J3-91 (Déplacer le cœur) : un toucher où aucun passage ne mène annule avec le refus écrit ; le sol qu\'un passage relie est une cible (230 a) ; rien sans la notion ni sans feuille du cœur', () => {
+  // (refondu au lot T3-1, décisions 230 a et 231 a : le cœur s'envoie plus loin que le corps. Forme d'avant : [8, 4], [7, 1] et [4, 6], du sol nu, étaient refusés « hors du corps »)
+  for (const [x, y] of [[8, 4], [7, 1], [4, 6]]) {
+    const b = bancFantome(), attendu = { type: 'deplacerCoeur', coeur: 0, x, y };
+    b.toucher(1, 1);
+    assert.ok(b.bouton('deplacerCoeur'));
+    b.toucher(x, y);
+    assert.deepEqual([b.ctl.etat().fantome, b.lances, b.ctl.etat().feuille?.refus], [attendu, [attendu], undefined], `(${x}, ${y}) : le sol, une cible`);
+  }
   // (refondu à la tâche S1-2c3 : ton corps se vise là où il est dessiné, jusqu'à 1,75 cellule du bord des siennes, décision 163 a ; formes d'avant : la cellule [6, 1], à
   // une cellule et demie du corps, et le mur [0, 0] à son coin, hors de lui)
-  for (const [x, y] of [[8, 4], [7, 1], [4, 6]]) {
-    const b = bancFantome();
+  for (const [x, y] of [[9, 4], [10, 1], [8, 6]]) {
+    const b = bancFantome(NOTIONS_DEPLACER, CLOS);
     b.toucher(1, 1);
     assert.ok(b.bouton('deplacerCoeur'));
     b.toucher(x, y);
@@ -467,12 +478,13 @@ test('J3-91 (Déplacer le cœur, décision 96 g) : la cible s\'aimante au corps 
       if (f && f.type === 'deplacerCoeur' && f.x === x && f.y === y) justes++;
     }
     assert.ok(justes >= 12, `couloir ${nom} : ${justes} sur 13 touchers lancent le déplacement sur la cellule du couloir`);
-    // à 30 px du couloir, l'aimant n'attire plus : le refus écrit
+    // à 30 px du couloir, l'aimant n'attire plus : la cible est le sol touché (refondu au lot T3-1, décision 230 a ; forme d'avant : aucun fantôme, le refus « hors du corps »)
     const loin = bancCouloirs();
     loin.toucher(50, 52); loin.ctl.bouton('deplacerCoeur');
+    const q = versEcran(loin.camera, x + 0.5, y + 0.5), sol = versMonde(loin.camera, q.x + 30 * ex, q.y + 30 * ey);
     loin.toucher(x, y, 30 * ex, 30 * ey);
-    assert.equal(loin.ctl.etat().fantome, null, `couloir ${nom}, 30 px : aucun fantôme`);
-    assert.equal(loin.ctl.etat().feuille?.refus, 'horsCorps', `couloir ${nom}, 30 px : hors du corps`);
+    assert.deepEqual(loin.ctl.etat().fantome, { type: 'deplacerCoeur', coeur: 0, x: Math.floor(sol.x), y: Math.floor(sol.y) }, `couloir ${nom}, 30 px : le sol sous le doigt`);
+    assert.ok(Math.abs(Math.floor(sol.x) - x) + Math.abs(Math.floor(sol.y) - y) >= 3, 'hors du corps');
   }
 });
 
@@ -513,10 +525,11 @@ test('J3-91 (aimant, décision 120 b) : à égalité de distance entre deux coul
 });
 
 // (Lot P1 du J3, décision 122 d) La cible bruitée ou aimantée de Déplacer le cœur ne tombe jamais sur une cellule que la
-// logique refuse (« cible invalide », commandes.js deplacerCoeur : une cellule que le cœur n'atteint pas dans son corps,
+// logique refuse (« cible invalide », commandes.js deplacerCoeur, alors : une cellule que le cœur n'atteint pas dans son corps,
 // coeur.js distanceDansCorps — huit voisines, une diagonale fermée par un coin de mur ou d'un autre organisme). Vu à la
 // sonde dedale-ecran-l24, graine 9, tic 6 180 (lot L2-5). L'aimant garde la cellule valide la plus proche ; sans elle, le
-// refus écrit « hors du corps ». Carte : le corps sur la rangée y = 52 (x de 40 à 60, le cœur en (50, 52)) ; un fragment
+// refus écrit « hors du corps ». (Lot T3-1, décision 230 a : le fragment est un sol comme un autre ; le doigt posé sur lui y
+// envoie le cœur, qui attendra que le corps y mène. Forme d'avant : (51,5 ; 55,5), aucun fantôme.) Carte : le corps sur la rangée y = 52 (x de 40 à 60, le cœur en (50, 52)) ; un fragment
 // détaché en y = 55 (x de 48 à 54 ; deux rangées vides entre eux) ; une cellule (61, 53) reliée à (60, 52) par la seule
 // diagonale, fermée par le mur en (61, 52).
 const FRAG = Array.from({ length: CH }, (_, y) => Array.from({ length: CW }, (_, x) => (x === 0 || y === 0 || x === CW - 1 || y === CH - 1 || (x === 61 && y === 52) ? '#'
@@ -536,7 +549,7 @@ test('décision 122 (d) : la cible aimantée de Déplacer le cœur reste dans la
   // une cellule valide sous le doigt reste la cible
   assert.equal(celluleCorpsAimantee(vue, 45.5, 52.5, 7, 14, coeur), 52 * W + 45);
   // au contrôle : le geste, palier × 1, toucher au centre de la cellule
-  for (const [px, py, attendu] of [[61.5, 53.5, [60, 52]], [51.5, 54.2, [51, 52]], [51.5, 55.5, null]]) {
+  for (const [px, py, attendu] of [[61.5, 53.5, [60, 52]], [51.5, 54.2, [51, 52]], [51.5, 55.5, [51, 55]]]) {
     const camera = creerCamera({ largeur: CW, hauteur: CH });
     redimensionner(camera, 823, 707);
     poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
@@ -549,10 +562,7 @@ test('décision 122 (d) : la cible aimantée de Déplacer le cœur reste dans la
     assert.ok(ctl.bouton('deplacerCoeur'));
     toucherEcran(versEcran(camera, px, py));
     const f = ctl.etat().fantome;
-    if (attendu === null) {
-      assert.equal(f, null, `(${px} ; ${py}) : aucun fantôme`);
-      assert.equal(ctl.etat().feuille?.refus, 'horsCorps', `(${px} ; ${py}) : hors du corps`);
-    } else assert.deepEqual(f && [f.type, f.x, f.y], ['deplacerCoeur', ...attendu], `(${px} ; ${py}) : la cellule (${attendu})`);
+    assert.deepEqual(f && [f.type, f.x, f.y], ['deplacerCoeur', ...attendu], `(${px} ; ${py}) : la cellule (${attendu})`);
   }
 });
 

@@ -19,9 +19,11 @@ import {
 export const SUJETS = Object.freeze({
   // la surcouche : l'épingle que le corps sert ou qui s'use, le cœur en marche, affamé ou passé ailleurs, le combat, le reste gris d'une rivale, le site
   service: 'epingle', usure: 'epingle', fleche: 'coeur', faim: 'coeur', saut: 'coeur', revenu: 'coeur', tombe: 'rivale', reste: 'rivale', site: 'site',
-  vide: null, objectif: null, menace: null, rupture: null, trou: null, paree: null, second: null, gisement: null, troncon: null, marque: 'epingle', demande: null,
+  parade: 'epingleRivale', vide: null, objectif: null, menace: null, rupture: null, trou: null, paree: null, second: null, gisement: null, troncon: null, marque: 'epingle', demande: null,
   // l'écran du J2 : l'annonce ou l'Appel d'une rivale, ta Poussée, les mots de la Solidité et du Front commun
   intention: 'epingleRivale', poussee: 'epingle', structureAutre: 'structureAutre', frontCommun: 'rivale', fragilite: null,
+  // (T2b-4, 206) les signes : la coupe et le sort qu'Azur annonce, ce que fait un bras, la flèche d'un combat
+  coupeAzur: 'epingleRivale', sortAzur: 'epingleRivale', combat: 'rivale', perte: 'rivale', bras: 'epingle', brasCoupe: 'epingle', coeur: 'coeur', coeurAzur: 'rivale', morsureAzur: 'epingleRivale', ordreAzur: 'epingleRivale', coeurPerdu: 'rivale', part: null, mange: null, secondAzur: 'rivale', secondCoeur: 'coeur',
 });
 // les chiffres de la lentille Flux, posés sur le corps et les flocons mêmes : ils n'y cachent que ce qu'ils nomment
 const CHIFFRES = Object.freeze(['gisement', 'revenu', 'troncon']);

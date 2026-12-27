@@ -63,8 +63,10 @@ test('211 (a) : si le clic ferait autre chose, aucun trait — une épingle, un 
   rien('un mur', neuf(), MUR, 'repos'); rien('le dehors', neuf(), [-3, 40], 'repos'); rien('Azur', neuf(), [78, 70], 'feuille rivale');
   const flocon = { gisements: [{ numero: 5, x: 40, y: 34, reste: 200, resteInitial: 250, rayon: 5 }], epingles: [{ numero: 3, x: 40, y: 34, t0: 100, type: TYPES_EPINGLE.gisement }] };
   rien('un flocon déjà appelé', neuf({ monde: flocon }), [43, 36], 'feuille epingle');
-  // son Appel vient de partir, la trame ne le montre pas encore : le clic dit qu'il y va déjà
-  const d = neuf({ monde: { jetons: { libres: 2 } } }); d.clic(FLOCON); assert.equal(d.soumis.length, 1); d.soumis.length = 0; d.survol(FLOCON); assert.equal(d.etat().visee, null); d.clic(FLOCON); assert.deepEqual([d.soumis, d.etat().message?.cle], [[], 'dejaAppele']);
+  // son Appel vient de partir, la trame ne le montre pas encore : le clic dit qu'il y va déjà. (Refondu, T2b-11 : dans sa feuille, avec [Lever]. Forme d'avant : le message 'dejaAppele')
+  const d = neuf({ monde: { jetons: { libres: 2 } } }); d.clic(FLOCON); assert.equal(d.soumis.length, 1); d.soumis.length = 0; d.survol(FLOCON); assert.equal(d.etat().visee, null); d.clic(FLOCON); assert.deepEqual([d.soumis, resume(d)], [[], 'feuille attendue']);
+  // (T2b-11) au bord du même flocon, hors de l'épingle en route : sa feuille aussi, et aucun trait
+  const e = neuf({ monde: { ...flocon, epingles: [], jetons: { libres: 2 } } }); e.clic([40, 34]); assert.equal(e.soumis.length, 1); e.soumis.length = 0; e.survol([43, 37]); assert.equal(e.etat().visee, null); e.clic([43, 37]); assert.deepEqual([e.soumis, resume(e)], [[], 'feuille attendue']);
   // le mot « Azur » de la carte, posé loin d'elle sur le sol
   const b = neuf(), p = b.ecran(NU); b.ctl.etiquettes({ x: 700, y: 600, r: 30, repere: false, etiquette: { x: p.x, y: p.y, l: 60, h: 20, cachee: false } }); rien('le mot « Azur »', b, NU, 'feuille rivale');
 });
@@ -112,8 +114,8 @@ test('211 (a) : recoudre montre son passage — sur une part détachée, celui d
   dire({}); dire({ corps: [...corps, [65, 58], [66, 58], [68, 58], [69, 58]], evenements: [{ type: 'rupture', a1: 1, a2: 58 * 104 + 67, a3: 4 }] }); dire({}); assert.equal(M.modele.ruptures.length, 1);
   { const n = q.ctl.version(); q.survol([67, 58]); assert.ok(q.ctl.version() > n, 'son passage est sur la carte : elle se refait'); } const v = q.etat().visee; assert.deepEqual([v.nom, v.trait, v.appel], ['relier', null, null]); assert.ok(v.chemin.length > 0); assert.equal(peindre(q).ordres.chemins[0].genre, 'esquisse');
   q.clic([67, 58]); assert.equal(resume(q), 'feuille rupture'); assert.deepEqual([q.etat().visee.chemin, q.etat().visee.mot], [v.chemin, v.mot], 'ce que la feuille montre');
-  // un seul bras y reste : Relier ne peut rien, le clic pose l'Appel ordinaire et dit pourquoi ; son trait paraît avant
-  q.touche('Escape'); for (let k = 0; k < 10; k++) dire({ corps: [...goutte(52, 52), ...BAS] }); const u = survoler(q, [67, 58]); assert.deepEqual(u.soumis, [appeler([67, 58], 'etendue')]); assert.deepEqual([u.visee.nom, u.trait], ['appel', passage(u.vue, [67, 58])]); assert.equal(q.etat().message?.cle, 'couture');
+  // (238 d ; forme d'avant : plus rien de détaché, et la croix restait) de sa part, il reste un éclat : la croix aussi, un seul bras y touche. Relier ne peut rien, le clic pose l'Appel ordinaire et dit pourquoi ; son trait paraît avant
+  q.touche('Escape'); for (let k = 0; k < 10; k++) dire({ corps: [...goutte(52, 52), ...BAS, [80, 50], [80, 51]] }); const u = survoler(q, [67, 58]); assert.deepEqual(u.soumis, [appeler([67, 58], 'etendue')]); assert.deepEqual([u.visee.nom, u.trait], ['appel', passage(u.vue, [67, 58])]); assert.equal(q.etat().message?.cle, 'couture');
 });
 
 test('211-2 : la souris qui court ne refait ni la toile ni les panneaux — seul l\'aperçu change ; un clic, une carte de lecture qui se ferme, un ordre armé, si', () => {

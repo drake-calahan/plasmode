@@ -54,9 +54,10 @@ test('I5 : pages et apartés de l\'acte I — aucun terme hors du lexique, aucun
   const apartes = A.LIGNES_ACTE_I.filter(l => l.voix === 'aparte');
   // (refondu par la décision 74 (b) du J3, qui ajoute un aparté de succession par lieu : les 15 du § 4.7 se comptent hors
   // d'elles. Forme d'avant : « assert.equal(apartes.length, 15, …) ».)
-  assert.equal(apartes.filter(l => !/\.succession$/.test(l.id)).length, 15, 'les apartés du § 4.7 : 6 du Détour, 5 de Premier contact, 4 de La lampe');
+  assert.equal(apartes.filter(l => !/\.succession$/.test(l.id)).length, 17, 'les apartés du § 4.7 : 6 du Détour, 5 de Premier contact, 4 de La lampe ; et les deux de 226 c');
   // (refondu au lot S1-1d, SPEC S1 § 3.4 : la ligne du relais passe à textes/ressenti.js ; forme d'avant : « apartes.length, 18 »)
-  assert.equal(apartes.length, 15, 'aucun aparté de succession');
+  // (refondu, décision 226 c, T2b-12 : au Détour gagné, trois lignes au lieu d'une, detour.gagne.relie et detour.gagne.perdu en plus. Forme d'avant, ici et au-dessus : 15)
+  assert.equal(apartes.length, 17, 'aucun aparté de succession');
   for (const l of apartes) conforme(A.texteLigne(l, GRANDEURS), { carnet: true });
 });
 
@@ -124,9 +125,10 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
   // (refondu par le lot U1e, décision 138 b : la ligne neuve contact.debut. Formes d'avant : [12, 9, 7] et [13, 10, 8].)
   // (refondu à la décision 162 (g) : la ligne neuve contact.faim. Forme d'avant, ici et plus bas : [12, 10, 7].)
   // (refondu à la décision 163 (h) : la ligne neuve contact.flocon. Forme d'avant, ici et plus bas : [12, 11, 7].)
-  assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [12, 12, 7]);
+  // (refondu, décision 226 c, T2b-12 : les lignes neuves detour.gagne.relie et detour.gagne.perdu. Forme d'avant, ici et plus bas : [12, 12, 7].)
+  assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [14, 12, 7]);
   // (refondu au lot S1-1d : plus de ligne de succession ; forme d'avant : [13, 11, 8])
-  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [12, 12, 7]);
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [14, 12, 7]);
 });
 
 // Décision 92 (c) : les deux règles de geste confirmées (2c96fc3, 851804e) s'écrivent dans l'aide des gestes de l'acte I

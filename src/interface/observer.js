@@ -16,13 +16,14 @@ import {
   AF_PERTES, AF_ECHANGES, AF_SURPLUS, AF_MEURENT, AF_TOMBENT, AF_HUMEUR, SO_LIGNES, GENRES_INTENTION,
   BI_LARGEUR, CP_LARGEUR, CP_SAT, CP_STOCK, SH_SEL, SH_HAB, OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
   AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, PH_ECHELLE, SG_LIGNES, BP_SEUL, VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR,
+  SC_ORG, SC_ETAT, SC_X, SC_Y, SC_LARGEUR, SC_LIGNES, ETATS_SECOND,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_RESTE, OR_LARGEUR,
 } from './lecteur-trame.js';
 import { SANS_PROGRES } from './ressenti.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
   observateurDe, piocheDe, nutrimentsEnJeu, siteDe,
-  coeurRepu,
+  coeurRepu, ordreDuCoeur,
 } from './vue-ecran.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { feuilleDe } from './hud.js';
@@ -65,7 +66,7 @@ function serviceVu(vue, r) {
  * (l'état du contrôle et la ligne du carnet). Rend :
  * `{ tic, jetons: { libres, pris, verrouilles, prochainLibre, attentes }, epingles: [{ numero, x, y, type, age, cible, service }],
  *   flocons: [{ numero, x, y, reste, resteInitial, debit, tenu, rayon, touche, distance }],
- *   taches: [{ numero, cx, cy, rayon, classe, distance }], coeur: { x, y, tresor, plafond, repu, affame, cible } | null,
+ *   taches: [{ numero, cx, cy, rayon, classe, distance }], coeur: { x, y, tresor, plafond, repu, affame, cible, ordre } | null (T3-1 : `ordre`, les pas qui lui restent, 0 sans ordre),
  *   bilan: { revenu, entretien, pertes, echanges, surplus, arrondi, ecart }, delie: { n, x },
  *   objectif: { progres, cible, resteTics }, structures: [{ numero, type, classe, nom, x, y, longueur, sursis }], ligne }`.
  * La cible d'une épingle : `{ genre: 'flocon', numero, reste, distance }`, `{ genre: 'tache', numero, classe, distance }`
@@ -112,7 +113,7 @@ export function observer(vue, ecran = {}) {
   if (C[CO_X] >= 0) {
     const cx = C[CO_CIBLE_X], cy = C[CO_CIBLE_Y];
     coeur = { x: C[CO_X], y: C[CO_Y], tresor: C[CO_TRESOR], plafond: C[CO_PLAFOND], repu: (C[CO_REPU] & 1) === 1, affame: C[CO_FAIM] >= FAIM_AFFAME,
-      cible: cx >= 0 && cy >= 0 ? { x: cx, y: cy } : null };
+      cible: cx >= 0 && cy >= 0 ? { x: cx, y: cy } : null, ordre: ordreDuCoeur(vue, 0) };
   }
   const structures = [];
   // ce que l'écran montre (§ 1.5) ; au J2, les types qu'une puce nomme (J2-58)
@@ -241,6 +242,8 @@ const tb = (T, k, n) => Array.from({ length: n }, (_, j) => T[k + j]);
  *   (décision 162) `revele` : la pénombre (champ 6), une cellule vue ou non ;
  * - coeurAzur (décision 162 e) : `{ x, y, reste, flocons, faim, coeur }`, le cœur d'Azur, −1 tant qu'il est caché, ce qu'il lui reste à
  *   manger et sa faim, que l'anneau et le panneau Objectif disent (champ 51), ou null hors de l'objectif rivale ;
+ * - coeursSeconds (T2b-10, I7) : `[{ org, x, y, compte }]`, les cœurs nés des parts des rivales, que la carte dessine là où tu les vois et qui
+ *   arrêtent la Lame (champ 58) ; `compte` : son vrai cœur est mort. Une part qui attend le sien n'y est pas ;
  * - observateur : `{ points, niveau, plafond, finRonde, part, extraction, gains, vigilance, annonces: [{ genre, tEffet, fin,
  *   cible, cx, cy, cellules: [[x, y]], etat, decompte }] }` (champ 26) ;
  * - apercus : `{ cran, curiosite, exploratrices, garde, reglages: { cran, curiosite, phiCoeur }, verrou, fragilite,
@@ -313,6 +316,9 @@ function champsJ2(vue, sortie) {
   sortie.carte = { W, H: vue.H, proprio: Uint8Array.from(P), territoire: Uint8Array.from(vue.territoire), coeurs, revele: Uint8Array.from(vue.revele), porteeLame: Uint8Array.from(vue.porteeLame) };
   const Vi = vue.vivres;
   sortie.coeurAzur = Vi !== undefined && Vi[VI_COEUR] >= 0 ? { x: Vi[VI_X], y: Vi[VI_Y], reste: Vi[VI_RESTE], flocons: Vi[VI_FLOCONS], faim: Vi[VI_FAIM] === 1, coeur: Vi[VI_COEUR] } : null;
+  const Se = vue.seconds, nes = [];
+  if (Se !== undefined) for (let b = 0; b < SC_LIGNES * SC_LARGEUR; b += SC_LARGEUR) if (Se[b + SC_ORG] !== 0 && Se[b + SC_ETAT] >= ETATS_SECOND.ne) nes.push({ org: Se[b + SC_ORG], x: Se[b + SC_X], y: Se[b + SC_Y], compte: Se[b + SC_ETAT] === ETATS_SECOND.compte });
+  sortie.coeursSeconds = nes;
   sortie.observateur = { points: O.points, niveau: O.niveau, plafond: O.plafond, finRonde: O.finRonde, part: O.part, extraction: O.extraction, gains: O.gains, vigilance: O.vigilance, annonces };
   sortie.apercus = {
     cran: tb(T, TB_APERCU_CRAN, 3), curiosite: tb(T, TB_APERCU_CURIOSITE, 3), exploratrices: tb(T, TB_APERCU_EXPLORATRICES, 3), garde: tb(T, TB_APERCU_GARDE, 3),

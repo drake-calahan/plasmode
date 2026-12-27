@@ -16,12 +16,13 @@ export const NOM_BARRE = 'Ordres', ENVOYER = 'Envoyer', ANNULER = 'Annuler';
 export const PRIX_APPEL = '1\u00a0Appel';   // insécable : la ligne d'aide ne se coupe pas dans le prix
 const prix = (texte, p = PRIX_APPEL) => I(`${texte} · ${p}`).replaceAll(' ·', '\u00a0·');   // une ligne ne commence pas par « · »
 
-const PRIX_LAME = `gratuit chez toi, ${PRIX_APPEL} chez une rivale`;
 /**
- * (Décision 184 e) La même, une cellule d'une rivale éclairée (lumiere-lame.js) : la lumière dit où passer, non ce qui sera coupé ; sur 3 649 cellules d'Azur
- * tuées par des traits acceptés, 68 % étaient éteintes.
+ * (Décision 244) La ligne de la Lame : le geste, puis le prix chez toi et chez la rivale `souche`, celle que ta Lame éclaire (lumiere-lame.js) ; 0 : aucune, ou plusieurs. L'arrêt au bord de la lumière se
+ * dit quand il arrive (textes/ressenti.js, REFUS_ECRAN). Formes d'avant : « Lame : trace un trait en travers d'une veine · gratuit chez toi, 1 Appel chez une rivale » ; et, une cellule d'elle éclairée,
+ * « Trace dans la lumière : la Lame s'arrête à son bord » : quatre lecteurs sur quatre ne savaient pas ce qu'était cette lumière.
  */
-export const LAME_ECLAIREE = prix('Passe par la lumière : tout ton trait coupe', PRIX_LAME);
+const LAMES = [0, 1, 2, 3, 4].map(s => I(`Trace un trait en travers d'un bras. Le tien : gratuit. ${s > 1 ? nomSouche(s) : 'Une rivale'} : ${PRIX_APPEL}.`));   // (écrites d'avance : relues à chaque image)
+export const aideLame = (souche = 0) => LAMES[souche] ?? LAMES[0];
 
 /** La ligne d'aide de chaque ordre armé, par son nom ; `jalons` : le nombre de jalons déjà posés. */
 export const AIDES = Object.freeze({
@@ -32,23 +33,25 @@ export const AIDES = Object.freeze({
       : jalons < JALONS_MAX ? prix(`Jalon ${jalons} posé : touche pour le jalon ${jalons + 1}, ou ${ENVOYER}`) : I(`Route complète : ${ENVOYER}`)),
   relier: jalons => prix(jalons === 0 ? 'Relier : touche un premier bras' : 'Premier bras marqué : touche le second'),
   // (décision 191 a) dans tous les lieux (coeur.js, pasGratuit). Forme d'avant (189 a) : là où un cœur affamé ne marche jamais de lui-même, « 2 S par pas » seul
-  coeur: () => prix('Cœur : touche une cellule éclairée de ton corps', `${PRIX_PAS}\u00a0S par pas, gratuit s\'il a faim`),
-  lame: () => prix('Lame : trace un trait en travers d\'une veine', PRIX_LAME),
+  // (décision 230 a) forme d'avant : « Cœur : touche une cellule éclairée de ton corps »
+  // (décision 230 c) `court` : là où il paie et court tant que son Trésor a de quoi (coeur.js, coeurCourt), faim ou non
+  coeur: (_, court) => prix('Cœur : touche où l\'envoyer, même plus loin que ton corps', `${PRIX_PAS}\u00a0S par pas, ${court ? 'gratuit et lent sans Trésor' : 'gratuit s\'il a faim'}`),
+  lame: () => aideLame(),
 });
-/** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : sa case le dit avant qu'on l'arme, la ligne d'aide avant le trait, avec
- * le remède ; `nom` : celui de la case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf). */
-export const LAME_SANS_APPEL = Object.freeze({ mot: 'Lame\nchez toi', nom: 'Lame, chez toi seulement. Aucun Appel libre pour couper une rivale.',
-  aide: I('Aucun Appel libre : la Lame ne coupe que chez toi. Lève une épingle pour couper une rivale.') });
+/** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : la ligne du bas le dit avant le trait, au survol, au clavier et quand on l'arme ; `nom` : celui de la
+ * case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf) ; puis la case changeait de mot (« Lame chez toi ») :
+ * un bouton qui change de nom fait douter du nom (208 b, 5, réponse du 26/12). Il garde ses tirets. */
+export const LAME_SANS_APPEL = Object.freeze({ nom: 'Lame, sans Appel libre', aide: I('Sans Appel libre, la Lame ne coupe que ton corps.') });
 /**
- * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, les Appels `libres` et si la Lame `eclaire` une cellule d'une rivale : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
+ * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, les Appels `libres` et la rivale que la Lame `eclaire` (sa souche, 0 sans) : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
  * plusieurs touchers à perdre ; les autres ordres se désarment par leur case) ; null au repos.
  */
-export function aideOrdre(etat, libres = 1, eclaire = false) {
+export function aideOrdre(etat, libres = 1, eclaire = 0) {
   const nom = etat.lame === true ? 'lame' : etat.arme ?? null;
   if (nom === null || AIDES[nom] === undefined) return null;
   if (nom === 'lame' && !(libres > 0)) return { texte: LAME_SANS_APPEL.aide, annuler: false };
-  if (nom === 'lame' && eclaire) return { texte: LAME_ECLAIREE, annuler: false };
-  return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0), annuler: nom === 'route' };
+  if (nom === 'lame') return { texte: aideLame(eclaire), annuler: false };
+  return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0, etat.coeurCourt === true), annuler: nom === 'route' };
 }
 
 /** (Décision 194 f) [D'abord] ôte aux autres bras plus des trois quarts de leurs pointes : la bulle qui le propose le dit, et la feuille de l'épingle aussi. `n` : combien. */
@@ -58,6 +61,7 @@ export const dabordRalentit = n => I(`[D'abord] ralentit ${n > 1 ? 'les autres b
 export const BULLES = Object.freeze({
   prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', tropLoin: 'Trop loin', limite: 'À la limite de ta portée', feuille: 'Ouvrir sa feuille',
   tenirBras: 'Tenir ce bras', tenirFlocon: 'Tenir ce flocon', tenirRien: 'Rien à tenir ici',
+  mordreIci: 'Mordre ici', mordreRien: 'Rien à mordre ici', dejaMordue: 'Ta Morsure est déjà ici',   // (décision 211-4) la nouvelle place d'une Morsure que [Remplacer] déplace
   servir: 'Servir d\'abord', plusServir: I('Déjà servie d\'abord : ne plus l\'être'), prendreDabord: 'Prendre ce flocon d\'abord', explorerDabord: 'Explorer ici d\'abord', dabordRien: 'Rien à servir ici', dabordSeul: I('Un seul Appel : tout y va déjà'), dabordPlein: I('Passage ouvert et plein : rien n\'y pousse'),   // (186 f) un Relier
  
   envoyer: 'Envoyer la Route', complete: 'Route complète', courte: I('Encore un jalon : vise plus loin'),
@@ -80,7 +84,7 @@ export function texteJalon(rang, cause) {
 /** (161 h, 168 e) Les propositions de l'écran : le problème, puis l'ordre, par ligne de la table de propositions.js. Mot pour mot ceux des décisions. */
 export const TEXTES_PROPOSITIONS = Object.freeze({
   mordre: I('Ton corps la touche : mords maintenant'), relier: prix('Le scalpel va couper ce bras : relie-le à l\'autre'),
-  route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
+  route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'), lame: prix('Coupe ici : son cœur ne mangera plus'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
 });
 const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
 /** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */
@@ -95,8 +99,20 @@ export const feuilleCouture = n => ({ vu: [I(`Relier : ${cellules(n)} à pousser
 /** (T2b-1b, 5) La feuille d'un bras qui ne mène à rien (branche.js), `n` cellules ; sa ligne vient aussi en tête de la feuille d'une forme qu'il porte. */
 export const ligneBrasMort = n => I(`Ce bras ne mène à rien : ${cellules(n)}`);
 export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps. Laissé, il s\'amincit seul, le plus souvent.')] });
-/** (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend. */
-export const effetRetracter = (n, s) => I(`${cellules(n)} rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 3 pouls`);
+/** (T2b-11) La feuille d'une épingle en route, que la carte montre en pointillés : ce qu'elle attend ; `flocon` : elle va à un flocon ; `levee` : tu l'as levée, elle doit encore se poser. */
+export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
+  vu: [I(flocon ? 'Un Appel part déjà vers ce flocon.' : 'Cette épingle n\'est pas encore posée.')],
+  pourquoi: [I(levee ? 'Tu l\'as levée : elle s\'en va dès qu\'elle se pose.' : etat === 'part' ? 'Elle se pose dès que le temps avance.' : 'Elle attend qu\'un Appel se libère.')],
+});
+/**
+ * (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend ; (T3-2) `cote` : la forme touchée va des deux côtés de ton cœur, un seul se rend.
+ * Forme d'avant : « Rétracter · Pertes : 3 S de plus », puis « 22 cellules rendent 18 S en 18 s » ; ces 3 S sont la chair qui brûle au premier pouls de la fonte, déjà ôtée des 18.
+ */
+export const effetRetracter = (n, s, cote = false) => I(`Rétracter : ${cellules(n)} te rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s${cote ? ', de ce côté de ton cœur' : ''}`);
+/** (T3-2) Sous elle, quand le bras rendu mange : ce qui change ensuite. Le Revenu, pas le gain : un pouls après la fonte, l'un baisse 123 fois sur 125, l'autre 115 (docs/v2/s1/lot-t3-2.md). */
+export const BRAS_NOURRIT = I('Ce bras te nourrit : ton Revenu baissera.');
+/** (T3-2) La feuille d'une forme où est ton cœur : touchée loin de lui, ce que [Rétracter] en rend ; touchée contre lui, où toucher. */
+export const UN_COTE = I('Ton cœur est sur ce bras : [Rétracter] ne rend que le côté touché.'), SUR_TON_COEUR = I('Ton cœur est là. Pour rendre un côté de ce bras, touche-le plus loin de lui.');
 /** (T2b-1b, 4) L'Appel d'une croix que Relier ne sait pas recoudre : la cause ; `part` : l'Appel est parti (sinon l'écran demande lequel remplacer). `cause` null : un seul bras. */
 export const texteCoutureRefusee = (cause, n = 0, part = true) => I(cause === null ? `Un seul bras ici : rien à relier.${part ? ' Ton Appel y va.' : ''}` : `${texteRelierRefuse(cause, n)}.${part ? ' Ton Appel y va seul.' : ''}`);
 /** (158 d, 164 f) Ce qu'un Relier posé a fait : `faites` cellules sur `n` ; `ouvert` : le passage s'est ouvert, les cellules libres repoussent. */
@@ -114,7 +130,7 @@ export const texteChuteRelier = cause => I(`Passage perdu : ${CHUTES[cause] ?? C
 export const etapeRoute = (courant, nombre) => I(`Route : jalon ${courant} sur ${nombre}`);
 /** Tous les textes de ce module (essais du lexique et des insécables). */
 export function tousLesTextesDOrdre() {
-  const t = [NOM_BARRE, ENVOYER, ANNULER, LAME_ECLAIREE, AIDES.coeur(0, true), ...Object.values(BULLES), ...Object.values(LAME_SANS_APPEL)];
+  const t = [NOM_BARRE, ENVOYER, ANNULER, aideLame(2), AIDES.coeur(0, true), ...Object.values(BULLES), ...Object.values(LAME_SANS_APPEL)];
   for (const [nom, f] of Object.entries(AIDES)) for (let n = 0; n <= (nom === 'route' ? JALONS_MAX : nom === 'relier' ? 1 : 0); n++) t.push(f(n));
   for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));
@@ -123,7 +139,10 @@ export function tousLesTextesDOrdre() {
   for (const n of [1, 2]) t.push(...['Servir', 'Prendre', 'Explorer'].map(v => bulleDabord(v, n)), dabordRalentit(n));
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
   for (const n of [1, 5]) { const f = feuilleCouture(n); t.push(...f.vu, ...f.pourquoi); }
-  for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, effetRetracter(n, n / 2)); }
+  for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, effetRetracter(n, n / 2), effetRetracter(n, n / 2, true)); }
+  t.push(BRAS_NOURRIT);
+  t.push(UN_COTE, SUR_TON_COEUR);
+  for (const etat of ['part', 'attend']) for (const levee of [true, false]) { const f = feuilleAttendue({ etat, levee, flocon: levee }); t.push(...f.vu, ...f.pourquoi); }
   for (const c of [null, ...Object.values(CAUSES)]) for (const part of [true, false]) t.push(texteCoutureRefusee(c, 27, part));
   return t;
 }

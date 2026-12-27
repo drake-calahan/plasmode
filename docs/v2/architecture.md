@@ -91,6 +91,9 @@ Règles pour tout fichier de `src/logique/` (vérifiées par `npm run verifier`)
   plusieurs formes et alloue à chaque redessin (+192 octets par redessin constatés). Un tel objet met d'abord un autre
   champ (par exemple `deplacement { actif, x, y }` d'un cœur). `tests/formes-etat.test.mjs` garde la règle sur l'état
   vivant de parties du J2, et `tests/ecran-allocations.test.mjs` (l'allocation de l'écran) reste dans `npm test`.
+  L'inverse vaut aussi (lot T2b-10) : un point gardé par l'écran s'écrit `new PointEcran()` (camera.js), pas `{ x: 0.5, y: 0.5 }`.
+  Écrit au chargement d'un module, cet objet-là donnait sa forme au `depart` des lieux, et la cellule du cœur devenait un nombre
+  à virgule : 1,2 Mo alloués en 5 000 tics et une désoptimisation au tic 2 800 (`tests/perf-j2`, `tests/tic`).
 
 `empreinte()` (dans `alea.js`) résume un état en un entier : deux parties identiques ont la même empreinte à chaque tic.
 

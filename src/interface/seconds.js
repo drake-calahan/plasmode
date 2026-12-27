@@ -22,12 +22,13 @@ const PROCHE2 = 144;
 /**
  * Le suivi d'une partie. `trame(vue)`, à chaque trame lue ; puis `parts`, les marques ({ org, mien, x, y, secondes, part : 0 à 1, fin : '' | 'recousue' | 'ne' | 'perdue' }), `nes`,
  * les cœurs vus nés des parts des rivales ({ org, x, y, compte }, `compte` : leur vrai cœur mort, celui-là compte pour la merci), sauf celui que le champ 51 montre déjà, `butes`, les cœurs qui ont arrêté une coupe ({ x, y }) ; `dit(souche)`, le mot des rivales, `ditMien()`, celui du joueur :
- * `{ x, y, texte, court }` ou null. La feuille d'une part promise : feuille-azur.js.
+ * `{ x, y, texte, court }` ou null ; (T2b-4) `finies`, les parts qui finissent à cette trame, pour le carnet. La feuille d'une part promise : feuille-azur.js.
  */
 export function creerSeconds() {
   const suivies = [], parts = [], nes = [], butes = [];
   const pris = new Uint8Array(SC_LIGNES);
-  let tic = -1, tous = [], avant = [];   // tous les cœurs nés de cette trame, et de celle d'avant
+  let tic = -1, tous = [], avant = [], numero = 0;   // tous les cœurs nés de cette trame, et de celle d'avant ; numero : celui de la dernière part suivie (T2b-4, 206 f : elle garde son signe)
+  const finies = [];   // celles qui finissent à cette trame
 
   // la ligne de `T` qui montre encore la part `p` : le même tic promis, sinon la plus proche ; −1 sans aucune
   function ligneDe(T, p) {
@@ -81,7 +82,7 @@ export function creerSeconds() {
     const T = vue.seconds, t = vue.tic;
     if (t < tic) { suivies.length = 0; butes.length = 0; tous.length = 0; }
     const neuve = t !== tic; tic = t;
-    parts.length = 0;
+    parts.length = 0; finies.length = 0;
     if (T === undefined) return;
     if (neuve) arretees(vue);
     while (butes.length > 0 && t - butes[0].t0 > DUREE_FIN) butes.shift();
@@ -93,7 +94,7 @@ export function creerSeconds() {
       if (p.fin === '') {
         const r = ligneDe(T, p);
         if (r >= 0) { pris[r] = 1; const b = r * SC_LARGEUR; p.x = T[b + SC_X]; p.y = T[b + SC_Y]; p.tic = T[b + SC_TIC]; p.n = T[b + SC_ENTIERE] === 1 ? T[b + SC_CELLULES] : 0; }
-        else if (!finir(vue, p)) suivies.splice(k, 1);
+        else if (!finir(vue, p)) suivies.splice(k, 1); else if (p.fin !== 'ne' || !tous.some(h => h.compte && h.org === p.org)) finies.push(p);   // son vrai cœur mort, celui-ci n'est plus un second
       }
       if (p.fin !== '' && t - p.t1 > DUREE_DITE) suivies.splice(k, 1);
     }
@@ -102,7 +103,7 @@ export function creerSeconds() {
       if (org === 0 || pris[r] === 1 || T[b + SC_ETAT] !== ETATS_SECOND.attend) continue;
       // la promesse revient (un flocon de nouveau sous elle) : c'est la même part, tranchée ou non comme avant ; (210-3) touchée entre-temps, son attente a recommencé
       const a = suivies.findIndex(p => p.fin === 'perdue' && p.org === org && (p.tic === T[b + SC_TIC] || (T[b + SC_TIC] > p.tic && (T[b + SC_X] - p.x) ** 2 + (T[b + SC_Y] - p.y) ** 2 <= PROCHE2))), vieille = a >= 0 ? suivies.splice(a, 1)[0] : null;
-      suivies.push({ org, mien: org === JOUEUR, x: T[b + SC_X], y: T[b + SC_Y], tic: T[b + SC_TIC], n: T[b + SC_ENTIERE] === 1 ? T[b + SC_CELLULES] : 0, coupee: vieille !== null ? vieille.coupee : T[b + SC_COUPEE] === 1, fin: '', cause: '', cache: false, touche: false, t1: -1, secondes: 0, part: 0 });
+      suivies.push({ numero: vieille !== null ? vieille.numero : ++numero, org, mien: org === JOUEUR, x: T[b + SC_X], y: T[b + SC_Y], tic: T[b + SC_TIC], n: T[b + SC_ENTIERE] === 1 ? T[b + SC_CELLULES] : 0, coupee: vieille !== null ? vieille.coupee : T[b + SC_COUPEE] === 1, fin: '', cause: '', cache: false, touche: false, t1: -1, secondes: 0, part: 0 });
     }
     for (const p of suivies) {
       // (210-3) l'attente recommence tant que tu la touches : le mot reste, même si une cellule tombe entre deux pas ; (215 b) la tienne, jamais grise, garde son heure
@@ -134,5 +135,5 @@ export function creerSeconds() {
     return mieux;
   }
 
-  return { trame, parts, nes, butes, dit: soucheDe => choisir(false, soucheDe), ditMien: () => choisir(true, null) };
+  return { trame, parts, nes, butes, finies, dit: soucheDe => choisir(false, soucheDe), ditMien: () => choisir(true, null) };
 }

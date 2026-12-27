@@ -109,13 +109,15 @@ test('T2b-1b, 4 : un glisser jusqu\'à la croix montre le passage et son compte,
 });
 
 test('T2b-1b, 4 : si Relier ne peut pas, l\'Appel ordinaire part et l\'écran dit pourquoi — un mur, un seul bras —, au toucher comme au glisser', () => {
-  const cas = [[{ corps: BOUCLE, monde: { etrangers: MUR } }, /^Trop loin : \d+ cellules, 20 au plus\. Ton Appel y va seul\.$/], [{ corps: [...goutte(52, 52), ...BAS] }, /^Un seul bras ici : rien à relier\. Ton Appel y va\.$/]];
+  // (décision 237 b : la croix d'une rupture ne reste que si une part est détachée ; forme d'avant : `corps: BOUCLE`, d'un seul morceau, puis `[...goutte(52, 52), ...BAS]`, sans part) la part usée jusqu'à deux cellules n'est plus un bras
+  const USEE = [...goutte(52, 52), ...BAS, [70, 58], [71, 58]];
+  const cas = [[{ corps: ROMPU, monde: { etrangers: segment(66, 36, 66, 72).map(([x, y]) => [x, y, 255]) } }, /^Trop loin : \d+ cellules, 20 au plus\. Ton Appel y va seul\.$/], [{ corps: USEE }, /^Un seul bras ici : rien à relier\. Ton Appel y va\.$/]];
   for (const [o, dit] of cas) for (const geste of ['clic', 'glisser']) {
     const b = scene(o); if (geste === 'clic') b.clic(CROIX); else b.glisser([60, 54], CROIX);
     assert.deepEqual([resume(b), b.soumis], ['repos', [{ type: 'appeler', x: 67, y: 58, typeAppel: 'etendue' }]], geste); assert.match(net(b.ligne()), dit); conforme(b.ligne());
   }
   // sans Appel libre, l'écran demande lequel remplacer : il ne dit pas que l'Appel y va
-  const q = scene({ corps: [...goutte(52, 52), ...BAS], monde: { jetons: { libres: 0 }, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }] } }); q.clic(CROIX); assert.equal(resume(q), 'question'); assert.doesNotMatch(net(q.ligne()), /Ton Appel y va/);
+  const q = scene({ corps: USEE, monde: { jetons: { libres: 0 }, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }] } }); q.clic(CROIX); assert.equal(resume(q), 'question'); assert.doesNotMatch(net(q.ligne()), /Ton Appel y va/);
   for (const cause of Object.values(CAUSES_RELIER)) conforme(texteCoutureRefusee(cause, 27, true));
 });
 
@@ -126,6 +128,8 @@ test('T2b-1b, 4 : ce qui passe avant la croix — une épingle, une rivale vive 
   const f = scene(); f.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); f.clic(CROIX); assert.notEqual(resume(f), 'feuille rupture'); assert.deepEqual(f.soumis, [], 'c\'est ton corps : aucun Appel');
   // à côté d'elle, refermée : le sol prend son Appel, sans un mot de rupture
   const g = scene({ genre: 'doigt' }); g.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); g.clic([CROIX[0], CROIX[1] + 1.85]); assert.deepEqual(g.soumis.map(c => c.type), ['appeler']); assert.doesNotMatch(net(g.ligne()), /relier|bras|Ton Appel y va/);
+  // (décision 237 b, T2b-16) son corps est revenu sur la croix, et une part reste détachée : la croix est encore là, et elle ne répond plus ; avant, la partie d'un seul morceau de `g` suffisait, et sa croix s'en va maintenant d'elle-même
+  const h = scene({ genre: 'doigt' }); h.poser({ corps: [...ROMPU, ...PASSAGE.slice(3, -1)] }); h.clic([CROIX[0], CROIX[1] + 1.85]); assert.deepEqual(h.soumis.map(c => c.type), ['appeler']); assert.doesNotMatch(net(h.ligne()), /relier|bras|Trop loin|Ton Appel y va/);
   // la feuille ouverte se ferme quand les deux bras se joignent
   const j = scene(); j.clic(CROIX); assert.equal(resume(j), 'feuille rupture'); j.poser({}, null); assert.equal(resume(j), 'feuille rupture'); for (let k = 0; k < 12; k++) j.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); assert.equal(resume(j), 'repos');
 });

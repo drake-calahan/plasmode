@@ -10,7 +10,8 @@
 //
 // (Décision 209, lot T2b-6 ; docs/v2/s1/lot-t2b-6.md) Un conseil de l'écran ne fait jamais perdre : ce qu'une ligne annonce arrive dans la minute à qui ne la
 // suit pas, deux fois sur trois au moins, et la suivre aide ; sinon elle se tait (`cause` : null) et garde sa place dans la table. [Tenir], [D'abord] et [Cœur] se taisent :
-// à Premier contact, l'écran ne propose donc plus rien.
+// à Premier contact, l'écran ne propose plus que la Lame (décision 221 b, lot T2b-10) : tant que tu vois son cœur, un trait à portée après lequel il ne mangera plus. Le trait se dessine avec la
+// bulle, et reste tant que la Lame est armée (trait) : c'est lui que tu suis.
 //
 // creerPropositions garde la mémoire d'une partie : chaque ligne parle une fois par lieu (vues(), que la page garde avec les bulles de première
 // rencontre), DUREE_PROPOSITION secondes en tout ; [Mordre], une fois par [Appel jusqu'ici], tant que le contact dure ; [Lever] revient à un autre [Tenir]. Muette pendant une visée
@@ -18,7 +19,7 @@
 //   1. ce que le joueur est en train de faire : une visée, une question, un aperçu, une feuille, une carte ;
 //   2. [Mordre], la réponse à l'ordre qu'il vient de donner ;
 //   3. la bulle déjà là (de première rencontre, ou une des autres lignes) : elle ne change pas sous ses yeux ;
-//   4. ce qu'Azur annonce contre lui (« Coupe d'Azur dans N s », « Azur dévore ton cœur dans N s ») : un danger daté, le conseil attend ;
+//   4. ce qu'Azur annonce contre lui (« Azur te coupe dans N s », « Azur dévore ton cœur dans N s ») : un danger daté, le conseil attend ;
 //   5. les autres lignes de 161 (h). La ligne du carnet se tait sous l'une d'elles. Ce qui reste du flocon d'Azur (162 e) est un état au panneau
 //      Objectif, pas un message : il reste écrit, et ne fait taire personne.
 import {
@@ -32,6 +33,7 @@ import { epinglesRivales, ordreDuCoeur, tenirAttire } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import { coeursMobiles } from './ordres.js';
 import { contactPres } from './portee-morsure.js';
+import { traitQuiAffame } from './coupe-proposee.js';
 import { TEXTES_PROPOSITIONS } from './textes/ordres.js';
 
 /** Secondes d'affichage d'une ligne (161 h) ; tics entre deux lectures. */
@@ -165,6 +167,8 @@ function causeLever(vue) {
 
 /** (209-3) La ligne d'un [Tenir] à lever revient, à un autre [Tenir], et tant de secondes au moins après la fois d'avant. */
 export const REVIENT_LEVER = 60;
+/** (221 b) Celle de la Lame revient quand sa cause s'est tue (le trait n'y est plus : coupé, hors de portée, son cœur caché), et tant de secondes au moins après la fois d'avant. */
+export const REVIENT_LAME = 60;
 const ligne = o => Object.freeze({ ordre: null, bouton: null, tient: 2, lache: 2, tousLes: 1, revient: 0, calme: null, texte: TEXTES_PROPOSITIONS[o.id], ...o });
 /** (161 h, 168 e) Les propositions, dans l'ordre où elles passent. Le bit k du masque vues() est PROPOSITIONS[k] : une ligne neuve s'ajoute à la fin, ou le masque gardé ment. */
 export const PROPOSITIONS = Object.freeze([
@@ -183,8 +187,10 @@ export const PROPOSITIONS = Object.freeze([
   // jusqu'à dire vrai, la condition vient quand l'Appel s'use : suivie ou non, le bras n'y arrive pas dans la minute. Le geste reste dans la barre et sur la feuille.
   ligne({ id: 'dabord', ordre: 'dabord', notion: 'priorite', texte: null, cause: null }),
   ligne({ id: 'lever', bouton: 'lever', notion: 'tenir', lache: 1, cause: causeLever, revient: REVIENT_LEVER, calme: vue => causeLever(vue) === null }),
+  // (décision 221 b) la coupe après laquelle son cœur ne mange plus ; une recherche sur les traits à portée : une lecture sur deux
+  ligne({ id: 'lame', ordre: 'lame', notion: 'coupe', tousLes: 2, cause: traitQuiAffame, revient: REVIENT_LAME, calme: (vue, etat, echelle) => traitQuiAffame(vue, etat, echelle) === null }),
 ]);
-const MORDRE = 0, TOUTES = (1 << PROPOSITIONS.length) - 1;
+const MORDRE = 0, LAME = PROPOSITIONS.length - 1, TOUTES = (1 << PROPOSITIONS.length) - 1;
 const dite = (p, c) => ({ id: p.id, ordre: p.ordre, bouton: p.bouton, numero: c.numero ?? 0, texte: p.texte, x: c.x, y: c.y });
 
 /** (161 h) La proposition que mérite cette trame, ou null : la première ligne de la table dont l'ordre est ouvert et la cause vraie. `etat` : celui du contrôle (sa demande `jusquici`). */
@@ -209,16 +215,17 @@ export function dangerDate(vue) {
 /**
  * Les propositions d'une partie d'un lieu. `notions` : celles du lieu ; `vues` : le masque des lignes déjà dites ici. Rend `{ trame(vue, temps,
  * ctx), avancer(temps, ctx), proposition(), fermer(), vues(), version() }` ; ctx : `{ etat (du contrôle), rencontre (vrai : une bulle de première
- * rencontre est montrée), carte (vrai : une carte pleine) }`. proposition() rend la même forme que la bulle de rencontres.js, plus
+ * rencontre est montrée), carte (vrai : une carte pleine), echelle (236 c : les px d'une case à l'écran) }`. proposition() rend la même forme que la bulle de rencontres.js, plus
  * `ordre` (la case qui bat) et `bouton`, un objet repris, ou null ; version() change dès que ce qu'elle rend change.
  */
 export function creerPropositions({ notions = null, vues = 0 } = {}) {
   const n = PROPOSITIONS.length, ouverte = PROPOSITIONS.map(p => p.cause !== null && Array.isArray(notions) && notions.includes(p.notion));
   const dite = new Float64Array(n).fill(-Infinity), calme = new Uint8Array(n);   // (191 a) l'instant où une ligne qui revient a fini, et si sa cause s'est tue depuis
-  const tient = new Int32Array(n), manque = new Int32Array(n), reste = new Float64Array(n).fill(DUREE_PROPOSITION), lieux = PROPOSITIONS.map(() => ({ x: 0, y: 0, numero: 0 }));
+  const tient = new Int32Array(n), manque = new Int32Array(n), reste = new Float64Array(n).fill(DUREE_PROPOSITION), lieux = PROPOSITIONS.map(() => ({ x: 0, y: 0, numero: 0, coupe: null }));
   const sortie = { id: '', titre: '', texte: '', ordre: null, bouton: null, numero: 0, partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let vu = (Number.isInteger(vues) ? vues : 0) & TOUTES & ~(1 << MORDRE);
   for (let k = 0; k < n; k++) if ((vu & (1 << k)) !== 0) reste[k] = 0;   // déjà dite ici, avant ce chargement
+  const guide = { tic: -Infinity, coupe: null };   // (221 b) la Lame armée, le trait à suivre
   let montree = -1, tic = -Infinity, instant = null, version = 0, demande = null, demandeVue = null, danger = false, lecture = -1;
 
   const finie = k => (k === MORDRE ? demande === null : reste[k] <= 0);
@@ -248,11 +255,11 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
         for (let k = 0; k < n; k++) {
           const p = PROPOSITIONS[k];
           if (ouverte[k] && p.revient > 0 && finie(k)) {
-            if (p.calme(vue)) calme[k] = 1;
+            if (p.calme(vue, etat, ctx.echelle)) calme[k] = 1;
             if (calme[k] === 1 && temps - dite[k] >= p.revient) { reste[k] = DUREE_PROPOSITION; vu &= ~(1 << k); manque[k] = 0; }
           }
           if (!ouverte[k] || finie(k) || lecture % p.tousLes !== 0) continue;
-          const c = p.cause(vue, etat);
+          const c = p.cause(vue, etat, ctx.echelle); lieux[k].coupe = c?.coupe ?? null;
           if (c !== null) { lieux[k].numero = c.numero ?? 0; manque[k] = 0; tient[k]++; if (lieux[k].x !== c.x || lieux[k].y !== c.y) { lieux[k].x = c.x; lieux[k].y = c.y; if (k === montree) version++; } }
           else if (tient[k] < p.tient) tient[k] = 0;
           else if (++manque[k] >= p.lache && !(p.bouton === null && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)) { manque[k] = 0; if (k === montree || (vu & (1 << k)) !== 0) finir(k); else tient[k] = 0; }   // montrée, elle est dite
@@ -263,9 +270,9 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
     /** Le temps passe : la ligne montrée s'use, hors de la pause ; l'ordre qu'elle propose, armé, la ferme. */
     avancer(temps, ctx = {}) {
       if (!Number.isFinite(temps)) return;
-      const etat = ctx.etat ?? {}, dt = instant === null ? 0 : Math.max(0, temps - instant);
+      const etat = ctx.etat ?? {}, dt = instant === null ? 0 : Math.max(0, temps - instant), arme = etat.lame === true ? 'lame' : etat.arme;
       instant = temps;
-      if (etat.arme) for (let k = 1; k < n; k++) if (PROPOSITIONS[k].ordre === etat.arme && (vu & (1 << k)) !== 0 && !finie(k)) finir(k);
+      if (arme) for (let k = 1; k < n; k++) if (PROPOSITIONS[k].ordre === arme && (vu & (1 << k)) !== 0 && !finie(k)) finir(k);
       if (montree > MORDRE && !occupe(etat) && etat.pause !== true) { reste[montree] -= dt; if (reste[montree] <= 1e-9) finir(montree); }
       choisir(ctx);
     },
@@ -275,6 +282,16 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
       const p = PROPOSITIONS[montree], o = sortie;
       o.id = p.id; o.texte = p.texte; o.ordre = p.ordre; o.bouton = p.bouton; o.numero = lieux[montree].numero; o.ancre.x = lieux[montree].x; o.ancre.y = lieux[montree].y;
       return o;
+    },
+    /**
+     * (Décision 221 b) Le trait à suivre, { x0, y0, x1, y1 } en cellules, ou null : avec sa bulle, puis tant que la Lame est armée, même sans la bulle, s'il y en a un ; pas pendant l'aperçu d'une
+     * coupe, qui montre la sienne. Relu tous les PAS_PROPOSITION tics. (236 c) `echelle` : les px d'une case, il en fait 24 au moins.
+     */
+    trait(vue, etat, echelle) {
+      if (montree === LAME) return lieux[LAME].coupe;
+      if (!vue || !ouverte[LAME] || etat?.lame !== true || etat.fantome) { guide.tic = -Infinity; return null; }
+      if (Math.abs(vue.tic - guide.tic) >= PAS_PROPOSITION) { guide.tic = vue.tic; guide.coupe = traitQuiAffame(vue, etat, echelle)?.coupe ?? null; }
+      return guide.coupe;
     },
     /** La croix : elle s'en va, et reste dite. */
     fermer() { if (montree >= 0) { finir(montree); montree = -1; version++; } },

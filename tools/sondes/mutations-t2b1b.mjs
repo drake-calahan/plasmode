@@ -68,8 +68,8 @@ const MUTATIONS = [
   ['C4', 'là où Relier est fermé, la croix répond', CT, 'j2 && ouverte(ORDRE_COUTURE) ?', 'j2 ?', couture],
   ['C5', 'refermée, la croix répond encore', CT, ' && vue.proprio[k.y * vue.W + k.x] !== JOUEUR) { dMin = d; mieux = k; }', ') { dMin = d; mieux = k; }', couture],
   ['C6', 'un glisser refusé ne dit pas pourquoi', CT, 'const k = croixRompue(sx, sy); if (k !== null) direCouture(coutureMemo(k));', '', couture],
-  ['C7', 'un toucher refusé ne dit pas pourquoi', CT, 'effet(() => { e.faire(); direCouture(c); }, e.appel)', 'effet(() => { e.faire(); }, e.appel)', couture],   // (motif refondu, décision 211 a : lireRien)
-  ['C8', 'un toucher refusé ne pose pas l\'Appel', CT, 'effet(() => { e.faire(); direCouture(c); }, e.appel)', 'effet(() => { direCouture(c); }, e.appel)', couture],   // (motif refondu, décision 211 a : lireRien)
+  ['C7', 'un toucher refusé ne dit pas pourquoi', CT, 'effet(() => { e.faire(); if (c !== null || !k.boucle) direCouture(c); }, e.appel)', 'effet(() => { e.faire(); }, e.appel)', couture],   // (motif refondu, décisions 211 a : lireRien, et 211-6)
+  ['C8', 'un toucher refusé ne pose pas l\'Appel', CT, 'effet(() => { e.faire(); if (c !== null || !k.boucle) direCouture(c); }, e.appel)', 'effet(() => { if (c !== null || !k.boucle) direCouture(c); }, e.appel)', couture],   // (motif refondu, décisions 211 a : lireRien, et 211-6)
   ['C9', 'la feuille n\'offre pas l\'Appel ordinaire', HU, "[decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]", "[decision('recoudre')]", couture],
   ['C10', 'la feuille de la croix ne trace pas le passage', CT, "if (feuille?.genre === 'rupture' && fantome === null) {", 'if (false) {', couture],
   ['C11', 'la feuille reste quand les bras se sont joints', CT, 'if (c === null || c.refus !== null) feuille = null; else if (c !== feuille.couture)', 'if (c === null || c.refus !== null) { /* rien */ } else if (c !== feuille.couture)', couture],
@@ -99,9 +99,11 @@ const MUTATIONS = [
   ['E15', 'l\'écran coupe sans les voisines', BE, 'if (j >= 0) boule[j] = 1; }', 'if (j >= 0) boule[j] = 0; }', branche],
   ['E16', 'l\'écran laisse la coupe au corps', BE, 'if (boule[i] === 0 || !tient(vue, vu, i)) aval.push(i); }', 'if (boule[i] === 0) aval.push(i); }', branche],
   ['E17', 'la règle coupe sans les voisines', BR, 'if (proprio[j] === id && ouvert(monde, id, p, d)) boule[j] = 1; }', 'if (proprio[j] === id && ouvert(monde, id, p, d)) boule[j] = 0; }', branche],
-  ['E18', 'le bras meurt par son milieu', RN, 'cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : 1;', '1;', branche],
+  // (refondu au lot T3-2, décision 242 b : une structure porte les mêmes rangs. Forme d'avant : « cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : 1; »)
+  ['E18', 'le bras meurt par son milieu', RN, 'rendue[i] = pas[i] < 0 ? 1 : Math.min(RANG_MAX, pas[i] - fourche + 1);', 'rendue[i] = 1;', branche],
   ['E19', 'le bras meurt par la fourche', RN, 'pas[i] - fourche + 1)', 'RANG_MAX - pas[i] + fourche)', branche],
-  ['E20', 'sous le seuil, une cellule n\'attend pas', CR, '(r > 0) & (rendue[j] > r)', '0', branche],
+  // (refondu au lot T3-2 : à rang égal, celle qui n'a plus d'appui part d'abord. Forme d'avant : « (r > 0) & (rendue[j] > r) »)
+  ['E20', 'sous le seuil, une cellule n\'attend pas', CR, '(r > 0) & ((rendue[j] > r) | ', '0 & ((rendue[j] > r) | ', branche],
   ['E21', 'elle fond de tout son rang', RN, 'ri = rendue[i] === 0 ? 0 : 1;', 'ri = rendue[i];', branche],
   ['E22', 'elle lègue de tout son rang', CP, 'rr = monde.rendue[i] === 0 ? 0 : 1', 'rr = monde.rendue[i]', branche],
   ['E23', 'les murs ne se contournent pas', BR, 'distances.calculer(monde.mur, source, 1)', 'distances.calculer(new Uint8Array(monde.N), source, 1)', branche],
@@ -119,7 +121,7 @@ const MUTATIONS = [
   ['F2', 'il promet toute la matière du bras', FA, 'F.acteK1 = Math.round(1000 * RENDU[2])', 'F.acteK1 = Math.round(1000 * RENDU[1])', branche],
   ['F3', 'seules les cellules déjà mortes se montrent', FA, '(rentre && vu[i] !== 0 ? direct[i] & 2 : 0)', '0', branche],
   ['F4', 'les cellules du bras se comptent aussi comme mortes', FA, 'const i = C.morts[a]; if (!rentre || (direct[i] & 2) === 0) { b[i] |= 1; k0++; }', 'const i = C.morts[a]; { b[i] |= 1; k0++; }', branche],
-  ['F5', 'la ligne ne dit pas combien partent', HU, '${termes}${rentre}${suite', '${termes}${suite', branche],
+  ['F5', 'la ligne ne dit pas combien partent', HU, '${rentre || `${tete}${termes}`}${suite', '${`${tete}${termes}`}${suite', branche],
   ['F6', 'à l\'aperçu, le bras rentré rougeoie comme une chute', EJ, "etat.fantome?.type === 'rendre' ? COULEURS.rentre : COULEURS.tombe", 'COULEURS.tombe', branche],
   // G : toucher un bras mort (point 5)
   ['G1', 'le toucher ne l\'ouvre pas', CT, 'if (mort !== null && sel.candidats.length === 0) return effet(() => ouvrirBranche(mort));', '', branche],   // (motif refondu, décision 211 a : lireRien)

@@ -65,6 +65,8 @@ test('186-4 : dans tout ce que le jeu écrit, aucun « s\'use » ni « s\'est é
   }
   assert.ok(lus >= 60, `${lus} fichiers`);
   // ce qui reste : un bras, des cellules, et une colonie qui se vide ; les noms qu'aucune phrase ne dit
+  // (décision 241 a, lot T2b-15) « S'use contre Azur », à l'épingle, se dit d'un bras : la seule phrase qui commence par là, et la souris dit « Ce bras s'use contre Azur ». Forme d'avant : aucune
+  const bras = trouves.filter(([f, t]) => f === 'mots-bras.js' && t === 'S\'use'); assert.equal(bras.length, 1); trouves.splice(trouves.indexOf(bras[0]), 1);
   const permis = /(?:ce bras|\$\{leurs\} \$\{de\}|\$\{contre\}|parToi \? .*|mordue.*|:?) s'usent?$|ne s'épuise$|^ s'usent$/;
   assert.deepEqual(trouves.filter(([, t]) => FAUX.test(t) || SEUL.test(t) || /quoi\} s/.test(t) || !(permis.test(` ${t}`) || /s'usent$/.test(t) || /ce bras s'use$/.test(t))), []);
 });

@@ -7,7 +7,7 @@
 //           « maigrissent : − 2 S » quand Azur prenait 10 S, ni un vert à une chute de moitié : le septième joueur neuf, si.)
 //   194-2 : la cause écrite au pouls d'une baisse où elle naît ou change est la perte la plus lourde ; sa part, à 1 S près ; et elle existe (son flocon est vide, coupé du cœur…) ; toutes trois dans le même livre,
 //           d'un pouls ou de deux (forme d'avant : de deux) ;
-//   les mots du gain et du Trésor (194 a) : le corps grandit, garde du sucre, maigrit… et rien n'arrive au Trésor ;
+//   les mots du gain et du Trésor (194 a) : le corps grandit, garde du sucre, maigrit… et où va un gain qui n'arrive pas au Trésor (228 e) ;
 //   198 (c) : « Ton Trésor a payé ta Poussée. » se dit quand elle a payé dans ce pouls et qu'il a baissé (`poussees`, `pousseesJustes`), et se tait sinon (`pousseesTues` : elle devait le dire) ;
 //   199 (a, 3) : la phrase d'un cœur affamé qui reste en place, au tic où le carnet la reçoit (`faims`, `faimsJustes`) : « dépense plus qu'il ne gagne » d'un gain négatif, « ne reçoit rien » d'un cœur qui n'a
 //           pas pris un demi-S au dernier pouls, « a faim » d'un Trésor vide, « peu de sucre » de trois pouls de faim, « Pose un Appel » s'il en reste un ; lu dans le monde ;
@@ -24,7 +24,7 @@ const net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** La famille du livre que nomme une phrase du panneau : [motif, famille, vérification sur le flocon ou le pouls]. Écrite ici, sans lire textes/gain.js. */
 const DITS = [
   [/^(?:Flocon|(?=Un flocon)) ?(.+?) (vide|coupé de toi|perdu|se vide|moins tenu|partagé|donne moins)$/, 'flocon'], [/^Moins de restes au sol$/, 'sol'], [/^Moins pris (à|aux) .+$/, 'pris'], [/^Usé (au contact|contre .+)$/, 'combat'],
-  [/^\p{Lu}[\p{L} ]+ t'a coupé$/u, 'coupeElle'], [/^Ta coupe$/, 'coupe'], [/^Des cellules maigrissent$/, 'maigre'], [/^Fragment coupé de toi$/, 'delie'], [/^Branche rétractée$/, 'rendue'], [/^Le scalpel t'a pris$/, 'scalpel'],
+  [/^\p{Lu}[\p{L} ]+ t'a coupé$/u, 'coupeElle'], [/^Ta coupe$/, 'coupe'], [/^Des cellules maigrissent$/, 'maigre'], [/^Fragment coupé de toi$/, 'delie'], [/^Bras rétracté$/, 'rendue'], [/^Le scalpel t'a pris$/, 'scalpel'],
   [/^Ton cœur s'est déplacé$/, 'coeur'], [/^Cellules isolées mortes$/, 'isolee'], [/^(Tes veines ont épaissi|Ton corps a grandi|Ton corps coûte plus)$/, 'entretien'], [/^Second cœur fondu$/, 'lobe'],
   [/^Brûlé par la lampe$/, 'lampe'], [/^Carte exprimée$/, 'gene'], [/^Le sel brûle tes cellules$/, 'sel'], [/^Un de tes cœurs est mort$/, 'coeurMort'],
 ];
@@ -45,7 +45,7 @@ export function nomJuste(nom, g, { depart, G }, coeur) {
 }
 /** Les directions de la feuille, et la famille du livre dont chaque ligne des Pertes dit le côté. */
 const VERS = { 'la droite': 0, 'le bas à droite': 1, 'le bas': 2, 'le bas à gauche': 3, 'la gauche': 4, 'le haut à gauche': 5, 'le haut': 6, 'le haut à droite': 7 };
-const PERTES = [[/cellules qui maigrissent|cellules maigrissent/, ['maigre']], [/^· ta coupe|^Ta coupe/, ['coupe']], [/^· coupe d|^Une coupe d/, ['coupeElle']], [/usure au contact|cellules s'usent/, ['mordu', 'abattue']], [/scalpel/, ['scalpel']], [/lampe/, ['lampe']]];
+const PERTES = [[/cellules qui maigrissent|cellules maigrissent/, ['maigre']], [/^· ta coupe|^Ta coupe/, ['coupe']], [/^· coupé par |^Une coupe d/, ['coupeElle']], [/usure au contact|cellules s'usent/, ['mordu', 'abattue']], [/scalpel/, ['scalpel']], [/lampe/, ['lampe']]];
 const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reliées, rivales, mes cellules avec du sucre dessous, mes cellules coupées]
   vide: q1[2] <= 0.5, 'coupé de toi': q1[3] === 0 && q1[6] > 0, perdu: q1[3] === 0 && q1[6] === 0, 'se vide': q1[5] < q0[5] && q1[3] >= q0[3] && q1[2] >= 0.45, 'moins tenu': q1[3] < q0[3], partagé: q1[4] > q0[4],
   'donne moins': q1[2] >= 0.45 && q1[3] >= q0[3] && q1[5] >= q0[5] && q1[4] <= q0[4],
@@ -69,7 +69,7 @@ const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
 const pousserAussi = P => { const m = mondeDe(P), org = m.organismes[1], e = org?.etat.intentions.at(-1); if (m.tic % 120 === 40 && e !== undefined && (org.etat.coeurs[0]?.tresor[0] ?? 0) >= 5) soumettreJoueur(P, { type: 'pousser', epingle: e.n }); };
 /** Une partie jugée : { chutes, ecrites, justes, … , ecarts : [phrases] }. */
 export async function juger(quoi, graine, { fin = null, pousser = false } = {}) {
-  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, pertes: 0, nommees: 0, nommeesUn: 0, grosses: 0, grossesNommees: 0, petites: 0, petitesNommees: 0, sansPerte: 0, vertes: 0, coupures: 0, coupuresNommees: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, faims: 0, faimsJustes: 0, carnet: 0, phrases: [], ecarts: [] };
+  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, pertes: 0, nommees: 0, nommeesUn: 0, grosses: 0, grossesNommees: 0, petites: 0, petitesNommees: 0, sansPerte: 0, vertes: 0, coupures: 0, coupuresNommees: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, corps: 0, sucre: 0, restes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, faims: 0, faimsJustes: 0, carnet: 0, phrases: [], ecarts: [] };
   let lieu = null, vu = null, libres = 0; const faims = [];
   const q = await livreDe(quoi, graine, { fin, voir(v) {
     r.trame(v); for (const f of r.annonces()) if (f.cle === 'faim' && EN_PLACE.test(net(f.texte))) faims.push({ t: v.tic, texte: net(f.texte), libres }); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
@@ -127,8 +127,12 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
       J.etats++; if (vrai) J.etatsJustes++; else dire(a, `état : « ${e[0]} » net ${a.net} cellules ${a.dn} tissu ${tissu.toFixed(1)} sucre ${sucre.toFixed(1)}`);
     }
     if (u.tresor > 0 && b.coeur && a.coeur) {
-      const d = a.coeur.tresor - b.coeur.tresor, vrai = { 1: d >= 0.2, 2: d <= -0.2, 3: Math.abs(d) <= 0.3, 4: Math.abs(d) <= 0.3 && rienArrive(a, b) && a.net > 0 }[u.tresor];
-      J.tresors++; if (vrai) J.tresorsJustes++; else dire(a, `Trésor : ${u.tresor}, il change de ${d.toFixed(2)}, il a pris ${a.coeur.pris}`);
+      // (décision 228 e) « le gain va au corps », « le corps garde le sucre » : le Trésor ne bouge pas, le corps a pris au moins la moitié du gain, en cellules et en tissu, ou surtout en sucre. Forme d'avant : 4,
+      // « rien n'y arrive », vrai quand le cœur n'avait rien pris
+      const garde = q => q.stock.mobile + q.stock.prov + q.stock.chan, sucre = garde(a) - garde(b), tissu = a.stock.tissu - b.stock.tissu, reste = d => Math.abs(d) <= 0.3, corps = a.net > 0 && 2 * (sucre + tissu) >= a.net - 0.5;
+      const d = a.coeur.tresor - b.coeur.tresor, vrai = { 1: d >= 0.2, 2: d <= -0.2, 3: reste(d), 4: reste(d) && corps && (a.dn > 0 || tissu > 0), 5: reste(d) && corps && sucre > 0 && sucre >= tissu - 0.5 }[u.tresor];
+      if (u.tresor === 4) J.corps++; else if (u.tresor === 5) J.sucre++; else if (u.tresor === 3 && a.s >= 1) J.restes++;
+      J.tresors++; if (vrai) J.tresorsJustes++; else dire(a, `Trésor : ${u.tresor}, il change de ${d.toFixed(2)}, il a pris ${a.coeur.pris}, net ${a.net.toFixed(1)}, tissu ${tissu.toFixed(1)}, sucre ${sucre.toFixed(1)}, cellules ${a.dn}`);
     }
     // (c) où : le côté que la feuille donne à une perte en porte la moitié au moins, avec ses deux voisins
     if (u.feuille !== null) for (const t of [...(neuf && dit ? u.feuille.vu.slice(0, 1) : []), ...u.feuille.pourquoi]) {

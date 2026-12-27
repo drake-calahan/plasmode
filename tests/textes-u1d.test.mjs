@@ -18,7 +18,7 @@ import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/je
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { disposition, modeleHud, carteDe, panneauPouls, feuilleDe, creerHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
-import { NOMS_CRANS, feuilleRivale } from '../src/interface/textes/acte1.js';
+import { NOMS_CRANS, feuilleRivale, feuilleTraiter } from '../src/interface/textes/acte1.js';
 import { classeDe } from '../src/interface/textes/eveil.js';
 import { relever } from './aides/lexique.mjs';
 import { creerDocument } from './aides/dom.mjs';
@@ -140,7 +140,8 @@ test('U1-13 : la feuille d\'une structure sous u1 ne dit plus « en amont » ; l
   assert.ok(vues > 0, 'au moins une feuille de structure');
   const f = feuilleRivale({ souche: 2, cellules: 40, humeur: 2, u1: true });
   // (S1-2c2, vu aux captures : la feuille d'Azur coupait la ligne entre « + » et « 5 » ; forme d'avant : /au plus \+ 5/, avec une espace ordinaire)
-  assert.ok(f.vu.some(t => /Humeur \+ 2/.test(t) && /au plus \+\u00a05/.test(t)), JSON.stringify(f.vu));
+  // (T2b-16, décision 244 ; forme d'avant : « Humeur + 2 envers toi · au plus + 5 ») rien à − 4 et au-dessus ; à − 5 et moins, ce qu'elle change
+  assert.ok(![...f.vu, ...f.pourquoi].some(t => /Humeur|en veut/.test(t)), JSON.stringify(f)); assert.ok(feuilleRivale({ souche: 2, cellules: 40, humeur: -5, u1: true }).pourquoi.some(t => /^Azur t'en veut : /.test(t)));
   for (const t of f.vu) assert.deepEqual(relever(t), [], t);
 });
 
@@ -181,13 +182,11 @@ test('U1d, m3 : un cran en mots (nom et deux lignes de chiffres, la Curiosité) 
 // ne la porte pas, et U1 ne change pas src/logique hors du champ 14 (décision 125 b) : la porter est au directeur
 // (lot-u1d.md, corrections). En attendant, cet essai garde les deux égales. Mutation qui le fait échouer : la borne de
 // l'écran changée seule (4 ou 6).
-import { HUMEUR_BORNE } from '../src/interface/textes/acte1.js';
 import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 test('U1d, m4 : la borne de l\'Humeur que l\'écran écrit est celle de la règle (src/jeu/campagne.js)', () => {
   const source = readFileSync(new URL('../src/jeu/campagne.js', import.meta.url), 'utf8');
   const m = /\bHUMEUR_BORNE = (\d+)\b/.exec(source);
   assert.ok(m, 'campagne.js : HUMEUR_BORNE');
-  assert.equal(HUMEUR_BORNE, Number(m[1]));
-  // (S1-2c2 : le signe et le chiffre ne se quittent plus ; forme d'avant : `au plus + ${m[1]}`, avec une espace ordinaire)
-  assert.equal(feuilleRivale({ souche: 2, cellules: 1, humeur: 0, u1: true }).vu[1].endsWith(`au plus +\u00a0${m[1]}`), true);
+  // (T2b-16, décision 244) la feuille d'Azur ne l'écrit plus (formes d'avant : HUMEUR_BORNE de textes/acte1.js, et « au plus + 5 ») ; la feuille Traiter sans la grammaire u1 l'écrit encore
+  assert.ok(feuilleTraiter({ souche: 2, humeur: 0 }).pourquoi[1].endsWith(`bornée à + ${m[1]}`));
 });

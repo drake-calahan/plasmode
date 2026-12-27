@@ -5,6 +5,7 @@
 // - 212 (a) : un ordre qui suit son cœur porte un petit cœur sur la tête de son épingle (champ 50, OR_SUIT), et sa feuille le dit ; hors de vue, l'écran le dit une fois.
 // - 210-3 : la part que tu touches ne compte plus à rebours, son second cœur attend.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b7.mjs.
+// (décision 241 e, lot T2b-16) Ta force qui manque se dit « ta force 12, il en faut 17 », une de plus que sa tenue ; formes d'avant, ici : « Cœur d'Azur : ta force 12, sa tenue 16 », « Il redescend : ta force 12, sa tenue 16 ».
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -106,13 +107,13 @@ test('210-1 : le compte redescend : l\'étiquette dit « Il redescend » et la c
   r.trame(lire({ tic: 140, corps: SANS_BRAS, presse: null })); assert.equal(mot(r), 'Retour à 0 : Azur a coupé ton bras');
   r.trame(lire({ tic: 140 + DUREE_CHUTE + 1, corps: SANS_BRAS, presse: null })); assert.equal(mot(r), '');
   // il descend et tu le touches de nouveau, trop faible : c'est ta force qui manque maintenant
-  const q = suite(pas); q.trame(lire({ tic: 120, compte: 2, baisse: true })); assert.equal(mot(q), 'Il redescend : ta force 12, sa tenue 16');
+  const q = suite(pas); q.trame(lire({ tic: 120, compte: 2, baisse: true })); assert.equal(mot(q), 'Il redescend : ta force 12, il en faut 17');
   // son cœur bouge ailleurs pendant qu'il descend : la première cause reste
   const u = suite(pas); u.trame(lire({ tic: 120, coeur: [73, 52], corps: SANS_BRAS, presse: null, compte: 2, baisse: true })); assert.equal(mot(u), 'Il redescend : Azur a coupé ton bras');
 });
 
 test('210-1 : il remonte : plus un mot de la chute, au pas même ; et un compte qui redescend sans cause vue ne se dit jamais « pressé »', () => {
-  const r = suite([{ presse: FORT, compte: 4 }, { tic: 110, compte: 3, baisse: true }]); assert.equal(mot(r), 'Il redescend : ta force 12, sa tenue 16');
+  const r = suite([{ presse: FORT, compte: 4 }, { tic: 110, compte: 3, baisse: true }]); assert.equal(mot(r), 'Il redescend : ta force 12, il en faut 17');
   r.trame(lire({ tic: 120, presse: FORT, compte: 4 })); assert.equal(mot(r), 'Cœur d\'Azur pressé : 4/6'); assert.equal(r.modele.pression.chute, false);
   // la page s'ouvre pendant qu'il descend ; ou la chute a commencé pendant qu'il était caché
   assert.equal(mot(suite([{ presse: null, compte: 3, baisse: true }])), 'Cœur d\'Azur : 3/6');
@@ -129,11 +130,11 @@ const panneau = o => { const [L, H] = [1400, 966], vue = lire({ objectif: { id: 
   return modeleHud({ vue, etat: {}, camera: c, disposition: d, }, {}).bandeau.panneau; };
 test('210-1 : le panneau et la barre du téléphone disent où en est le compte, et qu\'il redescend ; le siège garde « de suite »', () => {
   const v = (...a) => A.voiesRivale(...a).condition, b = (...a) => net(A.conditionBreve(...a));
-  // (compte, pas, reste, visibles, sansFlocon, sec, faim, etat, sens) : la durée est celle de 207-2, l'état du compte celui de 210-1
-  assert.equal(v(3, 6, 47, 47, false, 60, false, 0, 0), 'Son cœur est pressé : 3 s sur 6'); assert.equal(v(3, 6, 47, 47, false, 60, false, 0, 1), 'Le compte redescend : 3 s sur 6');
-  assert.equal(v(3, 6, 47, 47, true, 0, false, 0, 0), 'Son cœur ne mange plus : 6 s de suite (3/6)'); assert.equal(v(3, 6, 47, 47, true, 0, false, 0, 1), 'Son cœur ne mange plus : 6 s de suite (3/6)');
-  assert.equal(b(3, 6, false, 60, false, 0, 0), 'Le cœur d\'Azur est pressé : 3 s sur 6'); assert.equal(b(3, 6, false, 60, false, 0, 1), 'Le compte redescend : 3 s sur 6');
-  for (const t of [v(3, 6, 47, 47, false, 60, false, 0, 0), v(3, 6, 47, 47, false, 60, false, 0, 1)]) conforme(t);
+  // (compte, pas, reste, visibles, sansFlocon, mange, redescend)
+  assert.equal(v(3, 6, 47, 47, false, 165, false), 'Son cœur est pressé : 3 s sur 6'); assert.equal(v(3, 6, 47, 47, false, 165, true), 'Le compte redescend : 3 s sur 6');
+  assert.equal(v(3, 6, 47, 47, true, 0, false), 'Son cœur ne mange plus : 6 s de suite (3/6)'); assert.equal(v(3, 6, 47, 47, true, 0, true), 'Son cœur ne mange plus : 6 s de suite (3/6)');
+  assert.equal(b(3, 6, false, 165, false), 'Le cœur d\'Azur est pressé : 3 s sur 6'); assert.equal(b(3, 6, false, 165, true), 'Le compte redescend : 3 s sur 6');
+  for (const t of [v(3, 6, 47, 47, false, 165, false), v(3, 6, 47, 47, false, 165, true)]) conforme(t);
   // de la trame à l'écran
   const vif = o => net(vifAuPortrait(lire(o), { progres: 0, alerte: false, condition: '' }, {}, null).texte); assert.equal(vif({ presse: FORT, compte: 2 }), 'Le cœur d\'Azur est pressé : 2 s sur 6'); assert.equal(vif({ compte: 2, baisse: true }), 'Le compte redescend : 2 s sur 6');
   // tous ses pas sont de la faim, et il vient de retrouver à manger : le compte attend le pas suivant ; rien ne le presse, l'écran ne dit que le nombre
@@ -150,7 +151,7 @@ test('210 et 212, la feuille de son cœur : le compte qui redescend, et le geste
   // la cellule pressée est tombée au pas qu'elle a fait compter : il ne redescend pas encore
   assert.equal(pourquoi({ presse: null, compte: 3 })[0], 'Son cœur : 3 s sur 6.');
   for (const o of [{ presse: [2, 9, 16], compte: 3, baisse: true }, { presse: null, compte: 3, baisse: true }]) conforme(pourquoi(o)[0]);
-  const carte = net(A.texteLigne(A.LIGNES_ACTE_I.find(q => q.id === 'contact.faim'), {})); assert.equal(carte, 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.');
+  const carte = net(A.texteLigne(A.LIGNES_ACTE_I.find(q => q.id === 'contact.faim'), {})); assert.equal(carte, 'Contre Azur, trois moyens. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.');
 });
 
 test('210-1, la carte de fin : « de suite » ne se dit que du siège ; un compte pressé dit jusqu\'où il est monté', () => {
@@ -221,8 +222,8 @@ function part({ tic = 100, promis = 278, corps = CONTRE, coupee = 1, org = AZUR,
   l.revele.fill(1); for (const [u, v] of gris) l.cellules[F.CE_LARGEUR * (v * W + u) + F.CE_SAT] = F.SAT_LAMBEAU; return l;
 }
 const restes = trames => { const r = creerRessenti(); for (const t of trames) r.trame(part(t)); return [...r.modele.restes, ...r.modele.coeurs.filter(c => c.second === true)].map(p => net(p.texte)); };
-test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur » ; tu la lâches, le compte à rebours reprend ; la tienne, qu\'Azur touche, compte à rebours (215 b)', () => {
-  const TOUCHE = 'Garde le contact : pas de second cœur';
+test('210-3 : la part que tu touches : « Tu bloques son second cœur » (249 a, 2 ; forme d\'avant : « Garde le contact : pas de second cœur ») ; tu la lâches, le compte à rebours reprend ; la tienne, qu\'Azur touche, compte à rebours (215 b)', () => {
+  const TOUCHE = 'Tu bloques son second cœur';
   assert.deepEqual(restes([{}]), [TOUCHE]); assert.deepEqual(restes([{}, { tic: 111, promis: 289 }, { tic: 121, promis: 299 }]), [TOUCHE], 'à chaque pas de contact, l\'attente recommence');
   // elle vient d'être coupée, rien ne la touche : le compte à rebours ; lâchée depuis une seconde aussi, même si ton bras revient contre elle entre deux pas
   assert.deepEqual(restes([{ corps: MOI, promis: 279 }]), ['Un second cœur d\'Azur naît ici dans 18 s : 36 cellules, il en faut 15']);
@@ -236,5 +237,5 @@ test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur
 test('210-3 : la feuille de cette part le dit aussi ; et une part tranchée, perdue puis promise de nouveau pendant que tu la touches, garde son mot', () => {
   const f = o => feuilleDe(part(o), { genre: 'rivale', org: AZUR, x: 72, y: 62 }, { notions: ['morsure'], u1: true }).pourquoi.map(net);
   assert.equal(f({})[1], 'Tant que tu la touches, aucun second cœur n\'y naît.'); assert.match(f({ corps: MOI })[1], /^Un second cœur d'Azur naît dans 18 s/); conforme(f({})[1]);
-  assert.deepEqual(restes([{}, { tic: 111, promis: 289, etat: E.sansFlocon, coupee: 0 }, { tic: 131, promis: 309, coupee: 0 }]), ['Garde le contact : pas de second cœur']);
+  assert.deepEqual(restes([{}, { tic: 111, promis: 289, etat: E.sansFlocon, coupee: 0 }, { tic: 131, promis: 309, coupee: 0 }]), ['Tu bloques son second cœur']);
 });

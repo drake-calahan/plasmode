@@ -31,7 +31,7 @@
 import {
   JOUEUR, PROPRIO_MUR, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, COMMANDES, RAISONS, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, GI_TENU_RAYON, GI_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
-import { cibleAppel, celluleCorpsAimantee, floconDessine, marquerAtteint } from './selection.js';
+import { cibleAppel, celluleCorpsAimantee, celluleDuCoeur, floconDessine, marquerAtteint } from './selection.js';
 import { gisementDe, passageVersPart, tenirConvient, tenirAttire, RAYON_Z } from './vue-ecran.js';
 import { JAMAIS, brasRalentis, epinglePremiere, refusDabord, refusTenir } from './offre.js';
 import { apercuRoute, cheminRouteDans, JALONS_MIN, JALONS_MAX } from './route.js';
@@ -203,14 +203,14 @@ export function coeursMobiles(vue, dans = []) {
   }
   return dans;
 }
-// Cœur : une cellule de ton corps que l'un de tes cœurs atteint, à l'aimant près ; de deux cœurs, le plus proche. La commande ouvre son
-// aperçu (sa feuille : le prix et la durée), que [Confirmer] envoie.
+// Cœur : une cellule de ton corps que l'un de tes cœurs atteint, ou tout sol qu'un passage y relie (décision 230 a ; celluleDuCoeur) ; de deux cœurs, le plus proche. La commande ouvre son
+// aperçu (sa feuille : le prix et la durée), que [Confirmer] envoie. Avant : ton corps seul.
 function viserCoeur({ vue, w, echelle, aimant, rivale = null, souche = 2 }) {
   const x0 = Math.floor(w.x), y0 = Math.floor(w.y), C = coeursMobiles(vue);
   if (rivale !== null) return surRivale('coeur', x0, y0, souche);
   let coeur = -1, cible = -1, dMin = Infinity;
   for (let r = 0; r < C.length; r++) {
-    const i = C[r] < 0 ? -1 : celluleCorpsAimantee(vue, w.x, w.y, echelle, aimantCorps(echelle, aimant), C[r]);
+    const i = C[r] < 0 ? -1 : celluleDuCoeur(vue, w.x, w.y, echelle, aimantCorps(echelle, aimant), C[r]);
     if (i < 0) continue;
     const d = Math.hypot((C[r] % vue.W) + 0.5 - w.x, Math.floor(C[r] / vue.W) + 0.5 - w.y);
     if (d < dMin) { dMin = d; coeur = r; cible = i; }
@@ -221,7 +221,7 @@ function viserCoeur({ vue, w, echelle, aimant, rivale = null, souche = 2 }) {
 }
 /** Les cellules des cœurs qui se déplacent, à la dernière lecture d'eclairerCoeur (repris de trace-ordres.js, eclairer). */
 export const MOBILES = [];
-/** (161 b) Les cellules où ton cœur peut aller, éclairées tant que l'ordre est armé : `marques[i]` = 1. Rend leur nombre. */
+/** (161 b) Les cellules où ton cœur peut aller, éclairées tant que l'ordre est armé : `marques[i]` = 1 dans ton corps, 2 au sol (décision 230 a). Rend leur nombre. */
 export function eclairerCoeur(vue, marques, seul = -1) {
   const C = coeursMobiles(vue, MOBILES); let n = 0;
   marques.fill(0);
@@ -239,10 +239,10 @@ export const CASES = Object.freeze([
   ligne({ nom: 'tenir', mot: 'Tenir', notion: 'tenir', code: 'KeyT', lettre: 'T', viser: viserTenir, signe: [{ d: GOUTTE }, { d: 'M9 7 H15 V13 H9 Z', creux: true }] }),
   // (au directeur) la décision 161 ne donne pas de touche à la Route ; R est à Relier, G à « Échéance suivante » (docs/v2/s1/SPEC.md § 3.2) : J, pour jalons, libre dans la table du J2
   ligne({ nom: 'route', mot: 'Route', notion: 'route', code: 'KeyJ', lettre: 'J', viser: viserRoute,
-    points: { min: JALONS_MIN, max: JALONS_MAX, envoi: true, maj: true, corps: false, apercu: apercuRoute, chemin: cheminRouteDans, vaut: null, commande: jalons => ({ type: 'appeler', ordre: 'route', jalons }), mots: { range: 'routeRangee', garde: 'routeGardee', perdu: null, courte: 'routeCourte' } },
+    points: { min: JALONS_MIN, max: JALONS_MAX, envoi: true, maj: true, corps: false, apercu: apercuRoute, chemin: cheminRouteDans, vaut: null, commande: jalons => ({ type: 'appeler', ordre: 'route', jalons }), mots: { range: 'routeRangee', garde: 'routeGardee', remplace: 'routeRemplacee', perdu: null, courte: 'routeCourte' } },
     signe: [{ d: 'M4 19 L10 11 L15 14 L20 5', trait: 2, tirets: '3 2.2' }, { d: 'M1.2 19 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 M7.2 11 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 M17.2 5 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0' }] }),
   ligne({ nom: 'relier', mot: 'Relier', notion: 'relier', code: 'KeyR', lettre: 'R', reserve: ['relier', 'route'], viser: viserRelier,
-    points: { min: 2, max: 2, envoi: false, maj: false, corps: true, apercu: relie, chemin: cheminRelie, vaut: passageLibre, commande: ([a, b]) => ({ type: 'appeler', ordre: 'relier', x: a[0], y: a[1], x2: b[0], y2: b[1] }), mots: { range: 'relierRange', garde: 'relierGarde', perdu: 'relierPerdu', courte: null } },
+    points: { min: 2, max: 2, envoi: false, maj: false, corps: true, apercu: relie, chemin: cheminRelie, vaut: passageLibre, commande: ([a, b]) => ({ type: 'appeler', ordre: 'relier', x: a[0], y: a[1], x2: b[0], y2: b[1] }), mots: { range: 'relierRange', garde: 'relierGarde', remplace: 'relierRemplace', perdu: 'relierPerdu', courte: null } },
     signe: [{ d: 'M5 3 V21 M19 3 V21', trait: 3 }, { d: 'M5 9 H19 M5 15 H19', trait: 2 }] }),
   ligne({ nom: 'coeur', mot: 'Cœur', notion: 'deplacerCoeur', reserve: ['deplacerCoeur', 'tenir'], prix: 0, viser: viserCoeur, eclaire: eclairerCoeur,
     signe: [{ d: 'M12 21 C4 14.5 2.5 10.5 4 7.4 C5.6 4 10 4 12 7.8 C14 4 18.4 4 20 7.4 C21.5 10.5 20 14.5 12 21 Z' }] }),

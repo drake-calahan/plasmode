@@ -1,0 +1,1023 @@
+{
+"note": "decision 204 (d), quatre plans, 40 graines, une image par seconde ; avant : a7c5b743, maintenant : fb5e28c2 (reunie avec claude/t2b-sortie-23, 3565495a ; « Bras coupe » et « vide », 228)",
+"avant": [
+{
+"taille": "1400x966",
+"parties": 160,
+"images": 75367,
+"contact": 28092,
+"204-1": {
+"tenu": 62.8,
+"mediane": 3,
+"p95": 6,
+"pire": 10,
+"presTenu": 33.6,
+"presMediane": 2,
+"presP95": 4,
+"presPire": 7,
+"signesMediane": 53,
+"signesP95": 207
+},
+"204-2": {
+"mediane": 7,
+"sous5": 42,
+"p95": 56,
+"pire": 100
+},
+"genres": [
+{
+"genre": "combat.soi",
+"images": 18.9,
+"pres": 99.8,
+"couvre": 20.6,
+"redit": 48.3
+},
+{
+"genre": "combat.elle",
+"images": 11,
+"pres": 99.5,
+"couvre": 14,
+"redit": 28.8
+},
+{
+"genre": "intention.coupe",
+"images": 4.8,
+"pres": 61.2,
+"couvre": 11.5,
+"redit": 2
+},
+{
+"genre": "reste",
+"images": 11.7,
+"pres": 62.6,
+"couvre": 10,
+"redit": 12.3
+},
+{
+"genre": "bras.use",
+"images": 5.2,
+"pres": 66.5,
+"couvre": 7.4,
+"redit": 79.1
+},
+{
+"genre": "intention.mange",
+"images": 9.7,
+"pres": 21.9,
+"couvre": 7.3,
+"redit": 12
+},
+{
+"genre": "rupture",
+"images": 9.3,
+"pres": 45.4,
+"couvre": 7.1,
+"redit": 4.8
+},
+{
+"genre": "bras.barre",
+"images": 5.1,
+"pres": 74.6,
+"couvre": 6.9,
+"redit": 0
+},
+{
+"genre": "bras.coupe",
+"images": 8.4,
+"pres": 19.9,
+"couvre": 3.7,
+"redit": 0
+},
+{
+"genre": "coeur",
+"images": 8.7,
+"pres": 13,
+"couvre": 3,
+"redit": 0
+},
+{
+"genre": "bras.avance",
+"images": 6.6,
+"pres": 21.3,
+"couvre": 1.8,
+"redit": 2.7
+},
+{
+"genre": "azur",
+"images": 99.9,
+"pres": 12.9,
+"couvre": 1.8,
+"redit": 0
+},
+{
+"genre": "bras.eteint",
+"images": 2.1,
+"pres": 30.7,
+"couvre": 1.1,
+"redit": 11.2
+},
+{
+"genre": "faim",
+"images": 6.8,
+"pres": 26.8,
+"couvre": 1.1,
+"redit": 0
+},
+{
+"genre": "bras.attend",
+"images": 7,
+"pres": 3.3,
+"couvre": 0.8,
+"redit": 52.9
+},
+{
+"genre": "paree",
+"images": 2,
+"pres": 14.7,
+"couvre": 0.5,
+"redit": 4.8
+},
+{
+"genre": "bras.plaie",
+"images": 2.4,
+"pres": 17.7,
+"couvre": 0.3,
+"redit": 0.1
+},
+{
+"genre": "vide",
+"images": 68.2,
+"pres": 0.2,
+"couvre": 0.3,
+"redit": 18
+},
+{
+"genre": "trou",
+"images": 0.2,
+"pres": 63.3,
+"couvre": 0.2,
+"redit": 0
+},
+{
+"genre": "saut",
+"images": 0.4,
+"pres": 43.1,
+"couvre": 0.2,
+"redit": 0
+},
+{
+"genre": "intention.poussee",
+"images": 0.4,
+"pres": 10.9,
+"couvre": 0.1,
+"redit": 0
+},
+{
+"genre": "poussee",
+"images": 0.1,
+"pres": 32.1,
+"couvre": 0.1,
+"redit": 8.5
+},
+{
+"genre": "intention.morsure",
+"images": 0,
+"pres": 91.7,
+"couvre": 0.1,
+"redit": 0
+},
+{
+"genre": "bulle",
+"images": 13.9,
+"pres": 1.6,
+"couvre": 0,
+"redit": 0.7
+}
+]
+},
+{
+"taille": "823x707",
+"parties": 160,
+"images": 75367,
+"contact": 28092,
+"204-1": {
+"tenu": 62.8,
+"mediane": 3,
+"p95": 6,
+"pire": 10,
+"presTenu": 33.1,
+"presMediane": 2,
+"presP95": 4,
+"presPire": 7,
+"signesMediane": 53,
+"signesP95": 197
+},
+"204-2": {
+"mediane": 0,
+"sous5": 56.3,
+"p95": 50,
+"pire": 100
+},
+"genres": [
+{
+"genre": "combat.soi",
+"images": 17.2,
+"pres": 99.8,
+"couvre": 13.8,
+"redit": 44.9
+},
+{
+"genre": "reste",
+"images": 11.9,
+"pres": 63.1,
+"couvre": 12.3,
+"redit": 11
+},
+{
+"genre": "intention.coupe",
+"images": 4.8,
+"pres": 60.6,
+"couvre": 12.2,
+"redit": 2
+},
+{
+"genre": "combat.elle",
+"images": 12.6,
+"pres": 99.6,
+"couvre": 11.6,
+"redit": 25.3
+},
+{
+"genre": "bras.barre",
+"images": 5.1,
+"pres": 73,
+"couvre": 8.1,
+"redit": 0
+},
+{
+"genre": "rupture",
+"images": 9.3,
+"pres": 45.8,
+"couvre": 7.7,
+"redit": 4.7
+},
+{
+"genre": "intention.mange",
+"images": 9.7,
+"pres": 22,
+"couvre": 7,
+"redit": 12
+},
+{
+"genre": "bras.use",
+"images": 5.2,
+"pres": 64.3,
+"couvre": 5.6,
+"redit": 78.8
+},
+{
+"genre": "faim",
+"images": 6.8,
+"pres": 24,
+"couvre": 3.7,
+"redit": 0
+},
+{
+"genre": "bras.coupe",
+"images": 8.4,
+"pres": 19.7,
+"couvre": 3.5,
+"redit": 0
+},
+{
+"genre": "coeur",
+"images": 8.7,
+"pres": 14.7,
+"couvre": 2.8,
+"redit": 0
+},
+{
+"genre": "bulle",
+"images": 13.9,
+"pres": 2.1,
+"couvre": 2.3,
+"redit": 0.7
+},
+{
+"genre": "azur",
+"images": 99.9,
+"pres": 12.7,
+"couvre": 2.1,
+"redit": 0
+},
+{
+"genre": "bras.eteint",
+"images": 2.1,
+"pres": 31.2,
+"couvre": 1.2,
+"redit": 9.8
+},
+{
+"genre": "bras.plaie",
+"images": 2.4,
+"pres": 20.2,
+"couvre": 1.1,
+"redit": 0.1
+},
+{
+"genre": "bras.avance",
+"images": 6.7,
+"pres": 21.9,
+"couvre": 1.1,
+"redit": 2.7
+},
+{
+"genre": "bras.attend",
+"images": 7,
+"pres": 3.8,
+"couvre": 0.9,
+"redit": 52.8
+},
+{
+"genre": "trou",
+"images": 0.2,
+"pres": 79.3,
+"couvre": 0.9,
+"redit": 0
+},
+{
+"genre": "paree",
+"images": 2,
+"pres": 14.9,
+"couvre": 0.9,
+"redit": 4.8
+},
+{
+"genre": "vide",
+"images": 68.2,
+"pres": 0.3,
+"couvre": 0.7,
+"redit": 18
+},
+{
+"genre": "saut",
+"images": 0.3,
+"pres": 46.4,
+"couvre": 0.3,
+"redit": 0
+},
+{
+"genre": "intention.poussee",
+"images": 0.4,
+"pres": 9,
+"couvre": 0.2,
+"redit": 0
+},
+{
+"genre": "poussee",
+"images": 0.1,
+"pres": 30.2,
+"couvre": 0.1,
+"redit": 8.5
+},
+{
+"genre": "intention.morsure",
+"images": 0,
+"pres": 91.7,
+"couvre": 0,
+"redit": 0
+}
+]
+},
+{
+"taille": "390x844",
+"parties": 160,
+"images": 75367,
+"contact": 28092,
+"204-1": {
+"tenu": 79,
+"mediane": 2,
+"p95": 5,
+"pire": 9,
+"presTenu": 60.6,
+"presMediane": 1,
+"presP95": 3,
+"presPire": 6,
+"signesMediane": 36,
+"signesP95": 145
+},
+"204-2": {
+"mediane": 0,
+"sous5": 80.6,
+"p95": 47,
+"pire": 100
+},
+"genres": [
+{
+"genre": "intention.coupe",
+"images": 4.8,
+"pres": 61.5,
+"couvre": 20,
+"redit": 2
+},
+{
+"genre": "faim",
+"images": 6.7,
+"pres": 24.4,
+"couvre": 15.5,
+"redit": 0
+},
+{
+"genre": "reste",
+"images": 11.1,
+"pres": 34.3,
+"couvre": 10.1,
+"redit": 8
+},
+{
+"genre": "rupture",
+"images": 9.3,
+"pres": 39.6,
+"couvre": 10.1,
+"redit": 4.6
+},
+{
+"genre": "intention.mange",
+"images": 9.7,
+"pres": 22.9,
+"couvre": 9.7,
+"redit": 12
+},
+{
+"genre": "combat.elle",
+"images": 17.1,
+"pres": 78.3,
+"couvre": 8.4,
+"redit": 22.7
+},
+{
+"genre": "coeur",
+"images": 8.7,
+"pres": 24,
+"couvre": 5.1,
+"redit": 0
+},
+{
+"genre": "combat.soi",
+"images": 11.9,
+"pres": 71.8,
+"couvre": 4.5,
+"redit": 38.4
+},
+{
+"genre": "bras.barre",
+"images": 5.1,
+"pres": 51.1,
+"couvre": 2.9,
+"redit": 0
+},
+{
+"genre": "vide",
+"images": 68.2,
+"pres": 1,
+"couvre": 2.7,
+"redit": 18
+},
+{
+"genre": "bras.coupe",
+"images": 8.4,
+"pres": 11.2,
+"couvre": 2.6,
+"redit": 0
+},
+{
+"genre": "bras.use",
+"images": 5.2,
+"pres": 41.5,
+"couvre": 1.9,
+"redit": 78
+},
+{
+"genre": "bras.attend",
+"images": 7,
+"pres": 2.7,
+"couvre": 1.4,
+"redit": 52.2
+},
+{
+"genre": "bras.eteint",
+"images": 2.1,
+"pres": 15.4,
+"couvre": 1.2,
+"redit": 7.3
+},
+{
+"genre": "bras.plaie",
+"images": 2.4,
+"pres": 10.9,
+"couvre": 0.8,
+"redit": 0
+},
+{
+"genre": "trou",
+"images": 0.2,
+"pres": 67.2,
+"couvre": 0.7,
+"redit": 0
+},
+{
+"genre": "intention.poussee",
+"images": 0.4,
+"pres": 22.1,
+"couvre": 0.7,
+"redit": 0
+},
+{
+"genre": "bras.avance",
+"images": 6.7,
+"pres": 18.4,
+"couvre": 0.7,
+"redit": 2.7
+},
+{
+"genre": "paree",
+"images": 2,
+"pres": 13.5,
+"couvre": 0.5,
+"redit": 4.8
+},
+{
+"genre": "poussee",
+"images": 0.1,
+"pres": 27.4,
+"couvre": 0.3,
+"redit": 4.7
+},
+{
+"genre": "bulle",
+"images": 13.9,
+"pres": 0,
+"couvre": 0,
+"redit": 0.7
+},
+{
+"genre": "intention.morsure",
+"images": 0,
+"pres": 91.7,
+"couvre": 0,
+"redit": 0
+}
+]
+}
+],
+"maintenant": [
+{
+"taille": "1400x966",
+"parties": 160,
+"images": 73890,
+"contact": 28588,
+"carnet": 60.6,
+"204-1": {
+"tenu": 96.7,
+"sansVide": 99.9,
+"presSansVide": 100,
+"mediane": 1,
+"p95": 3,
+"pire": 5,
+"presTenu": 99.2,
+"presMediane": 1,
+"presP95": 1,
+"presPire": 2,
+"signesMediane": 4,
+"signesP95": 42
+},
+"204-2": {
+"mediane": 0,
+"sous5": 99,
+"p95": 0,
+"pire": 96
+},
+"genres": [
+{
+"genre": "signe.perte",
+"images": 29.9,
+"duree": 3,
+"dureeP95": 32,
+"signes": 19,
+"pres": 51.9,
+"couvre": 39,
+"pire": 67,
+"redit": 0,
+"ou": "",
+"mots": [
+"Tu perds ici : N s (11185)",
+"Azur perd ici : N s (10945)"
+]
+},
+{
+"genre": "vide",
+"images": 61.7,
+"duree": 266,
+"dureeP95": 461,
+"signes": 4,
+"pres": 0.6,
+"couvre": 28.5,
+"pire": 80,
+"redit": 20.9,
+"ou": "vide 17, panneau 4",
+"mots": [
+"vide (49940)"
+]
+},
+{
+"genre": "signe.brasCoupe",
+"images": 13,
+"duree": 16,
+"dureeP95": 42,
+"signes": 10,
+"pres": 35.2,
+"couvre": 19.1,
+"pire": 79,
+"redit": 0,
+"ou": "",
+"mots": [
+"Bras coupé (9614)"
+]
+},
+{
+"genre": "signe.bras",
+"images": 8.6,
+"duree": 10,
+"dureeP95": 15,
+"signes": 20,
+"pres": 4.1,
+"couvre": 9,
+"pire": 96,
+"redit": 0,
+"ou": "",
+"mots": [
+"Appel s'éteint : N s (6327)",
+"Morsure s'éteint : N s (535)"
+]
+},
+{
+"genre": "signe.coupeAzur",
+"images": 4.5,
+"duree": 6,
+"dureeP95": 11,
+"signes": 21,
+"pres": 60,
+"couvre": 3.2,
+"pire": 31,
+"redit": 20.1,
+"ou": "bulle 20",
+"mots": [
+"Coupe d'Azur dans N s (3319)"
+]
+},
+{
+"genre": "signe.part",
+"images": 0.5,
+"duree": 10,
+"dureeP95": 10,
+"signes": 10,
+"pres": 2,
+"couvre": 1.2,
+"pire": 85,
+"redit": 0,
+"ou": "",
+"mots": [
+"naît : N s (399)"
+]
+},
+{
+"genre": "puce",
+"images": 4.9,
+"duree": 6,
+"dureeP95": 11,
+"signes": 7,
+"pres": 0.4,
+"couvre": 0.1,
+"pire": 2,
+"redit": 0,
+"ou": "",
+"mots": [
+"Artère (987)",
+"Tronc (911)",
+"Pont (909)",
+"Veine en déclin (856)"
+]
+},
+{
+"genre": "azur",
+"images": 18.5,
+"duree": 82,
+"dureeP95": 111,
+"signes": 4,
+"pres": 0,
+"couvre": 0,
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"Azur (13640)"
+]
+}
+]
+},
+{
+"taille": "823x707",
+"parties": 160,
+"images": 73890,
+"contact": 28588,
+"carnet": 60.6,
+"204-1": {
+"tenu": 96.7,
+"sansVide": 99.9,
+"presSansVide": 100,
+"mediane": 1,
+"p95": 3,
+"pire": 5,
+"presTenu": 99.1,
+"presMediane": 1,
+"presP95": 1,
+"presPire": 2,
+"signesMediane": 4,
+"signesP95": 42
+},
+"204-2": {
+"mediane": 0,
+"sous5": 99,
+"p95": 0,
+"pire": 100
+},
+"genres": [
+{
+"genre": "vide",
+"images": 61.7,
+"duree": 266,
+"dureeP95": 461,
+"signes": 4,
+"pres": 0.8,
+"couvre": 38.8,
+"pire": 80,
+"redit": 20.9,
+"ou": "vide 17, panneau 4",
+"mots": [
+"vide (49940)"
+]
+},
+{
+"genre": "signe.perte",
+"images": 29.9,
+"duree": 3,
+"dureeP95": 33,
+"signes": 19,
+"pres": 51.1,
+"couvre": 33.3,
+"pire": 76,
+"redit": 0,
+"ou": "",
+"mots": [
+"Tu perds ici : N s (11180)",
+"Azur perd ici : N s (10924)"
+]
+},
+{
+"genre": "signe.brasCoupe",
+"images": 13,
+"duree": 15,
+"dureeP95": 42,
+"signes": 10,
+"pres": 36.6,
+"couvre": 17.9,
+"pire": 79,
+"redit": 0,
+"ou": "",
+"mots": [
+"Bras coupé (9615)"
+]
+},
+{
+"genre": "signe.bras",
+"images": 8.7,
+"duree": 10,
+"dureeP95": 15,
+"signes": 20,
+"pres": 3.8,
+"couvre": 6.9,
+"pire": 100,
+"redit": 0,
+"ou": "",
+"mots": [
+"Appel s'éteint : N s (6332)",
+"Morsure s'éteint : N s (535)"
+]
+},
+{
+"genre": "signe.coupeAzur",
+"images": 4.5,
+"duree": 6,
+"dureeP95": 11,
+"signes": 21,
+"pres": 55.6,
+"couvre": 2,
+"pire": 28,
+"redit": 20.1,
+"ou": "bulle 20",
+"mots": [
+"Coupe d'Azur dans N s (3319)"
+]
+},
+{
+"genre": "signe.part",
+"images": 0.5,
+"duree": 10,
+"dureeP95": 10,
+"signes": 10,
+"pres": 3.5,
+"couvre": 1.1,
+"pire": 85,
+"redit": 0,
+"ou": "",
+"mots": [
+"naît : N s (399)"
+]
+},
+{
+"genre": "puce",
+"images": 4.9,
+"duree": 6,
+"dureeP95": 11,
+"signes": 7,
+"pres": 0.3,
+"couvre": 0,
+"pire": 1,
+"redit": 0,
+"ou": "",
+"mots": [
+"Artère (987)",
+"Tronc (911)",
+"Pont (910)",
+"Veine en déclin (836)"
+]
+},
+{
+"genre": "azur",
+"images": 18.5,
+"duree": 82,
+"dureeP95": 111,
+"signes": 4,
+"pres": 0,
+"couvre": 0,
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"Azur (13640)"
+]
+}
+]
+},
+{
+"taille": "390x844",
+"parties": 160,
+"images": 73890,
+"contact": 28588,
+"carnet": 60.6,
+"204-1": {
+"tenu": 96.8,
+"sansVide": 100,
+"presSansVide": 100,
+"mediane": 1,
+"p95": 3,
+"pire": 5,
+"presTenu": 99.3,
+"presMediane": 0,
+"presP95": 1,
+"presPire": 2,
+"signesMediane": 4,
+"signesP95": 42
+},
+"204-2": {
+"mediane": 0,
+"sous5": 99,
+"p95": 0,
+"pire": 100
+},
+"genres": [
+{
+"genre": "vide",
+"images": 61.7,
+"duree": 266,
+"dureeP95": 461,
+"signes": 4,
+"pres": 1.1,
+"couvre": 70.8,
+"pire": 100,
+"redit": 20.9,
+"ou": "vide 17, panneau 4",
+"mots": [
+"vide (49940)"
+]
+},
+{
+"genre": "signe.perte",
+"images": 29.7,
+"duree": 3,
+"dureeP95": 33,
+"signes": 19,
+"pres": 23,
+"couvre": 18.7,
+"pire": 100,
+"redit": 0,
+"ou": "",
+"mots": [
+"Tu perds ici : N s (10976)",
+"Azur perd ici : N s (10952)"
+]
+},
+{
+"genre": "signe.brasCoupe",
+"images": 13,
+"duree": 16,
+"dureeP95": 42,
+"signes": 10,
+"pres": 34.6,
+"couvre": 5.8,
+"pire": 81,
+"redit": 0,
+"ou": "",
+"mots": [
+"Bras coupé (9624)"
+]
+},
+{
+"genre": "signe.bras",
+"images": 8.7,
+"duree": 10,
+"dureeP95": 16,
+"signes": 20,
+"pres": 7.4,
+"couvre": 4.1,
+"pire": 77,
+"redit": 0,
+"ou": "",
+"mots": [
+"Appel s'éteint : N s (6335)",
+"Morsure s'éteint : N s (535)"
+]
+},
+{
+"genre": "signe.coupeAzur",
+"images": 4.5,
+"duree": 6,
+"dureeP95": 11,
+"signes": 21,
+"pres": 25.6,
+"couvre": 0.5,
+"pire": 16,
+"redit": 20.1,
+"ou": "bulle 20",
+"mots": [
+"Coupe d'Azur dans N s (3313)",
+"coupe : N s (6)"
+]
+},
+{
+"genre": "puce",
+"images": 4.5,
+"duree": 6,
+"dureeP95": 11,
+"signes": 7,
+"pres": 0.1,
+"couvre": 0,
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"Artère (911)",
+"Pont (885)",
+"Tronc (859)",
+"Veine en déclin (533)"
+]
+},
+{
+"genre": "signe.part",
+"images": 0.5,
+"duree": 10,
+"dureeP95": 10,
+"signes": 10,
+"pres": 4.8,
+"couvre": 0,
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"naît : N s (399)"
+]
+}
+]
+}
+]
+}

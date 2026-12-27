@@ -147,7 +147,8 @@ test('U1e (c) Le détour : chaque cran du Pouls dit ce qu\'il fait et ce qu\'il 
   assert.ok(R, 'la rangée du cran');
   // (vu au banc final-2, detour-40-pouls : 193 et 177 px pour une colonne de 165. Forme d'avant :
   //   ['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher'])
-  assert.deepEqual(R.crans.map(c => c.effet), ['un chemin : coupé, délié', 'deux chemins tiennent', 'plus de chemins, cher']);
+  // (T2b-16, décision 244) Formes d'avant : « un chemin : coupé, délié », « Délié : une part de ton corps… »
+  assert.deepEqual(R.crans.map(c => c.effet), ['un chemin seul, fragile', 'deux chemins tiennent', 'plus de chemins, cher']);
   assert.deepEqual(R.crans.map(c => c.etat), R.crans.map(c => (c.courant ? 'en cours' : '')));
   assert.equal(R.crans.filter(c => c.etat === 'en cours').length, 1);
   for (const c of R.crans) conforme(c.effet, 'effet du cran');
@@ -170,7 +171,7 @@ test('U1e (c) Le détour : chaque cran du Pouls dit ce qu\'il fait et ce qu\'il 
     '.hud .cran .etat { position: absolute; right: calc(8px * var(--e, 1)); top: calc(3px * var(--e, 1)); font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); color: #ffd27a; }']) assert.ok(STYLE.includes(r), `STYLE porte : ${r}`);
 });
 
-test('U1e (c) Premier contact : l\'Humeur s\'écrit « de − 10 à + 3 » et dit ce qu\'elle fait ; le laborantin et la Vigilance sont expliqués', () => {
+test('U1e (c) et 244, Premier contact : l\'Humeur dit ce qu\'elle fait, sans chiffre à l\'acte I ; le laborantin et la Vigilance sont expliqués', () => {
   const t = A1.feuilleTraiterCartes({ souche: 2, reste: 180, cellules: 66, tresor: 15, humeur: -10 });
   // (corrigé avant le code : la feuille en cartes doit tenir dans HAUTEUR_FEUILLE × e, merci-u1 ; une ligne de plus au Vu
   // et des effets de 5 et 6 lignes la débordaient (255 px dans 200 à 823 × 707). L'Humeur se dit sur la carte Épargner, le
@@ -179,12 +180,14 @@ test('U1e (c) Premier contact : l\'Humeur s\'écrit « de − 10 à + 3 » et di
   //   assert.equal(t.vu[1], 'Humeur : ce qu\'Azur pense de toi. À − 5 ou moins, elle vise ton cœur.');
   //   assert.equal(t.effets.devorer, 'Toute Azur meurt et tombe au sol en lysat. Le laborantin, qui observe la boîte, le saura : Vigilance + 4 au lieu suivant. Plus elle monte, plus tôt il intervient.');
   //   assert.equal(…({ souche: 2, humeur: 1 }).effets.epargner, 'Son Humeur passe de + 1 à + 4. Tes Morsures sur elle sont levées ; elle reviendra.');)
-  assert.equal(t.effets.epargner, 'Son Humeur passe de − 10 à + 3 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
+  // (T2b-16, décision 244) À l'acte I, sans chiffre ; la forme d'avant reste à l'acte II, où le Troc et le Pacte le demandent
+  assert.equal(t.effets.epargner, 'Elle ne t\'en veut plus : elle épargnera ton cœur plus volontiers. Tes Morsures sont levées ; elle reviendra.');
+  assert.equal(A1.feuilleTraiterCartes({ souche: 2, humeur: -10, acte2: true }).effets.epargner, 'Son Humeur passe de − 10 à + 3 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
   assert.doesNotMatch(t.effets.epargner, /→/);
   assert.equal(t.vu.length, 1, 'le Vu garde sa ligne');
   // (refondu au lot S1-1d, S1-07 ; forme d'avant : « Toute Azur meurt en lysat. … »)
   assert.equal(t.effets.devorer, 'Toute Azur meurt et nourrit le sol. Le laborantin qui t\'observe le saura : Vigilance + 4, il interviendra plus tôt.');
-  assert.equal(A1.feuilleTraiterCartes({ souche: 2, humeur: 1 }).effets.epargner, 'Son Humeur passe de + 1 à + 4 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
+  assert.equal(A1.feuilleTraiterCartes({ souche: 2, humeur: 1, acte2: true }).effets.epargner, 'Son Humeur passe de + 1 à + 4 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
   for (const x of [...t.vu, t.effets.devorer, t.effets.epargner]) conforme(x, 'carte Traiter');
 });
 
@@ -233,7 +236,7 @@ test('U1e (c) Premier contact : la bulle Délié se pose sur la part séparée e
   assert.equal(b.id, 'delie');
   assert.equal(b.ancre.genre, 'monde', 'sur la carte, plus sous l\'Économie');
   assert.ok(b.ancre.y === 14 && b.ancre.x >= 15 && b.ancre.x <= 17, `sur la part séparée (${b.ancre.x}, ${b.ancre.y})`);
-  assert.equal(b.texte, 'Délié : cette part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, touche-la.');   // (décision 157 d : un toucher la recoud ; avant : « pose un Appel sur elle »)
+  assert.equal(b.texte, 'Bras coupé : cette part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, touche-la.');   // (décision 157 d : un toucher la recoud ; avant : « pose un Appel sur elle »)
   conforme(b.texte, 'bulle Délié');
 });
 

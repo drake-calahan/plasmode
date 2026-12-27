@@ -41,7 +41,8 @@ const MUTATIONS = [
   ['G12', 'le cran de la Retenue attend la trame', HU, 'tenu: k === (feuille.cranChoisi ?? l.cran) };', 'tenu: k === l.cran };', ['tests/gestes-acte2.test.mjs']],
   ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, ': d.panneaux ? P.carnet.y - h - 4 : d.alerte', ': d.alerte', fenetre],
   // S1-03, les coups subis
-  ['X1', 'une séparation sans mort reste muette', RE, 'if (delie >= 0 && t - ticRupture > APPARIEMENT) separe(vue, delie);', '', ressenti],
+  // (motif refondu, décision 205 e ; forme d'avant : « if (delie && t - ticRupture > APPARIEMENT) { »)
+  ['X1', 'une séparation sans mort reste muette', RE, 'if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) separe(vue, delie);', '', ressenti],
   ['X2', 'une séparation dite en plus de sa rupture', RE, 'export const APPARIEMENT = 10;', 'export const APPARIEMENT = 0;', ressenti],
   ['X3', 'Azur morte ne se dit pas', RE, "annonces.push({ cle: 'rivaleMorte', texte: ligneRivaleMorte(v.souche) });", '', ressenti],
   ['X4', 'Azur dite morte dès que sa voie est à zéro', RE, 'vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0)', 'vue.voies[VO_RESTE] === 0', ressenti],
@@ -99,7 +100,7 @@ const MUTATIONS = [
   ['C23', 'un réglage peut-être libre refusé sans la règle', CT, 'verrous[p] !== finCommune && verrous[p]', 'verrous[p]', gestes],
   ['C24', 'une Morsure due attend derrière une feuille', CT, 'if (pioche || fantome || question || feuille) { morsureDue', 'if (pioche || fantome || question || feuille) return; if (false) { morsureDue', gestes],
   ['C25', 'une Morsure due sans borne', CT, 'ATTENTE_MORSURE = 120;', 'ATTENTE_MORSURE = Infinity;', gestes],
-  ['C26', 'le message d\'une Morsure due perdu au premier bouton', CT, ": morsureDue ? { cle: 'morsureDue' } : appelsDus", ': appelsDus', gestes],
+  ['C26', 'le message d\'une Morsure due perdu au premier bouton', CT, ": morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus", ': appelsDus', gestes],   // (motif refondu, décision 211-4)
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

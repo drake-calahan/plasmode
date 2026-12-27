@@ -31,6 +31,7 @@ const SEL = ['tests/sel-habituation.test.mjs', 'tests/laborantin-acte2.test.mjs'
 const OBJ = ['tests/objectifs-acte2.test.mjs'];
 const DEP = ['tests/deplacer-coeur.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; D83c : la cible d'un ordre du cœur se juge par butDuCoeur, plus par distanceDansCorps)
   ['S61a', 'J3-61 (a) : hab non hérité à la naissance', 'src/logique/croissance.js', '    hab[j] = hab[i];\n', '', SEL],
   ['S61b', 'J3-61 (b) : autodigestion rendue au stock (la provision de la cellule) au lieu du brûlé', 'src/logique/sel.js',
     'brule[k] += q; cu.pertes[k] += q;', 'monde.provision[k][i] += q; cu.pertes[k] += q;', SEL],
@@ -65,7 +66,7 @@ const MUTATIONS = [
   ['D83b', 'J3-83 (b) : pas fait sous 2 S', 'src/logique/coeur.js',
     'rythme - 1 || (!gratuit && !(H.tresor[0] >= PRIX_PAS_COEUR))) continue;', 'rythme - 1) continue;', DEP],
   ['D83c', 'J3-83 (c) : cible hors du corps acceptée', 'src/logique/commandes.js',
-    "  if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }\n", '', DEP],
+    "  if (butDuCoeur(monde, org, cs[h].cellule, i) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }\n", '', DEP],
   // (forme d'avant : appelé aussi au tic ≡ 4 ; depuis la décision 165 e, avancerDeplacements vérifie lui-même son rythme (rythmePas) et cet appel n'y fait plus rien)
   ['D83d', 'J3-83 (d) : deux pas par seconde (deux passages au tic ≡ 9)', 'src/logique/coeur.js',
     '  if (neuf) avancerDeplacements(monde);', '  if (neuf) { avancerDeplacements(monde); avancerDeplacements(monde); }', DEP],

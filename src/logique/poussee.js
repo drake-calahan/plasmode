@@ -27,7 +27,7 @@ import { refuser } from './commandes.js';
 import { fluxOuvert } from './coeur.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
-import { tracerPoussee, jugerChemin, directionLibre, CHEMIN_MAX } from './chemin-poussee.js';
+import { retracerPoussee, jugerChemin, directionLibre, CHEMIN_MAX } from './chemin-poussee.js';
 import { POUSSEE_CADENCE, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PP_EPINGLE, PP_N, PP_FAITES, PP_PRIX, PP_PAYE, PP_FIN, PP_PREMIER, PP_LARGEUR } from './trame-format.js';
 
 /**
@@ -177,7 +177,7 @@ function faireCellule(monde, org, p) {
   let d = p.faites < p.n && p.but === but && e.type !== TYPE_RELIER && proprio[i] === id && tDelie[i] < 0 && rendue[i] === 0 ? directionLibre(monde, org, i, p.chemin[p.faites]) : -1;
   if (d < 0) {
     // le chemin se refait, du corps d'à présent : une cellule plus près suffit (l'ordre est donné)
-    const reste = (p.fin - monde.tic) / POUSSEE.cadence, place = cellulesAuPlus(monde, org, H) - p.faites, n = tracerPoussee(monde, org, e, monde.corps[H.cellule], reste < place ? reste : place, PAS, e.type === TYPE_RELIER);
+    const reste = (p.fin - monde.tic) / POUSSEE.cadence, place = cellulesAuPlus(monde, org, H) - p.faites, n = retracerPoussee(monde, org, e, monde.corps[H.cellule], reste < place ? reste : place, PAS, e.type === TYPE_RELIER);
     p.but = but;
     suivre(p, monde.travail.cheminPoussee);
     if (n === 0) return;

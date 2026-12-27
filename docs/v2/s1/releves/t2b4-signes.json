@@ -1,0 +1,1076 @@
+{
+"parties": 160,
+"orphelines": 0,
+"tailles": {
+"1400x966": {
+"images": 147687,
+"pres": 0,
+"sur": 5.5,
+"comptes": 14395,
+"muets": 4.6,
+"minutes": 1275,
+"tours": {
+"parMinute": 1.29,
+"avec": {
+"mediane": 2,
+"p95": 25,
+"pire": 51
+}
+},
+"sautent": {
+"combat": 2329,
+"suite": 337,
+"perte": 674,
+"coeurAzur": 1228,
+"coupeAzur": 117,
+"brasCoupe": 487,
+"bras": 1324,
+"part": 240,
+"ordreAzur": 33,
+"coeur": 7,
+"mange": 72
+},
+"croix": {
+"vues": 22193,
+"mot": 0,
+"couvertes": 16.4,
+"signes": {
+"combat": 2369,
+"ordreAzur": 1356,
+"coupeAzur": 11,
+"secondCoeur": 5,
+"part": 13,
+"bras": 15
+},
+"pastilles": 5176,
+"bloques": 0
+},
+"coupes": {
+"la": 19285,
+"dits": 19264,
+"deux": 0,
+"loin": 3407,
+"sur": 0,
+"faux": 0,
+"decale": 0,
+"parPlan": {
+"assaut": {
+"dits": 7992,
+"faux": 0
+},
+"attendre3": {
+"dits": 226,
+"faux": 0
+},
+"trancher": {
+"dits": 4741,
+"faux": 0
+},
+"vivres": {
+"dits": 6305,
+"faux": 0
+}
+}
+},
+"noms": {
+"actifs": 11297,
+"montres": 8294,
+"contact": 0,
+"coeur": 0,
+"croix": 0,
+"signe": 32,
+"azur": 0
+},
+"fleches": {
+"muettes": 0.2,
+"touche": 63.2,
+"trait": 36.8,
+"perdant": 1.1,
+"motsMuets": 0.6,
+"motsLoin": 38.2
+},
+"sauts": {
+"mediane": 2,
+"p95": 20,
+"pire": 36,
+"tenu": 55.4
+}
+},
+"823x707": {
+"images": 147687,
+"pres": 0,
+"sur": 5.4,
+"comptes": 14395,
+"muets": 4.6,
+"minutes": 1273,
+"tours": {
+"parMinute": 1.29,
+"avec": {
+"mediane": 2,
+"p95": 25,
+"pire": 46
+}
+},
+"sautent": {
+"ordreAzur": 46,
+"combat": 2300,
+"suite": 343,
+"perte": 646,
+"coeurAzur": 1204,
+"coupeAzur": 104,
+"brasCoupe": 474,
+"bras": 1267,
+"part": 240,
+"mange": 59,
+"coeur": 24
+},
+"croix": {
+"vues": 22193,
+"mot": 0,
+"couvertes": 16.5,
+"signes": {
+"combat": 2338,
+"ordreAzur": 1400,
+"coupeAzur": 11,
+"bras": 10,
+"secondCoeur": 5,
+"part": 11
+},
+"pastilles": 5176,
+"bloques": 0
+},
+"coupes": {
+"la": 19285,
+"dits": 19267,
+"deux": 0,
+"loin": 3581,
+"sur": 0,
+"faux": 0,
+"decale": 0,
+"parPlan": {
+"assaut": {
+"dits": 7991,
+"faux": 0
+},
+"attendre3": {
+"dits": 226,
+"faux": 0
+},
+"trancher": {
+"dits": 4743,
+"faux": 0
+},
+"vivres": {
+"dits": 6307,
+"faux": 0
+}
+}
+},
+"noms": {
+"actifs": 11297,
+"montres": 8250,
+"contact": 0,
+"coeur": 0,
+"croix": 0,
+"signe": 37,
+"azur": 0
+},
+"fleches": {
+"muettes": 0.3,
+"touche": 66.3,
+"trait": 33.7,
+"perdant": 0.2,
+"motsMuets": 0.8,
+"motsLoin": 34.5
+},
+"sauts": {
+"mediane": 2,
+"p95": 20,
+"pire": 33,
+"tenu": 55.7
+}
+},
+"390x844": {
+"images": 147687,
+"pres": 0,
+"sur": 5.9,
+"comptes": 14395,
+"muets": 4.6,
+"minutes": 1275,
+"tours": {
+"parMinute": 1.25,
+"avec": {
+"mediane": 2,
+"p95": 24,
+"pire": 48
+}
+},
+"sautent": {
+"ordreAzur": 97,
+"combat": 2061,
+"suite": 299,
+"perte": 581,
+"bras": 1203,
+"coupeAzur": 54,
+"brasCoupe": 420,
+"coeurAzur": 1262,
+"part": 305,
+"mange": 102,
+"coeur": 28,
+"morsureAzur": 1
+},
+"croix": {
+"vues": 22193,
+"mot": 0,
+"couvertes": 28.5,
+"signes": {
+"combat": 4068,
+"ordreAzur": 2382,
+"coupeAzur": 4,
+"bras": 5,
+"secondCoeur": 8,
+"part": 13
+},
+"pastilles": 5176,
+"bloques": 0
+},
+"coupes": {
+"la": 19285,
+"dits": 19282,
+"deux": 0,
+"loin": 2175,
+"sur": 0,
+"faux": 0,
+"decale": 0,
+"parPlan": {
+"assaut": {
+"dits": 7998,
+"faux": 0
+},
+"attendre3": {
+"dits": 226,
+"faux": 0
+},
+"trancher": {
+"dits": 4748,
+"faux": 0
+},
+"vivres": {
+"dits": 6310,
+"faux": 0
+}
+}
+},
+"noms": {
+"actifs": 11297,
+"montres": 7093,
+"contact": 0,
+"coeur": 0,
+"croix": 0,
+"signe": 94,
+"azur": 0
+},
+"fleches": {
+"muettes": 1.2,
+"touche": 76.5,
+"trait": 23.5,
+"perdant": 0.5,
+"motsMuets": 1.4,
+"motsLoin": 30.9
+},
+"sauts": {
+"mediane": 2,
+"p95": 19,
+"pire": 34,
+"tenu": 55.5
+}
+}
+},
+"bras": {
+"arretes": 28634.5,
+"sans": 206.5,
+"part": 0.7,
+"cas": 43,
+"longs": 20,
+"attente": 2
+},
+"passages": {
+"tous": 154,
+"dits": 154
+},
+"premieres": {
+"avance": {
+"parties": 160,
+"dites": 155,
+"attente": 1,
+"attenteP95": 80,
+"redites": 108
+},
+"recule": {
+"parties": 144,
+"dites": 140,
+"attente": 1,
+"attenteP95": 123,
+"redites": 92
+},
+"attend": {
+"parties": 126,
+"dites": 110,
+"attente": 2,
+"attenteP95": 4,
+"redites": 69
+},
+"passe": {
+"parties": 160,
+"dites": 160,
+"attente": 2,
+"attenteP95": 2,
+"redites": 24
+},
+"bloque": {
+"parties": 129,
+"dites": 123,
+"attente": 2,
+"attenteP95": 116,
+"redites": 31
+},
+"coupe": {
+"parties": 111,
+"dites": 101,
+"attente": 3,
+"attenteP95": 55,
+"redites": 22
+},
+"ciseaux": {
+"parties": 129,
+"dites": 121,
+"attente": 1,
+"attenteP95": 83,
+"redites": 24
+},
+"mord": {
+"parties": 2,
+"dites": 2,
+"attente": 1,
+"attenteP95": 1,
+"redites": 0
+},
+"finit": {
+"parties": 15,
+"dites": 15,
+"attente": 2,
+"attenteP95": 11,
+"redites": 2
+},
+"coeurAzur": {
+"parties": 118,
+"dites": 116,
+"attente": 2,
+"attenteP95": 35,
+"redites": 4
+},
+"mange": {
+"parties": 51,
+"dites": 46,
+"attente": 1,
+"attenteP95": 28,
+"redites": 7
+},
+"nait": {
+"parties": 72,
+"dites": 62,
+"attente": 2,
+"attenteP95": 60,
+"redites": 15
+},
+"second": {
+"parties": 26,
+"dites": 26,
+"attente": 2,
+"attenteP95": 51,
+"redites": 4
+},
+"secondAzur": {
+"parties": 7,
+"dites": 7,
+"attente": 2,
+"attenteP95": 15,
+"redites": 1
+},
+"presse": {
+"parties": 66,
+"dites": 48,
+"attente": 1,
+"attenteP95": 8,
+"redites": 10
+},
+"ordreAzur": {
+"parties": 160,
+"dites": 160,
+"attente": 2,
+"attenteP95": 4,
+"redites": 0
+},
+"odeur": {
+"parties": 160,
+"dites": 160,
+"attente": 2,
+"attenteP95": 2,
+"redites": 0
+},
+"coeurPerdu": {
+"parties": 0,
+"dites": 0,
+"attente": null,
+"attenteP95": null,
+"redites": 0
+}
+},
+"cas": [
+{
+"plan": "assaut",
+"graine": 9,
+"numero": 6,
+"tic": 4940,
+"fin": 4940,
+"etat": "plein",
+"dans": 140,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 90,
+"y": 57,
+"loin": 0
+},
+{
+"plan": "assaut",
+"graine": 9,
+"numero": 6,
+"tic": 4965,
+"fin": 4970,
+"etat": "plein",
+"dans": 120,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 90,
+"y": 57,
+"loin": 0
+},
+{
+"plan": "assaut",
+"graine": 9,
+"numero": 6,
+"tic": 5010,
+"fin": 5010,
+"etat": "plein",
+"dans": 70,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 90,
+"y": 57,
+"loin": 0
+},
+{
+"plan": "assaut",
+"graine": 9,
+"numero": 6,
+"tic": 5040,
+"fin": 5050,
+"etat": "plein",
+"dans": 40,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 90,
+"y": 57,
+"loin": 0
+},
+{
+"plan": "assaut",
+"graine": 18,
+"numero": 7,
+"tic": 2600,
+"fin": 2605,
+"etat": "plein",
+"dans": 100,
+"dabord": false,
+"route": false,
+"garde": "8 cellules sur 8",
+"x": 49,
+"y": 58,
+"loin": 0
+},
+{
+"plan": "assaut",
+"graine": 18,
+"numero": 15,
+"tic": 5690,
+"fin": 5745,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "4 cellules sur 8",
+"x": 91,
+"y": 58,
+"loin": 0
+},
+{
+"plan": "assaut",
+"graine": 22,
+"numero": 10,
+"tic": 5245,
+"fin": 5355,
+"etat": "plein",
+"dans": 120,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 92,
+"y": 55,
+"loin": 0
+},
+{
+"plan": "assaut",
+"graine": 22,
+"numero": 10,
+"tic": 5590,
+"fin": 5675,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 92,
+"y": 55,
+"loin": 0
+},
+{
+"plan": "assaut",
+"graine": 22,
+"numero": 10,
+"tic": 5830,
+"fin": 5975,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "4 cellules sur 8",
+"x": 92,
+"y": 55,
+"loin": 0
+},
+{
+"plan": "assaut",
+"graine": 36,
+"numero": 13,
+"tic": 4590,
+"fin": 4595,
+"etat": "plein",
+"dans": 30,
+"dabord": false,
+"route": false,
+"garde": "8 cellules sur 8",
+"x": 49,
+"y": 57,
+"loin": 0
+},
+{
+"plan": "trancher",
+"graine": 10,
+"numero": 4,
+"tic": 2730,
+"fin": 2875,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "6 cellules sur 8",
+"x": 49,
+"y": 59,
+"loin": 0
+},
+{
+"plan": "trancher",
+"graine": 27,
+"numero": 6,
+"tic": 4845,
+"fin": 4855,
+"etat": "plein",
+"dans": 120,
+"dabord": false,
+"route": false,
+"garde": null,
+"x": 48,
+"y": 58,
+"loin": 0
+},
+{
+"plan": "trancher",
+"graine": 30,
+"numero": 4,
+"tic": 4320,
+"fin": 4395,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "7 cellules sur 8",
+"x": 50,
+"y": 58,
+"loin": 0
+},
+{
+"plan": "trancher",
+"graine": 36,
+"numero": 4,
+"tic": 1600,
+"fin": 1605,
+"etat": "plein",
+"dans": 120,
+"dabord": false,
+"route": false,
+"garde": "8 cellules sur 8",
+"x": 48,
+"y": 58,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 1,
+"numero": 7,
+"tic": 2770,
+"fin": 2770,
+"etat": "plein",
+"dans": 130,
+"dabord": false,
+"route": false,
+"garde": "2 cellules sur 8",
+"x": 67,
+"y": 37,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 1,
+"numero": 7,
+"tic": 2795,
+"fin": 2800,
+"etat": "plein",
+"dans": 110,
+"dabord": false,
+"route": false,
+"garde": "3 cellules sur 8",
+"x": 67,
+"y": 37,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 1,
+"numero": 7,
+"tic": 2840,
+"fin": 2850,
+"etat": "plein",
+"dans": 60,
+"dabord": false,
+"route": false,
+"garde": "3 cellules sur 8",
+"x": 67,
+"y": 37,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 1,
+"numero": 7,
+"tic": 2875,
+"fin": 2880,
+"etat": "plein",
+"dans": 30,
+"dabord": false,
+"route": false,
+"garde": "3 cellules sur 8",
+"x": 67,
+"y": 37,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 2,
+"numero": 6,
+"tic": 2430,
+"fin": 2435,
+"etat": "attente",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "8 cellules sur 8",
+"x": 47,
+"y": 57,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 6,
+"numero": 4,
+"tic": 1630,
+"fin": 1775,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "5 cellules sur 8",
+"x": 68,
+"y": 39,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 18,
+"numero": 11,
+"tic": 2430,
+"fin": 2435,
+"etat": "attente",
+"dans": null,
+"dabord": false,
+"route": false,
+"garde": "8 cellules sur 8",
+"x": 48,
+"y": 58,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 18,
+"numero": 7,
+"tic": 2855,
+"fin": 2885,
+"etat": "plein",
+"dans": 140,
+"dabord": false,
+"route": false,
+"garde": "3 cellules sur 8",
+"x": 67,
+"y": 37,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 18,
+"numero": 7,
+"tic": 3040,
+"fin": 3155,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "4 cellules sur 8",
+"x": 67,
+"y": 37,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 22,
+"numero": 13,
+"tic": 3670,
+"fin": 3690,
+"etat": "plein",
+"dans": 100,
+"dabord": false,
+"route": false,
+"garde": "2 cellules sur 8",
+"x": 69,
+"y": 76,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 22,
+"numero": 13,
+"tic": 3755,
+"fin": 3755,
+"etat": "plein",
+"dans": 20,
+"dabord": false,
+"route": false,
+"garde": "3 cellules sur 8",
+"x": 69,
+"y": 76,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 25,
+"numero": 9,
+"tic": 2690,
+"fin": 2690,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 68,
+"y": 36,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 25,
+"numero": 9,
+"tic": 2715,
+"fin": 2790,
+"etat": "plein",
+"dans": 130,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 68,
+"y": 36,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 25,
+"numero": 9,
+"tic": 2830,
+"fin": 2835,
+"etat": "plein",
+"dans": 10,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 68,
+"y": 36,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 25,
+"numero": 10,
+"tic": 3070,
+"fin": 3100,
+"etat": "plein",
+"dans": 140,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 68,
+"y": 36,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 25,
+"numero": 10,
+"tic": 3130,
+"fin": 3180,
+"etat": "plein",
+"dans": 80,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 68,
+"y": 36,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 25,
+"numero": 11,
+"tic": 3430,
+"fin": 3490,
+"etat": "plein",
+"dans": 140,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 68,
+"y": 36,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 25,
+"numero": 11,
+"tic": 3515,
+"fin": 3565,
+"etat": "plein",
+"dans": 60,
+"dabord": false,
+"route": false,
+"garde": "1 cellule sur 8",
+"x": 68,
+"y": 36,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 29,
+"numero": 9,
+"tic": 2110,
+"fin": 2115,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "6 cellules sur 8",
+"x": 67,
+"y": 37,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 30,
+"numero": 6,
+"tic": 1920,
+"fin": 1925,
+"etat": "plein",
+"dans": 80,
+"dabord": false,
+"route": false,
+"garde": "8 cellules sur 8",
+"x": 67,
+"y": 77,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 30,
+"numero": 7,
+"tic": 1920,
+"fin": 1925,
+"etat": "plein",
+"dans": 70,
+"dabord": false,
+"route": false,
+"garde": "8 cellules sur 8",
+"x": 48,
+"y": 58,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 31,
+"numero": 12,
+"tic": 2950,
+"fin": 3055,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "4 cellules sur 8",
+"x": 67,
+"y": 38,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 32,
+"numero": 8,
+"tic": 2780,
+"fin": 2925,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "3 cellules sur 8",
+"x": 67,
+"y": 38,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 32,
+"numero": 10,
+"tic": 3120,
+"fin": 3235,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "5 cellules sur 8",
+"x": 68,
+"y": 39,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 33,
+"numero": 5,
+"tic": 3050,
+"fin": 3050,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "4 cellules sur 8",
+"x": 67,
+"y": 37,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 33,
+"numero": 5,
+"tic": 3075,
+"fin": 3125,
+"etat": "plein",
+"dans": 130,
+"dabord": false,
+"route": false,
+"garde": "3 cellules sur 8",
+"x": 67,
+"y": 37,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 35,
+"numero": 9,
+"tic": 3260,
+"fin": 3405,
+"etat": "plein",
+"dans": 150,
+"dabord": false,
+"route": false,
+"garde": "4 cellules sur 8",
+"x": 67,
+"y": 38,
+"loin": 0
+},
+{
+"plan": "vivres",
+"graine": 38,
+"numero": 6,
+"tic": 2645,
+"fin": 2650,
+"etat": "plein",
+"dans": 130,
+"dabord": false,
+"route": false,
+"garde": "2 cellules sur 8",
+"x": 68,
+"y": 39,
+"loin": 1
+},
+{
+"plan": "vivres",
+"graine": 40,
+"numero": 15,
+"tic": 2930,
+"fin": 2935,
+"etat": "plein",
+"dans": 70,
+"dabord": false,
+"route": false,
+"garde": "8 cellules sur 8",
+"x": 49,
+"y": 57,
+"loin": 0
+}
+]
+}

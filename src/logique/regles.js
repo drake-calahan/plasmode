@@ -50,7 +50,7 @@ import { fonteRendre, installerRendre } from './rendre.js';
 import { installerSel, autodigerer, habituer } from './sel.js';
 import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe, facteurAbsorption } from './observateur.js';
 import { calculerApercus, installerApercus } from './apercus.js';
-import { deciderRivales, prechaufferRivales, suivreCoupes, PHASE_RIVALES } from './rivales/rivale.js';
+import { deciderRivales, prechaufferRivales, suivreCoupes, suivreAnnonces, PHASE_RIVALES } from './rivales/rivale.js';
 import { finDeRondeTroc, finDePacte } from './troc.js';
 import { avancerContactAmi } from './fusion.js';
 import { naissanceAzur } from './rivales/azur.js';
@@ -61,6 +61,7 @@ import { evaluerMarques } from './evolution/marques.js';
 import { ouvrirPiocheDue } from './evolution/pioche.js';
 import { suivreCoeurs } from './viser-coeur.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
+import { installerRepas } from './repas.js';
 import { installerRetenue, repousserColonies, calculerApercusRetenue } from './retenue.js';
 import { installerSitesOrgane, majSitesOrgane } from './organes/sites-organe.js';
 
@@ -109,7 +110,7 @@ export function installerRegles(monde, options = {}) {
   // Rendre (rendre.js, lot 0a, tâche 6) : ses tableaux de travail (branche aval, structures lues)
   installerRendre(monde);
   // Traiter (traiter.js, lot 0a, tâche 7) : le drapeau d'acte du joueur, lu à l'étape 15
-  installerTraiter(monde);
+  installerTraiter(monde); installerRepas(monde);
   // la chauffe de la décision des rivales, une fois par processus, avec les structures (lot R ; rivales/rivale.js)
   if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
@@ -230,6 +231,7 @@ function etapeTerritoires(monde) {
 
 function etapeRivales(monde) {
   suivreCoupes(monde);   // (décision 164 c, à chaque tic : une coupe se voit au tic où elle prend, sous `conduite: 1`)
+  suivreAnnonces(monde);   // (décision 215 d, avant ses échéances : une coupe se pare jusqu'au tic où elle partirait)
   // (dès l'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivales ne joue que les rivales)
   if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);
 }

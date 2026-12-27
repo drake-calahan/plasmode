@@ -120,7 +120,7 @@ export const AIDE_GESTES = gele({
   pouls: 'Le bouton Pouls ouvre les crans ; chacun montre son effet chiffré avant le choix.',
   // (le bouton de la pioche garde son nom provisoire tant que la décision 49 n'est pas appliquée : rapport du lot d92)
   pioche: 'Touche une carte pour l\'ouvrir en grand, puis son bouton pour la choisir.',
-  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V change de lentille. B tenue ralentit le temps. Le bouton du milieu ou les flèches déplacent la vue.',
+  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V ou le bouton Lentille l\'allume et l\'éteint ; éteinte à l\'instant, un appui de plus ouvre la suivante, s\'il y en a une. B tenue ralentit le temps. Le bouton du milieu ou les flèches déplacent la vue.',
   croix: 'C pose une croix sur ton cœur, les flèches la mènent. Entrée donne l\'ordre, comme un toucher. Deux fois sur ton cœur : [Déplacer le cœur], là où il s\'ouvre. Échap range la croix.',
 });
 
@@ -151,6 +151,9 @@ export const vigilanceCourte = (v, seuil = 6) => `Vu : ${Math.round(v)}, agit d�
 export const LIGNE_SCALPEL_PREVU = 'S\'il trouve un pont ou un tronc. Un second chemin te garde relié.';
 export const LIGNE_LAMPE = 'Elle brûlera le flocon marqué.';
 export const LIGNE_LAMPE_ALLUMEE = 'Elle brûle le flocon marqué.';
+/** (Décision 230 g, lot T3-1) La lampe à deux octants (Le dédale, Carmin) : elle ne vise aucun flocon et ne brûle rien ; les cellules qu'elle éclaire n'absorbent plus et leur entretien est quadruplé (observateur.js). Avant, elle promettait de brûler un flocon marqué que rien ne marquait. */
+export const LIGNE_LAMPE_OCTANTS = 'Elle ne brûle rien, mais une part de ton corps ne prendra plus de sucre et en dépensera plus.';
+export const LIGNE_LAMPE_OCTANTS_ALLUMEE = 'Elle ne brûle rien, mais une part de ton corps ne prend plus de sucre et en dépense plus.';
 export const plaqueScalpel = tics => `${SIGNE_SCALPEL} Scalpel ${duree(tics)}`;
 export const plaqueLampe = tics => `Lampe ${duree(tics)}`;
 // (S1-1d, § 3.4 ; avant, « Vigilance 8/6 », qui ne dit ni qui ni quoi ; S1-2d, 189 : « (au-delà de 6, il agit) », alors qu'il agit à 6)
@@ -203,39 +206,35 @@ export const OBJECTIFS_PANNEAU = gele({
  * de la merci et son état, lus au champ 47 (`sansFlocon` : VO_ASSIEGEE, la souche assiégée ; `compte` sur `pas`, un pas par
  * seconde), et les cellules qui restent (champ 47) dont celles que tu vois (`visibles`, champ 23). Sans le champ (pas ≤ 0),
  * les voies sans leurs nombres. Forme d'avant : voiesRivale(pression, pas, reste), « … (pression 0 sur 6) » et « … (reste 47) ».
- * (Décision 162 e) `sec`, `etat` : ce qui reste à manger à son cœur (champ 51 ; −1 sans le champ ; décision 207-2, en temps : aManger), `faim` : elle cherche ailleurs. Le
+ * (Décision 162 e) `mange` : ce qui reste à manger à son cœur (S, champ 51 ; −1 sans le champ). Le
  * moyen reste dit, et l'état de son cœur le suit. Avant : « Prive-la de flocons : 6 s de suite (0/6) » jusqu'au premier pas, et
  * « Elle est sans flocon : … » : rien ne disait si on s'en approchait. (S1-2c2) Un nombre ne quitte pas son « S » à la ligne (U+00A0) : à
  * 390 px, « encore 57 » puis « S » seul. (Décision 210-1) `sens` (vivres-azur.js, sensDuCompte) : pressé, il redescend, ou de la faim seule. « de suite » ne se dit plus que du siège ; avant : « Son cœur est pressé : 6 s de suite (3/6) ».
+ * (Décision 246) Tant qu'un flocon la nourrit, « Son cœur mange : encore 196 S », même affamée, même quand il reste peu : la même phrase au panneau, à la barre et dans sa feuille. Avant, « Azur a faim :
+ * plus que 196 S » : cinq fois, un lecteur a trouvé qu'elle disait le contraire de sa feuille. Plus rien ne la nourrit : « Son cœur ne mange plus ».
  */
 const COMPTE = ['Son cœur est pressé', 'Le compte redescend', 'Son cœur'], COMPTE_BREF = ['Le cœur d\'Azur est pressé', COMPTE[1], 'Le cœur d\'Azur'];
-const etatDuCoeur = (compte, pas, sansFlocon, sec, faim, etat, sens) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
-  : compte > 0 ? `${COMPTE[+sens]} : ${compte} s sur ${pas}` : aManger(pas, sec, etat, faim);
-/**
- * (Décision 207-2) Ce qu'il reste à manger à son cœur, en temps, jamais en S : `sec` et `etat` (vivres-azur.js, arrondirDuree et etatVivres). Avant : « Son cœur mange : encore 910 S », qui ne
- * disait ni que cela fait plus de dix minutes, ni que la partie en dure dix. 0 : la durée et sa condition (jamais « à temps » : un flocon de plus la rallonge) ; 1 : elle passe le temps
- * restant, et la phrase nomme les deux voies. (Un « Trop tard pour l'affamer » suivait : faux une fois sur dix chez qui agit, ôté.)
- * (Décision 210-1) Le cœur pressé n'a plus besoin de « de suite » : un pas sans pression en retire un. Avant : « Prive-la de flocons ou presse son cœur, 6 s de suite. »
- */
-const dureeEnMots = sec => (sec < 120 ? `${sec}\u00a0s` : `${sec / 60}\u00a0min`);
-export const aManger = (pas, sec, etat, faim) => etat === 1 ? `Prive-la de flocons ${pas} s de suite, ou presse son cœur ${pas} s. Il a encore à manger pour ${dureeEnMots(sec)} : attendre ne suffira pas.`
-  : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${dureeEnMots(sec)} à manger` : `Son cœur a encore à manger pour ${dureeEnMots(sec)}`}, si elle ne prend rien d'autre.`;
+/** (Décision 232 d) Ce que disent d'un cœur que tu ne vois pas le panneau, la feuille d'Azur et son corps ; la carte n'en montre pas d'endroit. */
+export const COEUR_PAS_EN_VUE = 'Son cœur n\'est pas en vue.';
+// (Décision 238 a) qu'il mange ou qu'il n'ait plus rien, le panneau et la barre disent qu'il n'est plus en vue. (Décision 246) tant qu'un flocon le nourrit, il mange, même quand il reste peu
+const etatDuCoeur = (compte, pas, sansFlocon, mange, sens, cache) => sansFlocon ? `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} ne mange plus : ${pas} s de suite (${compte}/${pas})`
+  : compte > 0 ? `${COMPTE[+sens]} : ${compte} s sur ${pas}`
+    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} mange : encore ${mange}\u00a0S.`;
 /**
  * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
- * les vivres de son cœur, sa faim, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres. (207-2) `sec`, `etat` : comme aManger.
+ * les vivres de son cœur, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres.
  */
-export const conditionBreve = (compte, pas, sansFlocon, sec, faim, etat = 0, sens = 0) => sansFlocon ? `Le cœur d'Azur ne mange plus : ${compte} s sur ${pas}`
-  : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}` : etat === 1 ? `Azur a ${dureeEnMots(sec)} de sucre : n'attends pas`
-    : faim ? `Azur a faim : plus que ${dureeEnMots(sec)} de sucre` : `Azur a ${dureeEnMots(sec)} de sucre sans autre flocon`;
-/** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). (207-2) Avant : « encore 835 S ». */
-export const FLOCON_DE_PLUS = sec => `Un flocon de plus : ${dureeEnMots(sec)} à manger`;
-/** (Décision 203 d, 203-4) Un flocon qu'elle avait perdu la nourrit de nouveau ; et, sur les mêmes flocons, plus de ses cellules ont du sucre sous elles : le compte est ce qu'elle a sous elle. (207-2) En temps ; avant : « Azur couvre plus de sucre : encore 672 S ». */
-export const FLOCON_RETROUVE = sec => `Un flocon retrouvé : ${dureeEnMots(sec)} à manger`;
-export const SUCRE_DE_PLUS = sec => `Azur a plus de sucre : ${dureeEnMots(sec)} à manger`;
-export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, sec = -1, faim = false, etat = 0, sens = 0) => pas > 0
+export const conditionBreve = (compte, pas, sansFlocon, mange, sens = 0, cache = false) => sansFlocon ? `${cache ? 'Cœur hors de vue, sans flocon' : 'Le cœur d\'Azur ne mange plus'} : ${compte} s sur ${pas}`
+  : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}` : `${cache ? 'Cœur hors de vue, il' : 'Son cœur'} mange : encore ${mange}\u00a0S`;
+/** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
+export const FLOCON_DE_PLUS = mange => `Son cœur a un flocon de plus : encore ${mange}\u00a0S`;
+/** (Décision 244) Il ne mangeait plus rien, et un flocon le nourrit : le même, ou un autre. Forme d'avant : « Un flocon retrouvé » (203-4), qui ne disait pas par qui. (203-4) Et, sur les mêmes flocons, plus de ses cellules ont du sucre sous elles : le compte est ce qu'elle a sous elle. */
+export const MANGE_DE_NOUVEAU = mange => `Son cœur mange de nouveau : encore ${mange}\u00a0S`;
+export const SUCRE_DE_PLUS = mange => `Azur couvre plus de sucre : encore ${mange}\u00a0S`;
+export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, sens = 0, cache = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,
-    condition: sec >= 0 ? etatDuCoeur(compte, pas, sansFlocon, sec, faim, etat, sens) : `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
+    condition: mange >= 0 ? etatDuCoeur(compte, pas, sansFlocon, mange, sens, cache) : `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
     etape: `${OBJECTIFS_PANNEAU.rivale.etape} (reste ${reste}, dont ${visibles} visible${visibles > 1 ? 's' : ''})`,
   }
   : { but: OBJECTIFS_PANNEAU.rivale.but, condition: OBJECTIFS_PANNEAU.rivale.condition, etape: OBJECTIFS_PANNEAU.rivale.etape };
@@ -245,32 +244,40 @@ export const ETAPE_CACHE_TROUVE = '✓ 1. Flocon caché trouvé.';
 export const ETIQUETTE_OBJECTIF = 'Objectif · flocon riche';
 /** (Lot U1c, U1-10 ; audit C1) L'étiquette bleue d'Azur sur la toile, à côté de son anneau. */
 export const ETIQUETTE_AZUR = 'Azur';
-/** (S1-1d, § 3.3 point 5) La même avec son Humeur envers toi, quand elle n'est pas nulle : « Azur · Humeur − 3 ». */
-export const etiquetteAzur = humeur => avecHumeur(ETIQUETTE_AZUR, humeur);
-const avecHumeur = (nom, humeur) => (humeur === 0 ? nom : `${nom} · Humeur ${signeEntier(humeur)}`);
-/** (Décision 162 e) La même quand l'anneau est sur son cœur : c'est lui qu'on affame ou qu'on presse. */
+/** (Décision 162 e) La même quand l'anneau est sur son cœur : c'est lui qu'on affame ou qu'on presse. (Décision 244) Formes d'avant : « Azur · Humeur − 3 », « Cœur d'Azur · Humeur − 3 ». */
 export const COEUR_AZUR = 'Cœur d\'Azur';
-export const etiquetteCoeurAzur = humeur => avecHumeur(COEUR_AZUR, humeur);
 /** (Décision 162 e) L'Appel d'une rivale affamée sur un flocon : un rendez-vous. */
 export const vientManger = souche => `${nomSouche(souche)} vient manger ici`;
-/** (Décision 162 e) Ce que l'aperçu d'une coupe ajoute quand elle laisse un cœur sans rien à manger. */
-export const coupeAffame = souche => `Cette coupe affame ${nomSouche(souche)}`;
+/**
+ * (Décision 218 c) Ce que l'aperçu d'une coupe chez une rivale dit de son cœur, par ce que la trame annonce (champ 57, PHRASES_LAME) : une seule à la fois. « Par là » : le filet qui reste
+ * est tracé sur la carte. La quatrième est hors de la décision : il ne mangeait déjà plus, et « ne mangera plus » donnerait à cette coupe ce qu'une autre a fait. Forme d'avant (162 e) :
+ * « Cette coupe affame Azur », devinée de ce que la carte montrait.
+ */
+export const DIRES_LAME = Object.freeze([null, 'Son cœur ne mangera plus', 'Son cœur mangera encore, par là', 'Tu ne vois pas son cœur', 'Son cœur ne mange déjà plus']);
+/** (Décision 236 b) Qui cette coupe coupe, le premier mot de son aperçu ; `souche` : 0, le joueur. */
+export const quiEstCoupe = souche => (souche > 0 ? `Tu coupes ${nomSouche(souche)}` : 'Tu te coupes');
+/** (236 b) Sans Appel libre, l'aperçu garde la rivale et le dit. */
+export const sansAppelPourCouper = souche => `Aucun Appel libre pour couper ${nomSouche(souche)}`;
+/** (236 b) Le bouton d'à côté de [Confirmer], quand le trait croise les deux corps : l'autre. */
+export const plutot = souche => (souche > 0 ? `Plutôt ${nomSouche(souche)}` : 'Plutôt ton bras');
 /** Le nombre de prélèvements du Détour, celui de la condition (detour.json, objectif.prelevements). */
 export const PRELEVEMENTS_DETOUR = 2;
+/** (Décision 226 a) Les tics que le flocon riche doit tenir de suite après la dernière coupe (detour.json, objectif.suite). */
+export const SUITE_DETOUR = 200;
 /** « Prélèvements : 1 sur 2 » : les prélèvements passés (annonces finies du champ 26) sur ceux du lieu. */
 export const etapePrelevements = (k, n) => `Prélèvements : ${k} sur ${n}`;
 /** « Temps restant 8:34 » : jusqu'à la fin datée du lieu (champ 14, OB_FIN). */
 export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
 /**
- * (décision 155 g, D9 du joueur neuf) Au Détour, le dernier prélèvement passé : ce qu'il reste à tenir, jusqu'à la fin du lieu.
- * « Reste relié : 1:30 » ; le flocon riche perdu, « Relie-le : 1:12 ». Avant, rien ne le disait.
+ * (décision 155 g, D9 du joueur neuf) Au Détour, le dernier prélèvement passé : ce qu'il reste à tenir, « Reste relié : 0:20 » (décision 226 a : vingt secondes de suite ; avant, jusqu'à la fin du lieu,
+ * « Reste relié : 1:30 ») ; le flocon riche perdu, ce qu'il reste pour le relier, « Relie-le : 1:12 ».
  */
 export const resteRelie = tics => `Reste relié : ${duree(tics)}`;
 export const relieLe = tics => `Relie-le : ${duree(tics)}`;
 // ---------------------------------------------------------------- la lentille Solidité et la carte (§ 5.2, § 5.7)
 
-/** « Ta cellule tombe dans 3 pouls » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N (`soi` : à toi ; décision 172 c, point 3 ; avant : « tombe dans 3 pouls »). */
-export const tombeDans = (n, soi = true) => `${soi ? 'Ta cellule' : 'Une cellule à elle'} tombe dans ${Math.round(n)} pouls`;
+/** « Ta cellule tombe en moins de 18 s » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N, des pouls au plus (`soi` : à toi ; décision 172 c, point 3). */
+export const tombeDans = (n, soi = true) => `${soi ? 'Ta cellule' : 'Une cellule à elle'} tombe en moins de ${6 * Math.round(n)} s`;
 /** « Fragilité 0,42 », en haut de la lentille Solidité complète. */
 export const fragiliteDe = f => `Fragilité ${virgule(f, 2)}`;
 /** Le décompte d'une épingle télégraphiée d'une rivale : « dans 10 s ». */
@@ -299,12 +306,24 @@ const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
 const NOMS_DATES = ACTIONS.map(a => a[0].toUpperCase() + a.slice(1));
 // (S1-2c3, décision 173 a, 3) le sort dit les mots de la plaque Menace. Forme d'avant : « Sort d'Azur dans 5 s »
 const GENRE_SORT = 7;
+/**
+ * (Décision 244) Sa coupe et sa Morsure disent qui agit, et contre qui ; null pour ses autres gestes. `cible` (champ 24) : l'organisme visé, négatif quand une cellule d'elle porte la coupe (215 d).
+ * Forme d'avant : « Coupe d'Azur dans 3 s », que trois lecteurs sur quatre lisaient dans les deux sens.
+ */
+const AGIT = gele({ 4: 'mord', 6: 'coupe' });
+export const gesteDe = (genre, souche, cible = 1) => (AGIT[genre | 0] === undefined ? null : Math.abs(cible) > 1 ? `${nomSouche(souche)} ${AGIT[genre | 0]} une autre rivale` : `${nomSouche(souche)} te ${AGIT[genre | 0]}`);
 // (décision 194 f) `cible` : à qui est le cœur, négative si elle l'épargne (trame.md, champ 24). Forme d'avant : « dévore ton cœur » pour tous les sorts
-export const epingleDans = (genre, souche, tics, cible = 1) => ((genre | 0) === GENRE_SORT && Math.abs(cible) === 1 ? `${nomSouche(souche)} ${cible > 0 ? 'dévore' : 'va épargner'} ton cœur ${dansSecondes(tics)}` : `${NOMS_DATES[genre | 0] ?? NOMS_DATES[0]} ${deSouche(nomSouche(souche))} ${dansSecondes(tics)}`);
+export const epingleDans = (genre, souche, tics, cible = 1) => ((genre | 0) === GENRE_SORT && Math.abs(cible) === 1 ? `${nomSouche(souche)} ${cible > 0 ? 'dévore' : 'va épargner'} ton cœur ${dansSecondes(tics)}` : `${gesteDe(genre, souche, cible) ?? `${NOMS_DATES[genre | 0] ?? NOMS_DATES[0]} ${deSouche(nomSouche(souche))}`} ${dansSecondes(tics)}`);
 
-// (Lot U1d du J3, U1-13 ; Choix 8 du lot U1c) Sous u1, la ligne de l'Humeur dit sa borne : « Humeur + 2 · au plus + 5 »
-// (la borne de feuilleTraiter, « bornée à + 5 »).
-export const HUMEUR_BORNE = 5;
+/**
+ * (Décision 244) À l'acte I, l'Humeur d'une rivale ne se dit que là où elle change une décision : à RANCUNE et moins, elle ne choisit plus que les morsures et les coupes les plus proches de ton cœur,
+ * quand elle le voit (rivale.js, MORSURES_COEUR). Forme d'avant : « Humeur − 10 envers toi · au plus + 5 », que personne ne comprenait. À l'acte II, son chiffre reste : le Troc et le Pacte le demandent.
+ */
+export const RANCUNE = -5;
+const enVeut = humeur => Math.round(humeur) <= RANCUNE;
+export const ligneRancune = nom => `${nom} t'en veut : quand elle voit ton cœur, elle mord et coupe au plus près de lui.`;
+/** Ce que l'aperçu d'un acte dit de l'Humeur, de `avant` à `avant + ecart` : le seuil passé, dans un sens ou dans l'autre ; '' sinon. */
+export const rancuneApres = (souche, avant, ecart) => (enVeut(avant) === enVeut(avant + ecart) ? '' : `${nomSouche(souche)} ${ecart < 0 ? 't\'en voudra' : 'ne t\'en veut plus'}`);
 /**
  * (Lot S1-1b, décision 153 c) « 32 cellules vues » : le compte des feuilles d'une rivale est celui du champ 23, les cellules
  * révélées seulement ; l'Objectif, lui, les compte toutes (champ 47). Avant : « 32 cellules ».
@@ -313,27 +332,40 @@ export const cellulesVues = n => `${n} cellule${n > 1 ? 's' : ''} vue${n > 1 ? '
 // (S1-1d, § 3.4) l'humeur du moment en un mot, par la plus forte de ses pulsions (l'ordre de PULSIONS) : les chiffres bruts
 // ne se lisent plus qu'à la lentille Besoins
 const TEMPERAMENTS = gele(['cherche à manger (vorace)', 'cherche de la place (expansive)', 'se défend (prudente)', 't\'en veut (rancunière)', 'suit une odeur (curieuse)']);
-/** « Au contact : ta force 12 contre sa tenue 9. Sa cellule tombe. » : la pression et la tenue du champ 34, en centièmes. */
-export const ligneForce = (force, tenue) => { const f = Math.round(100 * force), t = Math.round(100 * tenue); return `Au contact : ta force ${f} contre sa tenue ${t}. ${f > t ? 'Sa cellule tombe.' : 'Elle tient : mords un bras plus fin.'}`; };
+/**
+ * « Au contact : ta force 12 contre sa tenue 9. Sa cellule tombe. » : la pression et la tenue du champ 34, en centièmes. (T2b-4 ; décisions 192 e et 199 d) `ici` : la cellule touchée
+ * est au contact ; sinon ces chiffres viennent d'ailleurs, et la ligne le dit : « Au contact » se lisait à côté de « ton corps ne la touche pas ici ». Une pression négative, la
+ * sienne contre toi, se dit en mots : « ta force − 28 » ne voulait rien dire.
+ */
+export const ligneForce = (force, tenue, ici = true) => {
+  const f = Math.round(100 * force), t = Math.round(100 * tenue), ou = ici ? 'Au contact' : 'Là où tu la presses le plus';
+  return f < 0 ? `${ou} : elle pousse plus fort que toi. Mords un bras plus fin.` : `${ou} : ta force ${f} contre sa tenue ${t}. ${f > t ? 'Sa cellule tombe.' : 'Elle tient : mords un bras plus fin.'}`;
+};
 // (décision 157 i ; avant : « Pas de contact : pousse jusqu'à elle pour mordre », à côté d'un bouton [Morsure] permis)
 export const sansContact = nom => `Pas encore de contact : une Morsure n'agit que là où ton corps touche ${nom}. Appelle-le d'abord près d'elle.`;
-/** (Décision 168 d) « Azur a faim : elle cherche un flocon. », en tête de « Pourquoi » dans sa feuille. */
+/** (Décision 168 d) « Azur a faim : elle cherche un flocon. », en tête de « Pourquoi » dans sa feuille ; (décision 244) quand aucun ne nourrit son cœur. */
 export const ligneFaimRivale = nom => `${nom} a faim : elle cherche un flocon.`;
-// (S1-1d) `contact` : { pression, tenue } de la cellule touchée ou de la plus pressée (null : pas de contact ; undefined : non
+/**
+ * (Décision 244) À la même place, dès qu'un flocon nourrit son cœur, qu'elle ait faim ou non : d'où il mange, et combien. `n` : les points du filet que la carte montre avec sa feuille ; 0 : la feuille est
+ * ouverte sur son cœur, et le flocon est sous lui. `mange` : le même nombre qu'au panneau. Avant, la feuille disait « elle cherche un flocon » pendant qu'elle en mangeait un : quatre lecteurs sur quatre ne
+ * savaient pas d'où.
+ */
+export const ligneRepasRivale = (n, mange) => `Son cœur mange ${n === 0 ? 'ici' : n === 1 ? 'au bout du filet bleu' : 'aux bouts du filet bleu'} : encore ${mange}\u00a0S.`;
+// (S1-1d) `contact` : { pression, tenue, ici } de la cellule touchée (`ici`) ou de la plus pressée (null : pas de contact ; undefined : non
 // passé) ; `besoins` : la lentille Besoins allumée. Sous u1 sans elle, des mots. Avant, sous u1 : « Humeur − 1 · au plus + 5 »
-// et la ligne des pulsions, « U 0,0 · prix 0,0 ».
-export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0, u1 = false, contact, besoins = false, faim = false } = {}) {
+// et la ligne des pulsions, « U 0,0 · prix 0,0 ». (244) L'Humeur : ligneRancune.
+export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0, u1 = false, contact, besoins = false, repas = null, cache = false } = {}) {
   const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
-  const vu = [`${nom} · ${cellulesVues(cellules)}${etat}`, u1 ? `Humeur ${signeEntier(humeur)} envers toi · au plus ${signeEntier(HUMEUR_BORNE).replace(' ', '\u00a0')}` : `Humeur ${signeEntier(humeur)}`];
-  // (décision 168 d) sa faim d'abord : c'est elle qui dit où elle va
-  const force = [...(faim ? [ligneFaimRivale(nom)] : []), ...(contact === undefined ? [] : [contact === null ? sansContact(nom) : ligneForce(contact.pression, contact.tenue)])];
+  const vu = [`${nom} · ${cellulesVues(cellules)}${etat}`, ...(u1 ? [] : [`Humeur ${signeEntier(humeur)}`])];
+  // (décisions 168 d et 244) son repas d'abord, ou sa faim : la ligne que hud.js lui donne
+  const force = [...(repas !== null ? [repas] : []), ...(contact === undefined ? [] : [contact === null ? sansContact(nom) : ligneForce(contact.pression, contact.tenue, contact.ici !== false)])];
   // U (l'utilité de l'action, champ 25) n'a pas de terme au lexique : elle ouvre sa ligne (rapport du lot I, au directeur)
-  const chiffres = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S sur 10 pouls', `Elle prépare : ${nomAction(genre)}`, `U ${virgule(U)} · prix ${virgule(prix)}`];
+  const chiffres = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S en 60 s', `Elle prépare : ${nomAction(genre)}`, `U ${virgule(U)} · prix ${virgule(prix)}`];
   if (!u1) return { vu, pourquoi: [...force, ...chiffres] };
   let p = -1;
   for (let k = 0; k < TEMPERAMENTS.length; k++) if ((pulsions[k] ?? 0) > 0 && (p < 0 || pulsions[k] > pulsions[p])) p = k;
-  const mots = p < 0 ? [] : [`${nom} ${TEMPERAMENTS[p]}.`];
-  return { vu, pourquoi: [...force, ...mots, ...(genre > 0 ? [`Elle prépare : ${nomAction(genre)}`] : []), ...(besoins ? [chiffres[0], chiffres[2]] : [])] };
+  const mots = p < 0 || (p === 3 && enVeut(humeur)) ? [] : [`${nom} ${TEMPERAMENTS[p]}.`];   // (244) sa rancune ne se dit pas deux fois
+  return { vu, pourquoi: [...force, ...(cache ? [COEUR_PAS_EN_VUE] : []), ...(enVeut(humeur) ? [ligneRancune(nom)] : []), ...mots, ...(genre > 0 ? [`Elle prépare : ${nomAction(genre)}`] : []), ...(besoins ? [chiffres[0], chiffres[2]] : [])] };
 }
 /** (décision 157 i) La puce d'une forme ou d'une épingle d'une autre souche : « Veine d'Azur », « Épingle d'Azur ». */
 export const puceDeSouche = (nom, souche) => `${nom} ${deSouche(nomSouche(souche))}`;
@@ -341,19 +373,19 @@ export function feuilleStructureAutre({ souche = 2, t = 0, c = 0, longueur = 0, 
   const nom = nomStructure(t, c);
   return {
     vu: [`${nom} ${deSouche(nomSouche(souche))} · longueur ${longueur}`],
-    pourquoi: [`Elle relie ${gisements} gisement${gisements > 1 ? 's' : ''} ; la couper délierait ${cellules} cellule${cellules > 1 ? 's' : ''}`],
+    pourquoi: [`Elle relie ${gisements} gisement${gisements > 1 ? 's' : ''} ; la couper détacherait ${cellules} cellule${cellules > 1 ? 's' : ''}`],
   };
 }
-/** (Décision 164 d) `libres` : tes Appels libres ; `faim` : elle a faim et y vient manger. Avant, « Pourquoi » suivi de rien. */
-export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1, libres = 0, faim = false } = {}) {
+/** (Décision 164 d) `libres` : tes Appels libres ; `faim` : elle a faim et y vient manger ; `coupe` (215 d) : ce que répond la parade (parer.js). Avant, « Pourquoi » suivi de rien. */
+export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1, libres = 0, faim = false, coupe = null, cible = 1 } = {}) {
   return {
-    vu: [`${nomAction(genre)} ${deSouche(nomSouche(souche))} · cible (${x}, ${y})`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
-    pourquoi: [...paradeAnnonce(genre, libres, faim)],
+    vu: [`${(decompte >= 0 ? gesteDe(genre, souche, cible) : null) ?? `${nomAction(genre)} ${deSouche(nomSouche(souche))}`} · cible (${x}, ${y})`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
+    pourquoi: [...paradeAnnonce(genre, libres, faim, coupe)],
   };
 }
 /** (Décision 190 h) L'Humeur après [Épargner] (traiter.js : H + 3, 3 au moins ; humeur.js : 10 au plus), et « de − 10 à + 3 », que disent le bouton et l'aperçu. */
-const epargnee = h => Math.min(10, Math.max(Math.round(h) + 3, 3));
-export const humeurEpargnee = h => `de ${signeEntier(h)} à ${signeEntier(epargnee(h))}`;
+export const apresEpargner = h => Math.min(10, Math.max(Math.round(h) + 3, 3));
+export const humeurEpargnee = h => `de ${signeEntier(h)} à ${signeEntier(apresEpargner(h))}`;
 /** La feuille Traiter (§ 5.4) : le décompte de la merci, cellules et trésor, Humeur ; le prix réel de chaque acte. */
 export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0 } = {}) {
   const nom = nomSouche(souche);
@@ -361,7 +393,7 @@ export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0
     vu: [`Cœur ${deSouche(nom)} à merci · ${duree(reste)}`, `${nom} : ${cellulesVues(cellules)} · trésor ${Math.round(tresor)} S`, `Humeur ${signeEntier(humeur)}`],
     pourquoi: [
       `Dévorer : toute ${nom} meurt et nourrit le sol ; le laborantin le saura : Vigilance + 4 au lieu suivant`,
-      `Épargner : Humeur ${signeEntier(humeur)} → ${epargnee(humeur)} ; tes Morsures sur elle sont levées ; elle reviendra avec cette Humeur, bornée à + 5`,
+      `Épargner : Humeur ${signeEntier(humeur)} → ${apresEpargner(humeur)} ; tes Morsures sur elle sont levées ; elle reviendra avec cette Humeur, bornée à + 5`,
     ],
   };
 }
@@ -372,7 +404,8 @@ export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0
 export const ARRET_CHOISIS = 'Temps arrêté : choisis';
 /** (Lot U1e, décision 138 c) La ligne de la carte de fin de Premier contact qui dit le choix fait (choixAzur, champ 23). */
 export const CHOIX_AZUR = gele({ epargnee: 'Tu as épargné Azur.', devoree: 'Tu as dévoré Azur.', aucune: 'Azur n\'a plus de cellule.', coeurMort: 'Le dernier cœur d\'Azur est mort.' });
-export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0 } = {}) {
+/** `acte2` : le Troc et le Pacte y demandent l'Humeur, son chiffre reste (décision 244). */
+export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0, acte2 = false } = {}) {
   const nom = nomSouche(souche);
   return {
     // (lot S1-1b, décision 153 a) le même mot que l'Objectif et la Menace ; avant, « Le cœur d'Azur ne tient plus · 0:18 »
@@ -384,11 +417,13 @@ export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tres
     //   vu: [`${nom} : ${cellules} cellules · Trésor ${Math.round(tresor)} S · Humeur ${signeEntier(humeur)}`],
     //   devorer: `Toute ${nom} meurt et tombe au sol en lysat. Le laborantin le saura : Vigilance + 4 au lieu suivant.`,
     //   epargner: `Humeur ${deSouche(nom)} ${signeEntier(humeur)} → ${Math.max(Math.round(humeur) + 3, 3)}. Tes Morsures sur elle sont levées ; elle reviendra.`,
-    vu: [`${nom} : ${cellulesVues(cellules)} · Trésor ${Math.round(tresor)} S · Humeur ${signeEntier(humeur)}`],
+    vu: [`${nom} : ${cellulesVues(cellules)} · Trésor ${Math.round(tresor)} S${acte2 ? ` · Humeur ${signeEntier(humeur)}` : ''}`],
     pourquoi: [],
     effets: {
       devorer: `Toute ${nom} meurt et nourrit le sol. Le laborantin qui t'observe le saura : Vigilance + 4, il interviendra plus tôt.`,
-      epargner: `Son Humeur passe ${humeurEpargnee(humeur)} : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.`,
+      // (244) la règle la remonte à + 3 au moins (apresEpargner) : elle ne t'en veut plus, et ton cœur à sa merci, elle l'épargne plus souvent (rivale.js, sortDuCoeur). Forme d'avant :
+      // « Son Humeur passe de − 10 à + 3 : plus haute, plus elle te ménage. », qui reste à l'acte II
+      epargner: `${acte2 ? `Son Humeur passe ${humeurEpargnee(humeur)} : plus haute, plus elle te ménage` : `${enVeut(humeur) && !enVeut(apresEpargner(humeur)) ? 'Elle ne t\'en veut plus : elle' : 'Elle'} épargnera ton cœur plus volontiers`}. Tes Morsures sont levées ; elle reviendra.`,
     },
   };
 }
@@ -412,8 +447,8 @@ export const BULLES_TEXTES = gele({
   // (décision 157 j) elle ne vient que sur une épingle dont la feuille offre vraiment [Poussée] ; avant, sans épingle :
   //   'Touche une épingle, la marque d\'un Appel : sa feuille offre [Poussée].'
   repu: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => `Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [${bouton('poussee')}].` }),
-  delie: gele({ titre: TITRE_PREMIERE_FOIS, texte: c => `Délié : ${c < 0 ? 'cette' : 'une'} part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(Math.abs(c))} S par pouls. ${c < 0 ? 'Pour la recoudre, touche-la.' : 'Pour la recoudre, pose un Appel sur elle.'}` }),
-  pont: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.' }),
+  delie: gele({ titre: TITRE_PREMIERE_FOIS, texte: c => `Bras coupé : ${c < 0 ? 'cette' : 'une'} part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(Math.abs(c))} S par pouls. ${c < 0 ? 'Pour la recoudre, touche-la.' : 'Pour la recoudre, pose un Appel sur elle.'}` }),
+  pont: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.' }),
   azur: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Azur, la rivale. Ses fils ne se rejoignent jamais.' }),
   // (S1-2c3, décision 173 a, 4) la première épingle de ces ordres-là : ce que fait l'ordre, comment l'arrêter. Forme d'avant : « Ton Appel : ton
   // corps pousse vers cette épingle. », sous une Morsure
@@ -445,10 +480,12 @@ export const detailCran = (veines, courant) => `veines ${ecart(veines - courant)
  * chemins tiennent ; au Calme, le plus court gagne), et le mot du cran en cours. */
 // Vu au banc final-2 (detour-40-pouls, 823) : 193 et 177 px pour une colonne de 165 ; 24 signes au plus. Forme de c :
 //   ['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher']
-export const EFFETS_CRANS = gele(['un chemin : coupé, délié', 'deux chemins tiennent', 'plus de chemins, cher']);
+export const EFFETS_CRANS = gele(['un chemin seul, fragile', 'deux chemins tiennent', 'plus de chemins, cher']);
 export const CRAN_EN_COURS = 'en cours';
 /** (décision 154 c) Ce que fait le corps sans Appel à chaque cran de Curiosité, là où la règle du lieu le veut ; 25 signes au plus. */
 export const EFFETS_CURIOSITE = gele(['ne pousse jamais seul', 'suit l\'odeur des flocons', 'explore partout']);
+/** (Décision 243) Ce que fait chaque Garde, dans l'ordre de REGLAGES.garde (Forte, Moyenne, Faible) : les cartes n'en donnaient que le chiffre, et deux joueurs neufs sur trois l'ont trouvée par accident. */
+export const EFFETS_GARDE = gele(['ton cœur d\'abord', 'partage', 'ton corps d\'abord']);
 export const nomCuriosite = k => `Curiosité ${k}`;
 export const detailTissu = tissu => `tissu ${virgule(tissu)} S par pouls`;
 export const detailCuriosite = (tissu, exploratrices) => `${detailTissu(tissu)} · ${Math.round(exploratrices)} cellules en quête`;
@@ -456,6 +493,9 @@ export const nomGarde = k => NOMS_CRANS.garde[k];
 /** Au portrait, sous une ligne qui dit déjà « Garde Moyenne en cours » : le seul mot du cran (112 px de large). */
 export const nomGardeBref = k => NOMS_CRANS.garde[k].replace(/^Garde /, '');
 export const detailGarde = coeur => `cœur ${virgule(coeur)} S par pouls`;
+/** (Décision 245 a) Au téléphone, le prix d'un cran sur une ligne, « veines + 3,0 S » : la ligne au-dessus de la rangée dit PAR_POULS, et la place rendue dit ce que fait le cran. */
+export const PAR_POULS = 'par pouls';
+export const prixBref = detail => detail.replace(` ${PAR_POULS}`, '');
 export const verrouReglage = tics => `réglage libre dans ${duree(tics)}`;
 
 // ---------------------------------------------------------------- la pioche (§ 5.6) et la fin de l'acte (§ 4.6)
@@ -577,7 +617,8 @@ export const LIGNES_ACTE_I = gele([
   // grandeur `scalpel` lue dans la trame. Avant, « Le scalpel prendra ce pont à la fin de la ronde. Un second chemin le
   // double. »)
   ligne('detour.annonce.conseil', 'conseil', g => `Dans ${duree(g.scalpel)}, le scalpel coupera ce pont. Un second chemin autour de la pierre te garde relié.`, { structures: [TYPES_STRUCTURE.pont], grandeurs: ['scalpel'] }),
-  ligne('detour.affame', 'conseil', g => `Cette branche ne mange plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S en 3 pouls ; laissée, elle en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
+  // (204 a : « bras » partout ; avant, « Cette branche ne mange plus. […] laissée, elle en rendrait N. »)
+  ligne('detour.affame', 'conseil', g => `Ce bras ne mange plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S en 18 s ; laissé, il en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
   // (lot U1b, U1-6 ; décision 125 c, audit D9 : le bouton nommé paraît avec la feuille de l'épingle. Avant, « Ton cœur est
   // repu : il ne tire plus. Touche une épingle, puis [Poussée] : 40 S partent vers elle. »)
   // (lot U1e, décision 138 c : l'épingle dite. Avant, « Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et
@@ -592,12 +633,15 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.declin', 'conseil', g => `Ce chemin ne sert presque plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S.`, { grandeurs: ['r80'] }),
   // (lot U1e, décision 138 c : un seul mot pour le flocon de l'objectif. Avant, « Le grain derrière la pierre … »)
   ligne('detour.gagne', 'aparte', 'Le flocon derrière la pierre est resté relié.'),
+  // (lot T2b-12, décision 226 c) délié depuis la première coupe, « resté relié » serait faux (17 parties sur 20 de l'automate). Avant, la ligne au-dessus dans tous les cas
+  ligne('detour.gagne.relie', 'aparte', 'Le flocon derrière la pierre a été relié à temps.'),
+  ligne('detour.gagne.perdu', 'aparte', 'Le flocon derrière la pierre a tenu après la dernière coupe, puis s\'est détaché.'),
   ligne('detour.perdu', 'aparte', 'Le flocon derrière la pierre lui a échappé.'),
   // (lot U1e, décision 138 b ; relecture-finale.md, Premier contact 1 à 3) le conseil du tic 0 de Premier contact, ligne
   // neuve : où est Azur, ce qu'elle peut faire, les deux issues
   // (lot S1-1b, décision 153 a : le moyen de la merci est celui de la règle, assiegee. Avant, « … Mords-la jusqu'à son
   // cœur : à ta merci, choisis Dévorer ou Épargner. »)
-  ligne('contact.debut', 'conseil', "Azur, la rivale, vit derrière l'anneau. Elle peut te mordre et te délier. Prive-la de flocons, 6 s de suite : à ta merci, choisis Dévorer ou Épargner."),
+  ligne('contact.debut', 'conseil', "Azur, la rivale, vit derrière l'anneau. Elle peut te mordre et te couper. Prive-la de flocons, 6 s de suite : à ta merci, choisis Dévorer ou Épargner."),
   ligne('contact.noue.aparte', 'aparte', 'Elles se touchent. Aucune ne recule.'),
   // (lot U1b, U1-6 ; décision 125 c, maquette contact-1-azur-823. Avant, « Glisse depuis ton corps et relâche sur Azur :
   // une Morsure. … »)
@@ -616,7 +660,8 @@ export const LIGNES_ACTE_I = gele([
   // presque vidé son flocon : elle part manger ailleurs », faux d'une coupe)
   // (décision 203 d, 203-3 : la troisième façon dit comment, avec le geste que la mesure donne pour le meilleur ; avant, « Azur a faim : elle cherche un flocon. Prends-lui la
   // place, tranche son bras, ou presse son cœur. »)
-  ligne('contact.faim', 'conseil', 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.'),   // (212 a) avant : « contre lui » ; posé sur lui, il le suit
+  // (décision 246 : elle a faim avant d'être vide, et son cœur mange encore quand cette ligne vient ; avant, « Azur a faim. Prends-lui la place… »)
+  ligne('contact.faim', 'conseil', 'Contre Azur, trois moyens. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.'),   // (212 a) avant : « contre lui » ; posé sur lui, il le suit
   // (décision 163 h) le premier flocon qu'elle trouve après le sien : attendre vient d'échouer
   ligne('contact.flocon', 'conseil', 'Azur a trouvé un autre flocon : attendre ne l\'affamera pas. Tranche son bras ou prends-lui la place.'),
   ligne('contact.merci', 'aparte', 'La bleue est à sa merci.'),   // (153 a, un seul mot ; avant, « Le cœur bleu ne tient plus. »)
@@ -626,7 +671,7 @@ export const LIGNES_ACTE_I = gele([
   // (décision 68 c du J3 ; avant, « Curiosité : tu vois plus loin, et lui te voit mieux. Bouton Pouls. »)
   ligne('lampe.debut', 'conseil', 'Curiosité 1 : ton corps suit l\'odeur des flocons. À 2, il explore partout. Bouton Pouls.'),
   ligne('lampe.annonce.aparte', 'aparte', 'Je règle la lampe sur le grain riche.'),
-  ligne('lampe.annonce.conseil', 'conseil', "La lampe s'allumera sur le grain marqué : elle y brûle tout sauf les cœurs pendant 12 pouls, puis y laisse une cicatrice 10 pouls."),
+  ligne('lampe.annonce.conseil', 'conseil', "La lampe s'allumera sur le grain marqué : elle y brûle tout sauf les cœurs pendant 72 s, puis y laisse une cicatrice 60 s."),
   ligne('lampe.intervention', 'aparte', 'La lampe chauffe le grain. Tout ce qui y pousse brûle.'),
   ligne('lampe.finLampe', 'conseil', 'Garde Faible : ton cœur garde moins, tes pointes reçoivent plus. Bouton Pouls.'),
   // (décision 68 c du J3 ; avant, « Elle a atteint le grain d'en face. »)

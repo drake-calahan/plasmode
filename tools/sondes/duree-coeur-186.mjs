@@ -23,12 +23,12 @@ export const LIEUX_COEUR = Object.freeze(['contact', 'lampe', 'dedale']);
 const DEBUT = 600, FIN = 2400, PRES = 8, LOIN = 45, PART = 0.2, BORNE = 2 * FANTOME.marche, MUETS = ['deplacerCoeur', 'pousser', 'exprimer', 'traiter'];
 
 /** Un déplacement tiré au sort dans le corps : { pas, c } ; null si aucune cellule n'est à PRES pas. */
-function tirer(m, alea) {
+function tirer(m, alea, loin) {
   const org = m.organismes[1], H = org?.etat.coeurs[0]; if (H === undefined || !(H.cellule >= 0)) return null;
   const l = []; let max = 0;
   for (let i = 0; i < m.N; i++) if (m.proprio[i] === 1) { const d = distanceDansCorps(m, org, H.cellule, i); if (d >= PRES) { l.push([d, i]); max = Math.max(max, d); } }
   if (l.length === 0) return null;
-  const pas = PRES + Math.floor(alea() * (Math.min(LOIN, max) - PRES + 1)), la = l.filter(q => q[0] === pas), i = la[Math.floor(alea() * la.length)][1];
+  const pas = PRES + Math.floor(alea() * (Math.min(loin, max) - PRES + 1)), la = l.filter(q => q[0] === pas), i = la[Math.floor(alea() * la.length)][1];
   return { pas, c: { type: 'deplacerCoeur', coeur: 0, x: i % m.L, y: Math.floor(i / m.L) } };
 }
 /** Ce que l'aperçu de la page dit de l'ordre `c`, joué dans Q, une copie de P (P ne change pas) : [tics, S, refus]. */
@@ -49,15 +49,15 @@ function suivre(m, cible, t0) {
 const juste = (annonce, r) => r !== null && r.fin === 'arrivé' && Math.abs(annonce - r.tics) <= PART * r.tics;
 
 /** Le déplacement de la graine `graine` au lieu `lieu` ; null si la partie finit avant, ou si le corps n'a pas de cellule assez loin. */
-export function mesurerDeplacement(lieu, graine, { joue = false } = {}) {
-  const alea = tirage(18610 + graine), T = DEBUT + Math.floor(alea() * (FIN - DEBUT)), Q = creerPartie(lireLieu(lieu), { graine }); avancerPartie(Q, 1);
+export function mesurerDeplacement(lieu, graine, { joue = false, fin = FIN, loin = LOIN } = {}) {
+  const alea = tirage(18610 + graine), T = DEBUT + Math.floor(alea() * (fin - DEBUT)), Q = creerPartie(lireLieu(lieu), { graine }); avancerPartie(Q, 1);
   let o = null, cible = -1, r = null;
   class Assez extends Error {}
   try {
     partieEcranJ2(lieu, graine, { duree: joue ? T + BORNE + 1 : T, suivre: P => {
       const m = mondeDe(P);
       if (m.tic === T) {
-        const d = tirer(m, alea); if (d === null) throw new Assez(); const { c } = d; cible = c.y * m.L + c.x;
+        const d = tirer(m, alea, loin); if (d === null) throw new Assez(); const { c } = d; cible = c.y * m.L + c.x;
         const [annonce, prix, refus] = annoncer(Q, P, c), H = m.organismes[1].etat.coeurs[0];
         o = { lieu, graine, tic: T, pas: d.pas, cible: [c.x, c.y], tresor: +H.tresor[0].toFixed(1), faim: H.faim, annonce, prix, refus };
         const J = creerJumelle(P), w = J.monde; copierDans(J, P); soumettre(w, { ...c, org: 1 });

@@ -6,6 +6,7 @@
 // 3. La feuille d'une annonce d'Azur écrivait « Pourquoi » suivi de rien : elle dit la parade du moment. Ce qui pare vraiment, et ce qui ne
 //    pare pas, se mesure : tools/sondes/parades-164.mjs.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-164.mjs.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
@@ -23,7 +24,7 @@ function monde({ annonce = null, libres = 1, tic = 300 } = {}) {
   if (annonce) [2, annonce[0], annonce[1], annonce[2], 1, tic + annonce[3]].forEach((x, k) => { v.intentionsAutres[k] = x; });
   return v;
 }
-const G = F.GENRES_INTENTION, USEES = '1 cellule à toi et 3 d\'Azur s\'usent, une à toi tombe dans 3 pouls', COURT = '1 à toi, 3 d\'Azur s\'usent : 3 pouls';   // (refondu à la décision 172 (c), point 3 ; formes d'avant : « 4 cellules usées au contact, dont 1 à toi, la première tombe dans 3 pouls », « 4 usées, la première dans 3 pouls »)
+const G = F.GENRES_INTENTION, USEES = '1 cellule à toi et 3 d\'Azur s\'usent, une à toi tombe en moins de 18 s', COURT = '1 à toi, 3 d\'Azur s\'usent : 18 s';   // (refondu à la décision 172 (c), point 3 ; formes d'avant : « 4 cellules usées au contact, dont 1 à toi, la première tombe dans 3 pouls », « 4 usées, la première dans 3 pouls »)
 const combat = (x, y, r = 1) => m => { m.tombes.push({ x, y, texte: USEES, court: COURT, soi: true, n: 3, x0: x - r, y0: y - r, x1: x + r, y1: y + r }); };
 const recouvre = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
 
@@ -32,7 +33,8 @@ test('164 (d) : l\'annonce d\'Azur passe, l\'étiquette d\'un combat ne s\'écri
   for (const taille of [[1400, 966], [823, 707], [390, 844]]) for (const [dx, dy] of [[0, 0], [0, 1], [0, 2], [1, 1], [-2, 1], [2, -1], [0, 3], [3, 0]]) {
     const vue = monde({ annonce: [G.coupeEtrangere, 66, 50, 60] }), b = doigt(vue, { camera: { cx: 66, cy: 50, echelle: 11, palier: 1 }, taille });
     const seule = pageDe(vue, b.camera, { modele: combat(66 + dx, 50 + dy) }), sans = pageDe(monde(), b.camera, { modele: combat(66 + dx, 50 + dy) });
-    const annonce = seule.mots.find(m => m.texte === 'Coupe d\'Azur dans 6 s'), ou = `${taille.join(' × ')}, combat à (${dx}, ${dy}) de l'annonce`;
+    // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »
+    const annonce = seule.mots.find(m => m.texte === 'Azur te coupe dans 6 s'), ou = `${taille.join(' × ')}, combat à (${dx}, ${dy}) de l'annonce`;
     assert.ok(annonce, `${ou} : l'annonce est écrite`);
     assert.ok(seule.ecrits.some(e => e.texte === annonce.texte && e.x === annonce.x && e.y === annonce.y), `${ou} : tracée où le contrôle la lit`);
     const usee = s => s.scene.ressenti.etiquettes.filter(e => e.genre === 'tombe');
@@ -62,8 +64,9 @@ function pasSeul({ tresor, surplus }) {
 // (refondu, lot T2b-1a, décision 191 a : au Dédale non plus il n'avance plus seul. Forme d'avant : « Ton cœur affamé avance seul, d'un pas par pouls : trop lent
 // pour sortir à temps. Mène-le : [Déplacer le cœur]. », sans « affamé » quand il n'avait pas faim ; la règle du mot « a faim » est la même ; puis, décision 197 a, l'ordre
 // est gratuit jusqu'au bout : « …, gratuit tant qu'il a faim. » et « …, gratuit tant qu'il en manque. » deviennent « …, c'est gratuit. »)
+// (refondu, lot T3-1, décisions 230 a et c : au Dédale un cœur qui a de quoi payer paie ses pas, affamé ou non, et on l'envoie plus loin que son corps. Forme d'avant : « …, c'est gratuit. »)
 test('164 (d) : « Ton cœur a faim », au Dédale, ne se dit que d\'un cœur qui a faim', () => {
-  const suite = ' Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.', peu = `Peu de sucre arrive à ton cœur.${suite}`;
+  const suite = ' Il ne bouge que si tu le mènes : [Déplacer le cœur], même plus loin que ton corps.', peu = `Peu de sucre arrive à ton cœur.${suite}`;
   assert.equal(pasSeul({ tresor: 0, surplus: -4 }), `Ton cœur a faim.${suite}`);
   for (const o of [{ tresor: 31, surplus: -4 }, { tresor: 0, surplus: 12 }, { tresor: 40, surplus: 20 }]) assert.equal(pasSeul(o), peu, JSON.stringify(o));
   conforme(peu);
@@ -90,7 +93,8 @@ test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « P
   // elle a faim et y vient manger (162 e) : la feuille dit comment l'en priver
   const vue = monde({ annonce: [G.appelGisement, 66, 50, -400] }); vue.intentionsAutres[5] = -1; vue.vivres[F.VI_FAIM] = 1;
   const b = doigt(vue, { camera: { cx: 66, cy: 50, echelle: 11, palier: 1 } }), dit = b.toucher(b.ecran(66, 50)).hud().feuille.pourquoi;
-  assert.deepEqual(dit, ['Elle a faim et vient manger ici.', 'Prends-lui la place, ou tranche le bras qui y va.']); dit.forEach(conforme);
+  // (refondu, décision 246 : son cœur mange encore ailleurs. Forme d'avant : « Elle a faim et vient manger ici. »)
+  assert.deepEqual(dit, ['Elle vient manger ici.', 'Prends-lui la place, ou tranche le bras qui y va.']); dit.forEach(conforme);
 });
 
 test('164 (d) : le raid de Carmin dit la sienne ; aucune annonce datée ne laisse « Pourquoi » vide', async () => {

@@ -8,6 +8,7 @@
 // Et le coût (189 e) : la portée de la Lame, écrite dans la trame à chaque tic (champ 53, décision 172 c), lançait une recherche par case autour du corps ; elle
 // prenait le tiers d'un tic en mêlée (tools/sondes/cout-melee.mjs). Elle se lit maintenant sur les voisines, avec les mêmes octets.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2f.mjs, série Q.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -36,7 +37,7 @@ const net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = releve
 
 // ---------------------------------------------------------------- le prix d'un pas, lieu par lieu
 
-const PAYE = 'Cœur : touche une cellule éclairée de ton corps · 2 S par pas', GRATUIT = `${PAYE}, gratuit s'il a faim`;
+const PAYE = 'Cœur : touche où l\'envoyer, même plus loin que ton corps · 2 S par pas', GRATUIT = `${PAYE}, gratuit s'il a faim`;   // (décision 230 a, lot T3-1) forme d'avant : « touche une cellule éclairée de ton corps »
 /** La règle : au lieu `L`, le pas ordonné d'un cœur qui a faim est-il gratuit ? */
 function gratuitAffame(L) {
   const m = mondeDe(creerPartie(L, { graine: 1 })), org = m.organismes[1], H = org.etat.coeurs[0];
@@ -88,7 +89,8 @@ test('189 (a) : hors de portée, tant que l\'aperçu calcule, il ne dit pas « T
   }
   assert.equal(net(lire(vue(LOIN, champ({ raison: 5 })), 7).texte), TROP, 'refusée : rien ne se calcule');
   // ce qu'on voit sans rien calculer reste dit : une cellule manque, le bout est délié
-  assert.equal(net(lire(vue(PRESQUE, champ()), 6).texte), 'Presque : il manque une cellule pour la mordre'); assert.equal(net(lire(vue(DELIE, champ()), 10).texte), 'Ce bout est délié. Recouds-le d\'abord.');
+  // (T2b-16, décision 244) Formes d'avant : « Ce bout est délié. »
+  assert.equal(net(lire(vue(PRESQUE, champ()), 6).texte), 'Presque : il manque une cellule pour la mordre'); assert.equal(net(lire(vue(DELIE, champ()), 10).texte), 'Ce bout est coupé de ton cœur. Recouds-le d\'abord.');
   // les boutons ne changent pas
   const sans = o => Object.entries(o).filter(([k]) => k !== 'texte'); assert.deepEqual(sans(lire(vue(LOIN, champ()), 7)), sans(lire(vue(LOIN, champ({ tics: Y })), 7)));
   conforme(CALCUL);
@@ -96,9 +98,9 @@ test('189 (a) : hors de portée, tant que l\'aperçu calcule, il ne dit pas « T
 
 test('189 (a) : la question « Remplacer quelle épingle ? » vient avant tout aperçu : elle dit que ton corps ne la touche pas ici, jamais « Trop loin »', () => {
   const dite = (lignes, x) => net(questionDe(vue(lignes, champ({ code: 0 }), 0), mordre(x), undefined).annonce);
-  assert.equal(dite(LOIN, 7), 'Ton corps ne la touche pas ici · Un Appel se libère dans 1 pouls'); conforme('Ton corps ne la touche pas ici');
-  assert.equal(dite(PRESQUE, 6), 'Presque : il manque une cellule pour la mordre · Un Appel se libère dans 1 pouls');
-  assert.equal(dite(DELIE, 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère dans 1 pouls');
+  assert.equal(dite(LOIN, 7), 'Ton corps ne la touche pas ici · Un Appel se libère en 6 s'); conforme('Ton corps ne la touche pas ici');
+  assert.equal(dite(PRESQUE, 6), 'Presque : il manque une cellule pour la mordre · Un Appel se libère en 6 s');
+  assert.equal(dite(DELIE, 10), 'Ce bout est coupé de ton cœur. Recouds-le d\'abord. · Un Appel se libère en 6 s');
 });
 
 // ---------------------------------------------------------------- les directions, comme partout ailleurs

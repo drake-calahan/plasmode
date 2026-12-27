@@ -108,10 +108,11 @@ export const POLITIQUES_ECRAN_ACTE2 = Object.freeze({
  * politique sur observer()), `duree` (tics ; la fin du lieu + 60 par défaut). La caméra de la page au téléphone cible
  * (823 × 707, disposition du J2), le contrôle avec les notions et les aides du lieu, l'automate par gestes (parGestes).
  * (Sprint S1, lot S1-1a) `suivre(P, evenements)` : appelé après chaque tic, pour une sonde (tools/sondes/usure-s1.mjs).
+ * (Lot T3-1) `suivreTrame(vue)` : appelé à chaque trame lue, pour une sonde qui lit l'écran (tools/sondes/bras-t31.mjs).
  * Rend { gagne, ticGagne, issue, avancement, soumises, commandes (par libellé, libelleCommande), jouees, decidees, manques, manquesTypes (lot L3,
  * tâche 4 : les manquées par type), directes, refus, pasCoeur, notions, temps } ; `directes` : les commandes du journal de la partie que le contrôle n'a pas soumises (0 attendu).
  */
-export function partieEcranActe2({ source, graine = 1, decider, duree = null, largeur = 823, hauteur = 707, bruit = 12, suivre = null }) {
+export function partieEcranActe2({ source, graine = 1, decider, duree = null, largeur = 823, hauteur = 707, bruit = 12, suivre = null, suivreTrame = null }) {
   const t0 = performance.now(), lieu = structuredClone(source), P = creerPartie(lieu, { graine }), lecteur = creerLecteur();
   const notions = [...(lieu.notions ?? []), ...(lieu.aides ?? [])];
   const camera = creerCamera({ largeur: lieu.largeur, hauteur: lieu.hauteur, j2: true }), boite = lieu.murs.boiteRonde;
@@ -141,7 +142,7 @@ export function partieEcranActe2({ source, graine = 1, decider, duree = null, la
     for (let pris = prendreTrame(P); pris; pris = prendreTrame(P)) {
       const vue = lecteur.lire(pris.buffer);
       compterRefus(vue, refus);
-      controle.trame(vue); automate.trame(vue);
+      controle.trame(vue); automate.trame(vue); if (suivreTrame !== null) suivreTrame(vue);
       rendreTrame(P, pris.buffer);
     }
     if (etatPartie(P).pioche && pioche !== null) break;

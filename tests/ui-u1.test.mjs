@@ -1,9 +1,9 @@
 // Lot U1a du J3 (décisions 125 et 126 ; audit-design.md § 3 et § 5) : la passe d'interface de l'acte I, sous Node.
 // U1-1 l'échelle et les variables de style ; U1-2 le panneau Objectif ; U1-3 la cible de l'objectif (OB_GISEMENT, champ
 // 14) ; U1-4 le panneau Menace et une seule heure partout. Le rendu à l'œil est vu au banc (tools/banc/ui-u1-captures.mjs).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrondirDuree, dureeVivres } from '../src/interface/vivres-azur.js';
 import { readFileSync } from 'node:fs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
@@ -151,7 +151,7 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // (refondu à la décision 162 e : l'état de son cœur suit le moyen, lu au champ 51 ; forme d'avant : « assert.equal(c.condition,
   // 'Prive-la de flocons : 6 s de suite (0/6)'); »)
   assert.ok(vc.vivres[F.VI_RESTE] > 0, `à manger ${vc.vivres[F.VI_RESTE]}`);
-  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, `Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour ${arrondirDuree(dureeVivres(vc.vivres[F.VI_RESTE])) / 60}\u00a0min, si elle ne prend rien d'autre.`);   // (207-2) forme d'avant : « Son cœur mange : encore 387 S. »
+  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, `Prive-la de flocons, 6 s de suite. Son cœur n'est pas en vue. Il mange : encore ${vc.vivres[F.VI_RESTE]}\u00a0S.`, '(décision 232 d) forme d\'avant : « Son cœur mange : encore … »');   // (S1-2c2) forme d'avant : « 387 S » avec une espace ordinaire, qui se coupait à la ligne
   assert.equal(c.etape, `ou tue toutes ses cellules (reste ${vc.voies[2]}, dont 0 visible)`);
   assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
   const l = pan('lampe', 600);
@@ -255,7 +255,8 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 873164, … + 240 (champ 56) »
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 873164, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53), puis + 36 (champ 54), puis + 176 (champ 55), puis + 240 (champ 56)'); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-  assert.equal(F.tailleTrame(104, 104), 873876, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53), puis + 36 (champ 54), puis + 176 (champ 55), puis + 240 (champ 56), puis + 432 (champ 59)');
+  // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
+  assert.equal(F.tailleTrame(104, 104), 885488, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53), puis + 36 (champ 54), puis + 176 (champ 55), puis + 240 (champ 56), puis + 432 (champ 59)');
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031136); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031544); »
@@ -265,7 +266,8 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1045384); »
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1045384); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-  assert.equal(F.tailleTrame(114, 114), 1046096);
+  // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
+  assert.equal(F.tailleTrame(114, 114), 1059888);
   const ob = (nom, tic, journal) => [...vueDuLieu(nom, tic, journal).objectif];
   assert.deepEqual(ob('detour', 1).slice(4), [3, 0], 'Le détour : le flocon riche, gisement 3 ; aucun prélèvement passé');
   assert.deepEqual(ob('lampe', 1).slice(4), [3, -1], 'La lampe : tenir le gisement 3 ; pas de prélèvement');
@@ -441,9 +443,10 @@ test('U1-5 : les textes de l\'Économie — surplus par pouls en tête, l\'addit
   assert.equal(TE.additionTermes({ revenu: 12.4, entretien: -12.2, pertes: -0.6, echanges: 0.3 }), '+ 12 − 12 − 1 ± 0', 'chaque terme arrondi par rnd');
   assert.equal(TE.tresorNomme(15, 15), 'Trésor 15 / 15 S');
   assert.equal(TE.appelsLibres(2), 'Appels libres : 2');
-  assert.equal(TE.delieEtat(1, 9), '1 corps délié · −9 S par pouls');
-  assert.equal(TE.delieEtat(2, -14.4), '2 corps déliés · −14 S par pouls');
-  assert.equal(TE.delieEtat(1, 0.3), '1 corps délié · ± 0 S par pouls');
+  // (T2b-16, décision 244) Formes d'avant : « 1 corps délié »
+  assert.equal(TE.delieEtat(1, 9), '1 bras coupé · −9 S par pouls');
+  assert.equal(TE.delieEtat(2, -14.4), '2 bras coupés · −14 S par pouls');
+  assert.equal(TE.delieEtat(1, 0.3), '1 bras coupé · ± 0 S par pouls');
   for (const t of [TE.surplusPouls(9), TE.surplusPouls(-1), TE.additionTermes({ revenu: 28, entretien: -16, pertes: -3 }), TE.tresorNomme(15, 15),
     TE.appelsLibres(2), TE.delieEtat(1, 9), TE.delieEtat(2, 14)]) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
 });
@@ -470,7 +473,7 @@ test('U1-5 : bandeau().economie — surplus et son ton, addition, trésor et sa 
   for (const autre of vues.slice(1)) assert.deepEqual(autre.puces, e.puces, 'les deux puces s\'empilent à tout instant (plus d\'alternance toutes les 3 s)');
   // avant le premier pouls : l'attente en tête, pas d'addition
   const d = bandeau(vueDuLieu('detour', 1), 0, { j2: true }).economie;
-  assert.equal(d.surplus, 'Premier pouls dans 0:06'); assert.equal(d.ton, 'attente'); assert.equal(d.addition, '');
+  assert.equal(d.surplus, 'Premier pouls dans 6 s'); assert.equal(d.ton, 'attente'); assert.equal(d.addition, '');
   // (refondu par S1-1a, décision 151 : le Détour ouvre à 3 jetons, donnée jetonsJoueur. Forme d'avant :
   //   assert.equal(d.appels, 'Appels libres : 2');)
   assert.equal(d.tresor, 'Trésor 0 / 15 S'); assert.equal(d.appels, 'Appels libres : 3');

@@ -50,7 +50,7 @@ import {
   GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES,
   JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
-import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
+import { jetonsVus, gisementDe, tacheDe, ordreDuCoeur } from './vue-ecran.js';
 import { APARTES, CONSEILS, LIGNES_PAGE, aFaim } from './textes/eveil.js';
 import {
   IA_GENRE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES,
@@ -59,6 +59,7 @@ import {
 import { structuresAutres, observateurDe, resteMenace } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
+import { suivreFlocon } from './compte-detour.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
 import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM, CO_X, CO_TRESOR, BI_SURPLUS } from './lecteur-trame.js';
@@ -332,7 +333,8 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
 // ---------------------------------------------------------------- le carnet de l'acte I (cahier du jalon 2, § 4.7)
 
 const E = EVENEMENTS;
-const evenement = (type, si = () => true) => Object.freeze({ evenement: type, si });
+// `sauf(vue)` : l'événement ne la déclenche pas quand la trame dit cela
+const evenement = (type, si = () => true, sauf = () => false) => Object.freeze({ evenement: type, si, sauf });
 const etatVu = si => Object.freeze({ etat: si });
 /**
  * Les ancrages des lignes de l'acte I (LIGNES_ACTE_I d'acte1.js), par identifiant : `{ evenement, si(a1, a2, a3, ctx) }`
@@ -361,7 +363,10 @@ export const ANCRAGES_ACTE_I = Object.freeze({
     }
     return false;
   }),
-  'detour.gagne': evenement(E.lieuGagne),
+  // (226 c) le flocon riche depuis la première coupe (suivreFlocon) : resté relié, relié à temps, ou plus relié à la fin
+  'detour.gagne': evenement(E.lieuGagne, (a1, a2, a3, ctx) => !ctx.flocon.lache),
+  'detour.gagne.relie': evenement(E.lieuGagne, (a1, a2, a3, ctx) => ctx.flocon.lache && !ctx.flocon.perdu),
+  'detour.gagne.perdu': evenement(E.lieuGagne, (a1, a2, a3, ctx) => ctx.flocon.perdu),
   'detour.perdu': evenement(E.lieuPerdu),
   'contact.debut': Object.freeze({ debut: true }),
   'contact.noue.aparte': evenement(E.contactNoue),
@@ -468,7 +473,7 @@ const secondeVivante = def => VIVANTES[def.grandeurs.find(n => VIVANTES[n] !== u
 function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
   const declenchees = new Set(), attente = [], file = [], historique = [];
   let pageOuverte = null;
-  const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {}, vivres: creerSuiviVivres() };
+  const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {}, vivres: creerSuiviVivres(), flocon: { lache: false, perdu: false } };
   // décision 68 (a) du J3 : les successions du joueur lues dans la trame (coeurSuccede, code 59 : a1 cœur, a2 cellule, a3
   // organisme) ; leur ligne vient de ressenti.js, à chacune (S1-1d ; avant, `<lieu>.succession` à la première, décision 74 b)
   const successions = [];
@@ -504,6 +509,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
     derniereVue = vue;
     avancer(temps);
     ctx.notions = Array.isArray(ecran?.notions) ? ecran.notions : [];
+    suivreFlocon(vue, premiere, ctx.flocon);
     const V = vue.evenements;
     // les puces : les premières apparitions du joueur (événement structure), les structures des rivales (champ 32)
     for (let r = 0; r < EV_LIGNES; r++) {
@@ -521,7 +527,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
       else if (a.etat) vu = a.etat(vue, ctx);
       else for (let r = 0; r < EV_LIGNES && !vu; r++) {
         const b = r * EV_LARGEUR;
-        vu = V[b + EV_TYPE] === a.evenement && !duSecondCoeur(vue, V[b + EV_TYPE], V[b + EV_A1]) && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx);
+        vu = V[b + EV_TYPE] === a.evenement && !duSecondCoeur(vue, V[b + EV_TYPE], V[b + EV_A1]) && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx) && a.sauf?.(vue) !== true;
       }
       if (vu) { declenchees.add(l.id); attente.push(l); }
     }
@@ -605,7 +611,8 @@ const citerneOfferte = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).i
  */
 export const ANCRAGES_ACTE_II = Object.freeze({
   'dedale.debut': Object.freeze({ debut: true }),
-  'dedale.faim': evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR),
+  // (lot T3-1, vu à 390) pas quand il a un ordre : « Il ne bouge que si tu le mènes » se lisait pendant qu'il marchait
+  'dedale.faim': evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR, vue => ordreDuCoeur(vue, 0) > 0),
   'dedale.marche': evenement(E.coeurDeplace, (a1, a2, a3) => a3 === CAUSES_DEPLACEMENT.commande),
   'dedale.culDeSac.aparte': evenement(E.gisementAtteint, culDeSac),
   'dedale.culDeSac.conseil': evenement(E.gisementAtteint, culDeSac),
@@ -652,6 +659,7 @@ export function creerCarnetActe2({ lieu, grandeurs = grandeursTrame } = {}) {
  * événement (une rupture, une épingle usée, le relais du cœur) : `annoncer({ cle, texte }, temps)` prend la ligne tout de
  * suite, DUREE_LIGNE secondes, puis l'annonce suivante, puis la ligne d'avant reprend. Le temps que voit le carnet d'en
  * dessous s'arrête pendant une annonce : aucune de ses lignes ne perd ses secondes. (Un aparté : aucun conseil n'en meurt.)
+ * (Décision 215 d) Une annonce qui porte `presse` n'attend pas la file : elle prend la ligne à l'instant, et l'annonce qu'elle coupe revient après elle, entière ; une autre qui presse et n'est vraie qu'un moment (`tient`) ne revient pas.
  * (Décision 199 a, 3) Une annonce qui porte `tient()` ne se montre, et ne reste, que tant qu'il dit vrai : la file la gardait jusqu'à deux pouls, et elle parlait d'un gain d'avant.
  */
 export function avecAnnonces(c) {
@@ -671,14 +679,17 @@ export function avecAnnonces(c) {
   }
   function montrer(t) {
     const a = file.shift();
-    courante = { cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, tient: a.tient ?? TOUJOURS };
+    courante = { source: a, cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, presse: a.presse === true, tient: a.tient ?? TOUJOURS };
   }
   return Object.assign(Object.create(c), {
     commencer: t => (typeof c.commencer === 'function' ? c.commencer(dessous(t)) : undefined),
     trame(v, t, ...reste) { avancer(t); return c.trame(v, dessous(t), ...reste); },
     evenement: (e, t) => (typeof c.evenement === 'function' ? c.evenement(e, dessous(t)) : false),
     avancer,
-    annoncer(a, t) { avancer(t); if (courante !== null && courante.cle === a.cle && courante.texte === a.texte) return; file.push(a); if (courante === null) montrer(t); },
+    annoncer(a, t) { avancer(t); if (courante !== null && courante.cle === a.cle && courante.texte === a.texte) return; if (a.presse !== true) { file.push(a); if (courante === null) montrer(t); return; }
+      if (courante !== null) { avance += t - courante.debut; if (courante.source.presse !== true || courante.source.tient === undefined) file.unshift(courante.source); courante = null; }
+      file.unshift(a); montrer(t);
+    },
     ligne: () => courante ?? c.ligne(),
   });
 }

@@ -395,11 +395,25 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     return true;
   }
 
+  // (lot T3-1, décision 230) la Route : sa case de la barre, un toucher par jalon (refait quand l'écran le refuse), puis la même case, qui dit alors [Envoyer] ; 3 essais
+  function poserRoute(d) {
+    for (let k = 0; k < ESSAIS; k++) {
+      fermer(); bouton('annulerOrdre');
+      if (!bouton('ordre', 'route')) return false;
+      const poses = () => controle.etat().jalons.length;
+      for (let n = 0; n < d.jalons.length && poses() === n; n++) for (let e = 0; e < ESSAIS && poses() === n; e++) toucher(point(d.jalons[n][0], d.jalons[n][1]));
+      if (poses() === d.jalons.length && bouton('envoyer')) return true;
+    }
+    bouton('annulerOrdre');
+    return false;
+  }
+
   /** Joue la commande `d` par gestes (J2) ; `o` : la sortie d'observer() de la décision. Rend vrai si elle est soumise. */
   function jouerJ2(d, o) {
     const C = o.carte;
     switch (d.type) {
       case 'appeler': {
+        if (d.ordre === 'route') return poserRoute(d);
         // (lot I3b) l'Appel de soin : [Nourrir d'abord] sur la feuille du site (siteSoin)
         if (d.typeAppel === 'soin') {
           const s = siteSoin(o, d);
@@ -477,7 +491,8 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           if (bouton('trancher') && confirmer(f => f.type === 'couper' && f.cible === d.cible)) return true;
         }
         // sinon : la Lame armée, puis un glisser en travers ; le fantôme doit couper la souche voulue
-        // la coupe frappe la première cellule vivante du tracé (controle.js) : le premier glisser part du bout qui est à la
+        // (décision 236) la coupe va à la rivale que le tracé croise dans la lumière ; l'aperçu offre l'autre corps, et l'automate le prend quand c'est lui qu'il vise.
+        // Forme d'avant : elle frappait la première cellule vivante du tracé : le premier glisser part du bout qui est à la
         // cible sur la carte quand l'autre ne l'est pas, sinon de (x0, y0), l'ordre du segment du Scripté ; puis les bouts
         // alternent. Aux deux bouts de la brèche d'Azur, ce sont des murs (255) : la coupe part de (x0, y0) (graines 1 à
         // 20 : 47 tracés réussis sur 96 depuis (x0, y0), 13 sur 35 depuis (x1, y1)). Chaque coupe à la Lame est gardée au
@@ -493,6 +508,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           glisser(point(de[0], de[1]), point(de[2], de[3]));
           coupe.traces++;
           if (k === 0) coupe.premier = { x: de[0], y: de[1] };
+          const f = controle.etat().fantome; if (f?.type === 'couper' && (f.cible ?? JOUEUR) !== cible) bouton('autreCorps');
           if (confirmer(f => f.type === 'couper' && (f.cible ?? JOUEUR) === (d.cible ?? JOUEUR))) { coupe.jouee = true; return true; }
         }
         return false;

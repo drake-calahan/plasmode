@@ -74,7 +74,8 @@ test('m1, étiquettes (164 d) : l\'annonce passée, sa place se libère — la l
 // un doigt sur un point douteux (sur le flocon libre et la peau d'Azur), que le mot « Coupe d'Azur dans 6 s » recouvre
 const CAMERA = { cx: 74, cy: 42, echelle: 9.5, palier: 1 }, ANNONCE = [G.coupeEtrangere, 78, 40, 360];
 function sousLeMot(o = {}) {
-  const nu = doigt(monde(o), { camera: CAMERA }), b = doigt(monde({ ...o, annonce: ANNONCE }), { camera: CAMERA, page: {} }), m = b.ecrits.find(e => /^Coupe d'Azur/.test(e.texte));
+  // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »
+  const nu = doigt(monde(o), { camera: CAMERA }), b = doigt(monde({ ...o, annonce: ANNONCE }), { camera: CAMERA, page: {} }), m = b.ecrits.find(e => /^Azur te coupe/.test(e.texte));
   assert.ok(m, b.ecrits.map(e => e.texte).join(' | ')); const p = [m.x, m.y];
   assert.equal(effet(nu.toucher(p)), 'azur', 'le témoin : sans mot, ce point est douteux, il ouvre sa feuille');
   return { b, p };
@@ -109,13 +110,17 @@ test('m1, doute (164 a) : [Appel au flocon] vise toujours une cellule de ce floc
 test('m1, doute (163 a, 164 a) : dans l\'anneau d\'Azur, un flocon libre est douteux aussi, plus loin d\'elle que sa peau ; hors de l\'anneau, le même flocon s\'appelle', () => {
   // vue de loin, l'anneau est plus large que la peau : un flocon libre s'y trouve, à plus de PORTEE_PEAU cellules d'elle
   const flocon = { numero: 4, x: 79, y: 34, reste: 200, resteInitial: 200, rayon: 4 }, echelle = 3.6;
-  const b = doigt(monde({ gisements: [flocon] }), { camera: { cx: 74, cy: 42, echelle, palier: 0 }, page: {} }), A = b.scene.azur, compte = { dedans: 0, dehors: 0 };
+  // (décision 232 d, lot T2b-13) l'anneau n'est plus que sur un cœur que tu vois : la trame le montre, au milieu d'elle. Forme d'avant : le même anneau sans l'avoir vu
+  const b = doigt(monde({ gisements: [flocon], s1: { vivres: [79, 40, 60, 32, 0, 0] } }), { camera: { cx: 74, cy: 42, echelle, palier: 0 }, page: {} }), A = b.scene.azur, compte = { dedans: 0, dehors: 0 };
   assert.equal(A.repere, false, 'l\'anneau est sur elle');
   for (let y = 30.5; y < 37; y += 0.5) for (let x = 75.5; x < 83; x += 0.5) {
     const p = b.ecran(x, y); if (Math.hypot(x - flocon.x, y - flocon.y) > flocon.rayon - 0.5 || b.proche(p, 2).d <= PORTEE_PEAU + 0.1) continue;
     const r = Math.hypot(p[0] - A.x, p[1] - A.y), t = b.toucher(p), ou = `(${x}, ${y}) à ${r.toFixed(1)} px de l'anneau de ${A.r} px`; if (Math.abs(r - A.r) < 1) continue;
     if (r > A.r) { compte.dehors++; assert.deepEqual([effet(t), t.soumis.length], ['appel', 1], ou); continue; }
+    if (r < 15.1) { assert.deepEqual([effet(t), t.soumis, t.hud().feuille.decisions.map(q => q.nom).includes('appelCoeur')], ['azur', [], true], `${ou} : sur le cœur même, comme avant`); continue; }
     compte.dedans++; assert.deepEqual([effet(t), t.soumis, t.etat.feuille.sol.dabord, t.hud().feuille.decisions[0].nom], ['azur', [], true, 'appelFlocon'], ou);
   }
+  // son cœur jamais vu : pas d'anneau, le même flocon s'appelle, à la même distance de sa peau
+  const s = doigt(monde({ gisements: [flocon] }), { camera: { cx: 74, cy: 42, echelle, palier: 0 }, page: {} }); assert.equal(s.scene.azur.r, 0, 'son nom seul, sans anneau'); assert.deepEqual([effet(s.toucher(s.ecran(79, 35))), s.proche(s.ecran(79, 35), 2).d > PORTEE_PEAU], ['appel', true]);
   assert.ok(compte.dedans >= 10 && compte.dehors >= 10, JSON.stringify(compte));
 });

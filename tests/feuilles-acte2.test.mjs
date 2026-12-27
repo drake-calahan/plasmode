@@ -11,6 +11,7 @@
 // par signe (largeurTexte), une ligne de 17 px, et la feuille de style du HUD (marges de 10 et 14 px, titres de 20 px,
 // boutons de 48 px séparés de 6 px, sections séparées de 14 px ; en portrait, Pourquoi passe sous Vu et Décision, à
 // 10 px).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
@@ -33,6 +34,8 @@ import { virgule as virguleN } from '../src/interface/textes/acte1.js';
 import * as A2 from '../src/interface/textes/acte2.js';   // (lot I3) les textes des sites et des organes
 import { siteDe } from '../src/interface/vue-ecran.js';
 import { nomStructure } from '../src/interface/textes/eveil.js';
+/** Le texte dit-il `n` secondes après `mot` : « 54 s », puis « environ 2 min 40 », à dix secondes près ? */
+const enSecondes = (t, mot, n) => { const m = new RegExp(`${mot}(?:(\\d+) s|environ (\\d+) min(?: (\\d+))?)`).exec(t.replaceAll('\u00a0', ' ')); return m !== null && Math.abs((m[1] ? +m[1] : 60 * +m[2] + +(m[3] ?? 0)) - n) <= (n < 60 ? 0 : 5); };
 
 const f32 = Math.fround;
 const CARTE = [
@@ -92,7 +95,7 @@ test('J3-88 (gisement) : chaque chiffre de la feuille égale le champ dont il vi
     assert.ok(t.includes(`Retenue ${BOUTONS_RETENUE[CRANS_RETENUE[g.cran]]}`), `gisement ${numero} : le cran tenu écrit`);
     assert.ok(g.equilibre < 0 ? t.includes('aucun équilibre') : t.includes(`tient à ${Math.round(g.equilibre)} P`), `gisement ${numero} : l'équilibre écrit`);
     // (refondu au lot S1-1d, S1-07 : « lysat » est un mot du code. Forme d'avant : « 'jamais lysat' » et « `Lysat dans ${…} pouls` »)
-    assert.ok(g.epuisement < 0 ? t.includes('elle ne s\'épuise pas') : t.includes(`Vide dans ${Math.round(g.epuisement)} pouls`), `gisement ${numero} : l'épuisement écrit (${t})`);
+    assert.ok(g.epuisement < 0 ? t.includes('elle ne s\'épuise pas') : enSecondes(t, 'Vide dans ', 6 * Math.round(g.epuisement)), `gisement ${numero} : l'épuisement écrit (${t})`);
   }
   // un gisement sans colonie (ligne du champ 38 à −1) n'a pas de feuille de Retenue ; un numéro absent non plus
   assert.equal(feuilleDe(v, { genre: 'gisement', numero: 3 }, { notions: TOUTES }), null);
@@ -405,7 +408,7 @@ test('J3-88 (cœur) : chaque chiffre de la feuille du cœur égale le champ 11 ;
     assert.deepEqual(f.coeur, { rang: 0, tresor: C[F.CO_TRESOR], plafond: C[F.CO_PLAFOND], repu: (C[F.CO_REPU] & 1) === 1, faim: C[F.CO_FAIM] }, `les nombres de la feuille (${JSON.stringify(coeur)})`);
     const t = [...f.vu, ...f.pourquoi].join('\n');
     assert.ok(t.includes(`${Math.round(C[F.CO_TRESOR])} / ${Math.round(C[F.CO_PLAFOND])}`), `le trésor sur le plafond écrit (${t})`);
-    assert.ok(t.includes(`Faim : ${C[F.CO_FAIM]} pouls`), `la faim écrite (${t})`);
+    assert.ok(enSecondes(t, 'Faim : ', 6 * C[F.CO_FAIM]), `la faim écrite (${t})`);
     assert.deepEqual(f.decisions.map(d => [d.nom, d.texte]), [['deplacerCoeur', 'Déplacer le cœur']]);
     assert.equal(f.apercu, null, 'aucun aperçu hors du fantôme');
   }
@@ -434,16 +437,17 @@ test('J3-88 (cœur) : le fantôme du déplacement écrit pas, pas restants, coû
   // refus prévu (raison 18, cible hors du corps) : le refus écrit, sans coût
   const refus = feuilleDe(vueCoeur({ apercuActe: [AA[0], AA[1], 0, 0, 0, 0, 0, F.RAISONS.cibleInvalide] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
   // (refondu au lot S1-1d, S1-04 : le texte est celui de la règle ; forme d'avant, ici et plus bas : « includes('Hors du corps') »)
-  assert.ok(refus.pourquoi.join('\n').includes('Trop loin : ton cœur n\'atteint que les cellules éclairées.'), `le refus prévu écrit (${refus.pourquoi})`);
+  assert.ok(refus.pourquoi.join('\n').includes('Ton cœur ne peut pas aller là : aucun passage n\'y mène.'), `le refus prévu écrit (${refus.pourquoi})`);
   // (S1-2c2 : le prix ne s'écrit plus « coût » ; forme d'avant : « !includes('coût') » seul)
   assert.ok(!/coût|gratuit|\d S,|tu en as/.test(refus.pourquoi.join('\n')), 'pas de prix pour un refus');
   // un autre acte au champ 45 : pas d'aperçu dans la feuille du cœur
   assert.equal(feuilleDe(vueCoeur({ apercuActe: [99, 0, 1, 1, 0, 0, 0, 0] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR }).apercu, null);
   // la feuille attend sa cible ; un toucher hors du corps l'annule avec le refus écrit
   const attente = feuilleDe(v, { genre: 'coeur', rang: 0, cible: 'attente' }, { notions: NOTIONS_COEUR });
-  assert.ok(attente.pourquoi.join('\n').includes('Touche la cellule de ton corps'), `la cible attendue (${attente.pourquoi})`);
+  // (décision 230 a, lot T3-1) formes d'avant : « Touche la cellule de ton corps », et au refus « Trop loin : ton cœur n'atteint que les cellules éclairées. »
+  assert.ok(attente.pourquoi.join('\n').includes('Touche où mener le cœur, même plus loin que ton corps.'), `la cible attendue (${attente.pourquoi})`);
   const hors = feuilleDe(v, { genre: 'coeur', rang: 0, refus: 'horsCorps' }, { notions: NOTIONS_COEUR });
-  assert.ok(hors.pourquoi.join('\n').includes('Trop loin : ton cœur n\'atteint que les cellules éclairées.'), `le refus « hors du corps » (${hors.pourquoi})`);
+  assert.ok(hors.pourquoi.join('\n').includes('Ton cœur ne peut pas aller là : aucun passage n\'y mène.'), `le refus « hors du corps » (${hors.pourquoi})`);
 });
 
 test('J3-88 (cœur) : la feuille du cœur tient dans 200 px en paysage et 344 px en portrait, ses textes passent le lexique', () => {

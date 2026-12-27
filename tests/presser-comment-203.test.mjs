@@ -37,7 +37,7 @@ const GESTE = 'Presse-le 6 s : un Appel et une Morsure posés sur lui le suivent
 
 test('203-3, la carte du carnet : « presse son cœur » dit combien de temps et avec quoi', () => {
   const l = LIGNES_ACTE_I.find(q => q.id === 'contact.faim'), t = texteLigne(l, {});
-  assert.equal(net(t), 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.');
+  assert.equal(net(t), 'Contre Azur, trois moyens. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.');
   assert.deepEqual(relever(t), [], decrireManques(t, relever(t)));
 });
 
@@ -50,21 +50,22 @@ test('203-3, la feuille de son cœur : tes cellules contre lui, leur force et sa
   assert.deepEqual(pourquoi({ presse: null, reste: 0, compte: 3 }, COEUR), ['Son cœur n\'a plus de flocon : 3 s sur 6.', GESTE]);
   // la cellule pressée est tombée au pas qu'elle a fait compter, ou il a retrouvé à manger entre deux pas : le compte seul
   assert.deepEqual(pourquoi({ presse: null, compte: 3 }, COEUR), ['Son cœur : 3 s sur 6.', GESTE]);
-  // sa faim reste dite d'abord
-  assert.deepEqual(pourquoi({ faim: 1 }, COEUR).slice(0, 2), ['Azur a faim : elle cherche un flocon.', 'À son cœur : 2 cellules à toi, ta force 12 contre sa tenue 16.']);
+  // sa faim reste dite d'abord (refondu, décision 244 : quand aucun flocon ne le nourrit)
+  assert.deepEqual(pourquoi({ faim: 1, reste: 0 }, COEUR).slice(0, 2), ['Azur a faim : elle cherche un flocon.', 'À son cœur : 2 cellules à toi, ta force 12 contre sa tenue 16.']);
 });
 
 test('203-3, la feuille de son cœur : à deux cellules de lui au plus, et seulement s\'il est vu ; ailleurs, et à merci, la feuille d\'avant', () => {
   for (const c of [[73, 52], [74, 52], [71, 52]]) assert.equal(pourquoi({}, c)[0], 'À son cœur : 2 cellules à toi, ta force 12 contre sa tenue 16.', c.join());
   for (const [o, c] of [[{ loin: true }, [75, 52]], [{ loin: true, voile: true }, COEUR], [{ loin: true, compte: 6, merci: true }, COEUR]]) {
-    const p = pourquoi(o, c); assert.ok(!p.some(t => /À son cœur|Presse-le/.test(t)), p.join(' | ')); assert.ok(p.some(t => /^Au contact : ta force 30 contre sa tenue 5/.test(t)), p.join(' | '));
+    const p = pourquoi(o, c); assert.ok(!p.some(t => /À son cœur|Presse-le/.test(t)), p.join(' | ')); assert.ok(p.some(t => /^Là où tu la presses le plus : ta force 30 contre sa tenue 5/.test(t)), p.join(' | '));   // (199 d ; forme d'avant : « Au contact », d'une cellule que tu ne touches pas)
   }
 });
 
 test('203-1, la feuille d\'une part grise à qui la règle promet un cœur : son compte à rebours, partout sur elle ; une autre part grise, et une part partagée par deux promesses : rien', () => {
   const RESTE = 'Reste d\'Azur : coupé de son cœur.';
-  for (const c of [[72, 62], [70, 60], [75, 65]]) assert.deepEqual(pourquoi({ seconds: [part()], loin: true }, c), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où le cercle se vide : 36 cellules, il en faut 15.'], c.join());
-  assert.deepEqual(pourquoi({ seconds: [part({ entiere: 0 })] }, [72, 62]), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où le cercle se vide.'], 'pas vue entière : pas de compte de cellules');
+  // (réunion de T2b-4 : pour Azur, c'est un losange ; forme d'avant : « là où le cercle se vide »)
+  for (const c of [[72, 62], [70, 60], [75, 65]]) assert.deepEqual(pourquoi({ seconds: [part()], loin: true }, c), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où l\'anneau se vide : 36 cellules, il en faut 15.'], c.join());
+  assert.deepEqual(pourquoi({ seconds: [part({ entiere: 0 })] }, [72, 62]), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où l\'anneau se vide.'], 'pas vue entière : pas de compte de cellules');
   assert.deepEqual(pourquoi({ seconds: [part({ etat: E.sansFlocon })] }, [72, 62]), [RESTE, 'Aucun flocon ici : pas de second cœur d\'Azur.']);
   // une autre part grise touche celle-ci, et elle a un flocon : de laquelle est la cellule touchée ? « ici » ne se dit plus (au banc, 7 cellules sur 36 109) ; un flocon vide, ou qu'aucune grise ne couvre, ne change rien
   const collee = { gris: [...PART, [76, 62], [77, 62], [78, 62]], seconds: [part({ etat: E.sansFlocon })] }, F1 = { numero: 1, x: 80, y: 62, reste: 300, resteInitial: 700, rayon: 3 }, ICI = 'Aucun flocon ici : pas de second cœur d\'Azur.';

@@ -4,6 +4,7 @@
 // d'une rivale, une épingle d'une rivale, Traiter, le marqueur), le bouton Pouls et les aperçus des crans (champ 29),
 // l'écran de la pioche, la carte « Fin de l'acte I », aucun texte sous 14 px, aucun bouton d'une notion fermée. Tous les
 // textes passent le relevé du lexique (les noms provisoires sont relevés par textes-j2.test.mjs, I5).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -115,10 +116,11 @@ test('I3 : la feuille de ta structure — [Rétracter] (aide ouverte, sans cœur
   garder(textesFeuille(s), textesFeuille(e));
 });
 
-test('I3 : la feuille d\'une cellule d\'une rivale — souche, cellules, Humeur, pulsions, action préparée ; [Morsure], [Traiter] à merci', () => {
+test('I3 : la feuille d\'une cellule d\'une rivale — souche, cellules, pulsions, action préparée ; [Morsure], [Traiter] à merci', () => {
   const f = feuilleDe(vue(), { genre: 'rivale', org: 2, x: 80, y: 61 }, { notions: TOUTES });
   assert.match(f.vu[0], /^Azur · 26 cellules/);
-  assert.ok(f.vu.some(l => /Humeur − 1/.test(l)), f.vu.join(' | '));
+  // (T2b-16, décision 244) à l'acte I, son chiffre ne se dit plus : elle n'y change rien au-dessus de − 5 (tests/mots-244.test.mjs). Forme d'avant : « Humeur − 1 envers toi · au plus + 5 »
+  assert.ok(![...f.vu, ...f.pourquoi].some(l => /Humeur|en veut/.test(l)), f.vu.join(' | '));
   // (refondu au lot S1-1d, SPEC S1 § 3.4, S1-07 : des mots ; les chiffres bruts des pulsions à la lentille Besoins seulement.
   // Forme d'avant, sur la feuille sans lentille : « for (const nom of ['Voracité', 'Expansion', 'Prudence', 'Rancune', 'Flair'])
   // assert.ok(f.pourquoi.join(' ').includes(nom), nom); assert.ok(f.pourquoi.some(l => /U 3,2/.test(l) && /prix 1,1/.test(l))) »)
@@ -142,7 +144,8 @@ test('I3 : la feuille d\'une structure d\'une rivale — « Pont d\'Azur », lon
   assert.ok(s.pourquoi.some(l => /1 gisement/.test(l) && /5 cellules/.test(l)), s.pourquoi.join(' | '));
   assert.deepEqual(s.decisions.map(d => [d.nom, d.texte]), [['trancher', 'Trancher']]);
   const e = feuilleDe(vue(), { genre: 'epingleRivale', org: 2, rang: 0, x: 66, y: 52 }, { notions: TOUTES });
-  assert.match(e.vu[0], /^Morsure d'Azur/);
+  // (T2b-16, décision 244) Formes d'avant : « Morsure d'Azur dans 3 s »
+  assert.match(e.vu[0], /^Azur te mord/);
   assert.ok(e.vu.some(l => /dans 10 s/.test(l)), e.vu.join(' | '));
   assert.deepEqual(e.decisions, []);
   garder(textesFeuille(s), textesFeuille(e));
@@ -181,7 +184,7 @@ test('I3 : le bouton Pouls et ses aperçus — une rangée par réglage ouvert, 
   // le verrou de réglage (champ 29) se montre en décompte sur la rangée
   TB[23] = 900; const v = panneauPouls(vue(), TOUTES); TB[23] = -1;
   // (refondu au lot S1-1d, SPEC S1 § 3.3 point 10 ; forme d'avant : « 'réglage libre dans 0:30' »)
-  assert.equal(v.rangees[0].verrou, 'verrouillé · 5 pouls');
+  assert.equal(v.rangees[0].verrou, 'verrouillé · 30 s');
   for (const r of p.rangees) garder(r.crans.map(c => c.texte));
   garder(v.rangees[0].verrou);
 });
@@ -282,9 +285,11 @@ test('décision 92 (d), § 5.6 : chaque carte — nom, revers, aperçu analytiqu
   ]);
   // les chiffres d'arène (assets/pioche/chiffres.json : allèle moins sauvage, moyenne des graines 1 à 20) de Maillée
   // (refondu, lot T2b-1a, décision 182 a : la table est remesurée sous la Poussée qui avance. Forme d'avant : cellules − 18, − 62, + 63 ;
-  // S du corps − 77, − 106, − 152 ; S aux flocons + 42, + 76, − 496)
+  // S du corps − 77, − 106, − 152 ; S aux flocons + 42, + 76, − 496 ;
+  // refondu, lot T3-2, décision 242 b : la table est remesurée sous le bras rendu par le bout, l'expert de l'arène en rend : 240 parties, run 52122184346, docs/v2/j2/batteries/t32-J2-27-run52122184346.jsonl.
+  // Forme d'avant : cellules − 20, − 37, + 79 ; S du corps − 77, − 65, − 217 ; S aux flocons + 41, + 49, − 513)
   assert.deepEqual(m.cartes[0].chiffres, { entetes: ['', '5 min', '10 min', '15 min'], lignes: [
-    ['cellules', '− 20', '− 37', '+ 79'], ['S du corps', '− 77', '− 65', '− 217'], ['S aux flocons', '+ 41', '+ 49', '− 513']] });
+    ['cellules', '− 20', '− 26', '+ 102'], ['S du corps', '− 78', '− 77', '− 157'], ['S aux flocons', '+ 42', '+ 23', '− 637']] });
   assert.equal(piocheModele(vue({ pioche: P, apercus }), d, { focus: -1 }).cartes[0].chiffres, null, 'sans table : pas de chiffres');
   // planche B : la carte montre l'allèle
   assert.ok(piocheModele(vue({ pioche: P }), d, { focus: -1, planche: 'B' }, chiffres).cartes.every(c => c.planche.montree === 'B'));
@@ -357,7 +362,8 @@ test('décision 93 (c) du J2 : chaque petite carte de la pioche montre en vignet
   const { creerHud } = await import('../src/interface/hud.js');
   const { creerEcranJ2 } = await import('../src/interface/ecran-j2.js');
   const { creerDocument, chercher } = await import('./aides/dom.mjs');
-  const P = [1, 4, 0, 1, 1, 2, 1, 2, 3, 2, 4, 1, 0, 0, 0, 0, -1, -1, -1, -1];
+  // (refondu, décision 230 g, lot T3-1 : quatre cartes dont les planches sont livrées, à trois colonnes par carte ; forme d'avant : [1, 4, 0, 1, 1, 2, 1, 2, 3, 2, 4, 1, 0, …], qui nommait (3, 2) et (1, 0), sans image au dossier)
+  const P = [1, 4, 0, 1, 0, 1, 2, 0, 2, 3, 0, 4, 1, 0, 0, 0, 0, -1, -1, -1];
   const d = disposition(823, 707, { j2: true });
   for (const planche of ['A', 'B']) {
     const m = piocheModele(vue({ pioche: P }), d, { focus: -1, planche });

@@ -161,7 +161,9 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
 
 // Lot S1-1b : la mesure de la riposte (S1-15) et du siège se fait en surchargeant les données du lieu, sans les changer.
 test('S1-16 (b) : merci-contact-v1.mjs joue le naïf avec Tenir (naifTenir) — une épingle Tenir au moins posée par ses gestes ; le naïf sans Tenir n\'en pose aucune', () => {
-  const r = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif,naifTenir', '--json'); assert.equal(r.code, 0, r.erreur);
+  // (refondu, lot T2b-9, décision 215 d : les parties changent. Forme d'avant : graine 1 ; une structure y passe maintenant sous le doigt du naïf au tic 3539, et une Morsure y manque, ce qui arrivait
+  // déjà avant le lot aux graines 8, 13 et 23)
+  const r = lancer('merci-contact-v1.mjs', '--graines', '2-2', '--joueurs', 'naif,naifTenir', '--json'); assert.equal(r.code, 0, r.erreur);
   const L = r.lignes.filter(l => !l.resume);
   assert.deepEqual(L.map(l => l.joueur), ['naif', 'naifTenir']);
   assert.equal(L[0].tenirPosees, 0); assert.ok(L[1].tenirPosees >= 1, JSON.stringify(L[1])); assert.equal(L[1].manques, 0);
@@ -284,7 +286,8 @@ test('fumée : tools/sondes/mutations-s1f.mjs (lot S1-1f, décision 154) porte l
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
   // (jusqu'aux corrections de la contre-épreuve : A à 6, E à 7, F à 5, G à 2, sans B ; à 3015e19, B à 3)
-  assert.deepEqual(l.map(m => m.id), [...suite('A', 7), ...suite('B', 8), ...suite('C', 8), ...suite('D', 3), ...suite('E', 9), ...suite('F', 7), ...suite('G', 4), 'N1', 'Z1', 'Z12', 'S1']);
+  // (lot T2b-4, décision 206 d : la bulle est en bas) B2 est sortie avec son code ; forme d'avant : suite('B', 8) entière
+  assert.deepEqual(l.map(m => m.id), [...suite('A', 7), ...suite('B', 8).filter(i => i !== 'B2'), ...suite('C', 8), ...suite('D', 3), ...suite('E', 9), ...suite('F', 7), ...suite('G', 4), 'N1', 'Z1', 'Z12', 'S1']);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s1f.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
@@ -318,7 +321,8 @@ test('fumée : tools/sondes/mutations-s1e.mjs (lot S1-1e) porte les mutations de
   const r = noeud(['tools/sondes/mutations-s1e.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
-  assert.deepEqual(l.map(m => m.id), [...Array.from({ length: 13 }, (_, k) => `P${k + 1}`), 'O2a', 'O2b', 'O5a', 'O5b', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'Z7', 'Z27', 'Z8', 'Z9', 'Z15', ...Array.from({ length: 10 }, (_, k) => `T${k + 1}`), 'L4', 'L5', 'L6', 'L9', 'L13', 'L14', 'L15', 'X2', 'X2s', 'X2r', 'M3']);
+  // (lot T2b-4, décision 206 d : la bulle est en bas) N2, N6 et T4 sont sorties avec leur code ; forme d'avant : N1 à N6 et T1 à T10 entières
+  assert.deepEqual(l.map(m => m.id), [...Array.from({ length: 13 }, (_, k) => `P${k + 1}`), 'O2a', 'O2b', 'O5a', 'O5b', 'N1', 'N3', 'N4', 'N5', 'Z7', 'Z27', 'Z8', 'Z9', 'Z15', ...Array.from({ length: 10 }, (_, k) => `T${k + 1}`).filter(i => i !== 'T4'), 'L4', 'L5', 'L6', 'L9', 'L13', 'L14', 'L15', 'X2', 'X2s', 'X2r', 'M3']);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s1e.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

@@ -1,0 +1,15 @@
+{"releve":"sortie 23, bornes par paires","versions":{"avant":"3212c2e6 (sortie 22)","apres":"035ec21e (claude/t2b-sortie-23)"},"depuis":"l'écran seul a changé (refus de la parade, « avant 18 s »)"}
+{"quoi":"vivres","graines":"2201-2400","parties":200,"avant":159,"apres":168,"plus":13,"moins":4,"p":0.049}
+{"quoi":"trancher","graines":"2201-2400","parties":200,"avant":116,"apres":113,"plus":14,"moins":17,"p":0.7201}
+{"quoi":"assaut","graines":"2201-2400","parties":200,"avant":158,"apres":158,"plus":16,"moins":16,"p":1.0}
+{"quoi":"ordres","graines":"2201-2400","parties":200,"avant":159,"apres":168,"plus":13,"moins":4,"p":0.049}
+{"quoi":"attendre3","graines":"2201-2400","parties":200,"avant":18,"apres":20,"plus":2,"moins":0,"p":0.5}
+{"quoi":"attendre","graines":"2201-2400","parties":200,"avant":1,"apres":0,"plus":0,"moins":1,"p":1.0}
+{"quoi":"ecran","graines":"1-20","parties":20,"avant":19,"apres":19,"plus":0,"moins":0,"p":1.0}
+{"quoi":"ecran","graines":"1-80","parties":80,"avant":71,"apres":73,"plus":4,"moins":2,"p":0.6875}
+{"quoi":"J2-38","graines":"1-10","parties":10,"avant":10,"apres":10,"plus":0,"moins":0,"p":1.0}
+{"quoi":"ordres contre vivres","version":"base","parties":200,"vivres":159,"ordres":159,"plus":0,"moins":0,"p":1.0}
+{"quoi":"ordres contre vivres","version":"reunie","parties":200,"vivres":168,"ordres":168,"plus":0,"moins":0,"p":1.0}
+{"quoi":"tic en mêlée, A B B A","graine":1,"tic":{"avant":0.7874,"apres":0.7957,"rapport":1.0006,"de":[0.991,1.0168],"paires":[1.0046,0.9966,0.991,1.0168],"moyen":0.9975},"contact":3.445,"lecture":{"avant":0.2139,"apres":0.2119,"rapport":0.9919,"de":[0.9875,1.0182],"paires":[0.9875,0.9905,0.9932,1.0182],"moyen":1.0185},"somme":{"avant":1.0065,"apres":1.017,"rapport":1.0031,"de":[0.999,1.0206],"paires":[1.0051,0.999,1.0011,1.0206],"moyen":1.0004}}
+{"quoi":"tic en mêlée, A B B A","graine":2,"tic":{"avant":0.8039,"apres":0.8144,"rapport":1,"de":[0.9856,1.0151],"paires":[1.0151,0.9928,1.0073,0.9856],"moyen":1.0011},"contact":2.4517,"lecture":{"avant":0.1791,"apres":0.1842,"rapport":1.0263,"de":[1.0169,1.0447],"paires":[1.0266,1.0169,1.026,1.0447],"moyen":1.0425},"somme":{"avant":0.9985,"apres":1.0074,"rapport":1.0104,"de":[0.9925,1.014],"paires":[1.014,0.9925,1.0123,1.0084],"moyen":1.006}}
+{"quoi":"tic en mêlée, A B B A","graine":3,"tic":{"avant":0.6231,"apres":0.6291,"rapport":0.9952,"de":[0.9745,1.0124],"paires":[1.0124,0.9745,0.9959,0.9945],"moyen":1.0045},"contact":3.2017,"lecture":{"avant":0.1658,"apres":0.1695,"rapport":1.0079,"de":[0.9876,1.0342],"paires":[0.9876,1.0158,1,1.0342],"moyen":1.0283},"somme":{"avant":0.8212,"apres":0.8321,"rapport":0.9929,"de":[0.9817,1.0027],"paires":[1.0027,0.9909,0.9948,0.9817],"moyen":1.01}}

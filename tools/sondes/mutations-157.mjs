@@ -24,7 +24,7 @@ const MUTATIONS = [
   ['V3', 'le cercle dessiné d\'un flocon n\'attire que par l\'aimant', SE, 'if (dessine !== null) return dessine;', '', viser],
   ['V4', 'le toucher simple ne passe pas le point affiché', CT, 'const w = pointVise(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', 'const w = versMonde(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', viser],
   ['T1', 'toucher un flocon déjà appelé pose un second Appel', CT, "if (!c || c.typeAppel !== 'gisement') return effet(() => appel(c), c);", 'return effet(() => appel(c), c);', viser],   // (motif refondu, décision 211 a : lireRien)
-  ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, "return effet(() => dire('dejaAppele'));", '{ }', viser],   // (motif refondu, décision 211 a : lireRien)
+  ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, 'if (a !== null) return effet(() => ouvrirAttendue(a));', '{ }', viser],   // (motif refondu, décision 211 a : lireRien)
   ['T3', 'une Morsure plantée sur le flocon compte pour un Appel', CT, '!APPELS_FLOCON.includes(E[b + EP_TYPE]) || ', '', viser],
   ['T4', 'une feuille ouverte, toucher une autre épingle ne fait que fermer', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'return;', ordres],
   ['T5', 'toucher l\'épingle de la feuille ouverte la rouvre', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'ouvrirFeuille(c, [c]); return;', ordres],
@@ -48,7 +48,7 @@ const MUTATIONS = [
   ['H1', 'la question propose l\'épingle déjà levée', HU, 'if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;', 'if (numero === VIDE) continue;', noter],
   ['H2', 'toucher l\'épingle levée répond à la question et perd l\'Appel', CT, 'if (c && c.genre === \'epingle\' && enLevee(c.numero)) { question = q; return; }', '', noter],
   ['H3', 'l\'Appel noté ne part jamais', CT, 'if (libres() > 0) poster(c);\n      else if', 'if', noter],
-  ['H4', 'le même jeton est promis à deux Appels', CT, 'let n = rendus - appelsDus.length - (morsureDue !== null ? 1 : 0);', 'let n = rendus;', noter],
+  ['H4', 'le même jeton est promis à deux Appels', CT, 'let n = rendus + leveesDues.length - appelsDus.length - (morsureDue !== null ? 1 : 0);', 'let n = rendus + leveesDues.length;', noter],   // (motif refondu, T2b-11 : une épingle levée avant d'être posée rend aussi son jeton)
   ['H5', 'l\'épingle levée ne compte pas pour un jeton qui revient', CT, 'for (const a of attendus) if (a.genre === \'lever\') n++;', '', noter],
   ['H6', 'l\'Appel noté s\'abandonne sans un mot', CT, 'dire(\'appelAbandonne\');', ';', noter],
   ['H7', 'la feuille d\'une épingle levée ne se ferme plus (décision 160 c)', CT, 'pour se fermer\n        feuille = null;', 'pour se fermer', noter],
@@ -63,10 +63,10 @@ const MUTATIONS = [
   ['P1', 'la bulle s\'use pendant la pause', RE, 'if (pause && efface < 0) depuis +=', 'if (false) depuis +=', bulles],
   ['P2', 'la bulle échue disparaît d\'un coup', RE, '{ efface = temps; version++; }', '{ return true; }', bulles],
   ['P3', '« Cœur repu » se pose sur une épingle qui refuse la Poussée', RE, ' || refusPoussee(vue, n, seuilPoussee) !== 0 ||', ' ||', bulles],   // (190 d : une épingle arrêtée aussi est écartée ; forme d'avant : « !== 0) continue; »)
-  ['P4', '« Cœur repu » reste quand la Poussée n\'est plus permise', RE, 'if (id === \'repu\' && ancres[K.repu].valeur === 0) fin = true;', '', bulles],
+  ['P4', '« Cœur repu » reste quand la Poussée n\'est plus permise', RE, 'if (p >= 0) { tient(K.repu);', 'tient(K.repu); if (p >= 0) {', bulles],   // (refait à T2b-14 : une seule règle pour toutes les bulles)
   ['K1', 'un flocon épuisé n\'a plus de mot', LE, '? FLOCON_VIDE : null;', '? null : null;', textes],
   ['K2', 'le décompte d\'une Morsure ne dit plus de qui', 'src/interface/annonces.js', 'epingleDans(l.genre, souche, l.decompte, l.cible)', 'epingleDans(l.genre, 0, l.decompte, l.cible)', textes],   // (le mot vient d'annonces.js, décision 164 d ; avant, lentilles.js)
-  ['K3', 'une Lame mal placée se range sans un mot', CT, 'lame = malPlacee(raison) && arme === null;', 'lame = false;', textes],
+  ['K3', 'une Lame mal placée se range sans un mot', CT, 'lame = (malPlacee(raison) || raison === RAISONS.coeur) && arme === null;', 'lame = false;', textes],
   ['K4', 'la condition du Détour se lit comme un état', T1, 'Coupé ? Relie-le en 1:30.', 'Coupé : relie-le en 1:30.', textes],
   ['K5', 'le service se compte sans unité', TR, '`${k} cellule${k > 1 ? \'s\' : \'\'} sur ${n}`', '`${k} sur ${n}`', textes],
   ['N1', 'les épingles qui attendent n\'ont pas de numéro sur la carte', RS, 'const rangs = n > 1 && L.some(', 'const rangs = false && L.some(', textes],

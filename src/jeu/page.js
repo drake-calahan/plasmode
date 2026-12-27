@@ -83,7 +83,9 @@ export function ecranDuLieu(lieu) {
   // (sprint S1, lot S1-1d, § 3.4) La lampe : le gisement caché à toucher d'abord (objectif `tenir`, `toucher`) ; la trame ne porte
   // pas l'étape : l'écran la suit au champ 7 et la coche (0 sans lui)
   const toucher = lieu && lieu.objectif && lieu.objectif.type === 'tenir' && Number.isInteger(lieu.objectif.toucher) ? lieu.objectif.toucher : 0;
-  return Object.freeze({ menaces: Object.freeze(menaces), azur, objectif, toucher });
+  // (décision 230 e, lot T3-1) le disque dont ton premier cœur doit sortir (objectif `sortie`), que la trame ne porte pas : la flèche de la sortie, et les pas qui restent (reperes.js)
+  const z = lieu && lieu.objectif && lieu.objectif.type === 'sortie' ? lieu.objectif.zone : null, sortie = z ? Object.freeze({ cx: z.cx, cy: z.cy, rayon: z.rayon }) : null;
+  return Object.freeze({ menaces: Object.freeze(menaces), azur, objectif, toucher, sortie });
 }
 /** (Contre-s1-1d.md, m1) Le trésor S qu'il faut au joueur pour pousser dans ce lieu : sa donnée, sinon 1 S (la règle, poussee.js). */
 export const seuilPoussee = lieu => (lieu && lieu.tresorMinJoueur !== undefined ? lieu.tresorMinJoueur : POUSSEE.tresorMin);
@@ -474,12 +476,12 @@ export function creerSeance({
       if (resultat.de !== H) { resultat.de = H; resultat.r = resultatFantomeCarte(H); resultat.texte = null; }
       return resultat.r;
     },
-    /** La ligne du résultat sous la carte (« 10 pouls : + 1,2 S/pouls · + 3 cellules »), faite une fois, sinon null. */
+    /** La ligne du résultat sous la carte (« 60 s : + 1,2 S/pouls · + 3 cellules »), faite une fois, sinon null. */
     texteResultatCarte() {
       const r = S.resultatCarte();
       if (r === null) return null;
       if (resultat.texte === null) {
-        resultat.texte = `${r.pouls} pouls : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules`;
+        resultat.texte = `${6 * r.pouls} s : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules`;
       }
       return resultat.texte;
     },

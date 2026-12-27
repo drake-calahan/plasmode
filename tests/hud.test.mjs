@@ -3,6 +3,7 @@
 // et de fin avec la planche datée. Sous Node : la mise en page et le modèle (ce que chaque place montre, tiré de la
 // trame, de l'état du contrôle et du carnet), puis le DOM sur un document factice (textes posés, boutons branchés). Le
 // rendu à l'œil est vu au banc par le lot C.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -13,7 +14,7 @@ import { scene, etiquettesScene } from '../src/interface/lentilles.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
-import { trameEveil, goutte, segment, puce } from './aides/eveil-trame.mjs';
+import { trameEveil, goutte, segment, puce, partsDeliees } from './aides/eveil-trame.mjs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
 import { attentePouls } from '../src/interface/textes/eveil.js';
 import { sansS1 } from '../tools/moteurs/lieux-s1.js';
@@ -89,8 +90,8 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   // avant la fin du premier pouls (tic 59), la trame porte un bilan tout nul : pas d'addition « ± 0 ± 0 ± 0 ± 0 = ± 0 »
   // (banc, ctr-d-02-depart), mais l'attente du premier pouls et son décompte
   const zero = { S: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0, arrondi: 0, ecart: 0 } };
-  assert.equal(bandeau(vueDe({ ...base, tic: 17, bilan: zero }), 0).addition, 'Premier pouls dans 0:05');
-  assert.equal(bandeau(vueDe({ ...base, tic: 0, bilan: zero }), 0, { portrait: true }).addition, 'Premier pouls dans 0:06');
+  assert.equal(bandeau(vueDe({ ...base, tic: 17, bilan: zero }), 0).addition, 'Premier pouls dans 5 s');
+  assert.equal(bandeau(vueDe({ ...base, tic: 0, bilan: zero }), 0, { portrait: true }).addition, 'Premier pouls dans 6 s');
   // après le premier pouls, une addition nulle s'écrit telle quelle
   assert.equal(bandeau(vueDe({ ...base, tic: 130, bilan: zero }), 0).addition, '± 0 ± 0 ± 0 ± 0 = ± 0');
   // le jeton levé : verrouillé 1 pouls, le bandeau montre son décompte
@@ -98,15 +99,16 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   b = bandeau(vueDe(verrou), 0);
   assert.deepEqual(b.jetons, ['pris', 'verrou']);
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' », ici et plus bas)
-  assert.equal(b.decompte, 'Appel libre dans 1 pouls');
-  assert.equal(bandeau(vueDe({ ...verrou, tic: 335 }), 0).decompte, 'Appel libre dans 0:03');
+  assert.equal(b.decompte, 'Appel libre dans 6 s');
+  assert.equal(bandeau(vueDe({ ...verrou, tic: 335 }), 0).decompte, 'Appel libre dans 3 s');
   // Cœur repu et la ligne Délié : en alternance toutes les 3 s quand ils existent tous deux
-  const deux = { ...base, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }], delie: { n: 2, x: 14 } };
+  const deux = { ...base, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }], delie: { n: 2, x: 14 }, corps: [...goutte(52, 52), ...partsDeliees(2)] };   // (T2b-4, décision 193 c) les parts que compte `delie` sont au corps, de cinq cellules chacune ; forme d'avant : le compte de la trame seul
   assert.equal(ALTERNANCE, 3);
   assert.deepEqual([0, 2.9, 3.1, 5.9, 6.2].map(t => bandeau(vueDe(deux), t).alterne),
-    ['Cœur repu', 'Cœur repu', 'Délié : 2 corps déliés, −14 S', 'Délié : 2 corps déliés, −14 S', 'Cœur repu']);
+    // (T2b-16, décision 244) Formes d'avant : « Délié : 2 corps déliés »
+    ['Cœur repu', 'Cœur repu', '2 bras coupés, −14 S', '2 bras coupés, −14 S', 'Cœur repu']);
   assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...deux, delie: { n: 0, x: 0 } }), t).alterne), ['Cœur repu', 'Cœur repu']);
-  assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...base, delie: { n: 1, x: 3.2 } }), t).alterne), ['Délié : 1 corps délié, −3 S', 'Délié : 1 corps délié, −3 S']);
+  assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...base, delie: { n: 1, x: 3.2 }, corps: [...goutte(52, 52), ...partsDeliees(1)] }), t).alterne), ['1 bras coupé, −3 S', '1 bras coupé, −3 S']);
   // sans cœur : pas de trésor
   assert.equal(bandeau(vueDe({ ...base, coeurs: [] }), 0).tresor, null);
 });
@@ -185,7 +187,7 @@ test('B2 : « Remplacer quelle épingle ? » — l\'annonce du verrou et les ép
   const v = vueDe({ tic: 300, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 68, y: 52, t0: 50 }], jetons: { libres: 0 } });
   assert.deepEqual(questionDe(v, { x: 80, y: 40, typeAppel: 'etendue' }), {
     // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' »)
-    texte: 'Remplacer quelle épingle ?', annonce: 'Un Appel se libère dans 1 pouls',
+    texte: 'Remplacer quelle épingle ?', annonce: 'Un Appel se libère en 6 s',
     epingles: [{ numero: 5, rang: 1, texte: 'Cible 1 : flocon de classe moyenne · âge 0:25' }, { numero: 3, rang: 2, texte: 'Cible 2 : sol · âge 0:20' }] });
   // chaque choix porte le rang que la surcouche écrit près de son épingle sur la carte (banc, ctr-d-07-question)
   assert.equal(questionDe(v, null), null);
@@ -283,7 +285,7 @@ test('B2 : les cartes de titre et de fin, et la planche datée dans l\'ordre du 
 
 test('B2 : tous les textes du bandeau, des feuilles et des cartes passent le relevé du lexique', () => {
   const v = vueDe({ tic: 420, bilan: BILAN, lignes: { S: [70, 4, -57, -3, -6, -3, 0, -2] }, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }],
-    delie: { n: 2, x: 14 }, objectif: { id: 1, progres: 1, cible: 3, fin: 4800 }, epingles: [{ numero: 3, x: 68, y: 52 }], jetons: { libres: 0, verrous: [{ fin: 450 }] } });
+    delie: { n: 2, x: 14 }, corps: [...goutte(52, 52), ...partsDeliees(2)], objectif: { id: 1, progres: 1, cible: 3, fin: 4800 }, epingles: [{ numero: 3, x: 68, y: 52 }], jetons: { libres: 0, verrous: [{ fin: 450 }] } });
   const textes = [];
   for (const t of [0, 3.5]) { const b = bandeau(v, t); textes.push(b.addition, b.alterne, b.tresor, b.decompte, ...b.objectif); }
   textes.push(attentePouls(0), attentePouls(58));
@@ -363,7 +365,7 @@ test('B2 : le DOM — les boutons rendent leur nom au contrôle, les cartes leur
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
   assert.equal(role(q, 'texte').textContent, 'Remplacer quelle épingle\u00a0?');
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' »)
-  assert.equal(role(q, 'annonce').textContent, 'Un Appel se libère dans 1 pouls');
+  assert.equal(role(q, 'annonce').textContent, 'Un Appel se libère en 6 s');
   const choix = chercher(q, e => e.getAttribute('data-epingle') !== null);
   assert.deepEqual(choix.map(e => e.getAttribute('data-epingle')), ['3', '5']);
   choix[1].declencher('click');
@@ -425,7 +427,8 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
   // (refondu à la décision 181 (a), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part vers ce qui te nourrit »)
   assert.equal(f.texte, 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit');
   assert.ok(f.l > 0 && f.h === 18 && f.y < s.fleche.y0, 'au-dessus du milieu de la flèche');
-  const apparition = [{ numero: 7, t: 0, nom: 'Tronc', x: 59, y: 52 }];
+  // (T2b-4, décision 203 b) à trois cellules de plus du cœur : une puce ne prend plus son toucher, et au-dessus de (59, 52) elle le couvrait
+  const apparition = [{ numero: 7, t: 0, nom: 'Tronc', x: 62, y: 52 }];
   const entree = { vue: v, etat, ligne: null, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition };
   const croise = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
   const rect = e => ({ x: e.x - e.l / 2, y: e.y - e.h / 2, l: e.l, h: e.h });
