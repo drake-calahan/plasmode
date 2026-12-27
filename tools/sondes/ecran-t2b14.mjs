@@ -1,8 +1,8 @@
 // Lot T2b-14 (docs/v2/s1/lot-t2b-14.md) : trois choses que l'écran disait mal, comptées dans de vraies parties.
 //   nice -n 19 node tools/sondes/ecran-t2b14.mjs apercu <trancher|assaut|vivres|attendre3> <a-b>
-//     Le joueur ouvre l'aperçu d'une Poussée toutes les douze secondes, trois secondes chaque fois, puis le ferme sans confirmer. À chaque image de l'aperçu, aux trois tailles : l'étiquette du prix et
-//     les mots de la carte. `images` ; `mots`, celles qui ont un mot ; `touches`, celles où l'étiquette passe sur un mot ; `tiers`, sur plus d'un tiers du mot ; `fleches`, sur une marque sans mot (sa boîte) ;
-//     `tus`, les images d'un aperçu où un mot écrit juste avant ne l'est plus.
+//     Toutes les trois secondes, le joueur ouvre l'aperçu d'une Poussée, puis le ferme sans confirmer. La partie est en pause tant qu'il dure : une image suffit, aux trois tailles. `images`, les aperçus
+//     montrés ; `mots`, ceux où la carte a un mot ; `touches`, ceux où l'étiquette du prix passe sur un mot (`dits` : lesquels) ; `tiers`, sur plus d'un tiers du mot ; `fleches`, sur une marque sans
+//     mot (sa boîte) ; `avant`, ceux où un mot était écrit juste avant ; `tus`, où l'un d'eux ne l'est plus.
 //   nice -n 19 node tools/sondes/ecran-t2b14.mjs lignes <eveil|detour|lampe|contact:<plan>> <a-b>
 //     `coupes`, les coupes d'une rivale qui t'ont pris des cellules ; `tombees`, les annonces de coupe tombées, et leur phrase ; `pres`, celles dites moins de dix secondes après une vraie coupe.
 //     `bulles`, à × 1, × 2 et × 4 : par bulle de première fois, ses venues, ses images, celles où ce qu'elle décrit n'est plus vrai, et ses venues de moins de quatre secondes (`courtes`).
@@ -20,7 +20,7 @@ import { joueurDePlan } from './plans-contact.mjs';
 import { chargerEcran204, ecranSansPage } from './carte-204.mjs';
 import { TAILLES } from './bulles-190.mjs';
 
-const JOUEUR = 1, TOUS_LES = 120, DUREE = 30, PRES = 100, VITESSES = [1, 2, 4], LUE = 4, net = t => t.replaceAll('\u00a0', ' ').replaceAll('\u202f', ' ').replace(/\d+/g, 'N');
+const JOUEUR = 1, TOUS_LES = 30, PRES = 100, VITESSES = [1, 2, 4], LUE = 4, net = t => t.replaceAll('\u00a0', ' ').replaceAll('\u202f', ' ').replace(/\d+/g, 'N');
 /** La part du mot `m` que couvre la boîte `b` (tous deux par leur centre) ; 0, ils ne se touchent pas. */
 export function partCouverte(b, m) {
   const l = Math.min(b.x + b.l / 2, m.x + m.l / 2) - Math.max(b.x - b.l / 2, m.x - m.l / 2), h = Math.min(b.y + b.h / 2, m.y + m.h / 2) - Math.max(b.y - b.h / 2, m.y - m.h / 2);
@@ -28,11 +28,11 @@ export function partCouverte(b, m) {
 }
 
 export async function mesurerApercus(plan, graine, { tailles = TAILLES, duree = null } = {}) {
-  const M = await chargerEcran204(), R = Object.fromEntries(tailles.map(t => [t.join('x'), { images: 0, mots: 0, touches: 0, tiers: 0, fleches: 0, tus: 0, dits: {} }])), derniers = tailles.map(() => new Set()); let S = null, P = null, vue = null, ouverts = 0;
+  const M = await chargerEcran204(), R = Object.fromEntries(tailles.map(t => [t.join('x'), { images: 0, mots: 0, touches: 0, tiers: 0, fleches: 0, avant: 0, tus: 0, dits: {} }])), derniers = tailles.map(() => new Set()); let S = null, P = null, vue = null, ouverts = 0;
   const fermer = () => { if (S !== null) { annulerFantome(S); ecrireFantome(P, S); S = null; } };
   const suivre = p => {
-    P = p; const tic = mondeDe(P).tic; if (tic % TOUS_LES === DUREE) fermer(); if (tic % TOUS_LES !== 0) return;
-    fermer(); for (let r = 0; r < F.EP_LIGNES && S === null && vue !== null; r++) {
+    P = p; fermer(); if ((mondeDe(P).tic - 1) % TOUS_LES !== 0) return;   // la trame de ce tic, une de celles que la carte montre
+    for (let r = 0; r < F.EP_LIGNES && S === null && vue !== null; r++) {
       const n = vue.epingles[r * F.EP_LARGEUR + F.EP_NUMERO]; if (n === F.VIDE) continue; const q = lancerFantome(P, { type: 'pousser', epingle: n }, { mode: 'complet' }); if (q.refus) { annulerFantome(q); continue; } S = q; ecrireFantome(P, S); ouverts++; }
   };
   const image = ({ k, vue: v, signes, scene }) => {
@@ -41,7 +41,7 @@ export async function mesurerApercus(plan, graine, { tailles = TAILLES, duree = 
     c.images++; if (mots.length > 0) c.mots++; let pire = 0, mot = '';
     for (const o of mots) { const a = partCouverte(B, o); if (a > pire) { pire = a; mot = net(o.texte); } }
     if (pire > 0) { c.touches++; c.dits[mot] = (c.dits[mot] ?? 0) + 1; } if (pire > 1 / 3) c.tiers++;
-    if (signes.pose.some(o => !o.texte && partCouverte(B, o) > 0)) c.fleches++; if ([...derniers[k]].some(q => !dits.has(q))) c.tus++;
+    if (signes.pose.some(o => !o.texte && partCouverte(B, o) > 0)) c.fleches++; if (derniers[k].size > 0) c.avant++; if ([...derniers[k]].some(q => !dits.has(q))) c.tus++;
   };
   const ecran = ecranSansPage(M, { tailles, signes: true, suivre: image, rendre() {} });
   const p = partieEcranJ2('contact', graine, { decider: joueurDePlan(plan), duree, suivre, voir: v => { vue = v; ecran(v); } }); fermer();
