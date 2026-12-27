@@ -1884,7 +1884,7 @@ export function questionDe(vue, question, attendus) {
   const E = vue.epingles, liste = [];
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, numero = E[b + EP_NUMERO];
-    if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;
+    if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y], numero)) continue;
     liste.push({ numero, t0: E[b + EP_T0], texte: feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), etape: null, age: vue.tic - E[b + EP_T0] }).vu });   // comme questionDans : la cible, sans l'avancement
   }
   liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
@@ -2317,8 +2317,9 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
 }
 
 // une épingle en (x, y) est-elle déjà levée, à un tic que la trame ne montre pas encore ? (`attendus` de controle.js)
-function levee(attendus, x, y) {
-  if (attendus !== undefined) for (let k = 0; k < attendus.length; k++) if (attendus[k].genre === 'lever' && attendus[k].x === x && attendus[k].y === y) return true;
+// ou l'ordre parti à ce tic prend-il déjà sa place (`remplace`, son numéro) ?
+function levee(attendus, x, y, numero) {
+  if (attendus !== undefined) for (let k = 0; k < attendus.length; k++) if (attendus[k].remplace === numero || (attendus[k].genre === 'lever' && attendus[k].x === x && attendus[k].y === y)) return true;
   return false;
 }
 // La question gardée : les mêmes choix que questionDe, dans une liste et des objets repris ; le texte de chaque choix est
@@ -2355,7 +2356,7 @@ function questionDans(vue, c, attendus) {
     const b = r * EP_LARGEUR;
     if (E[b + EP_NUMERO] === VIDE) continue;
     // (décision 157 h) une épingle déjà levée, que la trame montre encore, n'est plus à remplacer
-    if (levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;
+    if (levee(attendus, E[b + EP_X], E[b + EP_Y], E[b + EP_NUMERO])) continue;
     // rangée par t0 puis numéro (la plus ancienne d'abord), en place
     let k = n++;
     while (k > 0) {

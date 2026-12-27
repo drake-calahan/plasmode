@@ -35,7 +35,7 @@ import { Renderer } from '../render.js';
 import { pickProfile, Governor } from '../quality.js';
 import { Peau } from '../v2/peau.js';
 import {
-  creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
+  creerPartie, soumettreJoueur, retirerJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
 import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, chargerContres, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, LIEUX_BANC_ACTE_II, sauvegardeLieu, refusSauver, ecranDuLieu, seuilPoussee, reglesPage, decideAuChargement, creerTempsAffiche } from './page.js';
@@ -330,6 +330,8 @@ async function demarrer() {
     camera,
     // (J2) la commande du joueur passe par la séance : le choix de la pioche par choisirCarte
     soumettre: c => { if (!ENTREES) return; if (J2) seance.soumettre(c); else if (FIL) portail.soumettre(c).catch(signalerFil); else soumettreJoueur(P, c); },
+    // un ordre annulé avant son tic quitte la partie ; au fil de la logique (banc du J1), la file est de l'autre côté : faux, et l'épingle se lève une fois posée
+    retirer: c => ENTREES && (J2 ? seance.retirer(c) : !FIL && retirerJoueur(P, c)),
     regler: v => regler(horloge, v),
     ralentir: o => ralentir(horloge, o),
     notions, actes, solidite, besoins, traces, priorite: J2 && Array.isArray(lieu.notions) && lieu.notions.includes('priorite'),
