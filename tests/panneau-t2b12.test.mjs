@@ -46,4 +46,6 @@ test('T2b-12, 4 : « coupé de toi », « perdu », « vide » et « Fragment co
     assert.ok(!g.feuille.vu.some(t => tete.includes(t)), `sa feuille : ${g.feuille.vu}`); assert.notEqual(g.version, version, 'la page refait l\'image');
     r.trame(vueDuPouls(lecteur, { ...p, ...faux }, 210)); assert.equal(g.cause, null); assert.ok(g.feuille.pourquoi.length > 3, 'le reste de la feuille ne bouge pas');
   }
+  // un fragment mort dans le pouls n'est pas recousu : ce qu'il a coûté reste dit
+  const r = creerRessenti(), lecteur = F.creerLecteur(), p = { ...D, delie: 7, corps: trou }; jouer([D, D, p], { r, lecteur }); r.trame(vueDuPouls(lecteur, { ...p, corps: corpsSur([]) }, 200)); assert.equal(net(r.modele.gain.texte), 'Fragment coupé de toi : − 7 S');
 });

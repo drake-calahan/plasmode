@@ -59,13 +59,13 @@ const releve = () => ({
  */
 export function creerGain() {
   const modele = { texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 0 };
-  let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), fonte = new Float32Array(0), usees = new Float32Array(0), dit = null, etat = AUCUN;   // fonte, usees : ce que chaque case du joueur a perdu, de faim et au contact, depuis le début du pouls
+  let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), fonte = new Float32Array(0), usees = new Float32Array(0), dit = null, etat = AUCUN, enTete = 0, bouts = new Int32Array(0), tourBouts = 0;   // fonte, usees : ce que chaque case du joueur a perdu, de faim et au contact, depuis le début du pouls ; enTete : les lignes que la cause a en tête de la feuille ; bouts : les cases du dernier fragment vu coupé, marquées tourBouts
   const ordonnes = new Set(), epingles = new Set(), secteurs = new Float64Array(8);
   let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0, frappe = false, paye = 0, pousse = false;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls ; frappe : ce pouls finit sur un prélèvement, ou sur une carte exprimée ; paye, pousse : ce que ta Poussée a payé, à la trame d'avant, et si elle a payé dans ce pouls
 
   function remettre() {
     for (const r of R) r.p = -9;
-    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = AUCUN; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; paye = 0; pousse = false; masses.fill(0); fonte.fill(0); usees.fill(0);
+    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = AUCUN; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; paye = 0; pousse = false; masses.fill(0); fonte.fill(0); usees.fill(0); bouts.fill(0); tourBouts = 0;
     modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
   }
   const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
@@ -163,10 +163,12 @@ export function creerGain() {
 
   // trois fois par pouls, où le tissu fond : ce qu'ont perdu les cellules reliées au cœur (`relie`), et celles, déjà maigres, qui viennent de disparaître
   function fondre(vue, relie) {
-    if (masses.length !== vue.N) { masses = new Float32Array(vue.N); fonte = new Float32Array(vue.N); }
+    if (masses.length !== vue.N) { masses = new Float32Array(vue.N); fonte = new Float32Array(vue.N); bouts = new Int32Array(vue.N); }
+    const tour = tourBouts + 1;
     const M = vue.cellules, P = vue.proprio;
     for (let i = 0; i < vue.N; i++) {
       const m = P[i] === JOUEUR ? M[i * CE_LARGEUR + CE_M] : 0;
+      if (P[i] === JOUEUR && relie[i] === 0) { bouts[i] = tour; tourBouts = tour; }
       if (masses[i] > m && (m > 0 ? relie[i] === 1 : masses[i] < MOURANTE)) fonte[i] += masses[i] - m;
       masses[i] = m;
     }
@@ -282,9 +284,30 @@ export function creerGain() {
     return d >= TRESOR_BOUGE ? SENS_TRESOR.monte : d <= -TRESOR_BOUGE ? SENS_TRESOR.baisse : a.bon && a.s >= 1 && a.net > NEUTRE && a.phi <= CONCENTRATION_PUITS ? SENS_TRESOR.sec : SENS_TRESOR.reste;
   }
 
+  // (T2b-12, 4) La cause se choisit une fois par pouls, et se tient deux pouls au moins : « Flocon riche coupé de toi » restait jusqu'à onze secondes après que le bras y était revenu. Ce qu'elle dit d'un
+  // flocon ou d'un fragment, au présent, se relit donc à chaque trame ; les autres disent ce que le pouls a pris, et ne peuvent plus devenir faux.
+  function dementie(vue, c) {
+    if (c.hausse || (c.famille !== FA.delie && (c.famille !== FA.flocon || c.etat > ETATS_FLOCON.perdu))) return false;
+    if (c.famille === FA.flocon && c.etat === ETATS_FLOCON.vide) { const b = ligneDe(vue.gisements, c.flocon); return b >= 0 && vue.gisements[b + GI_RESTE] >= VIDE_ECRIT; }
+    const relie = corpsMarque(vue), P = vue.proprio, W = vue.W;
+    // un fragment mort dans le pouls l'a bien vidé, et sa phrase reste ; recousu, ses cellules sont encore là, reliées
+    if (c.famille === FA.delie) { let recousu = false; for (let i = 0; i < vue.N; i++) if (P[i] === JOUEUR) { if (relie[i] === 0) return false; recousu ||= bouts[i] === tourBouts && tourBouts > 0; } return recousu; }
+    const G = vue.gisements, b = ligneDe(G, c.flocon); if (b < 0) return false; const q = rayonDe(G[b + GI_TENU_RAYON]);
+    for (let v = -q; v <= q; v++) for (let u = -q; u <= q; u++) {
+      const X = G[b + GI_X] + u, Y = G[b + GI_Y] + v; if (u * u + v * v <= q * q && X >= 0 && Y >= 0 && X < W && Y < vue.H && P[Y * W + X] === JOUEUR && (relie[Y * W + X] === 1 || c.etat === ETATS_FLOCON.perdu)) return true;
+    }
+    return false;
+  }
+  // la rangée dit alors où en est le corps, et la feuille perd la phrase et son conseil ; ses chiffres, ceux du pouls, restent
+  function retirer() {
+    const f = modele.feuille; dit = null; modele.cause = null; modele.texte = etat.texte; modele.ton = 'etat';
+    if (f !== null) modele.feuille = { vu: f.vu.slice(enTete), pourquoi: f.pourquoi }; modele.version++;
+  }
+
   function feuille(vue) {
     const a = R[0], b = R[1], x = a.part, sel = vue.autodigestion[0], vu = [], gros = l => l.filter(q => q[1] >= 1).sort((p, q) => q[1] - p[1]);
     if (modele.cause !== null) vu.push(...phraseCause(modele.cause, vue.jetons[JE_LIBRES], nombreEpingles(vue)).filter(t => t !== ''));
+    enTete = vu.length;
     if (etat !== AUCUN && dansLeSens(modele.cause, etat.e)) vu.push(`${etat.texte}.`);
     const suite = b.p === a.p - 1 && a.bon, dT = a.tresors - b.tresors;
     if (suite && !a.frappe && a.s >= 1 && a.net > NEUTRE && dT > -TRESOR_BOUGE) vu.push(partageGain(a.s, Math.min(a.s, rnd(dT)), a.tresors > a.tresor));
@@ -325,5 +348,6 @@ export function creerGain() {
       ordres(vue);
     }
     modele.tresor = tresor(vue);
+    if (dit !== null && dementie(vue, dit.cause)) retirer();
   } };
 }
