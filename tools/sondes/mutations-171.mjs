@@ -48,7 +48,7 @@ const MUTATIONS = [
   ['D4', 'il s\'approche d\'un bras qui ne mène à rien', CA, 'if (n >= tous || n > restentLieu) continue;', 'if (n > restentLieu) continue;', scripte],
   ['D5', 'au carrefour, il ne s\'approche pas', CA, 'distances[j]; lieu = j; restentLieu = n; }', 'distances[j]; restentLieu = n; }', scripte],
   ['D6', 'privé de la coupe, il s\'approche quand même d\'un bras', PC, 'if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander', 'if (bras.lieu >= 0 && libres > 0 && demander', scripte],
-  ['D7', 'l\'approche redemandée sans délai', PC, 'etendue(bras.lieu, W), DELAI_BRAS)) libres--;', 'etendue(bras.lieu, W), 0)) libres--;', scripte],
+  ['D7', 'l\'approche redemandée sans délai', PC, 'etendue(bras.lieu, W), DELAI_BRAS)) {', 'etendue(bras.lieu, W), 0)) {', scripte],
   ['D8', 'il presse son cœur alors qu\'il a un bras à rejoindre', PC, "if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser", "if (bras.coupe === null && bras.etat !== 'affame') presser", scripte],
   ['E1', 'un cœur provisoire compte toujours', TR, "if (coeurs[h].provisoire !== 1) return true;", 'return true;', merci],
   ['E2', 'seul, un cœur provisoire ne compte jamais', TR, 'if (coeurs[h].provisoire !== 1) return true;', 'return coeurs[h].provisoire !== 1;', merci],
