@@ -26,9 +26,9 @@ import {
 } from './vue-ecran.js';
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
-  titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, puceDeSouche,
+  titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, ligneFaimRivale, puceDeSouche,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, humeurEpargnee, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
-  titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
+  titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, deSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
@@ -51,8 +51,9 @@ import {
   objectifPanneau, etapeFlocons, surplusPouls, additionNommee, effetNomme, effetPoussee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
-import { nutrimentsEnJeu, passageDe, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
+import { pourquoiIci } from './feuille-azur.js';
+import { nutrimentsEnJeu, passageDe, suitCoeur, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, LIGNES_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
   titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
@@ -61,16 +62,16 @@ import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE
 import { VI_RESTE, VI_FAIM, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
 import { apercuAffame } from './nourrice.js';
-import { vivresAuPanneau, vifAuPortrait } from './vivres-azur.js';
+import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, SENS_TRESOR } from './textes/gain.js';
 import { DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
-  consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
+  consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, ordreDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
-import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
+import { appelDuSol, refusCouvert, soucheDe, surSonCoeur } from './visee.js';
 import { vientMangerLa } from './annonces.js';
 import { defautPortee } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
@@ -1090,7 +1091,7 @@ function panneauDans(vue, id, p) {
       const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1, vu = pas > 0;
       // (décision 162 e) ce qui reste à manger à son cœur, et sa faim (champ 51)
       const M = vue.vivres, mange = M !== undefined && M[VI_COEUR] >= 0 ? M[VI_RESTE] | 0 : -1;
-      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, mange >= 0 && M[VI_FAIM] === 1);
+      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, mange >= 0 && M[VI_FAIM] === 1, vu ? sensDuCompte(V) : 0);
       p.but = w.but; p.condition = w.condition; p.etape = w.etape;
       // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
       // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait ; (décision 163 h) avec le suivi de la
@@ -1176,6 +1177,8 @@ const jalonCourant = (vue, r) => vue.ordres?.[r * OR_LARGEUR + OR_JALON] ?? 1;
 function cibleEpingle(vue, x, y, r) {
   const souche = soucheMorsure(vue, r);
   if (souche > 0) return { cible: 'morsure', classe: souche, nom: nomSouche(souche) };
+  const suivi = coeurSuivi(vue, x, y, r);
+  if (suivi >= 0) return { cible: 'coeur', classe: suivi, nom: suivi > 0 ? deSouche(nomSouche(suivi)) : '' };   // avant (212 a) : « sol »
   // (S1-2c1 ; 158 c) une Route : le jalon que le corps gagne, et leur nombre
   if (vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.route) return { cible: 'route', classe: 0, etape: etapeRoute(jalonCourant(vue, r), vue.ordres?.[r * OR_LARGEUR + OR_NB_JALONS] ?? 0) };
   // (S1-2c3 ; 158 d, 164 f) un Relier : ce qui est poussé de son passage, ou ce qui le tient
@@ -1187,6 +1190,11 @@ function cibleEpingle(vue, x, y, r) {
   if (g >= 0) return { cible: 'flocon', classe: classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]), tenir };
   const t = tacheDe(vue, i);
   return t >= 0 ? { cible: 'tache', classe: vue.taches[t * TA_LARGEUR + TA_CLASSE] } : { cible: 'sol', classe: 0 };
+}
+/** (Décision 212 a) La souche dont l'épingle de la ligne r, posée en (x, y), suit le cœur ; 0 s'il est hors de vue ; −1 : elle n'en suit aucun. */
+function coeurSuivi(vue, x, y, r) {
+  const suit = suitCoeur(vue, r), org = suit === 1 ? vue.proprio[y * vue.W + x] : 0;
+  return suit < 0 ? -1 : org > JOUEUR && org <= SO_LIGNES_V1 ? soucheDe(vue, org) : 0;
 }
 const nomDe = (vue, r) => nomStructure(typeDeCode(vue.structures[r * ST_LARGEUR + ST_TYPE]), classeDeCode(vue.structures[r * ST_LARGEUR + ST_TYPE]));
 // (J2, J2-58) les types que nomme une puce, et le nom d'une ligne : un Tronc en sursis est une Veine en déclin
@@ -1584,12 +1592,15 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       if (ouverte('priorite')) offrir(decisions, 'dabord', COMMANDES.prioriser, refusDabord(vue, feuille.numero, appelsEnRoute(vue, attendus)));
       if (ouverte('tenir')) offrir(decisions, 'tenir', COMMANDES.remplacer, refusTenir(vue, feuille.numero));
       if (ouverte('poussee')) offrir(decisions, 'poussee', COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee));
-      if (feuille.cible === 'attente') base.pourquoi = [LIGNE_REMPLACER, ...base.pourquoi];
+      if (feuille.cible === 'attente') base.pourquoi = [LIGNES_REMPLACER[type] ?? LIGNE_REMPLACER, ...base.pourquoi];
       // (sprint S1, lot S1-1d, § 3.4) une épingle que rien ne sert (OR_SERVIE = 0 au champ 50) dit laquelle passe d'abord
       // (décision 183) ce qui arrête son bras, d'abord, et quoi faire : le mot de l'étiquette (ressenti.js, modele.arrets)
       const arret = arrets.find(a => a.numero === feuille.numero), sans = arret?.cause === 'dabord' ? null : sansService(vue, feuille.numero);   // (190 b) sans le redire
       if (sans !== null) base.pourquoi = [...base.pourquoi, sans];
       if (arret !== undefined) base.pourquoi = [phraseArret(arret, vue.tic, soucheDe(vue, arret.org)), ...base.pourquoi];
+      // (décision 212 a) elle suit le cœur d'une rivale, ou l'a perdu de vue : d'abord
+      const suit = l >= 0 ? suitCoeur(vue, l / EP_LARGEUR) : -1;
+      if (suit >= 0) base.pourquoi = [suitSonCoeur(suit === 1, coeurSuivi(vue, vue.epingles[l + EP_X], vue.epingles[l + EP_Y], l / EP_LARGEUR)), ...base.pourquoi];
       // (décision 163 e) ce que la Poussée offerte coûtera à cet instant ; avant, la feuille ne parlait que des 5 S qu'il faut
       // (décision 194 f) et ce que [D'abord] offert ôtera aux autres bras ; déjà donné à celle-ci, il ne ralentit plus personne : il s'ôte
       const lents = feuille.numero !== epinglePremiere(vue) && decisions.some(x => x.nom === 'dabord' && !x.inactif) ? brasRalentis(vue, feuille.numero) : 0;
@@ -1622,6 +1633,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       // la lentille Besoins seulement, dans les deux dispositions (avant, sans u1, « Voracité … », « U … · prix … »)
       if (rel === null) {
         const f = texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, faim: aFaimAzur(vue, r.souche), contact: contactRivale(vue, feuille.org, feuille.x, feuille.y) });
+        // (décision 203 d) touchée sur son cœur, sur une part promise à un second cœur, ou sur lui : les lignes de cet endroit, à la place de celles du front et de son tempérament
+        const ici = aMerci || r.aMerci ? null : pourquoiIci(vue, feuille.org, r.souche, feuille.x, feuille.y);
+        if (ici !== null) f.pourquoi = [...(!ici.reste && aFaimAzur(vue, r.souche) ? [ligneFaimRivale(nomSouche(r.souche))] : []), ...ici.lignes];
         // (décision 172 c, point 5) la cellule touchée est grise : ce qu'elle est, d'abord
         if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x)), ...f.pourquoi];
         return avec(f, decisions);
@@ -2214,6 +2228,8 @@ function levee(attendus, x, y) {
 function cibleCode(vue, x, y, r) {
   const souche = soucheMorsure(vue, r);
   if (souche > 0) return 24 + (souche & 7);
+  const suivi = coeurSuivi(vue, x, y, r);
+  if (suivi >= 0) return 64 + (suivi & 7);   // (212 a) le cœur qu'elle suit ; 0, hors de vue
   if (vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.route) return 48 + (jalonCourant(vue, r) & 7);   // (S1-2c1) une Route, et son jalon
   if (vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return 56 + (passageDe(vue, r).ouvert ? 1 : 0);   // (S1-2c3) un Relier, son passage ouvert ou non
   // (sprint S1, lot S1-1b) une épingle Tenir : 32 sur le corps, 40 et la classe sur un flocon
@@ -2224,10 +2240,10 @@ function cibleCode(vue, x, y, r) {
   const t = tacheDe(vue, i);
   return t >= 0 ? 16 + vue.taches[t * TA_LARGEUR + TA_CLASSE] : 0;
 }
-const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon', 'route', 'relier'];   // (4 et 5 : une épingle Tenir, S1-1b)
+const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon', 'route', 'relier', 'coeur'];   // (4 et 5 : une épingle Tenir, S1-1b)
 // (le début de chaque choix, gardé par son rang et sa cible ; l'âge, écrit d'avance jusqu'à 20 minutes : un âge qui change
 // ne coûte que l'assemblage des deux morceaux)
-const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '', code >> 3 === 4 || code >> 3 === 5)));
+const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : code > 64 ? deSouche(nomSouche(code & 7)) : '', code >> 3 === 4 || code >> 3 === 5)));
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
 // (décision 164 b) la question d'une Morsure que le corps ne peut pas mener d'ici le dit avant qu'une épingle soit levée pour elle
@@ -2271,8 +2287,8 @@ function signatureEpingle(vue, numero, sig) {
   if (r < 0) { sig[0] = 0; return 1; }
   const E = vue.epingles, b = r * EP_LARGEUR;
   sig[0] = 1; sig[1] = cibleCode(vue, E[b + EP_X], E[b + EP_Y], r); sig[2] = Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)) | 0;
-  sig[3] = E[b + EP_TYPE] === TYPES_EPINGLE.relier ? passageDe(vue, r).faites : 0;
-  return 4;
+  sig[3] = E[b + EP_TYPE] === TYPES_EPINGLE.relier ? passageDe(vue, r).faites : 0; sig[4] = suitCoeur(vue, r);
+  return 5;
 }
 function signatureStructure(vue, numero, t, sig) {
   const r = ligneStructure(vue, numero, t);
@@ -3000,7 +3016,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, datees = AUCUNE }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, datees = AUCUNE, pression = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -3017,7 +3033,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (suiviAzur !== null && (vue.objectif[OB_ID] | 0) === OBJECTIFS.rivale && m.bandeau.panneau !== null) {
     vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau);
     // (S1-2c2, 164 h) au portrait, la barre porte cette condition vivante, en bref, et sa jauge, à la place du texte fixe
-    m.objectifVif = d.panneaux ? null : vifAuPortrait(vue, m.bandeau.panneau, t.vif ??= { texte: '', progres: 0, alerte: false });
+    m.objectifVif = d.panneaux ? null : vifAuPortrait(vue, m.bandeau.panneau, t.vif ??= { texte: '', progres: 0, alerte: false }, pression);
   } else m.objectifVif = null;
   if (lieuEcran !== null && lieuEcran.toucher > 0) cacheTrouve(vue, lieuEcran.toucher, travailBandeau(m.bandeau).panneau, m.bandeau.panneau);
   // (lot I5-carmin, décision 144 c) le panneau Objectif chiffré d'un objectif de stock de l'acte II, avec les données du
@@ -3189,7 +3205,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   // qu'il fait, [Mordre] ; hors de portée, [Appel jusqu'ici] est déjà cet Appel
   const defaut = e.fantome ? defautPortee(vue, e.fantome) : null;
   m.fantome = !e.fantome ? null : defaut !== null
-    ? { nom: nomActeFantome(e.fantome), texte: texteLoin(vue, e.fantome, defaut), appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
+    ? { nom: nomActeFantome(e.fantome), texte: texteLoin(vue, e.fantome, defaut), appelJusquici: texteBouton(surSonCoeur(vue, e.fantome.cible, e.fantome.x, e.fantome.y) ? 'appelCoeur' : 'appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
     : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton(e.appelIci ? 'mordre' : 'confirmer'), inactif: confirmerInactif(vue, e.fantome) };
   // (décision 186 a) au portrait, la bande couvre la fiche du cœur jusqu'à « Pourquoi » : elle dit elle-même les pas, le prix et la durée
   if (d.portrait && m.fantome !== null && e.fantome.type === 'deplacerCoeur' && m.feuille?.trajet) m.fantome.texte = `${m.feuille.trajet}\n${m.fantome.texte}`;

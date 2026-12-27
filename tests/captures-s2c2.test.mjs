@@ -75,11 +75,12 @@ test('captures : le nom d\'une structure qui apparaît évite l\'Objectif et l\'
  * Refaite à la décision 191 (a) : s1-2f-coeur-merci-g10.json, plan « vivres », graine 10, tic 3893, n'y arrive plus, le cœur n'y marchant que sur ordre ; plan « assaut » maintenant.
  * Refaite aux décisions 197 (a) et (b), même plan : l'ordre gratuit le reste jusqu'au bout, une Poussée que le flanc d'une rivale bouche se refuse ;
  * avant, t2b1a-coeur-merci-g12.json, graine 12, tic 3623 ; elle n'y dure plus que huit tics.
- * Refaite à la décision 199 (b), même plan : l'Appel va droit ; avant, t2b1a-coeur-merci-g13.json, graine 13, tic 4233.) */
+ * Refaite à la décision 199 (b), même plan : l'Appel va droit ; avant, t2b1a-coeur-merci-g13.json, graine 13, tic 4233.
+ * Refaite au lot T2b-7, décision 210, même graine et même plan : un compte pressé redescend sans repartir de zéro ; avant, t2b1c-coeur-merci-g6.json, tic 2123, lue au tic 2133.) */
 const MERCIS = new Map();
 function partieAMerci(tic) {
   if (MERCIS.has(tic)) return MERCIS.get(tic);   // (une seule partie par tic pour les essais qui la lisent)
-  const j = lire('./donnees/t2b1c-coeur-merci-g6.json'), P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: j.graine, journal: j.journal }), r = creerRessenti(), lecteur = creerLecteur(); let v = null;
+  const j = lire('./donnees/t2b7-coeur-merci-g6.json'), P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: j.graine, journal: j.journal }), r = creerRessenti(), lecteur = creerLecteur(); let v = null;
   for (let t = 0; t < tic; t++) { avancerPartie(P, 1); for (let q = prendreTrame(P); q; q = prendreTrame(P)) { if (t > tic - 200) r.trame(v = lecteur.lire(q.buffer.slice(0))); rendreTrame(P, q.buffer); } }
   MERCIS.set(tic, { v, r, j }); return MERCIS.get(tic);
 }
@@ -87,7 +88,7 @@ function partieAMerci(tic) {
 const mots = s => [...s.scene.ressenti.etiquettes, ...s.mots.filter(m => m.l > 0), ...(s.scene.fleche?.texte ? [s.scene.fleche] : []), ...[s.scene.objectif, s.scene.azur].filter(o => o && !o.etiquette.cachee).map(o => o.etiquette)];
 
 test('captures : ton cœur à la merci d\'Azur, dans une vraie partie : le panneau dit qui, dans combien et quoi faire, et aucun mot n\'en couvre un autre, aux trois tailles', () => {
-  const { v, r, j } = partieAMerci(2133); assert.equal(j.ticMerci, 2123);
+  const { v, r, j } = partieAMerci(2113); assert.equal(j.ticMerci, 2103);
   // (refondu à S1-2c3, décision 173 a, 3 : les mots de la plaque) forme d'avant de l'annonce : /^Sort d.Azur dans/
   for (const [L, H] of TAILLES) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });

@@ -41,7 +41,7 @@ const MUTATIONS = [
   ['G2', 'le corps l\'a quitté, il reste', IN, '=== DU_CORPS || passer(monde, org, t) === 0) continue;', '% 2 === 0 || passer(monde, org, t) === 0) continue;', droit],
   ['G3', 'il se refait à chaque seconde', IN, '=== DU_CORPS || passer(monde, org, t) === 0) continue;', '=== -1 || passer(monde, org, t) === 0) continue;', droit],
   ['G4', 'refait, son record reste celui d\'avant', IN, 'reprendre(E.dmin, caseDe(E, t, L), org.meilleureDist, r);\n  }\n}\n/** Une sauvegarde', '}\n}\n/** Une sauvegarde', droit],
-  ['G5', 'l\'épingle suit l\'odeur, son passage reste', IN, 't.type = TYPE_GISEMENT;\n  noterBornes(travailEpingles(monde, org.id), org.P);\n  passer(monde, org, t);', 't.type = TYPE_GISEMENT;\n  noterBornes(travailEpingles(monde, org.id), org.P);', droit],
+  ['G5', 'l\'épingle suit l\'odeur, son passage reste', IN, '  passer(monde, org, t);\n  recalculerAttrait(monde, org);\n  if (!serviceRelatif(monde)) return;\n', '  recalculerAttrait(monde, org);\n  if (!serviceRelatif(monde)) return;\n', droit],
   ['G6', 'une rivale dans l\'ombre le refait', PS, '((p !== 0) & (p !== id) & revele[c])', '((p !== 0) & (p !== id))', droit],
   ['G7', 'le bout du bras n\'est pas retenu', IN, 'if (liste[r].passage !== undefined) liste[r].tete = E.tete[s];', '', droit],
   // S : la donnée, la sauvegarde, la trame
@@ -65,7 +65,7 @@ const MUTATIONS = [
   ['E9', 'une pousse de deux cases se dit un autre bras', AP, 'SAUT_BRAS = 8,', 'SAUT_BRAS = 2,', droit],
   ['E10', 'la phrase dit le contraire', TE, 'il est plus près', 'il est plus loin', droit],
   // U : une grande part séparée après une petite rupture tue
-  ['U1', 'une rupture tue cache la part séparée', RE, 'if (morceauRompu(vue, a2) < ROMPU_MIN) tues.push({ c: a2, cause: a3, t });', 'if (morceauRompu(vue, a2) < ROMPU_MIN) ticRupture = t;', neuf],
+  ['U1', 'une rupture tue cache la part séparée', RE, 'if (morceauRompu(vue, a2) < ROMPU_MIN && !organePerdu(vue, a2)) tues.push({ c: a2, cause: a3, t });', 'if (morceauRompu(vue, a2) < ROMPU_MIN) ticRupture = t;', neuf],   // (motif refondu, décision 211-6)
   ['U2', 'une petite part séparée se dit après une rupture tue', RE, 'if (n < ROMPU_MIN) return;', '', neuf],
   ['U3', 'elle ne dit pas la rupture qui la tenait', RE, 'if (o !== undefined) { rompu(vue, o.c, o.cause); return; }', '', neuf],
   ['U4', 'une rupture tue compte sans fin', RE, 'while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();', '', neuf],

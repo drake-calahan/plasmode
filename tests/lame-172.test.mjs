@@ -71,7 +71,7 @@ test('172 (c) 2 : la zone de la trame est celle de la règle, cellule par cellul
       for (let i = 0; i < v.N; i++) {
         const attendu = o.couloir[i] !== 0 ? 7 : zone[i];
         // (refondu à la décision 185, cahier du J3, § 0.67 : PL_PLAIE, dans le même octet, n'est pas de la zone ; tests/plaie-185.test.mjs le juge. Forme d'avant : l'octet entier)
-        const zoneDite = v.porteeLame[i] & ~F.PL_PLAIE;
+        const zoneDite = v.porteeLame[i] & ~(F.PL_PLAIE | F.PL_SOL_EN_PLAIE);   // (décision 211-5 : le sol qu'une plaie ferme non plus, tests/plaie-211.test.mjs ; forme d'avant : `& ~F.PL_PLAIE`)
         if (zoneDite !== attendu) ecarts.push([graine, m.tic, i % v.W, Math.floor(i / v.W), zoneDite, attendu]);
         bras += o.couloir[i] !== 0 ? 1 : 0;
       }
@@ -105,8 +105,9 @@ test('172 (c) 2 : un trait qui passe par un mur près de ton corps sans y finir 
   const lecteur = F.creerLecteur(); let vus = 0;
   rejouerNeuf(21, { joueur: 'e', fin: 2862, suivre(m, P) {
     if (m.tic !== 2861) return;
+    // (décision 211-5 : le sol qu'une plaie ferme, dans le même octet, n'est pas de la zone ; forme d'avant : `Z = v.porteeLame`)
     // le mur (80, 60) est à deux cellules de son bras : un trait qui finit là barre la brèche ; un trait qui ne fait qu'y passer, venu du vide, non
-    const t = prendreTrame(P), v = lecteur.lire(t.buffer), Z = v.porteeLame, passe = [76, 53, 85, 67], finit = [76, 53, 80, 60], l = cases(passe, v.W);
+    const t = prendreTrame(P), v = lecteur.lire(t.buffer), Z = v.porteeLame.map(o => o & ~F.PL_SOL_EN_PLAIE), passe = [76, 53, 85, 67], finit = [76, 53, 80, 60], l = cases(passe, v.W);
     assert.equal(Z[60 * v.W + 80], F.PL_BOUT); assert.ok(l.some(c => Z[c.i] === F.PL_BOUT) && l.every(c => Z[c.i] === 0 || (!c.bout && Z[c.i] === F.PL_BOUT)));
     assert.deepEqual([refusCoupe(v, commande(passe)), jugement(P, passe)], [R.horsTerritoire, R.horsTerritoire]);
     assert.equal(refusCoupe(v, commande(finit)), jugement(P, finit)); assert.notEqual(jugement(P, finit), R.horsTerritoire);

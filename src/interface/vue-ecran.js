@@ -9,8 +9,8 @@
 // cellules vivantes du joueur. La distance est en cinquièmes de cellule (d/5 cellules), LOIN là où rien n'arrive. La
 // maille n'a pas besoin d'un bord de murs.
 import {
-  OR_JALON, OR_NB_JALONS, OR_TENU, OR_LARGEUR, VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
-  TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
+  OR_JALON, OR_NB_JALONS, OR_TENU, OR_SUIT, OR_LARGEUR, VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
+  TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, TYPE_MORSURE, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
   JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, RL_HUMEUR, RL_PACTE, RL_PACTE_ROMPU, RL_FC_ACTIF,
   RL_FC_SEUIL, RL_FC_PART, RL_K1, RL_X, RL_K2, RL_Y, RL_FIN, RL_DONS, RL_RAID_PHASE, RL_RAID_PONT, RL_RAID_TA, RL_CONTACT_AMI, RL_V,
   RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, PROPRIO_MUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
@@ -123,6 +123,12 @@ export function passageDe(vue, r) {
   const b = r * OR_LARGEUR, O = vue.ordres;
   PASSAGE.faites = O?.[b + OR_JALON] ?? 0; PASSAGE.n = O?.[b + OR_NB_JALONS] ?? 0; PASSAGE.ouvert = (O?.[b + OR_TENU] ?? 0) === 1;
   return PASSAGE;
+}
+/** (Décision 212 a) L'épingle du rang r suit-elle le cœur d'une rivale : 1, elle le suit ; 0, il est sorti de ta vue ; −1, elle ne suit rien. Une autre épingle qu'un Appel ou une
+ * Morsure a un jalon à cette colonne. */
+export function suitCoeur(vue, r) {
+  const O = vue.ordres, type = vue.epingles[r * EP_LARGEUR + EP_TYPE];
+  return O !== undefined && (type === TYPES_EPINGLE.etendue || type === TYPE_MORSURE) ? O[r * OR_LARGEUR + OR_SUIT] : -1;
 }
 /** (S1-1b, § 2.6) Tenir convient-il à la cellule (x, y), d'après la trame ? Une cellule du corps, ou un flocon révélé, non vide, où il a une cellule. */
 export function tenirConvient(vue, x, y) {
@@ -715,6 +721,9 @@ export function lieuSeparation(vue) {
   return bord >= 0 ? bord : celluleDeliee(vue);
 }
 
+/** (Décision 203 d) La cellule i du joueur est-elle reliée, par les veines, à l'un de ses cœurs ? */
+export function tenueParCoeur(vue, i) { const g0 = marquerRelies(vue); return g0 > 0 && vue.proprio[i] === JOUEUR && marques[i] >= g0; }
+
 /**
  * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
  * (composante des arêtes D > 0 du champ 5, comme lobeDe) n'atteint ; parmi elles, la plus proche de leur centre. −1 s'il
@@ -736,6 +745,26 @@ export function celluleDeliee(vue) {
     if (d < d2) { d2 = d; meilleure = i; }
   }
   return meilleure;
+}
+
+/** (Décisions 210-3 et 212 c) Touches-tu la part grise de la rivale `org` qui porte la cellule (x, y) ? Rien de neuf après le premier appel pour une maille. */
+export function partTouchee(vue, org, x, y) {
+  preparer(vue.N);
+  const P = vue.proprio, W = vue.W, H = vue.H, i = y * W + x;
+  if (P[i] !== org || !estReste(vue, i)) return false;
+  const g = ++generation[0];
+  marques[i] = g; file[0] = i;
+  for (let debut = 0, fin = 1; debut < fin; debut++) {
+    const c = file[debut], cx = c % W, cy = (c - cx) / W;
+    for (let d = 0; d < 8; d++) {
+      const u = cx + VX[d], v = cy + VY[d], j = v * W + u;
+      if (u < 0 || v < 0 || u >= W || v >= H) continue;
+      if (P[j] === JOUEUR) return true;
+      if (P[j] !== org || marques[j] === g || !estReste(vue, j)) continue;
+      marques[j] = g; file[fin++] = j;
+    }
+  }
+  return false;
 }
 
 /**

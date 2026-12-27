@@ -15,11 +15,12 @@
 
 import { publierSi, publier, auDeces, champ, VX, VY, ouverte } from './monde.js';
 import { nouveauCoeur } from './corps.js';
+import { coeurParti } from './viser-coeur.js';
 import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
 import { estCarmin } from './rivales/carmin.js';
-import { GENRES_INTENTION, CG_AUTRE, CG_COEUR } from './trame-format.js';
+import { GENRES_INTENTION, CG_AUTRE, CG_COEUR, ETATS_SECOND } from './trame-format.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -361,7 +362,7 @@ const SANS_BORNE = 0x3fffffff;
 export function installerCoeur(monde) {
   const N = monde.N, T = monde.travail;
   champ(monde, 'corps', { type: Int32Array });               // corps de la cellule (composerCorps) ; 0 avant son premier calcul
-  champ(monde, 'tDelie', { type: Int32Array, defaut: -1 });   // tic où son corps est devenu délié ; -1 : pas délié
+  champ(monde, 'tDelie', { type: Int32Array, defaut: -1 });   // tic où son corps est devenu délié, ou du dernier contact de l'adversaire (toucherParts) ; -1 : pas délié
   // droit de son corps délié au cœur provisoire (1 : né délié à 30 cellules ou plus, et encore 15 au moins ; composerCorps)
   champ(monde, 'droitProvisoire', { type: Uint8Array });
   // Lobe gras : relaxation des distances (lobeGras), listes de chaque cœur (transport, evaluerRepu, crediterTresor), liste
@@ -376,7 +377,7 @@ export function installerCoeur(monde) {
   // corps (composerCorps) : pile du parcours ; par étiquette : taille, cœur, cellules nouvellement déliées, plus petit
   // tDelie, organisme
   T.pileCorps = new Int32Array(N); T.corpsTaille = new Int32Array(N + 1); T.corpsCoeur = new Uint8Array(N + 1);
-  T.corpsNouveaux = new Int32Array(N + 1); T.corpsDepuis = new Int32Array(N + 1); T.corpsOrg = new Uint8Array(N + 1); T.nCorps = 0;
+  T.corpsNouveaux = new Int32Array(N + 1); T.corpsTouches = new Uint8Array(N + 1); T.corpsDepuis = new Int32Array(N + 1); T.corpsOrg = new Uint8Array(N + 1); T.nCorps = 0;
   T.corpsDroit = new Uint8Array(N + 1);   // droit du corps au cœur provisoire (composerCorps, lu par coeursProvisoires)
   // corps de chaque cellule au calcul précédent, plus petite cellule de chaque corps (cœur d'un corps séparé sans coupe)
   T.corpsAvant = new Int32Array(N); T.corpsMin = new Int32Array(N + 1);
@@ -450,6 +451,7 @@ export function tuerCoeur(monde, org, h) {
     const l = M[a], r = l.coeur, s = (e === 1) & (l.org === id);
     l.coeur = s === 1 ? (r === hv ? -1 : r > hv ? r - 1 : r) : r;
   }
+  coeurParti(monde, id, e === 1 ? hv : n, c >= 0 ? c : 0);   // (décision 212 a : les ordres du joueur qui le visaient ; un essai : le rang n, à personne)
   // la Poussée en cours de l'organisme suit de même le rang de son cœur ; celle du cœur tué verse son reste au sol de sa
   // cellule, avec le trésor (poussee.reste compte dans les trésors, § 3.10.4 ; trésor au sol, § 3.10.7 ; Choix de ce lot,
   // au directeur), et s'éteint (rang −1 : versementPoussee ne verse plus rien, la ligne est remise à fin)
@@ -683,6 +685,7 @@ function fondreCoeur(monde, org, p, r) {
 function oterCoeur(monde, org, p, r) {
   const coeurs = org.etat.coeurs;
   monde.tissu[coeurs[p].cellule] = 0;
+  coeurParti(monde, org.id, p, coeurs[p].cellule);   // (décision 212 a)
   for (let a = p; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1];
   coeurs.length--;
   publier(monde, 'coeurFondu', { org: org.id, coeur: p, recoit: r });
@@ -690,8 +693,8 @@ function oterCoeur(monde, org, p, r) {
 
 // Quorum (lot E1b du J3, partie 3 § 2.2) : le corps délié `lab` compte 30 cellules au moins, et le jeu de la cellule où
 // naîtrait son cœur provisoire (plusGrossesVeines) porte le drapeau `quorum` (Choix : lot-e1.md, seconde partie)
-function quorum(monde, org, lab) {
-  if (monde.travail.corpsTaille[lab] < 30) return false;
+function quorum(monde, org, lab, taille) {
+  if (taille < 30) return false;
   return placeJeu(monde, org, plusGrossesVeines(monde, org, monde.corps, lab, -1), PC.quorum) === 1;
 }
 
@@ -699,7 +702,7 @@ function quorum(monde, org, lab) {
  * Étape d'une fois par seconde (tic ≡ 9 mod 10), après les corps et la migration. Fontes d'abord : un cœur provisoire dont
  * le corps est celui d'un autre cœur fond, dans le premier cœur non provisoire de ce corps (rang dans coeurs[]), sinon
  * dans le provisoire de plus petit rang (entre deux provisoires, celui de plus grand rang fond) ; du plus grand rang au plus
- * petit. Puis naissances : un corps délié depuis 180 tics au moins (tic − tDelie ≥ 180, le plus petit tDelie du corps),
+ * petit. Puis naissances : un corps délié, et, s'il est d'une rivale, que l'adversaire ne touche plus (toucherParts), depuis 180 tics au moins (tic − tDelie ≥ 180, le plus petit tDelie du corps),
  * qui a son droit au cœur provisoire (né délié à 30 cellules au moins, encore 15 au moins : composerCorps), dont une
  * cellule touche un gisement non vide, reçoit un cœur provisoire (naitreProvisoire) ; jamais de
  * cinquième cœur. Quorum (lot E1b du J3) : sans gisement, un corps de 30 cellules au moins dont le jeu porte `quorum` ;
@@ -721,13 +724,66 @@ export function coeursProvisoires(monde) {
       if (r >= 0) fondreCoeur(monde, org, p, r);
     }
     for (let lab = 1; lab <= nb; lab++) {
-      if (T.corpsOrg[lab] !== id || T.corpsCoeur[lab] === 1 || coeurs.length >= 4) continue;
-      if (tic - T.corpsDepuis[lab] < 180 || T.corpsDroit[lab] === 0) continue;
+      if (T.corpsOrg[lab] !== id || T.corpsCoeur[lab] === 1 || coeurs.length >= COEURS_MAX) continue;
+      if (tic - T.corpsDepuis[lab] < DELAI_SECOND || T.corpsDroit[lab] === 0) continue;
       // un gisement non vide sous le corps ; ou, avec le Quorum, 30 cellules au moins (sans gisement)
-      if (!surGisement(monde, org, lab) && !quorum(monde, org, lab)) continue;
+      if (!surGisement(monde, org, lab) && !quorum(monde, org, lab, T.corpsTaille[lab])) continue;
       naitreProvisoire(monde, org, lab);
     }
   }
+}
+
+/**
+ * (Décisions 210-3, 212 c et 215 b du J3) Une part détachée d'une rivale que l'adversaire touche recommence son attente. Au pas de contact (contact.js), `liste` : les n premières cellules
+ * qui touchent une autre souche ; chaque corps délié (sans cœur) qui en a une est touché, et toutes ses cellules prennent pour tDelie le dernier calcul des corps (tic ≡ 9) : son second cœur
+ * naît DELAI_SECOND tics plus tard, au tic que la trame annonce (champ 58). Pas celles du joueur (id 1), qui gardent leur heure. Forme d'avant : l'attente partait de la coupure pour tous.
+ */
+export function toucherParts(monde, liste, n) {
+  const { corps, tDelie, tic } = monde, touches = monde.travail.corpsTouches, orgs = monde.organismes, t = tic - tic % 10 - 1;
+  let vus = 0;
+  for (let c = 0; c < n; c++) { const j = liste[c], lab = tDelie[j] >= 0 ? corps[j] : 0; touches[lab] = 1; vus |= lab; }
+  touches[0] = 0;
+  if (vus === 0) return;
+  for (let id = 2; id < orgs.length; id++) {
+    const org = orgs[id], cellules = org.liste;
+    for (let a = 0; a < org.n; a++) { const i = cellules[a], d = tDelie[i]; tDelie[i] = (d >= 0) & (d < t) & (touches[corps[i]] === 1) ? t : d; }
+  }
+  for (let c = 0; c < n; c++) touches[corps[liste[c]]] = 0;
+}
+
+/**
+ * (Décision 203 d du J3) Les parts de `org` coupées de leur cœur à qui la règle promet un second cœur (le droit de composerCorps), au tic présent, dans PROMESSES : `n` parts, et pour chacune
+ * son corps, le plus petit tDelie de ses cellules (`depuis` : le cœur naît DELAI_SECOND tics plus tard, coeursProvisoires), son nombre de cellules, son état (ETATS_SECOND) et la cellule où il
+ * naîtrait. Avec `revele` (ce que voit un observateur) : aussi ses cellules révélées, et la révélée la plus proche de cette cellule (−1 sans aucune). Rien n'est écrit dans le monde ; la
+ * trame la lit (champ 58). PROMESSES_MAX parts au plus : trente cellules à la coupure, quinze ensuite.
+ */
+export const DELAI_SECOND = 180, COEURS_MAX = 4, PROMESSES_MAX = 8;
+export const PROMESSES = { n: 0, corps: new Int32Array(PROMESSES_MAX), depuis: new Int32Array(PROMESSES_MAX), cellules: new Int32Array(PROMESSES_MAX), vues: new Int32Array(PROMESSES_MAX),
+  etat: new Int32Array(PROMESSES_MAX), place: new Int32Array(PROMESSES_MAX), vue: new Int32Array(PROMESSES_MAX) };
+export function partsPromises(monde, org, revele = null) {
+  const P = PROMESSES, { corps, tDelie, droitProvisoire: droit, L } = monde, G = monde.etat.gisements, gis = monde.gisement, liste = org.liste, n = org.n;
+  P.n = 0;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a]; if (tDelie[i] < 0 || droit[i] !== 1) continue;
+    let p = 0; while (p < P.n && P.corps[p] !== corps[i]) p++;
+    if (p === P.n) { if (p === PROMESSES_MAX) continue; P.n++; P.corps[p] = corps[i]; P.depuis[p] = tDelie[i]; P.cellules[p] = 0; P.vues[p] = 0; P.etat[p] = ETATS_SECOND.sansFlocon; P.vue[p] = -1; }
+    if (tDelie[i] < P.depuis[p]) P.depuis[p] = tDelie[i];
+    P.cellules[p]++; if (revele !== null && revele[i] === 1) P.vues[p]++;
+    if (gis[i] !== 0 && !G[gis[i]].epuise) P.etat[p] = ETATS_SECOND.attend;
+  }
+  for (let p = 0; p < P.n; p++) {
+    const c = P.place[p] = plusGrossesVeines(monde, org, corps, P.corps[p], -1);
+    if (org.etat.coeurs.length >= COEURS_MAX) P.etat[p] = ETATS_SECOND.plein;
+    else if (P.etat[p] === ETATS_SECOND.sansFlocon && quorum(monde, org, P.corps[p], P.cellules[p])) P.etat[p] = ETATS_SECOND.attend;
+    if (revele === null || P.vues[p] === 0) continue;
+    let mieux = 0x3fffffff;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a]; if (corps[i] !== P.corps[p] || revele[i] !== 1) continue;
+      const dx = i % L - c % L, dy = ((i / L) | 0) - ((c / L) | 0), d = dx * dx + dy * dy;
+      if (d < mieux) { mieux = d; P.vue[p] = i; }
+    }
+  }
+  return P.n;
 }
 
 // ---------------------------------------------------------------- migration de faim
@@ -1154,12 +1210,12 @@ export const ORDRE_GRATUIT = 2;
 
 /**
  * (décision 165 e du J3) Une rivale presse-t-elle le cœur de rang `h` d'`org` ? Sa ligne de merci le dit : comptée dès le premier pas de contact où elle
- * le presse, libérée au premier sans pression (evaluerMercis, traiter.js) ; ou le sort qu'elle annonce à cet organisme : Dévorer prend tous ses cœurs
+ * le presse, libérée ou marquée `redescend` au premier sans pression (décision 210-1 ; evaluerMercis, traiter.js) ; ou le sort qu'elle annonce à cet organisme : Dévorer prend tous ses cœurs
  * (télégraphe, rivales/rivale.js). La trame publie l'une au sixième pas (champ 28), l'autre dès l'annonce (champ 24). Pur.
  */
 export function coeurPresse(monde, org, h) {
   const M = monde.etatJ2.mercis, O = monde.organismes, id = org.id;
-  for (let a = 0; a < M.length; a++) if (M[a].org === id && M[a].coeur === h && M[a].attaquant !== id) return true;
+  for (let a = 0; a < M.length; a++) if (M[a].org === id && M[a].coeur === h && M[a].attaquant !== id && (M[a].redescend === 0 || M[a].fin >= 0)) return true;
   for (let o = 1; o < O.length; o++) {
     if (o === id) continue;
     const t = O[o].etatJ2.telegraphes;

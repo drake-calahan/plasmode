@@ -65,7 +65,7 @@ const MUTATIONS = [
   ['G11', 'le rythme d\'un pouls, quel que soit pasFaim', CE, '? org.P.pasFaim | 0 : TICS_PAS; }', '? org.P.periodePouls | 0 : TICS_PAS; }', faim],
   // affamé et pressé, il court (165 e)
   ['P1', 'pressé ou non, un cœur affamé marche', CE, '&& !coeurPresse(monde, org, h) ? org.P.pasFaim', '? org.P.pasFaim', presse],
-  ['P2', 'pressé seulement quand la merci est acquise, au sixième pas', CE, '&& M[a].attaquant !== id) return true;', '&& M[a].attaquant !== id && M[a].fin >= 0) return true;', presse],
+  ['P2', 'pressé seulement quand la merci est acquise, au sixième pas', CE, '&& M[a].attaquant !== id && (M[a].redescend === 0 || M[a].fin >= 0)) return true;', '&& M[a].attaquant !== id && M[a].fin >= 0) return true;', presse],
   ['P3', 'le sort annoncé ne presse pas', CE, 'if (t[a].genre === GENRES_INTENTION.sort && t[a].cible === id) return true;', 'if (t[a].genre === GENRES_INTENTION.sort && t[a].cible === id) continue;', presse],
   ['P4', 'toute annonce presse', CE, 't[a].genre === GENRES_INTENTION.sort && t[a].cible === id', 't[a].cible === id', presse],
   ['P5', 'le sort annoncé à un autre presse', CE, 't[a].genre === GENRES_INTENTION.sort && t[a].cible === id', 't[a].genre === GENRES_INTENTION.sort', presse],

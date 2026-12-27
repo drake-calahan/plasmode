@@ -80,7 +80,7 @@ test('162 (e) : l\'Objectif dit le moyen et où en est son cœur : il mange, ell
   assert.equal(p([74, 60, 60, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60\u00a0S.', 'la faim est celle du champ 51');
   assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165\u00a0S.', 'son cœur caché, l\'état reste dit');
   assert.equal(p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE)), 'Son cœur ne mange plus : 6 s de suite (3/6)');
-  assert.equal(p(VIVRES, VOIES(2)), 'Son cœur est pressé : 6 s de suite (2/6)');
+  assert.equal(p(VIVRES, VOIES(2)), 'Son cœur est pressé : 2 s sur 6');   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
   assert.equal(p(null), 'Prive-la de flocons : 6 s de suite (0/6)', 'une trame sans le champ : la forme d\'avant');
   for (const t of [p(VIVRES), p([74, 60, 60, 32, 1, 0]), p(VIVRES, VOIES(2)), p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE))]) conforme(t);
 });
@@ -129,14 +129,16 @@ test('162 (e) : l\'aperçu de la Lame dit « Cette coupe affame Azur » quand so
   conforme(PHRASE);
 });
 
-test('162 (f) : une annonce d\'Azur qui n\'a pas lieu dit « … parée » 3 s à sa place ; dans l\'ombre, rien', () => {
+// (refondu à la décision 203 d, 203-4 : « parée » ne se dit plus que d'une parade du joueur, tests/dit-vrai-203.test.mjs ; ici, personne n'a rien paré. Formes d'avant : « Coupe
+// d'Azur parée », « Morsure d'Azur parée », « Poussée d'Azur parée », fausses 103 fois sur 106 en 200 parties)
+test('162 (f) : une annonce d\'Azur qui n\'a pas lieu le dit 3 s à sa place ; dans l\'ombre, rien', () => {
   const r = creerRessenti(), evenement = (genre, x = 62, y = 52) => ({ type: 'annonceTombee', a1: AZUR, a2: y * 104 + x, a3: genre });
   const v = lire({ tic: 302, evenements: [evenement(G.coupeEtrangere), evenement(G.morsure, 60, 40), evenement(G.poussee, 50, 30)] });
   r.trame(lire({ tic: 300 })); r.trame(v);
-  assert.deepEqual(r.modele.parees.map(p => [p.x, p.y, p.texte]), [[62, 52, 'Coupe d\'Azur parée'], [60, 40, 'Morsure d\'Azur parée'], [50, 30, 'Poussée d\'Azur parée']]);
+  assert.deepEqual(r.modele.parees.map(p => [p.x, p.y, p.texte]), [[62, 52, 'Pas de coupe : Azur n\'est plus assez près'], [60, 40, 'Azur n\'a pas mordu'], [50, 30, 'Azur n\'a pas poussé']]);
   for (const p of r.modele.parees) conforme(p.texte);
   const c = cameraDe(v), q = placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length });
-  assert.deepEqual(q.etiquettes.filter(e => e.genre === 'paree').map(e => e.texte).sort(), ['Coupe d\'Azur parée', 'Morsure d\'Azur parée', 'Poussée d\'Azur parée']);
+  assert.deepEqual(q.etiquettes.filter(e => e.genre === 'paree').map(e => e.texte).sort(), ['Azur n\'a pas mordu', 'Azur n\'a pas poussé', 'Pas de coupe : Azur n\'est plus assez près']);
   r.trame(lire({ tic: 332 })); assert.equal(r.modele.parees.length, 3, '3 s');
   r.trame(lire({ tic: 333 })); assert.equal(r.modele.parees.length, 0, 'plus de 3 s');
   const ombre = lire({ tic: 340, evenements: [evenement(G.coupeEtrangere)] }); ombre.revele[52 * 104 + 62] = 0;
@@ -148,8 +150,10 @@ test('162 (f) : une annonce d\'Azur qui n\'a pas lieu dit « … parée » 3 s �
 test('162 (g) : la première faim d\'Azur, une fois, au carnet de Premier contact : ce qui vient, et les trois façons de répondre', () => {
   // (refondu à la décision 163 f : tranchée, elle a faim dès sa coupe, d'un flocon encore plein, et revient vers lui. Forme d'avant : « TEXTE =
   // 'Azur a presque vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.' », fausse à la
-  // graine 14 du quatrième joueur neuf, à 2:57, juste après sa coupe.)
-  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a faim : elle cherche un flocon. Prends-lui la place, tranche son bras, ou presse son cœur.';
+  // graine 14 du quatrième joueur neuf, à 2:57, juste après sa coupe. Refondu à la décision 203 d, 203-3 : la troisième façon dit comment. Forme d'avant : « TEXTE =
+  // 'Azur a faim : elle cherche un flocon. Prends-lui la place, tranche son bras, ou presse son cœur.' ».)
+  // (refondu, lot T2b-7, décision 212 a : un Appel posé sur son cœur le suit. Forme d'avant : « un Appel contre lui »)
+  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.';
   assert.ok(ligne); assert.equal(ligne.voix, 'conseil'); assert.equal(texteLigne(ligne, {}), TEXTE); conforme(TEXTE);
   const jouer = (lieu, faims) => {
     const c = creerCarnetActe1({ lieu });
@@ -172,7 +176,8 @@ test('162 (g) : perdue au temps sans qu\'Azur ait eu faim une seconde, la carte 
     l.forEach(conforme); return l;
   };
   const nourrie = (bits, c = 0) => ({ vivres: [74, 60, 165, bits, 0, c] });
-  const GAGNER = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon ou le cœur pressé.', FACONS = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.';
+  // (refondu, lot T2b-7, décision 210-1. Formes d'avant : « 6 s de suite sans flocon ou le cœur pressé. », « Après 6 s de suite, elle est à ta merci »)
+  const GAGNER = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon, ou le cœur pressé 6 s.', FACONS = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis.';
   assert.deepEqual(carte([nourrie(0b0010), nourrie(0b0110), nourrie(0b0100), nourrie(0b1000)]), ['Azur mangeait encore sur un flocon, depuis 0:30. Tranche à la Lame le bras qui la nourrit.', GAGNER], 'le dernier seul');
   assert.equal(carte([nourrie(0b0010), nourrie(0b0010)])[0], 'Azur mangeait encore sur un flocon. Tranche à la Lame le bras qui la nourrit.');
   assert.deepEqual(carte([{ vivres: null }]), ['Azur a toujours gardé un flocon.', FACONS], 'sans le champ : les lignes d\'avant');

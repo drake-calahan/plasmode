@@ -58,6 +58,7 @@ export const dabordRalentit = n => I(`[D'abord] ralentit ${n > 1 ? 'les autres b
 export const BULLES = Object.freeze({
   prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', tropLoin: 'Trop loin', limite: 'À la limite de ta portée', feuille: 'Ouvrir sa feuille',
   tenirBras: 'Tenir ce bras', tenirFlocon: 'Tenir ce flocon', tenirRien: 'Rien à tenir ici',
+  mordreIci: 'Mordre ici', mordreRien: 'Rien à mordre ici', dejaMordue: 'Ta Morsure est déjà ici',   // (décision 211-4) la nouvelle place d'une Morsure que [Remplacer] déplace
   servir: 'Servir d\'abord', plusServir: I('Déjà servie d\'abord : ne plus l\'être'), prendreDabord: 'Prendre ce flocon d\'abord', explorerDabord: 'Explorer ici d\'abord', dabordRien: 'Rien à servir ici', dabordSeul: I('Un seul Appel : tout y va déjà'), dabordPlein: I('Passage ouvert et plein : rien n\'y pousse'),   // (186 f) un Relier
  
   envoyer: 'Envoyer la Route', complete: 'Route complète', courte: I('Encore un jalon : vise plus loin'),

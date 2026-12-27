@@ -74,13 +74,13 @@ const MUTATIONS = [
   ['G11', 'l\'Économie ne se fait pas plus haute pour elle', HU, '  if (ec.cause) n++;', '', gain],
   ['G12', 'une partie neuve garde la cause de l\'ancienne', GA, 'if (t < dernier) remettre();', '', gain],
   // R : les restes gris ont un nom (point 5)
-  ['R1', 'un reste qui te touche perd son nom au bout de trois pouls', RE, 'const f = touche > 0 ? N + touche + (garde ? N : 0) : t - ne', 'const f = t - ne', usures],
+  ['R1', 'un reste qui te touche perd son nom au bout de trois pouls', RE, 'const f = promise ? 0 : touche > 0 ? N + touche + (garde ? N : 0) : t - ne', 'const f = promise ? 0 : t - ne', usures],
   ['R2', 'un reste que rien ne touche garde son nom', RE, 't - ne <= DUREE_RESTE ? n : 0;', 'n;', usures],
   ['R3', 'le nom saute d\'un reste à l\'autre', RE, 'N + touche + (garde ? N : 0)', 'N + touche', usures],
-  ['R4', 'le combat et le reste disent deux fois la même chose', RE, 'if (!ditReste) for (let k = 0; k < m.restes.length', 'for (let k = 0; k < m.restes.length', usures],
+  ['R4', 'le combat et le reste disent deux fois la même chose', RE, 'if (!ditReste || o.compte === true) etiquette(', 'etiquette(', usures],
   ['R5', 'son temps se dit quand la trame ne le sait pas', RE, 'long = long < 0 || K[c] === 0 || K[c] === CONTACT_SANS_PERTE ? -1 : Math.max(long, K[c]);', 'long = Math.max(long, K[c]);', usures],
   ['R6', 'la feuille d\'une cellule grise parle d\'Azur entière', HU, 'if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x)), ...f.pourquoi];', '', usures],
-  ['R7', 'l\'anneau qui montre le reste n\'est pas placé', RE, 's.restes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech) });', '', captures],
+  ['R7', 'l\'anneau qui montre le reste n\'est pas placé', RE, 'if (o.compte !== true) s.restes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech) });', '', captures],
   ['R8', 'il est placé, et n\'est pas tracé', RE, 'if (s.restes) for (let k = 0;', 'if (false) for (let k = 0;', captures],
   ['R9', 'une rupture contre un reste accuse Azur', RE, 'reste = souche > 0 && resteAutour(vue, c);', 'reste = false;', captures],
   ['R10', 'une rupture contre Azur vivante accuse un reste', RE, 'n += estReste(vue, j) ? 1 : -1; }', 'n += 1; }', captures],
@@ -180,7 +180,7 @@ const MUTATIONS = [
   ['H1', 'écrire la trame efface une plaie finie', CP, 'enPlaie(cicatrice[i + voisin[d & 7]], tic));', '(naissanceCicatrice(monde, 1, i + voisin[d & 7]) ? 0 : 1));', plaie],
   ['H2', 'une cellule qui n\'est pas une pointe bute aussi', CP, '(front[i] === 1 ? 1 : 0) & (d < 8 ? 1 : 0)', '(d < 8 ? 1 : 0)', plaie],
   ['H3', 'une plaie finie arrête encore une pointe', CP, ' & (reste <= COUPE.lectureCicatrice ? 1 : 0); }', '; }', plaie],
-  ['H4', 'le bit attend que la coupe soit ouverte', TA, 'monde.cicatrice !== undefined) plaiesVisees', 'monde.cicatrice !== undefined && notionOuverte(monde, \'coupe\')) plaiesVisees', plaie],
+  ['H4', 'le bit attend que la coupe soit ouverte', TA, 'monde.cicatrice !== undefined) { plaiesVisees', 'monde.cicatrice !== undefined && notionOuverte(monde, \'coupe\')) { plaiesVisees', plaie],   // (motif refondu, décision 211-5)
   ['H5', 'le temps d\'une plaie vient du premier cercle, pas du plus proche', AR, 'if (T[b] !== VIDE && (d < pres || (d === pres && T[b + 3] > fin))) {', 'if (T[b] !== VIDE && pres === Infinity) {', arret],
   ['H6', 'une plaie sans cercle au champ 28 ne se dit pas', AR, '&& S.fin > 0 && S.fin', '&& S.fin', arret],
   // K : un mot cède dès qu'il se trompe de remède (décision 187). K1 à K7 : les mutations M1 à M5, M7 et M13 de la seconde contre-épreuve, qui survivaient
