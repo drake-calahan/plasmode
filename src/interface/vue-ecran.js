@@ -747,14 +747,11 @@ export function celluleDeliee(vue) {
   return meilleure;
 }
 
-/**
- * (Décisions 210-3 et 212 c) L'organisme qui touche la part détachée de `org` qui porte la cellule (x, y) : toi, contre les cellules grises d'une rivale ; une rivale, contre ta part. 0 sans
- * aucun. Rien de neuf après le premier appel pour une maille.
- */
-export function toucheur(vue, org, x, y) {
+/** (Décisions 210-3 et 212 c) Touches-tu la part grise de la rivale `org` qui porte la cellule (x, y) ? Rien de neuf après le premier appel pour une maille. */
+export function partTouchee(vue, org, x, y) {
   preparer(vue.N);
-  const mien = org === JOUEUR, g0 = marquerRelies(vue), P = vue.proprio, W = vue.W, H = vue.H, i = y * W + x;
-  if (P[i] !== org || (mien ? marques[i] >= g0 : !estReste(vue, i))) return 0;
+  const P = vue.proprio, W = vue.W, H = vue.H, i = y * W + x;
+  if (P[i] !== org || !estReste(vue, i)) return false;
   const g = ++generation[0];
   marques[i] = g; file[0] = i;
   for (let debut = 0, fin = 1; debut < fin; debut++) {
@@ -762,12 +759,12 @@ export function toucheur(vue, org, x, y) {
     for (let d = 0; d < 8; d++) {
       const u = cx + VX[d], v = cy + VY[d], j = v * W + u;
       if (u < 0 || v < 0 || u >= W || v >= H) continue;
-      if (mien ? P[j] > JOUEUR && P[j] !== PROPRIO_MUR : P[j] === JOUEUR) return P[j];
-      if (P[j] !== org || marques[j] === g || (mien ? marques[j] >= g0 : !estReste(vue, j))) continue;
+      if (P[j] === JOUEUR) return true;
+      if (P[j] !== org || marques[j] === g || !estReste(vue, j)) continue;
       marques[j] = g; file[fin++] = j;
     }
   }
-  return 0;
+  return false;
 }
 
 /**

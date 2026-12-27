@@ -491,7 +491,7 @@ export function creerRessenti() {
     }
   }
   // (décision 203 d) ta part détachée : son compte à rebours, ou sa fin
-  function part(vue) { const d = seconds.ditMien(org => soucheDe(vue, org)); if (d !== null) modele.coeurs.push({ ...d, second: true }); }
+  function part() { const d = seconds.ditMien(); if (d !== null) modele.coeurs.push({ ...d, second: true }); }
   function sites(vue) {
     const L = modele.sites;
     L.length = 0;
@@ -519,7 +519,7 @@ export function creerRessenti() {
       dernierTic = vue.tic;
       vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic); vieillir(modele.parees, DUREE_PAREE, vue.tic);
       trous(vue); brasDesRivales(vue, neuve);
-      seconds.trame(vue); pression.trame(vue); services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); part(vue); sites(vue);
+      seconds.trame(vue); pression.trame(vue); services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); part(); sites(vue);
       coeursAvant = coeursDe(vue);
     },
     annonces: () => annonces,

@@ -3,7 +3,7 @@
 // contre lui, leur force et sa tenue, le compte, puis le geste qui presse), une part grise à qui la règle promet un cœur (son compte à rebours), un second cœur (ce qu'il nourrit).
 // Partout ailleurs, null : la feuille d'avant. Tout vient de la trame, qui tait ce que le joueur ne voit pas.
 import { VI_X, VI_Y, VI_RESTE, VO_PRESSION, VO_PAS, VO_SIEGE, VO_REDESCEND, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe } from './lecteur-trame.js';
-import { estReste, toucheur } from './vue-ecran.js';
+import { estReste, partTouchee } from './vue-ecran.js';
 import { attenteEntiere } from './seconds.js';
 import { coeurIci, coeurIciAffame, gestePresser, secondFeuille, secondSansFlocon, SECOND_TOUCHE_FEUILLE, SECOND_FEUILLE } from './textes/ressenti.js';
 
@@ -46,7 +46,7 @@ export function pourquoiIci(vue, org, souche, x, y) {
     }
     if (b0 < 0) return null;
     // (décision 210-3) tu la touches : son attente recommence à chaque seconde
-    if (T[b0 + SC_ETAT] === ETATS_SECOND.attend && attenteEntiere(vue, T[b0 + SC_TIC]) && toucheur(vue, org, T[b0 + SC_X], T[b0 + SC_Y]) > 0) return SECOND_TOUCHE_FEUILLE;
+    if (T[b0 + SC_ETAT] === ETATS_SECOND.attend && attenteEntiere(vue, T[b0 + SC_TIC]) && partTouchee(vue, org, T[b0 + SC_X], T[b0 + SC_Y])) return SECOND_TOUCHE_FEUILLE;
     if (T[b0 + SC_ETAT] === ETATS_SECOND.attend) return secondFeuille(souche, Math.max(0, Math.ceil((T[b0 + SC_TIC] - vue.tic) / 10)), T[b0 + SC_ENTIERE] === 1 ? T[b0 + SC_CELLULES] : 0);
     // deux restes gris peuvent se toucher : « ici » se dit de la part vue entière qui a juste ce nombre de cellules, ou tout près de sa marque si aucune grise d'à côté n'est sur un flocon
     const sienne = (T[b0 + SC_ENTIERE] === 1 && vus.size === T[b0 + SC_CELLULES]) || (pres(i % W, (i - i % W) / W, T[b0 + SC_X], T[b0 + SC_Y]) && !surUnFlocon(vue, vus));

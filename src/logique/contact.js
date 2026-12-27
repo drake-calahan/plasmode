@@ -245,7 +245,7 @@ export function etapeContacts(monde) {
       contactN[j] = t < 254 ? t : 254;
     } else contactN[j] = 255;
   }
-  toucherParts(monde, liste, nL);   // (décision 210-3 : une part détachée que l'autre touche recommence son attente ; coeur.js)
+  toucherParts(monde, liste, nL);   // (décisions 210-3 et 215 b : une part détachée d'une rivale que l'adversaire touche recommence son attente ; coeur.js)
   // la merci (traiter.js), sur l'état figé de la phase 1 : forces F, voisines k et tenue R de ce pas
   evaluerMercis(monde, sansK);
   noterFaims(monde);   // (décision 194, point 4 : lesquels de ces pas sont de la faim, pour la carte de fin ; coups.js)

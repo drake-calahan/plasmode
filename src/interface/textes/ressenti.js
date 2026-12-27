@@ -224,9 +224,8 @@ export const SECOND_MIN = 15;
 const second = souche => `second cœur${souche > 0 ? ` ${deSouche(nomSouche(souche))}` : ''}`, unSecond = souche => second(souche).replace('s', 'S');
 export const secondDans = (souche, s, n = 0) => `Un ${second(souche)} naît ici dans ${s} s${n > 0 ? ` : ${n} cellules, il en faut ${SECOND_MIN}` : ''}`;
 export const secondDansCourt = (souche, s) => `${unSecond(souche)} : ${s} s`;
-/** (Décisions 210-3 et 212 c) Une part que l'adversaire touche recommence son attente à chaque seconde : tant que le contact tient, aucun second cœur n'y naît. Celle d'une rivale, puis la tienne. */
+/** (Décisions 210-3, 212 c et 215 b) La part d'une rivale que tu touches recommence son attente à chaque seconde : tant que le contact tient, aucun second cœur n'y naît. La tienne garde son heure. */
 export const SECOND_TOUCHE = `Garde le contact : pas de ${second(0)}`;
-export const maPartTouchee = souche => `${nomSouche(souche)} touche ta part : son ${second(0)} attend`;
 export const SECOND_TOUCHE_FEUILLE = `Tant que tu la touches, aucun ${second(0)} n'y naît.`;
 /** Né chez une rivale : ce que mange cette part reste à elle, le premier cœur n'en reçoit rien (traiter.js, coeurCompte). */
 export const secondVivant = souche => `${unSecond(souche)} : il ne nourrit que cette part`;
