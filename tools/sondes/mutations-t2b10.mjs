@@ -48,7 +48,7 @@ const MUTATIONS = [
   ['L6', 'il raccourcit dans un lieu qui ne le fait pas', OF, '  if (!suit && !Z.some(z => (z & PL_TRAIT) !== 0)) return c;\n', '', portee],
   ['L7', 'une coupe qui ne prend rien part quand même', OF, ' : court !== c && !prend(vue, court)) return REFUS_ECRAN.courte;', ' : false) return REFUS_ECRAN.courte;', portee],
   ['L8', '[Trancher] part sans prendre sa cellule', OF, 'x >= 0 ? !surLaLame(court, x, y)', 'x >= 0 ? false', portee],
-  ['L9', 'le trait sous le doigt reste plein au-delà', CT, 'de: court?.de ?? 0, a: court?.a ?? 1 };', 'de: 0, a: 1 };', portee],
+  ['L9', 'le trait sous le doigt reste plein au-delà', CT, 'de = court?.de ?? 0, a = court?.a ?? 1; return', 'de = 0, a = 1; return', portee],
   ['L10', 'une coupe trop courte range la Lame', CT, ' || raison === REFUS_ECRAN.courte || morsurePasPrise', ' || morsurePasPrise', portee],
   ['L11', 'aucune barre où elle s\'arrête', TL, "  if (a < 1) ligne(ctx, vx - bx, vy - by, vx + bx, vy + by, COULEURS_LAME.trait, PLEIN, e);\n", '', portee],
   ['L12', 'le refus ne dit pas quoi faire', RT, ' : approche ton corps.', '.', portee],
