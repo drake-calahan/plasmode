@@ -98,6 +98,7 @@ export const REGLES = Object.freeze({
   base: () => {}, service, usure, usureMorsure, appelDroit, priorite, tenir, coeur, coeurFixe: d => { coeur(d); coeurFixe(d); }, coeurCourt: d => { coeur(d); coeurFixe(d); coeurCourt(d); }, route, relier, curiosite, tresor,
   toutes: d => { usure(d); usureMorsure(d); appelDroit(d); priorite(d); tenir(d); coeur(d); coeurFixe(d); coeurCourt(d); route(d); relier(d); curiosite(d); tresor(d); },
   sansDroit: d => { REGLES.toutes(d); delete d.appelDroit; },   // (décision 239 : l'Appel droit fait perdre au dédale)
+  calme: d => { REGLES.coeurCourt(d); curiosite(d); },   // rien ne part sans ordre, et le partage du sucre reste celui du lieu
 });
 /** Les joueurs : le Scripté du lieu, l'Expert, la politique à l'écran, par gestes, et celui qui ne fait rien. */
 export const JOUEURS = Object.freeze(['scripte', 'expert', 'ecran', 'attend']);
