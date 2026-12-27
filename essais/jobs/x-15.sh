@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh b-toutes-1 1 10 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs scripte --regles toutes --jeux complet,sceller0,m7020,sc0m7020,m7020sc,sansCiterne,piller,cueillir,raid,raidSc0m7020,p1,p3,p4,p5
