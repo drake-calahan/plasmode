@@ -22,7 +22,7 @@ const MUTATIONS = [
   ['W2', 'dix secondes suffisent', OB, 'tic - t0 >= o.suite)', '2 * (tic - t0) >= o.suite)', att],
   ['W3', 'ce qui était tenu avant la coupe compte', OB, 'E.depuis > debut ? E.depuis : debut;', 'E.depuis;', att],
   ['W4', 'perdu puis relié, le compte continue depuis la coupe', OB, 'return E.progres !== p || E.depuis < 0 ? t : E.depuis > debut ? E.depuis : debut;', 'return debut;', att],
-  ['W5', 'vingt secondes après la première coupe gagnent aussi', OB, 'fenetre(o, t) !== k) return -1;', 'fenetre(o, t) < 0) return -1;', att],
+  ['W5', 'vingt secondes après la première coupe gagnent aussi', OB, 'const k = o.prelevements.length - 1; if (o.suite === undefined || fenetre(o, t) !== k)', 'const k = fenetre(o, t); if (o.suite === undefined || k < 0)', att],
   ['W6', 'la donnée du lieu ne passe pas', OB, 'if (o.suite !== undefined) r.suite = o.suite; ', '', att],
   ['W7', 'l\'écran compte toujours jusqu\'à la fin du lieu', TR, 'finObjectif(lieu, monde.tic)', 'lieu.fin', att],
   ['W8', 'perdu, le compte ne revient pas à la fin du lieu', OB, 'E.progres < 750) return L.fin;', 'E.progres < 500) return L.fin;', att],
@@ -30,6 +30,7 @@ const MUTATIONS = [
   ['W10', 'tenu trop tard, elle dépasse celle du lieu', OB, 'return t0 >= 0 && fin < L.fin ? fin : L.fin;', 'return t0 >= 0 ? fin : L.fin;', att],
   ['W11', 'la barre se remplit en quatre-vingt-dix secondes', HU, '1 - reste / SUITE_DETOUR)', '1 - reste / 900)', att],
   ['W12', 'au téléphone, le compte ne dit pas jusqu\'à quoi', HU, 'dernier = O[OB_ETAPE] >= PRELEVEMENTS_DETOUR && O[OB_FIN] >= 0; if (dernier) reste', 'if (O[OB_ETAPE] >= PRELEVEMENTS_DETOUR && O[OB_FIN] >= 0) reste', att],
+  ['W13', 'à la fin de la première fenêtre, la trame compte déjà les vingt secondes', OB, 'fenetre(o, t) !== k) return -1;', 'fenetre(o, t) < 0) return -1;', att],
   // C : 226 (c) : le flocon riche au carnet et à la carte de fin
   ['C1', 'le carnet dit « resté relié » dans tous les cas, comme avant', CA, 'ctx) => !ctx.flocon.lache)', 'ctx) => true)', car],
   ['C2', '« relié à temps » même s\'il s\'est détaché à la fin', CA, 'ctx) => ctx.flocon.lache && !ctx.flocon.perdu)', 'ctx) => ctx.flocon.lache)', car],

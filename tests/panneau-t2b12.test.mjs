@@ -68,7 +68,10 @@ test('228 (e) : un gain, et un Trésor qui ne bouge pas : la ligne dit où va le
     const d = dit({ phi, ...o }); assert.match(d.texte, texte); assert.equal(d.tresor, sens, `${d.texte}, φ du cœur ${phi}`);
     assert.equal(d.vu.some(t => t.startsWith('Rien n\'arrive à ton Trésor')), phi <= 0.6, 'la feuille, elle, ne dit « rien n\'arrive » que si le cœur n\'a jamais eu de quoi');
   }
-  assert.equal(dit({ corps: n(44), flocons: { 0: 4 } }, { flocons: { 0: 4 } }).tresor, S.reste, 'pas de gain : rien à expliquer'); assert.equal(dit({ corps: n(44), tresor: 7 }).tresor, S.monte); assert.equal(dit({ corps: n(44), tresor: 4 }).tresor, S.baisse);
+  assert.equal(dit({ corps: n(44), flocons: { 0: 4 } }, { flocons: { 0: 4 } }).tresor, S.reste, 'pas de gain : rien à expliquer');
+  // moins d'une demi-unité : l'écran écrit « ± 0 S par pouls », et ne dit pas où va un gain qu'il n'écrit pas
+  const nul = { flocons: { 0: 4.3 } }, z = dit({ corps: n(44), ...nul }, nul); assert.match(z.texte, /grandit/); assert.equal(z.tresor, S.reste, '± 0 S : pas de gain écrit');
+  assert.equal(dit({ corps: n(44), tresor: 7 }).tresor, S.monte); assert.equal(dit({ corps: n(44), tresor: 4 }).tresor, S.baisse);
   // un second cœur prend le gain : il ne va ni au corps, ni en sucre
   const coeurs = t => [{ x: 52, y: 52, tresor: [6, 0, 0], plafond: [15, 0, 0] }, { x: 54, y: 52, tresor: [t, 0, 0], plafond: [15, 0, 0] }], deux = (t, k) => jouer([pouls({ coeurs: coeurs(0) }), pouls({ coeurs: coeurs(t), corps: n(k) })]).at(-1).tresor;
   assert.equal(deux(8, 44), S.reste); assert.equal(deux(2, 44), S.corps, 'il n\'en prend qu\'un peu');
