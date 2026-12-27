@@ -9,7 +9,7 @@ import { creerSignes, COULEURS_SIGNES, TEXTES_MAX, SIGNES_MAX, PRES_SIGNE } from
 import { DESSINS } from '../src/interface/dessins-signes.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
-import { versEcran } from '../src/interface/camera.js';
+import { versEcran, versMonde } from '../src/interface/camera.js';
 import { RAYON_TETE, SOMMET_EPINGLE, TETE_EPINGLE } from '../src/interface/selection.js';
 import { SUJETS } from '../src/interface/etiquettes.js';
 import { SIGNES_DITS } from '../src/interface/premieres.js';
@@ -240,6 +240,17 @@ test('241 e : tes cellules le touchent sans le presser : « Entoure son cœur : 
 });
 
 // ---------------------------------------------------------------- la règle, sur la carte entière
+test('244 : une place gardée (la croix d\'un bras coupé, et le bout d\'un filet) qui naît sous un mot d\'ici le chasse à la même image, sans attendre sa seconde', () => {
+  const corps = [...CORPS, ...MIENNE], second = { x: 38, y: 30, tresor: [3, 0, 0], plafond: [40, 0, 0], provisoire: true };
+  const bras = c => m => { if (c !== null) m.services.push({ numero: 1, rang: 1, x0: 87, y0: 90, x1: 90, y1: 90, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: { ax: 88, ay: 90, x: c.x, y: c.y } }); };
+  const cas = [['part', tic => vue({ tic, corps, coeurs: [COEUR], seconds: [[1, E.attend, 38, 30, 480, 18, 1, 1]] })], ['part', tic => vue({ tic, coeur: [-1, -1], gris: PART, seconds: [elle()], coeurs: [COEUR] })], ['secondCoeur', tic => vue({ tic, corps, coeurs: [COEUR, second] })], ['coeurAzur', tic => vue({ tic, compte: 2 })]];
+  for (const [l, h] of TAILLES) for (const [k, [genre, v]] of cas.entries()) {
+    const signes = creerSignes(), un = pageDe(v(301), { l, h, signes }), m = { ...signe(un, genre)[0] }, x = m.x + (m.dx >= 0 ? 1 : -1) * m.large, a = versMonde(un.camera, x, m.y); assert.ok(m.texte, `${l}, ${k}`);
+    const deux = pageDe(v(302), { l, h, signes, modele: bras(a) }), croix = deux.s.ressenti.traits.find(q => q.coupe); assert.ok(croix, `${l}, ${k} : la croix se voit`); assert.ok(couvre(m, { x: croix.xc, y: croix.yc, l: 1, h: 1 }), 'elle est bien sous le mot');
+    for (const o of signe(deux, genre)) if (o.texte !== null) assert.ok(!couvre(o, { x: croix.xc, y: croix.yc, l: 12, h: 12 }), `${l}, ${k} : ${net(o.texte)}`);
+    assert.ok(signe(deux, genre)[0]?.texte, `${l}, ${k} : il a une autre place`);
+  }
+});
 test('241 : trois mots au plus, et aucun signe d\'attente sans le sien : une part, un second cœur, une pression, un cœur sans sucre', () => {
   const corps = [...CORPS, ...MIENNE], second = { x: 38, y: 30, tresor: [3, 0, 0], plafond: [40, 0, 0], provisoire: true }, lieux = [[20, 70], [82, 32], [30, 84], [50, 84]], gris = lieux.flatMap(([x, y]) => bloc(x - 2, y - 2, 6, 6));
   for (const [l, h] of TAILLES) { const q = pageDe(vue({ gris, corps, compte: 3, coeurs: [COEUR, second], seconds: lieux.map(([x, y], k) => elle({ x, y, tic: 480 - 10 * k })) }), { l, h }); assert.equal(ecrits(q).length, TEXTES_MAX, `${l} : ${ecrits(q).join(' | ')}`); assert.equal(ecrits(q)[0], 'À ta merci dans 3 s'); for (const o of q.signes.pose) if (['part', 'secondCoeur', 'coeur'].includes(o.genre)) assert.notEqual(o.texte, null, `${l} : ${o.genre} muet`); }
