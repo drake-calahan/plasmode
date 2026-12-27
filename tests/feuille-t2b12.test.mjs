@@ -104,6 +104,12 @@ test('226 b : un trait plus grand que la place libre montre d\'abord l\'épingle
   assert.ok(620 + q.dy < 440 && 620 + q.dy > 380, `l'épingle au-dessus de la feuille, le plus de trait possible derrière elle : ${JSON.stringify(q)}`);
 });
 
+test('226 b : l\'épingle passe avant la fin du trait, même au début d\'un trait qui ne tient pas ; et la carte ne sort pas du terrain pour cela', () => {
+  const q = glisse(droite(500, 700, 500, -100), [[500, 700]], []); assert.ok(700 + q.dy <= 640, `l'épingle est à ${700 + q.dy}`);
+  // le plus court est à droite, où la carte s'arrête : elle monte
+  const U = droite(870, 200, 870, 600), b = pas('glissePour')(pas('semer')(U, [[870, 600]]), [FEUILLE], ZONE, { x0: -500, x1: 0, y0: -500, y1: 500 }); assert.equal(couverts(U, [FEUILLE], b), 0, JSON.stringify(b)); assert.ok(b.dx <= 0 && b.dy <= -160, JSON.stringify(b));
+});
+
 test('226 b : à longueur égale, un trait plus grand que la place libre perd son début plutôt que sa fin', () => {
   const q = glisse(droite(500, 100, 500, 800), [], []); assert.ok(800 + q.dy <= 640 && 800 + q.dy > 610, `sa fin est à ${800 + q.dy}`);
 });
@@ -264,5 +270,5 @@ test('226 b : faute de place hors du trait annoncé, la bulle attend que la feui
 
 test('226 b : la page joue ce glissement : le contrôle ne bouge plus la carte de lui-même, un doigt posé et « moins de mouvement » lui arrivent', () => {
   const p = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
-  for (const m of [/creerVueFeuille\(\{[^\n]*prefers-reduced-motion: reduce/, /creerHauteurFeuille\(/, /hauteurFeuille: \(\) => NaN/, /vueFeuille\.image\(now\)/, /vueFeuille\.suivre\(controle\.gestes\)/, /vueFeuille\.voir\(annonce\(/]) assert.match(p, m);
+  for (const m of [/creerVueFeuille\(\{[^\n]*prefers-reduced-motion: reduce/, /creerHauteurFeuille\(/, /hauteurFeuille: \(\) => NaN/, /let pareil = !forcer && !feuilleNeuve &&/, /vueFeuille\.image\(now\)/, /vueFeuille\.suivre\(controle\.gestes\)/, /vueFeuille\.voir\(annonce\(/]) assert.match(p, m);
 });

@@ -72,6 +72,7 @@ test('226 (a) : la fin que la trame dit (champ 14) : celle du lieu jusqu\'à la 
   jusqua(r.monde, 5495); assert.equal(OBJ.finObjectif(r.L, 5494), 5600); lacher(r); jusqua(r.monde, 5501); assert.equal(OBJ.finObjectif(r.L, 5500), 6300, 'perdu');
   rendre(r); jusqua(r.monde, 5511); assert.equal(OBJ.finObjectif(r.L, 5510), 5710);
   const tard = apres(5390); lacher(tard); jusqua(tard.monde, 5411); tard.monde.tic = 6145; rendre(tard); jusqua(tard.monde, 6151); assert.equal(OBJ.finObjectif(tard.L, 6150), 6300, 'la partie finit avant');
+  const un = scene(); un.monde.tic = 3590; jusqua(un.monde, 3701); assert.equal(OBJ.finObjectif(un.L, 3700), 6300, 'tenu après la première coupe : rien de plus à compter');
   const v = apres(5390, null); jusqua(v.monde, 5401); assert.equal(OBJ.finObjectif(v.L, 5400), 6300);
 });
 
