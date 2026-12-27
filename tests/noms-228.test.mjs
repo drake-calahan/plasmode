@@ -1,0 +1,65 @@
+// Décision 228 (c) du J3 (cahier, § 0.110), lot T2b-4 : « Avancée » se tait dans la mêlée. Au quatrième passage du test de lecture, le nom d'une structure se posait sur le contact, sur un signe ou
+// sur un mot. Il entre dans les places des mots, le dernier : il ne couvre ni un contact, ni un cœur, ni une croix, ni un mot, ni un signe ; sans place, il n'est pas dessiné ; Azur en vue à
+// moins de six cases de lui, il se tait. Et aucun signe ne se déplace pour lui.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { creerSignes } from '../src/interface/signes.js';
+import { modeleHud, disposition } from '../src/interface/hud.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import { creerLentilles, etiquettesScene } from '../src/interface/lentilles.js';
+import { versEcran } from '../src/interface/camera.js';
+import { CE_LARGEUR, CE_SAT, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
+import { lire, cameraDe, AZUR } from './aides/signes-206.mjs';
+
+const TAILLES = [[1400, 966], [823, 707], [390, 844]], nom = (x, y, o = {}) => ({ numero: 7, t: 1, rang: 0, nom: 'Avancée', x, y, ...o });
+const service = (numero, x, y, o = {}) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false, rompu: false, ...o });
+/** La page, dans l'ordre d'une image : la scène, le modèle du HUD et ses noms, puis les signes. `signes` null : la carte d'avant. */
+function pageDe(v, actives, { l = 1400, h = 966, signes = creerSignes(), modele = null, fois = 2 } = {}) {
+  const r = creerRessenti(), camera = cameraDe(v, l, h), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }), toile = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }), sortie = {}; r.trame(v); if (modele !== null) modele(r.modele);
+  let m = null, s = null, otes = 0; const avantTrace = q => { m = modeleHud({ vue: v, etat: {}, camera, disposition: d, emergences: actives, notions: ['appel'], etiquettes: etiquettesScene(q, [], true), signes }, sortie); return m.emergences; };
+  for (let k = 0; k < fois; k++) { s = toile.dessiner(v, { lentille: 0 }, camera, { largeur: l, hauteur: h, ressenti: r.modele, muets: signes?.muets ?? null, echelle: d.e, u1: d.u1 === true, emergences: actives, avantTrace }); if (signes !== null) otes = signes.image(null, { vue: v, camera, d, m, s, modele: r.modele, mots: [] }); }
+  return { v, camera, d, m, s, signes, otes, noms: m.emergences.map(q => ({ ...q, boite: { ...q.boite } })) };
+}
+const calme = (o = {}) => lire([], { taches: [], gisements: [], ...o }), couvre = (b, x, y, r = 0) => x > b.x - r && x < b.x + b.l + r && y > b.y - r && y < b.y + b.h + r;
+/** De la boîte d'un nom à la cellule d'Azur la plus proche, en cases. */
+const loinDAzur = (q, b) => Math.min(...AZUR.map(([x, y]) => { const p = versEcran(q.camera, x + 0.5, y + 0.5); return Math.hypot(Math.max(0, b.x - p.x, p.x - b.x - b.l), Math.max(0, b.y - p.y, p.y - b.y - b.h)) / q.camera.echelle; }));
+
+test('228 c : Azur en vue à moins de six cases de lui, le nom d\'une structure se tait ; plus loin, il s\'écrit ; la carte d\'avant n\'en savait rien', () => {
+  const v = calme(); let tus = 0, dits = 0;
+  for (const [l, h] of TAILLES) for (const [x, y] of [[66, 52], [62, 50], [64, 44], [84, 56], [76, 66], [30, 30], [40, 80], [48, 74]]) {
+    const q = pageDe(v, [nom(x, y)], { l, h }), pres = Math.min(...AZUR.map(([a, b]) => Math.hypot(a - x, b - y))) < 6, ou = `${l}, ${x}, ${y}`; assert.equal(pageDe(v, [nom(x, y)], { l, h, signes: null }).noms.length, 1, `${ou} : la carte d'avant l'écrivait`);
+    if (pres) { assert.deepEqual(q.noms, [], `${ou} : dans la mêlée`); tus++; } for (const p of q.noms) { assert.ok(loinDAzur(q, p.boite) >= 6, `${ou} : ${loinDAzur(q, p.boite)}`); dits++; }
+  }
+  assert.ok(tus >= 9 && dits >= 6, `${tus}, ${dits}`); for (const [l, h] of TAILLES) assert.equal(pageDe(v, [nom(30, 30)], { l, h }).noms.length, 1, `${l} : loin d'elle`);
+});
+test('228 c : un reste gris d\'elle n\'est plus elle : le nom s\'écrit près de lui, sans couvrir le contact', () => {
+  for (const [l, h] of TAILLES) for (const [x, y] of [[62, 50], [66, 53], [60, 53]]) {
+    const v = lire([[66, 52, 90]], { taches: [], gisements: [] }); for (const [a, b] of AZUR) v.cellules[CE_LARGEUR * (b * v.W + a) + CE_SAT] = -1;
+    const q = pageDe(v, [nom(x, y)], { l, h }), T = q.signes.front.contacts; assert.ok(T.n > 0, 'un contact'); for (const p of q.noms) for (let k = 0; k < T.n; k++) { const i = T.t[k], c = versEcran(q.camera, i % v.W + 0.5, Math.floor(i / v.W) + 0.5); assert.ok(!couvre(p.boite, c.x, c.y, q.camera.echelle / 2), `${l}, ${x}, ${y}`); }
+    if (l === 1400) assert.equal(q.noms.length, 1, `${x}, ${y}`);
+  }
+});
+test('228 c : il ne couvre ni un cœur, ni la croix d\'un bras coupé, ni un mot, ni un signe ; et aucun d\'eux ne bouge pour lui : il est le dernier', () => {
+  let poses = 0, temoins = 0; const E = e => ({ ...e, boite: undefined });
+  for (const [l, h] of TAILLES) for (let y = 36; y <= 74; y += 4) for (let x = 28; x <= 50; x += 4) {
+    const v = calme({ epingles: [{ numero: 1, x: 36, y: 40, t0: 100 }, { numero: 2, x: 30, y: 62, t0: 100 }] }), modele = m => { m.services.push(service(1, 36, 40, { dans: 90 }), service(2, 30, 62, { rompu: true, coupe: { bout: 0, ax: 33, ay: 62, x: 38, y: 62, masse: 5 } })); m.arrets.push({ numero: 1, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); };
+    const q = pageDe(v, [nom(x, y)], { l, h, modele }), sans = pageDe(v, [], { l, h, modele }), avant = pageDe(v, [nom(x, y)], { l, h, modele, signes: null }), ou = `${l}, ${x}, ${y}`, t = q.s.ressenti.traits.find(o => o.coupe), e = Math.max(1, q.d.e);
+    assert.deepEqual(q.signes.pose.map(o => [o.genre, o.texte, o.x, o.y]), sans.signes.pose.map(o => [o.genre, o.texte, o.x, o.y]), `${ou} : personne ne bouge pour lui`);
+    const surQuelqueChose = b => { const c = q.s.coeurs[0]; return couvre(b, c.x, c.y, c.r) || couvre(b, t.xc, t.yc, 10 * e) || q.signes.pose.some(o => b.x < o.x + o.l / 2 && b.x + b.l > o.x - o.l / 2 && b.y < o.y + o.h / 2 && b.y + b.h > o.y - o.h / 2); };
+    for (const p of avant.noms) if (surQuelqueChose(p.boite)) temoins++;
+    for (const p of q.noms) { poses++; assert.equal(surQuelqueChose(p.boite), false, `${ou} : ${JSON.stringify(E(p))}`); }
+  }
+  assert.ok(poses >= 60 && temoins >= 15, `${poses}, ${temoins}`);
+});
+test('228 c : un signe qui naît sous lui l\'ôte à la même image ; la page et la sonde refont alors le HUD ; à l\'image suivante il prend une autre place, ou se tait', () => {
+  let otes = 0;
+  for (const [l, h] of TAILLES) {
+    const v = calme({ epingles: [{ numero: 1, x: 36, y: 40, t0: 100 }] }), signes = creerSignes(), vide = pageDe(v, [nom(34, 40)], { l, h, signes, fois: 1 }); assert.equal(vide.noms.length, 1); assert.equal(vide.otes, 0);
+    const modele = m => { m.services.push(service(1, 36, 40, { dans: 90 })); m.arrets.push({ numero: 1, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); };
+    const q = pageDe(v, [nom(34, 40)], { l, h, signes, modele, fois: 1 }), [o] = q.signes.pose, sur = b => b.x < o.x + o.l / 2 && b.x + b.l > o.x - o.l / 2 && b.y < o.y + o.h / 2 && b.y + b.h > o.y - o.h / 2; assert.ok(o); if (sur(vide.noms[0].boite)) { assert.equal(q.otes, 1, `${l}`); assert.deepEqual(q.noms, []); otes++; }
+    for (const p of pageDe(v, [nom(34, 40)], { l, h, signes, modele, fois: 1 }).noms) assert.equal(sur(p.boite), false, `${l}`);
+  }
+  assert.ok(otes >= 1, `${otes}`);
+  for (const f of ['src/jeu/principal.js', 'tools/sondes/carte-204.mjs']) assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /signes\.image\(/); assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(signes\.image\([^;]*\) > 0\) hud\.image\(m\)/);
+});
