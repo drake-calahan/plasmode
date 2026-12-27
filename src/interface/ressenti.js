@@ -120,12 +120,14 @@ export function creerRessenti() {
     return cx < 0 ? null : { x: cx, y: cy };
   }
 
-  // la croix d'une rupture, à la cellule morte `c`, et sa ligne de carnet
+  // (215 d) la coupe d'une rivale s'annonce : sa fin se dit chaque fois, une phrase par coup
+  const silenceDe = cause => (cause === CAUSES_RUPTURE.coupeEtrangere ? 1 : SILENCE_RUPTURE);
+  // la croix d'une rupture, à la cellule morte `c`, et sa ligne de carnet ; (215 d) celle d'une coupe annoncée ne fait pas la queue
   function rompu(vue, c, cause) {
     const W = vue.W, t = vue.tic, souche = cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, c) : 0, reste = souche > 0 && resteAutour(vue, c);   // (décisions 163 g et 172 c)
     ticRupture = t;
     modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), dit: ligneRupture(cause, souche, reste), t0: t, soi: true });
-    if (!(t - (silences.get(cause) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(cause, t); annonces.push({ cle: `rupture.${cause}`, texte: conseilDe(vue, ligneRupture(cause, souche, reste)) }); }
+    if (!(t - (silences.get(cause) ?? -Infinity) < silenceDe(cause))) { silences.set(cause, t); annonces.push({ cle: `rupture.${cause}`, texte: conseilDe(vue, ligneRupture(cause, souche, reste)), presse: cause === CAUSES_RUPTURE.coupeEtrangere }); }
   }
   // (décision 211-6) une boucle perdue : sa croix, qui se touche comme celle d'une rupture, et sa ligne, avec la cause que la règle donne si une cellule s'est détachée là au même tic. La rupture
   // qui se dit déjà dans cette brèche garde sa croix, seule
@@ -135,8 +137,8 @@ export function creerRessenti() {
     const q = tues.find(r => r.t === t && boucles.la(r.c)), souche = q?.cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, q.c) : 0;
     const dit = ligneBoucle(q?.cause ?? 0, souche, souche > 0 && resteAutour(vue, q.c), (vue.porteeLame[o.c] & PL_SOL_EN_PLAIE) !== 0);
     modele.ruptures.push({ x, y: (o.c - x) / W, texte: BOUCLE_PERDUE, dit, t0: t, soi: true, a: o.a, b: o.b });
-    if (t - (silences.get('boucle') ?? -Infinity) < SILENCE_RUPTURE) return;
-    silences.set('boucle', t); annonces.push({ cle: 'rupture.boucle', texte: dit });
+    if (t - (silences.get('boucle') ?? -Infinity) < silenceDe(q?.cause)) return;
+    silences.set('boucle', t); annonces.push({ cle: 'rupture.boucle', texte: dit, presse: q?.cause === CAUSES_RUPTURE.coupeEtrangere });
   }
   // les croix des boucles refaites partent, une fois par seconde
   function bouclesRefaites(vue) {

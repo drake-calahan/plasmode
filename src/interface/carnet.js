@@ -672,7 +672,7 @@ export function avecAnnonces(c) {
   }
   function montrer(t) {
     const a = file.shift();
-    courante = { source: a, cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, tient: a.tient ?? TOUJOURS };
+    courante = { source: a, cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, presse: a.presse === true, tient: a.tient ?? TOUJOURS };
   }
   return Object.assign(Object.create(c), {
     commencer: t => (typeof c.commencer === 'function' ? c.commencer(dessous(t)) : undefined),

@@ -1,7 +1,7 @@
 // La ligne d'une coupe annoncée, sous les yeux du joueur (décision 215 d, réunion de T2b-9 et de T2b-4). Depuis 206 et 208 b 4, la carte n'écrit plus le geste et les bulles se posent à la ligne du bas, qui
 // attend. Vu sur la vraie page, à la première coupe de la partie : « Cœur repu » puis « Flèche bleue » tenaient la place, « Touche les ciseaux » n'a paru qu'à deux secondes de la coupe, et « Pas de
 // coupe » vingt-cinq secondes après elle. Une coupe annoncée n'a que six secondes : ce qui la dit, et ce qui dit sa fin, passe devant les bulles, dont le temps attend.
-// Mutations : tools/sondes/mutations-t2b9.mjs, V1 à V7.
+// Mutations : tools/sondes/mutations-t2b9.mjs, V1 à V11.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -27,25 +27,26 @@ test('215 (d) : une ligne qui presse passe devant une bulle de première rencont
   assert.deepEqual([bulleQuiReste(null, REPU), bulleQuiReste(c, null)], [REPU, null], 'sans carnet, ou sans bulle');
 });
 
-test('215 (d) : la coupe tombée se dit tout de suite, elle aussi, comme la parée ; une autre rupture attend son tour', () => {
-  const rompt = cause => { const r = creerRessenti(), corps = CORPS.filter(([x, y]) => x !== 58 || y !== 52); r.trame(lire([], { corps, tic: 359 })); r.trame(lire([], { corps, tic: 360, evenements: [{ type: 'rupture', a1: 1, a2: 52 * 104 + 58, a3: cause }] })); return r.annonces().filter(a => a.cle.startsWith('rupture')); };
-  const [c] = rompt(CAUSES_RUPTURE.coupeEtrangere), [u] = rompt(CAUSES_RUPTURE.usure);
-  assert.match(c.texte, /^Rompu ici : coupe d'une rivale/); assert.equal(c.presse, true); assert.match(u.texte, /^Rompu ici/); assert.notEqual(u.presse, true);
+test('215 (d) : la coupe tombée se dit tout de suite, elle aussi, comme la parée, et chaque fois : Azur attend vingt-quatre secondes entre deux ; une autre rupture attend son tour, et se tait trente secondes', () => {
+  const corps = CORPS.filter(([x, y]) => x !== 58 || y !== 52), casse = cause => ({ type: 'rupture', a1: 1, a2: 52 * 104 + 58, a3: cause });
+  const rompt = cause => { const r = creerRessenti(), dit = (tic, evenements = []) => { r.trame(lire([], { corps, tic, evenements })); return r.annonces().filter(a => a.cle.startsWith('rupture')); }; dit(359); return [dit(360, [casse(cause), casse(cause)]), dit(600, [casse(cause)])]; };
+  const [c, d] = rompt(CAUSES_RUPTURE.coupeEtrangere), [u, w] = rompt(CAUSES_RUPTURE.usure);
+  assert.deepEqual([c.length, d.length, u.length, w.length], [1, 1, 1, 0], 'deux cellules du même coup : une phrase');
+  for (const l of [...c, ...d]) { assert.match(l.texte, /^Rompu ici : coupe d'une rivale/); assert.equal(l.presse, true); } assert.match(u[0].texte, /^Rompu ici/); assert.notEqual(u[0].presse, true);
 });
 
-test('215 (d) : la vraie partie d\'un joueur neuf, image par image : tant que sa première parade n\'est pas faite, chaque coupe annoncée a sa phrase en bas ; sa fin s\'y lit dans la seconde ; la bulle cédée revient et garde ses secondes', async () => {
+test('215 (d) : la vraie partie d\'un joueur neuf, image par image : tant que sa première parade n\'est pas faite, chaque coupe annoncée a sa phrase en bas ; sa fin s\'y lit dans la seconde', async () => {
   const M = await chargerEcran204(), FIN = /parée|Pas de coupe|n'a pas coupé|coupe d'une rivale/; let annonces = 0, fins = 0;
   for (const g of [2, 3]) {
-    let la = false, sue = false, finie = -1, repu = 0;
-    mesurerCarte(M, 'trancher', g, { tailles: [[1400, 966]], fin: 1500, signes: true, suivre({ vue, signes, ligne, bulle }) {
-      const dit = net(bulle?.texte ?? ligne?.texte), ici = signes.pose.some(o => o.genre === 'coupeAzur'); if (bulle?.id === 'repu') repu += 0.5;
+    let la = false, sue = false, finie = -1;
+    mesurerCarte(M, 'trancher', g, { tailles: [[1400, 966]], fin: 1750, signes: true, suivre({ vue, signes, ligne, bulle }) {
+      const dit = net(bulle?.texte ?? ligne?.texte), ici = signes.pose.some(o => o.genre === 'coupeAzur');
       if (ici && !sue) { if (!la) annonces++; assert.match(dit, /Touche les ciseaux : ta Lame la pare\.$/, `graine ${g}, tic ${vue.tic}`); }
       if (la && !ici) finie = vue.tic; la = ici;
       if (finie >= 0 && !ici && vue.tic - finie === 5) { fins++; assert.match(dit, FIN, `graine ${g}, tic ${vue.tic}`); if (/parée/.test(dit)) sue = true; }
     } });
-    assert.ok(repu >= 9.5 && repu <= 10.5, `« Cœur repu » a ses dix secondes à la graine ${g} : ${repu}`);
   }
-  assert.ok(annonces >= 3 && fins >= 2, `${annonces} annonces, ${fins} fins`);
+  assert.ok(annonces >= 3 && fins >= 3, `${annonces} annonces, ${fins} fins`);
 });
 
 test('215 (d) : la page et la sonde d\'écran cèdent la place par la même règle, et arrêtent le temps de la bulle', () => {

@@ -20,7 +20,7 @@ import { journal } from '../../src/jeu/partie.js';
 import { chargerEcran, TAILLES } from './bulles-190.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
 import { creerCarnetActe1, avecAnnonces } from '../../src/interface/carnet.js';
-import { avecAttente, ligneDuBas } from '../../src/interface/ligne-bas.js';
+import { avecAttente, ligneDuBas, bulleQuiReste } from '../../src/interface/ligne-bas.js';
 import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, OR_LARGEUR, OR_ORDRE, TYPE_MORSURE, GENRES_INTENTION, JOUEUR, SO_LIGNES, VIDE } from '../../src/interface/lecteur-trame.js';
 
 export const PLANS_204 = Object.freeze(['attendre3', 'vivres', 'trancher', 'assaut']), PRES = 6, TEXTES_MAX = 3, PRES_MAX = 1, COUVERT_MAX = 0.05;
@@ -73,13 +73,13 @@ export function ecranSansPage(M, { lieu = 'contact', tailles = TAILLES, pas = 10
     const eviter = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'].map(k => d.places[k]).filter(Boolean), coins = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'].map(k => d.places[k]).filter(Boolean);
     return { d, camera, eviter, coins, toile: M.creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }), sortie: {}, etiquettes: [], menaces: [], datees: [], flocons: [], placeLigne: { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, m: null, signes: signes ? M.creerSignes() : null };
   });
-  const premieres = signes ? M.creerPremieres() : null;
+  const premieres = signes ? M.creerPremieres() : null, cede = b => b !== null && bulleQuiReste(carnet, b) === null;   // (215 d) comme la page
   return vue => {
     const t = vue.tic / 10; if (!commence) { commence = true; carnet.commencer?.(t); }
     M.suivreAzur(vue, azur); carnet.trame(vue, t, REPOS); ressenti.trame(vue); for (const a of ressenti.annonces()) carnet.annoncer(a, t); carnet.avancer(t);
-    rencontres.trame(vue, t, REPOS, ressenti.modele.arrets); ctx.rencontre = rencontres.montree(); propositions.trame(vue, t, ctx); propositions.avancer(t, ctx); rencontres.avancer(t, propositions.proposition() !== null);
-    if (premieres !== null) { if (E[0].m !== null) premieres.trame(vue.tic, t, E[0].signes); premieres.avancer(t, rencontres.montree() || propositions.proposition() !== null); }
-    const bulle = propositions.proposition() ?? rencontres.bulle() ?? (premieres === null ? null : premieres.bulle()), ligne = ligneDuBas(carnet, bulle, t), actives = emergences.actives(vue, t, ligne, false);
+    rencontres.trame(vue, t, REPOS, ressenti.modele.arrets); ctx.rencontre = rencontres.montree(); propositions.trame(vue, t, ctx); propositions.avancer(t, ctx); rencontres.avancer(t, propositions.proposition() !== null || cede(rencontres.bulle()));
+    if (premieres !== null) { if (E[0].m !== null) premieres.trame(vue.tic, t, E[0].signes); premieres.avancer(t, rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle())); }
+    const bulle = propositions.proposition() ?? bulleQuiReste(carnet, rencontres.bulle() ?? (premieres === null ? null : premieres.bulle())), ligne = ligneDuBas(carnet, bulle, t), actives = emergences.actives(vue, t, ligne, false);
     const image = vue.tic % pas === 0; if (!image && !(signes && vue.tic % serre === 0)) return;
     const contacts = cellulesDeContact(vue), zone = zoneDeContact(vue, contacts);
     E.forEach((e, k) => {

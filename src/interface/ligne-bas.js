@@ -1,5 +1,5 @@
 // La ligne du bas (décisions 206 d et 208 b 4 du J3, lot T2b-4) : une seule place, pour la ligne du carnet, pour une bulle de première rencontre et pour une proposition. La
-// bulle passe devant ; la ligne qu'elle remplace attend, et a ensuite toutes les secondes qui lui restaient. Forme d'avant : la bulle se posait sur la carte, près de ce qu'elle
+// bulle passe devant, sauf devant une ligne qui presse (bulleQuiReste) ; la ligne qu'elle remplace attend, et a ensuite toutes les secondes qui lui restaient. Forme d'avant : la bulle se posait sur la carte, près de ce qu'elle
 // désigne, et cachait le contact ou le compte d'une coupe ; la ligne du carnet passait dessous sans attendre.
 import { redite } from './rencontres.js';
 
@@ -34,3 +34,12 @@ export function ligneDuBas(carnet, bulle, t) {
   carnet.attendre(bulle !== null && !redite(bulle, dite), t);
   return bulle !== null ? null : dite;
 }
+
+/** La bulle de la première fois des ciseaux (premieres.js) : elle dit la coupe et le geste, comme la ligne qui presse. */
+const CISEAUX = 'signe-ciseaux';
+/**
+ * (Décision 215 d) `bulle`, la première rencontre ou la première fois d'un signe que l'écran montrerait, ou null si elle cède : une coupe annoncée n'a que six secondes, la ligne qui la dit
+ * et celle qui dit sa fin (`presse`, carnet.js) passent devant elle. Elle revient ensuite : son temps attend (principal.js). Celle des ciseaux reste. Forme d'avant : la bulle passait
+ * toujours devant, et la première coupe d'une partie tombait sous « Cœur repu », son geste jamais dit.
+ */
+export const bulleQuiReste = (carnet, bulle) => (bulle !== null && bulle.id !== CISEAUX && carnet !== null && carnet.ligne()?.presse === true ? null : bulle);
