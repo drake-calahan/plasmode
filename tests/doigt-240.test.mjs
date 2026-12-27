@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { VERROU_REGLAGE } from '../src/interface/controle.js';
+import { RAYON_COEUR_GONFLE, RAYON_EPINGLE, TETE_EPINGLE, loupeOuverte } from '../src/interface/selection.js';
 import { VERROU_REGLAGE as REGLE_VERROU } from '../src/logique/parametres.js';
 import { scene } from '../src/interface/lentilles.js';
 import { creerHud, modeleHud, panneauPouls } from '../src/interface/hud.js';
@@ -18,7 +19,7 @@ import { creerDocument, chercher, visible } from './aides/dom.mjs';
 import { goutte, segment } from './aides/eveil-trame.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
-const AZUR = 2, R = F.RAISONS, net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\'');
+const AZUR = 2, COEUR_ICI = [52, 52], R = F.RAISONS, net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\'');
 const conforme = t => { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.doesNotMatch(t, /—|–/); };
 const doigt = (o = {}) => banc({ genre: 'doigt', largeur: 390, hauteur: 844, ...o });
 
@@ -40,6 +41,30 @@ test('245 (c) : glisser la vue, une feuille ouverte : la feuille se ferme et la 
   const zoom = o => { const b = doigt(o); b.ctl.bouton('plus'); b.ctl.bouton('plus'); b.attendre(1000); return b; };
   const libre = zoom(), avant = [libre.camera.cx, libre.camera.cy], apres = pousser(libre); assert.ok(Math.hypot(apres[0] - avant[0], apres[1] - avant[1]) > 3, `le témoin bouge : ${avant} → ${apres}`);
   for (const nom of ['bilan', 'pouls']) { const b = zoom(); b.ctl.bouton(nom); assert.ok(b.etat().feuille); assert.deepEqual(pousser(b), apres, nom); assert.equal(b.etat().feuille, null, nom); }
+});
+
+// ---------------------------------------------------------------- la loupe
+// Relevé avant (tools/sondes/loupe-240.mjs, 60 parties, 8 px d'erreur) : à 390 la tête d'une épingle à lui répondait du premier coup 61 fois sur cent, son cœur 29 ; le premier choix de la loupe était
+// presque toujours le bon. Elle ne reste que là où deux choses proches donnent des ordres différents.
+
+const E390 = 3.69, dans = (...candidats) => ({ candidats }), ep = (numero, bord, x = 60, y = 40) => ({ genre: 'epingle', numero, x, y, bord, distance: bord + RAYON_EPINGLE });
+const COEUR = d => ({ genre: 'coeur', rang: 0, distance: d + RAYON_COEUR_GONFLE * E390 }), SIENNE = d => ({ genre: 'epingleRivale', org: 2, rang: 0, distance: d + RAYON_EPINGLE }), PUCE = { genre: 'structure', numero: 7, distance: 0 }, ELLE_LA = { genre: 'rivale', org: 2, distance: 0 };
+test('240 (c) : la loupe ne s\'ouvre que si ce qui est sous le doigt donne des ordres différents : son cœur et la goutte d\'une épingle s\'ouvrent du premier coup', () => {
+  const ouvre = (...c) => loupeOuverte(dans(...c), E390);
+  assert.equal(ouvre(COEUR(0), PUCE), false, 'son cœur ouvre sa feuille, son corps est en puce'); assert.equal(ouvre(COEUR(9), PUCE, ELLE_LA), false);
+  // sur la goutte de son épingle, à quatre pixels près : son corps, sa structure ou le corps d'en face ne font pas hésiter ; à côté d'elle, oui
+  for (const q of [PUCE, ELLE_LA]) { for (const bord of [0, 4]) assert.equal(ouvre(ep(3, bord), q), false, `${q.genre} ${bord}`); for (const bord of [4.5, 13]) assert.equal(ouvre(ep(3, bord), q), true, `${q.genre} ${bord}`); }
+  // deux épingles : la même case, une seule réponse, l'autre en puce ; deux cases, l'ordre partirait ailleurs, la loupe demande
+  assert.equal(ouvre(ep(3, 0), ep(5, 0)), false); assert.equal(ouvre(ep(3, 0), ep(5, 0, 63, 40)), true); assert.equal(ouvre(ep(3, 0), ep(5, 0), PUCE), false);
+  // l'épingle d'une rivale ou son cœur à lui, presque aussi près : la loupe ; bien plus loin : non
+  for (const q of [COEUR, SIENNE]) { assert.equal(ouvre(ep(3, 0), q(7)), true, q(0).genre); assert.equal(ouvre(ep(3, 0), q(8)), false, q(0).genre); assert.equal(ouvre(ep(3, 3), q(10)), true, q(0).genre); }
+  // le reste ne change pas : deux structures, l'épingle d'une rivale sur un corps, et rien à partir de huit pixels la case
+  assert.equal(ouvre(PUCE, { ...PUCE, numero: 9 }), true); assert.equal(ouvre(SIENNE(0), ELLE_LA), true); assert.equal(ouvre(ELLE_LA, PUCE), false); assert.equal(ouvre(ep(3, 0)), false); assert.equal(loupeOuverte(dans(ep(3, 13), PUCE), 8), false); assert.equal(loupeOuverte({ candidats: [] }, E390), false);
+});
+test('240 (c), 245 (c) : au doigt, à 390, son cœur ouvre sa feuille du premier toucher, sa structure en puce ; une épingle posée sur son corps aussi, tête ou case ; huit pixels à côté du cœur, encore', () => {
+  const pose = { epingles: [{ numero: 3, x: 60, y: 52, t0: 100 }] }, juste = b => { assert.equal(b.etat().loupe, null); return b.etat().feuille; };
+  for (const [dx, dy] of [[0, 0], [8, 0], [0, -8], [-6, 5]]) { const b = doigt({ monde: pose }), q = b.ecran(COEUR_ICI); b.clicEn({ x: q.x + dx, y: q.y + dy }); const f = juste(b); assert.equal(f?.genre, 'coeur', `${dx}, ${dy}`); }
+  for (const haut of [0, TETE_EPINGLE]) { const b = doigt({ monde: pose }), q = b.ecran([60, 52]); b.clicEn({ x: q.x, y: q.y - haut }); const f = juste(b); assert.deepEqual([f?.genre, f?.numero], ['epingle', 3], `${haut}`); assert.ok(f.puces.some(p => p.genre === 'structure'), 'le bras reste en puce'); }
 });
 
 // ---------------------------------------------------------------- les réglages
