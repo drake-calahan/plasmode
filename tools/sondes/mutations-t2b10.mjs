@@ -185,8 +185,8 @@ const MUTATIONS = [
   ['D21', 'deux rivales éclairées, elle en nomme une', LU, 'if (org > 0) return 0; org =', 'org =', causes],
   ['D22', 'l\'écran ne lui dit pas qui est éclairé', EC, '? soucheEclairee(vue) : 0, m.propose', '? 0 : 0, m.propose', causes],
   // 246 : une chose, une phrase
-  ['D23', 'la barre du téléphone le dit avec d\'autres mots', AC, '\'Cœur hors de vue, il\' : \'Son cœur\'} mange', '\'Cœur hors de vue, il\' : \'Le cœur d\\\'Azur\'} mange', mange],
-  ['D24', 'la barre dit qu\'elle a faim quand il reste peu', AC, ': `${cache ? \'Cœur hors de vue, il\'', ': mange < 20 ? `Azur a faim : plus que ${mange}\\u00a0S` : `${cache ? \'Cœur hors de vue, il\'', mange],
+  ['D23', 'la barre du téléphone le dit avec d\'autres mots', AC, '\'Cœur hors de vue\' : \'Son cœur mange\'} : encore', '\'Cœur hors de vue\' : \'Le cœur d\\\'Azur mange\'} : encore', mange],   // (motif refondu, décision 251 c, 1)
+  ['D24', 'la barre dit qu\'elle a faim quand il reste peu', AC, ': `${cache ? \'Cœur hors de vue\'', ': mange < 20 ? `Azur a faim : plus que ${mange}\\u00a0S` : `${cache ? \'Cœur hors de vue\'', mange],   // (motif refondu, décision 251 c, 1)
   ['D25', 'le panneau dit qu\'elle a faim quand il reste peu', AC, '${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', '${mange < 20 ? \'Azur a faim, et son cœur\' : cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', mange],
   ['D26', 'la feuille de l\'endroit où elle va manger dit qu\'elle a faim', PX, '\'Elle vient manger ici.\'', '\'Elle a faim et vient manger ici.\'', mange],
   ['D27', 'la ligne du carnet dit qu\'elle a faim', AC, '\'Contre Azur, trois moyens. ', '\'Azur a faim. ', mange],

@@ -221,13 +221,13 @@ const MUTATIONS = [
   ['I2', 'le signe n\'a pas de nom pour un lecteur d\'écran', HU, "  ecOuvrir.setAttribute('aria-label', OUVRIR_GAIN_DIT);\n", '', dits],
   ['I3', 'le signe ne se touche que sur sa rangée', HU, 'height: calc(44px * var(--e, 1)); transform: translateY(-50%); }\n.hud .economie .cause', 'height: calc(20px * var(--e, 1)); transform: translateY(-50%); }\n.hud .economie .cause', dits],
   ['I4', 'une hausse de la couleur d\'une chute', HU, '.hud .gain[data-ton="hausse"] { color: #9be8b0; }', '.hud .gain[data-ton="hausse"] { color: #ffb3a2; }', dits],
-  ['I5', 'au portrait, la rangée ne s\'ouvre pas', HU, "bouton('place gain', 'gain', hud, '', () => controle.bouton('bilan'))", "bouton('place gain', 'gain', hud, '', () => {})", dits],
+  ['I5', 'au portrait, la rangée ne s\'ouvre pas', HU, "() => controle.bouton(gainB.getAttribute('data-touche') === '1' ? 'usure' : 'bilan'))", "() => {})", dits],   // (motif refondu, décision 251 c, 4)
   ['I6', 'l\'état du corps prend la place de « Cœur repu »', HU, "if (gain.ton === 'etat' && (!libre || b.alterne !== null)) return null;", "if (gain.ton === 'etat' && !libre) return null;", dits],
   ['I7', 'sous une menace, l\'état du corps cache l\'addition', HU, "if (gain.ton === 'etat' && (!libre || b.alterne !== null)) return null;", "if (gain.ton === 'etat' && b.alterne !== null) return null;", dits],
   ['I8', 'une cause s\'écrit sur « Cœur repu »', HU, 'o.place = p.gain; b.alterne = null; }', 'o.place = p.gain; }', dits],
   ['I9', 'sous une menace, la cause ne se dit pas', HU, 'gp !== null && gp.dansAddition ? gp.texte : b.addition', 'b.addition', dits],
   ['I10', 'au portrait, rien ne montre qu\'elle s\'ouvre', HU, '.hud .addition::after, .hud .gain::after { content: "›";', '.hud .addition::after, .hud .gain::after { content: "";', dits],
-  ['I11', 'le panneau ne s\'élargit pas pour une cause longue', HU, '  if (ec.cause) w = Math.max(w, longueur(ec.cause) * 7 * e);\n', '', dits],
+  ['I11', 'le panneau ne s\'élargit pas pour une cause longue', HU, '  if (ec.cause) w = Math.max(w, (longueur(ec.cause) + (ec.causeOu ? 2 : 0)) * 7 * e);\n', '', dits],   // (motif refondu, décision 251 c, 4)
   ['I12', 'au portrait, une puce d\'apparition peut la couvrir', HU, 'F[1] = m.gain !== null ? m.gain.place : P.alterne;', 'F[1] = P.alterne;', dits],
   ['I13', 'le Trésor garde ses mots d\'avant sans sa jauge', HU, 'ec.sens = sens; ec.jauge', 'ec.sens = 0; ec.jauge', dits],
   ['I14', 'au portrait large, [Poussée] reste sur une seconde rangée, sous le bas de la feuille', HU, 'repeat(auto-fill, minmax(96px, max-content))', 'repeat(3, max-content)', ['tests/fenetre-197.test.mjs']],
@@ -273,7 +273,7 @@ const MUTATIONS = [
   ['P36', 'écrit « Moins volé à nomSouche(c.souche) »', TG, '`Moins pris à ${nomSouche(c.souche)}`', '`Moins volé à ${nomSouche(c.souche)}`', dits],
   ['P37', 'écrit « Moins de rivales »', TG, '\'Moins pris aux rivales\'', '\'Moins de rivales\'', dits],
   ['P38', 'écrit « c.souche === 0 ? Usé »', TG, 'c.souche === 0 ? \'Usé au contact\'', 'c.souche === 0 ? \'Usé\'', dits],
-  ['P39', 'écrit « un bout deElle(c) : souche(c) ), c »', TG, '`un reste ${deElle(c)}` : souche(c)}`), c', '`un bout ${deElle(c)}` : souche(c)}`), c', dits],
+  ['P39', 'écrit « un bout deElle(c) : souche(c) ), c »', TG, '`${BRAS_COUPE} ${deElle(c)}` : souche(c)}`), c', '`un bout ${deElle(c)}` : souche(c)}`), c', dits],   // (motif refondu, décision 251 c, 4)
   ['P40', 'écrit « nomSouche(c.souche) t a mordu »', TG, '`${nomSouche(c.souche)} t\'a coupé`', '`${nomSouche(c.souche)} t\'a mordu`', dits],
   ['P41', 'écrit « On t a coupé »', TG, '\'Une rivale t\\\'a coupé\'', '\'On t\\\'a coupé\'', dits],
   ['P42', 'écrit « Une coupe »', TG, '() => \'Ta coupe\'', '() => \'Une coupe\'', dits],

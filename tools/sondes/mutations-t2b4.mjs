@@ -60,14 +60,14 @@ const MUTATIONS = [
   ['E32', 'trop près d\'un autre texte, le mot ne va pas plus loin', SI, 'm.recule === 0 && reculer(m, texte, long, places);', 'false;', le],
   ['E33', 'le mot est un quatrième texte', SI, '    if (textes < TEXTES_MAX) {\n      if (m.recule', '    if (textes < 99) {\n      if (m.recule', le],
   ['E34', 'le mot ne compte pas parmi les textes', SI, 'if (la) { textes++; if (m.proche) textesPres++; } else m.posee = false;', 'if (!la) m.posee = false;', le],
-  ['E35', 'le mot bouge avec la largeur de son compte', SI, 'long = largeur(motCombat(!f.toi, souche, 10), 15) + 8 * e;', 'long = largeur(texte, 15) + 8 * e;', le],
+  ['E35', 'le mot bouge avec la largeur de son compte', SI, 'long = largeur(motCombat(!f.toi, souche, 10), 15) + 8 * e;', 'long = largeur(motCombat(!f.toi, souche, f.secondes), 15) + 8 * e;', le],   // (motif refondu, décision 251 c, 2)
   ['E36', 'la souris dit l\'autre camp que la flèche', SI, 'return phraseCombat(f === undefined || f.toi !== q.soi ? q : { ...q, soi: !f.toi });', 'return phraseCombat(q);', le],
   ['E37', 'la flèche et son mot ne disent rien à la souris', SI, 'return combatA(p.x, p.y, PRES_COMBAT); }', 'return null; }', le],
   ['E38', 'la flèche compte parmi les trois signes', SI, 'cheminer(o); if (q.mot)', 'cheminer(o); retenir(o); if (q.mot)', fleche],
   ['E39', 'toucher le mot n\'ouvre rien', ET, 'perte: \'rivale\',', 'perte: null,', le],
   ['E40', 'toucher la flèche n\'ouvre rien', ET, 'combat: \'rivale\', perte:', 'combat: null, perte:', fleche],
   ['E41', 'le mot est un signe de plus de la première fois', SI, 'o.nom === \'mot\' ? -1 :', 'o.nom === \'mot\' ? RECULE :', le],
-  ['E42', 'le mot nomme la mauvaise rivale', TS, '`${nomSouche(souche)} perd ici`', '`${nomSouche(2)} perd ici`', le],
+  ['E42', 'le mot nomme la mauvaise rivale', TS, '`${nomSouche(cle)} perd ici`', '`${nomSouche(2)} perd ici`', le],   // (motif refondu, décision 251 c, 2)
   // (225 f) le premier mot du sucre
   ['E43', 'le sucre et le tour d\'une autre se comptent chacun seul', AR, 'if (neuf && duSucre(cause)) {', 'if (false) {', sucre],
   ['E44', 'un mot déjà écrit suit chaque bouchée d\'une autre', AR, 'frequente(l, tic, cause, d.cause === null)', 'frequente(l, tic, cause, true)', sucre],
@@ -403,7 +403,7 @@ const MUTATIONS = [
   ['O9', 'la phrase passe d\'une tache à une autre', SI, 'T[b + TA_NUMERO] === cles[ODEUR] ? -1 : ', '', marques],
   ['O10', 'l\'odeur parle par-dessus le carnet', PR, '((k === ODEUR || k === MUR) && !calme) || ', '', marques],
   ['O11', 'la page ne dit pas que le carnet parle', PJ, 'premieres.trame(vue.tic, temps, signes, carnet.ligne() === null);', 'premieres.trame(vue.tic, temps, signes);', marques],
-  ['O12', 'la première phrase d\'une odeur ne dit pas quoi faire', TS, '. Pose un Appel ici pour le voir.`', '.`', marques],
+  ['O12', 'la première phrase d\'une odeur ne dit pas quoi faire', TS, 'Un flocon caché. Pose un Appel ici pour le voir.', 'Un flocon caché.', marques],   // (motif refondu, décision 251 c, 5)
   ['O13', '(forme d\'avant) une tache est « un reste caché »', TV, 'CLASSES[0]} : l’odeur d’un flocon caché`', 'CLASSES[0]} : son reste est caché`', marques],
   ['O14', 'une odeur sous un panneau a sa première phrase', SI, 'dehors(p.x, p.y, 0, 0) || touche(odeur, p.x, p.y, panneaux)', 'dehors(p.x, p.y, 0, 0)', marques],
   ['O15', 'son épingle couvre un signe plus fort', SI, 'Math.abs(o.y - q.y) < (o.h + q.h) / 2) o.montree = false; }', 'Math.abs(o.y - q.y) < (o.h + q.h) / 2) ; }', marques],

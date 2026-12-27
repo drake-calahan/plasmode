@@ -1,6 +1,7 @@
-// PLASMODE v2 — les mutations du lot T2b-19, « les panneaux en mots » (décision 249 c du cahier du J3, § 0.131 ; docs/v2/s1/lot-t2b-19.md), sur le modèle de mutations-t2b18.mjs.
+// PLASMODE v2 — les mutations du lot T2b-19, « les panneaux en mots » (décisions 249 c et 251 du cahier du J3, § 0.131 et 0.133 ; docs/v2/s1/lot-t2b-19.md), sur le modèle de mutations-t2b18.mjs.
 // (A, les vivres de son cœur, est laissé.) B : le Trésor au téléphone ; C : la Lame sans Appel libre ; D : ce qu'Azur t'a pris ; E : « Cœur repu » ; F : l'enceinte et la chair sombre ; G : « Trésor plein » ; H : un flocon
-// vide ; I : les deux traits bleus et la vitesse nulle. Une mutation par règle. Relevé : docs/v2/s1/releves/t2b19-mutations.jsonl.
+// vide ; I : les deux traits bleus et la vitesse nulle. Décision 251 : J, le cercle et son mot ; K, « 216 de sucre » ; L, « perd ici dans 3 s » ; M, la cellule morte et le bras coupé d'Azur ; N, « Un flocon caché ».
+// Une mutation par règle. Relevé : docs/v2/s1/releves/t2b19-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b19.mjs <copie> [--json] [--seules=A1,B2,…]
 //         node tools/sondes/mutations-t2b19.mjs <dépôt> --verifier [--json]
@@ -13,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const A1 = 'src/interface/textes/acte1.js', GA = 'src/interface/textes/gain.js', GI = 'src/interface/gain.js', EV = 'src/interface/textes/eveil.js', OR = 'src/interface/textes/ordres.js', RE = 'src/interface/textes/ressenti.js', TS = 'src/interface/textes/signes.js',
-  HU = 'src/interface/hud.js', BA = 'src/interface/barre.js', E2 = 'src/interface/ecran-j2.js', SI = 'src/interface/signes.js', PR = 'src/interface/premieres.js', VU = 'src/interface/vue-ecran.js', lot = ['tests/panneaux-249.test.mjs'];
+  HU = 'src/interface/hud.js', BA = 'src/interface/barre.js', E2 = 'src/interface/ecran-j2.js', SI = 'src/interface/signes.js', PR = 'src/interface/premieres.js', VU = 'src/interface/vue-ecran.js', lot = ['tests/panneaux-249.test.mjs'],
+  PN = 'src/interface/pression.js', VA = 'src/interface/vivres-azur.js', LU = 'src/interface/lieu-usure.js', CO = 'src/interface/controle.js', JP = 'src/jeu/principal.js', mots = ['tests/mots-251.test.mjs'], presse = ['tests/pression-203.test.mjs'];
 
 const MUTATIONS = [
   ['B1', 'au téléphone, la ligne perd le mot Trésor', GA, '? 0 : sens](nombre));', '? 0 : sens](nombre)).slice(etroit ? 7 : 0);', lot],
@@ -63,6 +65,55 @@ const MUTATIONS = [
   ['I3', 'les ciseaux ne nomment pas leurs traits', SI, ', trait: barree(q) });', ' });', lot],
   ['I4', 'ils les nomment quand la carte n\'en montre pas', SI, ', trait: barree(q) });', ', trait: true });', lot],
   ['I5', 'la vitesse nulle redevient « × 0 »', EV, 'VITESSE_NULLE = \'arrêt\';', 'VITESSE_NULLE = \'× 0\';', lot],
+  ['J1', 'le cercle se trace même sans son mot', SI, 'for (let k = 0; k < pose.length; k++) if (pose[k].cercle) cercler(ctx, pose[k]);', 'for (let k = 0; k < nTables; k++) { const q = tables[k]; ecran(q.x, q.y, p); if (!q.vu) cercler(ctx, { ax: p.x, ay: p.y, vide: q.r, couleur: C.bleu }); }', mots],
+  ['J2', 'le mot sans son cercle', SI, 'o.cercle = !q.vu;', 'o.cercle = false;', mots],
+  ['J3', 'un flocon que tu vois a aussi un cercle', SI, 'o.cercle = !q.vu;', 'o.cercle = true;', mots],
+  ['J4', 'le cercle n\'est pas de l\'encre de son mot', SI, 'k === 0 ? C.noir : o.couleur;', 'k === 0 ? C.noir : C.creme;', mots],
+  ['J5', 'une marque reprise garde le cercle d\'un autre signe', SI, 'o.ecrite = false; o.cercle = false;', 'o.ecrite = false;', mots],
+  ['J6', 'le cercle n\'est pas sur le flocon senti', SI, 'ctx.arc(o.ax, o.ay, o.vide, 0, TAU)', 'ctx.arc(o.ax, o.ay, 0.6 * o.vide, 0, TAU)', mots],
+  ['J7', 'sans la place du mot, la souris ne dit plus rien là', SI, 'if (!q.vu && Math.hypot(x - p.x, y - p.y) <= q.r) return phraseMange', 'if (!q.vu && pose.some(o => o.cercle) && Math.hypot(x - p.x, y - p.y) <= q.r) return phraseMange', mots],
+  ['K1', 'l\'Objectif redit « 216 S »', A1, '`${n}\\u00a0de\\u00a0sucre`', '`${n}\\u00a0S`', mots],
+  ['K2', 'le nombre se sépare de son mot', A1, '`${n}\\u00a0de\\u00a0sucre`', '`${n} de sucre`', mots],
+  ['K3', 'son cœur caché : trois lignes à la barre', A1, '${cache ? \'Cœur hors de vue\' : \'Son cœur mange\'}', '${cache ? \'Cœur hors de vue, il mange\' : \'Son cœur mange\'}', mots],
+  ['K4', 'un flocon de plus : trois lignes', A1, 'un flocon de plus : ${deSucre', 'un flocon de plus : encore ${deSucre', mots],
+  ['K5', '« mange de nouveau » : trois lignes', A1, 'mange de nouveau : ${deSucre', 'mange de nouveau : encore ${deSucre', mots],
+  ['K6', '« sucre » se dit deux fois', A1, 'Azur s\'étend où elle mange : ', 'Azur couvre plus de sucre : ', mots],
+  ['L1', 'le compte du combat garde ses deux points', TS, 'long: rebours(qui)', 'long: comptes(qui)', mots],
+  ['L2', 'à l\'étroit, la phrase longue', TS, 'court: comptes(qui)', 'court: rebours(qui)', mots],
+  ['L3', 'sans la place, elle ne passe pas à la courte', SI, 'if (tientLa(m, long, auBout) || !tientLa(m, court, auBout)) {', 'if (long > 0) { ecrireLa(m, motCombat(!f.toi, souche, f.secondes), long, auBout); return;', mots],
+  ['L4', 'la courte partout', SI, 'if (tientLa(m, long, auBout) || !tientLa(m, court, auBout)) {', 'if (long < 0) {', mots],
+  ['L5', 'la place revient, elle change de forme', SI, 'm.courte = true; m.posee = false;', 'm.posee = false;', mots],
+  ['L6', 'une place de mot qui manque se prend pour un couloir étroit', SI, 'if (m.montree || textes >= TEXTES_MAX) return;', 'if (m.montree) return;', mots],
+  ['L7', 'un autre combat hérite de la courte', SI, 'o.fidele = false; o.courte = false; o.proche = false;', 'o.fidele = false; o.proche = false;', mots],
+  ['L8', 'la longue se pose loin quand la courte tient à la flèche', SI, 'if (tientLa(m, long, auBout) || !tientLa(m, court, auBout)) {', 'if (tientLa(m, long, auBout) || textes < TEXTES_MAX) {', mots],
+  ['M1', '« la cellule pressée est tombée »', RE, '\'sa cellule que tu pressais est morte, avance\'', '\'la cellule pressée est tombée\'', mots],
+  ['M2', 'la barre du téléphone a la phrase entière', RE, 'court ? \'sa cellule est morte, avance\'', 'court ? \'sa cellule que tu pressais est morte, avance\'', mots],
+  ['M3', 'la barre ne prend pas la forme courte', VA, 'o.texte = pression.court;', 'o.texte = pression.texte;', presse],
+  ['M4', 'hors d\'une chute, la barre garde la dernière', PN, 'etat.court = etat.chute ? bref : etat.texte;', 'etat.court = bref;', presse],
+  ['M5', '« un reste d\'Azur »', RE, 'BRAS_COUPE = \'un bras coupé\';', 'BRAS_COUPE = \'un reste\';', mots],
+  ['M6', 'sa phrase, à la souris, dit encore « Reste »', RE, 'phraseReste = (souche, use = true) => `Bras coupé', 'phraseReste = (souche, use = true) => `Reste', mots],
+  ['M7', 'son nom dit deux fois qu\'il est coupé', RE, ' : n > 0 ? ` : il tombe', ' : n >= 0 ? ` : coupé de son cœur, il tombe', mots],
+  ['M8', 'toute cause du gain mène à un endroit', GA, 'c !== null && c.famille === FAMILLES.combat;', 'c !== null;', mots],
+  ['M9', 'la ligne ne se touche pas', GA, 'c !== null && c.famille === FAMILLES.combat;', 'c === undefined;', mots],
+  ['M10', 'la première cellule usée, non la plus usée', GI, 'usees[k] > usees[i] || ', '', mots],
+  ['M11', 'à égalité, pas celle qui tombe le plus tôt', GI, '&& tot(k) < tot(i)', '&& tot(k) > tot(i)', mots],
+  ['M12', 'la première rivale qui touche, vive ou sombre', LU, 'if (estReste(vue, j) === cause.reste) return', 'if (P[j] > JOUEUR) return', mots],
+  ['M13', 'la cellule tombée ne mène plus nulle part', LU, 'if (d < mieux) { mieux = d; i = k; }', 'if (d < 1) { mieux = d; i = k; }', mots],
+  ['M14', 'plus rien ne s\'use : pas d\'endroit', LU, 'if (i < 0) return { org: 0, x: x0, y: y0 };', 'if (i < 0) return null;', mots],
+  ['M15', 'une autre cause a un lieu', LU, 'cause.famille !== FAMILLES.combat || ', '', mots],
+  ['M16', 'le geste n\'ouvre pas la feuille', CO, 'if (q.org > 0) { const r = { genre: \'rivale\'', 'if (q.org > 99) { const r = { genre: \'rivale\'', mots],
+  ['M17', 'plus personne : une feuille quand même', CO, 'if (q.org > 0) { const r = { genre: \'rivale\'', 'if (q.org >= 0) { const r = { genre: \'rivale\'', mots],
+  ['M18', 'la vue n\'y va pas', CO, 'feuille = null; versPoint(q.x, q.y, couverte); if (q.org > 0)', 'feuille = null; if (q.org > 0)', mots],
+  ['M19', 'sans endroit, le geste ferme la feuille', CO, 'const q = vue === null ? null : montrerUsure(vue); if (q === null) return false;', 'const q = vue === null ? null : montrerUsure(vue); if (q === null) { feuille = null; return false; }', mots],
+  ['M20', 'au téléphone, la ligne ouvre le détail', HU, 'getAttribute(\'data-touche\') === \'1\' ? \'usure\' : \'bilan\'', 'getAttribute(\'data-touche\') === \'2\' ? \'usure\' : \'bilan\'', mots],
+  ['M21', 'le clic monte au panneau, qui ouvre aussi le détail', HU, 'if (ev && typeof ev.stopPropagation === \'function\') ev.stopPropagation(); controle.bouton(\'usure\');', 'controle.bouton(\'usure\');', mots],
+  ['M22', 'un lecteur d\'écran ne sait pas où elle mène', HU, 'attribut(el, \'aria-label\', ou ? direOu(t) : \'\');', '', mots],
+  ['M23', 'la page ne branche pas le geste', JP, 'montrerUsure: v => lieuUsure(v, ressenti.modele.gain.cause),', '', mots],
+  ['M24', 'la légende dit encore « un reste »', TS, 'dit: \'un bras d\\\'une rivale, coupé de son cœur.\'', 'dit: \'un reste d\\\'une rivale, coupé de son cœur.\'', mots],
+  ['M25', 'sous un panneau, la vue n\'y va pas', CO, 'versPoint(q.x, q.y, couverte); if (q.org > 0)', 'versPoint(q.x, q.y); if (q.org > 0)', mots],
+  ['M26', 'plus personne : la feuille d\'avant reste ouverte', CO, 'garderQuestion(); feuille = null; versPoint(q.x, q.y, couverte); if (q.org > 0)', 'garderQuestion(); versPoint(q.x, q.y, couverte); if (q.org > 0)', mots],
+  ['N1', '« Tache moyenne : l\'odeur d\'un flocon… »', TS, 'PHRASE_ODEUR = \'Un flocon caché. ', 'PHRASE_ODEUR = \'L\\\'odeur d\\\'un flocon que tu ne vois pas encore. ', mots],
+  ['N2', 'elle ne dit pas quoi faire', TS, 'Un flocon caché. Pose un Appel ici pour le voir.', 'Un flocon caché.', mots],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

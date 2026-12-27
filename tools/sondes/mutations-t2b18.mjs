@@ -56,7 +56,7 @@ const MUTATIONS = [
   ['D6', 'il ne revient pas', SI, 'muets.delete(\'vide\');', ';', suite],
   ['D7', 'une date à venir le fait attendre', SI, 'tic < plein || tic - plein >= POULS', 'tic - plein >= POULS', suite],
   ['D8', 'une place libre un instant : l\'attente ne recommence pas', SI, 'plein = tic; muets.add(\'vide\');', 'if (!muets.has(\'vide\')) plein = tic; muets.add(\'vide\');', suite],
-  ['D9', 'une autre partie garde les mots tus par la première', SI, 'const muets = new Set([...MUETS, \'cercle\']); let plein', 'const muets = MUETS; let plein', suite],
+  ['D9', 'une autre partie garde les mots tus par la première', SI, 'const muets = new Set(MUETS); let plein', 'const muets = MUETS; let plein', suite],   // (motif refondu, décision 251 b)
   ['D10', '« vide » s\'en va, et son cercle en tirets avec', LE, 'o.vide = !(reste > 0);', 'o.vide = !(reste > 0) && !(muets !== null && muets.has(\'vide\'));', suite],
   ['E1', 'le compte du combat passe toujours devant les bras', SI, 'textes + attendus() >= TEXTES_MAX', 'false', ordre],
   ['E2', 'il passe toujours après eux, et son mot se déplace', SI, 'textes + attendus() >= TEXTES_MAX', 'true', ordre],
@@ -107,9 +107,9 @@ const MUTATIONS = [
   ['F3', 'le geste d\'avant', RE, 'sucre: \'Ce bras a faim : garde', 'sucre: \'Peu de sucre arrive au bout de ce bras. Garde', mots],
   ['F4', 'la part touchée garde « Garde le contact »', RE, '`Tu bloques son ${second(0)}`', '`Garde le contact : pas de ${second(0)}`', mots],
   ['F5', 'sans la place du mot, elle dit son compte', SI, 'if (q.touche) dire(o, MOT_CONTACT, longueur(MOT_CONTACT), surPlace); else if (o.courte', 'if (q.touche && dire(o, MOT_CONTACT, longueur(MOT_CONTACT), surPlace)); else if (o.courte', mots],
-  ['F6', 'le cercle seul se montre avant son mot', LE, '!(muets !== null && muets.has(\'cercle\')) && ', '', mots],
-  ['F7', 'il ne se montre jamais, son mot dit ou non', SI, 'muets.delete(\'cercle\');', ';', mots],
-  ['F8', 'une partie reprise plus tôt garde le cercle', SI, 'if (tic < mangeDit) mangeDit = -1; ', '', mots],
+  ['F6', 'le cercle seul se montre avant son mot', SI, 'for (let k = 0; k < pose.length; k++) if (pose[k].cercle) cercler(ctx, pose[k]);', 'for (let k = 0; k < nTables; k++) { const q = tables[k]; ecran(q.x, q.y, p); if (!q.vu) cercler(ctx, { ax: p.x, ay: p.y, vide: q.r, couleur: C.bleu }); }', mots],   // (motif refondu, décision 251 b)
+  ['F7', 'il ne se montre jamais, son mot dit ou non', SI, 'o.cercle = !q.vu;', 'o.cercle = false;', mots],   // (motif refondu, décision 251 b)
+  // F8, « une partie reprise plus tôt garde le cercle » : ôtée à la décision 251 b, le cercle n'a plus de mémoire (mutations-t2b19.mjs, J1 et J5)
   ['F9', 'le plus loin de son cœur d\'abord', SI, 'tables[k - 1].d > q.d', 'tables[k - 1].d < q.d', mots],
   ['F10', 'un flocon que tu vois ne porte pas le mot', SI, 'if (q.numero < 0 || !placeDe(q)) continue;', 'if (q.numero < 0 || !placeDe(q) || q.vu) continue;', mots],
   ['F11', 'un flocon senti non plus', SI, 'if (q.numero < 0 || !placeDe(q)) continue;', 'if (q.numero < 0 || !placeDe(q) || !q.vu) continue;', mots],

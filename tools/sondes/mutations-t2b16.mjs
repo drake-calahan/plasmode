@@ -43,7 +43,7 @@ const MUTATIONS = [
   ['V4', 'il quitte sa cellule pour dire son âge', SI, ' && !(seul && !colle(o))', '', ['tests/coeur-azur-232.test.mjs', 'tests/mots-249.test.mjs']],
   ['V5', 'vu et perdu, deux marques : l\'une chasse l\'autre de sa place', SI, 'demander(\'coeurPerdu\', CLE_PERDU,', 'demander(\'coeurPerdu\', CLE_PERDU + 1,', azu],   // (motif refondu, décision 247)
   ['V6', 'son cœur hors de vue et sans flocon, le panneau ne le dit pas', TA, '`${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} ne mange plus', '`Son cœur ne mange plus', par],   // (motif refondu, décision 246 : « Azur a faim » n'y est plus)
-  ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue, il\' : \'Son cœur\'} mange', '`Son cœur mange', par],   // (motif refondu, décision 246)
+  ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue\' : \'Son cœur mange\'}', '`Son cœur mange', par],   // (motif refondu, décision 251 c, 1)
   ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur hors de vue, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
   ['V9', 'le toucher n\'ouvre pas sa feuille', ET, 'coeurPerdu: \'rivale\', ', '', par],
   ['V10', 'l\'écran sans page ne sait pas où il a été vu', 'tools/sondes/carte-204.mjs', ' coeurPerdu: azur.perdu.ou,', '', ['tests/carte-204.test.mjs']],
@@ -109,10 +109,10 @@ const MUTATIONS = [
   ['L27', 'au téléphone, « ± » finit une ligne, et « 0 S » commence l\'autre', EV, '\'±\\u00a00\' : `−${entier(Math.abs(x))}`}\\u00a0S`;', '\'± 0\' : `−${entier(Math.abs(x))}`} S`;', mot],
   ['L28', 'l\'Humeur d\'Azur revient sous son second cœur', SI, 's === SOUCHE_AZUR ? 0 : humeurSouche(vue, s))', 'humeurSouche(vue, s))', ['tests/phrases-t31.test.mjs', 'tests/coeur-azur-232.test.mjs']],
   ['P11', 'la légende ne dit pas ce qu\'est le point du filet', TS, ' La Lame y coupe. Le point, là où il mange.', ' La Lame y coupe.', fil],
-  ['P12', 'le flocon qui nourrit son cœur n\'est qu\'une tache (la forme d\'avant)', LE, 'if (t.nourrit) {', 'if (false) {', fil],
-  ['P13', 'toute tache a ce cercle', LE, 'if (F[b + RF_NUMERO] === numero + 1) return true;', 'if (F[b + RF_NUMERO] >= 0) return true;', fil],
-  ['P14', 'le cercle est autour d\'un autre flocon', LE, 'F[b + RF_NUMERO] === numero + 1', 'F[b + RF_NUMERO] === numero', fil],
-  ['P15', 'son cercle est celui d\'un flocon que tu vois', LE, 'ctx.strokeStyle = CERCLE_PALE;', 'ctx.strokeStyle = COULEURS.flocon;', fil],
+  ['P12', 'le flocon qui nourrit son cœur n\'est qu\'une tache (la forme d\'avant)', SI, 'o.cercle = !q.vu;', 'o.cercle = false;', fil],   // (motif refondu, décision 251 b)
+  ['P13', 'toute tache a ce cercle', SI, 'for (let k = 0; k < pose.length; k++) if (pose[k].cercle) cercler(ctx, pose[k]);', 'for (let b = 0; b < TA_LIGNES * TA_LARGEUR; b += TA_LARGEUR) if (vue.taches[b + TA_NUMERO] >= 0) { ecran(vue.taches[b + TA_CX], vue.taches[b + TA_CY], p); cercler(ctx, { ax: p.x, ay: p.y, vide: vue.taches[b + TA_RAYON] * camera.echelle, couleur: C.bleu }); }', fil],   // (motif refondu, décision 251 b)
+  ['P14', 'le cercle est autour d\'un autre flocon', SI, 'q.numero = R[b + RF_NUMERO] - 1;', 'q.numero = R[b + RF_NUMERO];', fil],   // (motif refondu, décision 251 b)
+  ['P15', 'son cercle est celui d\'un flocon que tu vois', SI, 'k === 0 ? C.noir : o.couleur;', 'k === 0 ? C.noir : \'rgb(205, 255, 220)\';', fil],   // (motif refondu, décision 251 b)
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
