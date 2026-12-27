@@ -1,0 +1,1 @@
+git apply essais/variante-transport.patch && grep -c VPHI src/logique/transport.js; mkdir -p out t; export TV=0.45; seq 4601 4610 | xargs -P 4 -I{} bash -c "node tools/sondes/tenir-t35.mjs {}-{} --joueurs puisTenir2,tardTenir2,forteTenir2 > t/{}.jsonl"; cat t/*.jsonl | sed 's/^{/{"tv":"0.45",/' > out/c-va-0.jsonl

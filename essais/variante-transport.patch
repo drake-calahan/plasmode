@@ -1,0 +1,26 @@
+diff --git a/src/logique/transport.js b/src/logique/transport.js
+index b4361a78..8f5d3d3b 100644
+--- a/src/logique/transport.js
++++ b/src/logique/transport.js
+@@ -59,6 +59,7 @@ import { preparerPhage, cumulerFlux, propagerPhage } from './rivales/phage.js';
+ 
+ // les types de tissu (J3-02 ; parametres.js) : l'entretien propre de chaque type, ET[type][k], et son surcoût de
+ // composition sur l'ordinaire, SC[type][k] = COMPOSITIONS[type][k] − COMPOSITIONS[0][k] (tissu.js, compType)
++const VAR = globalThis.process?.env?.TV ?? '', VPHI = Number(VAR || 0.25);
+ const ET = ENTRETIEN_TYPE;
+ const SC = Object.freeze(COMPOSITIONS.map(c => Object.freeze(c.map((v, k) => v - COMPOSITIONS[0][k]))));
+ // le grenier (J3-04, partie 1 § 2.4) double la capacité de réserve Rc de sa cellule (et le Lobe gras la double aussi :
+@@ -425,9 +426,11 @@ function transporterOrganisme(monde, org) {
+       // des minutes sans intention puis un premier appel ne fassent pas passer la fonction optimisée par un calcul
+       // jamais vu (consigne 10 c)
+       const sc = score[i], d = dirige[i] !== 0, x = !d & (ph > phiX);
+-      const servie = d & (sc >= seuil) & (ph > phiG), exploratrice = x & (elu[i] !== 0);
++      const epv = epingleDe[i + voisin[bdir[i]]], freine = VAR !== '' && epv !== 0 && org.id === 1 && P.phiCoeur[0] < 0.46 && org.etat.intentions[epv - 1]?.type === 6 && !(monde.VAR_ORDRE && !(org.etat.coeurs[0]?.cible >= 0));
++      const phiS = freine ? VPHI : phiG;
++      const servie = d & (sc >= seuil) & (ph > phiS), exploratrice = x & (elu[i] !== 0);
+       smax = d & (sc > smax) ? sc : smax;
+-      aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiG : exploratrice ? phiX : 0;
++      aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiS : exploratrice ? phiX : 0;
+       pointes += servie ? 1 : 0; exploratrices += exploratrice ? 1 : 0;
+       const epingle = epingleDe[i + voisin[bdir[i]]];
+       servies[caseS + epingle] += servie & (epingle !== 0);
