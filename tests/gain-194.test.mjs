@@ -199,8 +199,8 @@ test('194 (b) : deux flocons du même côté : celui que la direction montre a s
   const f = jouer([pouls({ gisements: L }), pouls({ gisements: L, flocons: { 0: 5, 2: 9, 4: 7 } })]).at(-1).pourquoi[0]; assert.equal(f, 'Revenu + 21 S : un flocon 9, un flocon riche 7, flocon de départ 5');
   const mange = pouls({ gisements: L, flocons: { 0: 14, 2: 9 }, corps: [...goutte(52, 52, 40), ...Array.from({ length: 36 }, (_, k) => [52 + Math.round(13 * (k + 1) / 36), 53 + k]), ...Array.from({ length: 36 }, (_, k) => [53 + Math.round(13 * (k + 1) / 36), 53 + k])] });
   const p = chute(mange, { ...mange, flocons: { 0: 14, 2: 5 }, etrangers: [[65, 89, AZUR]] }); assert.equal(p.texte, 'Un flocon partagé : − 4 S'); assert.equal(p.vu[0], 'Une rivale mange aussi à un de tes flocons : 4 S de moins');
-  // sans cœur, aucune direction n'a de sens
-  const sans = pouls({ gisements: L, flocons: { 0: 5, 1: 9 } }); assert.match(chute(sans, { ...sans, coeurs: [], flocons: { 0: 5 } }).texte, /^Un flocon coupé de toi|^Un flocon perdu/);
+  // (refondu à T3-3, décision 245 b) son nom est sa place dans la boîte : il le garde sans cœur. Forme d'avant : « sans cœur, aucune direction n'a de sens », /^Un flocon coupé de toi|^Un flocon perdu/
+  const sans = pouls({ gisements: L, flocons: { 0: 5, 1: 9 } }); assert.match(chute(sans, { ...sans, coeurs: [], flocons: { 0: 5 } }).texte, /^Flocon du bas à gauche (coupé de toi|perdu)/);
   for (const t of [perte(2).texte, perte(2).vu[0], perte(4).texte, perte(4).vu[0], p.vu[0]]) conforme(t);
 });
 

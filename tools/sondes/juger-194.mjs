@@ -15,7 +15,9 @@
 //
 //   nice -n 10 node tools/sondes/juger-194.mjs <vivres | trancher | assaut | detour | …> <a-b> [--fin=6000] [--pousser] [--dire]        une ligne JSON par partie, puis le total ; --dire : chaque écart
 import { pathToFileURL } from 'node:url';
-import { livreDe } from './gain-194.mjs';
+import { readFileSync } from 'node:fs';
+import { livreDe, nomDuLieu } from './gain-194.mjs';
+import { ecranDuLieu } from '../../src/jeu/page.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
 import { mondeDe, soumettreJoueur } from '../../src/jeu/partie.js';
 import { LIBRE } from '../../src/logique/intention.js';
@@ -34,14 +36,18 @@ export const familles = la => { const o = {}; for (const k in la.L) { const f = 
 export function chutes(a, b) { const A = familles(a), B = familles(b); return [...new Set([...Object.keys(A), ...Object.keys(B)])].map(k => [k, (B[k] ?? 0) - (A[k] ?? 0)]).sort((p, q) => q[1] - p[1]); }
 
 const COTES = { 'de droite': [1, 0], 'du bas à droite': [1, 1], 'du bas': [0, 1], 'du bas à gauche': [-1, 1], 'de gauche': [-1, 0], 'du haut à gauche': [-1, -1], 'du haut': [0, -1], 'du haut à droite': [1, -1] };
-/** Le nom d'un flocon va-t-il au flocon g, vu du cœur, et à lui seul parmi ceux que le joueur connaît ? `lieu` : { depart, G : [{ x, y, initial, connu }] }. */
-export function nomJuste(nom, g, { depart, G }, coeur) {
-  const angle = f => { const c = COTES[nom], dx = f.x - coeur.x, dy = f.y - coeur.y; return (dx * c[0] + dy * c[1]) / (Math.hypot(dx, dy) * Math.hypot(...c) || 1); };
+const AU_BORD = { 'tout à droite': 'de droite', 'tout en bas à droite': 'du bas à droite', 'tout en bas': 'du bas', 'tout en bas à gauche': 'du bas à gauche', 'tout à gauche': 'de gauche', 'tout en haut à gauche': 'du haut à gauche', 'tout en haut': 'du haut', 'tout en haut à droite': 'du haut à droite' };
+/**
+ * Le nom d'un flocon va-t-il au flocon g, et à lui seul dans son lieu ? `lieu` : { depart, W, H, G : [{ x, y, initial }] }. (Décision 245 b, lot T3-3) Vu du milieu de la boîte, parmi tous les flocons du lieu : une
+ * direction va au plus proche du milieu de ceux qu'elle montre, « tout à gauche » au plus loin de deux. Forme d'avant : vu du cœur, parmi les flocons révélés ; le nom changeait quand le cœur marchait.
+ */
+export function nomJuste(nom, g, { depart, W, H, G }) {
   if (nom === 'de départ') return g === depart; if (nom === 'Un flocon') return g !== depart; if (nom === 'Un flocon riche') return g !== depart && G[g].initial >= 1000;   // (sans nom à lui : on ne le confond pas, on ne le trouve pas non plus)
-  if (nom === 'riche') return G[g].initial >= 1000 && G.every((f, k) => k === g || k === depart || !f.connu || f.initial < 1000);
-  if (nom === 'sous ton cœur') return Math.hypot(G[g].x - coeur.x, G[g].y - coeur.y) <= 2;
-  if (COTES[nom] === undefined) return false;
-  return angle(G[g]) >= Math.cos(Math.PI / 3) && G.every((f, k) => k === g || k === depart || !f.connu || angle(f) < angle(G[g]));
+  if (nom === 'riche') return G[g].initial >= 1000 && G.every((f, k) => k === g || k === depart || f.initial < 1000);
+  const bord = AU_BORD[nom] !== undefined, c = COTES[AU_BORD[nom] ?? nom]; if (c === undefined || g === depart) return false;
+  const loin = f => Math.hypot(f.x - W / 2, f.y - H / 2), angle = f => ((f.x - W / 2) * c[0] + (f.y - H / 2) * c[1]) / (loin(f) * Math.hypot(...c) || 1), moi = G[g], autres = G.filter((f, k) => k !== g && k !== depart && loin(f) >= 5);
+  if (angle(moi) < Math.cos(Math.PI / 3)) return false;
+  return bord ? autres.some(f => angle(f) >= Math.cos(Math.PI / 8) && loin(moi) - loin(f) >= 8) : autres.every(f => angle(f) < angle(moi) || loin(f) - loin(moi) >= 8);
 }
 /** Les directions de la feuille, et la famille du livre dont chaque ligne des Pertes dit le côté. */
 const VERS = { 'la droite': 0, 'le bas à droite': 1, 'le bas': 2, 'le bas à gauche': 3, 'la gauche': 4, 'le haut à gauche': 5, 'le haut': 6, 'le haut à droite': 7 };
@@ -53,10 +59,10 @@ const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reli�
 
 /** (199-1) Le chiffre affiché perd-il un tiers, 4 S ou son signe, d'un pouls à l'autre ? */
 export const tombe = (avant, apres) => { const d = avant - apres; return d >= 4 || (d > 0 && (avant > 0 ? 3 * d >= avant : avant === 0)); };
-/** Le corps d'une cause écrite (« Flocon riche vide », sans sa part) nomme-t-il la famille `f` du livre ? Un flocon par son nom, vu du cœur. */
+/** Le corps d'une cause écrite (« Flocon riche vide », sans sa part) nomme-t-il la famille `f` du livre ? Un flocon par son nom (nomJuste). */
 function nomme(corps, f, a, b, lieu) {
   const d = DITS.find(([m]) => m.test(corps)); if (d === undefined) return false; if (d[1] !== 'flocon') return d[1] === f;
-  const g = /^f(\d+)$/.exec(f); return g !== null && nomJuste(d[0].exec(corps)[1], Number(g[1]), { depart: lieu.depart, G: a.G }, a.coeur ?? b.coeur);
+  const g = /^f(\d+)$/.exec(f); return g !== null && nomJuste(d[0].exec(corps)[1], Number(g[1]), { ...lieu, G: a.G });
 }
 const NEUTRE = 0.5, GROSSE = 5, EN_PLACE = /dépense plus|ne reçoit rien|Peu de sucre arrive à/;   // la faim d'un cœur qui reste en place, et non son départ
 
@@ -69,13 +75,13 @@ const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
 const pousserAussi = P => { const m = mondeDe(P), org = m.organismes[1], e = org?.etat.intentions.at(-1); if (m.tic % 120 === 40 && e !== undefined && (org.etat.coeurs[0]?.tresor[0] ?? 0) >= 5) soumettreJoueur(P, { type: 'pousser', epingle: e.n }); };
 /** Une partie jugée : { chutes, ecrites, justes, … , ecarts : [phrases] }. */
 export async function juger(quoi, graine, { fin = null, pousser = false } = {}) {
-  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, pertes: 0, nommees: 0, nommeesUn: 0, grosses: 0, grossesNommees: 0, petites: 0, petitesNommees: 0, sansPerte: 0, vertes: 0, coupures: 0, coupuresNommees: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, corps: 0, sucre: 0, restes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, faims: 0, faimsJustes: 0, carnet: 0, phrases: [], ecarts: [] };
+  const L = JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${nomDuLieu(quoi)}.json`, import.meta.url), 'utf8')), r = creerRessenti(ecranDuLieu(L)), lus = new Map(), J = { quoi, graine, pertes: 0, nommees: 0, nommeesUn: 0, grosses: 0, grossesNommees: 0, petites: 0, petitesNommees: 0, sansPerte: 0, vertes: 0, coupures: 0, coupuresNommees: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, corps: 0, sucre: 0, restes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, faims: 0, faimsJustes: 0, carnet: 0, phrases: [], ecarts: [] };
   let lieu = null, vu = null, libres = 0; const faims = [];
   const q = await livreDe(quoi, graine, { fin, voir(v) {
     r.trame(v); for (const f of r.annonces()) if (f.cle === 'faim' && EN_PLACE.test(net(f.texte))) faims.push({ t: v.tic, texte: net(f.texte), libres }); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
     if (v.tic % 60 === 59) lus.set(v.tic, { texte: net(r.modele.gain.texte), tresor: r.modele.gain.tresor, feuille: r.modele.gain.feuille === null ? null : { vu: r.modele.gain.feuille.vu.map(net), pourquoi: r.modele.gain.feuille.pourquoi.map(net) } });
   }, suivre(P) { libres = mondeDe(P).organismes[1].etat.jetons.filter(j => j.etat === LIBRE).length; if (pousser) pousserAussi(P); }, sur({ m, la }) {
-    lieu ??= { depart: -1 }; la.G = m.etat.gisements.slice(1).map((g, k) => ({ x: g.x, y: g.y, initial: g.initial, connu: (m.etat.gisementsReveles[k + 1] & 1) !== 0 }));
+    lieu ??= { depart: -1, W: L.largeur, H: L.hauteur }; la.G = m.etat.gisements.slice(1).map((g, k) => ({ x: g.x, y: g.y, initial: g.initial }));
     let mob = 0; const o = m.organismes[1]; for (let a = 0; a < o.n; a++) mob += m.m[o.liste[a]]; la.masse = mob;
   } });
   const P = q.pouls, dire = (la, t) => { if (J.ecarts.length < 400) J.ecarts.push(`${quoi} ${graine} ${la.t} : ${t}`); };
@@ -98,7 +104,7 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
         const corps = u.texte.slice(0, dit.index), d = DITS.find(([m]) => m.test(corps)), s = Number(dit[1]), x = d && d[0].exec(corps);
         const lire = b => {
           const C = chutes(a, b); let cle = d?.[1] ?? null, g = -1;
-          if (cle === 'flocon') { const l = C.filter(([f]) => /^f\d+$/.test(f)).map(([f]) => Number(f.slice(1))); g = l.find(n => nomJuste(x[1], n, { depart: lieu.depart, G: a.G }, a.coeur ?? b.coeur)) ?? -1; cle = `f${g}`; }
+          if (cle === 'flocon') { const l = C.filter(([f]) => /^f\d+$/.test(f)).map(([f]) => Number(f.slice(1))); g = l.find(n => nomJuste(x[1], n, { ...lieu, G: a.G })) ?? -1; cle = `f${g}`; }
           const part = C.find(([f]) => f === cle)?.[1] ?? 0, propre = corps === 'Tes veines ont épaissi' ? (b.L.veines ?? 0) - (a.L.veines ?? 0) : corps === 'Ton corps a grandi' ? (b.L.tissu ?? 0) - (a.L.tissu ?? 0) : part;
           return { b, C, g, part, propre, juste: b.s <= a.s || cle === C[0][0], sa: Math.abs(propre - s) <= 1,
             est: d !== undefined && part >= 0.5 && (g < 0 ? !/^f/.test(cle) : flEtat(x[2], b.fl[g], a.fl[g])) && (corps !== 'Ton corps a grandi' || a.n > b.n) };
@@ -112,7 +118,7 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
       if (hausse && neuf) {
         J.hausses++; const b = P[k - 2], D = chutes(b, a), g = Number((/^f(\d+)$/.exec(D[0][0]) ?? [0, -1])[1]);
         const ordre = g >= 0 && ordres.some(o => o.tic <= a.t && Math.hypot(o.x - a.G[g].x, o.y - a.G[g].y) <= 2.5 && (!P.some(p => p.t < o.tic && (p.L[`f${g}`] ?? 0) >= 0.5) || vide(P.findLast(p => p.t < o.tic), g)));   // (il ne l'avait jamais nourri, ou, brûlé ou coupé, il n'y avait plus une cellule)
-        if (a.s - b.s >= 3 && g >= 0 && nomJuste(hausse[1], g, { depart: lieu.depart, G: a.G }, a.coeur) && ordre && Math.abs(D[0][1] - Number(hausse[2])) <= 1) J.haussesJustes++; else dire(a, `hausse : « ${u.texte} » ${JSON.stringify(D.slice(0, 2))} ordre ${ordre}`);
+        if (a.s - b.s >= 3 && g >= 0 && nomJuste(hausse[1], g, { ...lieu, G: a.G }) && ordre && Math.abs(D[0][1] - Number(hausse[2])) <= 1) J.haussesJustes++; else dire(a, `hausse : « ${u.texte} » ${JSON.stringify(D.slice(0, 2))} ordre ${ordre}`);
       }
     }
     // (a) où en est le corps, d'après ses cellules, son tissu et ses réserves : la rangée du panneau, ou, sous une cause, la feuille

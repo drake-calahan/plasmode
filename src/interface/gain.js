@@ -17,7 +17,7 @@ import { corpsMarque } from './route.js';
 import { nombreEpingles } from './numeros.js';
 import { estReste, lireTresor } from './vue-ecran.js';
 import {
-  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
+  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, TOUT_AU_BORD, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
 } from './textes/gain.js';
 
@@ -31,7 +31,7 @@ export const CONCENTRATION_PUITS = 0.6;
 /** (T2b-12, 5) Ce que vaut une unité de biomasse, en S (parametres.js, composition) : le tissu que la trame porte se lit en biomasse. */
 export const TISSU_S = 1.5;
 /** Un flocon est vide quand la carte y écrit « 0 S ». */
-const VIDE_ECRIT = 0.5, ECART_BILAN = 3.2, ECART_FLOCONS = 0.5, RELEVE = 20, NEUTRE = 0.5, MEME_COTE = 5;
+const VIDE_ECRIT = 0.5, ECART_BILAN = 3.2, ECART_FLOCONS = 0.5, RELEVE = 20, NEUTRE = 0.5, MEME_COTE = 5, PLUS_LOIN = 8;
 /** Le tissu d'une cellule disparue sous lequel c'est la faim qui l'a prise ; au-dessus, c'est une coupe, l'observateur, l'usure : elles ont leur ligne. */
 const MOURANTE = 0.3;
 /** En deçà de ce que la feuille écrit « 2 S », une perte n'a pas de côté : c'est une cellule ou deux. */
@@ -55,19 +55,19 @@ const releve = () => ({
 });
 
 /**
- * Le gain d'une partie : `trame(vue, neuve)` à chaque trame lue, `modele` ce que le panneau montre : `texte`, la rangée sous le gain ('' avant le deuxième pouls) ; `ton`, 'perte' (une chute),
+ * Le gain d'une partie (`flocons` : ceux du lieu, { numero, x, y, riche, depart }, ecranDuLieu de page.js ; sans eux, ceux que la trame montre) : `trame(vue, neuve)` à chaque trame lue, `modele` ce que le panneau montre : `texte`, la rangée sous le gain ('' avant le deuxième pouls) ; `ton`, 'perte' (une chute),
  * 'hausse' ou 'etat' ; `cause`, la cause écrite, ou null ({ famille, etat, flocon, nom, part, poids : la part, sans arrondi, souche, reste, lieu, hausse, p : le pouls où elle est née }) ; `tresor`, SENS_TRESOR ou 0 ; `feuille`,
  * les lignes de la feuille du bilan, { vu, pourquoi }, ou null avant le premier pouls ; `version`, qui change avec elle.
  */
-export function creerGain() {
-  const modele = { texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 0 };
-  let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), fonte = new Float32Array(0), usees = new Float32Array(0), dit = null, etat = AUCUN, enTete = 0, bouts = new Int32Array(0), tourBouts = 0;   // fonte, usees : ce que chaque case du joueur a perdu, de faim et au contact, depuis le début du pouls ; enTete : les lignes que la cause a en tête de la feuille ; bouts : les cases du dernier fragment vu coupé, marquées tourBouts
+export function creerGain({ flocons: lieu = null } = {}) {
+  const modele = { texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 0 }, duDepart = lieu?.find(f => f.depart)?.numero ?? VIDE;
+  let R = [releve(), releve(), releve()], dernier = -1, depart = duDepart, vus = 0, masses = new Float32Array(0), fonte = new Float32Array(0), usees = new Float32Array(0), dit = null, etat = AUCUN, enTete = 0, bouts = new Int32Array(0), tourBouts = 0;   // fonte, usees : ce que chaque case du joueur a perdu, de faim et au contact, depuis le début du pouls ; enTete : les lignes que la cause a en tête de la feuille ; bouts : les cases du dernier fragment vu coupé, marquées tourBouts
   const ordonnes = new Set(), epingles = new Set(), secteurs = new Float64Array(8);
   let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0, frappe = false, paye = 0, pousse = false;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls ; frappe : ce pouls finit sur un prélèvement, ou sur une carte exprimée ; paye, pousse : ce que ta Poussée a payé, à la trame d'avant, et si elle a payé dans ce pouls
 
   function remettre() {
     for (const r of R) r.p = -9;
-    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = AUCUN; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; paye = 0; pousse = false; masses.fill(0); fonte.fill(0); usees.fill(0); bouts.fill(0); tourBouts = 0;
+    dernier = -1; depart = duDepart; vus = 0; dit = null; etat = AUCUN; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; paye = 0; pousse = false; masses.fill(0); fonte.fill(0); usees.fill(0); bouts.fill(0); tourBouts = 0;
     modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
   }
   const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
@@ -81,22 +81,28 @@ export function creerGain() {
     for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] !== VIDE && Math.hypot(G[b + GI_X] - x, G[b + GI_Y] - y) <= rayonDe(G[b + GI_TENU_RAYON])) return G[b + GI_NUMERO]; }
     return VIDE;
   }
-  // un nom qui ne va qu'à lui : celui du départ, le seul riche, sinon où il est vu du cœur, au plus court qui le distingue des autres flocons révélés
+  // les flocons à distinguer : tous ceux du lieu, que la page passe ; sans elle (un essai, une scène), ceux que la trame montre
+  function lesFlocons(vue) {
+    if (lieu !== null) return lieu; const G = vue.gisements, L = [];
+    for (let q = 0; q < GI_LIGNES * GI_LARGEUR; q += GI_LARGEUR) if (G[q + GI_NUMERO] !== VIDE) L.push({ numero: G[q + GI_NUMERO], x: G[q + GI_X], y: G[q + GI_Y], riche: classeDe(G[q + GI_RESTE_INITIAL]) === 2 });
+    return L;
+  }
+  // un nom qui ne va qu'à lui : celui du départ, le seul riche, sinon où il est dans la boîte, au plus court qui le distingue des autres flocons du lieu. (Décision 245 b, lot T3-3) Vu du milieu de la boîte :
+  // le même nom toute la partie. Forme d'avant : vu du cœur, qui marche, et parmi les flocons révélés ; un joueur neuf a lu le même « de droite », « du haut », « du haut à droite »
   function nomDe(vue, numero) {
-    const G = vue.gisements, b = ligneDe(G, numero), h = coeurDe(vue);
     if (numero === depart) return NOMS_FLOCON.depart;
-    if (b < 0 || h < 0) return NOMS_FLOCON.un;
-    const cx = vue.coeurs[h + CO_X], cy = vue.coeurs[h + CO_Y], riche = q => classeDe(G[q + GI_RESTE_INITIAL]) === 2;
-    if (floconSous(G, cx, cy) === numero) return NOMS_FLOCON.sous;
-    const seul = f => { for (let r = 0; r < GI_LIGNES; r++) { const q = r * GI_LARGEUR; if (G[q + GI_NUMERO] !== VIDE && q !== b && G[q + GI_NUMERO] !== depart && f(q) === f(b)) return false; } return true; };
-    if (riche(b) && seul(riche)) return NOMS_FLOCON.riche;
-    const dx = q => G[q + GI_X] - cx, dy = q => G[q + GI_Y] - cy, cote = x => (Math.abs(x) >= MEME_COTE ? Math.sign(x) : 0);
+    const L = lesFlocons(vue), b = L.find(f => f.numero === numero), h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
+    if (lieu === null && h >= 0 && floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]) === numero) return NOMS_FLOCON.sous;
+    const cx = vue.W / 2, cy = vue.H / 2, dx = q => q.x - cx, dy = q => q.y - cy, loin = q => Math.hypot(dx(q), dy(q)), cote = x => (Math.abs(x) >= MEME_COTE ? Math.sign(x) : 0);
+    if (b.riche && !L.some(q => q !== b && q.riche)) return NOMS_FLOCON.riche;
+    const autres = L.filter(q => q !== b && loin(q) >= MEME_COTE), seul = f => !autres.some(q => f(q) === f(b));   // (au milieu, un flocon n'est d'aucun côté)
+    if (loin(b) < MEME_COTE) return b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
     // la direction k montre ce flocon-ci mieux que tout autre ; sinon le joueur y lirait un autre flocon
-    const vers = (q, k) => (dx(q) * Math.cos(k * Math.PI / 4) + dy(q) * Math.sin(k * Math.PI / 4)) / Math.hypot(dx(q), dy(q));
-    const montre = k => { for (let r = 0; r < GI_LIGNES; r++) { const q = r * GI_LARGEUR; if (G[q + GI_NUMERO] !== VIDE && q !== b && G[q + GI_NUMERO] !== depart && vers(q, k) >= vers(b, k)) return false; } return true; };
+    const vers = (q, k) => (dx(q) * Math.cos(k * Math.PI / 4) + dy(q) * Math.sin(k * Math.PI / 4)) / loin(q), montre = k => !autres.some(q => vers(q, k) >= vers(b, k));
     const croix = q => (Math.abs(dx(q)) >= Math.abs(dy(q)) ? (dx(q) > 0 ? 0 : 4) : dy(q) > 0 ? 2 : 6), huit = q => octant(dx(q), dy(q));
-    const k = octant(cote(dx(b)), cote(dy(b)));
-    return seul(croix) ? croix(b) : seul(huit) ? huit(b) : montre(k) ? k : riche(b) ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
+    // deux du même côté, l'un bien plus loin que l'autre : « de gauche », et « tout à gauche »
+    const pareils = autres.filter(q => huit(q) === huit(b)), ecart = pareils.length === 1 ? loin(b) - loin(pareils[0]) : 0, k = octant(cote(dx(b)), cote(dy(b)));
+    return seul(croix) ? croix(b) : seul(huit) ? huit(b) : ecart >= PLUS_LOIN ? TOUT_AU_BORD + huit(b) : ecart <= -PLUS_LOIN ? huit(b) : montre(k) ? k : b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
   }
   // où est le gros d'une perte de `s` S, case par case (`X`), vu du cœur là où il est maintenant : la direction qui en porte, avec ses deux voisines, les trois quarts au moins ; − 1 quand elle
   // est partout, ou trop petite pour un côté
@@ -341,11 +347,11 @@ export function creerGain() {
     modele.version++;
   }
 
-  return { modele, trame(vue, neuve) {
+  return { modele, /** Le nom du flocon `numero` (NOMS_FLOCON, ou une direction de textes/gain.js). */ nom: nomDe, trame(vue, neuve) {
     const t = vue.tic, p = Math.floor((t + 1) / POULS);
     if (t < dernier) remettre();
     dernier = t;
-    if (vus++ === 0 && t < POULS) { const h = coeurDe(vue); if (h >= 0) depart = floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]); }
+    if (lieu === null && vus++ === 0 && t < POULS) { const h = coeurDe(vue); if (h >= 0) depart = floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]); }
     if (neuve) {
       { const h = coeurDe(vue); if (h >= 0) phi = Math.max(phi, vue.phi[vue.coeurs[h + CO_Y] * vue.W + vue.coeurs[h + CO_X]]); }
       { const x = vue.cheminsPoussee[PP_PAYE]; if (x > 0 && x !== paye) pousse = true; paye = x; }   // (une autre Poussée repart de zéro)

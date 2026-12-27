@@ -103,24 +103,31 @@ const dessous = (x, y, durs) => { for (let k = 0; k < durs.length; k++) { const 
 function tourner(o, x, y) { const d = Math.hypot(x - o.x, y - o.y) || 1; o.ux = (x - o.x) / d; o.uy = (y - o.y) / d; return o; }
 
 /**
- * Les repères d'une page : `poser({ vue, camera, sortie, e, largeur, hauteur, durs, jalons })`, avant la scène, fixe leurs places ; `coeurs`, les boîtes (coin haut gauche) du signe de ton cœur, et `sortie`,
+ * Les repères d'une page : `poser({ vue, camera, sortie, e, largeur, hauteur, durs, jalons, bande })`, avant la scène, fixe leurs places (`bande` : celui des `durs` qui est la bande d'un aperçu, ou null) ; `coeurs`, les boîtes (coin haut gauche) du signe de ton cœur, et `sortie`,
  * celle de la flèche ({ vue, ici, x, y, ux, uy, boite }), que les mots de la carte évitent ; `tracer(ctx)`, après tout le reste, les dessine.
  */
 export function creerReperes() {
-  const boite = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }, coeurs = [], fleche = { vue: false }, tetes = []; let e = 1;
+  const boite = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }, coeurs = [], fleche = { vue: false }, tetes = [], sansBande = [], mise = { x: -1, y: -1, cx: 0.5, cy: 0.5, echelle: 0.5, L: -1, H: -1 }; let e = 1;
+  // la flèche est-elle déjà posée pour cette sortie, à cette caméra ? et retenir où elle l'est
+  const enPlace = (q, c, L, H) => mise.x === q.x && mise.y === q.y && mise.cx === c.cx && mise.cy === c.cy && mise.echelle === c.echelle && mise.L === L && mise.H === H;
+  function retenir(q, c, L, H) { mise.x = q.x; mise.y = q.y; mise.cx = c.cx; mise.cy = c.cy; mise.echelle = c.echelle; mise.L = L; mise.H = H; }
   return {
     coeurs, sortie: fleche,
     poser(entree) {
-      const { vue, camera, durs, jalons } = entree, T = vue.coeurs, E = vue.epingles; e = entree.e > 1 ? entree.e : 1; coeurs.length = 0; tetes.length = 0; fleche.vue = false;
+      const { vue, camera, durs, jalons, bande = null } = entree, T = vue.coeurs, E = vue.epingles, etait = fleche.vue; e = entree.e > 1 ? entree.e : 1; coeurs.length = 0; tetes.length = 0; fleche.vue = false;
       for (let r = 0; r < CO_LIGNES; r++) {
         const b = r * CO_LARGEUR; if (T[b + CO_X] < 0 || (T[b + CO_REPU] & REPU_PROVISOIRE) !== 0) continue;
         centreDans(camera, T[b + CO_X], T[b + CO_Y], p); const d = demiCoeur(e); boite.l = boite.h = 2 * d; boite.x = p.x - d; boite.y = p.y - d; coeurs.push(boite); break;
       }
-      if (!entree.sortie) return;
+      if (!entree.sortie) { mise.x = -1; return; }
+      // (décision 242 c, lot T3-3) un aperçu passe : la flèche garde sa place, serait-elle sous sa bande. Forme d'avant : la bande la chassait, et « Sortie » s'écrivait au milieu du labyrinthe
+      if (bande !== null && etait && enPlace(entree.sortie, camera, entree.largeur, entree.hauteur)) { fleche.vue = true; return; }
+      retenir(entree.sortie, camera, entree.largeur, entree.hauteur); let libres = durs;
+      if (bande !== null) { sansBande.length = 0; for (let k = 0; k < durs.length; k++) if (durs[k] !== bande) sansBande.push(durs[k]); libres = sansBande; }
       if (coeurs.length > 0) tetes.push(p.x, p.y);
       for (let r = 0; r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE) { centreDans(camera, E[r * EP_LARGEUR + EP_X], E[r * EP_LARGEUR + EP_Y], p); tetes.push(p.x, p.y); }
-      if (jalons) for (let k = 0; k < jalons.length; k++) { centreDans(camera, jalons[k].x, jalons[k].y, p); tetes.push(p.x, p.y); }
-      placerSortie(entree.sortie, camera, entree.largeur, entree.hauteur, e, durs, tetes, fleche);
+      if (jalons && bande === null) for (let k = 0; k < jalons.length; k++) { centreDans(camera, jalons[k].x, jalons[k].y, p); tetes.push(p.x, p.y); }
+      placerSortie(entree.sortie, camera, entree.largeur, entree.hauteur, e, libres, tetes, fleche);
     },
     tracer(ctx) {
       if (!ctx) return;

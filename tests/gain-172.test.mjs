@@ -10,6 +10,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { ecranDuLieu } from '../src/jeu/page.js';
+import { lireLieu } from './aides/s1.mjs';
 import { creerCamera } from '../src/interface/camera.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerHud, disposition, modeleHud, placeBulle } from '../src/interface/hud.js';
@@ -22,7 +24,7 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 const net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
 /** Sa partie du début à `fin` ; `voir(v, texte de l'Économie, annonces du carnet)` à chaque tic, le bilan de chaque pouls dans `pouls`. */
 function suivre(graine, fin, voir, joueur = 'e') {
-  const lecteur = F.creerLecteur(), r = creerRessenti(), pouls = [];
+  const lecteur = F.creerLecteur(), r = creerRessenti(ecranDuLieu(lireLieu('contact'))), pouls = [];
   rejouerNeuf(graine, { joueur, fin: fin + 1, suivre(m, P) {
     if (m.tic === 0) return;
     const t = prendreTrame(P), v = lecteur.lire(t.buffer);
@@ -46,7 +48,7 @@ test('172 (c) 4 : ses deux parties — au pouls où son gain baisse, l\'Économi
     const n = Number(DEPART.exec(dit)[1]);
     assert.ok(quand % 60 === 59 && quand <= coup, `graine ${graine} : dit au tic ${quand}`);
     assert.ok(n >= 5 && n <= baisse + 2, `graine ${graine} : ${n} S, quand son revenu a baissé de ${baisse} en deux pouls`);
-    if (graine === 21) assert.equal(apres, 'Flocon du bas à droite te nourrit : + 5 S', 'son Appel, sept secondes après');
+    if (graine === 21) assert.equal(apres, 'Flocon du bas te nourrit : + 5 S', 'son Appel, sept secondes après');   // (T3-3, décision 245 b : son nom de toute la partie, vu du milieu de la boîte ; forme d'avant : « du bas à droite », vu du cœur)
     assert.deepEqual(carnet, [], `graine ${graine} : au panneau seulement`);
     conforme(dit);
   }

@@ -84,6 +84,7 @@
 // (Décision 90 a) Au J2, toucher une cellule de son corps qui porte un gisement révélé donne l'Appel « gisement » quand
 // aucun autre candidat n'est sous le doigt (appelSurCorps) ; (décision 90 b) Lame armée, le jeu du doigt est de 4 px.
 import { echelleEcran } from './echelle.js';
+import { RANGEES } from './rangees.js';
 import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import { estCaractere } from './raccourcis.js';
 import {
@@ -149,10 +150,7 @@ export const LENTILLES = 2;
 export const LENTILLE_BESOINS = 3;
 /** (J3, § 2.2 ; lot I2) L'index de la lentille Traces (lentilles.js, LENTILLE_TRACES) : après Besoins. */
 export const LENTILLE_TRACES = 4;
-/** (J2) Les rangées du panneau Pouls et leurs crans (§ 5.3) : la notion qui ouvre la rangée et ses valeurs. */
-export const RANGEES = Object.freeze({
-  cran: Object.freeze([1, 2, 4]), curiosite: Object.freeze([0, 1, 2]), garde: Object.freeze([0.45, 0.6, 0.8]),
-});
+export { RANGEES } from './rangees.js';
 export { DEMI_COUPE } from './offre.js';
 /** (décision 155 d) les actes dont l'aperçu refusé se ferme et dit la cause (apercuRefuse). */
 const APERCUS_ACTE_I = new Set(['mordre', 'pousser', 'rendre', 'couper', 'traiter']);

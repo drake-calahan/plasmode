@@ -70,7 +70,7 @@ export function phrasePart(souche, p) {
 
 // ---------------------------------------------------------------- une odeur
 /** (219 d) Une tache, la première fois : ce que la souris en dit, et quoi faire. */
-export const phraseOdeur = classe => `${phraseTache(classe)}. Pose un Appel ici pour le voir.`;
+export const phraseOdeur = (classe, prise = false) => `${phraseTache(classe)}.${prise ? '' : ' Pose un Appel ici pour le voir.'}`;   // (242 c) `prise` : ton Appel y est déjà, le conseil est suivi
 
 // ---------------------------------------------------------------- tes bras
 /** Un temps de la carte, en secondes : le chiffre de la feuille (« 0:14 ») est le même. */

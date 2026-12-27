@@ -411,7 +411,7 @@ const MUTATIONS = [
   ['O9', 'la phrase passe d\'une tache à une autre', SI, 'T[b + TA_NUMERO] === cles[ODEUR] ? -1 : ', '', marques],
   ['O10', 'l\'odeur parle par-dessus le carnet', PR, '(k === ODEUR && !calme) || ', '', marques],
   ['O11', 'la page ne dit pas que le carnet parle', PJ, 'premieres.trame(vue.tic, temps, signes, carnet.ligne() === null);', 'premieres.trame(vue.tic, temps, signes);', marques],
-  ['O12', 'la première phrase d\'une odeur ne dit pas quoi faire', TS, '. Pose un Appel ici pour le voir.`', '.`', marques],
+  ['O12', 'la première phrase d\'une odeur ne dit pas quoi faire', TS, "prise ? '' : ' Pose un Appel ici pour le voir.'", "''", marques],
   ['O13', '(forme d\'avant) une tache est « un reste caché »', TV, 'CLASSES[0]} : l’odeur d’un flocon caché`', 'CLASSES[0]} : son reste est caché`', marques],
   ['O14', 'une odeur sous un panneau a sa première phrase', SI, 'dehors(p.x, p.y, 0, 0) || touche(odeur, p.x, p.y, panneaux)', 'dehors(p.x, p.y, 0, 0)', marques],
   ['O15', 'son épingle couvre un signe plus fort', SI, 'Math.abs(o.y - q.y) < (o.h + q.h) / 2) o.montree = false; }', 'Math.abs(o.y - q.y) < (o.h + q.h) / 2) ; }', marques],

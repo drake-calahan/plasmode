@@ -455,6 +455,21 @@ test('I5-dédale (10), décision 119 c (m1 de contre-l2-5.md) : page lue, puis p
   assert.equal(b.getAttribute('data-marque'), 'page neuve', 'le rang a changé : la lecture s\'efface');
 });
 
+// (Décision 245 b, lot T3-3) « Carnet, page neuve » s'écrivait au premier cul-de-sac sur la page que la carte de titre du lieu venait de donner à lire, mot pour mot ; deux joueurs neufs l'ont rouverte pour
+// rien. Une page que la carte de titre a montrée est lue ; de même quand la page du site s'ouvre sur la partie même ([Rejouer], [Continuer] : la carte de titre a passé avant). Les essais (9), (10) et (11) la
+// disent « neuve » sans carte de titre : au banc sans cartes, c'est vrai, et leur forme ne change pas.
+// Mutations qui doivent faire échouer l'essai : tools/sondes/mutations-t33.mjs, série N.
+test('245 (b) : « page neuve » ne s\'écrit pas sur la page que la carte de titre du lieu a donnée à lire ; ni après [Rejouer] ou une reprise, qui la passent', async () => {
+  const E = await import('../src/interface/ecran-j2.js'), { creerDocument, role } = await import('./aides/dom.mjs'), { creerHud } = await import('../src/interface/hud.js');
+  const PAGE = { jour: 13, temps: 515.9 }, neuf = () => { const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = E.creerEcranJ2({ document, hud: hud.racine, controle }); hud.disposer(823, 707); ecran.disposer(823, 707); return { ecran, marque: () => role(document.body, 'carnet-page').getAttribute('data-marque') }; };
+  const T = { rang: R, lieu: 'dedale', titre: titreLieu(R), question: CAMPAGNE[R].question, page: pageDuLieu(R), boutons: ['commencer'], notions: [], pioche: false };
+  { const { ecran, marque } = neuf(); ecran.titre(T); ecran.cacher(); for (const page of [null, PAGE, null, PAGE]) { ecran.carnet({ rang: R, page }); assert.equal(marque(), null, 'la carte de titre l\'a montrée, et la partie suivante aussi'); }
+    ecran.carnet({ rang: 4, page: PAGE }); assert.equal(marque(), CAMPAGNE[4].page ? 'page neuve' : null, 'la page d\'un autre lieu, elle, est neuve'); }
+  { const { ecran, marque } = neuf(); ecran.pageDonnee(R); ecran.carnet({ rang: R, page: PAGE }); assert.equal(marque(), null, 'sans carte de titre, la page le lui dit'); }
+  { const { ecran, marque } = neuf(); ecran.carnet({ rang: R, page: PAGE }); assert.equal(marque(), 'page neuve', 'jamais montrée'); }
+  const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(principal, /else if \(CARTES\) \{ ecranJ2\.pageDonnee\(rangJ2\); commencer\(\); \}/);
+});
+
 // Lot L2-5, après contre-épreuve (m3 de contre-l2-5.md) : principal.js appelait ecranJ2.carnet({ rang, page: carnet.page() })
 // à chaque image, soit un objet par image, plus la copie de page() une fois la page ouverte, alors que carnetImage se dit sans
 // allocation (J1-21). Le carnet rend désormais pageVue() : la page ouverte elle-même, figée, le même objet à chaque appel

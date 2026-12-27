@@ -554,9 +554,11 @@ export function creerSignes() {
       const d = T[b + TA_NUMERO] === cles[ODEUR] ? -1 : (T[b + TA_CX] - x) ** 2 + (T[b + TA_CY] - y) ** 2; if (d < mieux) { mieux = d; la = b; }
     }
     if (la < 0) return null;
-    odeur.cle = T[la + TA_NUMERO]; odeur.wx = T[la + TA_CX]; odeur.wy = T[la + TA_CY]; odeur.classe = T[la + TA_CLASSE]; odeur.l = odeur.h = 2 * T[la + TA_RAYON] * camera.echelle; ecran(odeur.wx, odeur.wy, p); odeur.x = p.x; odeur.y = p.y; return odeur;
+    odeur.cle = T[la + TA_NUMERO]; odeur.wx = T[la + TA_CX]; odeur.wy = T[la + TA_CY]; odeur.classe = T[la + TA_CLASSE]; odeur.l = odeur.h = 2 * T[la + TA_RAYON] * camera.echelle; ecran(odeur.wx, odeur.wy, p); odeur.x = p.x; odeur.y = p.y;
+    const E = vue.epingles; odeur.prise = false; for (let b = 0; b < EP_LIGNES * EP_LARGEUR; b += EP_LARGEUR) if (E[b + EP_NUMERO] !== VIDE && (E[b + EP_X] - odeur.wx) ** 2 + (E[b + EP_Y] - odeur.wy) ** 2 <= T[la + TA_RAYON] ** 2) odeur.prise = true;   // (242 c) ton Appel y est déjà
+    return odeur;
   }
-  const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), lieu = () => ({ cle: -1, wx: 0.5, wy: 0.5, x: 0.5, y: 0.5, l: 0.5, h: 0.5, classe: 0 }), coupee = lieu(), presse = lieu(), odeur = lieu(), sorti = lieu(), repasVu = lieu();
+  const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), lieu = () => ({ cle: -1, wx: 0.5, wy: 0.5, x: 0.5, y: 0.5, l: 0.5, h: 0.5, classe: 0, prise: false }), coupee = lieu(), presse = lieu(), odeur = lieu(), sorti = lieu(), repasVu = lieu();
   function lirePremiers() {
     premiers.fill(null);
     for (let i = 0; i < pose.length; i++) { const o = pose[i], k = rangSigne(o); if (k < 0) continue; if (premiers[k] === null || o.cle === cles[k]) premiers[k] = o; }
@@ -769,7 +771,7 @@ export function creerSignes() {
   return {
     poser, tracer, phraseSous, prises, pose, front: front.modele, premiers,
     /** Ce que dit un signe de `premiers` : la phrase de la souris ; null s'il ne montre plus ce que le monde dit maintenant. */
-    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === presse || o === sorti ? azurIci() : o === odeur ? phraseOdeur(odeur.classe) : o === repasVu ? (filetDit(vue) ? PHRASE_REPAS : null) : change(o) ? null : phraseDe(o)),
+    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === presse || o === sorti ? azurIci() : o === odeur ? phraseOdeur(odeur.classe, odeur.prise) : o === repasVu ? (filetDit(vue) ? PHRASE_REPAS : null) : change(o) ? null : phraseDe(o)),
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur) ; rend combien de noms de structures un signe a ôtés du HUD (228 c) : il est alors à refaire. */
     image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); savoir(entree.mots ?? null); return noms.oter(entree.m.emergences); },
     /** (228 c) Où le nom d'une structure peut se poser, à cette image (hud.js, pucesEcranDans). */

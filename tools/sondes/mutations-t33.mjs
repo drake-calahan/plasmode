@@ -16,7 +16,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const FA = 'src/jeu/fantome.js', HU = 'src/interface/hud.js', TX = 'src/interface/textes/ordres.js', CD = 'src/interface/compte-dedale.js', FI = 'src/interface/textes/fins.js', EC = 'src/interface/ecran-j2.js',
   suite = ['tests/suite-rendre-t33.test.mjs'], fin = ['tests/fin-dedale-t33.test.mjs'], objectif = ['tests/allure-t31.test.mjs'],
-  LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js', carte = ['tests/carte-fin-t33.test.mjs'], pause = ['tests/pause-t33.test.mjs'], CA = 'src/interface/calme.js', CT = 'src/interface/controle.js', calme = ['tests/calme-t33.test.mjs'];
+  LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js', carte = ['tests/carte-fin-t33.test.mjs'], pause = ['tests/pause-t33.test.mjs'], CA = 'src/interface/calme.js', CT = 'src/interface/controle.js', calme = ['tests/calme-t33.test.mjs'],
+  CN = 'src/interface/carnet.js', SI = 'src/interface/signes.js', GA = 'src/interface/gain.js', RE = 'src/interface/reperes.js', PG = 'src/jeu/page.js', suivi = ['tests/conseil-suivi-t33.test.mjs'], noms = ['tests/noms-flocon-t33.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // S : la suite d'un bras rendu
@@ -117,6 +118,35 @@ const MUTATIONS = [
   ['V22', 'il bat à chaque fois', HU, '(m.propose === \'vitesse\' ? \'2\' : \'1\')', '\'2\'', calme],
   ['V23', 'la page ne dit pas le calme au contrôle', PR, 'controle.calme(calme.trame(', '(calme.trame(', calme],
   ['V24', 'sa phrase passe devant les autres', PR, 'bulleVue = rencontres && !vise ? propositions.proposition()', 'bulleVue = rencontres && !vise ? calme.bulle() ?? propositions.proposition()', ['tests/propositions-s2c3.test.mjs']],
+  // ---- N : un conseil suivi se tait, un flocon garde son nom, la flèche sa place, une page lue n'est pas neuve (245 b, 242 c)
+  ['N1', 'un conseil suivi reste à l\'écran', CN, 'if (courante !== null && muette(couranteDef, vue)) courante = null;', '', suivi],
+  ['N2', 'dans la file, il sort quand même', CN, 'if (muette(file[k].def, vue)) { declenchees.delete(file[k].id); file.splice(k, 1); }', '', suivi],
+  ['N3', 'jamais lu, il ne revient plus', CN, 'if (muette(file[k].def, vue)) { declenchees.delete(file[k].id); file.splice(k, 1); }', 'if (muette(file[k].def, vue)) { file.splice(k, 1); }', suivi],
+  ['N4', 'le conseil du départ ne lit pas l\'ordre du cœur', CN, "'dedale.debut': coeurSansOrdre,", '', suivi],
+  ['N5', 'la faim ne lit pas l\'ordre du cœur', CN, "'dedale.faim': coeurSansOrdre,", '', suivi],
+  ['N6', 'le cul-de-sac parle d\'un bras parti', CN, "'dedale.culDeSac.conseil': brasAuCulDeSac,", '', suivi],
+  ['N7', 'un site voué est encore à vouer', CN, 'if (G[b + SG_ETAT] !== ETATS_SITE.mur) continue;', '', suivi],
+  ['N8', 'une carte fermée compte', CN, 'n !== undefined && (carte === null || n === carte) && ctx.notions.includes(n)', 'n !== undefined && (carte === null || n === carte)', suivi],
+  ['N9', 'à Carmin, toute carte vaut la Citerne', CN, "siteAVouer(vue, ctx, 'citerne')", 'siteAVouer(vue, ctx, null)', suivi],
+  ['N10', 'la Curiosité changée, La lampe dit encore 1', CN, "'lampe.debut': vue => Math.round(vue.tableauBord[TB_CURIOSITE]) === 1,", '', suivi],
+  ['N11', 'Garde Faible choisie, on la conseille encore', CN, 'RANGEES.garde[2]) > 1e-3', 'RANGEES.garde[2]) > -1', suivi],
+  ['N12', 'le conseil de l\'odeur ignore ton Appel', SI, 'phraseOdeur(odeur.classe, odeur.prise)', 'phraseOdeur(odeur.classe)', suivi],
+  ['N13', 'un Appel n\'importe où vaut un Appel sur elle', SI, '<= T[la + TA_RAYON] ** 2) odeur.prise = true;', '< Infinity) odeur.prise = true;', suivi],
+  ['N14', 'un nom se prend depuis ton cœur', GA, 'const cx = vue.W / 2, cy = vue.H / 2,', 'const cx = h < 0 ? 0 : vue.coeurs[h + CO_X], cy = h < 0 ? 0 : vue.coeurs[h + CO_Y],', noms],
+  ['N15', 'un nom se prend parmi les flocons révélés', GA, 'if (lieu !== null) return lieu; const G', 'const G', noms],
+  ['N16', 'sous ton cœur, il change de nom', GA, 'if (lieu === null && h >= 0 && floconSous(', 'if (h >= 0 && floconSous(', noms],
+  ['N17', 'deux du même côté, aucun n\'est « tout à gauche »', GA, 'const pareils = autres.filter(q => huit(q) === huit(b)), ecart = pareils.length === 1 ?', 'const pareils = autres.filter(q => huit(q) === huit(b)), ecart = pareils.length === 9 ?', noms],
+  ['N18', 'le plus près est « tout à gauche »', GA, 'ecart >= PLUS_LOIN ? TOUT_AU_BORD', 'ecart <= -PLUS_LOIN ? TOUT_AU_BORD', noms],
+  ['N19', 'à la reprise, le flocon du départ perd son nom', GA, 'duDepart = lieu?.find(f => f.depart)?.numero ?? VIDE;', 'duDepart = VIDE;', noms],
+  ['N20', 'la page ne passe pas les flocons du lieu', PR, 'const ressenti = creerRessenti(lieuEcran);', 'const ressenti = creerRessenti();', noms],
+  ['N21', 'la page ne sait pas lequel est riche', PG, 'riche: classeDe((g.parCellule ?? 0) * cases(g.rayon)) === 2', 'riche: false', noms],
+  ['N22', 'la bande d\'un aperçu chasse la flèche', RE, 'if (bande !== null && etait && enPlace(entree.sortie, camera, entree.largeur, entree.hauteur)) { fleche.vue = true; return; }', '', noms],
+  ['N23', 'la carte déplacée, la bande la chasse', RE, 'if (durs[k] !== bande) sansBande.push(durs[k]);', 'sansBande.push(durs[k]);', noms],
+  ['N24', 'elle garde sa place sur l\'écran quand la carte bouge', RE, 'mise.cx === c.cx && mise.cy === c.cy && mise.echelle === c.echelle && ', '', noms],
+  ['N25', 'la page ne dit pas quelle place est celle de l\'aperçu', PR, 'entreeReperes.bande = etat.fantome ? d.bande : null;', '', noms],
+  ['N26', 'la page montrée par la carte de titre est neuve', EC, "montree = 'titre'; pageDonnee(t.rang);", "montree = 'titre';", ['tests/carnet-acte2.test.mjs']],
+  ['N27', 'après [Rejouer], elle est neuve', PR, 'ecranJ2.pageDonnee(rangJ2); commencer();', 'commencer();', ['tests/carnet-acte2.test.mjs']],
+  ['N28', 'toute page est lue', EC, 'etatCarnet.lue || etatCarnet.donnee === rang', 'true', ['tests/carnet-acte2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

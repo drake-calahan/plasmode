@@ -345,8 +345,10 @@ async function demarrer() {
     // (m3 de contre-l2-5.md) pageVue() : la même, sans copie, pour l'appel de chaque image
     return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), pageVue: () => (typeof c.pageVue === 'function' ? c.pageVue() : null), fin() {} };
   })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null })));
+  // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
+  const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
   // (lot S1-1d, § 3.3) le ressenti : ce que chaque trame lue dit au carnet et à la toile (ressenti.js)
-  const ressenti = creerRessenti();
+  const ressenti = creerRessenti(lieuEcran);
   function lireCarnet() {
     carnet.trame(vue, temps, controle.etat());
     direRessenti(ressenti, vue, carnet, temps);
@@ -681,7 +683,7 @@ async function demarrer() {
     // (230 e) les repères prennent leur place les premiers, hors de tout panneau ; les mots de la carte la leur laissent
     entreeHud.versSortie = sortieDuLieu !== null ? sortieDuLieu.lire(vue) : null; if (compteDedale !== null) compteDedale.trame(vue, entreeHud.versSortie, gardeForte(vue)); entreeLentilles.organe = (ligne !== null && ORGANE_CONSEILLE.has(ligne.id)) || (bulleVue !== null && bulleVue.id === 'citerne');
     if (signesMontres) {
-      entreeReperes.vue = vue; entreeReperes.sortie = entreeHud.versSortie !== null && entreeHud.versSortie.pas > 0 ? entreeHud.versSortie : null; entreeReperes.e = d.e; entreeReperes.largeur = camera.largeurEcran; entreeReperes.hauteur = camera.hauteurEcran; entreeReperes.jalons = etat.jalons ?? null;
+      entreeReperes.vue = vue; entreeReperes.sortie = entreeHud.versSortie !== null && entreeHud.versSortie.pas > 0 ? entreeHud.versSortie : null; entreeReperes.e = d.e; entreeReperes.largeur = camera.largeurEcran; entreeReperes.hauteur = camera.hauteurEcran; entreeReperes.jalons = etat.jalons ?? null; entreeReperes.bande = etat.fantome ? d.bande : null;
       reperes.poser(entreeReperes); for (let k = 0; k < reperes.coeurs.length; k++) entreeLentilles.eviterRessenti.push(reperes.coeurs[k]); if (reperes.sortie.vue) entreeLentilles.eviterRessenti.push(reperes.sortie.boite);
     }
     // (décision 244) le point de chaque flocon qui nourrit son cœur, au bout du filet, quand il se montre : une place gardée, pour les mots des trois toiles et la carte de lecture
@@ -746,10 +748,8 @@ async function demarrer() {
   let dEvitee = null, instantImage = 0;
   const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null, muets: null, premiere: false, trait: null, mot: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
-  // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
-  const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
   const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], datees: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, causes: ressenti.modele.causes, pression: ressenti.modele.pression, placeLigne: null, suiviAzur, signes: null, versSortie: null };
-  const sortieDuLieu = lieuEcran !== null && lieuEcran.sortie ? creerSortie(lieuEcran.sortie) : null, entreeReperes = { vue: null, camera, sortie: null, e: 1, largeur: 0, hauteur: 0, durs: entreeLentilles.eviterRessenti, jalons: null };   // (230 e)
+  const sortieDuLieu = lieuEcran !== null && lieuEcran.sortie ? creerSortie(lieuEcran.sortie) : null, entreeReperes = { vue: null, camera, sortie: null, e: 1, largeur: 0, hauteur: 0, durs: entreeLentilles.eviterRessenti, jalons: null, bande: null };   // (230 e)
   const compteDedale = sortieDuLieu !== null ? creerCompteDedale() : null;   // (T3-3) ce que la carte de fin du Dédale dira
   const ORGANE_CONSEILLE = new Set(['dedale.siteMur', 'carmin.siteMur']);   // les lignes du carnet qui conseillent un organe : « mûr » s'écrit alors sur la carte
   const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, placeLigneMontee = { x: 0, y: 0, l: 0, h: 0 };
@@ -853,7 +853,7 @@ async function demarrer() {
     hud.cacher();
     if (BANC) { const v = num('vitesse', 1); if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, vitesseBanc()); }
     if (seance.etat() === 'titre') ecranJ2.titre(seance.carteTitre(), { sauvegarde: !blocSession && !BANC && enreg.aSauvegarde() });
-    else if (CARTES) commencer();
+    else if (CARTES) { ecranJ2.pageDonnee(rangJ2); commencer(); }
   } else if (BANC) {
     const v = num('vitesse', 1);
     if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, [0, 1, 2, 4].includes(v) ? v : 1);

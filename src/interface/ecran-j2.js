@@ -250,7 +250,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   carnetPage.setAttribute('data-role', 'carnet-page');
   carnetPage.style.cssText = 'position:absolute;pointer-events:auto;min-height:48px;font-size:var(--t, 14px);line-height:calc(16px * var(--e, 1));white-space:pre-line;padding:2px';
   const pageCarnet = creer('div', 'cartePleine', 'page-carnet', hud);
-  const etatCarnet = { rang: -1, page: null, lue: false, cle: '' };
+  const etatCarnet = { rang: -1, page: null, lue: false, donnee: -1, cle: '' };   // (245 b) donnee : le rang du lieu dont la carte de titre a montré la page
   for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte, aide, carnetPage, pageCarnet]) e.hidden = true;
 
   let d = disposition(0, 0, { j2: true }), montree = null;
@@ -790,12 +790,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
    * (Lot L2-5, décision 119 c) À chaque image (principal.js) : le rang du lieu et la page du carnet (carnet.page()). Le
    * bouton se montre au lieu qui a sa page ; « page neuve » tant que la page ouverte n'est pas lue. Aucune carte, aucun
    * bouton du contrôle : le jeu continue. Une page qui redevient null (une autre partie) efface la lecture.
+   * (Décision 245 b, lot T3-3) La page que la carte de titre a montrée n'est pas neuve, à aucune partie du lieu : forme d'avant, elle se marquait au premier cul-de-sac, et on rouvrait le même texte.
    */
   function carnetImage({ rang, page = null }) {
     if (page === null || rang !== etatCarnet.rang) etatCarnet.lue = false;
     etatCarnet.rang = rang; etatCarnet.page = page;
     // (sans allocation : la règle des redessins, J1-21) la logique de boutonCarnetModele, sans son objet
-    const montre = carnetMontre(rang), marque = marqueCarnet(montre, page, etatCarnet.lue);
+    const montre = carnetMontre(rang), marque = marqueCarnet(montre, page, etatCarnet.lue || etatCarnet.donnee === rang);
     // (vu au conteneur) une carte pleine montrée (titre, aide, fin, page) cache le bouton
     montrer(carnetPage, montre && montree === null);
     const cle = marque ?? '';
@@ -822,8 +823,10 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }, t.notions, t.pioche === true));
     const q = titreDe('p', t.question); q.style.fontStyle = 'normal';
     remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
-    cacher(); montrer(titre, true); montree = 'titre';
+    cacher(); montrer(titre, true); montree = 'titre'; pageDonnee(t.rang);
   }
+  /** (245 b) La carte de titre du lieu `rang` a donné sa page à lire ; [Rejouer] et une reprise la passent : elle l'avait donnée avant. */
+  function pageDonnee(rang) { etatCarnet.donnee = rang; }
   /** (Décision 159 a) La carte de titre pendant que la nouvelle version du site se charge : une ligne à la place des boutons. */
   function montrerMiseAJour() {
     const boutons = titre.querySelector('.boutons'), l = titreDe('p', ETIQUETTES.nouvelleVersion);
@@ -895,5 +898,5 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(aide, [tete, lignes, ...pageDesSignes(creer, notions), ...pied]);   // (T2b-4, 206 b 5) « Les signes », sous les gestes
     cacher(); montrer(aide, true); montree = 'aide'; aide.scrollTop = 0;
   }
-  return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, mots: () => mots.liste, noter: mots.noter, contexte: () => ctx, carteMontree: () => montree, disposition: () => d };
+  return { disposer, placerRefus, image, carnet: carnetImage, pageDonnee, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, mots: () => mots.liste, noter: mots.noter, contexte: () => ctx, carteMontree: () => montree, disposition: () => d };
 }
