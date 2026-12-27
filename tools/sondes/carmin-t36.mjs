@@ -9,6 +9,8 @@
 //     libres   ses Appels libres au tic de l'annonce ; touches : ce que l'écran répond à son toucher, [tic, raison], 0 si la Lame part ; refus : la Lame est partie et le jeu l'a refusée ;
 //     perdues  de combien baissent ses cellules reliées au cœur dans les trois pouls qui suivent (au plus bas) ; stock : de même pour le P que l'Objectif compte ;
 //   raids : les siens, [tic, issue] ; ruptures : par cause, [combien de tics avec rupture, cellules reliées perdues au tic même] ;
+//   enDeux : une par fois où une colonie qu'il touche sort du corps que l'Objectif compte, [colonie, tic, tic du retour ou 0, cause] : 'coupe', la sienne à elle ; 'contact', usée ; 'faim', un arc sans sucre ;
+//     'mort', aucun arc rompu, des cellules mortes ; seconds : les tics où un second cœur lui naît dans une part coupée ;
 //   fil : tous les cinq pouls, [ses cellules reliées, toutes ses cellules, celles de Carmin, le stock compté, ses flocons, ceux de Carmin].
 // Une place suivie de `+parfaite` : toute coupe annoncée tombe à son échéance, comme parée, sans que le joueur y mette un Appel (rustine en mémoire) : ce qu'il gagnerait s'il parait sans faute et sans frais.
 // Suivie de `+seul` : la même place sans Carmin.
@@ -33,7 +35,7 @@ const tenus = (m, o) => { const n = new Array(7).fill(0); for (const i of m.orga
 const compte = m => (m.organismes[JOUEUR] ? stockCompte(m, m.organismes[JOUEUR], T34.P_) : 0);
 /** Une partie, lue tic par tic : sa ligne. */
 export function lirePartie(joueur, place, jeu, graine, { duree = null } = {}) {
-  const p = placeDe(place), coupes = [], ruptures = {}, fil = []; let avant = 0;
+  const p = placeDe(place), coupes = [], ruptures = {}, fil = [], enDeux = [], seconds = [], hors = new Map(); let avant = 0, derniere = ['mort', -999];
   const voirChaque = (P, m, ev) => {
     const n = reliees(m), s = ev.length > 0 || coupes.length > 0 || m.tic % 300 === 0 ? compte(m) : 0, vives = coupes.filter(c => c.sort === 'attend');
     for (const e of ev) {
@@ -42,9 +44,15 @@ export function lirePartie(joueur, place, jeu, graine, { duree = null } = {}) {
       else if (e.type === 'annonceTombee' && e.org === 2 && e.genre === 6 && vives.length > 0) { const c = vives.reduce((a, b) => (Math.abs(a.x - e.x) + Math.abs(a.y - e.y) <= Math.abs(b.x - e.x) + Math.abs(b.y - e.y) ? a : b)); c.sort = c.lame !== undefined && e.tic - c.lame <= 1 ? 'lame' : 'seule'; c.issue = e.tic; }
       else if (e.type === 'coupe' && e.attaquant === 2 && e.org === JOUEUR) { const c = vives.find(q => q.sort === 'attend' && e.tic >= q.fin - 1 && e.tic <= q.fin + 1); if (c !== undefined) { c.sort = 'coupe'; c.issue = e.tic; c.n0 = avant; } else coupes.push({ t: e.tic, x: e.x0, y: e.y0, fin: e.tic, sort: 'muette', libres: -1, touches: [], refus: 0, n0: avant, s0: s, bas: n, basS: s, issue: e.tic }); }
       else if (e.type === 'refus' && e.commande === 'couper' && e.org === JOUEUR) { for (const c of vives) c.refus++; }
-      else if (e.type === 'rupture' && e.org === JOUEUR) { const r = ruptures[e.cause] ??= [0, 0, -1]; if (r[2] !== e.tic) { r[0]++; r[1] += Math.max(0, avant - n); r[2] = e.tic; } }
+      if (e.type === 'coupe' && e.attaquant === 2 && e.org === JOUEUR) derniere = ['coupe', e.tic]; else if (e.type === 'rupture' && e.org === JOUEUR && !(derniere[0] === 'coupe' && derniere[1] >= e.tic - 60)) derniere = [e.cause === 3 ? 'coupe' : e.cause === 7 || e.cause === 5 || e.cause === 6 ? 'contact' : 'faim', e.tic];
+      if (e.type === 'coeurProvisoire' && e.org === JOUEUR) seconds.push(e.tic);
+      if (e.type === 'rupture' && e.org === JOUEUR) { const r = ruptures[e.cause] ??= [0, 0, -1]; if (r[2] !== e.tic) { r[0]++; r[1] += Math.max(0, avant - n); r[2] = e.tic; } }
     }
     for (const c of coupes) if (m.tic <= (c.issue ?? c.fin) + APRES) { if (n < c.bas) c.bas = n; if (s < c.basS) c.basS = s; }
+    if (m.tic % 30 === 0 && m.organismes[JOUEUR]) {   // (stockCompte vient de marquer le corps que l'Objectif compte : monde.travail.acte2)
+      compte(m); const { vu, gen } = m.travail.acte2, O = m.organismes[JOUEUR], n = { [T34.C1 + 1]: [0, 0], [T34.C2 + 1]: [0, 0] }; for (let a = 0; a < O.n; a++) { const i = O.liste[a], q = n[m.gisement[i]]; if (q !== undefined) { q[0]++; if (vu[i] === gen) q[1]++; } }
+      for (const g in n) { const c = hors.get(g); if (n[g][0] >= 3 && n[g][1] === 0) { if (c === undefined) { const l = [g - 1, m.tic, 0, m.tic - derniere[1] <= 90 ? derniere[0] : 'mort']; hors.set(g, l); enDeux.push(l); } } else if (c !== undefined) { c[2] = m.tic; hors.delete(g); } }
+    }
     if (m.tic % 300 === 0) { fil.push([n, m.organismes[JOUEUR]?.n ?? 0, m.organismes[2]?.n ?? 0, r1(s), tenus(m, JOUEUR), tenus(m, 2)]); }
     avant = n;
   };
@@ -52,7 +60,7 @@ export function lirePartie(joueur, place, jeu, graine, { duree = null } = {}) {
   try { r = T34.jouer(joueur, 'course', graine, { jeu, duree, voirChaque }); } finally { if (deja === undefined) delete process.env.PLACES; else process.env.PLACES = deja; }
   for (const c of coupes) { c.touches = r.pares.filter(q => q[0] >= c.t - 1 && q[0] <= (c.issue ?? c.fin)); c.perdues = c.n0 - c.bas; c.stock = r1(c.s0 - c.basS); for (const k of ['n0', 'bas', 's0', 'basS', 'lame', 'fin']) delete c[k]; }
   const but = p.but ?? 100, n = r.n ?? [0, 0];
-  return { place, joueur, jeu, graine, gagne: r.stock >= but && Math.min(...n) >= 60 ? 1 : 0, stock: r1(r.stock), n: n.map(r1), tic: r.tic, prises: r.prises, corps: r.corps, coupes, raids: r.raids, ruptures: Object.fromEntries(Object.entries(ruptures).map(([k, v]) => [k, v.slice(0, 2)])), couds: r.couds, fil, empreinte: r.empreinte };
+  return { place, joueur, jeu, graine, gagne: r.stock >= but && Math.min(...n) >= 60 ? 1 : 0, stock: r1(r.stock), n: n.map(r1), tic: r.tic, prises: r.prises, corps: r.corps, coupes, raids: r.raids, ruptures: Object.fromEntries(Object.entries(ruptures).map(([k, v]) => [k, v.slice(0, 2)])), couds: r.couds, enDeux, seconds, fil, empreinte: r.empreinte };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
