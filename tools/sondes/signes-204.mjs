@@ -100,7 +100,7 @@ export function mesurerSignes(M, plan, graine, { tailles = TAILLES, fin = null }
     unir(t.coupes, lireCoupes(M, camera, signes.pose, ressenti, juger(vue, monde), Math.max(1, d.e))); unir(t.noms, lireNoms(M, vue, camera, noms, actives, contacts, signes.pose, ressenti, Math.max(1, d.e)));
     let n = 0, sur = false; const vives = signes.front.fleches.filter(f => f.vive); t.fleches.vives += vives.length; if (vives.some(f => f.mot)) t.fleches.mots++;
     for (const o of signes.pose) {
-      if (o.genre === 'bras' && o.part >= 0) { t.comptes++; if (o.texte === null) t.muets++; }
+      if (o.genre === 'bras' && (o.part >= 0 || o.etat === 'finit')) { t.comptes++; if (o.texte === null) t.muets++; }
       const q = avant.get(o.cle); t.places.set(o.cle, { x: o.x, y: o.y, dx: o.x - o.ax, dy: o.y - o.ay, azur: o.azur });
       // il a bougé à l'écran, et son écart à ce qu'il nomme a changé : il n'a pas seulement suivi son épingle
       if (q !== undefined && Math.hypot(q.x - o.x, q.y - o.y) > BOUGE && Math.hypot(q.dx - o.x + o.ax, q.dy - o.y + o.ay) > BOUGE) if ((o.genre === 'combat' || o.genre === 'perte') && q.azur !== o.azur) t.tours[m] += o.genre === 'combat' ? 1 : 0; else if (o.genre === 'perte' && saSuite(o, avant, signes.pose)) t.sautent.suite = (t.sautent.suite ?? 0) + 1; else { t.minutes[m]++; t.sautent[o.genre] = (t.sautent[o.genre] ?? 0) + 1; }

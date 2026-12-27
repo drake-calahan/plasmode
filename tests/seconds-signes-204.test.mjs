@@ -13,6 +13,7 @@ import { SIGNES_DITS } from '../src/interface/premieres.js';
 import { DUREE_FIN } from '../src/interface/seconds.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
+import { retenu } from './aides/mots-bras.mjs';
 import { segment } from './aides/eveil-trame.mjs';
 import { doigt, griser } from './aides/viser-163.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
@@ -55,10 +56,10 @@ test('204-1, réunion : cinq parts dans leurs dix dernières secondes : cinq ann
 test('206 b, 3, réunion : trois signes au plus près du contact ; la part d\'Azur passe après ce que font tes bras et sa Morsure', () => {
   const contacts = [[66, 52, 1], [67, 52, 2]], gris = bloc(70, 50, 4, 4), q = pageDe(vue({ gris, contacts, vivres: [69, 54, 60, 32, 0, 0], seconds: [elle({ x: 71, y: 51 })], j2: { ...codeAzur(CORPS.length, AZUR.length + 16), contact: (x, y) => contacts.find(c => c[0] === x && c[1] === y)?.[2] ?? 0, intentionsAutres: [[2, F.GENRES_INTENTION.coupeEtrangere, 64, 52, 1, 350], [2, F.GENRES_INTENTION.morsure, 66, 54, 1, 330]] } }));
   const T = q.signes.pose.filter(o => o.genre !== 'combat' && o.proche).map(o => o.genre); assert.ok(T.length <= 3, T.join()); assert.deepEqual(T.slice(0, 2), ['coupeAzur', 'morsureAzur']);
-  // ton bras arrêté tout contre elle : son signe à lui garde sa place, et c'est elle qui se range
-  const bras = m => { m.services.push({ numero: 1, rang: 1, x0: 79, y0: 34, x1: 82, y1: 34, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: F.TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.arrets.push({ numero: 1, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); };
-  const a = { epingles: [{ numero: 1, x: 82, y: 34, t0: 100 }] }, seul = signe(pageDe(vue({ ...a, gris: [] }), { modele: bras }), 'bras')[0], tous = pageDe(vue({ ...a, seconds: [elle()] }), { modele: bras }), [b] = signe(tous, 'bras');
-  assert.deepEqual([b.x, b.y], [seul.x, seul.y]); assert.deepEqual(tous.signes.pose.map(o => o.genre).filter(g => g === 'bras' || g === 'part'), ['bras', 'part']);
+  // ton bras arrêté tout contre elle : les deux se lisent. (Décision 241 a ; forme d'avant : sa pastille à lui gardait sa place, et elle se rangeait) Elle porte un compte : elle se pose d'abord, et son mot à lui passe de l'autre côté de son épingle
+  const bras = m => { m.services.push({ numero: 1, rang: 1, x0: 79, y0: 34, x1: 82, y1: 34, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: F.TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.causes.push(retenu(1, 'mur')); };
+  const a = { epingles: [{ numero: 1, x: 82, y: 34, t0: 100 }] }, seul = signe(pageDe(vue({ ...a, gris: [] }), { modele: bras }), 'bras')[0], tous = pageDe(vue({ ...a, seconds: [elle()] }), { modele: bras }), [b] = signe(tous, 'bras'), [o] = signe(tous, 'part');
+  assert.equal(b.y, seul.y); assert.ok(b.x < seul.x); assert.equal(b.texte, seul.texte); assert.ok(Math.abs(b.x - o.x) >= (b.l + o.l) / 2 || Math.abs(b.y - o.y) >= (b.h + o.h) / 2, 'ils ne se couvrent pas'); assert.deepEqual(tous.signes.pose.map(o => o.genre).filter(g => g === 'bras' || g === 'part'), ['part', 'bras']);
 });
 test('204, réunion : ses trois fins, trois secondes : recousue, l\'anneau se referme ; perdue, le cœur est barré ; née, c\'est un autre signe', () => {
   const avant = [vue({ seconds: [elle()] })], fin = (o, tic = 350) => pageDe(vue({ tic, ...o }), { avant }), un = q => { const [o] = signe(q, 'part'); return o === undefined ? null : [o.nom, o.part, o.texte]; };
