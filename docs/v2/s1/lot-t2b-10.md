@@ -1,6 +1,6 @@
 # Lot T2b-10 : la carte dit d'où mange son cœur, et par où le couper (décisions 217 b, 218, 221 b, 223, 224 et 227, cahier du J3)
 
-*Rapport en cours. Le § 4 est écrit et poussé avant l'ouverture des graines 2401 à 2600.*
+*Le § 4 a été écrit et poussé avant l'ouverture des graines 2401 à 2600 ; le § 5 donne ce qu'elles ont dit.*
 
 L'objectif demande d'affamer Azur. L'écran ne disait ni ce qu'elle mange, ni si une coupe l'en empêchera, ni où couper.
 
@@ -38,9 +38,20 @@ La règle de choix était écrite avant : si `trancher` gagne 90 parties en B, o
 
 ## 3. L'écran dit-il vrai ? (217-1, 217-2)
 
-Sur la tête réunie avec T2b-9 et T2b-4, graines 501 à 600, trois joueurs.
+Chaque phrase se compare à ce que fait le monde : le même trait est joué dans une partie jumelle, lue trois secondes. Trois joueurs, `vivres`, `trancher` et `assaut`.
 
-- **« Ne mangera plus », proposée** : vraie 205 fois sur 207 (99,0 %) tout de suite, 189 sur 190 (99,5 %) deux secondes après, le temps de la lire et de tracer. Borne : 98 sur 100.
+| phrase | borne | tri, 501 à 600 | jugement, 2401 à 2600 |
+|---|---|---|---|
+| le trait proposé, tout de suite | 98 | 205 sur 207 (99,0) | 359 sur 365 (**98,4**) |
+| le même, deux secondes après, le temps de le tracer | 98 | 189 sur 190 (99,5) | 317 sur 320 (**99,1**) |
+| « Son cœur ne mangera plus » | 95 | 1 316 sur 1 329 (99,0) | 1 953 sur 1 995 (**97,9**) |
+| « Son cœur mangera encore, par là » | 95 | 23 356 sur 23 600 (99,0) | 45 282 sur 45 800 (**98,9**) |
+| le chemin dessiné est un de ceux qui la nourrissent | 95 | non mesuré | 45 416 sur 45 800 (**99,2**) |
+
+**Réserve : chez `vivres` seul, les phrases passent sous la borne.** Le trait proposé y est vrai 51 fois sur 57 (89,5 %), et « ne mangera plus » 228 sur 252 (90,5 %). Les deux autres joueurs sont à 97,9 % au moins.
+Cinq des six traits faux ont été rejoués. Chaque fois, la coupe est bonne : aucun des anciens chemins ne nourrit plus son cœur. Mais Azur atteint un autre flocon, une à trois secondes après, et `vivres` ne le défend pas.
+La règle compte déjà un flocon à une case de son corps comme pris. L'étendre à deux cases se règle sur d'autres graines, si on le veut. Rien n'a été changé après la lecture.
+
 - **La chercher** coûte 0,1 ms par lecture, deux lectures par seconde.
 - **217-2** : deux mondes qui ne diffèrent que par des cellules cachées hors de ses chemins donnent la même trame ; son cœur caché, rien ne paraît (`tests/repas-218.test.mjs`, `tests/filet-218.test.mjs`).
 - **La parade** : 231 Lames données par les ciseaux, 231 coupes d'Azur tombées. Les coupes qui prennent au joueur passent de 242 à 75.
@@ -74,3 +85,34 @@ Le code : `suivreEcran(…, { naif: { coupes, repit: 0 } })` et `coupeSansLire(v
 Si le lecteur ne bat pas le naïf, le trait proposé s'en va, et l'écran dit seulement le moment.
 
 **Publié à côté, sans borne** : le même joueur qui coupe au même moment que le lecteur, mais au plus près du cœur d'Azur. Il a le moment de l'écran, pas l'endroit. Au tri : + 4 − 0 pour le lecteur (p = 0,125).
+
+## 5. Ce que le jugement a dit
+
+Graines 2401 à 2600, lues une fois, sur b336e4a9. Relevés : `releves/t2b10-jugement.jsonl` et `releves/t2b10-verite.jsonl`; `node tools/sondes/relire-t2b10.mjs` recompte tous les nombres de ce paragraphe et du § 3.
+
+**217-3 est tenu.** Le lecteur bat le naïf, + 37 − 1, p = 3 × 10⁻¹⁰.
+
+| joueur, parties gagnées sur 200 | sans trait en plus | naïf | même moment, près de son cœur | lecteur | lecteur contre naïf | traits, chacun |
+|---|---|---|---|---|---|---|
+| vivres | 167 | 170 | 171 | 171 | + 1 − 0 | 28 |
+| trancher | 105 | 122 | 136 | 142 | + 20 − 0 | 65 |
+| assaut | 160 | 172 | 185 | 187 | + 16 − 1 | 84 |
+| **ensemble, sur 600** | **432** | **464** | **492** | **500** | **+ 37 − 1** | 177 |
+
+- Face au même joueur sans trait en plus, le lecteur fait + 68 − 0. Le naïf fait + 49 − 17 : couper sans lire l'écran peut coûter la partie.
+- Le moment compte plus que l'endroit : couper au moment de l'écran, mais près de son cœur, rapporte déjà 60 des 68 parties. L'endroit en rapporte 8 de plus (+ 8 − 0, p = 0,008, sans borne).
+- 38 paires différentes : 2801 à 3000 restent fermées.
+
+**Les bornes de 191 (d)**, chaque joueur avec son seul plan, contre la version en ligne (3212c2e6), sur les mêmes graines :
+
+| joueur | borne sur 200 | en ligne | ce lot | paires |
+|---|---|---|---|---|
+| vivres | 120 au moins | 165 | 167 | + 6 − 4, p = 0,75 |
+| trancher | 100 au moins | 103 | 105 | + 22 − 20, p = 0,88 |
+| assaut | 100 au moins | 152 | 160 | + 21 − 13, p = 0,23 |
+| attendre3 | 50 au plus | | 19 | |
+| attendre | 20 au plus | | 1 | |
+
+- **Écran** : 19 sur 20 aux graines 1 à 20 (borne 19), 71 sur 80 aux graines 1 à 80 (borne 68).
+- **J2-38** : 10 sur 10 aux graines 1 à 10 (voir § 7, ce nombre ne prouve rien de neuf).
+- **Les autres lieux à rivale**, le joueur de l'écran, graines 501 à 540, contre la version en ligne : la lampe 40 sur 40 des deux côtés ; le dédale et carmin 0 sur 40 des deux côtés. Ce joueur n'y gagne jamais : ces deux lieux disent que rien ne casse, pas que le lot y aide.
