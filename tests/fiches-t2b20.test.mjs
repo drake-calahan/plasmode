@@ -108,6 +108,14 @@ test('254 b 1 : au portrait, les boutons d\'une fiche passent avant son texte, s
   const l = page([823, 707], BARRES.contact); l.image(ETATS.feuille, FICHES.epingle); const g = l.un('feuille'), t = l.un('fiche-titre'); assert.ok(t === null || t.hidden, 'au paysage, rien ne change'); assert.ok(g.children.indexOf(l.un('vu')) < g.children.indexOf(l.un('decisions')));
 });
 
+test('254 b 1 : à l\'Éveil, la page du premier lieu, dont la fiche n\'a pas la forme des autres, [Lever] et le texte ne passent pas sous la pause : ses parties se suivent, les boutons avant le « Pourquoi », et laissent sa place au trou', () => {
+  const bloc = STYLE.match(/@media \(orientation: portrait\) \{\n((?:\.hud \.feuille:not\(\.feuille-j2\).*\n)+)\}/)?.[1] ?? assert.fail('pas de règle pour elle'), regle = r => bloc.split('\n').find(l => l.startsWith(`.hud .feuille:not(.feuille-j2)${r} {`)) ?? assert.fail(r);
+  // étirées côte à côte, elles avaient toujours la hauteur de la fiche : la mesure (feuille-doigt.js) la croyait pleine, la montait sur la rangée, et [Lever], au bord droit, passait sous la pause
+  assert.match(regle(''), /flex-direction: column;/); assert.match(regle(' section'), /flex: 0 0 auto;/); assert.match(regle(' h3'), /display: none;/); assert.match(regle(' section.decision'), /order: 1;/); assert.match(regle(' section.pourquoi'), /order: 2;/);
+  assert.match(regle('[data-trou="1"]'), /padding-right: calc\(14px \+ var\(--trou-l\)\);/);
+  const document = creerDocument(), hud = creerHud({ document, racine: document.body, controle: { bouton: () => true, etat: () => ({}) } }); assert.equal(/feuille-j2/.test(role(document.body, 'feuille').className), false, 'elle est bien celle-là'); assert.ok(hud);
+});
+
 test('254 b 1 : une fiche s\'ouvre par le haut, même après une autre que le doigt a fait défiler ; la même, elle, garde sa place', () => {
   const p = page([390, 844], BARRES.contact), f = p.un('feuille'); p.image(ETATS.feuille, FICHES.epingle); f.scrollTop = 70; p.image(ETATS.feuille, FICHES.epingle); assert.equal(f.scrollTop, 70, 'le joueur la lit');
   p.image(COEUR, FICHES.coeur); assert.equal(f.scrollTop, 0, 'une autre'); f.scrollTop = 70; p.image({ feuille: null }, FICHES.coeur); p.image(COEUR, FICHES.coeur); assert.equal(f.scrollTop, 0, 'rouverte');
