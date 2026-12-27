@@ -72,6 +72,8 @@ Celui qui lit l'état (`ordres` avec l'état) relit la phrase du panneau par le 
 - Si une partie échoue par la machine, elle se rejoue seule. Rien d'autre ne se rejoue.
 - **Si une borne casse** : rien ne sort. Les graines 1101 à 1300 ne s'ouvrent qu'après une décision neuve. Aucun nombre ne change après la lecture.
 
+**Répétition, sur les graines du tri** (501 à 600, lisibles autant qu'on veut), le 27/12 : la même règle, le même outil, la tête de ce lot. Toutes les bornes tiennent ; `complet` 89, `ordres` avec l'état 65, `assaut` qui suit 47, `complet` contre `ordres` + 31 − 7. Les plans seuls rendent les parties du tri d'avant, au nombre près. L'outil lit donc bien ce lieu et cet écran.
+
 ## 5. Le jugement
 
 *(À remplir après la lecture.)*
@@ -88,4 +90,4 @@ Celui qui lit l'état (`ordres` avec l'état) relit la phrase du panneau par le 
 ## 7. Essais et mutations
 
 - `tests/etat-azur-253.test.mjs`, l'état dit et la barre, vus échouer avant le code ; `tests/sondes-t2b2.test.mjs` ; « décision 253 » dans `tests/scriptes.test.mjs`.
-- `tools/sondes/mutations-t2b2.mjs`, trente et une mutations. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), sept refaites (162 E3 et E4 ; 163b H5, H7 et H10 ; t2b5 F3 ; s2c2 V11).
+- `tools/sondes/mutations-t2b2.mjs` : 31 sur 31 prises (`releves/t2b2-mutations.jsonl`). Une survivait d'abord, le débit le plus fort pris au lieu de la médiane : son essai est resserré. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), sept refaites (162 E3 et E4 ; 163b H5, H7 et H10 ; t2b5 F3 ; s2c2 V11).
