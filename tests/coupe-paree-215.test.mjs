@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
 import { naitre, mourir } from '../src/logique/corps.js';
-import { composerCorps } from '../src/logique/coeur.js';
+import { composerCorps, placerCoeur } from '../src/logique/coeur.js';
 import { couperEtranger } from '../src/logique/coupe.js';
 import { candidatsRivale, listeCandidats } from '../src/logique/rivales/rivale.js';
 import { sceneLichen } from '../src/logique/scenes.js';
@@ -141,6 +141,14 @@ test('215 (d) : l\'annonce tombée se dit où elle se montrait, parée ou refus�
   // portée par une cellule trop loin des deux bouts, au territoire près : à l'échéance, la règle d'avant la refuse encore
   const q = jusque(annoncee(), T0 + ANNONCE - 2); q.azur.etatJ2.coupe.porteuse = ix(18, 25); mourir(q.monde, q.azur, PORTEUSE); jusque(q, T0 + ANNONCE + 1);
   assert.deepEqual(dits(q, 'annonceTombee').map(e => [e.tic, e.x, e.y]), [[T0 + ANNONCE, 18, 25]]); assert.equal(dits(q, 'refus')[0].raison, 'hors territoire');
+});
+
+test('215 (d) : une coupe que ton cœur arrête a eu lieu si elle a pris une cellule avant lui : l\'annonce n\'est pas tombée ; si elle n\'en a pris aucune, si', () => {
+  // le trait va de (27, 24) à (23, 24), ton bras est en x = 25 ; ton cœur au-delà du bras, puis en deçà
+  const arretee = x => { const s = annoncee(); for (const u of [24, 26]) naitre(s.monde, s.joueur, ix(u, 23), 1); placerCoeur(s.monde, s.joueur, ix(x, 23)); jusque(s, T0 + ANNONCE + 1); return s; };
+  const apres = arretee(24), [c] = dits(apres, 'coupe'); assert.ok(c.cellules > 0 && c.partiel === 1, `${c.cellules} prises, ${c.partiel}`); assert.equal(dits(apres, 'refus')[0].raison, 'cœur');
+  assert.deepEqual(dits(apres, 'annonceTombee'), [], 'elle a coupé'); assert.deepEqual(pris(apres), [[IMMOBILISE, T0 + ANNONCE + PRIS]]);
+  const avant = arretee(26), [d] = dits(avant, 'coupe'); assert.deepEqual([d.cellules, d.partiel], [0, 1]); assert.deepEqual(dits(avant, 'annonceTombee').map(e => [e.tic, e.x, e.y]), [[T0 + ANNONCE, 22, 25]], 'elle n\'a rien coupé');
 });
 
 test('215 (d) : ta Lame en travers de cette cellule fait tomber la coupe', () => {

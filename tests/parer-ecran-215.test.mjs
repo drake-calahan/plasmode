@@ -58,6 +58,11 @@ test('215 (d) : le trait des ciseaux, là où ta Lame porte : en travers de son 
   assert.deepEqual([trait([[90, 20]]).commande, trait([[90, 20]]).raison], [null, F.RAISONS.horsTerritoire]);
   // son cœur en (66, 50) : la Lame part de l'autre bout, et prend la cellule avant lui
   const elle = [...BRAS, [66, 50], [66, 51], [66, 53], [66, 54]], sens = h => trait([[66, 50], [66, 54]], { elle, s1: { vivres: [66, h, 200, 3, 0, 0] } }).commande; assert.deepEqual([sens(50).y0, sens(50).y1], [54, 50]); assert.deepEqual([sens(54).y0, sens(54).y1], [50, 54]);
+  // le cœur né d'une part coupée d'elle l'arrête aussi, là où tu le vois (champ 58), que le vrai soit vu ailleurs ou caché
+  for (const etat of ['ne', 'compte']) for (const vivres of [[84, 52, 200, 3, 0, 0], [-1, -1, 200, 3, 0, 0]]) {
+    const second = h => trait([[66, 50], [66, 54]], { elle, s1: { vivres, seconds: [[AZUR, F.ETATS_SECOND[etat], 66, h, 0, 0, 0, 0]] } }).commande; assert.deepEqual([second(50).y0, second(54).y0], [54, 50], etat);
+  }
+  const promis = trait([[66, 50], [66, 54]], { elle, s1: { seconds: [[AZUR, F.ETATS_SECOND.attend, 66, 50, 900, 5, 1, 0]] } }).commande; assert.equal(promis.y0, trait([[66, 50], [66, 54]], { elle }).commande.y0, 'un cœur qui n\'est pas né n\'arrête rien');
 });
 
 test('215 (d) : le même toucher quel que soit l\'état ouvert ; une épingle à toi plus près et un ordre armé passent avant ; deux touchers du même instant, une seule Lame', () => {
@@ -147,5 +152,8 @@ test('215 (d) : « parée » quand ta Lame a tué la cellule qui la portait, ou 
   assert.deepEqual(mots([{ tic: 359 }, { tic: 360, annonce: false, evenements: [tombee()] }]), RIEN); assert.deepEqual(mots([{ tic: 359 }, { tic: 360, elle: COURT, annonce: false, coupes: 1, evenements: [tombee()] }]), PAREE);
   // un cœur à toi tout près n'y change rien : l'écran sait pourquoi elle est tombée
   assert.deepEqual(mots([{ tic: 329, coeurs: [{ x: 62, y: 52 }] }, { ...fin, coupes: 1, coeurs: [{ x: 62, y: 52 }] }]), PAREE);
+  // un reste gris la portait déjà quand elle s'est annoncée : Azur ne vient pas de le perdre, la règle l'a refusée ; mort, il la fait tomber comme un autre
+  const reste = { gris: [P] }; assert.deepEqual(mots([{ tic: 300, ...reste }, { tic: 359, ...reste }, { tic: 360, ...reste, annonce: false, evenements: [tombee()] }]), RIEN);
+  assert.deepEqual(mots([{ tic: 300, ...reste }, { tic: 329, ...reste }, fin]), PERDUE); assert.deepEqual(mots([{ tic: 300, ...reste }, { tic: 329, ...reste }, { ...fin, coupes: 1 }]), PAREE);
   conforme(PERDUE[0][2]);
 });
