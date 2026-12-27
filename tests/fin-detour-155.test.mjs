@@ -40,7 +40,8 @@ test('155 g : Le détour entier (Scripté, graine 2) : après le premier prélè
   const barres = [5390, 5400, 5450, 5500, 5550, 5590].map(t => P.get(t).progres);
   for (let k = 1; k < barres.length; k++) assert.ok(barres[k] > barres[k - 1] || (k === 1 && barres[1] >= barres[0]), `la barre avance : ${barres}`);
   assert.ok(barres.at(-1) >= 980 && barres.at(-1) < 1000, String(barres.at(-1)));
-  assert.deepEqual(P.get(5500).abrege[1], '0:10', 'en portrait aussi');
+  // (T2b-12, décision 226 a, « la ligne de l'objectif dit le nouveau compte » : en portrait aussi, avec ses mots. Forme d'avant : « 0:10 », seul)
+  assert.deepEqual(P.get(5500).abrege[1], 'Reste relié : 0:10', 'en portrait aussi');
 });
 
 test('155 g : après le second prélèvement, le flocon riche perdu, le panneau dit « Relie-le » et le temps qui reste, et sa barre retombe ; sans l\'annonce du coup dans la trame, il compte encore le temps', () => {
