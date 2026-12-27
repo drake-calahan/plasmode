@@ -5,7 +5,7 @@
 //                   ouvert (une diagonale dont un coin est à toi est fermée : la règle ne la compte pas) ; le compte est celui de la ligne de merci ; « plus de flocon » : aucune cellule
 //                   de son corps n'a rien à manger sous elle ;
 //                   « le compte redescend » (décision 210-1) : la ligne de merci a perdu un pas, et n'en a pas repris depuis ;
-//   la part grise   une part promise contient la place du cercle et touche ce reste, son tic est sa coupure plus 180 (ou son dernier contact plus 180, 210-3), son nombre de cellules est le sien ; « aucun flocon » : elle n'en a pas ; « tant que tu la touches » : une cellule à toi la touche ;
+//   la part grise   une part promise contient la place du cercle et touche ce reste, son tic est sa coupure plus 180 (ou, celle d'Azur, son dernier contact plus 180, 210-3 et 215 b), son nombre de cellules est le sien ; « aucun flocon » : elle n'en a pas ; « tant que tu la touches » : une cellule à toi la touche ;
 //   le second cœur  un cœur provisoire bat à deux cellules au plus, et son vrai cœur vit : le presser ne compte pas pour la merci ; le geste seul : un tel cœur, et son vrai cœur est mort.
 //   node tools/sondes/verite-feuille-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
 import { pathToFileURL } from 'node:url';

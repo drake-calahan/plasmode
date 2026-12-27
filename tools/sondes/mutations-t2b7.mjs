@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la tâche T2b-7, « presser son cœur » (décisions 210 et 212 du cahier du J3 ; docs/v2/s1/lot-t2b-7.md), sur le modèle de mutations-t2b5.mjs.
-// A : 210-1, le compte redescend ; B : 210-2, son cœur touché se presse ; C : 210-3, une part touchée recommence son attente ; D : 212 (a), un ordre posé sur son cœur le suit, et ne trahit
+// A : 210-1, le compte redescend ; B : 210-2, son cœur touché se presse ; C : 210-3, la part d'Azur que tu touches recommence son attente (215 b : la tienne, non) ; D : 212 (a), un ordre posé sur son cœur le suit, et ne trahit
 // pas un cœur caché ; E : la trame ; F : l'étiquette, le panneau, la feuille, la carte de fin ; G : l'épingle qui suit, et le cœur sorti de vue ; H : la part touchée, à l'écran ;
 // I : le geste, viser son cœur du doigt. Relevé : docs/v2/s1/releves/t2b7-mutations.jsonl.
 //
@@ -34,6 +34,7 @@ const MUTATIONS = [
   ['C3', 'touchée, l\'autre part recommence aussi', KO, '(d >= 0) & (d < t) & (touches[corps[i]] === 1) ? t : d;', '(d >= 0) & (d < t) ? t : d;', second],
   ['C4', 'un corps touché une fois l\'est pour toujours', KO, '  for (let c = 0; c < n; c++) touches[corps[liste[c]]] = 0;\n', '', second],
   ['C5', 'l\'attente recommence au tic du contact, pas au calcul des corps', KO, 't = tic - tic % 10 - 1;', 't = tic;', second],
+  ['C6', 'ta part touchée recommence aussi (212 c, avant 215 b)', KO, '  for (let id = 2; id < orgs.length; id++) {\n    const org = orgs[id], cellules', '  for (let id = 1; id < orgs.length; id++) {\n    const org = orgs[id], cellules', second],
   ['D1', 'l\'épingle reste à la case, comme avant', VC, 'if (jeton === null) placerEpingle(monde, org, r, c); else', 'if (jeton !== null)', suivre],
   ['D2', 'un cœur caché se suit', VC, 'if (c < 0 || org.revele[c] !== 1) {', 'if (c < 0) {', suivre],
   ['D3', 'le cœur caché se dit à chaque seconde', VC, 'if (v.perdu === 0) { v.perdu = 1; publier', '{ v.perdu = 1; publier', suivre],
@@ -76,13 +77,12 @@ const MUTATIONS = [
   ['G20', 'sa feuille dit que sa cible est du sol', HU, '  if (suivi >= 0) return { cible: \'coeur\', classe: suivi, nom: suivi > 0 ? deSouche(nomSouche(suivi)) : \'\' };', '', ecran],
   ['G21', 'la question dit que sa cible est du sol', HU, '  if (suivi >= 0) return 64 + (suivi & 7);', '', ecran],
   ['G22', 'hors de vue, sa cible se dit d\'après la case où elle est restée', HU, 'org = suit === 1 ? vue.proprio[y * vue.W + x] : 0;', 'org = vue.proprio[y * vue.W + x];', ecran],
-  ['H1', 'touchée, elle compte encore à rebours', SE, '    if (p.touche > 0) return {', '    if (p.touche > 99) return {', ecran],
-  ['H2', 'lâchée, le conseil reste', SE, 'if (p.fin !== \'\' || !attenteEntiere(vue, p.tic)) p.touche = 0; else', 'if (p.fin !== \'\') p.touche = 0; else', ecran],
-  ['H3', 'coupée à l\'instant, elle se dit touchée', VE, 'if (mien ? P[j] > JOUEUR && P[j] !== PROPRIO_MUR : P[j] === JOUEUR) return P[j];', 'if (P[j] !== org) return mien ? 2 : 1;', ecran],
-  ['H4', 'la tienne se dit la sienne', SE, 'p.mien ? maPartTouchee(soucheDe(p.touche)) : SECOND_TOUCHE', 'SECOND_TOUCHE', ecran],
+  ['H1', 'touchée, elle compte encore à rebours', SE, '    if (p.touche) return {', '    if (p.touche && p.x < 0) return {', ecran],
+  ['H2', 'lâchée, le conseil reste', SE, 'p.fin === \'\' && attenteEntiere(vue, p.tic) && (p.touche', 'p.fin === \'\' && (p.touche', ecran],
+  ['H3', 'coupée à l\'instant, elle se dit touchée', VE, '      if (P[j] === JOUEUR) return true;', '      if (P[j] !== org) return true;', ecran],
   ['H5', 'perdue puis promise, la part tranchée perd son mot', SE, '(p.tic === T[b + SC_TIC] || (T[b + SC_TIC] > p.tic && (T[b + SC_X] - p.x) ** 2 + (T[b + SC_Y] - p.y) ** 2 <= PROCHE2))', 'p.tic === T[b + SC_TIC]', ecran],
-  ['H6', 'sa feuille compte à rebours pendant que tu la touches', FE, ' && toucheur(vue, org, T[b0 + SC_X], T[b0 + SC_Y]) > 0) return', ' && toucheur(vue, org, T[b0 + SC_X], T[b0 + SC_Y]) > 9) return', ecran],
-  ['H7', 'seule la cellule du cercle compte, pas la part', VE, '      marques[j] = g; file[fin++] = j;\n    }\n  }\n  return 0;', '      marques[j] = g;\n    }\n  }\n  return 0;', ecran],
+  ['H6', 'sa feuille compte à rebours pendant que tu la touches', FE, ' && partTouchee(vue, org, T[b0 + SC_X], T[b0 + SC_Y])) return', ' && !partTouchee(vue, org, T[b0 + SC_X], T[b0 + SC_Y])) return', ecran],
+  ['H7', 'seule la cellule du cercle compte, pas la part', VE, '      marques[j] = g; file[fin++] = j;\n    }\n  }\n  return false;', '      marques[j] = g;\n    }\n  }\n  return false;', ecran],
   ['I1', 'le doigt vise la cellule d\'à côté, comme avant', VS, 'return ecart(w, h.x + 0.5, h.y + 0.5) * echelle <= PORTEE_COEUR ? h : null;', 'return null;', geste],
   ['I2', 'tout Azur est son cœur', VS, 'export const PORTEE_COEUR = 15;', 'export const PORTEE_COEUR = 150;', geste],
   ['I4', 'ton ordre sur son cœur le cache au glisser', VS, 'c.genre === \'epingle\' && !surSonCoeur(vue, vue.proprio[c.y * vue.W + c.x], c.x, c.y)', 'c.genre === \'epingle\'', geste],

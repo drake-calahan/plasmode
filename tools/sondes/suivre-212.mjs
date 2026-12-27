@@ -3,7 +3,7 @@
 //   sur     l'Appel et la Morsure sur le cœur même ;    appel, mord   l'un des deux seulement ;
 //   cote    l'Appel à la case libre la plus proche du cœur, la Morsure sur une cellule d'elle contre lui (ce que l'écran faisait avant 212) ;    rien   aucun ordre.
 // Par rejeu : merci (tic depuis le geste, ou null), fin de la partie, pas où il est touché, pressé ; `vu` et `pres` : (épingle, seconde) où son cœur est révélé, et celles où l'épingle est
-// à une case au plus ; `trahi` : tics où l'épingle bouge alors que le cœur n'est pas révélé ; `coupes` : les coupes d'Azur.
+// à une case au plus ; `trahi` : l'épingle va à une case où n'est aucun cœur révélé d'Azur (`cote` : aussi l'Appel sur une odeur qui se révèle, 161 k) ; `coupes` : les coupes d'Azur.
 //   node tools/sondes/suivre-212.mjs [--graines 1-10] [--plans assaut,trancher] [--jeux tous:rien,tous:cote,tous:sur]
 // `--jeux` : <volets>:<geste>. Les volets (0 aucun, 1, 2, 3 les règles 210-1 à 210-3, s suivre) ne se coupent que dans un arbre de mesure où traiter.js exporte reglerVolets ; ici, la règle telle
 // qu'elle est. La partie d'où viennent les minutes est jouée sans volet dans un tel arbre : les mêmes minutes pour tous.
@@ -39,8 +39,8 @@ function rejouer(lieu, T0, commandes, tic, volets) {
     }
     for (const l of m.etatJ2.mercis) if (l.org === AZUR && l.attaquant === JOUEUR) { if (l.compte > r.compte) r.compte = l.compte; if (l.fin >= 0) r.merci ??= t; }
     for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer ?? q);
-    const H = m.organismes[AZUR]?.etat.coeurs.find(c => c.provisoire !== 1 && c.cellule >= 0);
-    for (const e of moi.etat.intentions) if (nums.has(e.n)) { const i = e.y * L + e.x, a = ou.get(e.n); if (a !== undefined && a !== i && (H === undefined || moi.revele[H.cellule] !== 1)) r.trahi++; ou.set(e.n, i); }
+    const cs = m.organismes[AZUR]?.etat.coeurs ?? [], H = cs.find(c => c.provisoire !== 1 && c.cellule >= 0) ?? cs.find(c => c.cellule >= 0);   // son vrai cœur mort, un cœur né d'une part compte pour lui
+    for (const e of moi.etat.intentions) if (nums.has(e.n)) { const i = e.y * L + e.x, a = ou.get(e.n); if (a !== undefined && a !== i && !(moi.revele[i] === 1 && cs.some(c => c.cellule === i))) r.trahi++; ou.set(e.n, i); }
     if ((m.tic - 1) % 10 !== 1 || H === undefined) continue;
     if (coeur >= 0 && coeur !== H.cellule) r.bouge++; coeur = H.cellule;
     const cx = coeur % L, cy = (coeur / L) | 0; let d = 999;

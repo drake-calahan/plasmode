@@ -1,8 +1,8 @@
 // Sonde de la décision 203 (d) du J3 (cahier § 0.85 ; 203-1) : ce que l'écran dit d'une part détachée est-il vrai ? Un plan joue Premier contact, l'écran lit chaque trame
 // (ressenti.js, seconds.js), et chaque marque, chaque compte et chaque fin est relu dans le monde, par un code qui n'est pas celui de l'écran :
-//   le compte   la part existe là, sans cœur, avec son droit et un flocon ; le tic promis est sa coupure plus 180, ou le dernier pas où l'adversaire l'a touchée plus 180 (décision 210-3) ; son nombre de cellules, s'il est dit, est le sien ; « tranchée » :
+//   le compte   la part existe là, sans cœur, avec son droit et un flocon ; le tic promis est sa coupure plus 180, ou, pour celle d'Azur, le dernier pas où tu l'as touchée plus 180 (décisions 210-3 et 215 b) ; son nombre de cellules, s'il est dit, est le sien ; « tranchée » :
 //               une coupe du joueur chez Azur dans les dix tics d'avant ;
-//   le contact  « Garde le contact : pas de second cœur », « touche ta part » : une cellule de l'autre la touche, ou la touchait il y a une seconde au plus (l'attente se lit d'un pas à l'autre), et aucun second cœur n'y naît tant que le mot est là ;
+//   le contact  « Garde le contact : pas de second cœur » : une cellule à toi la touche, ou la touchait il y a une seconde au plus (l'attente se lit d'un pas à l'autre), et aucun second cœur n'y naît tant que le mot est là ;
 //   les fins    recousue : le corps qui porte la place a un cœur, et il n'y est pas né à l'instant ; second cœur : un cœur provisoire y bat ; perdue : moins de quinze cellules, ou plus de flocon ;
 //   l'avance    chaque naissance que la règle fait : depuis combien de tics la marque de cette part (le même tic promis) était là, et depuis combien le joueur voyait la part ;
 //   les cœurs   à chaque trame, tout cœur né d'une part d'Azur et vu du joueur a sa marque (la sienne, ou celle du champ 51), et n'est dit « second » que si le vrai cœur vit ;
@@ -48,8 +48,9 @@ export function mesurerVerite(plan, graine) {
         if (p.n > 0 && p.n !== q.cellules.length) dire(`${p.n} dites, ${q.cellules.length} vraies`, p);
         const de = Math.min(...q.cellules.map(i => detachee.get(i) ?? Infinity));
         if (!p.mien && p.coupee !== coupes.some(c => c <= de && c > de - 10) && !s.dit) { s.dit = true; dire(`tranchée ${p.coupee}, détachée au tic ${de}`, p); }
+        if (p.mien && de < Infinity && de + DELAI !== p.tic) dire(`ta part, détachée au tic ${de}`, p);   // (215 b) la tienne garde son heure
         s.place = i; s.tic = p.tic; s.org = p.org; s.coupee = p.coupee;
-        if (p.touche > 0) { touches++; touchees.set(p, { org: p.org, cellules: q.cellules, t }); if (partTouchee(m, p.org, q.cellules) || (t % 10 === 1 && partTouchee(m, p.org, q.cellules, avant))) s.tt = t; else if (!(t - s.tt <= 10)) dire('personne ne la touche depuis une seconde', p); } else touchees.delete(p);
+        if (p.touche) { touches++; touchees.set(p, { org: p.org, cellules: q.cellules, t }); if (partTouchee(m, p.org, q.cellules) || (t % 10 === 1 && partTouchee(m, p.org, q.cellules, avant))) s.tt = t; else if (!(t - s.tt <= 10)) dire('personne ne la touche depuis une seconde', p); } else touchees.delete(p);
       } else if (!suivies.get(p)?.fin) {
         const s = suivies.get(p); if (s !== undefined) s.fin = true; const nom = `${p.mien ? 'mien' : p.coupee ? 'tranchee' : 'usee'}/${p.fin}${p.cause ? `/${p.cause}` : ''}`; fins[nom] = (fins[nom] ?? 0) + 1;
         const q = partDe(p.org, i), relie = m.proprio[i] === p.org && o.etat.coeurs.some(c => c.cellule >= 0 && m.corps[c.cellule] === m.corps[i]);
