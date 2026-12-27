@@ -188,7 +188,8 @@ test('161 (i) : la ligne du carnet et la bulle de première rencontre se taisent
   assert.match(src, /vise = ordreEnCours\(etat\), bulleVue = rencontres && !vise \?/); assert.match(src, /ligne = vise \? null : dite/);
   // (refondu, S1-2c3, 161 h : le temps de la bulle attend aussi la fin d'une proposition. Forme d'avant : rencontres.avancer(temps, e.pause || ordreEnCours(e)))
   // (215 d, T2b-9) elle attend aussi sous la ligne d'une coupe annoncée ; forme d'avant : « … || propositions.proposition() !== null) »
-  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null \|\| cede\(rencontres\.bulle\(\)\)\)/);
+  // (226 b, T2b-12) et tant qu'une feuille est ouverte dont elle couvrirait le trait ; forme d'avant : « … || cede(rencontres.bulle())) »
+  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null \|\| cede\(rencontres\.bulle\(\)\) \|\| bulleCede\.cede\(\)\)/);
 });
 
 // ---------------------------------------------------------------- l'accessibilité (WCAG 1.4.1, 1.4.3, 1.4.11)

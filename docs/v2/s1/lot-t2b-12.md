@@ -129,7 +129,7 @@ Trois tailles, plus 823 × 411. Aucune erreur à la console. Images dans le doss
 
 - Quatre fichiers neufs, vus échouer avant leur code : `attente-detour-t2b12` (8 essais), `carnet-detour-t2b12` (3), `feuille-t2b12` (25), `panneau-t2b12` (10). `sondes-t2b12` relit les sondes et les relevés.
 - Les journaux gelés du jalon 2 se rejouent sans la fin des vingt secondes (`tools/moteurs/lieux-s1.js`), comme sans les autres données de S1.
-- **Essais changés, forme d'avant citée** : `fin-detour-155`, `arene-j2`, `verif-j3`, `donnees-lieux`, `offres-155`, `propositions-s2c3` (la fin du Détour) ; `gain-194` (les mots du Trésor, l'unité, un cœur repu à 14 sur 15 et plus à 7).
+- **Essais changés, forme d'avant citée** : `fin-detour-155`, `arene-j2`, `verif-j3`, `donnees-lieux`, `offres-155`, `propositions-s2c3`, `odeur-s2c3` (la fin du Détour ; la même partie, une autre empreinte) ; `gain-194` (les mots du Trésor, l'unité, un cœur repu à 14 sur 15 et plus à 7) ; `second-coeur-157` (de même, à 12) ; `barre-s2c1` (la bulle attend aussi une feuille).
 - `tools/sondes/mutations-t2b12.mjs` : **106 sur 106 prises**. Vingt-cinq ont d'abord survécu ; des essais neufs les prennent. Une portait un nom que son texte ne tenait pas (W5) : refaite, et l'ancienne gardée sous W13.
 - Mutations d'avant refaites, prises : T2b-3a C3, C6, C7, H4, I1, P12, P13 ; T2b-11 D18, D19 ; T2b-4 P5.
 - Les 545 mutations d'avant dont un essai ou un fichier a changé, rejouées : 542 prises. Deux de T2b-3a (B2, C3) avaient d'abord survécu : l'unité corrigée avait affaibli leur essai, je l'ai resserré. **Les trois autres survivaient déjà sur la sortie 22**, sans ce lot : 162 E13 et E14, 159 B10, la phrase de la carte de fin sur les flocons d'Azur. À reprendre par un autre lot.
