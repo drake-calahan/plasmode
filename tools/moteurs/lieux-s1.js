@@ -13,5 +13,6 @@ export function sansS1(lieu) {
   for (const c of ['notions', 'aides']) if (Array.isArray(d[c])) d[c] = d[c].filter(n => n !== 'priorite' && n !== 'tenir' && n !== 'route' && n !== 'relier' && !(n === 'deplacerCoeur' && lieu.acte !== 2));
   if (d.objectif && d.objectif.siege !== undefined) delete d.objectif.siege;
   if (d.objectif && d.objectif.suite !== undefined) delete d.objectif.suite;   // (lot T2b-12, décision 226 a) la fin des vingt secondes au Détour
+  if (lieu.nom === 'dedale') d.curiositeDepart = 1;   // (lot T3-1, décision 230 f) rien n'y part seul
   return d;
 }
