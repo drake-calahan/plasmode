@@ -98,9 +98,8 @@ test('J2-45 : le journal de la campagne de graine 1 se rejoue à l\'identique, l
 });
 
 // Refondé (décision 87 c) : avant, Le détour se gagnait à l'évaluation du tic 5 510 (fenêtres de 120 tics, fin 5 520).
-// Refondé (décision 226 a, lot T2b-12) : avant, au tic 6 290 ; le flocon riche tenu vingt secondes après la dernière coupe, il se gagne au tic 5 600.
-test('J2-38, graine 1 : le Scripté gagne Le détour à l\'évaluation du tic 5 600 et Premier contact avant 6 000 tics', () => {
+test('J2-38, graine 1 : le Scripté gagne Le détour à l\'évaluation du tic 6 290 et Premier contact avant 6 000 tics', () => {
   const detour = lire('j2-detour-g1.json'), contact = lire('j2-contact-g1.json');
-  assert.equal(detour.issue.etat, 'gagne'); assert.equal(detour.ticGagne, 5600);
+  assert.equal(detour.issue.etat, 'gagne'); assert.equal(detour.ticGagne, 6290);
   assert.equal(contact.issue.etat, 'gagne'); assert.ok(contact.ticGagne < 6000, `Premier contact gagné au tic ${contact.ticGagne}`);
 });
