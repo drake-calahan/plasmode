@@ -9,11 +9,11 @@ import { DUREE_BULLE, DUREE_EFFACEMENT } from './rencontres.js';
 import { LEGENDE_SIGNES } from './textes/signes.js';
 
 /** Les signes qui ont une première fois ; le bit k du masque des vus est SIGNES_DITS[k] : un signe neuf va à la fin. */
-export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur']);
+export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur', 'coeurPerdu']);
 /** Secondes d'une phrase, comme une bulle ; secondes au bout desquelles elle a été lue ; tics qu'un signe a passés à l'écran avant la sienne : un signe qui ne fait que passer n'en a pas. */
 export const DUREE_PREMIERE = DUREE_BULLE, LUE = 4, VU = 10;
 /** L'ordre où ils se disent quand plusieurs attendent. */
-const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'presse', 'nait', 'second', 'mange', 'coeurAzur', 'secondAzur', 'ordreAzur', 'odeur'].map(cle => SIGNES_DITS.indexOf(cle));
+const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'presse', 'nait', 'second', 'mange', 'coeurAzur', 'secondAzur', 'coeurPerdu', 'ordreAzur', 'odeur'].map(cle => SIGNES_DITS.indexOf(cle));
 /** (219 d) Une odeur ne presse pas : elle attend que le carnet se taise. Les premières lignes de L'éveil montrent le premier geste, et une tache est là dès la première image. */
 const ODEUR = SIGNES_DITS.indexOf('odeur');
 const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGENDE_SIGNES.find(s => s.cle === cle)?.nom ?? '');

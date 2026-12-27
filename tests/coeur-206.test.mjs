@@ -1,6 +1,6 @@
 // Décisions 204 (c) et 206 (b) du J3 (cahier, § 0.86 et 0.88), lot T2b-4 : ton cœur et tes flocons se dessinent. Un cœur à qui le sucre manque porte la goutte de tes bras, avec les
-// secondes qui restent avant qu'il parte ; en route, sa flèche suffit ; un second cœur est creux. « Peu de sucre arrive ici », « Second cœur » et « vide » ne s'écrivent plus sur la
-// carte : les mots sont à la souris, sur le cœur, sur sa flèche ou sur le flocon.
+// secondes qui restent avant qu'il parte ; en route, sa flèche suffit ; un second cœur est creux. « Peu de sucre arrive ici » et « Second cœur » ne s'écrivent plus sur la carte (« vide »
+// y est revenu : 228 b) : les mots sont à la souris, sur le cœur, sur sa flèche ou sur le flocon.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COULEURS_SIGNES, MUETS } from '../src/interface/signes.js';
@@ -28,11 +28,11 @@ test('206 b : un cœur à qui le sucre manque porte la goutte ; avant son dépar
 test('206 b : rien ne manque, ou il est déjà en route : pas de goutte', () => {
   for (const o of [{ faim: 0 }, { faim: 1, effet: 479 }, { faim: 5, effet: -1, surplus: 20 }, { repu: 1 }, EN_ROUTE]) assert.deepEqual(coeur(page(o)), [], JSON.stringify(o));
 });
-test('204 c : la carte n\'écrit plus rien du cœur ni du flocon vide, aux trois tailles ; la flèche d\'un cœur en route reste', () => {
-  for (const g of ['faim', 'fleche', 'vide']) assert.ok(MUETS.has(g), g);
+test('204 c : la carte n\'écrit plus rien du cœur, aux trois tailles ; d\'un flocon vide, son seul mot (228 b) ; la flèche d\'un cœur en route reste', () => {
+  for (const g of ['faim', 'fleche']) assert.ok(MUETS.has(g), g); assert.equal(MUETS.has('vide'), false, '(228 b, vu à L35) forme d\'avant : muet aussi, son cercle en tirets le disait seul');
   const gisements = [{ numero: 0, x: 40, y: 30, reste: 0, resteInitial: 180 }];
   for (const [l, h] of [[1400, 966], [823, 707], [390, 844]]) for (const o of [{}, { faim: 5, effet: -1 }, EN_ROUTE]) {
-    const v = lire({ ...o, gisements }), q = pageDe(v, { l, h }); assert.deepEqual(q.s.ressenti.etiquettes, []); assert.deepEqual(q.s.vides, []); assert.ok(q.s.flocons.some(f => f.vide) && q.s.flocons.every(f => f.mot === null));
+    const v = lire({ ...o, gisements }), q = pageDe(v, { l, h }); assert.deepEqual(q.s.ressenti.etiquettes, []); assert.deepEqual(q.s.vides.map(w => w.texte), ['vide'], 'forme d\'avant : aucun'); assert.deepEqual(q.s.flocons.filter(f => f.mot !== null).map(f => f.vide), [true]);
     if (o === EN_ROUTE) { assert.equal(q.s.fleche.trait, true); assert.equal(q.s.fleche.texte, ''); } else assert.equal(q.s.fleche, null);
   }
 });

@@ -42,7 +42,8 @@ const POLICE_NUMERO = POLICE.replace(/^600 /, '700 ');   // (199 d) le numéro d
 // (lot U1a, U1-3 ; audit § 3.4) l'or de l'objectif : l'anneau et la plaque de son étiquette sur la toile
 const COULEUR_OBJECTIF = '#ffd27a';
 // (lot U1c, U1-10 ; audit § 3.4) le bleu d'Azur : son anneau et la plaque de son étiquette ; le texte sombre dessus
-const COULEUR_AZUR = '#6cb2ff', TEXTE_AZUR = '#04121f';
+export const COULEUR_AZUR = '#6cb2ff';
+const TEXTE_AZUR = '#04121f';
 /** (Lot U1a, U1-1) La police des étiquettes de la toile à l'échelle e de l'écran (echelle.js) : 14 px à 1, 19 px à 1,35. */
 export const policeToile = e => (e === 1 ? POLICE : `600 ${Math.round(TAILLE_TEXTE * e)}px system-ui, -apple-system, "Segoe UI", sans-serif`);
 const AUCUNE_PLACE = Object.freeze([]);   // (décision 91 a) aucune place du bandeau à éviter
@@ -1308,7 +1309,9 @@ const COULEURS = {
   coupe: '#ff9a86', ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
 };
 // les pointillés, faits une fois (setLineDash recopie sa liste)
-const PLEIN = [], TIRETS_FACE = [5, 4], TIRETS_LOBE = [4, 3], TIRETS_VIDE = [3, 4], TIRETS_ATTENTE = [3, 3], TIRETS_RUBAN = [8, 6], POINTILLE_REPERE = [6, 5];
+const PLEIN = [], TIRETS_FACE = [5, 4], TIRETS_LOBE = [4, 3], TIRETS_VIDE = [3, 4], TIRETS_ATTENTE = [3, 3], TIRETS_RUBAN = [8, 6];
+/** Les tirets du cercle d'Azur, son cœur hors de ta vue ; la page des gestes trace le même (228 d). */
+export const POINTILLE_REPERE = [6, 5];
 // L'éclat d'un flocon (0,35 à 0,8 selon ce qu'il lui reste) par seizièmes : ses dégradés et ses couleurs sont faits une
 // fois par cran, plus jamais à chaque image.
 const CRANS_ECLAT = 16;

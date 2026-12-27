@@ -19,7 +19,7 @@ const arret = (numero, cause) => ({ numero, cause, t0: 250, fin: 0, org: 2, rang
 
 /** Un bras dans cet état, seul : sa pastille, et ce que la première fois en dirait. `dite` : la cause est dite ; sinon l'écran la sait et attend. */
 function pastille(cause, dans, dite = true) {
-  const v = lire([], { epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), coupe = cause === 'coupe' ? { ax: 57, ay: 40, x: 55, y: 42 } : null;
+  const v = lire([], { taches: [], epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), coupe = cause === 'coupe' ? { ax: 57, ay: 40, x: 55, y: 42 } : null;
   const q = pageDe(v, { modele: m => { m.services.push(service(1, 60, 40, { dans, coupe })); (dite ? m.arrets : m.causes ??= []).push(arret(1, cause)); } }), [o] = q.signes.pose.filter(p => p.genre === 'bras');
   return { q, o, nom: o === undefined ? null : `${o.nom} ${o.couleur}`, premiers: SIGNES_DITS.filter((_, k) => q.signes.premiers[k] !== null) };
 }

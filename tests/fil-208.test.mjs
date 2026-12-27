@@ -34,8 +34,8 @@ test('208 b, 3 : la croix plus près de l\'épingle que le bout du bras : le tra
   for (const ou of [[64, 47], [64, 58]]) { const [fil] = traits(page({ ou, bout: segment(66, 52, 74, 52) })).filter(t => t.couleur === ORANGE && t.tirets === 2), L = fil.bouts[0], fin = L.at(-1), d = ([x, y]) => Math.hypot(x - ou[0], y - ou[1]); assert.deepEqual(L[0], ou); for (const p of L) assert.ok(d(p) <= d(fin) + 1e-9, `${ou} : ${JSON.stringify(L)}`); }
 });
 test('208 b, 3 : la pastille « cœur, croix, tiret » n\'existe plus ; le compte revient à côté de l\'épingle dans les dix dernières secondes', () => {
-  assert.equal(DESSIN.DESSINS.rompu, undefined); assert.deepEqual(page().signes.pose, []);
-  const q = page({ sans: 215, reste: 85 }), [o, ...plus] = q.signes.pose; assert.equal(plus.length, 0); assert.deepEqual([o.genre, o.couleur, net(o.texte)], ['bras', ORANGE, 'Appel s\'éteint : 8 s']); assert.equal(q.s.ressenti.traits[0].coupe, true);
+  assert.equal(DESSIN.DESSINS.rompu, undefined); assert.deepEqual(page().signes.pose.map(o => o.genre), ['brasCoupe'], '(228 a) forme d\'avant : rien, et sa croix lue « bloqué »');
+  const q = page({ sans: 215, reste: 85 }), [mot, o, ...plus] = q.signes.pose; assert.equal(plus.length, 0); assert.equal(net(mot.texte), 'Bras coupé'); assert.deepEqual([o.genre, o.nom, o.couleur, net(o.texte)], ['bras', 'croix', ORANGE, 'Appel s\'éteint : 8 s']); assert.equal(q.s.ressenti.traits[0].coupe, true);
 });
 test('208 b, 3 : un bras relié garde son trait, sans croix ni pointillé orange ; et le liseré orange n\'y vient que dans ses dix dernières secondes', () => {
   const entier = page({ tronc: [...goutte(52, 52), ...segment(55, 52, 62, 52)] }); assert.equal(entier.s.ressenti.traits[0].coupe, false); assert.equal(traits(entier).filter(t => t.couleur === ORANGE).length, 0);

@@ -13,7 +13,7 @@
 // seconde : dans la seconde qui suit une rupture, l'aperçu les voit avant elle.
 import { tronquer } from './garde.js';
 import { gisementDe } from './vue-ecran.js';
-import { JOUEUR, PROPRIO_MUR, RAISONS, CO_X, CO_Y, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES } from './lecteur-trame.js';
+import { JOUEUR, PROPRIO_MUR, RAISONS, CO_X, CO_Y, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES, CE_M, CE_LARGEUR } from './lecteur-trame.js';
 
 /** Le nombre de jalons d'une Route, et la portée d'un Appel en cellules (parametres.js, porteeIntention). */
 export const JALONS_MIN = 2, JALONS_MAX = 4, PORTEE_JALON = 60;
@@ -112,6 +112,13 @@ export function corpsRelie(vue) {
 export function corpsMarque(vue) { const t = tamponsDe(vue.N); corpsRelieDans(vue, t); return t.vu; }
 /** (Décision 208, lot T2b-4) De même, celles qui tiennent un flocon (tenue.js) : reliées à un cœur qui n'est pas provisoire. Un autre tableau que corpsMarque. */
 export function corpsQuiTient(vue) { const t = tamponsDe(vue.N).tient; corpsRelieDans(vue, t, false); return t.vu; }
+/** (Décision 228 a) La part détachée de ton corps dont la cellule `c` fait partie : `n` ses cellules, `m` sa matière (champ 2) ; zéro si `c` est reliée à un cœur, ou n'est pas à toi. */
+export function partDe(vue, c) {
+  const t = tamponsDe(vue.N), debut = corpsRelieDans(vue, t); let n = debut, m = 0; if (vue.proprio[c] !== JOUEUR || t.vu[c] !== 0) return { n: 0, m };
+  t.vu[c] = 1; t.corps[n++] = c; n = repandre(vue, t, debut, n);
+  for (let k = debut; k < n; k++) { const i = t.corps[k]; m += vue.cellules[CE_LARGEUR * i + CE_M]; t.vu[i] = 0; }   // (corpsMarque lit le même tableau)
+  return { n: n - debut, m };
+}
 /**
  * (Décision 190 e) Où ton corps vient de se rompre : combien de cellules a le plus gros morceau, encore vivant et relié à aucun de tes cœurs, qui touche la cellule
  * morte `c` (un des huit pas) ; 0 sans morceau.
@@ -176,6 +183,11 @@ export function manqueDeRoute(vue, p, c) {
 }
 /** Dans `dist` (Int32Array de N cases) : les distances à la cellule c (distancesA), INATTEIGNABLE sans chemin. */
 export function distancesVers(vue, c, dist) { const t = tamponsDe(vue.N); distancesA(vue, c, t); dist.set(t.dist); }
+/** (Décision 228 a) Dans `dist`, les mêmes en cases, une diagonale valant un pas, comme l'œil les compte ; −1 sans chemin. */
+export function casesVers(vue, c, dist) {
+  const { W, H, proprio } = vue, F = tamponsDe(vue.N).cellule; let n = 1; dist.fill(-1); dist[c] = 0; F[0] = c;
+  for (let k = 0; k < n; k++) { const i = F[k], x = i % W, y = (i - x) / W; for (let v = 0; v < 8; v++) { const j = pasOuvert(proprio, W, H, x, y, v); if (j >= 0 && dist[j] < 0) { dist[j] = dist[i] + 1; F[n++] = j; } } }
+}
 export const INATTEIGNABLE = LOIN;
 /**
  * Juge le jalon (x, y), étape partie de la cellule `depart` (−1 : le corps) : rend sa cause (CAUSES_JALON ; null s'il est accepté), et laisse

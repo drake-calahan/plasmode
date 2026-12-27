@@ -15,14 +15,20 @@
 // `passages` (208 b, 5) : les passages fermés, et ceux dont on sait par qui. `premieres` (206 b, 5) : la seconde où chaque signe se montre, et celle où sa phrase vient.
 // `croix` (225, vu à L30) : les croix d'un bras coupé de ton cœur, une par bras et par image ; celles que le mot d'un combat couvre (`mot`), celles qu'un signe couvre (`couvertes`, et `signes`, lequel) ;
 // les pastilles d'un bras coupé, et de celles-là, celles qui portent le signe d'un bras bloqué (`bloques`).
+// `coupes` (228 a) : les images où un bras est coupé de ton cœur à ce tic (`la`) ; celles où la carte dit « Bras coupé » (`dits`), où elle le dit deux fois (`deux`), où le mot est loin de sa croix, au bout d'un trait
+// (`loin`), où il couvre une croix (`sur`) ; et celles où le monde dit autre chose (`faux` : la part la plus proche de l'Appel est reliée à un cœur, verites-204.mjs).
+// `noms` (228 c) : les noms de structures que cette image pouvait montrer (`actifs`), ceux qu'elle montre (`montres`), et parmi eux ceux qui couvrent un contact, un cœur, une croix, un mot ou un signe, ou qui ont Azur
+// en vue à moins de six cases (`azur`).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { mesurerCarte, chargerEcran204, cellulesDeContact, presDuContact, PLANS_204 } from './carte-204.mjs';
+import { mesurerCarte, chargerEcran204, presDuContact, PLANS_204 } from './carte-204.mjs';
 import { TAILLES } from './bulles-190.mjs';
 import { SIGNES_DITS } from '../../src/interface/premieres.js';
 import { SIGNES_MAX } from '../../src/interface/signes.js';
 import { passageFerme } from '../../src/interface/textes/ressenti.js';
-import { TYPE_MORSURE, JOUEUR } from '../../src/interface/lecteur-trame.js';
+import { morceaux, brasVers } from './verites-204.mjs';
+import { estReste } from '../../src/interface/vue-ecran.js';
+import { TYPE_MORSURE, JOUEUR, SO_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES } from '../../src/interface/lecteur-trame.js';
 
 const BOUGE = 4, MINUTE = 600, TOUCHE = 12, SENS = 16, LOIN = 14;
 /** Une flèche posée, à la fin de son chemin : de sa pointe à la cellule du perdant la plus proche au contact, en px ; et celles du perdant qu'elle couvre (sa tête, sa hampe). */
@@ -46,20 +52,47 @@ export function lireCroix(M, camera, pose, modele, e = 1) {
   for (const o of pose) if (o.genre === 'bras' && (de(modele.arrets, o.numero) ?? de(modele.causes, o.numero))?.cause === 'coupe') { r.pastilles++; if (o.nom === 'barre') r.bloques++; }
   return r;
 }
+/** (228 a) « Bras coupé » à cette image, et ce qu'en dit le monde `m`, au même tic. */
+export function lireCoupes(M, camera, pose, modele, m, e = 1) {
+  const r = { la: 0, dits: 0, deux: 0, loin: 0, sur: 0, faux: 0, decale: 0 }, p = { x: 0, y: 0 }, L = pose.filter(o => o.genre === 'brasCoupe'); if (modele.services.some(q => q.rompu === true && (q.coupe ?? null) !== null)) r.la = 1;
+  if (L.length === 0) return r; r.dits = 1; if (L.length > 1) r.deux = 1;
+  for (const o of L) {
+    if (Math.hypot(Math.max(0, Math.abs(o.x - o.ax) - o.l / 2), Math.max(0, Math.abs(o.y - o.ay) - o.h / 2)) > (CROIX + LOIN) * e) r.loin = 1;
+    for (const q of modele.services) { const f = q.coupe ?? null; if (f === null) continue; M.versEcranDans(camera, 2 * f.x + 1, 2 * f.y + 1, p, 0.5); if (Math.abs(o.x - p.x) < o.l / 2 + CROIX * e && Math.abs(o.y - p.y) < o.h / 2 + CROIX * e) r.sur = 1; }
+    const w = m === null ? null : m(o.numero); if (w === null) r.decale = 1; else if (w.relie !== false) r.faux = 1;
+  }
+  return r;
+}
+/** (228 c) Les noms de structures d'une image, et ce qu'ils couvrent. */
+export function lireNoms(M, vue, camera, noms, actives, contacts, pose, modele, e = 1) {
+  const r = { actifs: actives.length, montres: noms.length, contact: 0, coeur: 0, croix: 0, signe: 0, azur: 0 }, p = { x: 0, y: 0 }, c = camera.echelle, W = vue.W, ou = (x, y) => M.versEcranDans(camera, 2 * x + 1, 2 * y + 1, p, 0.5), sur = (b, x, y, l, h) => x + l / 2 > b.x && x - l / 2 < b.x + b.l && y + h / 2 > b.y && y - h / 2 < b.y + b.h;
+  for (const { boite: b } of noms) {
+    if (contacts.some(i => { ou(i % W, Math.floor(i / W)); return sur(b, p.x, p.y, c, c); })) r.contact++;
+    let coeur = false; for (let k = 0; k < CO_LIGNES; k++) if (vue.coeurs[k * CO_LARGEUR + CO_X] >= 0) { ou(vue.coeurs[k * CO_LARGEUR + CO_X], vue.coeurs[k * CO_LARGEUR + CO_Y]); coeur ||= sur(b, p.x, p.y, 12 * e, 12 * e); } if (coeur) r.coeur++;
+    if (modele.services.some(q => { const f = q.coupe ?? null; if (f === null) return false; ou(f.x, f.y); return sur(b, p.x, p.y, 2 * CROIX * e, 2 * CROIX * e); })) r.croix++;
+    if (pose.some(o => sur(b, o.x, o.y, o.l, o.h))) r.signe++;
+    let pres = false; for (let i = 0; i < vue.N && !pres; i++) { const o = vue.proprio[i]; if (o <= JOUEUR || o > SO_LIGNES || vue.revele[i] !== 1 || estReste(vue, i)) continue; ou(i % W, Math.floor(i / W)); pres = Math.hypot(Math.max(0, b.x - p.x, p.x - b.x - b.l), Math.max(0, b.y - p.y, p.y - b.y - b.h)) < 5.99 * c; } if (pres) r.azur++;
+  }
+  return r;
+}
 const unir = (a, b) => { for (const [k, n] of Object.entries(b)) if (typeof n === 'number') a[k] = (a[k] ?? 0) + n; else unir(a[k] ??= {}, n); return a; };
 /** Une partie : `{ bilans, tailles: [{ taille, minutes: [sauts], images, pres, sur }], bras, passages, premieres }`. */
 export function mesurerSignes(M, plan, graine, { tailles = TAILLES, fin = null } = {}) {
-  const T = tailles.map(t => ({ taille: t.join('x'), minutes: {}, tours: {}, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0, mots: 0, dits: 0, loin: 0 }, images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, croix: {}, places: new Map(), sautent: {} })), bras = { arretes: 0, sans: 0, cas: [] }, courants = new Map(), passages = { tous: 0, dits: 0 }, vus = new Set(), premieres = {};
-  const suivre = ({ k, vue, signes, ressenti, premieres: P, camera, d }) => {
+  const T = tailles.map(t => ({ taille: t.join('x'), minutes: {}, tours: {}, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0, mots: 0, dits: 0, loin: 0 }, images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, croix: {}, coupes: {}, noms: {}, places: new Map(), sautent: {} })), bras = { arretes: 0, sans: 0, cas: [] }, courants = new Map(), passages = { tous: 0, dits: 0 }, vus = new Set(), premieres = {};
+  const jugee = new Map(); let ticJuge = -1;
+  // le bras de cette épingle, dans le monde qui vient de jouer ce tic (il compte déjà le suivant) ; null, s'il est ailleurs, ou si l'épingle n'y est plus
+  const juger = (vue, monde) => n => { const w = monde(); if (w.tic !== vue.tic + 1) return null; if (ticJuge !== vue.tic) { ticJuge = vue.tic; jugee.clear(); } if (!jugee.has(n)) { const q = w.organismes[JOUEUR].etat.intentions.find(q => q.n === n); jugee.set(n, q === undefined ? null : brasVers(w, morceaux(w, JOUEUR), q)); } return jugee.get(n); };
+  const suivre = ({ k, vue, signes, ressenti, premieres: P, camera, d, noms, actives, contacts, monde }) => {
     const t = T[k], m = Math.floor(vue.tic / MINUTE), avant = t.places; t.places = new Map(); t.images++; if (signes.pose.length > 0) { t.minutes[m] ??= 0; t.tours[m] ??= 0; }
     unir(t.croix, lireCroix(M, camera, signes.pose, ressenti, Math.max(1, d.e)));
-    const contacts = cellulesDeContact(vue); let n = 0, sur = false; const vives = signes.front.fleches.filter(f => f.vive); t.fleches.vives += vives.length; if (vives.some(f => f.mot)) t.fleches.mots++;
+    unir(t.coupes, lireCoupes(M, camera, signes.pose, ressenti, juger(vue, monde), Math.max(1, d.e))); unir(t.noms, lireNoms(M, vue, camera, noms, actives, contacts, signes.pose, ressenti, Math.max(1, d.e)));
+    let n = 0, sur = false; const vives = signes.front.fleches.filter(f => f.vive); t.fleches.vives += vives.length; if (vives.some(f => f.mot)) t.fleches.mots++;
     for (const o of signes.pose) {
       if (o.genre === 'bras' && o.part >= 0) { t.comptes++; if (o.texte === null) t.muets++; }
       const q = avant.get(o.cle); t.places.set(o.cle, { x: o.x, y: o.y, dx: o.x - o.ax, dy: o.y - o.ay, azur: o.azur });
       // il a bougé à l'écran, et son écart à ce qu'il nomme a changé : il n'a pas seulement suivi son épingle
       if (q !== undefined && Math.hypot(q.x - o.x, q.y - o.y) > BOUGE && Math.hypot(q.dx - o.x + o.ax, q.dy - o.y + o.ay) > BOUGE) if ((o.genre === 'combat' || o.genre === 'perte') && q.azur !== o.azur) t.tours[m] += o.genre === 'combat' ? 1 : 0; else if (o.genre === 'perte' && saSuite(o, avant, signes.pose)) t.sautent.suite = (t.sautent.suite ?? 0) + 1; else { t.minutes[m]++; t.sautent[o.genre] = (t.sautent[o.genre] ?? 0) + 1; }
-      const b = { x: o.x - o.l / 2, y: o.y - o.h / 2, l: o.l, h: o.h }; if (o.genre !== 'combat' && o.genre !== 'perte' && contacts.length > 0 && presDuContact(vue, contacts, camera, b, M.versEcranDans)) n++;
+      const b = { x: o.x - o.l / 2, y: o.y - o.h / 2, l: o.l, h: o.h }; if (o.genre !== 'combat' && o.nom !== 'mot' && contacts.length > 0 && presDuContact(vue, contacts, camera, b, M.versEcranDans)) n++;
       if (o.genre === 'combat') { const l = pointeDe(M, vue, camera, contacts, o, !o.azur), F = t.fleches; F.montrees++; if (o.relie) F.trait++; else if (l.loin <= TOUCHE + 0.01 || contacts.length === 0) F.touche++; if (l.couvre > 0) F.perdant++; continue; }
       if (o.genre === 'perte') { t.fleches.dits++; if (Math.hypot(Math.max(0, Math.abs(o.x - o.ax) - o.l / 2), Math.max(0, Math.abs(o.y - o.ay) - o.h / 2)) > LOIN * Math.max(1, d.e)) t.fleches.loin++; }
       if (contacts.length > 0 && presDuContact(vue, contacts, camera, b, M.versEcranDans, 0.5)) sur = true;
@@ -86,7 +119,7 @@ const quantile = (L, q) => (L.length === 0 ? null : [...L].sort((a, b) => a - b)
 /** Les parties réunies. */
 export function resumerSignes(L) {
   const R = { parties: L.length, orphelines: L.reduce((a, p) => a + p.orphelines, 0), tailles: {}, bras: null, passages: null, premieres: {} };
-  for (const p of L) for (const t of p.tailles) { const r = R.tailles[t.taille] ??= { images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, minutes: [], tours: [], sautent: {}, croix: { vues: 0, mot: 0, couvertes: 0, signes: {}, pastilles: 0, bloques: 0 }, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0, mots: 0, dits: 0, loin: 0 } }; unir(r.croix, t.croix ?? {}); r.images += t.images; r.pres += t.pres; r.sur += t.sur; r.comptes += t.comptes; r.muets += t.muets; r.minutes.push(...t.minutes); r.tours.push(...t.tours); for (const k of Object.keys(r.fleches)) r.fleches[k] += t.fleches[k]; for (const [g, n] of Object.entries(t.sautent)) r.sautent[g] = (r.sautent[g] ?? 0) + n; }
+  for (const p of L) for (const t of p.tailles) { const r = R.tailles[t.taille] ??= { images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, minutes: [], tours: [], sautent: {}, croix: { vues: 0, mot: 0, couvertes: 0, signes: {}, pastilles: 0, bloques: 0 }, coupes: { la: 0, dits: 0, deux: 0, loin: 0, sur: 0, faux: 0, decale: 0, parPlan: {} }, noms: { actifs: 0, montres: 0, contact: 0, coeur: 0, croix: 0, signe: 0, azur: 0 }, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0, mots: 0, dits: 0, loin: 0 } }; unir(r.croix, t.croix ?? {}); unir(r.coupes, t.coupes ?? {}); unir(r.coupes.parPlan, { [p.plan]: { dits: t.coupes?.dits ?? 0, faux: t.coupes?.faux ?? 0 } }); unir(r.noms, t.noms ?? {}); r.images += t.images; r.pres += t.pres; r.sur += t.sur; r.comptes += t.comptes; r.muets += t.muets; r.minutes.push(...t.minutes); r.tours.push(...t.tours); for (const k of Object.keys(r.fleches)) r.fleches[k] += t.fleches[k]; for (const [g, n] of Object.entries(t.sautent)) r.sautent[g] = (r.sautent[g] ?? 0) + n; }
   for (const r of Object.values(R.tailles)) { const m = r.minutes, avec = m.map((n, k) => n + r.tours[k]), F = r.fleches; Object.assign(r, { tours: { parMinute: Math.round(100 * r.tours.reduce((a, b) => a + b, 0) / Math.max(1, m.length)) / 100, avec: { mediane: quantile(avec, 0.5), p95: quantile(avec, 0.95), pire: Math.max(0, ...avec) } }, fleches: { muettes: pc(F.vives - F.montrees, F.vives), touche: pc(F.touche, F.montrees), trait: pc(F.trait, F.montrees), perdant: pc(F.perdant, F.montrees), motsMuets: pc(F.mots - F.dits, F.mots), motsLoin: pc(F.loin, F.dits) }, pres: pc(r.pres, r.images), sur: pc(r.sur, r.images), muets: pc(r.muets, r.comptes), croix: { ...r.croix, mot: pc(r.croix.mot, r.croix.vues), couvertes: pc(r.croix.couvertes, r.croix.vues), bloques: pc(r.croix.bloques, r.croix.pastilles) }, sauts: { mediane: quantile(m, 0.5), p95: quantile(m, 0.95), pire: Math.max(0, ...m), tenu: pc(m.filter(n => n <= 2).length, m.length) }, minutes: m.length }); }
   const cas = L.flatMap(p => p.bras.cas.map(c => ({ plan: p.plan, graine: p.graine, ...c }))), som = f => L.reduce((a, p) => a + f(p), 0);
   R.bras = { arretes: som(p => p.bras.arretes), sans: som(p => p.bras.sans), part: pc(som(p => p.bras.sans), som(p => p.bras.arretes)), cas: cas.length, longs: cas.filter(c => c.fin - c.tic >= 20).length, attente: cas.filter(c => c.etat === 'attente').length };
