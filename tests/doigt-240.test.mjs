@@ -1,0 +1,94 @@
+// Décisions 240 (c) et 245 (c) du J3 (cahier, § 0.122 et § 0.127), lot T2b-17 : le doigt. Ce que le contrôle fait d'un toucher, d'un glissement, d'un appui long.
+// Les défauts viennent d'un joueur au doigt (390 × 844) et du banc tools/sondes/doigt-236.mjs. Mutations : tools/sondes/mutations-t2b17.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/interface/lecteur-trame.js';
+import { VERROU_REGLAGE } from '../src/interface/controle.js';
+import { VERROU_REGLAGE as REGLE_VERROU } from '../src/logique/parametres.js';
+import { scene } from '../src/interface/lentilles.js';
+import { panneauPouls } from '../src/interface/hud.js';
+import { surLaLame, traitALaPortee } from '../src/interface/offre.js';
+import { parade } from '../src/interface/parer.js';
+import { banc, TOUT, CORPS, AZUR as ELLE } from './aides/ordres-s2c1.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { bancBras, HAUT } from './aides/relier-s2c3.mjs';
+import { goutte, segment } from './aides/eveil-trame.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+
+const AZUR = 2, R = F.RAISONS, net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\'');
+const conforme = t => { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.doesNotMatch(t, /—|–/); };
+const doigt = (o = {}) => banc({ genre: 'doigt', largeur: 390, hauteur: 844, ...o });
+
+// ---------------------------------------------------------------- les feuilles et la vue
+
+test('245 (c) : la case du revenu ouvre son panneau, et le referme ; d\'une autre feuille, elle l\'ouvre', () => {
+  const b = doigt(); b.ctl.bouton('bilan'); assert.equal(b.etat().feuille?.genre, 'bilan');
+  b.ctl.bouton('bilan'); assert.equal(b.etat().feuille, null, 'retouchée, elle ferme');
+  b.ctl.bouton('pouls'); b.ctl.bouton('bilan'); assert.equal(b.etat().feuille?.genre, 'bilan'); b.ctl.bouton('bilan'); assert.equal(b.etat().feuille, null);
+});
+
+test('245 (c) : glisser la vue, une feuille ouverte : la feuille se ferme et la vue suit le doigt, du même geste', () => {
+  // au doigt, deux doigts font glisser la vue ; un aperçu ouvert, lui, garde son geste : le glissement le ferme et ne bouge rien
+  const pousser = b => {
+    const p = (phase, id, x, y) => b.ctl.gestes.pointeur({ phase, id, x, y, t: 5000 + 30 * p.n++, genre: 'doigt', bouton: 0 }); p.n = 0;
+    p('bas', 1, 150, 400); p('bas', 2, 220, 400); for (let k = 1; k <= 6; k++) { p('bouge', 1, 150 + 10 * k, 400 + 5 * k); p('bouge', 2, 220 + 10 * k, 400 + 5 * k); } p('haut', 1, 210, 430); p('haut', 2, 280, 430);
+    return [b.camera.cx, b.camera.cy];
+  };
+  const zoom = o => { const b = doigt(o); b.ctl.bouton('plus'); b.ctl.bouton('plus'); b.attendre(1000); return b; };
+  const libre = zoom(), avant = [libre.camera.cx, libre.camera.cy], apres = pousser(libre); assert.ok(Math.hypot(apres[0] - avant[0], apres[1] - avant[1]) > 3, `le témoin bouge : ${avant} → ${apres}`);
+  for (const nom of ['bilan', 'pouls']) { const b = zoom(); b.ctl.bouton(nom); assert.ok(b.etat().feuille); assert.deepEqual(pousser(b), apres, nom); assert.equal(b.etat().feuille, null, nom); }
+});
+
+// ---------------------------------------------------------------- les réglages
+
+// le tableau de bord : les trois réglages et la fin de verrou la plus lointaine (trame.js) ; un banc dont le panneau Pouls est ouvert
+const tableau = ({ cran = 1, curiosite = 1, garde = 0.6, verrou = -1 } = {}) => { const t = new Array(F.TB_LARGEUR).fill(0); t[F.TB_CRAN] = cran; t[F.TB_CURIOSITE] = curiosite; t[F.TB_PHI_COEUR] = garde; t[F.TB_VERROU] = verrou; return { j2: { ...codeAzur(CORPS.length, ELLE.length), tableauBord: [t] } }; };
+const pouls = o => { const b = doigt({ monde: tableau(o) }); b.ctl.bouton('pouls'); return b; };
+const cran = (b, v, p = 'cran') => b.ctl.bouton('cran', p, v), arret = b => { b.ctl.bouton('pause'); assert.equal(b.etat().pause, true); return b; };
+const panneau = b => panneauPouls(b.vue, TOUT, b.etat().reglages, b.etat().verrous, b.etat().reglagesTenus);
+test('245 (c) : un choix fait à l\'arrêt se reprend avant de partir : rien ne part à l\'arrêt, le dernier choix part à la reprise, et revenir au réglage d\'avant n\'envoie rien', () => {
+  const b = arret(pouls()); assert.equal(cran(b, 2), true); assert.equal(cran(b, 4), true, 'il change d\'avis');
+  assert.deepEqual(b.soumis, []); assert.deepEqual(b.etat().reglages, { cran: 4 }); assert.equal(b.etat().refus, null);
+  const etat = net(panneau(b).rangees[0].etat); assert.equal(etat, 'Fort · part à la reprise'); conforme(etat); assert.equal(panneau(b).rangees[0].crans.find(c => c.courant).effet, 'part à la reprise');
+  b.ctl.bouton('pause'); assert.deepEqual(b.soumis, [{ type: 'regler', parametre: 'cran', valeur: 4 }], 'à la reprise, une seule commande');
+  assert.equal(net(panneau(b).rangees[0].etat), 'Fort en cours · au prochain pouls');
+  assert.equal(cran(b, 1), false, 'parti, il ne se reprend plus'); assert.equal(b.etat().refus?.raison, R.verrou);
+  // chaque façon de repartir, une seule fois ; deux réglages, deux commandes
+  for (const reprise of [c => c.ctl.bouton('vitesse'), c => c.ctl.bouton('pause'), c => c.trame(tableau())]) { const c = arret(pouls()); cran(c, 2); cran(c, 2, 'curiosite'); reprise(c); assert.deepEqual(c.soumis.map(x => [x.parametre, x.valeur]), [['cran', 2], ['curiosite', 2]], String(reprise)); c.trame(tableau()); assert.equal(c.soumis.length, 2); }
+  // revenir au réglage que la trame tient : rien ne part, et rien ne se verrouille
+  const d = arret(pouls()); cran(d, 4); cran(d, 1); assert.equal(d.etat().reglages, null); d.ctl.bouton('pause'); assert.deepEqual(d.soumis, []);
+  // sous son verrou, à l'arrêt aussi, il se refuse dès le toucher ; en marche, il part tout de suite, comme avant
+  const v = pouls(); cran(v, 2); v.trame(tableau({ cran: 2, verrou: 602 })); arret(v); assert.equal(cran(v, 4), false); assert.equal(v.soumis.length, 1);
+  const e = pouls(); cran(e, 4); assert.equal(e.soumis.length, 1);
+});
+
+test('245 (c) : la fin du verrou est écrite là où l\'écran l\'annonce : dans le refus, en secondes, les mêmes qu\'au panneau, et elles baissent', () => {
+  // (forme d'avant : « Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls. », et le panneau n'en disait rien tant que la trame n'avait pas pris le choix)
+  const b = pouls(); cran(b, 4); assert.equal(cran(b, 1), false); assert.equal(net(b.ligne()), 'Réglage verrouillé : encore 30 s.'); conforme(net(b.ligne()));
+  b.trame(tableau({ cran: 4, verrou: b.vue.tic + 301 })); const fin = b.vue.tableauBord[F.TB_VERROU];
+  for (let k = 0; k < 40; k++) b.trame(tableau({ cran: 4, verrou: fin }));
+  assert.equal(cran(b, 2), false); const reste = Math.ceil((fin - b.vue.tic) / 10); assert.equal(net(b.ligne()), `Réglage verrouillé : encore ${reste} s.`); assert.equal(net(panneau(b).rangees[0].verrou), `verrouillé · ${reste} s`);
+  for (let k = 0; k < 20; k++) b.trame(tableau({ cran: 4, verrou: fin })); assert.equal(net(b.ligne()), `Réglage verrouillé : encore ${reste - 2} s.`);
+});
+
+// ---------------------------------------------------------------- la Lame et Relier
+
+const P = [66, 52], MOI = [...goutte(52, 52), ...segment(55, 52, 64, 52)], BRAS = [[66, 50], [66, 54], ...segment(66, 52, 84, 52)].map(([x, y]) => [x, y, AZUR]), SEUL = { budget: [0, 0, 0, 0, 0, 0, 0, 3] };   // (un lieu à `pousseChoisie` : la zone de la trame porte PL_TRAIT)
+const ciseaux = (s1 = {}) => { const b = doigt({ monde: { corps: MOI, etrangers: BRAS, epingles: [], structures: [], jetons: { libres: 2 }, j2: { ...codeAzur(MOI.length, BRAS.length), intentionsAutres: [[AZUR, F.GENRES_INTENTION.coupeEtrangere, ...P, -F.JOUEUR, 460]] }, s1: { ...SEUL, ...s1 } } }); b.vue.revele.fill(1); b.ordre('lame'); return b; };
+test('240 (c) : à la Lame, un trait tracé à travers les ciseaux pare, dans un sens comme dans l\'autre : si son cœur l\'arrête d\'un bout, la coupe part de l\'autre, et le trait sous le doigt le montre', () => {
+  const b0 = ciseaux(), p = parade(b0.vue, AZUR, ...P); assert.equal(p.raison, 0);
+  for (const s1 of [{}, { vivres: [66, 54, 200, 3, 0, 0] }, { vivres: [66, 50, 200, 3, 0, 0] }]) for (const [de, a] of [[[66, 48], [66, 56]], [[66, 56], [66, 48]]]) {
+    const b = ciseaux(s1); b.glisser(de, a); const c = b.etat().fantome ?? b.soumis[0]; assert.ok(c, JSON.stringify([s1, de, b.etat().refus, b.etat().message]));
+    const court = traitALaPortee(b.vue, c); assert.ok(c.cible === AZUR && surLaLame(court, ...P));
+  }
+});
+
+const toile = b => scene(b.vue, b.etat(), b.camera, { mesurer: t => 7 * t.length, sortie: {} });
+test('240 (c) : un Relier refusé montre les deux bras touchés, « 1 » et « 2 » ; le sol touché n\'en a qu\'un', () => {
+  for (const genre of ['doigt', 'souris']) {
+    const b = bancBras({ genre }); b.ordre('relier'); b.clic(HAUT); b.clic([66, 45]); assert.equal(b.soumis.length, 0); assert.notEqual(b.ligne(), null, 'il dit pourquoi');
+    const J = toile(b).ordres.jalons; assert.deepEqual(J.map(j => [j.rang, j.genre]), [[1, 'pose'], [2, 'refuse']], genre); const q = b.ecran([66, 45]); assert.ok(Math.hypot(J[1].x - q.x, J[1].y - q.y) <= 1, `${J[1].x},${J[1].y} ; ${q.x},${q.y}`);
+    const s = bancBras({ genre }); s.ordre('relier'); s.clic(HAUT); s.clic([30, 30]); assert.deepEqual(toile(s).ordres.jalons.map(j => [j.rang, j.genre]), [[1, 'pose']]);
+  }
+});
+test('245 (c) : la durée du verrou que l\'écran compte est celle de la règle', () => { assert.equal(VERROU_REGLAGE, REGLE_VERROU); });
