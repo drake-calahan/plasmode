@@ -61,7 +61,7 @@ export function vueRatee(e, { libres = 1 } = {}) {
 
 /**
  * Les deux toiles de la page qui écrivent sur la carte (lentilles.js, puis ecran-j2.js), dessinées une fois pour `vue` et `camera` comme
- * la page les dessine : `{ scene, azur, mots, ecrits }`. `ecrits` : chaque mot tracé, `{ texte, x, y }` à son centre, relevé sur les
+ * la page les dessine : `{ scene, azur, mots, ecrits, arcs }` (`arcs` : chaque cercle de la toile de l'écran du J2). `ecrits` : chaque mot tracé, `{ texte, x, y }` à son centre, relevé sur les
  * appels faits aux toiles (il ne dépend pas de ce que le contrôle en lit). `modele` : complète le modèle du ressenti avant la pose. `ouvert` : les
  * places que la toile évite (la feuille ouverte). `signes` (T2b-4, 206) : ceux de la page, dessinés après les deux toiles ; leurs mots muets le sont.
  */
@@ -82,7 +82,7 @@ export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, 
   ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, vue, camera, e, { solidite, besoins, muets: signes?.muets ?? null });
   if (signes !== null) signes.image(ecran.contexte(), { vue, camera, d: D, m: { emergences }, s: scene, modele: ressenti.modele, mots: ecran.mots(), noter: ecran.noter });
   noter(J2);
-  return { scene, azur: scene.azur ?? null, mots: typeof ecran.mots === 'function' ? ecran.mots() : null, ecrits };
+  return { scene, azur: scene.azur ?? null, mots: typeof ecran.mots === 'function' ? ecran.mots() : null, ecrits, arcs: J2.appels.filter(a => a[0] === 'arc').map(a => ({ x: a[1], y: a[2], r: a[3] })) };
 }
 
 /**
