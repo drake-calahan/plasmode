@@ -41,8 +41,8 @@ const MUTATIONS = [
   ['V3', 'son âge se dit toujours', SI, 'viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null', 'motAge(s)', par],
   ['V4', 'six cases comprises', SI, '(P[b + EP_Y] - y) ** 2 < PRES_SIGNE * PRES_SIGNE', '(P[b + EP_Y] - y) ** 2 <= PRES_SIGNE * PRES_SIGNE', par],
   ['V5', 'vu et perdu, deux marques : l\'une chasse l\'autre de sa place', SI, 'demander(\'coeurPerdu\', 4000,', 'demander(\'coeurPerdu\', 4001,', azu],
-  ['V6', 'son cœur hors de vue, le panneau ne le dit pas quand Azur a faim', TA, 'faim ? `${cache ? `${COEUR_PAS_EN_VUE} ` : \'\'}Azur a faim', 'faim ? `Azur a faim', par],
-  ['V7', 'ni la barre du portrait', TA, 'faim ? (cache ? `Cœur hors de vue, il a faim : encore ${mange}\\u00a0S` : `Azur a faim : plus que ${mange}\\u00a0S`)', 'faim ? `Azur a faim : plus que ${mange}\\u00a0S`', par],
+  ['V6', 'son cœur hors de vue et sans flocon, le panneau ne le dit pas', TA, '`${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} ne mange plus', '`Son cœur ne mange plus', par],   // (motif refondu, décision 246 : « Azur a faim » n'y est plus)
+  ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue, il\' : \'Son cœur\'} mange', '`Son cœur mange', par],   // (motif refondu, décision 246)
   ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur hors de vue, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
   ['V9', 'le toucher n\'ouvre pas sa feuille', ET, 'coeurPerdu: \'rivale\', ', '', par],
   // O : l'épingle bleue

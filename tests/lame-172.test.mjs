@@ -9,6 +9,7 @@ import { avancerPartie, creerJumelle, copierDans, mondeDe, prendreTrame, rendreT
 import { avancer, soumettre } from '../src/logique/monde.js';
 import { annulerFantome, lancerFantome } from '../src/jeu/fantome.js';
 import { TYPE_MORSURE } from '../src/logique/intention.js';
+import { prises } from './aides/lame.mjs';
 import { brasDeMorsure, refusCoupe } from '../src/interface/offre.js';
 import { tracerLumiereLame, COULEURS_LUMIERE } from '../src/interface/lumiere-lame.js';
 import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/interface/camera.js';
@@ -84,9 +85,11 @@ test('172 (c) 2 : la zone de la trame est celle de la règle, cellule par cellul
 });
 
 test('172 (c) 2 : l\'écran juge le trait comme la règle, Morsure posée comprise ; le long d\'une Morsure qui n\'a pas pris, il dit dans combien de secondes', () => {
-  const faux = [], dits = [];
+  const faux = [], dits = [], courts = [];
   sesTraits((v, trait, P, o) => {
-    const ecran = refusCoupe(v, commande(trait)), regle = jugement(P, trait), attente = ecran > REFUS_ECRAN.pasPrise && ecran <= REFUS_ECRAN.pasPrise + 6;
+    // (refondu, décision 224 a : la Lame s'arrête où s'arrête la portée ; un trait qui n'y touche rien d'elle ne part pas, et la règle n'en ôterait rien. Forme d'avant : il partait)
+    const ecran = refusCoupe(v, commande(trait)), regle = jugement(P, trait); if (ecran === REFUS_ECRAN.courte) { courts.push([o.graine, o.tic, regle === R.horsTerritoire, prises(P, commande(trait))]); return; }
+    const attente = ecran > REFUS_ECRAN.pasPrise && ecran <= REFUS_ECRAN.pasPrise + 6;
     if (!(attente ? regle === R.horsTerritoire : ecran === regle)) faux.push([o.graine, o.tic, trait, ecran, regle]);
     if (!attente) return;
     const secondes = ecran - REFUS_ECRAN.pasPrise, texte = net(texteCoupeRefusee(ecran, true));
@@ -98,7 +101,7 @@ test('172 (c) 2 : l\'écran juge le trait comme la règle, Morsure posée compri
     };
     dits.push([o.graine, o.tic, refuseA(secondes), refuseA(secondes - 1)]);
   });
-  assert.deepEqual(faux, []);
+  assert.deepEqual(faux, []); assert.ok(courts.length >= 5 && courts.every(c => c[2] === false && c[3] === 0), JSON.stringify(courts));
   assert.deepEqual(dits, [[21, 2140, false, true], [22, 2710, false, true], [22, 2710, false, true]], 'ses trois traits le long d\'une Morsure posée au même pouls');
 });
 
@@ -111,7 +114,8 @@ test('172 (c) 2 : un trait qui passe par un mur près de ton corps sans y finir 
     const t = prendreTrame(P), v = lecteur.lire(t.buffer), Z = v.porteeLame.map(o => o & ~F.PL_SOL_EN_PLAIE), passe = [76, 53, 85, 67], finit = [76, 53, 80, 60], l = cases(passe, v.W);
     assert.equal(Z[60 * v.W + 80], F.PL_BOUT); assert.ok(l.some(c => Z[c.i] === F.PL_BOUT) && l.every(c => Z[c.i] === 0 || (!c.bout && Z[c.i] === F.PL_BOUT)));
     assert.deepEqual([refusCoupe(v, commande(passe)), jugement(P, passe)], [R.horsTerritoire, R.horsTerritoire]);
-    assert.equal(refusCoupe(v, commande(finit)), jugement(P, finit)); assert.notEqual(jugement(P, finit), R.horsTerritoire);
+    // (224 a) accepté, et arrêté là : elle n'y a aucune cellule, l'écran ne la lance pas
+    assert.equal(refusCoupe(v, commande(finit)), REFUS_ECRAN.courte); assert.equal(prises(P, commande(finit)), 0); assert.notEqual(jugement(P, finit), R.horsTerritoire);
     rendreTrame(P, t.buffer); vus++;
   } });
   assert.equal(vus, 1);
@@ -141,7 +145,7 @@ test('172 (c) 2 : sans Appel libre, le bouton de la Lame et sa ligne d\'aide le 
   // (208 b, 5, réponse du 26/12) la case garde son nom ; la ligne dit le reste (tests/mots-208.test.mjs) ; forme d'avant : « Lame chez toi » sur la case
   b.image(repos, false, 0); assert.equal(mot(), 'Lame');
   b.image(arme, false, 0); assert.equal(aide(), 'Sans Appel libre, la Lame ne coupe que ton corps.');
-  b.image(arme, false, 1); assert.equal(mot(), 'Lame'); assert.match(aide(), /gratuit chez toi, 1 Appel chez une rivale$/);
+  b.image(arme, false, 1); assert.equal(mot(), 'Lame'); assert.match(aide(), /Le tien : gratuit\. Une rivale : 1 Appel\.$/);   // (refondu, décision 244)
   assert.equal(aideOrdre({ arme: null, lame: false, jalons: [] }, 0), null);
   // la case d'un lecteur d'écran garde le nom de l'ordre et la cause
   b.image(repos, false, 0); assert.match(net(role(parent, 'ordre-lame').getAttribute('aria-label') ?? ''), /^Lame, sans Appel libre$/);

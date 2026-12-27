@@ -9,6 +9,7 @@
 // pouls sous le cœur (suivi de « repu » tant qu'il l'est) ; les restes et le Revenu se posent d'abord, puis les tronçons
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
+import { COULEURS_LAME, tracerTraitLame } from './trace-lame.js';
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
 import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurCoupe, suitCoeur } from './vue-ecran.js';
@@ -27,7 +28,7 @@ import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteF
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, COEUR_AZUR, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
-import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban } from './trace-ordres.js';
+import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban, poserMotTrait, sousPanneau } from './trace-ordres.js';
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { demiPastille } from './dessins-signes.js';
@@ -78,7 +79,7 @@ function travail(sortie) {
       // la flèche : son trait brisé, `pas` segments par les points (px, py), de (x0, y0) à (x1, y1), et la place de son étiquette (x, y : le centre ; l × h)
       fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', court: '', trait: false, repu: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE, autre: 0.5, lCourt: 0.5, pas: 0, plein: 0, px: new Int32Array(PAS_FLECHE + 1), py: new Int32Array(PAS_FLECHE + 1),
         boites: Array.from({ length: PAS_FLECHE }, () => ({ l: 0.5, h: 0.5, x: 0.5, y: 0.5 })) },   // celles de ses segments (boitesDuTrajet)
-      ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, texte: ETIQUETTES.appel, n: 0, xs: [], ys: [] },
+      ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, de: 0.5, a: 0.5, texte: ETIQUETTES.appel, n: 0, xs: [], ys: [] },
       etiquettes: { posees: [], cachees: [] },
       p: { x: 0, y: 0 }, q: { x: 0, y: 0 },
       faits: new Int32Array(ST_LIGNES), ordre: new Int32Array(TR_LIGNES), choix: new Int32Array(EP_LIGNES),
@@ -90,10 +91,15 @@ function travail(sortie) {
   }
   return t;
 }
+// Un objet que la scène réutilise naît avec sa forme à lui, ses coordonnées en nombres à virgule. Né de `{}`, son champ `x` aurait celle de tous les objets vides du programme : un seul qui y range autre chose
+// qu'un nombre, et chaque `o.x = p.x` alloue 16 octets (244 : 155 octets de plus par redessin, pour un module de plus ailleurs). Leur prototype reste celui d'un objet simple.
+function Disque() { this.x = 0.5; this.y = 0.5; this.r = 0.5; }
+function Boite() { this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5; }
+Disque.prototype = Boite.prototype = Object.prototype;
 // l'objet de rang n de la liste l, pris dans sa réserve
-function objet(reserve, l, n) {
+function objet(reserve, l, n, Forme = Object) {
   let o = reserve[n];
-  if (o === undefined) { o = {}; reserve[n] = o; }
+  if (o === undefined) { o = new Forme(); reserve[n] = o; }
   l[n] = o;
   return o;
 }
@@ -479,7 +485,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const b = r * TA_LARGEUR;
     if (T[b + TA_NUMERO] < 0) continue;
     centreDans(camera, T[b + TA_CX], T[b + TA_CY], p);
-    const o = objet(R.taches, taches, n++);
+    const o = objet(R.taches, taches, n++, Disque);
     o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE];
   }
   tronquer(taches, n);
@@ -489,14 +495,14 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   for (let r = 0; r < GI_LIGNES; r++) {
     const b = r * GI_LARGEUR;
     if (G[b + GI_NUMERO] < 0) continue;
-    centreDans(camera, G[b + GI_X], G[b + GI_Y], p);
-    const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++);
+    centreDans(camera, G[b + GI_X] | 0, G[b + GI_Y] | 0, p);   // (`| 0` : des entiers lus d'un tableau à virgule ; un appel non déplié les mettrait en boîte)
+    const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++, Disque);
     o.numero = G[b + GI_NUMERO]; o.x = p.x; o.y = p.y; o.r = (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech; o.vide = !(reste > 0);
     o.mot = o.vide && !(muets !== null && muets.has('vide')) && !sousEpingle(vue, G[b + GI_X], G[b + GI_Y]) ? FLOCON_VIDE : null;   // (décision 157 k ; T2b-4, 206 : son cercle en tirets le dit)
     if (o.mot !== null) { o.motL = Math.round(mesurer(o.mot)) | 0; o.motH = (echelle > 1 ? Math.round(HAUTEUR_ETIQUETTE * echelle) : HAUTEUR_ETIQUETTE) | 0; }   // (163 c) sa place : un toucher y lit le flocon
     o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
     // (décision 172 c, vu aux captures) la boîte de son mot « vide » : aucun autre mot ne s'y pose (« Ton cœur a faim » l'avait couvert)
-    if (o.mot !== null) { const w = objet(R.vides, vides, nVides++); w.texte = o.mot; w.x = o.x; w.y = o.y; w.l = o.motL; w.h = o.motH; }
+    if (o.mot !== null) { const w = objet(R.vides, vides, nVides++, Boite); w.texte = o.mot; w.x = o.x; w.y = o.y; w.l = o.motL; w.h = o.motH; }
   }
   tronquer(flocons, n); tronquer(vides, nVides);
   sortie.objectif = anneauObjectifDans(vue, camera, echelle, t, mesurer);
@@ -517,24 +523,24 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const b = r * EP_LARGEUR;
     if (P[b + EP_NUMERO] === VIDE || tetesDe(vue, r, TETES).route) continue;   // (S1-2c1) une Route a ses jalons (trace-ordres.js)
     centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
-    const o = objet(R.epingles, epingles, n++);
+    const o = objet(R.epingles, epingles, n++, Disque);
     o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false; o.chiffre = numerotees ? CHIFFRES[r + 1] : ''; o.suit = suitCoeur(vue, r) === 1;
     if (P[b + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, P[b + EP_X], P[b + EP_Y])) {
-      const z = objet(R.zones, zones, nz++); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
+      const z = objet(R.zones, zones, nz++, Disque); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
     }
   }
   tronquer(zones, nz);
   // (S1-1b) pendant un glisser qui porte Tenir, le disque de la cellule du corps visée
   if (e.ruban && e.ruban.genre === 'tenir' && e.ruban.valide && !tenirAttire(vue, e.ruban.cx, e.ruban.cy)) {
     centreDans(camera, e.ruban.cx, e.ruban.cy, p);
-    const z = objet(R.zones, zones, nz++); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
+    const z = objet(R.zones, zones, nz++, Disque); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
     tronquer(zones, nz);
   }
   const j = jetonsVus(vue, sortie.jetons ??= { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] });
   for (let a = 0; a < j.attentes.length; a++) {
     const w = j.attentes[a];
     centreDans(camera, w.x, w.y, p);
-    const o = objet(R.epingles, epingles, n++);
+    const o = objet(R.epingles, epingles, n++, Disque);
     o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true; o.chiffre = ''; o.suit = false;
   }
   tronquer(epingles, n);
@@ -565,7 +571,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
       // (S1-2c2, 164 h) une Poussée en cours écrit son reste sur la tête : le numéro monte d'une étiquette
       const b = choix[k] * EP_LARGEUR, sommet = (tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE) + (aPoussee(vue, P[b + EP_NUMERO]) ? HAUTEUR_ETIQUETTE * echelle + 2 : 0);
       centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
-      const o = objet(R.marques, marques, n++);
+      const o = objet(R.marques, marques, n++, Boite);
       // (le rang posé au pixel entier : des nombres à virgule passés à la toile y seraient mis en boîte à chaque image ;
       // troisième contrôle du lot C, arbitrage 2, la question ouverte)
       o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = Math.round(p.x) | 0; o.y = Math.round(p.y - sommet - HAUTEUR_ETIQUETTE / 2 - 2) | 0;
@@ -581,16 +587,16 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   for (let r = 0; r < CO_LIGNES; r++) {
     const b = r * CO_LARGEUR;
     if (C[b + CO_X] < 0) continue;
-    const rayon = rayonCoeur(vue, r), o = objet(R.coeurs, coeurs, n++);
-    centreDans(camera, C[b + CO_X], C[b + CO_Y], p);
+    const rayon = rayonCoeur(vue, r), o = objet(R.coeurs, coeurs, n++, Disque);
+    centreDans(camera, C[b + CO_X] | 0, C[b + CO_Y] | 0, p);
     o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6; o.second = (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0;
     const k = lobeDe(vue, r, lobe);
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
-    if (r === mene) { fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, false, false, false, ordreDuCoeur(vue, r)); fleche.repu = false; }
+    if (r === mene) { fleche = flecheFaim(vue, camera, r, C[b + CO_X] | 0, C[b + CO_Y] | 0, o, t, mesurer, eviterBulle, false, false, false, ordreDuCoeur(vue, r)); fleche.repu = false; }
     const marche = mene < 0 && fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME ? marcheDuCoeur(vue, r) : FAIM_MUETTE;
     if (marche === null || marche === 0 || marche === -1) {   // (décision 157 e) avant son premier pas, l'étiquette datée de ressenti.js suffit
       const repu = (C[b + CO_REPU] & 1) === 1;
-      fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), repu, 0);
+      fleche = flecheFaim(vue, camera, r, C[b + CO_X] | 0, C[b + CO_Y] | 0, o, t, mesurer, eviterBulle, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), repu, 0);
       // (lot U1b, U1-7 ; audit D7) un cœur repu (bit du nutriment S) et affamé à la fois : « Cœur repu » le dit au panneau
       // Économie ; « Cœur affamé » se tait, la flèche reste, à 50 % au dessin (repu) ; sans trait, rien
       fleche.repu = repu; if (repu && !fleche.trait) fleche = null;
@@ -607,6 +613,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   tronquer(contours, t.nContours);
   let ruban = null;
   if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; const doute = e.visee?.limite === true; ruban.valide = !!e.ruban.valide && !(e.visee && e.visee.refus) && !doute; ruban.texte = MOTS_RUBAN[e.ruban.genre] ?? ETIQUETTES.appel;
+    ruban.de = e.ruban.de ?? 0; ruban.a = e.ruban.a ?? 1;   // (224 a) où la Lame s'arrête (trace-lame.js)
     // (205 c) un Appel qui irait droit : le ruban suit son passage, du bras qui servira à la cible ; `n` points, 0 : de la cellule attrapée au doigt. À la limite de la portée aussi, mais gris et en tirets
     const l = (ruban.valide || doute) && e.visee ? e.visee.trait ?? null : null;
     ruban.n = l === null ? 0 : l.length / 2;
@@ -1301,6 +1308,10 @@ function glyphesSites(vue, camera, sortie) {
 // (sprint S1, lot S1-1b) le mot du ruban d'un glisser qui porte l'ordre Tenir
 /** (S1-1d) Le mot du trait de coupe. */
 const TEXTE_COUPE = 'Coupe';
+/** (Décision 236 c) Le mot du trait que l'écran propose, contre lui ; le même que celui de sa bulle. */
+const TEXTE_ICI = 'Coupe ici';
+/** (235) La Lame armée, sa bulle s'est fermée : le mot du trait dit aussi ce qui s'ensuit pour Azur, s'il y a la place. */
+const TEXTE_ICI_SUITE = `${TEXTE_ICI}\u00a0: son cœur ne mangera plus`;
 const TEXTE_TENIR = 'Tenir';
 /** (décision 163 a) Le mot écrit au bout du ruban, par le genre de l'ordre ; tout autre : « Appel ». Avant, une Morsure s'y lisait « Appel ». */
 const MOTS_RUBAN = Object.freeze({ tenir: TEXTE_TENIR, lame: TEXTE_COUPE, morsure: 'Morsure', relier: 'Relier' });
@@ -1315,7 +1326,7 @@ const COULEURS = {
   solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)',
   // les couleurs des souches, par organisme (1 : toi ; 2 à 4 : les rivales)
   souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
-  coupe: '#ff9a86', ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
+  ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
 };
 // les pointillés, faits une fois (setLineDash recopie sa liste)
 const PLEIN = [], TIRETS_FACE = [5, 4], TIRETS_LOBE = [4, 3], TIRETS_VIDE = [3, 4], TIRETS_ATTENTE = [3, 3], TIRETS_RUBAN = [8, 6];
@@ -1559,26 +1570,51 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   }
   // `haut` : de combien l'étiquette se tient au-dessus du doigt ; plus haut quand un jalon s'y trace (161 d : la goutte « 2 » du second bras)
   const MOT_RUBAN = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 };
-  function tracerRuban(r, largeur, hauteur, haut, eviter) {
-    // (S1-1d, § 3.3 point 5) un trait de coupe : fin, sur un liseré noir, de la couleur des ruptures ; avant, le ruban « Appel »
-    const coupe = r.texte === TEXTE_COUPE;
-    if (coupe) {
-      ctx.strokeStyle = COULEURS.fond; ctx.lineWidth = 6; ctx.setLineDash(PLEIN);
-      ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
+  function tracerRuban(r, largeur, hauteur, haut, eviter, filet) {
+    // (S1-1d, § 3.3 point 5) un trait de coupe : fin, sur un liseré noir, de la couleur des ruptures ; avant, le ruban « Appel » ; (224 a) il s'arrête où la Lame s'arrête
+    if (r.texte === TEXTE_COUPE) tracerTraitLame(ctx, r);
+    else {
+      ctx.strokeStyle = r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
+      ctx.beginPath();
+      if (r.n > 0) { ctx.moveTo(r.xs[0], r.ys[0]); for (let k = 1; k < r.n; k++) ctx.lineTo(r.xs[k], r.ys[k]); } else { ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); }
+      ctx.stroke();
+      ctx.setLineDash(PLEIN);
     }
-    ctx.strokeStyle = coupe && r.valide ? COULEURS.coupe : r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = coupe ? 2.5 : 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
-    ctx.beginPath();
-    if (r.n > 0) { ctx.moveTo(r.xs[0], r.ys[0]); for (let k = 1; k < r.n; k++) ctx.lineTo(r.xs[k], r.ys[k]); } else { ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); }
-    ctx.stroke();
-    ctx.setLineDash(PLEIN);
     // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)
     MOT_RUBAN.l = mesurer(r.texte); MOT_RUBAN.h = hauteurEtiquette;
+    // (227) hors du filet de son repas aussi, s'il reste une place
+    if (filet.length > 0) { poserRuban(MOT_RUBAN, r, haut, largeur, hauteur, filet); if (!sousPanneau(MOT_RUBAN, filet)) eviter = filet; }
     texte(r.texte, poserRuban(MOT_RUBAN, r, haut, largeur, hauteur, eviter));   // (décision 211) hors des panneaux et de la ligne écrite sur la carte
+  }
+
+  // (décision 236 c) « Coupe ici », contre le trait que l'écran propose (propositions.js, trait ; ecran-j2.js le dessine) ; hors du filet s'il reste une place ; faux, sans place
+  const TRAIT_PX = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, coin = { x: 0.5, y: 0.5 }; let rangMot = -1, rangLoin = -1;
+  const vers = (v, c, l) => Math.min(Math.max(v, c - l / 2), c + l / 2);
+  // du bout du trait le plus proche au bord du mot
+  function filDuMot() {
+    const B = MOT_RUBAN, T = TRAIT_PX;
+    const ax = vers(T.x0, B.x, B.l), ay = vers(T.y0, B.y, B.h), bx = vers(T.x1, B.x, B.l), by = vers(T.y1, B.y, B.h), un = Math.hypot(ax - T.x0, ay - T.y0) <= Math.hypot(bx - T.x1, by - T.y1);
+    ctx.setLineDash(PLEIN);
+    for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS_LAME.noir : COULEURS_LAME.trait; ctx.lineWidth = k === 0 ? 4 : 1.5; ctx.beginPath(); ctx.moveTo(un ? ax : bx, un ? ay : by); ctx.lineTo(un ? T.x0 : T.x1, un ? T.y0 : T.y1); ctx.stroke(); }
+  }
+  function motDuTrait(c, camera, largeur, hauteur, eviter, filet, suite) {
+    versEcranDans(camera, c.x0 + 0.5, c.y0 + 0.5, coin); TRAIT_PX.x0 = coin.x; TRAIT_PX.y0 = coin.y; versEcranDans(camera, c.x1 + 0.5, c.y1 + 0.5, coin); TRAIT_PX.x1 = coin.x; TRAIT_PX.y1 = coin.y;
+    MOT_RUBAN.h = hauteurEtiquette; const garde = rangMot, gardeLoin = rangLoin; rangMot = rangLoin = -1;
+    // contre lui d'abord ; au milieu d'un combat, plus une place : plus loin, un fil l'y tient
+    for (let k = 0; k < 4; k++) {
+      if (k % 2 === 0 && !suite) continue;
+      const mot = k % 2 === 0 ? TEXTE_ICI_SUITE : TEXTE_ICI, avant = k < 2 ? garde : gardeLoin; MOT_RUBAN.l = mesurer(mot);
+      let rang = filet.length > 0 ? poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, filet, avant, k > 1) : -1; if (rang < 0) rang = poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, eviter, avant, k > 1);
+      if (rang < 0) continue;
+      if (k > 1) { rangLoin = rang; filDuMot(); } else rangMot = rang;
+      texte(mot, MOT_RUBAN); return true;
+    }
+    return false;
   }
 
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
   // (modeleHud, m.emergences), auxquelles les chiffres de la lentille cèdent (cederAuxPuces)
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, coeurPerdu = -1, avantTrace = null, ressenti = null, eviterRessenti = eviter, carnet = null, sansTombe = false, muets = null, organe = false } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, coeurPerdu = -1, avantTrace = null, ressenti = null, eviterRessenti = eviter, eviterRuban = eviterRessenti, eviterFilet = AUCUNE_PLACE, trait = null, carnet = null, sansTombe = false, muets = null, organe = false } = {}) {
     d = densite() || 1;
     echelleA(echelle);
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
@@ -1592,7 +1628,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées : calculées avant les puces ;
     // (lot V1, joueur neuf, m3) les étiquettes « tombe » se cachent sous les étiquettes de la scène, et la scène les porte
     // (s.tombe) pour que les puces des premières apparitions les évitent (etiquettesScene)
-    s.tombe = AUCUNE_PLACE; s.ressenti = null;
+    s.tombe = AUCUNE_PLACE; s.ressenti = null; s.motRuban = null;
     let couches = null;
     if (j2) {
       optionsJ2.solidite = j2.solidite | 0; optionsJ2.echelle = echelleToile; optionsJ2.eviter = etiquettesScene(s, eviterJ2); camera0 = camera;
@@ -1698,7 +1734,8 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       if (f.texte !== '') texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d, U1-12) cachée par une plus forte
     }
     // le ruban « Appel »
-    if (s.ruban) tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRessenti);
+    if (s.ruban) { tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRuban, eviterFilet); s.motRuban = MOT_RUBAN; }   // (227) sa place : la toile de l'écran, au-dessus, la lui laisse
+    else if (trait === null) rangMot = rangLoin = -1; else if (motDuTrait(trait, camera, largeur, hauteur, eviterRuban, eviterFilet, etat.lame === true)) s.motRuban = MOT_RUBAN;
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
     // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
     // mettrait chacun en boîte à l'appel de la toile)

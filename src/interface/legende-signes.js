@@ -3,6 +3,7 @@
 import { COULEURS_SIGNES as C, tracerPastille, tracerFleche, tracerEpingle } from './dessins-signes.js';
 import { tracerCoupe, tracerParts } from './ressenti.js';
 import { tracerTache } from './lentilles.js';
+import { tracerVignette } from './filet-coeur.js';
 import { SIGNES_TITRE, legendeSignes } from './textes/signes.js';
 import { insecable } from './textes/typographie.js';
 
@@ -13,6 +14,7 @@ const VIGNETTES = Object.freeze({
   ciseaux: losange('ciseaux', C.rouge, 10), mord: losange('machoires', C.rouge, 10), coeurAzur: losange('coeur', C.bleu),
   nait: losange('creux', C.bleu, 8.5, 0.6), second: rond('creux', C.or), presse: c => { tracerPastille(c, 'coeur', L / 2, H / 2, 5, C.bleu, true, -1, 1); tracerParts(c, L / 2, H / 2, 15, 4, 6, 1); }, ordreAzur: c => tracerEpingle(c, L / 2, H / 2 + 14, 28, C.bleu, 1.2), odeur: c => tracerTache(c, L / 2, H / 2, 18, 2),
   coeurPerdu: losange('creux', C.bleu),
+  repas: c => tracerVignette(c, L, H),
 });
 
 /** Le titre et les lignes d'un lieu, à mettre dans la page. `creer(tag, classe, role, parent)` : celui de l'écran (ecran-j2.js). */

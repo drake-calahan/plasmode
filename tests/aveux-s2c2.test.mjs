@@ -53,8 +53,9 @@ test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis c
   assert.equal(FANTOME.prise, 150, 'quinze secondes');
   let vus = [0, 0];
   // (le journal de l'essai D2 est refait depuis la décision 161 k, même outil et même graine : les deux Morsures étaient en 51, 59 et 50, 59 ; et de nouveau à la
-  // réunion de T2a, décision 186 i, sous la conduite d'Azur de 171 : elles étaient aux tics 1 470 et 1 500, en 54, 57 et 53, 57 ; et après 199 b : 1 440 et 1 560, en 55, 59 et 54, 59)
-  for (const [tic, x, y] of [[2760, 69, 75], [3840, 69, 75]]) {
+  // réunion de T2a, décision 186 i, sous la conduite d'Azur de 171 : elles étaient aux tics 1 470 et 1 500, en 54, 57 et 53, 57 ; et après 199 b : 1 440 et 1 560, en 55, 59 et 54, 59 ;
+  // et sous la Lame à portée, décision 224 a : 2 760 et 3 840, en 69, 75)
+  for (const [tic, x, y] of [[2760, 69, 75], [4200, 69, 75]]) {
     const P = partieAu(tic), avant = empreintePartie(P), c = { type: 'mordre', cible: 2, x, y }, S = pris(P, c, 150);
     const G = lancerFantome(P, c, { mode: 'complet' }); assert.equal(G.refus, 0, `tic ${tic} : la Morsure part`);
     let n = 0; while (!avancerFantome(G, 0).fini) n++;
@@ -156,14 +157,15 @@ function modele([L, H], etat, { vivres, notions = ['morsure'], plus = {} } = {})
   const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
   return modeleHud({ vue: v, etat, camera: c, disposition: d, notions });
 }
+// (refondu, décision 244 : « elle cherche un flocon » ne se dit que si aucun ne nourrit son cœur ; forme d'avant : dès qu'elle a faim, 39 S sous elle ou pas)
 test('168 (d) : « Azur a faim » se lit en tête de « Pourquoi » dans sa feuille, aux trois tailles ; repue, ou sans son cœur en vue, rien', () => {
   const feuille = { genre: 'rivale', org: 2, x: AZUR[0][0], y: AZUR[0][1] };
   for (const taille of TAILLES) {
     const f = vivres => modele(taille, { feuille }, { vivres }).feuille.pourquoi.map(net), ou = taille.join(' × ');
-    const faim = f([39, 1, 1, 0]), repue = f([520, 1, 0, 0]);
+    const faim = f([0, 0, 1, 0]), repue = f([520, 1, 0, 0]);
     assert.equal(faim[0], 'Azur a faim : elle cherche un flocon.', ou); conforme(faim[0]);
     assert.deepEqual(faim.slice(1), repue, `${ou} : le reste de la feuille ne change pas`); assert.ok(!repue.join(' ').includes('a faim'), ou);
-    assert.ok(!f(undefined).join(' ').includes('a faim'), `${ou} : d'une trame sans ses vivres`); assert.ok(!f([39, 1, 1, -1]).join(' ').includes('a faim'), `${ou} : son cœur n'est pas vu`);
+    assert.ok(!f(undefined).join(' ').includes('a faim'), `${ou} : d'une trame sans ses vivres`); assert.ok(!f([39, 1, 1, 0]).join(' ').includes('a faim'), `${ou} : il en mange un`); assert.ok(!f([0, 0, 0, 0]).join(' ').includes('a faim'), `${ou} : rien ne le nourrit, elle n'a pas encore faim`); assert.ok(!f([0, 0, 1, -1]).join(' ').includes('a faim'), `${ou} : son cœur n'est pas vu`);
   }
 });
 

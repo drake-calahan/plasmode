@@ -319,7 +319,8 @@ test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui me
   assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · Appel bloqué 18 s\nRien ne pousse sur la plaie 0:36, tes bras non plus$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · Appel bloqué 6 s$/);
   assert.equal(m({ type: 'pousser', epingle: 3 }).texte.split(' · ')[0], 'Poussée');
   assert.equal(m({ type: 'rendre', structure: 1 }).texte.split(' · ')[0], 'Rétracter');
-  assert.equal(m({ type: 'couper', x0: 0 }).texte.split(' · ')[0], 'Trancher');
+  // (décision 236 b : l'aperçu dit d'abord qui est coupé ; forme d'avant : « Trancher »)
+  assert.equal(m({ type: 'couper', x0: 0 }).texte.split(' · ')[0], 'Tu te coupes'); assert.equal(m({ type: 'couper', x0: 0, cible: 2 }).texte.split(' · ')[0], 'Tu coupes Azur');
 });
 
 // ---------------------------------------------------------------- § 3.3 point 4, S1-06

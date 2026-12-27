@@ -217,10 +217,11 @@ test('238 a : son âge se dit dès qu\'un ordre à toi est à moins de six cases
   for (const [x, y] of [[80, 40], [80 - PRES_SIGNE + 1, 40], [80, 40 - PRES_SIGNE + 1], [76, 43]]) assert.equal(age(x, y), 'Vu il y a 24 s', `${x}, ${y}`); for (const [x, y] of [[80 - PRES_SIGNE, 40], [66, 40], [76, 35]]) assert.equal(age(x, y), null, `${x}, ${y}`);
   assert.equal(age(78, 40, { mots: PLEINE }), null); assert.equal(net(signe(perdu(305, { epingles: [{ numero: 1, x: 78, y: 40, t0: 100 }] }), 'coeurPerdu')[0].texte), 'Vu il y a 1 s');
 });
-test('238 a : l\'objectif dit que son cœur n\'est plus en vue, qu\'il mange, qu\'il ait faim ou plus rien, au panneau comme au portrait ; en vue, il ne le dit pas', () => {
-  const breve = (faim, cache, sans = false) => net(conditionBreve(0, 6, sans, 12, faim, 0, cache)), panneau = (faim, cache, sans = false) => net(voiesRivale(0, 6, 47, 12, sans, 12, faim, 0, cache).condition);
-  assert.deepEqual([breve(true, true), breve(false, true), breve(false, true, true)], ['Cœur hors de vue, il a faim : encore 12 S', 'Cœur hors de vue, il mange : encore 12 S', 'Cœur hors de vue, sans flocon : 0 s sur 6'], 'forme d\'avant, affamée : « Azur a faim : plus que 12 S »');
-  for (const [f, s] of [[true, false], [false, false], [false, true]]) { assert.match(panneau(f, true, s), /Son cœur n'est pas en vue\./, `${f}, ${s}`); assert.doesNotMatch(panneau(f, false, s), /en vue/); assert.doesNotMatch(breve(f, false, s), /hors de vue/); conforme(panneau(f, true, s)); conforme(breve(f, true, s)); }
+test('238 a : l\'objectif dit que son cœur n\'est plus en vue, qu\'il mange ou qu\'il n\'ait plus rien, au panneau comme au portrait ; en vue, il ne le dit pas', () => {
+  const breve = (cache, sans = false) => net(conditionBreve(0, 6, sans, 12, 0, cache)), panneau = (cache, sans = false) => net(voiesRivale(0, 6, 47, 12, sans, 12, 0, cache).condition);
+  // (réunion avec T2b-10, décision 246 : tant qu'un flocon le nourrit, il mange ; forme d'avant : affamée, « Cœur hors de vue, il a faim : encore 12 S », et avant encore « Azur a faim : plus que 12 S »)
+  assert.deepEqual([breve(true), breve(true, true), breve(false)], ['Cœur hors de vue, il mange : encore 12 S', 'Cœur hors de vue, sans flocon : 0 s sur 6', 'Son cœur mange : encore 12 S']);
+  for (const s of [false, true]) { assert.match(panneau(true, s), /Son cœur n'est pas en vue\./, `${s}`); assert.doesNotMatch(panneau(false, s), /en vue/); assert.doesNotMatch(breve(false, s), /hors de vue/); conforme(panneau(true, s)); conforme(breve(true, s)); }
 });
 
 // ---------------------------------------------------------------- 241 (d) : l'enceinte
