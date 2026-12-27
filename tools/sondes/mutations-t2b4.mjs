@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-4 (décisions 204 et 206 du cahier du J3, § 0.86 et 0.88 ; docs/v2/s1/lot-t2b-4.md), sur le modèle de mutations-s2i.mjs.
-// F : la flèche d'un combat (208 b, 2, et ses retouches du 26/12 ; d'abord des dents ; F31 à F33, F48 à F56 : 216 a) ; C : la coupe d'Azur ; B : les bras ; X : les croix ; K : ton cœur ; P : la place des signes ; T : les textes ; A : ce
-// qui est à Azur (A13 à A23 : son cœur sorti de ta vue, 216 b) ; N : les nombres (208 b, 1) ; D : le trait d'un bras coupé (208 b, 3) ; L : la ligne du bas (208 b, 4) ; M : les mots (208 b, 5) ; G : la première fois d'un signe et sa page (206 b, 5) ; R : ce qui retient un bras (208). Relevé : docs/v2/s1/releves/t2b4-mutations.jsonl.
+// F : la flèche d'un combat (208 b, 2, et ses retouches du 26/12 ; d'abord des dents ; F31 à F33, F48 à F56 : 216 a ; F57 à F70 : 219 b) ; C : la coupe d'Azur ; B : les bras ; X : les croix ; K : ton cœur ; P : la place des signes ; T : les textes ; A : ce
+// qui est à Azur (A13 à A23 : son cœur sorti de ta vue, 216 b) ; N : les nombres (208 b, 1) ; D : le trait d'un bras coupé (208 b, 3) ; L : la ligne du bas (208 b, 4) ; M : les mots (208 b, 5) ; G : la première fois d'un signe et sa page (206 b, 5 ; G30, G31 : 219 c) ; R : ce qui retient un bras (208). Relevé : docs/v2/s1/releves/t2b4-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b4.mjs <copie> [--json] [--seules=F1,P2,…]
 //         node tools/sondes/mutations-t2b4.mjs <dépôt> --verifier [--json]
@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const FR = 'src/interface/front.js', CG = 'src/interface/cote-gagnant.js', FI = 'src/interface/fil-coupe.js', LB = 'src/interface/ligne-bas.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js', BA = 'src/interface/barre.js', AR = 'src/interface/arret.js', RO = 'src/interface/route.js';
 const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'], coeur = ['tests/coeur-206.test.mjs'];
-const CP = 'src/interface/coeur-perdu.js', retour = ['tests/fleche-216.test.mjs'], perdu = ['tests/coeur-perdu-216.test.mjs'];
+const CP = 'src/interface/coeur-perdu.js', retour = ['tests/fleche-216.test.mjs'], touche = ['tests/fleche-219.test.mjs', 'tests/fleche-208.test.mjs'], perdu = ['tests/coeur-perdu-216.test.mjs'];
 const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'], fois = ['tests/premiere-206.test.mjs'], PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', EN = 'src/jeu/enregistrement.js', PJ = 'src/jeu/principal.js', causes = ['tests/causes-208.test.mjs'], rentre = ['tests/poussee-rentre-204.test.mjs'], croixClavier = ['tests/signes-clavier-204.test.mjs'];
 const NU = 'src/interface/numeros.js', DL = 'src/interface/delies.js', FO = 'src/interface/formes.js', TF = 'src/interface/textes/formes.js', CJ = 'src/interface/conseil.js', TO = 'src/interface/trace-ordres.js', LL = 'src/interface/lumiere-lame.js', CM = 'src/interface/camera.js', CT = 'src/interface/controle.js';
 const TA = 'src/interface/textes/acte1.js', TG = 'src/interface/textes/gain.js', TN = 'src/interface/textes/fins.js', CC = 'src/interface/ce-qui-a-compte.js', FA = 'src/interface/fin-azur.js', GA = 'src/interface/gain.js', listes = ['tests/listes-204.test.mjs'];
@@ -22,7 +22,7 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F4', 'un contact sans perte a sa flèche', FR, 'vue.contact[i] > 0 && vue.contact[i] !== CONTACT_SANS_PERTE', 'vue.contact[i] > 0', fleche],
   ['F1', 'la flèche a la couleur de celui qui perd', SI, 'o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu;', 'o.azur = f.toi; o.couleur = f.toi ? C.bleu : C.or;', fleche],
-  ['F2', 'la flèche se pose du côté de celui qui perd', SI, 'o.chez = f.toi;', 'o.chez = !f.toi;', cote],
+  ['F2', 'la flèche se pose du côté de celui qui perd', SI, 'duCoteGagnant(vue, a, b, f.toi, u, w,', 'duCoteGagnant(vue, a, b, !f.toi, u, w,', cote],
   ['F3', 'celui qui perd le dernier donne le sens', FR, '(j < 0 || vue.contact[i] < vue.contact[j] ||', '(j < 0 || vue.contact[i] > vue.contact[j] ||', fleche],
   ['F5', 'une seule taille de flèche', FR, 'return n >= FORCE_DURE; }', 'return false; }', fleche],
   ['F6', 'la taille compte tout le combat, et non ce qui tombe ici', FR, 'pasDe(vue, i, j) <= PRES_FRONT) n +=', 'pasDe(vue, i, j) <= 99) n +=', fleche],
@@ -37,25 +37,25 @@ const MUTATIONS = [
   ['F33', 'une flèche ne se retourne jamais', FR, 'if (cause && f.toi !== toi) { f.toi = toi; f.grandit = -1; }', '', retour],
   ['F15', 'une flèche change de taille dans la seconde', FR, 'tic - f.grandit >= CAUSE', 'tic - f.grandit >= 0', fleche],
   ['F16', 'un corps loin d\'elle suffit à la flèche', CG, 'if (!vu && s > demi + jusqu.corps) return false; ', '', cote],
-  ['F34', 'la flèche passe par le corps de celui qui perd', CG, 'else if (d - s > jusqu.bout) return false;', '', cote],
+  ['F34', 'la flèche passe par le corps de celui qui perd', CG, 'else if (!vu || d - s > jusqu.bout) return false;', '', cote],
   ['F35', 'sans aucun corps, la flèche montre le vide', CG, 'return vu;\n}', 'return true;\n}', cote],
-  ['F17', 'posée de côté, la flèche montre le vide', SI, 'Math.atan2(y, x) * SENS_X.length / TAU', 'Math.atan2(0, x) * SENS_X.length / TAU', fleche],
+  ['F17', 'posée de côté, la flèche montre le vide', SI, 's = sensDe(Math.atan2(-dy, -dx))', 's = sensDe(Math.atan2(0, -dx))', touche],
   ['F24', 'la flèche montre ce qui est entre elle et la cellule qui tombe', SI, '(claire && !degagee(', '(false && !degagee(', fleche],
-  ['F25', 'sans place dégagée, la flèche se tait', SI, 'chercherLa(o, f, petite, true) || chercherLa(o, f, petite, false);', 'chercherLa(o, f, petite, true);', fleche],
-  ['F37', 'la place manque pour une grande : aucune flèche', SI, 'if (!o.posee) o.petite = o.posee =', 'if (false) o.petite = o.posee =', cote],
-  ['F38', 'la place vient à manquer : elle ne rapetisse pas', SI, 'if (!ici && o.posee && vautLa(', 'if (false && vautLa(', cote],
-  ['F39', 'la place revient : elle reste petite', SI, 'if (ici) o.petite = false;', 'if (ici && o.petite) o.l = o.h = petite;', cote],
-  ['F40', 'la flèche hésite entre ses deux tailles', SI, 'grande, o.petite ? PRENDRE : GARDER)', 'grande, GARDER)', cote],
-  ['F41', 'une petite flèche n\'a pas la place de grandir', SI, 'o.posee = chercherLa(o, f, place, true);', 'o.posee = chercherLa(o, f, grande, true);', cote],
-  ['F42', 'le contact bouge d\'une case : la flèche change de place', CG, 'GARDER = Object.freeze({ loin: 11, corps: 5, bout: 3.5, contact: 0.8 })', 'GARDER = PRENDRE', cote],
-  ['F43', 'un panneau s\'ouvre sur elle : elle attend une seconde', SI, '!touche(o, o.ax + o.dx, o.ay + o.dy, panneaux) && !dehors(', '!dehors(', cote],
-  ['F44', 'mal placée, elle bouge aussitôt', SI, 'tic - o.depuis < PATIENCE)) {', 'false)) {', cote],
-  ['F45', 'la carte change de taille : la flèche change d\'endroit', SI, 'zoome = o.posee && o.echelle !== camera.echelle; if', 'zoome = false; if', cote],
-  ['F26', 'un signe de ce qui n\'est qu\'à Azur garde sa place devant une flèche', SI, ' && !(q.cede && o.passe)', '', fleche],
+  ['F25', 'sans place dégagée, la flèche se tait', SI, 'relier(o, f, true, true) || relier(o, f, true, false);', 'relier(o, f, true, true);', fleche],
+  ['F37', 'la place manque pour une grande : aucune flèche', SI, 'toucher(o, f, false) || toucher(o, f, true) || relier(o, f, false, true) || relier(o, f, true, true) || relier(o, f, true, false);', 'toucher(o, f, false) || relier(o, f, false, true);', cote],
+  ['F38', 'la place vient à manquer : elle ne rapetisse pas', SI, 'else if (vautLa(o, f, i, X, Y, o.vise, petite, tenir)) ici = o.petite = true;', '', cote],
+  ['F39', 'la place revient : elle reste petite', SI, '{ ici = true; o.petite = false; }', '{ ici = true; if (o.petite) o.l = o.h = petite; }', cote],
+  ['F40', 'la flèche hésite entre ses deux tailles', SI, 'grande, o.petite ? (o.fil ? PRENDRE : TOUCHER) : tenir)', 'grande, tenir)', cote],
+  ['F41', 'une petite flèche n\'a pas la place de grandir', SI, 'l = FLECHES[petite ? 0 : 1] * e, s0 =', 'l = FLECHES[petite || !f.forte ? 0 : 1] * e, s0 =', touche],
+  ['F42', 'le contact bouge d\'une case : la flèche change de place', CG, 'TENIR = Object.freeze({ trait: 24, corps: 5, bout: 3.5, contact: 0, couvre: 4 })', 'TENIR = TOUCHER', touche],
+  ['F43', 'un panneau s\'ouvre sur elle : elle attend une seconde', SI, ' && !touche(o, x, y, panneaux) && Math.hypot(', ' && Math.hypot(', cote],
+  ['F44', 'mal placée, elle bouge aussitôt', SI, 'tic - o.depuis < PATIENCE) && !dehors(', 'false) && !dehors(', cote],
+  ['F45', 'la carte change de taille : la flèche change d\'endroit', SI, 'zoome = o.posee && o.echelle !== camera.echelle, avant', 'zoome = false, avant', cote],
+  ['F26', 'un signe de ce qui n\'est qu\'à Azur garde sa place devant une flèche', SI, 'q.demandee && q.montree && !q.cede && dessus(', 'q.demandee && q.montree && dessus(', fleche],
   ['F27', 'un signe d\'Azur reste une seconde sous la flèche', SI, '(o.cede || touche(', '(touche(', fleche],
   ['F28', 'l\'anneau d\'un reste est entre la flèche et sa cellule', SI, 'k < s.ressenti.restes.length;', 'k < 0;', fleche],
-  ['F18', 'la flèche suit la première cellule de case en case', SI, 'o.tient = o.passe = true;', 'o.passe = true;', fleche],
-  ['F19', 'la flèche compte parmi les trois signes', SI, 'placerFleche(o, f);\n', 'placerFleche(o, f); retenir(o);\n', fleche],
+  ['F18', 'la flèche suit la première cellule de case en case', SI, 'if (!duCombat(f, j, a, b, PRES_COMBAT)) continue;', 'if (!duCombat(f, j, a, b, 0)) continue;', fleche],
+  ['F19', 'la flèche compte parmi les trois signes', SI, '      cheminer(o);\n    }', '      cheminer(o); retenir(o);\n    }', fleche],
   ['F46', 'un combat fini laisse une flèche sans mot', SI, ' ?? COMBAT_FINI', '', cote],
   ['F47', 'la flèche ne trouve son mot que sur le contact', SI, 'combatA(o.ax, o.ay, PRES_COMBAT)', 'combatA(o.ax, o.ay)', cote],
   ['F20', 'sans les couleurs, la flèche d\'Azur est la tienne', DE, 'if (azur) ctx.lineTo(', 'if (false) ctx.lineTo(', fleche],
@@ -184,7 +184,7 @@ const MUTATIONS = [
   ['M12', 'une durée des textes d\'ordre se dit en pouls', 'src/interface/textes/ordres.js', 'S en 18 s`);', 'S en 3 pouls`);', mots],
   ['L13', 'les coins ne prennent que la pointe d\'une épingle', SI, 'y = q.y - SOMMET_EPINGLE / 2; l = 2 * RAYON_TETE + 14 * e; h = SOMMET_EPINGLE + 14 * e;', '', bulles],
   ['G1', 'un signe qui passe a sa phrase', PR, 'tic - depuis[k] < VU ||', '', fois],
-  ['G2', 'la phrase reste quand son signe est parti', PR, 'else if (tic - dernier >= VU || tic < dernier) partir();', '', fois],
+  ['G2', 'la phrase reste quand son signe est parti', PR, 'courante < 0 || signes.premiers[courante] !== null', 'true', fois],
   ['G3', 'une phrase partie trop tôt compte pour dite', PR, 'if (age >= LUE) vu |=', 'vu |=', fois],
   ['G4', 'une phrase lue revient', PR, 'if (age >= LUE) vu |= 1 << courante;', '', fois],
   ['G5', 'elles se disent dans l\'ordre du masque, et non dans celui de l\'urgence', PR, 'const k = URGENCE[r];', 'const k = r;', fois],
@@ -192,7 +192,7 @@ const MUTATIONS = [
   ['G7', 'ses coins sont autour de ce que le signe nomme', SI, 'if (bulle.signe >= 0) coinsDuSigne(ctx, premiers[bulle.signe]); else if', 'if', fois],
   ['G8', 'un bras coupé n\'a pas de première fois', SI, 'coupee.wy = f.y; premiers[COUPE] = coupee;', 'coupee.wy = f.y;', fois],
   ['G9', 'fermée à la croix, elle revient', PR, 'vu |= 1 << courante; finir();', 'finir();', fois],
-  ['G10', 'le texte ne suit pas le temps du signe', PR, 'if (L[courante] !== null) suivre(L[courante], signes, tic);', 'if (L[courante] !== null) dernier = tic;', fois],
+  ['G10', 'le texte ne suit pas le temps du signe', PR, 'if (efface < 0) suivre(L[courante], signes); return;', 'return;', fois],
   ['G11', 'les signes dits restent quand la campagne s\'efface', EN, 'memoire.removeItem(CLE_SIGNES);', '', fois],
   ['G12', 'les signes dits se gardent avec les bulles', EN, 'signes: () => masque(CLE_SIGNES),', 'signes: () => masque(CLE_RENCONTRES),', fois],
   ['G13', 'la page montre les signes d\'une rivale là où il n\'y en a pas', TS, 's.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion))', 'true', fois],
@@ -289,14 +289,30 @@ const MUTATIONS = [
   ['W60', 'la phrase d\'un bras passe sous le titre d\'un autre signe', 'src/interface/signes.js', 'o === coupee ? epingleCoupee() : change(o) ? null : phraseDe(o)', 'o === coupee ? epingleCoupee() : phraseDe(o)', ['tests/premiere-206.test.mjs']],
   ['W61', 'un bras recousu garde la phrase de sa coupe', 'src/interface/signes.js', 'return (q.coupe ?? null) === null ? null : epingle(q);', 'return epingle(q);', ['tests/premiere-206.test.mjs']],
   ['F48', 'retournée, c\'est une autre flèche', FR, 'if (cause && f.toi !== toi) { f.toi = toi; f.grandit = -1; }', 'if (cause && f.toi !== toi) { f.toi = toi; f.cle = naissances++; f.grandit = -1; }', retour],
-  ['F49', 'retournée, elle change de place', SI, 'duCoteGagnant(vue, f.x, f.y, o.chez,', 'duCoteGagnant(vue, f.x, f.y, f.toi,', retour],
-  ['F50', 'retournée, sa pointe va encore vers la cellule qui tombe', SI, 'const u = o.chez === f.toi ? 1 : -1,', 'const u = 1,', retour],
+  ['F49', 'retournée, elle ne change pas de côté', SI, 'placerFleche(o, f, o.posee && o.chez !== f.toi);', 'placerFleche(o, f, false);', retour],
+  ['F50', 'elle change de côté sans tourner sa pointe', SI, 'o.vise = trouvee.sens; ', '', retour],
   ['F51', 'elle se retourne d\'un coup', SI, 'const PIVOT = 0.25;', 'const PIVOT = 0.001;', retour],
   ['F52', 'elle met une seconde à se retourner', SI, 'const PIVOT = 0.25;', 'const PIVOT = 1;', retour],
   ['F53', 'elle ne finit pas de tourner en pause', SI, 'heure = entree.temps ?? tic / 10;', 'heure = tic / 10;', retour],
-  ['F54', 'retournée en plein pivot, elle saute', SI, 'const d = la - o.angle; o.de = o.angle; o.tour', 'const d = la - o.angle; o.de = la - Math.PI; o.tour', retour],
-  ['F55', 'elle tourne par le plus long', SI, 'o.tour = d - TAU * Math.floor(d / TAU + 0.5);', 'o.tour = d - TAU * Math.floor(d / TAU);', retour],
-  ['F56', 'une flèche naît de travers', SI, 'if (neuve) { o.angle = la; o.tour = 0; return; }', '', retour],
+  ['F54', 'retournée en chemin, elle saute', SI, 'o.vx = o.wx + (o.tx - o.ax) / camera.echelle; o.vy = o.wy + (o.ty - o.ay) / camera.echelle;', 'o.vx = o.wx + (o.x - o.ax) / camera.echelle; o.vy = o.wy + (o.y - o.ay) / camera.echelle;', retour],
+  ['F55', 'elle tourne par le plus long', SI, 'd => d - TAU * Math.floor(d / TAU + 0.5);', 'd => d - TAU * Math.floor(d / TAU);', retour],
+  ['F56', 'une flèche neuve arrive en chemin', SI, 'bouge = o.posee && !zoome; o.va = false;', 'bouge = o.posee && !zoome;', retour],
+  ['F57', 'sa pointe s\'arrête à trente pixels du contact', CG, 'TOUCHE = 12;', 'TOUCHE = 30;', touche],
+  ['F58', 'loin du contact, rien ne l\'y relie', SI, 'else if (o.relie && !o.va) relierA(', 'else if (false) relierA(', touche],
+  ['F59', 'en chemin, elle traîne son trait', SI, 'else if (o.relie && !o.va) relierA(', 'else if (o.relie) relierA(', touche],
+  ['F60', 'elle couvre ce qui se perd', CG, 'bout: 1.5, contact: 0, couvre: 0 })', 'bout: 1.5, contact: 0, couvre: 9 })', touche],
+  ['F61', 'un flocon tient le carré où il est, et non son rond', SI, 'k >= rond0 && k < rond1)', 'false)', touche],
+  ['F62', 'en travers, elle tient toute sa boîte', SI, 'if (dessus(x, y, s, l, R[4 * k], R[4 * k + 1], R[4 * k + 2], R[4 * k + 3], k >= rond0 && k < rond1)) return false;', 'if (Math.abs(x - R[4 * k]) < (l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (l + R[4 * k + 3]) / 2 + 2) return false;', touche],
+  ['F63', 'la cellule qui tombe est prise : elle ne touche rien d\'autre du même contact', SI, 'duCombat(f, j, a, b, PRES_FRONT)', 'duCombat(f, j, a, b, 0)', touche],
+  ['F64', 'elle touche un contact à huit cases de ce qui tombe', SI, 'duCombat(f, j, a, b, PRES_FRONT)', 'duCombat(f, j, a, b, PRES_COMBAT)', touche],
+  ['F65', 'un trait de cent pixels', SI, '> PRENDRE.trait * e ||', '> 99 * e ||', touche],
+  ['F66', 'le combat est parti loin d\'elle : elle attend une seconde', SI, ' && Math.hypot(X - o.ax, Y - o.ay) <= GARDER.trait * e;', ';', touche],
+  ['F67', 'elle ne vient pas de par où est le corps de celui qui avance', SI, 's0 = sensDe(parOu(vue, x, y, f.toi))', 's0 = 0', touche],
+  ['F68', 'un coin de case du gagnant suffit à sa flèche', CG, 'FROLE = 0.15;', 'FROLE = -1;', touche],
+  ['F69', 'elle est sur un flocon', SI, 'for (let k = panneaux; k < reserves.n; k++) if (dessus(', 'for (let k = reserves.n; k < reserves.n; k++) if (dessus(', touche],
+  ['F70', 'le trait va à l\'autre bout de la flèche', SI, 'o.tx + o.r * Math.cos(o.angle), o.ty + o.r * Math.sin(o.angle), 2.5', 'o.tx - o.r * Math.cos(o.angle), o.ty - o.r * Math.sin(o.angle), 2.5', touche],
+  ['G30', 'en pause, la phrase survit à son signe', PR, '(signes !== null && orpheline(signes))', 'false', fois],
+  ['G31', 'son signe parti, la phrase s\'efface en une demi-seconde', PR, 'noter(); finir(); return true;', 'partir(); return true;', fois],
   ['A23', 'son cœur sorti de ta vue garde un anneau plein', LE, 'ctx.setLineDash(a.tirets ? POINTILLE_REPERE : PLEIN);', 'ctx.setLineDash(a.repere ? POINTILLE_REPERE : PLEIN);', perdu],
   ['A13', 'un cœur que tu vois a un anneau en tirets', LE, '(rangCoeurAzur(vue) >= 0 && coeurAzur(vue) < 0)', 'rangCoeurAzur(vue) >= 0', perdu],
   ['A14', 'là où la trame ne parle pas de son cœur, l\'anneau est en tirets', LE, '(rangCoeurAzur(vue) >= 0 && coeurAzur(vue) < 0)', 'coeurAzur(vue) < 0', perdu],

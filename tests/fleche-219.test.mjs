@@ -45,14 +45,18 @@ test('219 b : un flocon est sur la cellule qui tombe : sa pointe touche une autr
   assert.ok(autres > 5, `${autres}`); assert.ok(serres > 5, `${serres} : la boîte d'une flèche en travers est plus grande qu'elle, et ne la chasse pas`);
 });
 test('219 b : le contact recule sous sa pointe : un trait court l\'y relie, elle ne bouge pas ; plus loin, une seconde, et elle y va, sans trait en chemin', () => {
+  let vites = 0;
   for (const [l, h] of TAILLES) {
     const signes = creerSignes(), e = l === 1400 ? 1.35 : 1, corps = n => [pave(40, 51 + n, 66, 62), pave(48, 34, 66, 50 + n), [57, 51 + n]], voir = (t, n) => pageDe(scene(corps(n), [[57, 51 + n, 1]], { tic: t }), { l, h, signes }); let q; for (let t = 300; t <= 320; t++) q = voir(t, 0);
     const [o] = fleches(q), P = pointeDe(q, o), c = q.camera.echelle, recule = Math.floor((24 * e - loin(q, o, [57, 51])) / c); assert.ok(loin(q, o, [57, 51]) <= 12.01 && traitDe(q, o) === null, `${l} : elle touche`); assert.ok(recule >= 1);
     let traits = 0; for (let t = 321, n = 1; n <= recule; n++) for (let k = 0; k < 15; k++, t++) { q = voir(t, n); const [f] = fleches(q), X = pointeDe(q, f); assert.ok(Math.hypot(X[0] - P[0], X[1] - P[1]) < 1e-6, `${l}, reculé de ${n}, tic ${t} : elle bouge`); montree(q, f, [57, 51 + n], 'elle', `${l}, reculé de ${n}`); if (traitDe(q, f) !== null) traits++; }
     assert.ok(traits > 0, `${l} : jamais de trait`); const t0 = 400, n = recule + 2; for (let t = t0 - 20; t < t0; t++) voir(t, recule);
     for (let t = t0; t < t0 + 10; t++) { const X = pointeDe(q = voir(t, n), fleches(q)[0]); assert.ok(Math.hypot(X[0] - P[0], X[1] - P[1]) < 1e-6, `${l}, tic ${t} : elle attend une seconde`); }
+    // le combat est passé plus loin encore, à plus d'un trait court : elle n'attend pas, elle dirait un autre endroit
+    { const autre = creerSignes(), la = (t, m) => pageDe(scene(corps(m), [[57, 51 + m, 1]], { tic: t }), { l, h, signes: autre }), m = Math.ceil(57 * e / c); if (m <= 8) { for (let t = 300; t <= 320; t++) la(t, 0); la(321, m); const r = la(325, m), [f] = fleches(r); assert.ok(f && loin(r, f, [57, 51 + m]) <= 12.01, `${l} : elle y va aussitôt`); vites++; } }
     q = voir(t0 + 10, n); assert.equal(traitDe(q, fleches(q)[0]), null, `${l} : pas de trait en chemin`); q = voir(t0 + 14, n); assert.ok(loin(q, fleches(q)[0], [57, 51 + n]) <= 12.01, `${l} : elle y touche de nouveau`); assert.equal(contactDuPerdant(q, [57, 51 + n], 'elle').length > 0, true);
   }
+  assert.ok(vites > 0);
 });
 test('219 b : seule place, loin du contact : le trait part de la cellule qui tombe et finit à sa pointe, de sa couleur ; plus de quarante pixels, elle se tait', () => {
   const large = pave(67, 30, 96, 74).map(([x, y]) => [x, y, 2]), v = lire([], { ...NU, etrangers: large, j2: { ...codeAzur(CORPS.length, large.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0) } });
