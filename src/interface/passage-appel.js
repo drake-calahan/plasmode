@@ -5,7 +5,9 @@
 // - (Décision 205 c, § 0.87) Avant le clic, l'aperçu montre la même chose : le passage que la pose tracera, refait ici sur la trame seule, au bit près à monde égal
 //   (tests/apercu-205.test.mjs), du bras qui servira. Une rivale que la trame ne montre pas ne le détourne pas, comme dans la règle.
 // - L'Appel qui repart d'un autre bras le dit, une fois. La règle garde son bras à un Appel ; il en change quand l'ancien a trop reculé, ou qu'un autre a coupé son passage plus loin.
-import { JOUEUR, PROPRIO_MUR, PL_SANS_APPEL, PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_SOMMETS, PS_LARGEUR } from './lecteur-trame.js';
+import {
+  JOUEUR, PROPRIO_MUR, PL_SANS_APPEL, PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_SOMMETS, PS_LARGEUR, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, PP_EPINGLE, PP_N, PP_FAITES, PP_PREMIER, PP_LARGEUR, PP_LIGNES,
+} from './lecteur-trame.js';
 import { corpsMarque } from './route.js';
 
 /** Le plus grand écart (cases) entre un trait droit et le passage que le bras suivra. */
@@ -44,6 +46,23 @@ function detour(T, b, n, x, y) {
 }
 /** Ce que le trait de l'épingle de rang `r` contourne : les sommets de son passage entre le bout du bras (x, y) et elle, à plat ; null si le trait droit suffit. */
 export const detourAppel = (vue, r, x, y) => detour(vue.passages, r * PS_LARGEUR + PS_PREMIER, sommets(vue.passages, r * PS_LARGEUR), x, y);
+/**
+ * (Décision 211 d) Une Poussée fait son propre chemin (champ 56), pas le passage de l'Appel : tant qu'elle court, ou que son aperçu est là, le trait de l'épingle de rang `r` est ce
+ * chemin. Il part de la dernière cellule née, passe par celles qui restent, puis finit comme le bras finira : par la suite du passage. `{ x, y, detour }`, ou null sans Poussée vers elle.
+ * Forme d'avant : le trait restait celui du passage, et allait tout droit quand la Poussée faisait le tour (l'écart nº 10 du huitième joueur neuf).
+ */
+export function traitPousse(vue, r) {
+  const T = vue.cheminsPoussee, E = vue.epingles, e = r * EP_LARGEUR, W = vue.W;
+  for (let l = 0; T !== undefined && l < PP_LIGNES; l++) {
+    const b = l * PP_LARGEUR, c = b + PP_PREMIER, n = T[b + PP_N], de = Math.max(0, T[b + PP_FAITES] - 1);
+    if (n === 0 || T[b + PP_EPINGLE] !== E[e + EP_NUMERO] || T[b + PP_FAITES] >= n) continue;
+    const fin = T[c + n - 1], x = fin % W, y = (fin - x) / W, detour = [];
+    for (let k = de + 1; k < n - 1; k++) if (T[c + k + 1] - T[c + k] !== T[c + k] - T[c + k - 1]) detour.push(T[c + k] % W, Math.floor(T[c + k] / W));
+    if (x !== E[e + EP_X] || y !== E[e + EP_Y]) detour.push(x, y, ...(vue.passages === undefined ? [] : detourAppel(vue, r, x, y) ?? []));
+    return { x: T[c + de] % W, y: Math.floor(T[c + de] / W), detour };
+  }
+  return null;
+}
 /** Le trait à montrer avant la pose, pour un passage S de `nombre` nombres, au signe près (apercuAppel) : ses points à plat, de la cellule du bras à la cible, comme il se tracera après ; [] sans rien à tracer. */
 export function traitDePassage(S, nombre) {
   const n = Math.abs(nombre);
