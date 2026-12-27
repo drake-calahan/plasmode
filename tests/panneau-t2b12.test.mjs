@@ -75,6 +75,12 @@ test('228 (e) : un gain, et un Trésor qui ne bouge pas : la ligne dit où va le
   assert.equal(dit({ corps: n(44), evenements: [{ type: 'intervention', a1: 1, a2: 4, a3: 0 }] }).tresor, S.reste);
 });
 
+// (vu au juge : Premier contact 1, tic 239, « Ton corps garde du sucre » quand le livre comptait 6,4 S de tissu et 2,5 S de sucre) le tissu se lit en biomasse, et une unité de biomasse vaut 1,5 S (parametres.js)
+test('228 (e) : le tissu et le sucre se comparent en S : quarante cellules qui prennent 0,09 de biomasse chacune ont pris 5,4 S sur 10, plus que le sucre gardé', async () => {
+  const { parametres } = await import('../src/logique/parametres.js'), G = await import('../src/interface/gain.js'); assert.equal(G.TISSU_S, parametres().composition[0]);
+  const d = m => jouer([pouls({ tresor: 6 }), pouls({ tresor: 6, m })]).at(-1); assert.equal(d(1.09).texte, 'Ton corps épaissit'); assert.equal(d(1.09).tresor, SENS_TRESOR.corps); assert.equal(d(1.07).texte, 'Ton corps garde du sucre'); assert.equal(d(1.07).tresor, SENS_TRESOR.sucre);
+});
+
 test('228 (e) : les mots : « Trésor 12 / 15 S : le gain va au corps », « le corps garde le sucre » ; au téléphone, à côté des trois pastilles, « reste à 12 / 15 S », et la rangée du corps dessous', () => {
   const S = SENS_TRESOR, t = (sens, etroit) => net(ligneTresor('12 / 15 S', sens, etroit));
   assert.equal(t(S.corps), 'Trésor 12 / 15 S : le gain va au corps'); assert.equal(t(S.sucre), 'Trésor 12 / 15 S : le corps garde le sucre'); for (const k of [S.corps, S.sucre]) { assert.equal(t(k, true), 'reste à 12 / 15 S'); const m = relever(t(k)); assert.deepEqual(m, [], decrireManques(t(k), m)); }

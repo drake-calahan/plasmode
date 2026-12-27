@@ -129,7 +129,7 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
     if (u.tresor > 0 && b.coeur && a.coeur) {
       // (décision 228 e) « le gain va au corps », « le corps garde le sucre » : le Trésor ne bouge pas, le corps a pris au moins la moitié du gain, en cellules et en tissu, ou surtout en sucre. Forme d'avant : 4,
       // « rien n'y arrive », vrai quand le cœur n'avait rien pris
-      const garde = q => q.stock.mobile + q.stock.prov + q.stock.chan, sucre = garde(a) - garde(b), tissu = a.masse - b.masse, reste = d => Math.abs(d) <= 0.3, corps = a.net > 0 && 2 * (sucre + tissu) >= a.net - 0.5;
+      const garde = q => q.stock.mobile + q.stock.prov + q.stock.chan, sucre = garde(a) - garde(b), tissu = a.stock.tissu - b.stock.tissu, reste = d => Math.abs(d) <= 0.3, corps = a.net > 0 && 2 * (sucre + tissu) >= a.net - 0.5;
       const d = a.coeur.tresor - b.coeur.tresor, vrai = { 1: d >= 0.2, 2: d <= -0.2, 3: reste(d), 4: reste(d) && corps && (a.dn > 0 || tissu > 0), 5: reste(d) && corps && sucre > 0 && sucre >= tissu - 0.5 }[u.tresor];
       if (u.tresor === 4) J.corps++; else if (u.tresor === 5) J.sucre++; else if (u.tresor === 3 && a.s >= 1) J.restes++;
       J.tresors++; if (vrai) J.tresorsJustes++; else dire(a, `Trésor : ${u.tresor}, il change de ${d.toFixed(2)}, il a pris ${a.coeur.pris}, net ${a.net.toFixed(1)}, tissu ${tissu.toFixed(1)}, sucre ${sucre.toFixed(1)}, cellules ${a.dn}`);
