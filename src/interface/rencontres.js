@@ -23,7 +23,7 @@
 // - azur : la première trame où une cellule d'Azur est révélée (champ 3, l'organisme de souche Azur au champ 23) ; ancrée
 //   sur la cellule que désigne son anneau (celluleAzur de vue-ecran.js).
 // (Lot T2b-14) Une bulle se ferme quand ce qu'elle décrit n'est plus vrai : `lire` relit à chaque trame ce que dit chacune (le masque `vrai`), montrée ou en attente. Une bulle neuve y met son
-// bit, sinon elle ne se montre pas. Partie avant qu'on ait pu la lire (LUE, toutes ses venues ajoutées), elle n'est pas comptée vue, et revient à la prochaine fois (la règle des phrases de signe, 219 c). Avant, seules
+// bit, sinon elle ne se montre pas. Partie avant qu'on ait pu la lire (LUE, toutes ses venues ajoutées), elle n'est pas comptée vue, et revient à la prochaine fois, deux fois au plus (la règle des phrases de signe, 219 c). Avant, seules
 // « Ton Appel », celle d'un Relier et « Cœur repu » se fermaient : « Délié : cette part n'est plus reliée au cœur » restait jusqu'à sept secondes après la couture, à × 2.
 // Rien n'est alloué à une trame : la bulle rendue est un objet repris.
 import {
@@ -64,6 +64,8 @@ const offreCiterne = a2 => [a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7].includes(VOCAT
 export const DUREE_BULLE = 10;
 /** (219 c, T2b-14) Secondes au bout desquelles une bulle ou une phrase de signe a été lue. */
 export const LUE = 4;
+/** (T2b-14) Les venues d'une bulle, au plus : ce qu'elle décrit va et vient plus vite qu'on ne lit, elle se tait. */
+const VENUES = 3;
 /** (décision 157 j) Secondes pendant lesquelles une bulle qui s'en va d'elle-même s'efface, encore à sa place. */
 export const DUREE_EFFACEMENT = 0.6;
 /** Les titres et textes (textes/acte1.js, BULLES_TEXTES) : `{ titre, texte(valeur) }` par bulle. */
@@ -132,8 +134,8 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
   // (T2b-14) les bulles dont ce qu'elles décrivent est vrai à cette trame. Forme d'avant (186 f et 190 h) : `ouvert` pour un Relier, `pousse` pour un Appel, et rien pour les autres
   let vrai = 0;
   const tient = k => { vrai |= 1 << k; };
-  // les secondes où chacune a été montrée sans être encore lue, ses venues ajoutées : ce qu'elle décrit va et vient, elle ne revient pas sans fin (« Cœur repu », à × 4 : treize fois en une partie)
-  const montrees = new Float64Array(BULLES.length);
+  // les secondes où chacune a été montrée sans être encore lue, ses venues ajoutées, et combien de fois : ce qu'elle décrit va et vient, elle ne revient pas sans fin (« Délié », à × 4 : dix-sept fois en une partie)
+  const montrees = new Float64Array(BULLES.length), venues = new Uint8Array(BULLES.length);
   const libre = k => ((vu | attente) & (1 << k)) === 0 && courante !== k;
   // pas encore vue, ou montrée : sa place et sa valeur se lisent à chaque trame, même quand elle attend son tour (forme d'avant pour le scalpel, Azur et Carmin : celles du tic où elle s'est mise à attendre)
   const suivie = k => (vu & (1 << k)) === 0 || courante === k;
@@ -301,7 +303,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         let fin = echue(maintenant) || (f !== null && FEUILLE_QUI_FERME[id] === f);
         if (id === 'objectif' && premiereEpingle(vue) >= 0) fin = true;   // le premier Appel
         // (T2b-14) ce qu'elle décrit n'est plus vrai ; pas encore lue, elle reviendra
-        if (!fin && (vrai & (1 << courante)) === 0) { if (efface < 0 && (montrees[courante] += maintenant - depuis) < LUE) vu &= ~(1 << courante); fin = true; }
+        if (!fin && (vrai & (1 << courante)) === 0) { if (efface < 0 && (montrees[courante] += maintenant - depuis) < LUE && ++venues[courante] < VENUES) vu &= ~(1 << courante); fin = true; }
         if (fin) suivante();
       }
       if (courante < 0 && attente !== 0) suivante();
