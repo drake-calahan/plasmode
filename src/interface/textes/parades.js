@@ -24,7 +24,7 @@ const PARADES = Object.freeze({
 const FAIM = Object.freeze(['Elle a faim et vient manger ici.', 'Prends-lui la place, ou tranche le bras qui y va.']), POUSSE = Object.freeze(['Son corps pousse vers cette épingle.']);
 
 /** (Décisions 215 d et 219 f) Le geste d'une coupe annoncée (`raison` 0, parer.js), ou ce qui l'empêche : les mêmes mots sur la carte, aux ciseaux (`court` : à l'étroit), en bas et au refus. */
-const GESTE = Object.freeze({ texte: 'Touche les ciseaux : ta Lame la pare', court: 'Ta Lame la pare' }), SANS_APPEL = Object.freeze({ texte: 'Aucun Appel libre pour la parer', court: 'Aucun Appel libre' });
+const GESTE = Object.freeze({ texte: 'Touche les ciseaux : ta Lame la pare', court: 'Ta Lame la pare' }), SANS_APPEL = Object.freeze({ texte: 'Aucun Appel libre pour parer', court: 'Aucun Appel libre' });
 const LOIN = Object.freeze({ texte: 'Trop loin pour ta Lame', court: 'Trop loin' }), COEUR = Object.freeze({ texte: 'Son cœur arrête ta Lame', court: 'Trop près de son cœur' });
 export const motParade = raison => (raison === 0 ? GESTE : raison === RAISONS.aucunJeton ? SANS_APPEL : raison === RAISONS.coeur ? COEUR : LOIN);
 const feuilleParade = raison => (raison === 0 ? 'Pour la parer : touche les ciseaux, ta Lame tranche la cellule qui la porte. Elle ne recommence pas ici avant 3 pouls.' : `${motParade(raison).texte} : laisse-la faire, ton corps se referme seul.`);

@@ -39,7 +39,7 @@ test('215 (d) : toucher l\'annonce tranche la cellule qui la porte : un ordre, s
   const f = doigt(lire({ cible: F.JOUEUR }), VUE), s = f.toucher(f.ecran(...P)); assert.deepEqual([s.soumis.length, s.etat.feuille?.genre], [0, 'epingleRivale']);
 });
 
-const SANS_APPEL = 'Aucun Appel libre pour la parer.', TROP_LOIN = 'Trop loin pour ta Lame : elle ne va pas jusqu\'à ces ciseaux.', SON_COEUR = 'Son cœur arrête ta Lame ici.';
+const SANS_APPEL = 'Aucun Appel libre pour parer.', TROP_LOIN = 'Trop loin pour ta Lame : elle ne va pas jusqu\'à ces ciseaux.', SON_COEUR = 'Son cœur arrête ta Lame ici.';
 test('215 (d) : quand ta Lame ne peut pas, l\'écran dit pourquoi en une ligne, et rien ne part : aucun Appel libre, trop loin, son cœur', () => {
   const dit = (v, en = P) => { const d = doigt(v, VUE), r = d.toucher(d.ecran(...en)); assert.deepEqual([r.soumis.length, r.lances.length, r.etat.feuille], [0, 0, null]); return refus(r); };
   assert.equal(dit(lire({ libres: 0 })), SANS_APPEL);
@@ -68,7 +68,7 @@ test('215 (d) : le même toucher quel que soit l\'état ouvert ; une épingle à
   const apercu = d.toucher(p, (ctl, q) => { const a = d.ecran(80, 52); q('bas', a); q('haut', a); ctl.bouton('morsure'); assert.equal(ctl.etat().fantome?.type, 'mordre'); }); assert.deepEqual([type(apercu), apercu.etat.fantome], [['couper'], null]);
   // une question est là faute d'Appel libre : la ligne le dit, et la question attend toujours sa réponse
   const plein = doigt(lire({ libres: 0, epingles: [{ numero: 3, x: 40, y: 70, t0: 100 }] }), VUE), question = plein.toucher(p, (ctl, q) => { q('bas', plein.ecran(60, 52)); q('bouge', plein.ecran(61, 58)); q('bouge', plein.ecran(62, 62)); q('haut', plein.ecran(62, 62)); assert.ok(ctl.etat().question); });
-  assert.deepEqual([type(question), refus(question), question.etat.question?.y], [[], 'Aucun Appel libre pour la parer.', 62]);
+  assert.deepEqual([type(question), refus(question), question.etat.question?.y], [[], 'Aucun Appel libre pour parer.', 62]);
   const deux = d.toucher(p, (ctl, q) => { q('bas', p); q('haut', p); }); assert.deepEqual(type(deux), ['couper'], 'en pause, le second toucher n\'en prend pas un second');
   // une épingle à toi, dessinée sous le doigt : la sienne s'ouvre ; l'annonce sous le doigt reste l'annonce
   const e = doigt(lire({ epingles: [{ numero: 3, x: 64, y: 52, t0: 100 }] }), VUE), r = e.toucher(e.ecran(64, 52)); assert.deepEqual([type(r), r.etat.feuille?.genre], [[], 'epingle']);
@@ -84,7 +84,7 @@ test('215 (d) : l\'appui long ouvre la feuille de l\'annonce : sa parade du mome
   const f = r => r.hud().feuille, dits = r => f(r).pourquoi.map(net), b = r => f(r).decisions.find(q => q.nom === 'trancher');
   const r = lue({}); assert.ok(dits(r).includes('Pour la parer : touche les ciseaux, ta Lame tranche la cellule qui la porte. Elle ne recommence pas ici avant 3 pouls.'), dits(r).join(' | '));
   dits(r).forEach(conforme); assert.equal(b(r).inactif ?? false, false); assert.notEqual(r.ctl.bouton('trancher'), false); assert.deepEqual(r.soumis.map(c => [c.type, c.cible]), [['couper', AZUR]]);
-  const sans = lue({ libres: 0 }); assert.ok(dits(sans).includes('Aucun Appel libre pour la parer : laisse-la faire, ton corps se referme seul.')); assert.equal(b(sans).inactif, true); sans.ctl.bouton('trancher'); assert.deepEqual(sans.soumis, []);
+  const sans = lue({ libres: 0 }); assert.ok(dits(sans).includes('Aucun Appel libre pour parer : laisse-la faire, ton corps se referme seul.')); assert.equal(b(sans).inactif, true); sans.ctl.bouton('trancher'); assert.deepEqual(sans.soumis, []);
   const loin = lue({ en: [76, 52] }, [76, 52]); assert.ok(dits(loin).includes('Trop loin pour ta Lame : laisse-la faire, ton corps se referme seul.')); assert.equal(b(loin).inactif, true);
   // une coupe que sa cellule ne porte pas, ou que tu ne vois pas (cible positive) : la parade d'avant (164 d), sans bouton
   const avant = lue({ cible: F.JOUEUR }); assert.ok(dits(avant).some(t => /^Pour la parer : tranche son bras près d'ici/.test(t))); assert.equal(b(avant), undefined);
@@ -93,8 +93,8 @@ test('215 (d) : l\'appui long ouvre la feuille de l\'annonce : sa parade du mome
 
 // ---------------------------------------------------------------- dès l'annonce (décision 219 f : devant elle, dix-huit réponses de lecteurs sur trente-deux envoyaient un Appel, aucune la Lame)
 
-const GESTE = 'Touche les ciseaux : ta Lame la pare', SANS = 'Aucun Appel libre pour la parer', LOIN = 'Trop loin pour ta Lame';
-const SE_PARE = `${GESTE}.`, SE_TAIT = 'Aucun Appel libre pour la parer.', DE_LOIN = 'Coupe d\'Azur : trop loin pour ta Lame.', tombee = (en = P, genre = G.coupeEtrangere) => ({ type: 'annonceTombee', a1: AZUR, a2: en[1] * W + en[0], a3: genre });
+const GESTE = 'Touche les ciseaux : ta Lame la pare', SANS = 'Aucun Appel libre pour parer', LOIN = 'Trop loin pour ta Lame';
+const SE_PARE = `${GESTE}.`, SE_TAIT = 'Aucun Appel libre pour parer.', DE_LOIN = 'Coupe d\'Azur : trop loin pour ta Lame.', tombee = (en = P, genre = G.coupeEtrangere) => ({ type: 'annonceTombee', a1: AZUR, a2: en[1] * W + en[0], a3: genre });
 /** Ce que disent la ligne du bas (à chaque trame où elle naît) et la carte (à la dernière). */
 const dire = trames => { const r = creerRessenti(), l = []; let carte = []; for (const t of trames) { r.trame(lire(t)); l.push(...r.annonces().filter(a => a.cle === 'coupe').map(a => [t.tic, net(a.texte)])); carte = r.modele.parades.map(p => [p.x, p.y, net(p.texte)]); } return { lignes: l, carte }; }, lignes = t => dire(t).lignes, carte = t => dire(t).carte;
 const PAREE_A_330 = [{ tic: 300 }, { tic: 330, elle: BRAS.slice(3), annonce: false, coupes: 1, evenements: [tombee()] }], AUTRE = { tic: 500, fin: 560, coupes: 1 };
