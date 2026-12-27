@@ -244,7 +244,7 @@ const MUTATIONS = [
   ['P9', 'écrit « Trésor plein à t »', TG, '`Trésor monte à ${t}`', '`Trésor plein à ${t}`', dits],
   ['P10', 'écrit « Trésor vide à t »', TG, '`Trésor baisse à ${t}`', '`Trésor vide à ${t}`', dits],
   ['P11', 'écrit « Trésor tient t »', TG, '`Trésor reste à ${t}`', '`Trésor tient ${t}`', dits],
-  ['P12', 'écrit « Trésor t : il ne prend rien »', TG, '`Trésor ${t} : le gain va au corps`', '`Trésor ${t} : il ne prend rien`', dits],   // (refait à T2b-12, 228 e)
+  ['P12', 'écrit « Trésor t : il ne prend rien »', TG, '\'le gain va au corps\', \'le corps garde', '\'il ne prend rien\', \'le corps garde', dits],   // (refait à T2b-12, 228 e)
   ['P13', 'écrit au téléphone la phrase entière', TG, 'etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens', 'sens', dits],   // (refait à T2b-12, 228 e)
   ['P14', 'écrit « Détail »', TG, '\'Détail ›\'', '\'Détail\'', dits],
   ['P15', 'écrit « Ouvrir »', TG, '\'Ouvrir le détail de ton gain\'', '\'Ouvrir\'', dits],

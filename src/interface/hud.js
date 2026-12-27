@@ -65,7 +65,7 @@ import { apercuAffame } from './nourrice.js';
 import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, senSansJauge } from './textes/gain.js';
+import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { SANS_PROGRES } from './ressenti.js';
@@ -969,7 +969,7 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
     : (portrait ? DELIE_PORTRAIT : DELIE)(delies, Math.round(Math.abs(vue.delieX)) | 0);   // (S1-2c3) au portrait, sa place n'a que deux lignes
   const lu = premier < 0 ? null : lireTresor(vue, premier);   // (228 e) une seule lecture pour la ligne, la jauge et « Trésor plein »
   b.tresor = lu === null ? null : TRESOR(lu.t, lu.plafond, sens);
-  b.sens = premier < 0 ? 0 : sens;
+  b.sens = premier < 0 ? 0 : sens; b.ouVa = premier < 0 ? null : ouVaLeGain(sens);
   const t = travailBandeau(b), j = jetonsVus(vue, t.jetons), jetons = b.jetons;
   let n = 0;
   const vol = Math.min(j.libres, enVol) | 0, libres = (j.libres - vol) | 0;
@@ -2628,7 +2628,7 @@ function travailHud(m) {
   return t;
 }
 const nouveauModele = () => ({
-  bandeau: { addition: '', alterne: null, tresor: null, sens: 0, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
+  bandeau: { addition: '', alterne: null, tresor: null, sens: 0, ouVa: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
   temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
   feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null, propose: null, objectifVif: null, gain: null,
 });
@@ -3499,7 +3499,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const alterne = creer('div', 'place etage2', 'alterne', hud);
   const gainB = bouton('place gain', 'gain', hud, '', () => controle.bouton('bilan')); gainB.hidden = true;   // (décision 194) au portrait
   const tresorP = creer('div', 'place tresor', 'tresor', hud);
-  const tresorTexte = creer('span', 'valeur', 'tresor-texte', tresorP), jetonsP = creer('span', 'jetons', 'jetons', tresorP), decompte = creer('span', 'decompte', 'decompte', tresorP);
+  const tresorTexte = creer('span', 'valeur', 'tresor-texte', tresorP), jetonsP = creer('span', 'jetons', 'jetons', tresorP), decompte = creer('span', 'decompte', 'decompte', tresorP), tresorGain = creer('span', 'decompte', 'tresor-gain', tresorP);   // (228 e) tresorGain : où va le gain, au téléphone
   // (J3, § 2.1) le bandeau à K ≥ 2 : les puces des autres nutriments, les jauges du trésor, les icônes chiffrées
   const nutrimentsP = creer('div', 'nutriments', 'nutriments', hud);
   // (lot S1-1d) dans le panneau Économie, une puce ne l'ouvre pas en plus (le toucher du panneau ouvre le bilan)
@@ -3807,6 +3807,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     poser(decompte, b.decompte); montrer(decompte, b.decompte !== null);
     // (J3, § 2.1) le bandeau à K ≥ 2
     const a2 = b.acte2 ?? null;
+    const ou = b.decompte === null && a2 === null && ec == null ? b.ouVa ?? null : null; poser(tresorGain, ou); montrer(tresorGain, ou !== null);   // (228 e) sa ligne, quand aucun Appel n'y compte son temps
     // (lot S1-1d, § 3.5) sous le panneau Économie, les puces des nutriments en sont la dernière rangée, et ses puces d'état disent
     // les cœurs repus et les corps déliés que les icônes comptent ; ses lignes disent le trésor et le P : ni jauges ni icônes
     const dansEco = a2 !== null && ec != null, parent = dansEco ? economie : hud;

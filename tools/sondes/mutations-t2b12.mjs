@@ -129,6 +129,8 @@ const MUTATIONS = [
   ['U8', 'plein se lit sans arrondi', VE, 'L.plein = L.plafond > 0 && L.t >= L.plafond;', 'L.plein = L.plafond > 0 && vue.coeurs[b + CO_TRESOR] >= L.plafond;', pan],
   ['U9', 'plein, le gain en dit encore quelque chose', GA, 'if (lu.plein || lu.plafond <= 0) return 0;', '', pan],
   ['U10', 'au téléphone, la phrase entière déborde des pastilles', TG, 'etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens', 'sens', pan],
+  ['U11', 'au téléphone, où va le gain ne se dit plus', HU, 'montrer(tresorGain, ou !== null);', 'montrer(tresorGain, false);', pan],
+  ['U12', 'sa ligne couvre le temps avant un Appel libre', HU, 'const ou = b.decompte === null && a2', 'const ou = a2', pan],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
