@@ -1,7 +1,7 @@
 // PLASMODE v2 — où elle vient, ce qu'elle te mange, et quelle colonie est partie (décision 258 b et c du J3, cahier § 0.140 ; lot T3-6 ; champ 62). Sur vingt défaites à Carmin, dix avaient la même cause : elle prenait
 // un flocon, ou coupait une colonie, sans un mot. Au plus une ligne à la fois : ta colonie partie d'abord, au tic même, et elle presse ; puis ce qu'elle mange ; puis où elle vient ; de deux, la tienne, puis la
 // plus proche. Une ligne que son temps rend fausse s'en va (`tient`). Sous un objectif de stock seulement : ailleurs, pas une ligne (258 e).
-import { OBJECTIFS, OA_TYPE, RI_SOUCHE, VN_NUMERO, VN_ETAT, VN_TIENS, VN_COLONIE, VN_COTE, VN_LARGEUR, VN_LIGNES, CN_NUMERO, CN_ETAT, CN_LARGEUR, CN_LIGNES, ETATS_VENUE, ETATS_COLONIE } from './lecteur-trame.js';
+import { OBJECTIFS, OA_TYPE, RI_SOUCHE, VN_NUMERO, VN_ETAT, VN_TIENS, VN_COTE, VN_LARGEUR, VN_LIGNES, CN_NUMERO, CN_ETAT, CN_LARGEUR, CN_LIGNES, ETATS_VENUE, ETATS_COLONIE } from './lecteur-trame.js';
 import { DUREE_LIGNE } from './carnet.js';
 import { ligneVient, ligneMange, lignePartie, lignePlusieurs } from './textes/venues.js';
 
@@ -52,7 +52,7 @@ export function creerVenuesRivale(nom) {
     if (mieux < 0) return null;
     const g = V[mieux + VN_NUMERO], mange = V[mieux + VN_ETAT] === ETATS_VENUE.dessus, T = mange ? mangees : vues; (mange ? repas : dits)[g] = vue.tic;
     modele.ici.numero = g; modele.ici.mange = mange; modele.ici.souche = souche;
-    return { cle: 'venue', texte: (mange ? ligneMange : ligneVient)(souche, nom(vue, g), V[mieux + VN_COLONIE] === 1, V[mieux + VN_TIENS] > 0), tient: () => tic - T[g] <= PATIENCE_VENUE };
+    return { cle: 'venue', texte: (mange ? ligneMange : ligneVient)(souche, nom(vue, g), V[mieux + VN_TIENS] > 0), tient: () => tic - T[g] <= PATIENCE_VENUE };
   }
 
   function trame(vue) {

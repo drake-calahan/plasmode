@@ -17,7 +17,7 @@ import { corpsMarque } from './route.js';
 import { nombreEpingles } from './numeros.js';
 import { estReste, lireTresor } from './vue-ecran.js';
 import {
-  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, TOUT_AU_BORD, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
+  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, TOUT_AU_BORD, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, COLONIE, NOMS_REVENU,
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
 } from './textes/gain.js';
 
@@ -90,9 +90,12 @@ export function creerGain({ flocons: lieu = null } = {}) {
   // un nom qui ne va qu'à lui : le seul riche, sinon où il est dans la boîte, au plus court qui le distingue des autres flocons du lieu. (Décision 245 b, lot T3-3) Vu du milieu de la boîte :
   // le même nom toute la partie. Forme d'avant : vu du cœur, qui marche, et parmi les flocons révélés ; un joueur neuf a lu le même « de droite », « du haut », « du haut à droite »
   function nomDe(vue, numero) {
-    const T = lesFlocons(vue), b = T.find(f => f.numero === numero), h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
-    // (décision 258 b) une colonie se nomme parmi les colonies, « ta colonie de gauche » : aucun flocon ne se dit ainsi. Forme d'avant : parmi tous, « tout en haut à gauche »
-    const L = b.colonie === true ? T.filter(q => q.colonie === true) : T;
+    const L = lesFlocons(vue), b = L.find(f => f.numero === numero); if (b === undefined || b.colonie !== true) return nomParmi(vue, numero, b, L);
+    // (décision 258 b) une colonie se nomme parmi les colonies, « ta colonie de gauche ». Forme d'avant : parmi tous, « flocon tout en haut à gauche »
+    const nom = nomParmi(vue, numero, b, L.filter(q => q.colonie === true)); return COLONIE + (nom < 0 ? COLONIE : nom);
+  }
+  function nomParmi(vue, numero, b, L) {
+    const h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
     // (249 c, 8) « lequel ? » : le flocon du départ se nomme d'où il est, comme les autres ; « de départ » ne lui reste que si aucun côté ne le montre. Forme d'avant : « Flocon de départ » toujours
     const dessous = lieu === null && h >= 0 ? floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]) : VIDE; if (dessous === numero) return NOMS_FLOCON.sous;
     const sans = numero === depart ? NOMS_FLOCON.depart : b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;

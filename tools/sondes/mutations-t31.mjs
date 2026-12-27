@@ -76,7 +76,7 @@ const MUTATIONS = [
   ['D6', 'la lampe à deux octants promet encore de brûler un flocon', HU, 'octants = a.cellules[0] < 0 && a.cx >= 0;', 'octants = false;', dit],
   ['D7', 'la lampe d\'Azur ne brûle plus rien', HU, 'octants = a.cellules[0] < 0 && a.cx >= 0;', 'octants = true;', dit],
   ['D8', 'son cercle se trace au coin de l\'écran', LE, 'if (!(a.cellules[0] >= 0) && !(a.cellules[1] >= 0) && !(a.cellules[2] >= 0)) continue;', '', dit],
-  ['D9', 'le second cœur est toujours celui d\'Azur', SI, 'const s = soucheDe(vue, o.org) || SOUCHE_AZUR; return o.rang', 'const s = SOUCHE_AZUR; return o.rang', dit],
+  ['D9', 'le second cœur est toujours celui d\'Azur', SI, 'const s = soucheDe(vue, o.org) || soucheMontree(vue); return o.rang', 'const s = SOUCHE_AZUR; return o.rang', dit],   // (motif refondu, décision 258 a : la rivale montrée ; avant, Azur)
   ['D10', 'l\'humeur d\'Azur sous un autre nom', SI, 's === SOUCHE_AZUR ? 0 : humeurSouche(vue, s))', 's === SOUCHE_AZUR ? 0 : humeurSouche(vue, SOUCHE_AZUR))', dit],   // (motif refondu, décision 244 : celle d'Azur ne se dit plus)
   ['D11', 'une planche absente passe pour livrée', HU, '(PLANCHES_LIVREES.has(`${locus}-${allele}`)', '(true', dit],
   ['D12', 'une planche livrée ne se montre plus', HU, 'new Set([\'0-1\', \'0-2\',', 'new Set([\'0-1\',', dit],

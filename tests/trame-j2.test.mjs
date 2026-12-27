@@ -368,7 +368,7 @@ test('trame-j2 : docs/v2/trame.md relu contre trame-format.js, les 35 champs', (
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(lignes.length, 56, 'docs/v2/trame.md porte les 35 champs du § 3.5, puis les champs 36 à 47, 50, 48, 49 et 51 à 56'); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
   // à la décision 258 (lot T3-6), le champ 62 suit le champ 61 : 62 champs, 80·N + 20 504 octets ; avant : 61 champs, 80·N + 20 208 octets, les champs 57 et 61 après le champ 60 (T3-1, T2b-10)
-  assert.equal(lignes.length, 61, 'docs/v2/trame.md porte les 35 champs du § 3.5, puis les champs 36 à 47, 50, 48, 49 et 51 à 56, 58 à 60, 57, 61 et 62');
+  assert.equal(lignes.length, 62, 'docs/v2/trame.md porte les 35 champs du § 3.5, puis les champs 36 à 47, 50, 48, 49 et 51 à 56, 58 à 60, 57, 61 et 62');
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H;
     lignes.forEach((l, k) => {

@@ -288,7 +288,7 @@ const MUTATIONS = [
   ['P51', 'écrit « : 9 S », sans dire que c\'est de moins', TG, '(c)} : ${N}\\u00a0${c.part}\\u00a0S`', '(c)} : ${c.part} S`', dits],
   ['P52', 'écrit « Ton corps le recoud. »', TG, '\'Pose un Appel dessus : ton corps le recoud.\'', '\'Ton corps le recoud.\'', dits],
   ['P53', 'écrit « est vide , Attends. »', TG, 'est vide`, \'Pose un Appel sur un autre flocon.\'', 'est vide`, \'Attends.\'', dits],
-  ['P54', 'écrit « est coupé de ton cœur , Tes cellules y sont. »', TG, 'est coupé de ton cœur`, `Tes cellules y sont, mais rien ne te revient.', 'est coupé de ton cœur`, `Tes cellules y sont.', dits],
+  ['P54', 'écrit « est coupé de ton cœur , Tes cellules y sont. »', TG, ' de ton cœur`, `Tes cellules y sont, mais rien ne te revient.', ' de ton cœur`, `Tes cellules y sont.', dits],   // (motif refondu, décision 258 b : une colonie est « coupée »)
   ['P55', 'écrit « Tu as perdu article(c.nom) »', TG, '`Tu ne tiens plus ${article(c.nom)}`', '`Tu as perdu ${article(c.nom)}`', dits],
   ['P56', 'écrit « s épuise , Une partie »', TG, 'se vide`, \'Une partie', 's\'épuise`, \'Une partie', dits],
   ['P57', 'écrit « Il n y reste rien. »', TG, '\'Une partie de tes cellules n\\\'y trouve plus de sucre.\'', '\'Il n\\\'y reste rien.\'', dits],

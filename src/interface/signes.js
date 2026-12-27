@@ -503,6 +503,7 @@ export function creerSignes() {
     for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; if (force(l) !== quoi) continue; let k = n++; while (k > 0 && annonces.lignes[rangs[k - 1]].decompte > l.decompte) { rangs[k] = rangs[k - 1]; k--; } rangs[k] = r; }
     let dite = false;
     for (let k = 0; k < n; k++) { const l = annonces.lignes[rangs[k]], coupe = l.genre === G.coupeEtrangere; annoncer(l, coupe && !dite); dite = dite || coupe; }
+    if (quoi === 1) venue();   // (258 b) après ce qu'elle annonce avec un compte
   }
   // ---------------------------------------------------------------- son cœur (241 c) : un losange, sur son cœur même ; pressé, une part dorée par seconde l'entoure, avec son mot
   // sur ce qu'il nomme, son mot à droite ou à gauche ; sinon à côté, et un fil l'y mène : une épingle à toi est là, ou le contact
@@ -531,9 +532,9 @@ export function creerSignes() {
   const tables = Array.from({ length: RF_LIGNES }, () => ({ numero: 0, x: 0.5, y: 0.5, r: 0.5, d: 0.5, vu: false })); let nTables = 0;
   const soucheMange = () => soucheDe(vue, vue.proprio[coeurAzur(vue)]);
   function lireTables() {
-    nTables = 0; const R = vue.repasFlocons, i = coeurAzur(vue); if (R === undefined || i < 0) return;
+    lireVenue(); nTables = 0; const R = vue.repasFlocons, i = coeurAzur(vue); if (R === undefined || i < 0) return;
     for (let b = 0; b < RF_LIGNES * RF_LARGEUR; b += RF_LARGEUR) {
-      const q = tables[nTables]; q.numero = R[b + RF_NUMERO] - 1; if (q.numero < 0 || !placeDe(q)) continue; q.d = Math.hypot(q.x - i % vue.W, q.y - (i - i % vue.W) / vue.W);
+      const q = tables[nTables]; q.numero = R[b + RF_NUMERO] - 1; if (q.numero < 0 || !placeDe(q)) continue; if (q.numero === lieuVenue.numero) continue; q.d = Math.hypot(q.x - i % vue.W, q.y - (i - i % vue.W) / vue.W);
       let k = nTables++; while (k > 0 && tables[k - 1].d > q.d) { tables[k] = tables[k - 1]; k--; } tables[k] = q;
     }
   }
@@ -555,17 +556,17 @@ export function creerSignes() {
   // (247) `neufs` : le plus proche de son cœur, la première fois ; les autres, et lui ensuite, au rang de ce qui dure
   function mange(neufs) {
     for (let k = 0; k < nTables; k++) {
-      const q = tables[k]; if (q.numero === lieuVenue.numero) continue; if ((k === 0 && premiere(CLE_MANGE + q.numero)) !== neufs) continue;
+      const q = tables[k]; if ((k === 0 && premiere(CLE_MANGE + q.numero)) !== neufs) continue;
       const o = demander('mange', CLE_MANGE + q.numero, 'mot', q.x, q.y), texte = motMange(soucheMange()); if (o === null) return;
-      o.numero = q.numero; o.azur = true; o.fidele = true; o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r; o.cercle = !q.vu; enPlace(o, texte, longueur(texte), aTable);
+      auFlocon(o, q, texte);
     }
   }
+  function auFlocon(o, q, texte) { o.numero = q.numero; o.azur = true; o.fidele = true; o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r; o.cercle = !q.vu; enPlace(o, texte, longueur(texte), aTable); }
   // (décision 258 b) sous un objectif de stock, là où elle vient, ou ce qu'elle mange, tant que la dernière ligne du carnet qui l'a dit est vraie (venues-rivale.js) : un mot, au rang de ce qui coûte ; où il est posé, « Azur mange ici » se tait
   const lieuVenue = { numero: -1, x: 0, y: 0, r: 0.5, vu: false };
+  function lireVenue() { const i = modele.venues?.ici, q = lieuVenue; q.numero = i !== undefined ? i.numero : -1; if (q.numero >= 0 && !placeDe(q)) q.numero = -1; }
   function venue() {
-    const i = modele.venues?.ici, q = lieuVenue; q.numero = i !== undefined && i.numero >= 0 ? i.numero : -1; if (q.numero < 0 || !placeDe(q)) { q.numero = -1; return; }
-    const o = demander('venue', CLE_VENUE + q.numero, 'mot', q.x, q.y), texte = motVenue(i.souche, i.mange); if (o === null) return;
-    o.numero = q.numero; o.azur = true; o.fidele = true; o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r; o.cercle = !q.vu; enPlace(o, texte, longueur(texte), aTable);
+    const q = lieuVenue; if (q.numero < 0) return; const i = modele.venues.ici, o = demander('venue', CLE_VENUE + q.numero, 'mot', q.x, q.y); if (o !== null) auFlocon(o, q, motVenue(i.souche, i.mange));
   }
   // (251 b) son cercle, de l'encre de ce mot, et jamais sans lui : seul, même une fois son mot dit, il se lisait « flocon vide » (un lecteur et demi sur quatre le comprenait). Formes d'avant : un vert pâle, dès que son cœur mangeait là (246), puis une fois le mot dit dans la partie (249 a)
   function cercler(ctx, o) { for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? C.noir : o.couleur; ctx.lineWidth = (k === 0 ? 4 : 1.8) * e; ctx.beginPath(); ctx.arc(o.ax, o.ay, o.vide, 0, TAU); ctx.stroke(); } }
@@ -791,7 +792,7 @@ export function creerSignes() {
   // puis un mot lu, qui a laissé sa place à un autre bras il y a dix secondes ; puis ce qui n'est qu'à elle, son cœur vu plus tôt et les flocons dont il mange (249 a) ; 6, « vide ». Les flèches des combats n'ont pas de mot : elles se posent avec le rang 1. Forme d'avant (206 b, 3 ; 228 a) : le compte du combat, puis ton cœur, ton second
   // cœur et ta part, devant les bras
   function demanderTout() {
-    lireTables(); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); venue(); coeurs(2);
+    lireTables(); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);
     motsCourts(); bras(0); parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);
     parts(true); coeurs(1, true); secondsCoeurs(true); if (ageDit()) sonCoeur(); mange(true);
     if (apres) motDe(parlee, fleche);
