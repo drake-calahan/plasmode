@@ -7,7 +7,7 @@
 
 import { mourirAuSol } from './corps.js';
 import { auDeces, publier } from './monde.js';
-import { jetonDans, LIBRE, IMMOBILISE } from './intention.js';
+import { jetonDans, rangEpingle, leverPourPayer, LIBRE, IMMOBILISE } from './intention.js';
 import { changerHumeur, HUMEUR } from './humeur.js';
 import { refuser } from './commandes.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
@@ -305,8 +305,9 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
   const { x0, y0, x1, y1 } = c, L = monde.L;
   if (!(pointDe(monde, x0, y0) && pointDe(monde, x1, y1))) { refuser(monde, c, o, 'coordonnées invalides'); return; }
   if (!regleDuLieu && !acceptee(monde, org, c)) { refuser(monde, c, o, 'hors territoire'); return; }
-  const j = jetonDans(org, LIBRE);
-  if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
+  // (décision 222 b) `epingle` : celle de tes épingles qui paie, levée au moment où la coupe se paie (point 2)
+  const paie = org.joueur && Number.isInteger(c.epingle);
+  if (paie ? rangEpingle(org, c.epingle) < 0 : jetonDans(org, LIBRE) < 0) { refuser(monde, c, o, paie ? 'intention inconnue' : 'aucun jeton'); return; }
   const pouls = Math.floor(monde.tic / COUPE.pouls), E2 = org.etatJ2;
   if (!org.joueur && E2.derniereCoupe === pouls) { refuser(monde, c, o, 'verrou'); return; }
   const cib = O[q], tStar = projectionCoeur(monde, cib, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0, arretant = COEUR_ARRETANT[0];
@@ -378,6 +379,7 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
   // zone, le rectangle du segment élargi du rayon de coupe
   const rc = Math.ceil(cib.P.rayonCoupe);
   chocSubi(monde, q, CHOCS.coupe, Math.floor(x0 < x1 ? x0 : x1) - rc, Math.floor(y0 < y1 ? y0 : y1) - rc, Math.ceil(x0 > x1 ? x0 : x1) + rc, Math.ceil(y0 > y1 ? y0 : y1) + rc);
+  if (paie) leverPourPayer(monde, org, c.epingle);
   payerCoupe(monde, org);
   if (aEntailler === 0 && partiel === 1) refuser(monde, c, o, 'cœur', arretant);
 }

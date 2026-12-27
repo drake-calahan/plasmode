@@ -4,6 +4,7 @@
 //   parfaite REACTION tics après chaque annonce, elle tombe et se paie comme une coupe parée, sans rien te coûter : ni Appel libre, ni Lame (ce que la règle rendrait au mieux ; « sans » laisse Azur
 //            annoncer à chaque décision une coupe qui ne part jamais, et ne rien faire d'autre) ;
 //   parer    REACTION tics après chaque annonce, le toucher sur les ciseaux : le trait même que donne l'écran (src/interface/parer.js, lu dans la trame) ;
+//   payer    (décision 222 b) la même Lame ; sans Appel libre, une épingle se lève pour la payer, celle que choisirait un joueur raisonnable (quiPaie) ;
 //   temoin   au même instant, la même Lame sur une autre cellule d'Azur du même contact, la plus proche des ciseaux, qui laisse la porteuse vivante et reliée ;
 //   appel    (décision 219 f) au même instant, un Appel au point visé, pour épaissir le bras : au milieu du trait, ou à la case libre la plus proche si le corps y est déjà (« déjà là ») ;
 //   audela   le même, posé de l'autre côté de la coupe, à 8 cases du milieu en s'éloignant du cœur : la sève qui y va passe par le bras visé, ce qui l'épaissit le plus.
@@ -11,11 +12,11 @@
 // issue (tombee : avant l'échéance ; refusee : à l'échéance ; coupe ; entaille : une veine épaisse a tenu ; suspendue : la minute finit avant), bras]. L'issue se lit dans les événements du monde,
 // jamais dans l'écran. `bras` : [la plus grosse veine à toi que le trait croise, en part de la plus grosse possible, à l'annonce, à l'échéance (la règle, coupe.js : à 0,5 ou plus, la première coupe ne
 // fait que l'entailler), tes cellules à une cellule et demie du trait, à l'annonce, à l'échéance, celles que la coupe a prises, celles qu'elle a détachées (au pas de corps suivant)].
-//   node tools/sondes/parades-215.mjs [--graines 1-10] [--plans assaut,trancher] [--parades rien,sans,parfaite,parer,temoin,appel,audela]
+//   node tools/sondes/parades-215.mjs [--graines 1-10] [--plans assaut,trancher] [--parades rien,sans,parfaite,parer,payer,temoin,appel,audela]
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { avancerPartie, copierEtat, evenements, mondeDe, prendreTrame, rendreTrame, restaurerPartie, soumettreJoueur, tailleEtat } from '../../src/jeu/partie.js';
 import { dejaLa } from '../../src/logique/commandes.js';
-import { TYPE_ETENDUE } from '../../src/logique/intention.js';
+import { TYPE_ETENDUE, TYPE_MORSURE } from '../../src/logique/intention.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { coupeAnnoncee, parade } from '../../src/interface/parer.js';
 import { GENRES_INTENTION, VI_X, VI_Y } from '../../src/logique/trame-format.js';
@@ -73,6 +74,20 @@ function appelAuBras(m, a, loin) {
   }
   return r;
 }
+/**
+ * (Décision 222 b) Sans Appel libre, l'épingle que lèverait un joueur raisonnable pour payer sa Lame : la plus ancienne qui n'est pas sur le bras menacé (« hors »), sinon la Morsure
+ * (« morsure »), sinon l'Appel le plus ancien (« ancien ») ; null sans épingle. Sur le bras menacé : les cellules que prendrait la coupe `a` ôtées, ta cellule la plus proche de l'épingle n'a plus
+ * de chemin vers un de tes cœurs.
+ */
+function quiPaie(m, a) {
+  const O = m.organismes[JOUEUR], L = m.L, E = O.etat.intentions, u = a.x1 - a.x, w = a.y1 - a.y, L2 = u * u + w * w || 1; if (E.length === 0) return null;
+  const prise = i => { const x = i % L - a.x, y = ((i / L) | 0) - a.y, t = Math.max(0, Math.min(1, (x * u + y * w) / L2)); return (x - t * u) ** 2 + (y - t * w) ** 2 <= 2.25; }, clos = k => m.mur[k] !== 0 || (m.proprio[k] !== 0 && m.proprio[k] !== JOUEUR);
+  const file = O.etat.coeurs.map(c => c.cellule).filter(c => c >= 0), vu = new Set(file);
+  for (const j of file) for (let d = 0; d < 8; d++) { const k = j + m.voisin[d]; if (vu.has(k) || m.proprio[k] !== JOUEUR || prise(k) || (d >= 4 && (clos(j + m.pasX[d]) || clos(j + m.pasY[d])))) continue; vu.add(k); file.push(k); }
+  const menacee = e => { let r = -1, d = Infinity; for (let b = 0; b < O.n; b++) { const i = O.liste[b], q = (i % L - e.x) ** 2 + (((i / L) | 0) - e.y) ** 2; if (q < d) { d = q; r = i; } } return !vu.has(r); };
+  const vieilles = [...E].sort((p, q) => p.t0 - q.t0 || p.n - q.n), hors = vieilles.find(e => !menacee(e)), mord = vieilles.find(e => e.type === TYPE_MORSURE);
+  return hors !== undefined ? { n: hors.n, qui: hors.type === TYPE_MORSURE ? 'hors, une Morsure' : 'hors' } : mord !== undefined ? { n: mord.n, qui: 'morsure' } : { n: vieilles[0].n, qui: 'ancien' };
+}
 const libres = m => m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length;
 export function rejouer(lieu, T0, G, tic, nom) {
   const P = restaurerPartie(lieu, T0, { queue: G.map(c => ({ tic, commande: { org: JOUEUR, ...c } })) }), m = mondeDe(P), lecteur = creerLecteur(), A = [];
@@ -90,12 +105,12 @@ export function rejouer(lieu, T0, G, tic, nom) {
       if (libres(m) === 0) { a.lame = 'sansAppel'; continue; }
       soumettreJoueur(P, c); a.lame = 'donnee'; a.tl = t;
     }
-    for (const a of A) if ((nom === 'parer' || nom === 'temoin') && a.issue === null && a.lame === null && a.quand <= t && vue !== null) {
+    for (const a of A) if ((nom === 'parer' || nom === 'temoin' || nom === 'payer') && a.issue === null && a.lame === null && a.quand <= t && vue !== null) {
       const q = coupeAnnoncee(vue); if (q === null) { a.lame = 'aucune'; continue; }
-      if (libres(m) === 0) { a.lame = 'sansAppel'; continue; }
-      const c = nom === 'parer' ? lameSur(vue, q.org, q.x, q.y) : aCote(m, vue, q.y * m.L + q.x);
+      const paie = nom === 'payer' && libres(m) === 0 ? quiPaie(m, a) : null; if (libres(m) === 0 && paie === null) { a.lame = 'sansAppel'; continue; }
+      const c = nom !== 'temoin' ? lameSur(vue, q.org, q.x, q.y) : aCote(m, vue, q.y * m.L + q.x);
       if (c === null) { a.lame = 'horsPortee'; continue; }
-      soumettreJoueur(P, c); a.lame = 'donnee'; a.tl = t;
+      soumettreJoueur(P, paie === null ? c : { ...c, epingle: paie.n }); a.lame = paie === null ? 'donnee' : `payee : ${paie.qui}`; a.tl = t;
     }
     for (const a of A) if (a.issue === null && a.effet === t) { [a.b[1], a.b[3]] = bras(m, a); a.d0 = delies(m); }
     if (avancerPartie(P, 1) === 0) break;

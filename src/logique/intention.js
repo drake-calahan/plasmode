@@ -741,6 +741,21 @@ export function leverEpingle(monde, org, n) {
   recalculerAttrait(monde, org);
   return true;
 }
+/**
+ * (Décision 222 b du J3) L'épingle n se lève, et son jeton est libre à l'instant : il paie la Lame qui la demande (coupe.js, payerCoupe), au même tic. Forme d'avant, qui reste celle de
+ * [Rappeler] : verrouillé 60 tics (leverEpingle). @returns false sans cette épingle.
+ */
+export function leverPourPayer(monde, org, n) {
+  const a = rangEpingle(org, n);
+  if (a < 0) return false;
+  const morsure = org.etat.intentions[a].type === TYPE_MORSURE;
+  retirerEpingle(org, a);
+  const j = morsure ? jetonMorsure(org) : jetonDans(org, PRIS), jeton = org.etat.jetons[j];
+  if (morsure) { const c = org.etatJ2.jetons[j]; c.cause = 0; c.fin = -1; }
+  jeton.etat = LIBRE; jeton.fin = -1;
+  recalculerAttrait(monde, org);
+  return true;
+}
 /** Le premier jeton de `org` immobilisé par une Morsure (cause 3), -1 si aucun. */
 function jetonMorsure(org) {
   const J = org.etat.jetons, J2 = org.etatJ2.jetons;
