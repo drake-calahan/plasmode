@@ -22,7 +22,8 @@ const SUIVRE = '  suivreCoupes(monde);   // (décision 164 c, à chaque tic : un
 const DECIDER = '  // (dès l\'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivales ne joue que les rivales)\n  if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);\n';
 // (S1-2c2, réunies à la barre : la question que l'un ou l'autre recouvre revient ; forme d'avant : `return` seul)
 const MOT_QUESTION = '      if (m !== null && m.c !== null) { questionGardee = q; toucherEtiquette(x, y, w); return; }\n', DOUTE_QUESTION = '      if (toucherDouteux(w, camera.echelle, choisir(vue, w, camera.echelle, aimant()).candidats, dansAnneau(x, y))) { questionGardee = q; return; }   // (164 a)\n';
-const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) return;\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }\n', DOUTE_FEUILLE = '    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)\n';
+const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) return;\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }\n',
+  DUE_FEUILLE = '    const due = attendueSous(w); if (due !== null) { ouvrirAttendue(due); return; }   // (T2b-11)\n', DOUTE_FEUILLE = '    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)\n';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'le toucher douteux pose l\'Appel, comme avant', CT, 'if (d !== null) return effet(() => ouvrirDouteuse(d, w, camera.echelle, tout.candidats));   // (164 a)', '', douteux],   // (motif refondu, décision 211 a : lireRien)
@@ -72,7 +73,7 @@ const MUTATIONS = [
   ['E12', 'dans l\'anneau, le mot d\'une épingle nomme l\'anneau (Z18)', RS, 'a.r, alerte, true, null, court, p);', 'a.r, alerte, true, null, court);', gardes],
   ['F1', 'm1 : ses vivres notés après sa décision', RE, SUIVRE + DECIDER, DECIDER + SUIVRE, gardesB],
   ['F2', 'm1 : pendant la question, le doute lu avant le mot', CT, MOT_QUESTION + DOUTE_QUESTION, DOUTE_QUESTION + MOT_QUESTION, gardesB],
-  ['F3', 'm1 : à la fermeture d\'une feuille, le doute lu avant le mot', CT, MOT_FEUILLE + DOUTE_FEUILLE, DOUTE_FEUILLE + MOT_FEUILLE, gardesB],
+  ['F3', 'm1 : à la fermeture d\'une feuille, le doute lu avant le mot', CT, MOT_FEUILLE + DUE_FEUILLE + DOUTE_FEUILLE, DOUTE_FEUILLE + MOT_FEUILLE + DUE_FEUILLE, gardesB],   // (motif refondu, T2b-11 : l'épingle encore en pointillés se lit entre les deux)
   ['F4', 'm1 : le second cœur du joueur ne mord pas', PM, 'for (let c = 0; c < CO_LIGNES * CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR)', 'for (let c = 0; c < CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR)', gardesB],
   ['F5', 'm1 : les boîtes des annonces d\'avant restent', AN, 'return tronquer(sortie, n);', 'return sortie;', gardesB],
   ['F6', 'm1 : l\'Appel du doute part à l\'étendue', VI, "cible = appel !== null && appel.typeAppel === 'gisement' ? appel :", 'cible = appel !== null ? appel :', gardesB],
