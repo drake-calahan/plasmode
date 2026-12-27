@@ -32,7 +32,7 @@ const MUTATIONS = [
   ['S12', 'à la limite, son trait est doré', CO, 'limite: pose && limite, survol: true', 'limite: false, survol: true', vu],
   ['S13', 'la croix d\'une rupture ne montre pas son passage', CO, 'if (e.couture !== null) return { ...viseeCouture(e.couture), survol: true };', '', vu],
   ['S14', 'une couture refusée ne montre pas l\'Appel que le clic pose', CO, 'direCouture(c); }, e.appel); }', 'direCouture(c); }); }', vu],
-  ['S15', 'un flocon déjà appelé promet un second Appel', CO, "return effet(() => dire('dejaAppele'));", "return effet(() => dire('dejaAppele'), c);", vu],
+  ['S15', 'un flocon déjà appelé promet un second Appel', CO, 'if (a !== null) return effet(() => ouvrirAttendue(a));', 'if (a !== null) return effet(() => ouvrirAttendue(a), c);', vu],   // (motif refondu, T2b-11 : la feuille de l'épingle en route)
   ['S16', 'la part détachée se recoud sans aperçu', CO, "const c = { x: t.x, y: t.y, typeAppel: 'etendue' }; return effet(() => appel(c), c);", "const c = { x: t.x, y: t.y, typeAppel: 'etendue' }; return effet(() => appel(c));", vu],
   ['S17', 'il ne se relit qu\'une fois par seconde', CO, 'tic = survol ? vue.tic : Math.floor(vue.tic / 10)', 'tic = Math.floor(vue.tic / 10)', vu],
   ['S18', 'un mot de la carte passe sous la souris, il ne le voit pas', CO, ' && (!survol || dessins === vDessins)', '', vu],

@@ -335,8 +335,9 @@ test('J2-56 : Temps — pause et vitesses ; rien pendant le fantôme (il tient l
 test('J2-56 : Lentille — Flux, Solidité, aucune ; dans chaque état sauf la pioche', () => {
   const b = banc();
   const suite = [];
-  for (let k = 0; k < 4; k++) { b.ctl.bouton('lentille'); suite.push(b.etat().lentille); }
-  assert.deepEqual(suite, [1, 2, 0, 1], 'aucune → Flux → Solidité → aucune');
+  // (refondu, T2b-11 : allumée, elle s'éteint au premier coup, et le coup d'après ouvre la suivante. Forme d'avant : chaque coup passait à la suivante, l'extinction après la dernière, [1, 2, 0, 1])
+  for (let k = 0; k < 5; k++) { b.ctl.bouton('lentille'); suite.push(b.etat().lentille); }
+  assert.deepEqual(suite, [1, 0, 2, 0, 1], 'Flux, éteinte, Solidité, éteinte, Flux');
   const sansSolidite = banc({ solidite: 0 });
   sansSolidite.ctl.bouton('lentille'); sansSolidite.ctl.bouton('lentille'); assert.equal(sansSolidite.etat().lentille, 0, 'Éveil : Flux, aucune');
   for (const etat of ['feuille', 'lame', 'fantome']) { const c = ouvrir[etat](banc()); assert.ok(c.ctl.bouton('lentille'), etat); assert.equal(c.etat().lentille, 1); }

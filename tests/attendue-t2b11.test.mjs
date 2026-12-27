@@ -57,7 +57,7 @@ test('T2b-11 : l\'épingle qui attend sous le verrou d\'une autre (après « Rem
 test('T2b-11 : la feuille ouverte quand le temps repart devient celle de l\'épingle posée', () => {
   const b = posee(); b.clicEn(tete(b, NU)); b.trame({ epingles: [...POSEES, { numero: 12, x: NU[0], y: NU[1], t0: 301 }], jetons: { libres: 0 } });
   assert.equal(resume(b), 'feuille epingle'); assert.equal(b.etat().feuille.numero, 12); assert.ok(b.ctl.bouton('lever')); assert.deepEqual(b.soumis.at(-1), LEVER(12));
-  const c = posee(); c.clicEn(tete(c, NU)); c.trame(); assert.equal(resume(c), 'repos', 'l\'Appel refusé : la feuille se ferme');
+  const c = posee(); c.clicEn(tete(c, NU)); for (let k = 0; k < 5; k++) c.trame(); assert.equal(resume(c), 'repos', 'l\'Appel refusé : la feuille se ferme');
 });
 
 test('T2b-11 (157 b) : sur un flocon, la même feuille, qui dit qu\'un Appel y part déjà', () => {

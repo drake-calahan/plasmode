@@ -11,6 +11,7 @@ import { floconDessine, cibleAppel, RAYON_COEUR, TETE_EPINGLE, RAYON_TETE } from
 import { Peau } from '../src/v2/peau.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
+import { modeleHud, disposition } from '../src/interface/hud.js';
 
 const { creerCamera, redimensionner, poserBoite, versEcran, pointVise } = C;
 const CELL = 8, ACTE_I = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir'];
@@ -160,12 +161,14 @@ test('157 b : toucher un flocon qui porte déjà ton épingle ouvre la feuille d
     }
     q = b.ou(40, 80); b.toucher(q.x, q.y);
     assert.deepEqual([b.soumis[0]?.type, b.soumis[0]?.typeAppel], ['appeler', 'gisement'], `${ecran} : l'autre flocon`);
-    // à la pause, la trame ne montre pas encore l'ordre : le second toucher ne le double pas, et le dit ; un jeton qui attend de même
+    // à la pause, la trame ne montre pas encore l'ordre : le second toucher ne le double pas, et le dit ; un jeton qui attend de même. (Refondu, T2b-11 : dans la feuille de
+    // l'épingle en route, qui propose de la lever. Forme d'avant, 157 b : la même phrase, en message, `e.message?.cle === 'dejaAppele'`, sans rien à toucher)
+    const enRoute = q => { const f = modeleHud({ vue: b.vue, etat: q, camera: b.camera, disposition: disposition(823, 707) }).feuille; assert.equal(f?.vu[0], 'Un Appel part déjà vers ce flocon.'); assert.equal(f.decision?.nom, 'lever'); return q.feuille?.genre; };
     e = b.toucher(q.x, q.y);
-    assert.deepEqual([b.soumis, e.message?.cle], [[], 'dejaAppele'], `${ecran} : deux touchers à la pause`);
+    assert.deepEqual([b.soumis, enRoute(e)], [[], 'attendue'], `${ecran} : deux touchers à la pause`); b.fermer();
     b.trame({ ...monde, jetons: { libres: 1, verrous: [{ fin: 9999, x: 40, y: 80, type: 'gisement' }] } });
     e = b.toucher(q.x, q.y);
-    assert.deepEqual([b.soumis, e.message?.cle], [[], 'dejaAppele'], `${ecran} : un jeton qui attend`);
+    assert.deepEqual([b.soumis, enRoute(e)], [[], 'attendue'], `${ecran} : un jeton qui attend`); b.fermer();
     // une Morsure plantée sur le flocon n'est pas un Appel : l'Appel part
     b.trame({ ...monde, epingles: [{ numero: 13, x: 40, y: 81, t0: 100, type: 5 }] });
     const h = b.ou(38.7, 78.4);

@@ -127,15 +127,16 @@ test('J3-87 : la lentille Besoins n\'est dans la rotation que si le lieu l\'ouvr
     const ctl = creerControle({ camera: cam, ...options });
     ctl.trame(creerLecteur().lire(tampon));
     const l = [];
-    for (let k = 0; k < n; k++) { ctl.bouton('lentille'); l.push(ctl.etat().lentille); }
+    // (refondu, T2b-11 : allumée, elle s'éteint au premier coup, et le coup d'après ouvre la suivante. Forme d'avant : chaque coup passait à la suivante, l'extinction après la dernière)
+    for (let k = 0; k < n; k++) { if (k > 0) { ctl.bouton('lentille'); assert.equal(ctl.etat().lentille, 0); } ctl.bouton('lentille'); l.push(ctl.etat().lentille); }
     return l;
   };
   const notions = ['appel', 'coupe'];
-  assert.deepEqual(suite({ notions, solidite: 2, besoins: true }, 5), [1, 2, LENTILLE_BESOINS, 0, 1], 'Flux → Solidité → Besoins → aucune');
-  assert.deepEqual(suite({ notions, solidite: 0, besoins: true }, 4), [1, LENTILLE_BESOINS, 0, 1], 'sans Solidité : Flux → Besoins → aucune');
-  assert.deepEqual(suite({ notions, solidite: 2, besoins: false }, 4), [1, 2, 0, 1], 'Besoins fermée : hors de la rotation');
-  assert.deepEqual(suite({ notions, solidite: 2 }, 4), [1, 2, 0, 1], 'Besoins fermée par défaut');
-  assert.deepEqual(suite({ besoins: true }, 3), [1, 0, 1], 'le contrôle du J1 (sans notions) garde Flux et aucune');
+  assert.deepEqual(suite({ notions, solidite: 2, besoins: true }, 4), [1, 2, LENTILLE_BESOINS, 1], 'Flux → Solidité → Besoins → Flux');
+  assert.deepEqual(suite({ notions, solidite: 0, besoins: true }, 3), [1, LENTILLE_BESOINS, 1], 'sans Solidité : Flux → Besoins → Flux');
+  assert.deepEqual(suite({ notions, solidite: 2, besoins: false }, 3), [1, 2, 1], 'Besoins fermée : hors de la rotation');
+  assert.deepEqual(suite({ notions, solidite: 2 }, 3), [1, 2, 1], 'Besoins fermée par défaut');
+  assert.deepEqual(suite({ besoins: true }, 2), [1, 1], 'le contrôle du J1 (sans notions) garde Flux et aucune');
 });
 
 test('J3-87 (Besoins) : la toile du J2 pose une case de la teinte de chaque cellule, seulement sous la lentille Besoins ouverte', () => {
