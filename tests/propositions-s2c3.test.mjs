@@ -201,7 +201,8 @@ test('161 h, 162 : au plus un message à la fois : [Mordre], puis la bulle déj�
   // la page (que la suite n'ouvre pas) : la proposition, sinon la bulle de rencontre, dont le temps attend ; la ligne du carnet se tait
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.match(src, /bulleVue = rencontres && !vise \? propositions\.proposition\(\) \?\? rencontres\.bulle\(\) : null/); assert.match(src, /ligne = propose \|\| redite\(bulleVue, dite\) \? null : dite/);
-  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null\)/);
+  // (T2b-12, décision 226 b) et la fermeture d'une feuille dont elle couvrirait le trait ; avant : « propositions.proposition() !== null) », la parenthèse fermée là
+  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null \|\| bulleCede\.cede\(\)\)/);
 });
 
 // ---------------------------------------------------------------- à l'écran : la case, la bulle, son bouton
