@@ -14,8 +14,8 @@ import { IA_ORG, IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LIGNES, IA_LARGEUR, GENRES_I
 import { CORPS, lire } from './aides/signes-206.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' ');
-/** Les quatre fins ; aucune ne ressemble à une autre. */
-const FINS = { paree: /^Coupe d'Azur parée : elle n'a rien tranché\.$/, tombee: /^(Pas de coupe : Azur .*\.|Azur n'a pas coupé : elle n'a rien tranché\.)$/, rompu: /^Rompu ici : .*coupe d'une rivale/, prise: /^Azur a coupé : tu perds (\d+) cellules?\.$/ };
+/** Les quatre fins ; aucune ne ressemble à une autre. (T2b-14 : la fin d'une coupe tombée d'elle-même, moins de dix secondes après une vraie, dit « Pas d'autre coupe ». Forme d'avant : « Pas de coupe » et « n'a pas coupé », seules) */
+const FINS = { paree: /^Coupe d'Azur parée : elle n'a rien tranché\.$/, tombee: /^(Pas de coupe : Azur .*\.|Azur n'a pas coupé : elle n'a rien tranché\.|Pas d'autre coupe.*\.)$/, rompu: /^Rompu ici : .*coupe d'une rivale/, prise: /^Azur a coupé : tu perds (\d+) cellules?\.$/ };
 const finDe = texte => Object.keys(FINS).filter(k => FINS[k].test(texte));
 
 /** Une partie (`pare` : le joueur pare une annonce sur deux, deux secondes après elle) : ses coupes annoncées contre toi, `{ de, a, fins: [[tic, fin, texte]], pris }` (`pris` : ce que la règle dit que sa coupe t'a ôté) ; les fins dites hors de toute annonce. */

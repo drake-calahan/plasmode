@@ -1,6 +1,6 @@
 // Lot T2b-14 (docs/v2/s1/lot-t2b-14.md), point 2 : après une vraie coupe, la ligne du bas ne dit pas « Pas de coupe ». Sur l'image « bras-coupe » de la sortie 23, la carte disait « Bras coupé », le
 // panneau « Azur t'a coupé : − 8 S », et la ligne du bas, cinq secondes après, « Pas de coupe : Azur a perdu ce bout de bras. » : c'était sa coupe suivante, annulée. On lisait le contraire au pire
-// moment. Pendant dix secondes, elle dit de laquelle elle parle : « Azur n'aura pas sa coupe suivante : elle a perdu ce bout de bras. »
+// moment. Pendant dix secondes, elle dit de laquelle elle parle : « Pas d'autre coupe : Azur a perdu ce bout de bras. »
 // Mutations : tools/sondes/mutations-t2b14.mjs, A1 à A8.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +27,7 @@ function dite(t, etat, avant = [], { r = creerRessenti(), evenements = [tombee()
   for (const [tic, e] of avant) jouer(tic, { evenements: e }); jouer(t - 1, { annonce: true }); jouer(t, { etat, evenements });
   return r.annonces().filter(a => /coup/i.test(a.texte)).map(a => { assert.equal(a.presse, true); return net(a.texte); });
 }
-const PERDUE = 'Azur n\'aura pas sa coupe suivante : elle a perdu ce bout de bras.', LOIN = 'Azur n\'aura pas sa coupe suivante : elle n\'est plus assez près.', SANS = 'Azur n\'aura pas sa coupe suivante.';
+const PERDUE = 'Pas d\'autre coupe : Azur a perdu ce bout de bras.', LOIN = 'Pas d\'autre coupe : Azur n\'est plus assez près.', SANS = 'Pas d\'autre coupe.';
 const AVANT = { perdue: 'Pas de coupe : Azur a perdu ce bout de bras.', '': 'Azur n\'a pas coupé : elle n\'a rien tranché.' };
 
 test('T2b-14 (2) : moins de dix secondes après une vraie coupe d\'Azur, la fin de la suivante parle de la suivante ; elle ne dit plus « Pas de coupe »', () => {
@@ -47,7 +47,7 @@ test('T2b-14 (2) : dix secondes après, sans coupe avant, ou après une annonce 
 
 test('T2b-14 (2) : la coupe d\'une rivale ne change pas la fin de celle d\'une autre ; une coupe jouée sans rien prendre, si c\'est la même ; une Morsure et une Poussée gardent la leur', () => {
   const souches = [[2, 2], [3, 3]]; assert.deepEqual(dite(500, 'perdue', [[460, [coupe(8, 3)]]], { souches }), [AVANT.perdue]);
-  assert.deepEqual(dite(500, '', [[460, [coupe(8, 3)]]], { souches, evenements: [tombee(G.coupeEtrangere, 3)] }), ['Carmin n\'aura pas sa coupe suivante : elle n\'est plus assez près.']);
+  assert.deepEqual(dite(500, '', [[460, [coupe(8, 3)]]], { souches, evenements: [tombee(G.coupeEtrangere, 3)] }), ['Pas d\'autre coupe : Carmin n\'est plus assez près.']);
   assert.deepEqual(dite(500, '', [[460, [coupe(8)]]], { evenements: [coupe(0)] }), [SANS]); assert.deepEqual(dite(500, '', [], { evenements: [coupe(0)] }), [AVANT['']]);
   const r = creerRessenti(); r.trame(vue(460, { evenements: [coupe(8)] })); r.trame(vue(500, { evenements: [tombee(G.morsure)] })); assert.deepEqual(r.annonces().map(a => net(a.texte)).filter(t => /mord/.test(t)), ['Azur n\'a pas mordu : elle n\'a rien mordu.']);
 });
@@ -55,7 +55,7 @@ test('T2b-14 (2) : la coupe d\'une rivale ne change pas la fin de celle d\'une a
 test('T2b-14 (2) : la vraie partie de l\'image (Premier contact, graine 2) et une autre : jamais « Pas de coupe » dans les dix secondes d\'une vraie coupe, et la fin de la suivante s\'y dit encore', () => {
   let suivantes = 0; for (const [graine, duree] of [[2, 1400], [13, 1900]]) {
     const r = mesurerLignes('contact:trancher', graine, { duree }); assert.ok(r.prises > 0);
-    for (const [t, n] of Object.entries(r.pres)) { assert.match(t, /^Azur n'aura pas sa coupe suivante/); suivantes += n; } assert.ok(Object.keys(r.tombees).length > 0);
+    for (const [t, n] of Object.entries(r.pres)) { assert.match(t, /^Pas d'autre coupe/); suivantes += n; } assert.ok(Object.keys(r.tombees).length > 0);
   }
   assert.ok(suivantes >= 3, `${suivantes}`);
 });
