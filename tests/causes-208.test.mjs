@@ -42,7 +42,9 @@ test('208 : ce qui l\'arrête n\'est pas toujours le sucre : un mur, Azur, une a
 });
 test('208, 193 c : un bras servi dont le compte court dit ce qui l\'arrête, de quinze à dix-huit secondes aussi ; son signe est une goutte, puisqu\'il attend du sucre', () => {
   for (const sans of [150, 165, 179]) { const d = dire({ ordres: [ordre({ servie: 6, sans })] }), s = Math.floor((300 - sans) / 10); assert.equal(d.souris, `${SUCRE} Ton Appel s'éteint dans ${s} s.`); assert.deepEqual(d.signes, ['goutte'], `${sans}`); assert.equal(d.feuille[0], SUCRE); }
-  assert.deepEqual(dire({ ordres: [ordre({ servie: 6, sans: 149 })] }).signes, []); assert.equal(dire({ ordres: [ordre({ servie: 6, sans: 149 })] }).souris, '', 'servi, sans compte : il avance lentement (190 a)');
+  // (décision 237 a ; forme d'avant : à 149, ni signe ni phrase, « servi, sans compte : il avance lentement (190 a) ») passé un pouls il le dit : la goutte, et une phrase qui reste vraie s'il gagne une cellule ; avant, rien
+  const tard = dire({ ordres: [ordre({ servie: 6, sans: 149 })] }); assert.deepEqual(tard.signes, ['goutte']); assert.equal(tard.souris, 'Peu de sucre arrive : ce bras pousse lentement.');
+  const tot = dire({ ordres: [ordre({ servie: 6, sans: 59 })] }); assert.deepEqual(tot.signes, []); assert.equal(tot.souris, '', 'servi, sans compte : il avance (190 a)');
 });
 test('208 : un flocon touché par une part coupée qui vit de son second cœur : elle ne le tient pas, et l\'écran le dit', () => {
   const part = segment(72, 52, 80, 52), P = { ...APPEL, type: F.TYPES_EPINGLE.gisement }, coeurs = [{ x: 52, y: 52 }, { x: 74, y: 52, provisoire: true }], corps = [...CORPS, ...part], ordres = [ordre({ o: 1, servie: 6, sans: 150, seuil: 8 })];
@@ -86,7 +88,8 @@ test('208 : la page donne au panneau les causes que le ressenti a lues', () => {
 test('208, contre 190 (b) : une épingle que rien ne sert pendant qu\'une autre l\'est ne manque pas de sucre : elle passe après, même sans [D\'abord], et le dit ; à la carte, une pause après dix secondes', () => {
   const deux = (sans, o = {}) => dire({ epingles: [APPEL, AUTRE], ordres: [ordre({ sans, ...o }), ordre({ servie: 40 })] });
   assert.equal(deux(0).souris, `Épingle 1. ${APRES}`); assert.equal(deux(0).feuille[0], APRES); conforme(APRES); assert.equal(deux(0).feuille.filter(t => /passe d'abord|Rien ne pousse/.test(t)).length, 1);
-  assert.deepEqual([0, 60, 99, 100].map(sans => deux(sans).signes), [[], [], [], ['pause']], 'dix secondes, comme le sucre');
+  // (décision 237 a ; forme d'avant : aucun signe à 60 et à 99) la goutte dès le pouls, « Peu de sucre arrive » ; la pause garde ses dix secondes
+  assert.deepEqual([0, 59, 60, 99, 100].map(sans => deux(sans).signes), [[], [], ['goutte'], ['goutte'], ['pause']], 'dix secondes, comme le sucre');
   assert.equal(deux(150).souris, `Épingle 1. ${APRES} Ton Appel s'éteint dans 15 s.`);
   assert.match(deux(0, { servie: 1 }).souris, /^$/, 'une pointe servie : elle pousse'); assert.match(dire({ epingles: [APPEL, AUTRE], ordres: [ordre(), ordre()] }).souris, /attend du sucre/, 'rien n\'est servi : personne ne passe avant elle');
 });
