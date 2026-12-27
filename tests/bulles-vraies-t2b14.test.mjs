@@ -1,7 +1,7 @@
 // Lot T2b-14 (docs/v2/s1/lot-t2b-14.md), point 3 : une bulle de première fois se ferme quand ce qu'elle décrit n'est plus vrai. « Délié : cette part de ton corps n'est plus reliée au cœur. » restait
 // après la couture, sept secondes à × 2 ; « Pont : un chemin seul… », après la disparition du pont. La règle vaut pour toutes, et une bulle neuve doit dire ici quand elle cesse d'être vraie.
 // Partie avant qu'on ait pu la lire, ou jamais montrée, elle n'est pas comptée vue : elle revient à la prochaine fois (la règle des phrases de signe, 219 c).
-// Mutations : tools/sondes/mutations-t2b14.mjs, B1 à B26.
+// Mutations : tools/sondes/mutations-t2b14.mjs, B1 à B27.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -78,13 +78,13 @@ test('T2b-14 (3) : partie avant qu\'on ait pu la lire, elle revient à la procha
   const Q = campagne('tenir'); Q.trame(CAS.tenir.vraie(vue(300)), 0, {}); for (let t = 0; t <= 60; t++) Q.avancer(t, true); Q.trame(vue(301), 61, {}); assert.equal(Q.vues() & bit('tenir'), 0);
 });
 
-test('T2b-14 (3) : ce qu\'elle décrit va et vient : elle a été lue quand ses venues font quatre secondes en tout, et ne clignote plus', () => {
-  for (const [id, { vraie, fausses }] of Object.entries(CAS)) {
+test('T2b-14 (3) : ce qu\'elle décrit va et vient : elle est lue quand ses venues font quatre secondes en tout, ou à la troisième, et ne clignote plus', () => {
+  // vraie puis fausse, dix fois : deux secondes et demie (la deuxième venue passe les quatre secondes), une seconde et demie (la troisième), trois dixièmes de seconde (dix-sept venues en une partie, à × 4, avant cette règle)
+  for (const [tics, attendues] of [[25, 2], [15, 3], [3, 3]]) for (const [id, { vraie, fausses }] of Object.entries(CAS)) {
     if (['citerne', 'raid', 'colonie'].includes(id)) continue;   // elles ne vont et viennent pas
     const faux = Object.values(fausses)[0], R = campagne(id); let venues = 0;
-    // une seconde et demie vraie, une seconde et demie fausse, dix fois : la troisième venue passe les quatre secondes
-    for (let k = 0; k < 300; k++) { const v = vue(300 + k), avant = R.bulle()?.id; R.trame(k % 30 < 15 ? vraie(v, k) : faux(v), k / 10, {}); if (R.bulle()?.id === id && avant !== id) venues++; }
-    assert.equal(venues, 3, id); assert.ok(R.vues() & bit(id), id);
+    for (let k = 0; k < 20 * tics; k++) { const v = vue(300 + k), avant = R.bulle()?.id; R.trame(k % (2 * tics) < tics ? vraie(v, k) : faux(v), k / 10, {}); if (R.bulle()?.id === id && avant !== id) venues++; }
+    assert.equal(venues, attendues, `${id}, ${tics / 10} s`); assert.ok(R.vues() & bit(id), id);
   }
 });
 
