@@ -42,6 +42,7 @@ test('T2b-12, 4 : « coupé de toi », « perdu », « vide » et « Fragment co
   for (const [apres, dit, faux] of [
     [{ flocons: { 0: 14 }, corps: trou }, 'Flocon riche coupé de toi : − 9 S', { corps: corpsSur([1]) }],
     [{ flocons: { 0: 14 }, corps: corpsSur([]) }, 'Flocon riche perdu : − 9 S', { corps: corpsSur([1]) }],
+    [{ flocons: { 0: 14 }, corps: corpsSur([]) }, 'Flocon riche perdu : − 9 S', { corps: trou }],   // le bras y est revenu, sans être relié : coupé, plus perdu
     [{ flocons: { 0: 14 }, gisements: sec }, 'Flocon riche vide : − 9 S', { gisements: GISEMENTS.map(g => ({ ...g })) }],
     [{ delie: 7, corps: trou }, 'Fragment coupé de toi : − 7 S', { corps: corpsSur([1]) }],
   ]) {

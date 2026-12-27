@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-12 (décision 226 ; docs/v2/s1/lot-t2b-12.md), sur le modèle de mutations-t2b11.mjs.
 // W : les attentes du Détour (226 a) ; C : le flocon riche au carnet et à la carte de fin (226 c) ; H : la hauteur de la feuille ; G : où la carte glisse ; A : le trait que l'écran annonce ; V : l'aller et le
-// retour ; B : la bulle devant ce trait ; P : la page (226 b). Relevé : docs/v2/s1/releves/t2b12-mutations.jsonl.
+// retour ; B : la bulle devant ce trait ; P : la page (226 b) ; T : les lignes du panneau qui se contredisaient (point 4 du lot). Relevé : docs/v2/s1/releves/t2b12-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b12.mjs <copie> [--json] [--seules=W1,G2,…]
 //         node tools/sondes/mutations-t2b12.mjs <dépôt> --verifier [--json]
@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const OB = 'src/logique/lieux/objectifs.js', TR = 'src/logique/trame.js', HU = 'src/interface/hud.js', CA = 'src/interface/carnet.js', CD = 'src/interface/compte-detour.js', FI = 'src/interface/textes/fins.js',
-  VF = 'src/interface/vue-feuille.js', TO = 'src/interface/trace-ordres.js', EJ = 'src/interface/ecran-j2.js', JP = 'src/jeu/principal.js',
-  att = ['tests/attente-detour-t2b12.test.mjs'], car = ['tests/carnet-detour-t2b12.test.mjs'], fin = ['tests/fin-detour-t2b11.test.mjs', 'tests/carnet-detour-t2b12.test.mjs'], feu = ['tests/feuille-t2b12.test.mjs'];
+  VF = 'src/interface/vue-feuille.js', GA = 'src/interface/gain.js', TO = 'src/interface/trace-ordres.js', EJ = 'src/interface/ecran-j2.js', JP = 'src/jeu/principal.js',
+  att = ['tests/attente-detour-t2b12.test.mjs'], car = ['tests/carnet-detour-t2b12.test.mjs'], fin = ['tests/fin-detour-t2b11.test.mjs', 'tests/carnet-detour-t2b12.test.mjs'], feu = ['tests/feuille-t2b12.test.mjs'], pan = ['tests/panneau-t2b12.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // W : 226 (a) : les vingt secondes tenues
@@ -103,6 +103,21 @@ const MUTATIONS = [
   ['P3', 'l\'image ne le joue pas', JP, 'if (GLISSE) vueFeuille.image(now);', '', feu],
   ['P4', 'la hauteur neuve ne se dessine qu\'au tic suivant', JP, '!feuilleNeuve && ', '', feu],
   ['P5', 'les panneaux ne se mesurent pas sous une feuille', EJ, ' || m.feuille != null', '', feu],
+  // T : point 4 : les lignes du panneau qui se contredisaient
+  ['T1', '« Trésor plein » lit le compte du dernier pouls seul, comme avant', HU, 'm.bandeau.economie.jauge >= 1000 && ', '', pan],
+  ['T2', '« Trésor plein » se dit à neuf dixièmes', HU, 'm.bandeau.economie.jauge >= 1000 && ', 'm.bandeau.economie.jauge >= 900 && ', pan],
+  ['T3', '« Trésor plein » se dit dès le premier pouls', HU, 'vue.budget[BP_PLEIN] >= 2 && Array', 'vue.budget[BP_PLEIN] >= 1 && Array', pan],
+  ['T4', '« Cœur repu » suit la trame seule, comme avant', HU, ' && C[k * CO_LARGEUR + CO_TRESOR] >= 0.9 * C[k * CO_LARGEUR + CO_PLAFOND]) repu', ') repu', pan],
+  ['T5', '« Cœur repu » attend le Trésor plein', HU, 'CO_TRESOR] >= 0.9 * C[k * CO_LARGEUR + CO_PLAFOND]) repu', 'CO_TRESOR] >= C[k * CO_LARGEUR + CO_PLAFOND]) repu', pan],
+  ['T6', 'la cause de la baisse ne se relit pas, comme avant', GA, 'if (dit !== null && dementie(vue, dit.cause)) retirer();', '', pan],
+  ['T7', 'un flocon qui a de nouveau de quoi donner reste « vide »', GA, 'vue.gisements[b + GI_RESTE] >= VIDE_ECRIT; }', 'false; }', pan],
+  ['T8', '« perdu » ne se relit pas', GA, 'c.etat > ETATS_FLOCON.perdu))', 'c.etat >= ETATS_FLOCON.perdu))', pan],
+  ['T9', 'des cellules revenues sans lien laissent « perdu »', GA, '(relie[Y * W + X] === 1 || c.etat === ETATS_FLOCON.perdu)', 'relie[Y * W + X] === 1', pan],
+  ['T10', 'des cellules sans lien suffisent à démentir « coupé de toi »', GA, '(relie[Y * W + X] === 1 || c.etat === ETATS_FLOCON.perdu)', 'true', pan],
+  ['T11', 'recousu, le fragment reste « coupé de toi »', GA, 'return recousu; }', 'return false; }', pan],
+  ['T12', 'mort, le fragment passe pour recousu', GA, 'return recousu; }', 'return true; }', pan],
+  ['T13', 'la feuille garde la phrase que le panneau a retirée', GA, 'f.vu.slice(enTete)', 'f.vu', pan],
+  ['T14', 'la page ne sait pas que la feuille a changé', GA, 'pourquoi: f.pourquoi }; modele.version++;', 'pourquoi: f.pourquoi };', pan],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
