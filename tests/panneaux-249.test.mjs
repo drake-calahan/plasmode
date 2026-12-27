@@ -44,7 +44,7 @@ const GAIN = o => ({ texte: '', ton: 'etat', cause: null, tresor: 0, feuille: nu
 test('249 c, 2 : au téléphone aussi, la ligne dit « Trésor » ; « monte à 0 » ne se dit pas', () => {
   for (const etroit of [false, true]) {
     dits(ligneTresor('7 / 15 S', S.monte, etroit), 'Trésor monte à 7 / 15 S', 'forme d\'avant, au téléphone : « monte à 7 / 15 S »'); dits(ligneTresor('7 / 15 S', S.baisse, etroit), 'Trésor baisse à 7 / 15 S'); dits(ligneTresor('7 / 15 S', S.reste, etroit), 'Trésor reste à 7 / 15 S');
-    dits(ligneTresor('7 / 15 S', 0, etroit), 'Trésor 7 / 15 S'); dits(ligneTresor('0 / 15 S', S.monte, etroit), 'Trésor 0 / 15 S', 'un lecteur : « monte à 0 » ne se comprend pas'); dits(ligneTresor('0 / 15 S', S.baisse, etroit), 'Trésor baisse à 0 / 15 S');
+    dits(ligneTresor('7 / 15 S', 0, etroit), 'Trésor 7 / 15 S'); dits(ligneTresor('0 / 15 S', S.monte, etroit), 'Trésor 0 / 15 S', 'un lecteur : « monte à 0 » ne se comprend pas'); dits(ligneTresor('0 / 15 S', S.baisse, etroit), 'Trésor baisse à 0 / 15 S'); dits(ligneTresor('10 / 15 S', S.monte, etroit), 'Trésor monte à 10 / 15 S', 'dix n\'est pas zéro');
   }
   // où va le gain a sa ligne dessous : au téléphone, celle-ci n'en dit rien
   dits(ligneTresor('7 / 15 S', S.corps, true), 'Trésor 7 / 15 S', 'forme d\'avant : « reste à 7 / 15 S »'); dits(ligneTresor('7 / 15 S', S.sucre, true), 'Trésor 7 / 15 S'); dits(ligneTresor('7 / 15 S', S.corps), 'Trésor 7 / 15 S : le gain va au corps');
@@ -62,6 +62,9 @@ test('249 c, 3 : sans Appel libre, la case de la Lame dit pourquoi et jusqu\'à 
     const p = page(taille, { jetons: { libres: 0 }, epingles: [1, 2, 3].map(n => ({ numero: n, x: 40 + 8 * n, y: 40, t0: 100 })) }, { notions }); assert.equal(compte(p), '0 Appel'); assert.match(net(lame(p).textContent), /Lame/); assert.equal(net(lame(p).getAttribute('aria-label')), 'Lame, 0 Appel libre');
     // un Appel attend déjà le premier qui se libère : celui d'après ; il n'y en a pas d'autre : « 0 Appel »
     const pris = { fin: 340, x: 30, y: 12, type: 1 }; assert.equal(compte(page(taille, verrou(pris, { fin: 419 }), { notions })), '12 s'); assert.equal(compte(page(taille, verrou(pris), { notions })), '0 Appel');
+    // l'Appel que ta Lame a pris à une rivale revient en dix-huit secondes : il compte aussi, le plus proche des deux ; celui d'une Morsure n'a pas d'heure
+    const garde = (fin, cause) => ({ j2: { epinglesJetons: [...Array(F.JJ_PREMIERE).fill([F.VIDE]), [0, -1, 0], [0, -1, 0], [2, fin, cause]] } }), C = F.CAUSES_JETON;
+    assert.equal(compte(page(taille, { ...verrou(), ...garde(470, C.coupeEtrangere) }, { notions })), '17 s'); assert.equal(compte(page(taille, { ...verrou({ fin: 340 }), ...garde(470, C.coupeEtrangere) }, { notions })), '4 s'); assert.equal(compte(page(taille, { ...verrou(), ...garde(-1, C.morsure) }, { notions })), '0 Appel');
     // le même écran, l'Appel venu : son dessin revient, et la case perd ses tirets
     const { hud, j2, camera, d } = q, w = vueDe(F.creerLecteur(), pouls({ tresor: 7, jetons: { libres: 1 } }), 420), e = { jalons: [] }, m = modeleHud({ vue: w, etat: e, camera, disposition: d, notions }); hud.image(m); j2.image(m, w, camera, e);
     assert.deepEqual([lame(q).getAttribute('data-prive'), compte(q), lame(q).children.find(c => c.className === 'signe').getAttribute('data-compte'), lame(q).getAttribute('aria-label') ?? null], ['0', '', '0', null]);
@@ -118,6 +121,10 @@ test('249 c, 6 : de deux murs, le plus proche de ton cœur, puis l\'autre quand 
 test('249 c, 6 : la chair d\'Azur coupée de son cœur a sa première phrase, celle de la souris ; une part à qui un second cœur est promis a déjà la sienne', () => {
   const v = griser(ouvert(lire([], { taches: [] })), AZUR.slice(0, 10)), q = pageDe(v), o = q.signes.premiers[rang('grise')]; assert.ok(o !== null); assert.match(net(q.signes.phraseDuSigne(o)), /^Reste d'Azur : coupé de son cœur/); assert.equal(net(q.au(o.wx, o.wy)), net(q.signes.phraseDuSigne(o)));
   assert.equal(pageDe(ouvert(lire([], { taches: [] }))).signes.premiers[rang('grise')], null);
+  // une part tranchée à qui un second cœur est promis : son signe a sa phrase, et la chair sombre n'en dit pas une autre
+  const part = []; for (let y = 30; y < 36; y++) for (let x = 80; x < 86; x++) part.push([x, y]);
+  const etrangers = [...AZUR, ...part.map(([x, y]) => [x, y, 2])], promise = pageDe(ouvert(griser(lire([], { tic: 300, corps: CORPS, etrangers, gisements: [], taches: [], s1: { vivres: [-1, -1, 60, 32, 0, 0], seconds: [[2, F.ETATS_SECOND.attend, 82, 32, 480, 36, 1, 1]], presse: [-1, -1, -1, -1, -1, -1] }, j2: codeAzur(CORPS.length, etrangers.length) }), part)));
+  assert.ok(promise.signes.premiers[rang('nait')] !== null); assert.equal(promise.signes.premiers[rang('grise')], null);
   // la phrase suit le monde : la part est revenue à son cœur
   v.cellules.fill(0); assert.equal(q.signes.phraseDuSigne(o), null);
 });
