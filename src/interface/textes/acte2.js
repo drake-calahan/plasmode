@@ -449,8 +449,11 @@ export const LIGNE_RAID = 'Elle coupera ce pont. Un second chemin te garde la co
  * vides), l'issue (vide : le temps restant dit le moment du jugement).
  */
 // (sprint S1, lot S1-1d, § 3.5) Le panneau Objectif du Dédale (type 11, « sortie ») à la grammaire d'U1 : le but, où aller, ce qui
-// est fait (OA_PROGRES), le temps restant. Avant, à la disposition du J2 : « Sortir le cœur · 40 % ».
-export const PANNEAU_SORTIE = gele({ but: 'Sors ton premier cœur', condition: 'Mène-le hors du dernier cercle de murs.', etape: p => `Fait à ${entier(p)} %` });
+// est fait (OA_PROGRES), le temps restant. Avant, à la disposition du J2 : « Sortir le cœur · 40 % ». (Décision 230 e, lot T3-1) L'étape dit les pas qui restent,
+// comptés à chaque pas du cœur (reperes.js, creerSortie). Forme d'avant : « Fait à 42 % », qui reculait sans raison dite.
+export const PANNEAU_SORTIE = gele({ but: 'Sors ton premier cœur', condition: 'Mène-le hors du dernier cercle de murs.', etape: n => `Encore ${entier(n)} pas jusqu'à la sortie` });
+/** (Décision 230 e) Le nom de la sortie, sous sa flèche, sur la carte. */
+export const SORTIE = 'Sortie';
 export const PANNEAU_STOCK = gele({
   // (vu au banc d'I5-carmin, 1400 × 966 : le but et l'étape sur deux lignes poussaient le panneau sous la Menace) une
   // ligne chacun ; les colonies à tenir sont les pastilles vides, à côté de l'étape. Forme d'avant : but « Amasse 100 P en

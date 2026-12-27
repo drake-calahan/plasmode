@@ -458,8 +458,9 @@ test('S1 § 3.4 : au Dédale, la carte de fin ne dit « Plus de cœur » que si 
 test('S1 § 3.5 : au Dédale, le panneau Objectif d\'U1 dit le but, l\'avancement et le temps', () => {
   const v = lire({ tic: 600, j3: { objectifActe: [11, 400, 0, 120, 0, 0, 0, 7200] } });
   for (const [l, h] of [[1400, 966], [823, 707], [369, 905]]) {
-    const p = modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(l, h, { j2: true, u1: true, portraitU1: true }), notions: [], lieuEcran: ecranDuLieu(lireLieu('dedale')) }).bandeau.panneau;
-    assert.deepEqual([p.but, p.condition, p.etape, p.temps, p.progres], ['Sors ton premier cœur', 'Mène-le hors du dernier cercle de murs.', 'Fait à 40 %', 'Temps restant 11:00', 400]);
+    const p = modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(l, h, { j2: true, u1: true, portraitU1: true }), notions: [], lieuEcran: ecranDuLieu(lireLieu('dedale')), versSortie: { pas: 62 } }).bandeau.panneau;
+    // (refondu, décision 230 e, lot T3-1 : les pas qui restent, tests/reperes-t31.test.mjs ; forme d'avant : « Fait à 40 % ») la barre reste
+    assert.deepEqual([p.but, p.condition, p.etape, p.temps, p.progres].map(t => (typeof t === 'string' ? t.replaceAll('’', '\'').replaceAll('\u00a0', ' ') : t)), ['Sors ton premier cœur', 'Mène-le hors du dernier cercle de murs.', 'Encore 62 pas jusqu\'à la sortie', 'Temps restant 11:00', 400]);
   }
 });
 
