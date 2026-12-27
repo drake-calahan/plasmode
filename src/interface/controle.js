@@ -1508,13 +1508,24 @@ export function creerControle({
     if (vitesse > 0) { memoire = vitesse; vitesse = 0; } else vitesse = memoire;
     regler(vitesse);
   }
-  function choisirVitesse(v) { arretDeLaPage = false; vitesse = v; memoire = v; regler(v); }
+  function choisirVitesse(v) { arretDeLaPage = false; retour = 0; vitesse = v; memoire = v; regler(v); }
   function vitesseSuivante() {
     arretDeLaPage = false;
+    if (passable()) { retour = vitesse; vitesse = VITESSES.at(-1); memoire = vitesse; regler(vitesse); return; }
+    retour = 0;
     if (vitesse === 0) vitesse = memoire;
     else vitesse = VITESSES[(VITESSES.indexOf(vitesse) + 1) % VITESSES.length];
     memoire = vitesse;
     regler(vitesse);
+  }
+  // (T3-3, décision 242 c) rien de neuf depuis deux pouls (calme.js) : le bouton du temps donne × 4 d'un coup ; au premier événement, le jeu reprend la vitesse d'avant (`retour`, 0 sans elle). Une vitesse que le
+  // joueur choisit lui-même reste la sienne
+  let rienDeNeuf = false, retour = 0;
+  const passable = () => rienDeNeuf && vitesse > 0 && vitesse < VITESSES.at(-1);
+  function calme(oui) {
+    if (oui === rienDeNeuf) return;
+    rienDeNeuf = oui; version++;
+    if (!oui && retour > 0) { memoire = retour; if (vitesse > 0) { vitesse = retour; regler(vitesse); } retour = 0; }
   }
   // La rotation du bouton Lentille : aucune (0), Flux (1), puis (J2) Solidité (2) et (J3, § 2.2) Besoins (3), chacune
   // seulement si le lieu l'ouvre ; une lentille fermée est sautée.
@@ -2556,7 +2567,7 @@ export function creerControle({
 
   /** L'état de l'écran que lisent le bandeau, les feuilles, les lentilles et observer() : un objet neuf à chaque appel. */
   function etat() {
-    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte, objectifPlie: pli ?? ordonne,
+    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, passer: passable(), passe: retour > 0, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte, objectifPlie: pli ?? ordonne,
       // une Morsure due dit ce qu'elle attend tant qu'elle attend, sous un message plus frais
       message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
@@ -2581,5 +2592,5 @@ export function creerControle({
   /** (S1-2c2, 164 h ; WCAG 2.1.4) Les raccourcis d'une lettre servent-ils ? Avec un argument, le choix du joueur (raccourcis.js). */
   function raccourcis(oui) { if (oui !== undefined && oui !== lettres) { lettres = oui; clavier = false; version++; } return lettres; }
 
-  return { gestes, trame, image, bouton, etat, etiquettes, proposer, raccourcis, surObjectif: viserObjectif, version: versionEtat, loupeOuverte: loupeOuverteEcran };
+  return { gestes, trame, image, bouton, etat, etiquettes, proposer, calme, raccourcis, surObjectif: viserObjectif, version: versionEtat, loupeOuverte: loupeOuverteEcran };
 }

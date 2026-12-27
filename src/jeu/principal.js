@@ -46,7 +46,8 @@ import { creerRencontres } from '../interface/rencontres.js';
 import { creerPremieres } from '../interface/premieres.js';
 import { boutsDuFilet, filetAvecBulle, filetUtile, prisesDuFilet } from '../interface/filet-coeur.js';
 import { avecAttente, ligneDuBas, bulleQuiReste } from '../interface/ligne-bas.js';
-import { creerPropositions } from '../interface/propositions.js';
+import { creerPropositions, occupe } from '../interface/propositions.js';
+import { creerCalme } from '../interface/calme.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
 import { creerLecteur, PROPRIO_MUR, VIDE, BP_STOCK_P, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
@@ -360,6 +361,8 @@ async function demarrer() {
   const premieres = creerPremieres({ vus: enreg.signes() });
   const lieuJoue = LIEUX_CAMPAGNE[rangJ2], propositions = creerPropositions({ notions: rencontres ? notions : null, vues: rencontres ? enreg.propositions(lieuJoue) : 0 });
   const contexte = { etat: null, rencontre: false, carte: false, echelle: 0 };
+  // (T3-3, décision 242 c) rien de neuf depuis deux pouls : le bouton du temps propose × 4 (calme.js) ; sa phrase, une fois dans la campagne, a sa place dans la mémoire des propositions, sous le nom « calme »
+  const calme = rencontres ? creerCalme({ dite: enreg.propositions('calme') > 0 }) : null; let calmeNote = calme === null || calme.dite();
   // (T3-3, décision 250 d et e) au banc au rythme des tics, le temps de l'écran s'arrête déjà avec le jeu, et la vitesse y reste à 0 : la pause n'y retient rien de plus
   const EN_TICS = BANC && q.get('temps') === 'tics', auTemps = e => (EN_TICS && e.pause === true ? { ...e, pause: false } : e);
   const arrete = e => auTemps(e).pause === true || !!e.fantome || !!e.pioche;   // le jeu est arrêté : la ligne du carnet attend
@@ -375,6 +378,7 @@ async function demarrer() {
     if (p !== propositionsNotees) { propositionsNotees = p; enreg.noterPropositions(lieuJoue, p); }
     if (signesMontres) premieres.trame(vue.tic, temps, signes, carnet.ligne() === null);
     noterPremieres();
+    controle.calme(calme.trame(vue, propositions.proposition() !== null || rencontres.montree() || premieres.bulle() !== null || carnet.ligne() !== null, occupe(contexte.etat), ressenti.modele.arrets.length));
   }
   function noterPremieres() { const s = premieres.vus(); if (s !== signesNotes) { signesNotes = s; enreg.noterSignes(s); } }
   let enJeu = BANC && !CARTES, finMontree = false;
@@ -383,7 +387,7 @@ async function demarrer() {
     commencer: () => { hud.cacher(); commencer(); },
     continuer: async () => { hud.cacher(); const R = await reprise(); if (R) remplacer(R); commencer(); },
     rejouer: () => { try { sessionStorage.setItem('plasmode.v2.rejouer', '1'); } catch { /* rien */ } enreg.effacer(); location.reload(); },
-    fermerBulle: () => { if (propositions.proposition() !== null) propositions.fermer(); else if (rencontres && rencontres.montree()) rencontres.fermer(); else { premieres.fermer(); noterPremieres(); } },
+    fermerBulle: () => { if (propositions.proposition() !== null) propositions.fermer(); else if (rencontres && rencontres.montree()) rencontres.fermer(); else if (calme !== null && calme.bulle() !== null) calme.fermer(); else { premieres.fermer(); noterPremieres(); } },
   });
   // (J2) window.__v2.fantome, pioche, campagne, observer (page.js)
   const crochets = J2 ? crochetsBanc({
@@ -633,13 +637,13 @@ async function demarrer() {
   function ecran(forcer, ts) {
     // (S1-2c1, 161 i) un ordre armé fait taire la ligne du carnet, dont l'aide prend la place, et la bulle de première rencontre
     // (206 d, 208 b 4) sinon la bulle passe devant la ligne, qui attend ; (215 d) pas devant celle d'une coupe annoncée. Forme d'avant : la ligne ne se taisait que sous une proposition, ou si la bulle la disait déjà
-    const etat = controle.etat(), vise = ordreEnCours(etat), bulleVue = rencontres && !vise ? propositions.proposition() ?? bulleQuiReste(carnet, rencontres.bulle() ?? premieres.bulle()) : null;
+    const etat = controle.etat(), vise = ordreEnCours(etat), bulleVue = rencontres && !vise ? propositions.proposition() ?? bulleQuiReste(carnet, rencontres.bulle() ?? premieres.bulle()) ?? calme.bulle() : null;
     const dite = ligneDuBas(carnet, bulleVue, temps, acteII && (!!etat.feuille || !!etat.question), arrete(etat)), ligne = vise ? null : dite;   // (230 h) à l'acte II, elle ne monte plus sur la carte au-dessus d'une feuille : elle attend
     const choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
-    cleNeuve[12] = rencontres ? rencontres.version() + 65536 * (propositions.version() + 65536 * premieres.version()) : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition, (206 b 5) la phrase d'un signe
+    cleNeuve[12] = rencontres ? rencontres.version() + 65536 * (propositions.version() + 65536 * (premieres.version() + calme.version())) : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition, (206 b 5) la phrase d'un signe
     // (corrections de S1-1f, m6) et un panneau dont la taille mesurée change sous une bulle (ecran-j2.js) : la bulle le quitte
     let pareil = !forcer && !feuilleNeuve && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true;
     for (let k = 0; pareil && k < 13; k++) pareil = cle[k] === cleNeuve[k];
@@ -795,7 +799,7 @@ async function demarrer() {
     controle.image(now, rdt); instantImage = now; if (GLISSE) vueFeuille.image(now);
     carnet.avancer(temps);
     // (S1-2c1, 161 i) son temps attend la fin de l'ordre, (S1-2c3, 161 h) celle d'une proposition, et (226 b) la fermeture d'une feuille dont elle couvrirait le trait
-    if (rencontres) { const e = auTemps(controle.etat()); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null || cede(rencontres.bulle()) || bulleCede.cede()); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle()) || bulleCede.cede(), signesMontres ? signes : null); }
+    if (rencontres) { const e = auTemps(controle.etat()); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null || cede(rencontres.bulle()) || bulleCede.cede()); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle()) || bulleCede.cede(), signesMontres ? signes : null); calme.avancer(temps, e.passer, e.passe, ordreEnCours(e)); if (!calmeNote && calme.dite()) { calmeNote = true; enreg.noterPropositions('calme', 1); } }
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;

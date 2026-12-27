@@ -2698,7 +2698,7 @@ function travailHud(m) {
 }
 const nouveauModele = () => ({
   bandeau: { addition: '', alterne: null, tresor: null, sens: 0, ouVa: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
-  temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
+  temps: { pause: false, vitesse: '' }, passer: false, lentille: { active: false, texte: ETIQUETTES.lentille },
   feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null, propose: null, objectifVif: null, gain: null,
 });
 /**
@@ -3053,7 +3053,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (lieuEcran !== null && lieuEcran.objectif && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 7) m.bandeau.panneau = panneauStock(vue, lieuEcran.objectif, travailBandeau(m.bandeau).panneau);
   // (lot S1-1d, § 3.5) Le Dédale à la grammaire d'U1 : son objectif de sortie (type 11) au panneau aussi
   else if (lieuEcran !== null && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 11) m.bandeau.panneau = panneauSortie(vue, travailBandeau(m.bandeau).panneau, versSortie);
-  m.temps.pause = pause;
+  m.temps.pause = pause; m.passer = e.passer === true && !pause;   // (T3-3, 242 c)
   const effective = pause ? null : vitesse?.effective ?? null;
   m.temps.vitesse = d.u1 ? VITESSE_U1(vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0)
     : VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
@@ -3395,6 +3395,10 @@ export const STYLE = `
 .hud .coin[aria-pressed="true"] { ${ENFONCE} }
 .hud .temps { display: flex; }
 .hud .moitie { width: var(--bouton, 56px); height: var(--bouton, 56px); white-space: pre-line; line-height: calc(16px * var(--e, 1)); }
+.hud .moitie[data-propose="1"], .hud .moitie[data-propose="2"] { border-color: #ffd27a; color: #ffe9bd; box-shadow: 0 0 0 2px #ffd27a; }
+.hud .moitie[data-propose="2"] { animation: ordre-propose 0.625s ease-in-out 8 alternate; }
+@media (prefers-reduced-motion: reduce) { .hud .moitie[data-propose="2"] { animation: none; box-shadow: 0 0 0 4px #ffd27a; } }
+@media (forced-colors: active) { .hud .moitie[data-propose="1"], .hud .moitie[data-propose="2"] { outline: 3px solid Highlight; outline-offset: 2px; } }
 .hud .u1b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
 .hud .u1b .signe { display: block; font-size: var(--t-gros, 18px); line-height: 1; }
 .hud .u1b .mot { display: block; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); white-space: pre-line; }
@@ -3959,7 +3963,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     signeMot(pauseB, d.u1, sp[0], sp[1], m.temps.pause ? '▶' : '❚❚');
     attribut(pauseB, 'aria-label', m.temps.pause ? ETIQUETTES.reprendre : ETIQUETTES.pause);
     if (d.u1) attribut(pauseB, 'aria-pressed', m.temps.pause ? 'true' : 'false');
-    signeMot(vitesseB, d.u1, SIGNES_BOUTONS.vitesse[0], VITESSE_BOUTON(m.temps.vitesse), VITESSE_BOUTON(m.temps.vitesse));
+    // (T3-3, décision 242 c) rien de neuf depuis deux pouls : le bouton du temps s'allume et dit ce qu'il fait, × 4
+    const vb = m.passer ? SIGNES_BOUTONS.passer : SIGNES_BOUTONS.vitesse, vm = m.passer ? vb[1] : VITESSE_BOUTON(m.temps.vitesse);
+    signeMot(vitesseB, d.u1, vb[0], vm, vm); attribut(vitesseB, 'data-propose', m.passer ? (m.propose === 'vitesse' ? '2' : '1') : '0'); attribut(vitesseB, 'aria-label', m.passer ? ETIQUETTES.passer : ETIQUETTES.temps);
     // la ligne du carnet
     if (m.carnet) { poser(carnetTexte, m.carnet.texte); attribut(carnet, 'data-voix', m.carnet.voix); placer(carnet, m.carnet.place); }
     montrer(carnet, m.carnet !== null);

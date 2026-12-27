@@ -1,6 +1,7 @@
 // PLASMODE v2 — les mutations du lot T3-3 (docs/v2/s1/lot-t3-3.md), sur le modèle de mutations-t32.mjs.
 // S : la suite d'un bras rendu, son nombre et sa ligne ; C : ce que la carte de fin du Dédale retient de la partie ; L : ses lignes ; G : [Garde Forte] dans l'Objectif déplié ;
-// E : l'ordre de lecture de la carte de fin, à tous les lieux (décision 250 b et c) ; A : la ligne du carnet s'arrête avec le jeu (250 d et e).
+// E : l'ordre de lecture de la carte de fin, à tous les lieux (décision 250 b et c) ; A : la ligne du carnet s'arrête avec le jeu (250 d et e) ;
+// V : rien de neuf depuis deux pouls, [× 4], et la vitesse d'avant au premier événement (242 c).
 // Relevé : docs/v2/s1/releves/t33-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t33.mjs <copie> [--json] [--seules=S1,C2,…]
@@ -15,7 +16,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const FA = 'src/jeu/fantome.js', HU = 'src/interface/hud.js', TX = 'src/interface/textes/ordres.js', CD = 'src/interface/compte-dedale.js', FI = 'src/interface/textes/fins.js', EC = 'src/interface/ecran-j2.js',
   suite = ['tests/suite-rendre-t33.test.mjs'], fin = ['tests/fin-dedale-t33.test.mjs'], objectif = ['tests/allure-t31.test.mjs'],
-  LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js', carte = ['tests/carte-fin-t33.test.mjs'], pause = ['tests/pause-t33.test.mjs'];
+  LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js', carte = ['tests/carte-fin-t33.test.mjs'], pause = ['tests/pause-t33.test.mjs'], CA = 'src/interface/calme.js', CT = 'src/interface/controle.js', calme = ['tests/calme-t33.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // S : la suite d'un bras rendu
@@ -91,6 +92,31 @@ const MUTATIONS = [
   ['A3', 'la page ne dit pas l\'arrêt', PR, '(!!etat.feuille || !!etat.question), arrete(etat))', '(!!etat.feuille || !!etat.question))', pause],
   ['A4', 'un aperçu ne l\'arrête pas', PR, 'auTemps(e).pause === true || !!e.fantome || !!e.pioche;', 'auTemps(e).pause === true || !!e.pioche;', pause],
   ['A5', 'au rythme des tics, elle attend une reprise qui ne vient pas', PR, '(EN_TICS && e.pause === true ? { ...e, pause: false } : e)', 'e', pause],
+  // V : [× 4]
+  ['V1', 'un pouls suffit', CA, 'export const CALME = 120;', 'export const CALME = 60;', calme],
+  ['V2', 'proposé sans un ordre donné', CA, 'if (ici[6] === 0 && !epingle(vue)) return \'sans ordre\';', '', calme],
+  ['V3', 'l\'écran parle, le calme reste', CA, 'if (parle) return \'dit\';', '', calme],
+  ['V4', 'le joueur vise, le calme reste', CA, 'if (occupe) return \'occupe\';', '', calme],
+  ['V5', 'une coupe datée contre toi le laisse', CA, 'if (dangerDate(vue)) return \'danger\';', '', calme],
+  ['V6', 'aucun compte ne le rompt', CA, 'if (ici[k] !== avant[k]) return', 'if (false) return', calme],
+  ['V7', 'un cœur qui a faim ne compte pas', CA, 'if (C[c + CO_FAIM] >= FAIM_AFFAME) ici[5]++;', '', calme],
+  ['V8', 'un flocon vidé ne compte pas', CA, 'if (!(G[b + GI_RESTE] > 0)) ici[3]++;', '', calme],
+  ['V9', 'la coupe entre deux rivales le rompt', CA, 'v === 1 || (v === 2 && E[b + EV_A1] === JOUEUR)', 'v > 0', calme],
+  ['V10', 'aucun événement ne le rompt', CA, 'if (v === 1 || (v === 2 && E[b + EV_A1] === JOUEUR)) return', 'if (false) return', calme],
+  ['V11', 'une partie rejouée garde le calme d\'avant', CA, 'if (vue.tic < tic) depuis = -1;', '', calme],
+  ['V12', 'la phrase revient à chaque fois', CA, 'if (age >= DUREE_BULLE) { lue = true; offert = false; }', 'if (age >= DUREE_BULLE) offert = false;', calme],
+  ['V13', 'partie avant d\'être lue, elle ne revient pas', CA, 'else if (vue && age >= LUE) {', 'else if (vue) {', calme],
+  ['V14', 'suivie, elle se redit', CA, 'if (suivi) { lue = true; offert = false; }', '', calme],
+  ['V15', 'au calme, le bouton donne × 2', CT, 'if (passable()) { retour = vitesse; vitesse = VITESSES.at(-1); memoire = vitesse; regler(vitesse); return; }', '', calme],
+  ['V16', 'le jeu reste à × 4', CT, 'if (!oui && retour > 0) {', 'if (false) {', calme],
+  ['V17', 'toujours × 1 au retour', CT, 'if (passable()) { retour = vitesse;', 'if (passable()) { retour = 1;', calme],
+  ['V18', 'la vitesse choisie par le joueur est reprise aussi', CT, '    retour = 0;\n    if (vitesse === 0)', '    if (vitesse === 0)', calme],
+  ['V19', 'en pause, le retour relance le jeu', CT, 'if (vitesse > 0) { vitesse = retour; regler(vitesse); } retour = 0;', 'vitesse = retour; regler(vitesse); retour = 0;', calme],
+  ['V20', 'proposé en pause', CT, 'rienDeNeuf && vitesse > 0 && vitesse <', 'rienDeNeuf && vitesse <', calme],
+  ['V21', 'le bouton s\'allume et dit encore × 1', HU, 'vm = m.passer ? vb[1] : VITESSE_BOUTON(m.temps.vitesse);', 'vm = VITESSE_BOUTON(m.temps.vitesse);', calme],
+  ['V22', 'il bat à chaque fois', HU, '(m.propose === \'vitesse\' ? \'2\' : \'1\')', '\'2\'', calme],
+  ['V23', 'la page ne dit pas le calme au contrôle', PR, 'controle.calme(calme.trame(', '(calme.trame(', calme],
+  ['V24', 'sa phrase passe devant les autres', PR, 'bulleVue = rencontres && !vise ? propositions.proposition()', 'bulleVue = rencontres && !vise ? calme.bulle() ?? propositions.proposition()', ['tests/propositions-s2c3.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

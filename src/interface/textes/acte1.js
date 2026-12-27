@@ -63,7 +63,7 @@ export const SIGNES_BOUTONS = gele({
   //   reprendre: gele(['▶', 'Pause']), vitesse: gele(['▶', '']),
   // (vu au banc final-2 : « Reprendre » débordait du bouton de 56 px en 823 × 707 ; un mot de 5 signes y tient) puis :
   //   reprendre: gele(['▶', 'Reprendre']),
-  reprendre: gele(['▶', 'Jouer']), vitesse: gele(['◷', '']), pouls: gele(['♥', 'Pouls']), lame: gele(['⟋', 'Lame']),
+  reprendre: gele(['▶', 'Jouer']), vitesse: gele(['◷', '']), passer: gele(['▶▶', '× 4']), pouls: gele(['♥', 'Pouls']), lame: gele(['⟋', 'Lame']),
   // (sprint S1, lot S1-1d, § 3.5 : aucun état porté par la couleur seule) la Lame armée ; avant, seul le fond du bouton changeait
   lameArmee: gele(['⟋', 'Armée']),
 });
@@ -422,6 +422,8 @@ export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tres
 export const TITRE_PREMIERE_FOIS = 'Première fois', TITRE_PREMIERE_RENCONTRE = 'Première rencontre';
 /** Le texte de la bulle d'objectif de chaque lieu qui en a une (par identifiant de lieu ; audit § 3.5 : Le détour seul). */
 export const BULLES_OBJECTIF = gele({ detour: 'Le flocon riche est derrière la pierre. Relie-le par un côté, puis par l\'autre.' });
+/** (T3-3, décision 242 c) Rien de neuf depuis deux pouls : ce que fait le bouton du temps, allumé. Vrai à × 1 comme à × 2, il rend la vitesse d'avant. */
+export const BULLE_CALME = gele({ titre: 'Rien de neuf', texte: 'Passe à × 4 : le jeu reprend sa vitesse dès qu\'il se passe quelque chose.' });
 export const BULLES_TEXTES = gele({
   objectif: gele({ titre: '', texte: lieu => BULLES_OBJECTIF[lieu] ?? '' }),
   // (S1-2c2, décision 164 h) `route` : 1 quand cette première épingle est celle d'une Route
