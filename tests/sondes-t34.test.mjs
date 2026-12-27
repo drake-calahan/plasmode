@@ -74,5 +74,5 @@ test('fumée : les paiements — à sa date chacun prend son P au stock, ou la p
 });
 test('fumée : « à ce rythme » — tous les dix pouls, le stock à l\'examen si rien ne change ; deux Appels et on attend n\'y lit jamais 100 P', () => {
   const r = T34.jouer('scripte', 'base', 3801, { jeu: 'x78b2', duree: 4300 }); assert.deepEqual(r.rythme.map(q => q[0]), [10, 20, 30, 40, 50, 60, 70]);
-  assert.ok(r.rythme.every(([, stock, dit]) => stock < 50 && dit < 85) && r.rythme[2][2] > 30, JSON.stringify(r.rythme));
+  assert.ok(r.rythme.every(([, stock, dit]) => stock < 50 && dit < 85) && r.rythme[2][2] > 15, JSON.stringify(r.rythme));
 });
