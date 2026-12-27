@@ -83,7 +83,7 @@ test('211 (d) : pour le joueur, là où l\'Appel va droit ; ailleurs, et pour un
 });
 
 test('211 (d) : un chemin accepté reste celui d\'avant, à la cellule près', () => {
-  const cas = [{ x: 40 }, { x: 40, rival: bloc(30, 32, 1, 27) }, { rival: [...bloc(19, 21, 1, 16), ...bloc(19, 21, 24, 38)] }, { rival: bloc(23, 25, 1, 28) }, { murs: bloc(19, 21, 1, 34) }, { x: 24, y: 30, rival: bloc(20, 22, 10, 24) }];
+  const cas = [{ x: 40 }, { x: 40, rival: bloc(30, 32, 1, 27) }, { rival: [...bloc(19, 21, 1, 16), ...bloc(19, 21, 24, 38)] }, { rival: bloc(23, 25, 1, 28) }, { murs: bloc(19, 21, 1, 34) }, { x: 24, y: 30, rival: bloc(20, 22, 10, 24) }, { rival: bloc(19, 21, 1, 27) }, { x: 26, y: 22, murs: bloc(16, 16, 20, 23) }];
   for (const [k, o] of cas.entries()) {
     const la = chemin(pousser(scene(o))), avant = chemin(pousser(scene({ ...o, droit: 0 })));
     assert.ok(avant !== null && avant.length >= 3, `cas ${k} : ${avant}`); assert.deepEqual(la, avant, `cas ${k}`);
@@ -117,6 +117,11 @@ test('211 (d) : Azur bouge pendant la Poussée ; le chemin se refait et continue
   for (let t = 0; t < 40; t++) avancer(m);
   const c = chemin(s), suite = c.slice(5, p.faites); assert.ok(p.faites >= 12, `${p.faites} cellules`);
   assert.ok(suite.every(i => !auContact(m, i)), 'la suite passe au large'); assert.ok(presDe(s, D) <= d0 - 15, `elle avance encore par le passage ouvert : ${d0}, puis ${presDe(s, D)}`);
+});
+
+test('211 (d) : une rivale se met en travers d\'un chemin accepté ; il se refait comme avant, tant qu\'il gagne', () => {
+  const jouer = (droit, o) => { const s = pousser(scene({ ...o, rival: [[50, 5]], droit })), m = s.monde; for (let t = 0; t < 20; t++) avancer(m); const p = ligne(s); naitre(m, s.b, p.chemin[p.faites + 3], 1); composerCorps(m); for (let t = 0; t < 40; t++) avancer(m); return chemin(s); };
+  for (const o of [{ x: 40 }, { x: 24, y: 34 }, { x: 34, y: 28 }]) assert.deepEqual(jouer(1, o), jouer(0, o), JSON.stringify(o));
 });
 
 test('211 (d) : la rivale ferme tout pendant la Poussée ; la suite est celle d\'avant, elle ne s\'arrête pas plus tôt', () => {
