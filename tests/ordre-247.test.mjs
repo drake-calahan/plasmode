@@ -2,7 +2,7 @@
 // tenaient deux des trois places tant qu'ils duraient, devant les mots des bras (80 parties : 21 silences, puis 58).
 //   1. ce qui a un compte à rebours et peut coûter ; 2. « Bras coupé » ; 3. le mot d'un bras arrêté ; 4. le compte d'un combat ; 5. les états durables ; 6. « vide » (suite-t2b18.test.mjs).
 //   Un état durable se dit une première fois dix secondes au rang 3, derrière les bras, puis descend au rang 5 : son signe reste, son mot revient quand une place est libre, ou quand on touche le signe.
-// Mutations : tools/sondes/mutations-t2b18.mjs, E1 à E38.
+// Mutations : tools/sondes/mutations-t2b18.mjs, E1 à E43.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -60,6 +60,16 @@ test('247 : un bras qui a cédé sa place ne la reprend pas au compte du combat 
 
 test('T2b-18 : la croix qui porte « Bras coupé » se dit à la page, même quand d\'autres signes sont posés avant elle', () => {
   const q = image({ annonce: true, L: [COUPE, BLOQUE] }); assert.ok(q.signes.pose.findIndex(o => o.genre === 'brasCoupe') > 0); assert.deepEqual(q.signes.croixDite(), { x: 76, y: 30 }); assert.equal(image({ annonce: true, L: [BLOQUE] }).signes.croixDite(), null);
+});
+test('247 : un mot lu qui a cédé ne reprend la place de personne : ni celle du compte d\'un combat, ni celle d\'un état durable', () => {
+  for (const [o, dit] of [[{}, PERD], [{ combat: false, second: true }, 'Ton second cœur']]) {
+    const signes = creerSignes(); for (let tic = 300; tic <= 365; tic += 5) image({ signes, tic, libres: 1, L: [BLOQUE, AUTRE] }); assert.ok(signes.aCede(BLOQUE.numero));
+    for (let tic = 370; tic <= 700; tic += 5) assert.deepEqual(dits(image({ signes, tic, libres: 1, L: [BLOQUE], ...o })), [dit], `${tic}`);
+    assert.deepEqual(dits(image({ signes, tic: 705, libres: 2, L: [BLOQUE], ...o })).sort(), [BRAS, dit].sort(), 'une place de plus : il revient');
+  }
+});
+test('247 : une place reste après les bras : le compte du combat la prend, et non un état durable déjà dit', () => {
+  const signes = creerSignes(), LOIN = bras(7, 500, 500, 'rivale'); for (let tic = 300; tic <= 300 + DIX; tic += 5) image({ signes, tic, second: true, combat: false }); const q = image({ signes, tic: 405, second: true, libres: 2, L: [BLOQUE, LOIN] }); assert.deepEqual(dits(q).sort(), [BRAS, PERD].sort());
 });
 
 // ---------------------------------------------------------------- « S'use contre Azur », à côté de ce combat (241 a)
