@@ -2,15 +2,17 @@
 "parties": 160,
 "tailles": {
 "1400x966": {
-"images": 150748,
+"images": 150581,
 "pres": 0,
 "sur": 0.4,
-"minutes": 1172,
+"comptes": 15299,
+"muets": 0.1,
+"minutes": 1171,
 "sautent": {
-"bras": 1272,
-"coeurAzur": 834,
-"combat": 694,
-"reste": 1003,
+"bras": 1238,
+"coeurAzur": 831,
+"combat": 695,
+"reste": 997,
 "coupeAzur": 84,
 "mange": 82,
 "coeur": 14
@@ -19,19 +21,21 @@
 "mediane": 2,
 "p95": 13,
 "pire": 26,
-"tenu": 58.6
+"tenu": 58.8
 }
 },
 "823x707": {
-"images": 150748,
+"images": 150581,
 "pres": 0,
 "sur": 0.3,
-"minutes": 1172,
+"comptes": 15299,
+"muets": 0.1,
+"minutes": 1171,
 "sautent": {
-"bras": 1111,
-"coeurAzur": 846,
+"bras": 1087,
+"coeurAzur": 835,
 "combat": 717,
-"reste": 974,
+"reste": 968,
 "coeur": 19,
 "coupeAzur": 83,
 "mange": 79
@@ -40,19 +44,21 @@
 "mediane": 2,
 "p95": 12,
 "pire": 25,
-"tenu": 59.5
+"tenu": 59.7
 }
 },
 "390x844": {
-"images": 150748,
+"images": 150581,
 "pres": 0,
 "sur": 0.3,
-"minutes": 1171,
+"comptes": 15299,
+"muets": 0.1,
+"minutes": 1170,
 "sautent": {
-"bras": 1079,
+"bras": 1050,
 "coupeAzur": 22,
-"coeurAzur": 1112,
-"combat": 614,
+"coeurAzur": 1107,
+"combat": 617,
 "reste": 992,
 "coeur": 12,
 "mange": 106
@@ -61,14 +67,14 @@
 "mediane": 2,
 "p95": 13,
 "pire": 24,
-"tenu": 57.7
+"tenu": 57.8
 }
 }
 },
 "bras": {
-"arretes": 24487.5,
+"arretes": 26791,
 "sans": 138.5,
-"part": 0.6,
+"part": 0.5,
 "cas": 63,
 "longs": 23,
 "attente": 10
@@ -83,21 +89,21 @@
 "dites": 154,
 "attente": 2,
 "attenteP95": 104,
-"redites": 73
+"redites": 70
 },
 "recule": {
 "parties": 144,
-"dites": 143,
+"dites": 142,
 "attente": 2,
 "attenteP95": 45,
-"redites": 57
+"redites": 55
 },
 "attend": {
 "parties": 151,
-"dites": 137,
+"dites": 135,
 "attente": 2,
-"attenteP95": 112,
-"redites": 72
+"attenteP95": 128,
+"redites": 68
 },
 "passe": {
 "parties": 158,
@@ -114,29 +120,29 @@
 "redites": 33
 },
 "coupe": {
-"parties": 121,
-"dites": 111,
+"parties": 126,
+"dites": 115,
 "attente": 2,
-"attenteP95": 57,
-"redites": 28
+"attenteP95": 76,
+"redites": 26
 },
 "ciseaux": {
 "parties": 136,
 "dites": 131,
 "attente": 1,
-"attenteP95": 64,
-"redites": 21
+"attenteP95": 54,
+"redites": 22
 },
 "mord": {
-"parties": 3,
-"dites": 3,
+"parties": 2,
+"dites": 2,
 "attente": 1,
 "attenteP95": 1,
 "redites": 0
 },
 "finit": {
-"parties": 16,
-"dites": 16,
+"parties": 15,
+"dites": 15,
 "attente": 2,
 "attenteP95": 32,
 "redites": 0

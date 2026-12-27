@@ -1,5 +1,5 @@
 {
-"note": "decision 204 (d), quatre plans, 40 graines, une image par seconde ; avant : a7c5b743, maintenant : dc6d9216",
+"note": "decision 204 (d), quatre plans, 40 graines, une image par seconde ; avant : a7c5b743, maintenant : d1db48c1",
 "avant": [
 {
 "taille": "1400x966",
@@ -574,8 +574,9 @@
 {
 "taille": "1400x966",
 "parties": 160,
-"images": 75420,
-"contact": 28094,
+"images": 75337,
+"contact": 28073,
+"carnet": 54.6,
 "204-1": {
 "tenu": 100,
 "mediane": 0,
@@ -597,32 +598,58 @@
 "genres": [
 {
 "genre": "signe.bras",
-"images": 9.3,
-"pres": 21.8,
+"images": 9.4,
+"duree": 10,
+"dureeP95": 16,
+"signes": 20,
+"pres": 21.4,
 "couvre": 61.2,
-"redit": 0
+"pire": 100,
+"redit": 0,
+"ou": "",
+"mots": [
+"Appel s'éteint : N s (7161)",
+"Morsure s'éteint : N s (481)"
+]
 },
 {
 "genre": "signe.coupeAzur",
 "images": 4.9,
-"pres": 48.9,
+"duree": 6,
+"dureeP95": 12,
+"signes": 21,
+"pres": 49,
 "couvre": 38.8,
-"redit": 23.1
+"pire": 78,
+"redit": 23.3,
+"ou": "bulle 20, carnet 3",
+"mots": [
+"Coupe d'Azur dans N s (3662)"
+]
 },
 {
 "genre": "azur",
-"images": 21.5,
+"images": 21.6,
+"duree": 99,
+"dureeP95": 125,
+"signes": 4,
 "pres": 0,
 "couvre": 0,
-"redit": 0
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"Azur (16248)"
+]
 }
 ]
 },
 {
 "taille": "823x707",
 "parties": 160,
-"images": 75420,
-"contact": 28094,
+"images": 75337,
+"contact": 28073,
+"carnet": 54.6,
 "204-1": {
 "tenu": 100,
 "mediane": 0,
@@ -645,31 +672,57 @@
 {
 "genre": "signe.bras",
 "images": 9.4,
-"pres": 19.2,
-"couvre": 58.6,
-"redit": 0
+"duree": 10,
+"dureeP95": 16,
+"signes": 20,
+"pres": 18.7,
+"couvre": 57.7,
+"pire": 100,
+"redit": 0,
+"ou": "",
+"mots": [
+"Appel s'éteint : N s (7161)",
+"Morsure s'éteint : N s (481)"
+]
 },
 {
 "genre": "signe.coupeAzur",
 "images": 4.9,
-"pres": 46.2,
-"couvre": 41.4,
-"redit": 23.1
+"duree": 6,
+"dureeP95": 12,
+"signes": 21,
+"pres": 46.1,
+"couvre": 42.3,
+"pire": 82,
+"redit": 23.3,
+"ou": "bulle 20, carnet 3",
+"mots": [
+"Coupe d'Azur dans N s (3662)"
+]
 },
 {
 "genre": "azur",
-"images": 21.5,
+"images": 21.6,
+"duree": 99,
+"dureeP95": 125,
+"signes": 4,
 "pres": 0,
 "couvre": 0,
-"redit": 0
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"Azur (16248)"
+]
 }
 ]
 },
 {
 "taille": "390x844",
 "parties": 160,
-"images": 75420,
-"contact": 28094,
+"images": 75337,
+"contact": 28073,
+"carnet": 54.6,
 "204-1": {
 "tenu": 100,
 "mediane": 0,
@@ -692,16 +745,33 @@
 {
 "genre": "signe.bras",
 "images": 9.4,
-"pres": 22,
+"duree": 10,
+"dureeP95": 16,
+"signes": 20,
+"pres": 21.7,
 "couvre": 92.4,
-"redit": 0
+"pire": 100,
+"redit": 0,
+"ou": "",
+"mots": [
+"Appel s'éteint : N s (7161)",
+"Morsure s'éteint : N s (481)"
+]
 },
 {
 "genre": "signe.coupeAzur",
 "images": 4.9,
+"duree": 6,
+"dureeP95": 12,
+"signes": 21,
 "pres": 20.5,
 "couvre": 7.6,
-"redit": 23.1
+"pire": 45,
+"redit": 23.3,
+"ou": "bulle 20, carnet 3",
+"mots": [
+"Coupe d'Azur dans N s (3662)"
+]
 }
 ]
 }
