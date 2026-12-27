@@ -1,0 +1,1 @@
+git fetch -q --depth 1 origin 36ece343ac07fd2f0e2c4e9669fe266140016c54 && git worktree add -q --detach /tmp/avant FETCH_HEAD && seq 501 540 | xargs -P 4 -I{} bash -c 'node tools/sondes/mot-225.mjs --plans vivres --graines {}-{} --temoin /tmp/avant --json > out/m-{}.txt'; cat out/m-*.txt > out/c-mot-vivres.jsonl
