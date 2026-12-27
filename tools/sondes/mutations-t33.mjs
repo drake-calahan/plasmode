@@ -62,6 +62,7 @@ const MUTATIONS = [
   ['L6', 'le geste d\'un cœur coupé, pour tous', FI, 'GESTES_DEDALE[q === \'coupe\' ? \'coupe\' : \'mort\']', 'GESTES_DEDALE.coupe', fin],
   ['L7', 'les pas qui restaient, sans les dire', FI, 'pas = c.reste > 0 ? ` : il lui restait ${c.reste} pas` : \'\'', 'pas = \'\'', fin],
   ['L8', 'à l\'arrêt, une allure quand même', FI, 'd.avant < ARRET ?', 'd.avant < 0 ?', fin],
+  ['L9', 'une ligne se coupe entre un nombre et son mot', FI, 'dedaleEnMots(cause, suivi).map(sansCoupe);', 'dedaleEnMots(cause, suivi);', fin],
   // G : [Garde Forte] dans l'Objectif déplié
   ['G1', 'le remède, même quand la Garde est Forte', HU, 'return gardeForte(vue) ? PANNEAU_SORTIE.allures[a] : a === ALLURES.bras', 'return a === ALLURES.bras', objectif],
   ['G2', 'le remède sans prix dit avant que ton bras soit au bout', HU, ' : sortie.tenu ? REMEDES[a] : PANNEAU_SORTIE.allures[a];', ' : REMEDES[a];', objectif],

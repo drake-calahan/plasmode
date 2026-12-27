@@ -27,7 +27,7 @@ function partie(temps, { pas = 151, dt = 1, fin = 7201 } = {}) {
   }
   return S;
 }
-const carte = (S, cause) => carteFinLieuModele({ rang: rangLieu('dedale'), cause, tic: S.compte.tic, pic: 300, coeurs: 0, dedale: S }).lignes.slice(3).map(net), LENT = { un: 6, a: A.bras }, VITE = { un: 2, a: A.court };
+const carte = (S, cause) => carteFinLieuModele({ rang: rangLieu('dedale'), cause, tic: S.compte.tic, pic: 300, coeurs: 0, dedale: S }).lignes.slice(3).map(l => { assert.doesNotMatch(l, /\d (s|pas)\b| :|Garde Forte/, 'un nombre et son mot, un mot et son deux-points, un bouton : jamais coupés à la ligne (vu à 390)'); return net(l); }), LENT = { un: 6, a: A.bras }, VITE = { un: 2, a: A.court };
 
 test('T3-3, 2 : gagnée, l\'avance, puis son allure en deux temps et ce qui l\'a changée : [Garde Forte], ton bras arrivé, ou rien de connu', () => {
   const debut = { s: 12, ordre: false }, tete = 'Ton cœur est sorti avec 3:38 d\'avance.', compte = 'Ce qui a compté : l\'allure de ton cœur.', lent = 'D\'abord 1 pas toutes les 6 s : ton bras prenait le sucre.';

@@ -247,7 +247,10 @@ const PAR = gele({ poussee: 'ta Poussée', relier: 'ton passage', appel: 'ton Ap
 const RALENTI = gele({ [ALLURES.bras]: 'ton bras prenait le sucre', [ALLURES.vide]: 'ton Trésor était presque vide', [ALLURES.attend]: 'il attendait ton corps', [ALLURES.coupe]: 'il était coupé de ton corps', [ALLURES.loin]: 'il était coupé de ton corps' });
 /** « 1 pas toutes les 6 s », « 1 pas par seconde », d'après ses pas par pouls. */
 export function allureDite(parPouls) { const s = Math.round(6 / parPouls); return s <= 1 ? '1 pas par seconde' : `1 pas toutes les ${secondes(s)}`; }
-export function lignesDedale(cause, suivi) {
+/** Une ligne de la carte se coupe où elle veut, sauf entre un nombre et son mot, avant un deux-points, ou dans le nom d'un bouton. */
+const sansCoupe = t => t.replace(/(\d) (s|pas)\b/g, '$1\u00a0$2').replaceAll(' :', '\u00a0:').replaceAll('Garde Forte', 'Garde\u00a0Forte');
+export const lignesDedale = (cause, suivi) => dedaleEnMots(cause, suivi).map(sansCoupe);
+function dedaleEnMots(cause, suivi) {
   const c = suivi.compte, gagne = cause === 'objectif', il = t => `quand il restait ${reste(t, c.fin)}`;
   if (gagne) {
     const d = deuxAllures(suivi), tete = `Ton cœur est sorti avec ${reste(c.tic, c.fin)} d'avance.`; if (d === null || !datee(c.fin)) return [datee(c.fin) ? tete : ligneIssue('dedale', 'objectif')];
