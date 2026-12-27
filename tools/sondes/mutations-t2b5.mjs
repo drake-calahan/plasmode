@@ -70,7 +70,7 @@ const MUTATIONS = [
   ['C10', 'l\'anneau compte une part de trop', RE, 'q < (k < o.compte ? 2 : 1)', 'q < (k <= o.compte ? 2 : 1)', pression],
   ['C11', 'le téléphone n\'a pas de cercle à son cœur', RE, 'seul: azur === null, compte', 'seul: false, compte', pression],
   ['C12', 'au téléphone, la condition ne cède pas sa place', VI, 'if (pression !== null && pression.texte !== \'\'', 'if (false && pression.texte !== \'\'', pression],
-  ['C13', 'la force et la tenue échangées', TE, '`${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`', '`${leCoeur(souche)} : ta force ${tenue}, sa tenue ${force}`', pression],
+  ['C13', 'la force et la tenue échangées', TE, '`ta force ${force}, il en faut ${tenue + 1}`', '`ta force ${tenue}, il en faut ${force + 1}`', pression],
   ['C15', 'il a mangé entre deux pas, la chute se tait', PR, "tMange > tPas ? noter('encore') : noter('')", "noter('')", pression],
   ['C16', 'ce qu\'il mangeait avant le pas compté passe pour la cause', PR, 'tMange > tPas ?', 'tMange >= 0 ?', pression],
   ['D1', 'la carte ne dit pas comment presser', A1, 'ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.', 'ou presse son cœur.', comment],
@@ -115,16 +115,16 @@ const MUTATIONS = [
   ['E25', 'une cellule cachée, à l\'autre bout, passe pour vide', IS, '(proprio[j] === org || (revele[j] !== 1 && proprio[j] !== PROPRIO_MUR))', '(proprio[j] === org)', vrai],
   ['F1', 'un arrondi est une hausse', VI, 'export const HAUSSE = 10;', 'export const HAUSSE = 1;', vrai],
   ['F2', 'la hausse reste dite au-dessous de là où elle était', VI, ' && M[VI_RESTE] > s.base)', ')', vrai],
-  ['F3', 'un flocon retrouvé se dit de plus', VI, '(s.retrouve ? FLOCON_RETROUVE : FLOCON_DE_PLUS)', 'FLOCON_DE_PLUS', vrai],
+  ['F3', 'il mange de nouveau, et la barre dit un flocon de plus', VI, '(s.retrouve ? MANGE_DE_NOUVEAU : FLOCON_DE_PLUS)', 'FLOCON_DE_PLUS', vrai],   // (décision 244 ; avant : « un flocon retrouvé »)
   ['F4', 'au téléphone, la hausse se tait', VI, 'o.alerte || p.hausse === true ? p.condition', 'o.alerte ? p.condition', vrai],
   ['F5', 'la hausse dite sans fin', VI, 's.hausse >= 0 && vue.tic - s.hausse < DUREE_DE_PLUS &&', 's.hausse >= 0 &&', vrai],
   ['F6', 'les vivres d\'un autre cœur passent pour une hausse', VI, 'M[VI_COEUR] === s.coeur && reste - s.reste >= HAUSSE', 'reste - s.reste >= HAUSSE', vrai],
   ['F7', 'la hausse passe devant le compte', VI, '  p.hausse = false;\n  if (compte > 0) return;\n  if (vient', '  p.hausse = false;\n  if (vient', vrai],
-  ['G1', 'le reste a repris vie, le bras s\'use encore contre un reste', AR, 'S.reste = (vues > 0 ? ici : n) > 0;', 'S.reste = n > 0;', arret],
+  ['G1', 'le reste a repris vie, le bras s\'use encore contre un reste', AR, 'const surtout = (vues > 0 ? ici : n) > 0;', 'const surtout = n > 0;', arret],
   ['G2', 'il ne le dit qu\'un pouls plus tard', AR, "    if (d.cause === 'usure' && S.cause === 'usure' && S.org === d.org) d.reste = S.reste;", '', arret],
   ['G4', 'l\'Appel et le reste disent deux fois la même chose', RE, "ditReste = ditReste || (o.reste && s.etiquettes.length > n);", '', arret],
   ['G5', 'l\'Appel s\'use contre Azur, le reste perd son mot', RE, '(o.reste && s.etiquettes.length > n)', '(s.etiquettes.length > n)', arret],
-  ['G3', 'le reste est mort, il perd son nom', AR, 'S.reste = (vues > 0 ? ici : n) > 0;', 'S.reste = ici > 0;', arret],
+  ['G3', 'le reste est mort, il perd son nom', AR, 'const surtout = (vues > 0 ? ici : n) > 0;', 'const surtout = ici > 0;', arret],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

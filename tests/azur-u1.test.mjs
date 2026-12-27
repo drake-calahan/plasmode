@@ -104,7 +104,8 @@ test('U1-10 : la bulle « Azur, la rivale » désigne la même cellule que l\'an
   assert.deepEqual([b.ancre.x, b.ancre.y], [32, 40]);
 });
 
-test('U1-10 : au dessin — l\'anneau #6cb2ff de 3 px sur un liseré noir, la plaque bleue et « Cœur d\'Azur » en #04121f', () => {
+// (T2b-16, décision 241 c) le grand anneau bleu disparaît partout, son losange le remplace (signes.js) ; seul reste le cercle en tirets d'où elle part (232 d). Forme d'avant : « l'anneau #6cb2ff de 3 px sur un liseré noir »
+test('U1-10 et 241 c : au dessin, plus d\'anneau autour de son cœur en vue ; la plaque bleue et « Cœur d\'Azur » en #04121f', () => {
   const v = coeurVu(avecAzur(vueDuLieu('contact', 1), [[30, 40], [31, 40], [32, 40]]), 31, 40), cam = cameraDe(v, 823, 707);
   const dessin = u1 => {
     const toile = creerDocument().createElement('canvas');
@@ -123,8 +124,7 @@ test('U1-10 : au dessin — l\'anneau #6cb2ff de 3 px sur un liseré noir, la pl
     else if (x[0] === 'fillRect' && fond === '#6cb2ff') plaques.push(x);
     else if (x[0] === 'fillText' && /^Cœur d['’]Azur$/.test(x[1])) ecrits.push(fond);
   }
-  assert.equal(anneaux.length, 1, 'un anneau bleu de 3 px');
-  assert.ok(liseres.length >= 1, 'un liseré noir sous lui');
+  assert.equal(anneaux.length, 0, 'forme d\'avant : un anneau bleu de 3 px'); assert.equal(liseres.length, 0, 'ni son liseré noir');
   assert.equal(plaques.length, 1, 'la plaque bleue');
   assert.deepEqual(ecrits, ['#04121f'], '« Cœur d\'Azur » écrit en sombre sur la plaque');
   const B = dessin(false);

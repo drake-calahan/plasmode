@@ -99,7 +99,7 @@ test('S1 § 3.2 : un glisser depuis le corps vers un mur, ou hors du lieu, dit p
   for (const notions of [null, ACTE_I]) {
     const b = banc({ notions });
     b.glisser([52, 49], [52, 1]);   // (52, 1) : dans le mur de la boîte ronde
-    assert.deepEqual(b.soumis, []); assert.equal(b.ligne(), 'Un mur : aucun chemin par là.');
+    assert.deepEqual(b.soumis, []); assert.equal(b.ligne(), 'Un mur : aucun bras n\'y passe.', '(décision 241 d) forme d\'avant : « Un mur : aucun chemin par là. »');
     b.glisser([56, 52], SOL);
     assert.equal(b.soumis.length, 1); assert.equal(b.ligne(), null, 'un geste réussi efface le message');
     const f = banc({ notions });

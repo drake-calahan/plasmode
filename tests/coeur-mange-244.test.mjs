@@ -150,9 +150,11 @@ test('244 (C1) : à coupe égale, le trait proposé passe du côté où il trave
 });
 
 // ---------------------------------------------------------------- C8, dans la partie de l'image
-test('244 (C8) : la partie de l\'image C8 rejouée, la Lame en main, à 390 px : aucun mot sur le point d\'un flocon qui le nourrit ; sans la place gardée, plus de cinq fois sur cent', async () => {
+test('244 (C8) : la partie de l\'image C8 rejouée, la Lame en main, à 390 px : aucun mot sur le point d\'un flocon qui le nourrit ; sans la place gardée, dix fois', async () => {
   const o = { tailles: [TAILLES[2]], fin: 3500, pas: 5 }, [avec] = await mesurerBouts('assaut', 549, o), [sans] = await mesurerBouts('assaut', 549, { ...o, garde: false });
-  assert.ok(avec.points > 40, `${avec.points} points`); assert.equal(sans.points, avec.points); assert.ok(sans.mot > BORNE_244 * sans.points, `sans la garde : ${sans.mot} sur ${sans.points}`); assert.ok(avec.mot <= BORNE_244 * avec.points, `${avec.mot} sur ${avec.points}`);
+  assert.ok(avec.points > 40, `${avec.points} points`); assert.equal(sans.points, avec.points); assert.equal(avec.mot, 0, `${avec.mot} sur ${avec.points}`);
+  // (réunion avec T2b-16, décision 241 : un signe sans mot ne se montre plus, et un mot fuit déjà une croix ; sur cette partie il se pose moins souvent là. Forme d'avant : plus de cinq fois sur cent sans la garde, et cinq au plus avec elle)
+  assert.ok(sans.mot >= 8, `sans la garde : ${sans.mot} sur ${sans.points}`);
   const mot = { texte: 'un mot', x: 10, y: 10, l: 40, h: 20 }; assert.deepEqual([surLePoint([mot], [], 30, 20, 1).mot.length, surLePoint([mot], [], 53, 20, 1).mot.length, surLePoint([mot], [], 53, 20, 1).touche, surLePoint([mot], [], 58, 20, 1).touche], [1, 0, true, false]);
-  assert.equal(surLePoint([], [{ texte: null, x: 30, y: 20, l: 16, h: 16 }], 30, 20, 1).marque, true); assert.deepEqual(reunir([avec, sans]).map(r => r.tenu), [true, false]);
+  assert.equal(surLePoint([], [{ texte: null, x: 30, y: 20, l: 16, h: 16 }], 30, 20, 1).marque, true); assert.deepEqual(reunir([avec, { ...sans, mot: Math.floor(BORNE_244 * sans.points) + 1 }]).map(r => r.tenu), [true, false]);
 });

@@ -64,7 +64,8 @@ test('161 (i) : les mots d\'une Route et la bulle de première rencontre laissen
   // la bulle, son ancre au milieu du chemin : elle évite les deux rangs
   const d = disposition(823, 707, { j2: true, u1: true, barre: casesBarre(TOUT) });
   for (const ancre of [[76, 34], [70, 20], [66, 17]]) {
-    const B = placeBulle(d, b.camera, { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x: ancre[0], y: ancre[1] } }, undefined, b.vue);
+    // (T2b-16, décision 244) Formes d'avant : « Coupé, ce qui est derrière se délie. »
+    const B = placeBulle(d, b.camera, { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.', ancre: { genre: 'monde', x: ancre[0], y: ancre[1] } }, undefined, b.vue);
     for (const c of [JALONS[1], JALONS[2]]) { const p = surRang(b, c, 1); assert.ok(p.x + RAYON < B.x || p.x - RAYON > B.x + B.l || p.y + RAYON < B.y || p.y - RAYON > B.y + B.h, `ancre ${ancre}, jalon ${c} : ${JSON.stringify([B.x, B.y, B.l, B.h, p])}`); }
   }
 });
@@ -88,7 +89,7 @@ test('161 (i) : la bulle de première rencontre ne couvre pas la goutte du jalon
     const b = banc({ largeur: l, hauteur: h }); b.trame({ epingles: [{ numero: 5, x: J[0], y: J[1], t0: 100, type: 4 }], s1: { ordres: [[4, 0, 2, 0, 0, 3, 3, 60, 14, 60, 30, ...J, -1, -1, 1, 600]] } });
     const p = surRang(b, J, 1);
     for (const [x, y] of ancres) {
-      const B = placeBulle(d, b.camera, { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x, y } }, undefined, b.vue);
+      const B = placeBulle(d, b.camera, { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.', ancre: { genre: 'monde', x, y } }, undefined, b.vue);
       assert.ok(p.x + RAYON <= B.x || p.x - RAYON >= B.x + B.l || p.y + RAYON <= B.y || p.y - RAYON >= B.y + B.h, `jalon ${J}, ancre ${[x, y]} : ${JSON.stringify([B.x, B.y, B.l, B.h, p])}`);
     }
   }

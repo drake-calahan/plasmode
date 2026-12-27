@@ -82,7 +82,7 @@ export function mesurerParees(plan, graine) {
   } });
   return { plan, graine, issue: p.issue.etat, annonces, tombees: tombees.map(({ a, ordres: O, ...q }) => {
     const sans = O.length === 0 ? true : tombe(lieu, a.T0, [], a), par = sans ? [] : O.filter(o => tombe(lieu, a.T0, [o], a)).map(o => o.commande.type);
-    return { ...q, x: a.x, y: a.y, vrai: q.dit === null ? null : /parée/.test(q.dit) ? q.lame && q.raison === 'hors territoire' : /assez près/.test(q.dit) ? q.raison === 'hors territoire' : true, ordres: O.map(o => [o.tic - a.tic, o.commande.type, o.commande.x ?? o.commande.x0, o.commande.y ?? o.commande.y0]), avec: O.length === 0 ? null : tombe(lieu, a.T0, O, a), paree: !sans, par };
+    return { ...q, x: a.x, y: a.y, vrai: q.dit === null ? null : /Tu as paré/.test(q.dit) ? q.lame && q.raison === 'hors territoire' : /assez près/.test(q.dit) ? q.raison === 'hors territoire' : true, ordres: O.map(o => [o.tic - a.tic, o.commande.type, o.commande.x ?? o.commande.x0, o.commande.y ?? o.commande.y0]), avec: O.length === 0 ? null : tombe(lieu, a.T0, O, a), paree: !sans, par };
   }) };
 }
 

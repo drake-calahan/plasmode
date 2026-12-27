@@ -23,7 +23,8 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 
 const module = () => import('../src/interface/portee-morsure.js');
-const LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici', DELIE = 'Ce bout est délié. Recouds-le d\'abord.', PRESQUE = 'Presque : il manque une cellule pour la mordre';
+// (T2b-16, décision 244) Formes d'avant : « Ce bout est délié. »
+const LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici', DELIE = 'Ce bout est coupé de ton cœur. Recouds-le d\'abord.', PRESQUE = 'Presque : il manque une cellule pour la mordre';
 // une carte de 24 × 14, le bord en pierre, les lignes données en haut
 const BORD = '#'.repeat(24), carte = lignes => [BORD, ...Array.from({ length: 12 }, (_, k) => `#${(lignes[k] ?? '').padEnd(22, '.')}#`), BORD];
 const vueCarte = (lignes, coeur, { tic = 600, libres = 2, epingles = [] } = {}) => {
@@ -191,7 +192,7 @@ test('D2 (contre-164.md), la règle : un bout délié mord tant qu\'il a du S �
   assert.equal(jouer(true, 0), 0, 'à sec, il ne mord pas');
 });
 
-test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu et la question disent « Ce bout est délié. Recouds-le d\'abord. », jamais « ton corps ne la touche pas ici » ni « il ne mord pas »', async () => {
+test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu et la question disent « Ce bout est coupé de ton cœur. Recouds-le d\'abord. », jamais « ton corps ne la touche pas ici » ni « il ne mord pas »', async () => {
   const { tropLoin } = await module(), options = { disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] };
   const lire = (v, fantome) => modeleHud({ vue: calcule(v), etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
   const cas = [
@@ -220,7 +221,7 @@ test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu
   // la question « Remplacer quelle épingle ? » le dit aussi, avant qu'il en lève une
   const epingles = [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }], q = (l, x) => questionDe(vueCarte(l, [1, 2], { libres: 0, epingles }), mordre(x, 2), undefined).annonce;
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton libre dans 1 pouls »)
-  assert.equal(q(cas[0][1], 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère en 6 s');
+  assert.equal(q(cas[0][1], 10), 'Ce bout est coupé de ton cœur. Recouds-le d\'abord. · Un Appel se libère en 6 s');
   // (refondu, décision 189 a : la question vient avant tout aperçu, elle ne sait pas si ton corps y arrivera ; forme d'avant : LOIN)
   assert.ok(q(cas[1][1], 11).startsWith(DELIE)); assert.ok(q(cas[3][1], 11).startsWith('Ton corps ne la touche pas ici ·'));
 });

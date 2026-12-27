@@ -76,7 +76,8 @@ test('n3 (contre-s1-1f-b.md) : la bulle du Délié ne coupe ni le panneau Pouls 
 
 // ---------------------------------------------------------------- L13 à L15 : la place vraie des panneaux
 
-const DESCENTE = 60, TEXTE = 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.';
+// (T2b-16, décision 244) Formes d'avant : « Coupé, ce qui est derrière se délie. »
+const DESCENTE = 60, TEXTE = 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.';
 test('n2, L13 à L15 : la bulle évite l\'Économie à sa largeur vraie, la Menace là où elle descend et l\'Objectif à sa hauteur vraie, chacun seul à grandir', () => {
   // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas ; ici le bas de l'écran, et un côté, sont pris, elle monte jusqu'aux panneaux. Forme d'avant : 529 ancres, la bulle près de
   // chacune, et celle du Délié sous l'Économie)

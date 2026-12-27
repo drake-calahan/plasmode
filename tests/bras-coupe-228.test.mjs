@@ -145,7 +145,7 @@ test('228 d, 232 d : son cœur vu plus tôt a sa première fois ; la même phras
     const v = lireSignes([], { taches: [] }), ou = 60 * v.W + 84, q = pageDe(v, { l, h, coeurPerdu: ou, vuAu: v.tic - 240 }), o = q.signes.premiers[rang('coeurPerdu')]; assert.equal(q.s.azur.perdu, true); assert.ok(o, `${l}`); assert.deepEqual([o.wx, o.wy], [84, 60]);
     const dit = net(q.signes.phraseDuSigne(o)); assert.match(dit, /^Cœur d'Azur\. Vu ici il y a 24 s\./); assert.equal(net(q.au(84, 60)), dit, `${l} : au toucher`); assert.ok(!premiersDe(pageDe(v, { l, h })).includes('coeurPerdu'), `${l} : jamais vu, pas de phrase`);
     const b = pageDe(v, { l, h, coeurPerdu: ou, vuAu: v.tic - 240, bulle: { id: 'signe-coeurPerdu', titre: L.nom, texte: dit, partante: false, signe: rang('coeurPerdu'), ancre: { genre: 'monde', x: 84, y: 60, place: null } } }), T = b.N.traits.filter(t => t.couleur === COULEURS_SIGNES.creme && t.n === 4); assert.equal(T.length, 1, `${l} : ses coins autour de lui`);
-    const X = T[0].chemins.flat().map(p => p[0]); assert.ok(Math.min(...X) < b.s.azur.x - b.s.azur.r && Math.max(...X) > b.s.azur.x + b.s.azur.r, `${l}`);
+    const X = T[0].chemins.flat().map(p => p[0]); const [k] = b.signes.pose.filter(m => m.genre === 'coeurPerdu'); assert.ok(Math.min(...X) < k.x - k.demi && Math.max(...X) > k.x + k.demi, `${l} : (décision 238 a) il est un signe ; forme d'avant : tracé avec la carte, là même sous un bouton`);
   }
 });
 // (réunion avec T2b-10, décision 227 : un mot ne se fait jamais barrer par un signe) « Coupe », le mot du trait que tu traces, est écrit sous les signes : il se met hors du fil qui tient « Bras coupé », et de la croix
