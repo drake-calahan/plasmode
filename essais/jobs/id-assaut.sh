@@ -1,0 +1,3 @@
+mkdir -p out av; git fetch -q --depth 1 origin 109634f6e970edd2b37f4d0fd1fde5dd5d60fe67 && git archive 109634f6e970edd2b37f4d0fd1fde5dd5d60fe67 | tar -x -C av && cp tools/sondes/retrait-257.mjs av/tools/sondes/
+seq 4461 4480 | xargs -P 4 -I{} bash -c "node tools/sondes/retrait-257.mjs --lieu contact --plan assaut --graines {} > out/n-{}.txt; (cd av && node tools/sondes/retrait-257.mjs --lieu contact --plan assaut --graines {}) > out/v-{}.txt"
+cat out/n-*.txt > out/c-r1-apres-assaut.jsonl; cat out/v-*.txt > out/c-r1-avant-assaut.jsonl; node tools/sondes/retrait-257.mjs --comparer out/c-r1-avant-assaut.jsonl out/c-r1-apres-assaut.jsonl
