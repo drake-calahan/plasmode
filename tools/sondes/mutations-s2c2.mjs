@@ -89,7 +89,7 @@ const MUTATIONS = [
   // V : ce que les captures de la vraie page ont montré (tests/captures-s2c2.test.mjs)
   ['V1', 'la bande de l\'aperçu garde la hauteur d\'une ligne', J2, 'd.bandeFantome = h; poserBande();', 'poserBande();', captures],
   ['V2', 'au paysage, elle grandit vers le bas et [Confirmer] descend', HU, 'o.y = d.portrait ? Math.max(0, Math.min(q.y, bas - h)) : q.y + base - h;', 'o.y = q.y;', captures],
-  ['V3', 'au portrait, la feuille reste sous la bande qui grandit', J2, 'if (feuilleBasse && duHud.feuille) placer(duHud.feuille, feuilleSousFantome);', '', captures],
+  ['V3', 'au portrait, la feuille reste sous l\'aperçu', J2, "attribut(hud, 'data-devis', m.fantome ? '1' : '0');", '', captures],   // (motif refondu, décision 254 b 1 : la feuille se cache, elle ne passe plus dessous)
   ['V4', 'le nom d\'une structure attend une bulle pour connaître les panneaux', J2, 'm.bulle != null || m.emergences?.length > 0', 'm.bulle != null', captures],
   ['V5', 'il se pose sur l\'Objectif', HU, 'F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition;', 'F[11] = P.addition;', captures],
   ['V6', '« Ton cœur ne reçoit rien » s\'écrit sur « Sort d\'Azur dans N s »', LE, 'for (let k = 0; k < annonces.length; k++) F[n++] = annonces[k];\n  for (let k = 0; k < s.vides.length; k++) F[n++] = s.vides[k];\n  const o = s.objectif;', 'for (let k = 0; k < s.vides.length; k++) F[n++] = s.vides[k];\n  const o = s.objectif;', captures],

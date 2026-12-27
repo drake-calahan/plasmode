@@ -16,6 +16,7 @@ import { PointEcran, versEcran, versEcranDans, versMonde, cellule } from './came
 import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
+import { STYLE_DOIGT } from './feuille-doigt.js';
 import { insecable } from './textes/typographie.js';
 import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleReprise, appelsMordent, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter, BRAS_NOURRIT, apresRendu, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
@@ -3148,7 +3149,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (corrections de S1-1f, m6 : avant la bulle, qui évite le panneau que ceci ouvre)
   if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, causes, gain, versSortie);
   m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null;
-  const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
+  const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : m.question ? d.places.question ?? d.places.feuille : null;   // (254 b 1) la question aussi : une bulle couvrait ses choix
   m.basPris = e.question || e.fantome || (m.feuille && !(m.feuille.genre === 'bilan' && revenuMonte(d))) ? 2 : m.carnet !== null || bulle || ordreEnCours(e) ? 1 : 0;   // (T2b-17, 245 c) placeRefus
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
@@ -3181,7 +3182,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // qui est ouvert en bas ; une place déjà évitée quand il n'y en a pas
   const V = d.vraies ?? null;
   F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition; F[12] = V !== null && V.menace.h > 0 ? V.menace : P.addition; F[13] = V !== null && V.economie.h > 0 ? V.economie : P.addition;
-  F[14] = ouvert ?? (m.question ? P.question ?? P.feuille : P.addition); F[15] = e.fantome ? bandeDe(d) : P.addition; F[16] = m.puces.length > 0 ? P.puces : P.addition;
+  F[14] = ouvert ?? P.addition; F[15] = e.fantome ? bandeDe(d) : P.addition; F[16] = m.puces.length > 0 ? P.puces : P.addition;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F, signes?.noms?.(vue, camera, etiquettes) ?? null);
   // (contre-s1-1d.md, D1) sous le panneau Pouls monté sur le disque du portrait, la ligne du carnet passe dans la feuille, vide
   if (m.carnet !== null && surDisque(d, m.pouls ?? null)) m.carnet.place.y = d.places.feuille.y + 64;
@@ -3559,7 +3560,7 @@ export const STYLE = `
 .hud .planche figure { margin: 0; width: 160px; }
 .hud .planche img, .hud .planche canvas, .hud .planche .vide { display: block; width: 160px; height: 160px; object-fit: cover; border-radius: 8px; background: #1a1712; }
 .hud .planche figcaption { font-size: var(--t, 14px); margin-top: 4px; }
-${STYLE_BARRE}`;
+${STYLE_BARRE}${STYLE_DOIGT}`;
 
 /**
  * Crée l'écran au-dessus de la toile, dans `racine` (l'élément qui contient la toile, en position relative). `controle` :

@@ -61,17 +61,18 @@ test('197 (e) : le disque ne cède que ce qu\'il faut ; un écran où tout tenai
   for (let H = 824; H <= HAUT; H++) { const d = disposition(823, H, { j2: true, u1: true }); assert.ok(d.places.temps.y + d.places.temps.h <= H && d.places.feuille.h >= 96, `823 × ${H}, sans barre : feuille de ${d.places.feuille.h} px`); }
 });
 
-test('197 (e) : la page pose la bande où la disposition la dit, à 823 × 966 ; la feuille ouverte passe dessous sans sortir de sa place', () => {
+// (refondu, décision 254 b 1, lot T2b-20 : au portrait, l'aperçu prend la place de la feuille dont il vient, à la hauteur que la page mesure ; tests/fiches-t2b20.test.mjs tient ses boutons. Forme d'avant : « la feuille
+// ouverte passe dessous sans sortir de sa place », la bande de 162 px mesurée par ecran-j2.js)
+test('197 (e) : la page pose la bande où la disposition la dit, à 823 × 966 ; la feuille ouverte se cache dessous', () => {
   for (const [L, H] of [[823, 966], [390, 600]]) {
     const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
     const { rang, o } = LIEUX.find(q => q.nom === 'contact'), v = vueDe(descriptionEveil({ corps: CORPS, etrangers: [], epingles: [], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300 }));
     hud.disposer(L, H, o); const d = ecran.disposer(L, H, { ...o, rang }), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
-    Object.defineProperty(role(document.body, 'fantome-texte'), 'offsetHeight', { value: 150, configurable: true });
     const m = modeleHud({ vue: v, etat: { feuille: { genre: 'corps', x: 52, y: 52 } }, camera: c, disposition: d, notions: ['morsure'] });
     hud.image(m); ecran.image({ ...m, fantome: { nom: 'Mordre', texte: 'de huit lignes', confirmer: 'Confirmer', inactif: false } }, v, c, { arme: null, lame: false, jalons: [], jalonRefuse: null, clavier: false, croix: null, visee: null }, {});
-    const place = e => ({ y: parseFloat(e.style.top), h: parseFloat(e.style.height) }), b = place(role(document.body, 'fantome')), f = place(role(document.body, 'feuille')), F = d.places.feuille;
-    assert.ok(b.h >= 150 && b.y >= 0 && b.y + b.h <= d.places.barre.y, `${L} × ${H} : la bande de ${b.y} à ${b.y + b.h} px, la barre à ${d.places.barre.y}`);
-    assert.ok(f.y >= b.y + b.h && f.y + f.h <= Math.max(F.y + F.h, b.y + b.h) + 1, `${L} × ${H} : la feuille de ${f.y} à ${f.y + f.h}, sa place de ${F.y} à ${F.y + F.h}`);
+    const place = e => ({ y: parseFloat(e.style.top), h: parseFloat(e.style.height) }), b = place(role(document.body, 'fantome')), z = zoneFantome(d, {});
+    assert.deepEqual([b.y, b.h], [z.y, z.h], `${L} × ${H}`); assert.ok(b.y >= 0 && b.y + b.h <= d.places.barre.y, `${L} × ${H} : la bande de ${b.y} à ${b.y + b.h} px, la barre à ${d.places.barre.y}`);
+    assert.equal(hud.racine.getAttribute('data-devis'), '1', `${L} × ${H} : la feuille cachée`);
   }
 });
 

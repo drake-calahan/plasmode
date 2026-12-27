@@ -3,15 +3,17 @@
 // pour que tout le trait et son épingle soient hors de la feuille, de la bande de l'aperçu, des panneaux et des boutons ; elle revient où elle était quand la feuille se ferme, sauf si le joueur l'a
 // bougée ou agrandie entre-temps (creerVueFeuille). La page seule les joue (principal.js) : ni le contrôle ni le modèle du HUD n'en savent rien. Relevé avant et après : docs/v2/s1/lot-t2b-12.md.
 import { versEcranDans } from './camera.js';
-import { zoneFantome, revenuMonte } from './hud.js';
+import { zoneFantome, revenuMonte, PUCE_TOUCHER } from './hud.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_COEUR_GONFLE } from './selection.js';
 import { ordreEnCours } from './ordres.js';
+import { creerFiche } from './feuille-doigt.js';
 import { CO_X, CO_Y, CO_LARGEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y } from './lecteur-trame.js';
 
 // ---------------------------------------------------------------- la hauteur
 /** Le temps (ms) pendant lequel la place que la feuille vient de quitter prend encore les touchers : le second clic d'un double clic sur [Pousser] ne confirme rien et ne pose rien. */
 export const GARDE_FEUILLE = 500;
 const RESSERREE = 8;   // px : en dessous, une ligne qui change, rien à garder
+const PUCES_SUR = PUCE_TOUCHER + 8;   // px : la rangée des puces, au-dessus d'une fiche haute
 // la place entière de la feuille et de ses puces, celles de la disposition
 const pleine = d => d.feuillePleine ??= { y: d.places.feuille.y, h: d.places.feuille.h, puces: d.places.puces.y };
 /** Le haut de la feuille ouverte et la hauteur qu'elle ne passe pas ; `bande` : l'aperçu d'un acte est montré, et au portrait il prend le haut de la place. */
@@ -34,14 +36,30 @@ export function creerHauteurFeuille({ racine, document = globalThis.document }) 
   const un = role => racine.querySelector(`[data-role=${role}]`), px = v => `${Math.round(v)}px`, B = { x: 0, y: 0, l: 0, h: 0 }, quittee = { x: 0, y: 0, l: 0, h: 0 };
   let feuille = null, puces = null, bande = null, garde = null, finGarde = -Infinity, cle = null;
   const ouverte = etat => (etat.feuille ?? null) !== null && etat.feuille.genre !== 'pouls' && !etat.question;
+  // (254 b 1, lot T2b-20) au portrait : la fiche ouverte (la question, l'aperçu d'un acte, sinon la feuille), mesurée et posée par feuille-doigt.js ; `lue` : laquelle l'image d'avant a montrée, et de quel acte
+  const fiches = new Map(); let lue = null, acte = '';
+  const fiche = role => { if (!fiches.has(role)) { const e = un(role); fiches.set(role, e === null ? null : { e, pose: creerFiche(e, role === 'fantome' ? 2 * PUCE_TOUCHER : 0) }); } return fiches.get(role); };
+  const ouverteAuDoigt = etat => !!etat.question || !!etat.fantome || ouverte(etat);
+  function haute(oui) { const v = oui ? 'haute' : ''; if ((racine.ficheHud ?? '') !== v) { racine.ficheHud = v; racine.setAttribute('data-fiche', v); } }
+  function auDoigt(d, m, etat, t) {
+    const role = m.question ? 'question' : m.fantome ? 'fantome' : (m.feuille ?? null) !== null && ouverte(etat) ? 'feuille' : null, x = role === null ? null : fiche(role); if (x === null) { lue = null; haute(false); return false; }
+    const F = d.places.feuille, y0 = F.y, h0 = F.h, f = etat.feuille ?? null, fait = m.question ? 'question' : m.fantome ? etat.fantome?.type ?? 'acte' : '', neuve = `${fait} ${f?.genre} ${f?.numero ?? f?.org ?? f?.rang ?? `${f?.x} ${f?.y}`} ${f?.cible ?? ''} ${f?.etape ?? ''}`;
+    if (role === 'feuille' && f.genre === 'bilan' && revenuMonte(d)) { haute(false); x.pose.oublier(); lue = null; return null; }
+    const q = x.pose.poser(d, neuve !== lue), T = pleine(d); if (q === null) { F.y = T.y; F.h = T.h; } else { F.y = q.y; F.h = q.h; }
+    if (m.fantome) d.bandeFantome = F.h; haute(q !== null && q.trou !== null); puces ??= un('puces'); d.places.puces.y = Math.min(T.puces, F.y - PUCES_SUR); if (puces !== null) puces.style.top = px(d.places.puces.y);
+    // un bouton pressé a changé la fiche (d'une feuille à un devis, d'un devis à la feuille) : le second toucher du même doigt ne répond pas à la place du premier
+    if (lue !== null && neuve !== lue && fait !== acte) { quittee.x = F.x; quittee.y = Math.min(y0, F.y); quittee.l = F.l; quittee.h = Math.max(y0 + h0, F.y + F.h) - quittee.y; garder(d, t); }
+    lue = neuve; acte = fait; return F.y !== y0 || F.h !== h0;
+  }
   function garder(d, t) {
     if (garde === null) { garde = document.createElement('div'); garde.setAttribute('data-role', 'feuille-garde'); garde.style.cssText = 'position:absolute;pointer-events:auto;z-index:5'; racine.appendChild(garde); }
-    garde.style.left = px(quittee.x); garde.style.top = px(quittee.y); garde.style.width = px(quittee.l); garde.style.height = px(quittee.h); garde.hidden = false; finGarde = t + GARDE_FEUILLE;
+    garde.style.left = px(quittee.x); garde.style.top = px(quittee.y); garde.style.width = px(quittee.l); garde.style.height = px(quittee.h); garde.hidden = false; racine.setAttribute('data-garde', '1'); finGarde = t + GARDE_FEUILLE;
   }
   return {
-    avant(d, etat) { if (!ouverte(etat)) resserrer(d, Infinity); },
+    avant(d, etat) { if (!(d.portrait ? ouverteAuDoigt(etat) : ouverte(etat))) resserrer(d, Infinity); },
     image(d, m, etat, t = 0) {
-      if (garde !== null && !garde.hidden && t >= finGarde) garde.hidden = true;
+      if (garde !== null && !garde.hidden && t >= finGarde) { garde.hidden = true; racine.setAttribute('data-garde', '0'); }
+      if (d.portrait) { const r = auDoigt(d, m, etat, t); if (r !== null) { cle = null; return r; } }
       if (!ouverte(etat) || (m.feuille ?? null) === null) { cle = null; return false; }
       feuille ??= un('feuille'); puces ??= un('puces'); bande ??= un('fantome'); if (feuille === null) return false;
       const F = d.places.feuille, S = feuille.style, y0 = F.y, h0 = F.h;
@@ -191,15 +209,16 @@ export function eviterTrait(T, liste) {
 }
 const LARGE = 6;
 const surTrait = (T, b) => { if (T.n === 0) for (let k = 0; k < T.nc; k++) if (T.cx[k] > b.x && T.cx[k] < b.x + b.l && T.cy[k] > b.y && T.cy[k] < b.y + b.h) return true; for (let k = 0; k < T.n; k++) if (T.x[k] > b.x && T.x[k] < b.x + b.l && T.y[k] > b.y && T.y[k] < b.y + b.h) return true; return false; };
+const surFiche = (q, b) => q.x < b.x + b.l && b.x < q.x + q.l && q.y < b.y + b.h && b.y < q.y + q.h;
 /**
  * La bulle et le trait qu'une feuille annonce (`A` : traitAnnonce, null si rien n'est ouvert). `avant(A, bulle, datees)`, avant le modèle du HUD : la bulle à montrer, et dans `datees` ce qu'elle évite.
- * `apres(A, m)`, après lui : si elle n'a trouvé de place que sur le trait, elle attend que la feuille se ferme ; `cede()` : vrai pendant ce temps, qui ne compte pas pour elle (rencontres.js).
+ * `apres(A, m, fiche)`, après lui : si elle n'a trouvé de place que sur le trait, ou sur la fiche ouverte elle-même (`fiche`, sa place ; 254 b 1), elle attend que la feuille se ferme ; `cede()` : vrai pendant ce temps, qui ne compte pas pour elle (rencontres.js).
  */
 export function creerBulleCede() {
   let cede = false;
   return {
     avant(A, bulle, datees) { if (A === null) cede = false; else if (!cede && bulle !== null) eviterTrait(A.trait, datees); return cede ? null : bulle; },
-    apres(A, m) { if (A !== null && m.bulle !== null && surTrait(A.trait, m.bulle)) { m.bulle = null; cede = true; } },
+    apres(A, m, fiche = null) { if (A !== null && m.bulle !== null && (surTrait(A.trait, m.bulle) || (fiche !== null && surFiche(fiche, m.bulle)))) { m.bulle = null; cede = true; } },
     cede: () => cede,
   };
 }

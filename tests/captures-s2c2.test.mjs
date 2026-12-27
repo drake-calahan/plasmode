@@ -37,15 +37,16 @@ function page([L, H]) {
 }
 const VUE = plus => vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300, objectif: { id: OBJECTIFS.rivale, fin: 6000 }, ...plus }));
 
-test('captures : la bande de l\'aperçu prend la hauteur de son texte, sans que [Confirmer] quitte sa place ; au portrait, la feuille passe dessous', () => {
+// (refondu, décision 254 b 1, lot T2b-20 : au portrait, l'aperçu est une fiche du bas, mesurée et posée par la page, et la feuille dont il vient se cache : tests/fiches-t2b20.test.mjs ; ici, il garde sa place tant que la page
+// ne l'a pas mesuré. Forme d'avant : « au portrait, la feuille passe dessous », la bande en haut de la feuille, à la hauteur de son texte)
+test('captures : la bande de l\'aperçu prend la hauteur de son texte, sans que [Confirmer] quitte sa place ; au portrait, la feuille se cache dessous', () => {
   for (const taille of TAILLES) {
-    const { hud, ecran, d, c, un } = page(taille), v = VUE(), ou = taille.join(' × '), base = zoneFantome(d, { x: 0, y: 0, l: 0, h: 0 }), F = d.places.feuille;
+    const { hud, ecran, d, c, un } = page(taille), v = VUE(), ou = taille.join(' × '), base = zoneFantome(d, { x: 0, y: 0, l: 0, h: 0 });
     const image = (texte, haut) => { mesure(un('fantome-texte'), 'offsetHeight', haut); const m = modeleHud({ vue: v, etat: { feuille: { genre: 'corps', x: 52, y: 52 } }, camera: c, disposition: d, notions: ['morsure'] }); hud.image(m); m.fantome = { nom: 'Morsure', texte, confirmer: 'Confirmer', inactif: false }; ecran.image(m, v, c, {}, {}); return place(un('fantome')); };
     assert.deepEqual(image('une ligne', 20), base, `${ou} : une ligne, la bande d'avant`);
     for (const haut of [68, 112, 150]) {
-      const b = image(`de ${haut} px`, haut); assert.ok(b.h >= haut + 8, `${ou} : ${haut} px de texte dans ${b.h} px`);
-      if (d.portrait) { assert.equal(b.y, base.y, ou); const f = place(un('feuille')); assert.ok(f.y >= b.y + b.h && Math.abs(f.y + f.h - (F.y + F.h)) <= 1, `${ou} : la feuille de ${f.y} à ${f.y + f.h}, la bande jusqu'à ${b.y + b.h}`); }
-      else assert.equal(b.y + b.h, base.y + base.h, `${ou} : le bas de la bande, où est [Confirmer], ne bouge pas`);
+      const b = image(`de ${haut} px`, haut); if (d.portrait) { assert.deepEqual(b, base, ou); assert.equal(un('hud').getAttribute('data-devis'), '1', ou); continue; }
+      assert.ok(b.h >= haut + 8, `${ou} : ${haut} px de texte dans ${b.h} px`); assert.equal(b.y + b.h, base.y + base.h, `${ou} : le bas de la bande, où est [Confirmer], ne bouge pas`);
     }
     assert.deepEqual(image('une ligne encore', 20), base, `${ou} : elle revient`);
   }

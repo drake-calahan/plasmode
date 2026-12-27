@@ -69,15 +69,16 @@ test('236 (b) : sans Appel libre, l\'aperçu garde Azur et le dit, avec le même
   trame(b, { jetons: { libres: 0 } }); assert.equal(tracer(b, [68, 51], [68, 53]), null); assert.equal(b.etat().refus.raison, RAISONS.aucunJeton);
 });
 
-test('236 (b) : à l\'écran, le bouton est à côté de [Confirmer], sous lui au portrait ; pressé, il change de corps ; un seul corps croisé, il se cache', () => {
+// (refondu, décision 254 b 1, lot T2b-20 : au portrait, les boutons d'un aperçu viennent sous son texte, l'un après l'autre. Forme d'avant : une grille, « 48px 48px / … », le bouton sous [Confirmer])
+test('236 (b) : à l\'écran, le bouton est à côté de [Confirmer] ; pressé, il change de corps ; un seul corps croisé, il se cache', () => {
   for (const [L, H] of [[1400, 966], [823, 707], [390, 844]]) {
     const document = creerDocument(), clics = [], controle = { bouton: n => { clics.push(n); return true; }, etat: () => ({}) }, b = banc();
     const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }); hud.disposer(L, H, { u1: true, j2: true }); ecran.disposer(L, H, { u1: true, j2: true });
     const montre = fantome => ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome, pioche: null }, b.vue, b.camera, { lentille: 0 }, { solidite: 0, besoins: false });
     trame(b); tracer(b, [62, 52], [71, 52]); montre(panneau(b)); const de = nom => chercher(hud.racine, e => e.getAttribute('data-nom') === nom)[0], autre = de('autreCorps'), confirmer = de('confirmer'), actes = confirmer.parentNode;
     assert.equal(autre.hidden, false, `${L} × ${H}`); assert.equal(net(autre.textContent), 'Plutôt ton bras'); assert.equal(autre.parentNode, actes); assert.ok([...actes.children].indexOf(confirmer) < [...actes.children].indexOf(autre), '[Confirmer] d\'abord');
-    assert.equal(actes.style.display, L === 390 ? 'grid' : 'flex'); if (L === 390) assert.match(actes.style.gridTemplate, /^48px 48px \//, 'deux rangs d\'un doigt');
-    autre.declencher('click'); assert.deepEqual(clics, ['autreCorps']); b.touche('Escape'); tracer(b, [60, 50], [60, 55]); montre(panneau(b)); assert.equal(autre.hidden, true); assert.equal(actes.style.display, 'flex');
+    assert.equal(actes.style.display, L === 390 ? 'block' : 'flex');
+    autre.declencher('click'); assert.deepEqual(clics, ['autreCorps']); b.touche('Escape'); tracer(b, [60, 50], [60, 55]); montre(panneau(b)); assert.equal(autre.hidden, true); assert.equal(actes.style.display, L === 390 ? 'block' : 'flex');
   }
 });
 test('236 (b), vu à 390 px : la bande de l\'aperçu à deux boutons ne s\'écrit pas sur la ligne du carnet : la ligne se tait dessous, et revient', () => {

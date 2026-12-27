@@ -116,8 +116,8 @@ test('254 b 1 : une fiche s\'ouvre par le haut, même après une autre que le do
 test('254 b 1 : au portrait, un devis prend la place de la fiche dont il vient ; un second toucher au même endroit, dans la demi-seconde, n\'atteint pas [Confirmer]', () => {
   const p = page([390, 844], BARRES.contact), garde = () => p.un('feuille-garde'); const avant = p.image(ETATS.feuille, FICHES.epingle).F; const r = p.image(ETATS.fantome, BOITES.at(-1)[2], DEVIS), z = zoneFantome(p.d, { x: 0, y: 0, l: 0, h: 0 });
   assert.equal(p.un('hud').getAttribute('data-devis'), '1'); assert.match(STYLE, /\.hud\[data-devis="1"\] > \.feuille-j2\[data-forme="portrait"\] \{ display: none; \}/); assert.deepEqual([z.y, z.h], [r.F.y, r.F.h], 'la place que tout l\'écran lit');
-  assert.ok(garde() !== null && !garde().hidden, 'gardée'); assert.deepEqual([parseFloat(garde().style.top), parseFloat(garde().style.height)], [Math.min(avant.y, r.F.y), Math.max(avant.y + avant.h, r.F.y + r.F.h) - Math.min(avant.y, r.F.y)]);
-  p.image(ETATS.fantome, BOITES.at(-1)[2], DEVIS, GARDE_FEUILLE + 20); assert.ok(garde().hidden, 'une demi-seconde après, [Confirmer] répond');
+  assert.ok(garde() !== null && !garde().hidden, 'gardée'); assert.equal(p.un('hud').getAttribute('data-garde'), '1'); assert.match(STYLE, /\.hud\[data-garde="1"\] > \.temps \{ z-index: 6; \}/, 'la pause, elle, répond toujours'); assert.deepEqual([parseFloat(garde().style.top), parseFloat(garde().style.height)], [Math.min(avant.y, r.F.y), Math.max(avant.y + avant.h, r.F.y + r.F.h) - Math.min(avant.y, r.F.y)]);
+  p.image(ETATS.fantome, BOITES.at(-1)[2], DEVIS, GARDE_FEUILLE + 20); assert.ok(garde().hidden, 'une demi-seconde après, [Confirmer] répond'); assert.equal(p.un('hud').getAttribute('data-garde'), '0');
   p.image({ feuille: null }, []); assert.notEqual(p.un('hud').getAttribute('data-devis'), '1');
   const q = page([390, 844], BARRES.contact); q.image({ feuille: null, fantome: ETATS.fantome.fantome }, BOITES.at(-1)[2], DEVIS); assert.ok(q.un('feuille-garde') === null || q.un('feuille-garde').hidden, 'le devis d\'un trait tiré sur la carte : rien à garder');
 });
@@ -135,7 +135,8 @@ test('254 b 1 : ni une bulle ni un refus ne s\'écrivent sur une fiche ouverte :
 });
 
 test('254 b 1 : la hauteur ne se cherche qu\'une fois : une image où rien ne change lit la fiche et n\'écrit rien, et une ligne de plus ne la fait pas sauter de part et d\'autre de la rangée', () => {
-  const p = page([390, 844], BARRES.contact); assert.equal(p.image(ETATS.feuille, FICHES.epingle).change, true); assert.equal(p.image(ETATS.feuille, FICHES.epingle).change, false);
+  const p = page([390, 844], BARRES.contact); assert.equal(p.image(ETATS.feuille, FICHES.epingle).change, true); const f = p.un('feuille'), poser = f.setAttribute; let ecrits = 0; f.setAttribute = (n, v) => { if (n === 'data-trou') ecrits++; poser.call(f, n, v); };
+  assert.equal(p.image(ETATS.feuille, FICHES.epingle).change, false); assert.equal(ecrits, 0, 'elle ne se cherche pas une hauteur à chaque image');
   const q = page([390, 844], BARRES.contact), juste = n => [texte(20), bouton('un', 96), texte(n)]; let n = 1; while (couler(juste(n + 10), 390, null).h <= q.P.h) n += 10;
   const sous = q.image(ETATS.feuille, juste(n)).F; assert.equal(sous.y, q.P.y); const haute = q.image(ETATS.feuille, juste(n + 60)).F; assert.ok(haute.y < q.P.y); assert.equal(q.image(ETATS.feuille, juste(n)).F.y, haute.y, 'elle ne redescend pas sous le doigt');
   q.image({ feuille: null }, []); assert.equal(q.image(ETATS.feuille, juste(n)).F.y, q.P.y, 'rouverte, elle reprend la place la plus basse');
