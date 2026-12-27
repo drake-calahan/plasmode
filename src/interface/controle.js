@@ -99,9 +99,10 @@ import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps, reponseCouture } from './ordres.js';
 import { RELIER_MAX, apercuRelier } from './relier.js';
 import { apercuAppel, apercuDuClic, encadrer, traitDePassage } from './passage-appel.js';
-import { BULLES } from './textes/ordres.js';
+import { BULLES, bulleReprise, appelsMordent } from './textes/ordres.js';
 import { ETIQUETTES } from './textes/eveil.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
+import { appelQuiRecoud, appelsQuiMordent } from './recoudre.js';
 import { brancheMorte, partTouchee } from './branche.js';
 import { coupeAnnoncee, parade, paradeTracee, seTranche } from './parer.js';
 import { nomDuBouton } from './appui-bouton.js';
@@ -759,6 +760,22 @@ export function creerControle({
     else if (sort === 'note') { if (c.dabord) oublierDabord(); appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; accepter(); }
     else poserQuestion(c);
   }
+  // (249 b) Un Relier par `chemin` sans Appel libre, ni aucun qui revient : { rang, numero, mordent: 0 }, l'Appel qu'il reprend à la part qu'il recoud (recoudre.js) ; { mordent } seul, toutes tes épingles
+  // sont des Morsures ; null, l'ordre ordinaire, la question comprise. Un ordre parti à ce tic, que la trame ne montre pas encore, en a peut-être pris un : la question aussi. Relu à chaque tic, le même
+  // objet tant que la réponse ne change pas
+  let priseLue = null, priseTic = -1, priseChemin = null;
+  function prise(chemin) {
+    if (sortAppel() !== null || enVol > 0 || attendus.some(a => a.remplace !== undefined)) return null;
+    if (vue.tic === priseTic && chemin === priseChemin) return priseLue;
+    const mordent = appelsQuiMordent(vue), a = mordent > 0 ? null : appelQuiRecoud(vue, chemin), q = mordent > 0 ? { rang: 0, numero: 0, mordent } : a === null ? null : { ...a, mordent: 0 };
+    if (q === null || priseLue === null || q.numero !== priseLue.numero || q.rang !== priseLue.rang || q.mordent !== priseLue.mordent) priseLue = q;
+    priseTic = vue.tic; priseChemin = chemin; return priseLue;
+  }
+  // la réponse `r` (ordres.js) d'un Relier accepté (la ligne de sa case dit `reprend`), avec elle : son mot, ou son refus ; toute autre, telle quelle, et celle d'un Relier que [Remplacer] a rearmé
+  function direPrise(r) {
+    const q = r.refus !== null || r.commande === null || pointsDe(r.commande.ordre)?.reprend !== true || aLaPlace !== 0 ? null : prise(r.chemin);
+    return q === null ? r : q.mordent > 0 ? { ...r, commande: null, refus: { cle: 'mordent', n: q.mordent }, dite: true, mot: appelsMordent(q.mordent), prise: q } : { ...r, mot: bulleReprise(q.rang), prise: q };
+  }
   // (212 a) l'Appel au cœur `c` part là où est ce cœur : sa cible à cet instant ; caché, la dernière case vue
   function auCoeur(c) {
     const h = c.coeur !== true ? null : coeurMontre();
@@ -949,10 +966,11 @@ export function creerControle({
   // (161 d) ce que donnerait un glisser de (x0, y0) à (x, y), d'un endroit de ton corps à un autre (ordres.js, viserCorps), ou null
   function corpsACorps(x0, y0, x, y) {
     const k = croixRompue(x, y), c = k === null ? null : coutureMemo(k);   // (T2b-1b, 4) jusqu'à la croix d'une rupture : le passage que Relier y pousserait
-    if (c !== null && c.refus === null) return { nom: 'relier', r: reponseCouture(c), depart: [c.a] };
+    if (c !== null && c.refus === null) return { nom: 'relier', r: direPrise(reponseCouture(c)), depart: [c.a] };
     const w = pointVise(camera, x, y);
-    return viserCorps({ vue, de: pointVise(camera, x0, y0), w, echelle: camera.echelle, aimantDe: aimant(), aimant: aimant(), ouverte,
+    const v = viserCorps({ vue, de: pointVise(camera, x0, y0), w, echelle: camera.echelle, aimantDe: aimant(), aimant: aimant(), ouverte,
       candidats: choisir(vue, w, camera.echelle, 0).candidats, enRoute: (cx, cy) => appelEnRoute(cx, cy, w), apercu: passageMemo });
+    return v === null || v.r === null ? v : { ...v, r: direPrise(v.r) };
   }
   // (T2b-1b, 4) La croix d'une rupture de ton corps, ou le trou devant un bras, sous le point (sx, sy), là où elle est dessinée et à l'aimant près ;
   // null sans elle, là où Relier est fermé, ou si ton corps y est revenu
@@ -1106,8 +1124,8 @@ export function creerControle({
     // (166 a) le doute (164 a) ne dure que sans ordre armé : armé, l'ordre dit lequel des deux il prend
     const d = j2 && rivale === null && nomme === null ? rivaleDouteuse(vue, w, echelle, aimant(), tout.candidats, dansAnneau(sx, sy)) : null;
     const doute = d === null ? null : solDouteux(vue, w, d, cibleAppel(vue, w.x, w.y, echelle, aimant(), w)).cible;
-    return caseDe(nom).viser({ vue, w, echelle, aimant: aimant(), jeu: JEU_JALON[genre] ?? JEU_JALON.doigt, candidats: nomme !== null ? [nomme, ...formes] : formes,
-      rivale, souche: rivale === null ? 0 : soucheDe(vue, rivale.org), doute, jalons, apercu, premiere: premiereAnnoncee(), autres: autresAppels(), enRoute: (x, y) => appelEnRoute(x, y, w) });
+    return direPrise(caseDe(nom).viser({ vue, w, echelle, aimant: aimant(), jeu: JEU_JALON[genre] ?? JEU_JALON.doigt, candidats: nomme !== null ? [nomme, ...formes] : formes,
+      rivale, souche: rivale === null ? 0 : soucheDe(vue, rivale.org), doute, jalons, apercu, premiere: premiereAnnoncee(), autres: autresAppels(), enRoute: (x, y) => appelEnRoute(x, y, w) }));
   }
   // (161 b) L'ordre armé donné au point de l'écran : il part et vaut une fois ; une cible refusée dit pourquoi et le garde armé ; un jalon
   // s'ajoute à l'esquisse ; le Cœur ouvre l'aperçu de son déplacement. `garde` : le dernier jalon retouché n'envoie pas (Maj + Entrée).
@@ -1130,6 +1148,7 @@ export function creerControle({
   function partir(r) {
     if (r.enRoute !== null) { ordonnerEnRoute(r.enRoute); return; }
     const { type, ...c } = r.commande;
+    if ((r.prise ?? null) !== null) { poster(c); return; }   // (249 b) l'Appel qu'il reprend change de travail : rien à demander, rien à attendre
     if (type === 'appeler') { deposer(r.dabord ? { ...c, dabord: true } : c); return; }
     if (type === 'prioriser') { prioriser(c.epingle); return; }
     if (type === 'deplacerCoeur') { feuille = { genre: 'coeur', rang: c.coeur, x: c.x, y: c.y, puces: [] }; garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hFeuille()); lancer(r.commande); return; }
@@ -1279,7 +1298,7 @@ export function creerControle({
     if (feuille !== null) return attenteRemplacer() ? 'remplacer' : null;   // (211-4)
     return parCroix ? 'appel' : droit && !(majTenue && genre === 'souris' && caseMaj !== null) ? 'survol' : null;   // (211 a) Maj tenue, le clic commencerait une Route
   }
-  const viseeCouture = c => { const r = reponseCouture(c); return { nom: 'relier', mot: r.mot, x: r.x, y: r.y, refus: false, disque: 0, chemin: r.chemin, envoi: false, depart: [c.a], appel: null, trait: null, limite: false }; };
+  const viseeCouture = c => { const r = direPrise(reponseCouture(c)); return { nom: 'relier', mot: r.mot, x: r.x, y: r.y, refus: r.refus !== null, disque: 0, chemin: r.chemin, envoi: false, depart: [c.a], appel: null, trait: null, limite: false, prise: r.prise ?? null }; };
   // (décision 211 a) L'aperçu du clic, à la souris, rien d'armé ni d'ouvert : le trait de l'Appel qu'il poserait, et un mot si la pose serait refusée ou peut l'être ; sans Appel libre, le mot que
   // le clic dirait ; le passage d'une rupture dont il ouvrirait la feuille ; null s'il ferait autre chose
   function viseeSurvol(sx, sy) {
@@ -1300,7 +1319,7 @@ export function creerControle({
     // (161 d, 172 b, 1) le doigt est immobile, mais la trame ou la vue ont changé : le ruban dit ce que le relâcher donnerait maintenant
     if (j2 && ruban !== null && ruban.genre !== undefined && ruban.genre !== 'lame' && pioche === null && (vue.tic !== rTic || camera.cx !== rcx || camera.cy !== rcy || camera.echelle !== rEchelle)) { majRuban(ruban.x0, ruban.y0, ruban.x, ruban.y); version++; }
     // (T2b-1b, 4) la feuille d'une croix montre le passage de son [Relier], comme le second toucher de l'ordre armé
-    if (feuille?.genre === 'rupture' && fantome === null) { const c = feuille.couture; vOrdre = null; if (visee === null || visee.chemin !== c.chemin) { visee = viseeCouture(c); version++; } return; }
+    if (feuille?.genre === 'rupture' && fantome === null) { const c = feuille.couture; vOrdre = null; if (visee === null || visee.chemin !== c.chemin || visee.prise !== prise(c.chemin)) { visee = viseeCouture(c); feuille = { ...feuille, prise: visee.prise }; version++; } return; }
     const nom = ordreVise();
     if (nom === null) { vOrdre = null; if (visee !== null) poserVisee(null); return; }
     const survol = nom === 'survol' || nom === 'remplacer';   // (211 a) au survol, relu à chaque tic, et quand les mots de la carte ont bougé : le clic, lui, lit la trame qu'on voit
@@ -1322,7 +1341,7 @@ export function creerControle({
     };
     const r = parCroix ? aLaCroix(lire) : lire(x, y);
     const cible = r.mot === null || !droit ? null : appelVise(nom, r, x, y);
-    const neuve = r.mot === null ? null : { nom, mot: r.mot, x: r.x, y: r.y, refus: r.refus !== null, disque: r.disque, chemin: r.chemin, envoi: r.envoi, depart: versCorps === null ? null : versCorps.depart, appel: cible, trait: null, limite: false };
+    const neuve = r.mot === null ? null : { nom, mot: r.mot, x: r.x, y: r.y, refus: r.refus !== null, disque: r.disque, chemin: r.chemin, envoi: r.envoi, depart: versCorps === null ? null : versCorps.depart, appel: cible, trait: null, limite: false, prise: r.prise ?? null };
     if (neuve !== null && cible !== null) { vMot = r.mot; direTrait(neuve); }
     if (neuve !== null || visee !== null) { visee = neuve; version++; }
   }
@@ -2203,7 +2222,8 @@ export function creerControle({
       // (décision 154 f) sur une feuille d'Azur ouverte à côté d'elle, l'Appel à l'endroit touché, tant qu'il est libre
       case 'recoudre': {
         if (fantome || !vue || !feuille || feuille.genre !== 'rupture') return false;
-        const c = feuille.couture; feuille = null; partir(reponseCouture(c));
+        const r = direPrise(reponseCouture(feuille.couture)); if (r.refus !== null) { refuserReponse(r); return false; }   // (249 b) gris : la feuille reste, sa cause aussi
+        feuille = null; partir(r);
         return true;
       }
       case 'appel': case 'appelFlocon': case 'appelCoeur': {

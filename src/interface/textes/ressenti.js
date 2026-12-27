@@ -6,7 +6,7 @@ import { motParade } from './parades.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
 import { nomSouche, deSouche, CRAN_EN_COURS } from './acte1.js';
-import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse, texteCoutureRefusee } from './ordres.js';
+import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse, texteCoutureRefusee, appelsMordent } from './ordres.js';
 import { insecable as I } from './typographie.js';
 
 const gele = o => {
@@ -84,6 +84,7 @@ export const texteGeste = message => (!message ? null : message.cle === 'jalon' 
   : message.cle === 'lu' ? message.texte
   : message.cle === 'morsureRestee' ? `${DEFAUTS_QUESTION[message.defaut].replace(/\.?$/, '.')} Ta Morsure reste où elle est.`
   : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.`
+    : message.cle === 'mordent' ? `${appelsMordent(message.n)}.`   // (249 b)
     : message.cle === 'couture' ? texteCoutureRefusee(message.cause, message.cellules, message.part) : MESSAGES_GESTE[message.cle] ?? null);
 
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)

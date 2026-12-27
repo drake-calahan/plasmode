@@ -17,7 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { insecable } from './textes/typographie.js';
-import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter, BRAS_NOURRIT, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
+import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleReprise, appelsMordent, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter, BRAS_NOURRIT, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -1643,7 +1643,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
     // (T2b-1b, 4) la croix d'une rupture : ce que [Relier] y fera, son prix ; l'Appel ordinaire reste à côté
     case 'rupture': {
       const a = ouverte('appel') ? appelDuSol(vue, feuille.sol ?? null) : null;
-      return avec(feuilleCouture(feuille.couture.cellules), [decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]);
+      // (249 b) sans Appel libre : l'Appel qu'il reprend, ou les Morsures qui les tiennent tous ; à la question, rien ne change
+      const n = feuille.couture.cellules, q = feuille.prise ?? null, mordent = q !== null && q.mordent > 0; if (mordent) causes.push(`${appelsMordent(q.mordent)}.`);
+      return avec(q !== null && !mordent ? feuilleReprise(n, q.rang) : feuilleCouture(n), [mordent ? { ...decision('recoudre'), inactif: true } : decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]);
     }
     // (T2b-1b, 5) un bras de ton corps qui ne mène à rien, sans forme sous le doigt
     case 'branche': return avec(feuilleBranche(feuille.n), ouverte('rendre') ? [decision('retracter')] : []);
