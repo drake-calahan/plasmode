@@ -81,3 +81,8 @@ test('fumée : [Tenir], là où le lieu l\'ouvre, garde la seconde colonie ; où
   const jeu = 'x27813b2-t8', o = { duree: 3600 }, sans = T34.jouer('scripte', 'tenir', 3802, { ...o, jeu: 'x27813b2' }), avec = T34.jouer('scripte', 'tenir', 3802, { ...o, jeu }), ferme = T34.jouer('scripte', 'base', 3802, { ...o, jeu });
   assert.ok(avec.deux[0] > sans.deux[0] + 5, JSON.stringify([avec.deux, sans.deux])); assert.equal(ferme.deux[0], sans.deux[0]); assert.deepEqual(T34.jeuDe(jeu).tient, [8]);
 });
+test('fumée : qui prend chaque flocon, et quand — le centre va à Carmin sur la graine 3805, au joueur sur la 3802 ; ses flocons à elle se vident', () => {
+  const [a, b] = [3805, 3802].map(g => T34.jouer('scripte', 'base', g, { duree: 3300 }).prises); assert.equal(a.length, 9);
+  assert.ok(a[3][1] > 0 && a[3][1] < 40 && a[3][0] === 0, JSON.stringify(a)); assert.ok(b[3][0] > 0 && b[3][1] === 0, JSON.stringify(b));
+  assert.ok(a[0][0] === 1 && a[0][2] > 20 && a[0][2] < 30, 'son flocon de départ est vide au pouls 24 ou presque : ' + JSON.stringify(a[0]));
+});
