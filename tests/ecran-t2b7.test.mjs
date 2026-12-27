@@ -158,9 +158,9 @@ test('210-1, la carte de fin : « de suite » ne se dit que du siège ; un compt
   assert.equal(dit({}), 'Tu as pressé le cœur d\'Azur jusqu\'à 4 s : il en faut 6.'); assert.equal(dit({ siege: true }), 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.');
   assert.equal(dit({ melee: true }), 'Sans flocon ou le cœur pressé, le compte d\'Azur n\'est monté qu\'à 4 s : il en faut 6.');
   const fin = o => ({ n: 1, depuis: null, dernier: -1, tenu: -1, encore: false, compte: 4, siege: false, melee: false, vu: true, dessus: false, trait: false, ombre: false, ...o });
-  assert.match(dit({}, fin()), /^Au temps écoulé, le compte de son cœur était à 4 s : il en faut 6\. Presse-le plus tôt\.$/);
+  assert.match(dit({}, fin()), /^Au temps écoulé, le compte de son cœur était à 4 s : il en faut 6\. Ce qui a manqué : 2 s de plus\. Pour gagner : presse son cœur plus tôt\.$/);   // (T3-3, retouche de la décision 250 ; forme d'avant : « … Presse-le plus tôt. »)
   assert.match(dit({ siege: true }, fin({ siege: true })), /^Au temps écoulé, Azur n'avait plus de flocon depuis 4 s : il en faut 6\./); assert.match(dit({ melee: true }, fin({ melee: true })), /^Au temps écoulé, le compte de son cœur était à 4 s : il en faut 6\./);
-  assert.equal(net(causeContact('plusDeCoeur', az({ devore: true }))), 'Azur a pressé ton cœur 6 s, puis l\'a dévoré, et ton corps avec. À la Lame, tranche ce qui le presse.');
+  assert.equal(net(causeContact('plusDeCoeur', az({ devore: true }))), 'Azur a pressé ton cœur 6 s, puis l\'a dévoré, et ton corps avec. Pour gagner : tranche à la Lame ce qui presse ton cœur, sans attendre.');   // (T3-3, retouche de la décision 250 ; forme d'avant : « À la Lame, tranche ce qui le presse. »)
   for (const t of [dit({}), dit({ melee: true }), dit({}, fin())]) conforme(t);
 });
 
