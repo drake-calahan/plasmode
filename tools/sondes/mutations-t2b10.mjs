@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-10 (décisions 217 b, 218, 221 b et 224 du cahier du J3 ; docs/v2/s1/lot-t2b-10.md), sur le modèle de mutations-t2b6.mjs.
 // N : ce qui nourrit son cœur, dans la trame et à l'aperçu (218 a et c) ; F : le filet (218 b) ; L : la Lame s'arrête où s'arrête la portée (224 a) ; P : la coupe que l'écran propose (221 b) ;
-// A : le trait de la coupe d'Azur (224 d) ; C : la parade se cale sur la portée (224 c) ;
+// A : le trait de la coupe d'Azur (224 d) ; C : la parade se cale sur la portée (224 c) ; I : son cœur arrête la Lame avant toute cellule (essai I7) ;
 // G : le geste de la Lame (236) : qui elle coupe, l'aperçu qui le dit, un trait qui se voit, et que le doigt obtient.
 // D : d'où mange son cœur, relu par quatre lecteurs (244) : la feuille dit vrai, le point sort de l'anneau et garde sa place, la carte de lecture se pose contre son cœur, le trait évite ton corps.
 // Relevé : docs/v2/s1/releves/t2b10-mutations.jsonl.
@@ -105,8 +105,17 @@ const MUTATIONS = [
   ['A28', 'il ne voit pas l\'épingle d\'Azur', SI, "tenue(liste, o.x, o.y, o.l, o.h); if (o.genre === 'ordreAzur') continue;", "if (o.genre === 'ordreAzur') continue; tenue(liste, o.x, o.y, o.l, o.h);", bras],
   // C : la parade se cale sur la portée (224 c)
   ['C1', 'la parade ne regarde pas où la Lame s\'arrête', PA, 'const r = refusCoupe(vue, q, x, y);', 'const r = refusCoupe(vue, q);', parer],
-  ['C2', 'un cœur dans l\'ombre arrête la parade', PA, 'arretee(vue, traitALaPortee(vue, q), org, x, y)', 'arretee(vue, q, org, x, y)', parer],
-  ['C3', '« trop loin » perd sa phrase', PA, 'raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte) raison = r;', 'raison === RAISONS.horsTerritoire) raison = r;', parer],
+  // (C2, forme d'avant : la parade avait sa propre lecture du cœur ; elle est à l'offre, avec le tracé, depuis I7)
+  ['C2', 'un cœur dans l\'ombre arrête la parade', OF, 'const arret = arretDuCoeur(vue, court);\n  if (arret <= 1 && (x >= 0 ? !(projection(court, x, y) < arret)', 'const arret = arretDuCoeur(vue, c);\n  if (arret <= 1 && (x >= 0 ? !(projection(c, x, y) < arret)', parer],
+  ['C3', '« trop loin » perd sa phrase', PA, 'raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte)) raison = r;', 'raison === RAISONS.horsTerritoire)) raison = r;', parer],
+  ['C4', 'une parade que son cœur arrête ne dit pas « son cœur »', PA, 'r === RAISONS.coeur || (raison', '(raison', parer],
+  // I : son cœur arrête la Lame avant toute cellule (essai I7)
+  ['I1', 'le trait que son cœur arrête part quand même', OF, 'if (arret <= 1 && (x >= 0', 'if (false && (x >= 0', portee],
+  ['I2', 'un trait qui prend une cellule avant son cœur se refuse', OF, '!prend(vue, court, arret))) return', 'true)) return', portee],
+  ['I3', 'son second cœur ne compte pas', OF, 'if (S !== undefined) for (', 'if (false) for (', portee],
+  ['I4', 'un cœur qui n\'est pas né arrête la Lame', OF, 'S[b + SC_ETAT] >= ETATS_SECOND.ne', 'S[b + SC_ETAT] >= 0', portee],
+  ['I5', 'la Lame se range', CT, 'lame = (malPlacee(raison) || raison === RAISONS.coeur) && arme === null;', 'lame = malPlacee(raison) && arme === null;', portee],
+  ['I6', 'la phrase n\'est pas mesurée avec les autres', RT, 'texteCoupeRefusee(R.coeur, true), ', '', portee],
   // U : l'automate de Premier contact s'approche du bras, puis de son cœur (224 a)
   ['U1', 'il redemande l\'endroit où l\'Appel s\'est usé', PO, '    if (a.finie >= 0) L.push(a.i);\n', '', automate],
   ['U2', 'une approche usée, il ne va pas à son cœur', PO, 'if (bras.etat === \'nourri\' && bras.coupe === null && memoire.approches.some(a => a.finie >= 0)) libres = presser(', 'if (false) libres = presser(', automate],
