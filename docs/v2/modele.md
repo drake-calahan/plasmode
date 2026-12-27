@@ -299,7 +299,9 @@ sont ni servies, ni candidates à l'élection, ni prêtes à bourgeonner. Option
   `org.etat.phiMoy`). Riche, le front est large ; pauvre, seules les meilleures pointes avancent
   (`tests/regles.test.mjs`).
 - Une pointe dirigée (`front` = 1, `dirige` = 1) est servie si sa note ≥ S et φ > `phiPointe` : appétit a₀ = `gPointe`,
-  seuil p = `phiPointe`.
+  seuil p = `phiPointe`. Sous Garde Forte (`phiCoeur` ≤ 0,45), une pointe qui va à une épingle Tenir (`epingleDe`, service
+  relatif) prend `phiCoeur` pour seuil au lieu de `phiPointe` : elle partage avec le cœur, qu'elle précédait (décision 259 du
+  jalon 3 ; `tests/partage-t35.test.mjs`).
 - Une pointe non dirigée avec φ > `phiExploratrice` est servie si elle a été élue au tic précédent (`elu` = 1) :
   a₀ = `gExploratrice`, p = `phiExploratrice`. Elle est aussi candidate à l'élection de ce tic, avec sa note augmentée de
   `wJeune`·(1 − âge / `ageJeune`) si son âge (tics depuis sa naissance) est inférieur à `ageJeune`. Dans chaque bloc d'au

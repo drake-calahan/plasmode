@@ -1,0 +1,1 @@
+mkdir -p out t; seq 4611 4620 | xargs -P 4 -I{} bash -c "node tools/sondes/tenir-t35.mjs {}-{} --joueurs tenir2,puisTenir2,tardTenir2,forteTenir2 --lever > t/{}.jsonl"; cat t/*.jsonl > out/c-le-1.jsonl

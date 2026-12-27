@@ -1,5 +1,5 @@
 // J3, lot T3-5 (décision 254 c, « le dédale dit vrai jusqu'au bout ») : deux joueurs neufs ont gagné le dédale, et l'écran leur a menti cinq fois.
-//   (1) un Tenir qui prend le sucre du cœur se nomme, à l'Objectif, à la feuille du cœur et dans [Garde Forte], qui disait « ton cœur d'abord » pendant que le cœur s'arrêtait ;
+//   (1) un Tenir qui prend le sucre du cœur se nomme, à l'Objectif, à la feuille du cœur et dans [Garde Forte], qui disait « ton cœur d'abord » pendant que le cœur s'arrêtait (sa règle : décision 259, tests/partage-t35.test.mjs) ;
 //   (2) le conseil [Garde Forte] dit ce qu'il change, « 1 pas toutes les 3 s au moins, au lieu de 6 », ne se donne que si elle le promet, et se touche : il ouvre le panneau Pouls ; la feuille du cœur porte le bouton ;
 //   (3) l'heure de sortie ne s'écrit plus : 6 min 10 pour 68 secondes ; aucune formule n'est juste neuf fois sur dix sur la partie d'un joueur ;
 //   (4) [Rétracter] dit où va le sucre, « 11 S reviennent dans ton corps », et la boucle que le bras rendu fermait n'est pas « rompue » : l'écran ne propose pas de la recoudre ;
@@ -75,10 +75,11 @@ test('254 (c) 1 : ses mots, à l\'Objectif ouvert et plié et à la feuille du c
   const fin = carteFinLieuModele({ rang: rangLieu('dedale'), cause: 'finDatee', tic: 7200, pic: 300, coeurs: 0, dedale: c }).lignes.map(net); assert.ok(fin.some(l => /: Tenir prenait le sucre\.$/.test(l)), fin.join(' | ')); assert.ok(fin.includes('Pour gagner : touche une épingle Tenir, puis [Lever], quand ton cœur est lent.')); for (const l of fin) conforme(l);
 });
 
-test('254 (c) 1 : [Garde Forte] ne dit pas « ton cœur d\'abord » pendant qu\'un Tenir passe avant lui ; elle le redit dès qu\'aucun ne pousse', () => {
-  const g = ordres => { const c = panneauPouls(vue({ ordres }), ['garde'], null, null).rangees[0].crans; return [c.map(x => net(x.effet)), c.map(x => net(x.fait))]; }, AVANT = ['Tenir passe avant', 'partage', 'ton corps d\'abord'], COEUR = ['ton cœur d\'abord', 'partage', 'ton corps d\'abord'];
-  assert.deepEqual(g([[TENIR, 5]]), [AVANT, AVANT]); assert.deepEqual(g([[TENIR, 0]]), [COEUR, COEUR]); assert.deepEqual(g([[ROUTE, 5]]), [COEUR, COEUR]);
-  conforme(AVANT[0]); assert.ok(AVANT[0].length <= 24);
+// (refondu, décision 259 b : la règle a changé, et les mots la suivent) Forme d'avant, dans ce même lot : « Tenir passe avant », tant qu'un Tenir poussait
+test('259 (b) : [Garde Forte] dit « partage avec ton Tenir », ou « tes Tenir », dès qu\'un Tenir est posé, qu\'il pousse ou non ; sans Tenir, « ton cœur d\'abord »', () => {
+  const g = ordres => { const c = panneauPouls(vue({ ordres }), ['garde'], null, null).rangees[0].crans; return [c.map(x => net(x.effet)), c.map(x => net(x.fait))]; }, de = t => [t, 'partage', 'ton corps d\'abord'], UN = de('partage avec ton Tenir'), DEUX = de('partage avec tes Tenir'), COEUR = de('ton cœur d\'abord');
+  assert.deepEqual(g([[TENIR, 5]]), [UN, UN]); assert.deepEqual(g([[TENIR, 0]]), [UN, UN]); assert.deepEqual(g([[TENIR, 5], [ROUTE, 5], [TENIR, 0]]), [DEUX, DEUX]); assert.deepEqual(g([[ROUTE, 5]]), [COEUR, COEUR]); assert.deepEqual(g([]), [COEUR, COEUR]);
+  for (const t of [UN[0], DEUX[0]]) { conforme(t); assert.ok(t.length <= 24, t); }
 });
 
 test('254 (c) 2 : ce que [Garde Forte] promet, au moins : de 8 S par pouls, un pas toutes les 2 secondes ; de 5, toutes les 3 ; de 3, toutes les 4 ; moins, rien ; jamais une allure qu\'il a déjà', () => {

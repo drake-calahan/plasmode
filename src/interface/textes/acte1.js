@@ -491,8 +491,9 @@ export const CRAN_EN_COURS = 'en cours';
 export const EFFETS_CURIOSITE = gele(['ne pousse jamais seul', 'suit l\'odeur des flocons', 'explore partout']);
 /** (Décision 243) Ce que fait chaque Garde, dans l'ordre de REGLAGES.garde (Forte, Moyenne, Faible) : les cartes n'en donnaient que le chiffre, et deux joueurs neufs sur trois l'ont trouvée par accident. */
 export const EFFETS_GARDE = gele(['ton cœur d\'abord', 'partage', 'ton corps d\'abord']);
-/** (Décision 254 c, 1) Ce que dit Garde Forte tant qu'un de tes Tenir pousse : le sucre lui va d'abord (transport.js, phiPointe). Forme d'avant : « ton cœur d'abord », pendant qu'un joueur neuf voyait le sien s'arrêter. */
-export const TENIR_AVANT = 'Tenir passe avant';
+/** (Décision 259, lot T3-5) Ce que dit Garde Forte tant qu'un Tenir est posé, un ou plusieurs : à elle, leurs pointes et ton cœur puisent au même seuil (transport.js, phiEpingle). Forme d'avant : « ton cœur d'abord », pendant qu'un joueur
+ *  neuf voyait le sien s'arrêter ; Tenir passait avant lui. */
+export const PARTAGE_TENIR = gele(['partage avec ton Tenir', 'partage avec tes Tenir']);
 export const nomCuriosite = k => `Curiosité ${k}`;
 export const detailTissu = tissu => `tissu ${virgule(tissu)} S par pouls`;
 export const detailCuriosite = (tissu, exploratrices) => `${detailTissu(tissu)} · ${Math.round(exploratrices)} cellules en quête`;
