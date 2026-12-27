@@ -61,12 +61,14 @@ test('194 (d), trame : le champ 54 suit le champ 53, Int32 × 9 ; colonnes nomm�
   for (const [W, H] of [[2, 2], [104, 104], [114, 114]]) {
     // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : le champ 55, `comptes`, suit le champ 54 ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « c = d.champs[d.champs.length - 1] »
     // (puis `cheminsPoussee`, 56, par la même décision ; forme d'avant : « c = d.champs[d.champs.length - 2] »)
-    const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.length - 3];
+    // refondu à la décision 218 (cahier du J3, § 0.100 : le champ 57, « Ce qui nourrit son cœur », Uint8 × N, Int32 × 3 × 8 et Int32 × 1, suit le champ 56 ; la trame fait 80·N + 18 800 octets) ; forme d'avant : « const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.length - 3]; »
+    const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.length - 4];
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [54, 'coups', 'Coups du joueur sur la rivale', 79 * N + 18248, 36]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['coups', 'Int32', 1, 9]]);
     // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : le champ 55, `comptes`, suit le champ 54 ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18284); »
     // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(d.champs.at(-1).decalage, 79 * N + 18284); assert.equal(d.taille, 79 * N + 18460); »
-    assert.equal(d.champs.find(x => x.numero === 55).decalage, 79 * N + 18284); assert.equal(d.taille, 79 * N + 18700); assert.equal(F.tailleTrame(W, H), d.taille);
+    // refondu à la décision 218 (cahier du J3, § 0.100 : le champ 57, « Ce qui nourrit son cœur », Uint8 × N, Int32 × 3 × 8 et Int32 × 1, suit le champ 56 ; la trame fait 80·N + 18 800 octets) ; forme d'avant : « assert.equal(d.champs.find(x => x.numero === 55).decalage, 79 * N + 18284); assert.equal(d.taille, 79 * N + 18700); assert.equal(F.tailleTrame(W, H), d.taille); »
+    assert.equal(d.champs.find(x => x.numero === 55).decalage, 79 * N + 18284); assert.equal(d.taille, 80 * N + 18800); assert.equal(F.tailleTrame(W, H), d.taille);
   }
   assert.deepEqual([F.CJ_COUPES, F.CJ_TUEES, F.CJ_UTILES, F.CJ_DERNIER_GENRE, F.CJ_DERNIER_TIC, F.CJ_DERNIER_S, F.CJ_FORT_GENRE, F.CJ_FORT_TIC, F.CJ_FORT_S, F.CJ_LARGEUR], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.deepEqual({ ...F.GENRES_COUP }, { coupe: COUPE, morsure: MORSURE });

@@ -52,8 +52,10 @@ const VIDE = { epingle: 0, n: 0, faites: 0, prix: 0, paye: 0, fin: 0, raison: 0,
 test('182 (c) : le champ 56 porte deux chemins, la Poussée en cours et l\'aperçu ; 240 octets de plus', () => {
   const d = F.disposition(104, 104), p = d.parties.cheminsPoussee;
   // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « […], [54, 'Int32', 2, 30, 240]); » et « 79 * 104 * 104 + 18248 + 240 »
-  assert.deepEqual([d.champs.at(-1).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]);
-  assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18460 + 240);
+  // refondu à la décision 218 (cahier du J3, § 0.100 : le champ 57, « Ce qui nourrit son cœur », Uint8 × N, Int32 × 3 × 8 et Int32 × 1, suit le champ 56 ; la trame fait 80·N + 18 800 octets) ; forme d'avant : « assert.deepEqual([d.champs.at(-1).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]); »
+  assert.deepEqual([d.champs.at(-2).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]);
+  // refondu à la décision 218 (cahier du J3, § 0.100 : le champ 57, « Ce qui nourrit son cœur », Uint8 × N, Int32 × 3 × 8 et Int32 × 1, suit le champ 56 ; la trame fait 80·N + 18 800 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18460 + 240); »
+  assert.equal(d.champs.at(-2).decalage + 240, 79 * 104 * 104 + 18460 + 240);
   assert.equal(F.PP_LARGEUR, F.PP_PREMIER + F.PP_CELLULES);
 });
 

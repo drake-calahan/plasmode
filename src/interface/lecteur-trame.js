@@ -75,6 +75,8 @@ function creerPlace(tampon, entete) {
     comptes: tableau(tampon, P.comptes),
     // champ 56 (décision 182 c) : le chemin de la Poussée en cours, et celui de l'aperçu (PP_*)
     cheminsPoussee: tableau(tampon, P.cheminsPoussee),
+    // champ 57 (décision 218) : tant que son cœur est en vue, ce qui le nourrit (RP_*, RF_*), et ce que l'aperçu de la Lame en annonce (PHRASES_LAME)
+    repas: tableau(tampon, P.repas), repasFlocons: tableau(tampon, P.repasFlocons), repasPhrase: tableau(tampon, P.repasPhrase),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

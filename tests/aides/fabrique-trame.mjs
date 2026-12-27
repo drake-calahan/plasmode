@@ -60,6 +60,7 @@
 //   Clé `comptes` (champ 55, décision 194 b : une ligne de 44 nombres au plus, colonnes CG_*) ; ce qui n'est pas donné vaut 0.
 //   Clé `chemins` (champ 52, décision 172 c : 4 lignes au plus de 9 entiers au plus, colonnes CM_*) ; sans elle, celui de chaque cœur qui a une
 //   `cible`, sur la carte (chemin-coeur.mjs). Clé `cheminsPoussee` (champ 56, décision 182 c : la Poussée en cours, puis l'aperçu, 30 entiers au plus, colonnes PP_*) ; 0 sans elle.
+//   Clés `repas` (champ 57, décision 218 : `{ case : valeur }`, RP_*), `repasFlocons` (lignes de 3 entiers, RF_* ; −1 sans) et `repasPhrase` (un nombre, PHRASES_LAME).
 //   Clé `porteeLame` (champ 53 : un nombre, une fonction (x, y, i) ou un tableau de N octets, PL_*) ; sans elle, celle de la carte (portee-lame.mjs).
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
@@ -372,7 +373,7 @@ export function fabriquerTrame(d, tampon) {
     });
   }
   // 50. Ordres et routes (sprint S1, lot S1-1a).
-  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'repas', 'repasFlocons', 'repasPhrase'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
     const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
     for (let r = 0; r < P.ordres.lignes; r++) {
@@ -397,6 +398,13 @@ export function fabriquerTrame(d, tampon) {
       for (let c = 0; c < l.length; c++) ecrire(nom, r * P[nom].largeur + c, l[c]);
     });
   }
+  // 57. Ce qui nourrit son cœur (décision 218) : rien sans description ; `repas` par case, `repasFlocons` par ligne, `repasPhrase` un nombre.
+  if (P.repas !== undefined) {
+    for (let c = 0; c < P.repasFlocons.lignes * P.repasFlocons.largeur; c++) ecrire('repasFlocons', c, -1);
+    for (const i of Object.keys(d.s1?.repas ?? {})) ecrire('repas', +i, d.s1.repas[i]);
+    liste(d.s1?.repasFlocons, P.repasFlocons.lignes, 'lignes de repasFlocons').forEach((l, r) => { for (let c = 0; c < P.repasFlocons.largeur; c++) ecrire('repasFlocons', r * P.repasFlocons.largeur + c, l[c] ?? -1); });
+    ecrire('repasPhrase', 0, d.s1?.repasPhrase ?? 0);
+  } else if (d.s1?.repas !== undefined) throw new RangeError('fabrique : repas n\'est pas dans la disposition de la trame');
   // 52. Chemins des cœurs (décision 172 c) : du cœur à sa cible sur la carte, sans description.
   if (P.chemins !== undefined && d.s1?.chemins === undefined) for (let r = 0; r < CO_LIGNES; r++) {
     const c = coeurs[r]; if (!c || !c.cible || c.cible[0] < 0 || (c.cible[0] === c.x && c.cible[1] === c.y)) continue;

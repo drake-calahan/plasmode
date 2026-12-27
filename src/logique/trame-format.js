@@ -39,13 +39,15 @@
 // Float32 × 44) le suit, à 79·N + 18 284.
 // Décision 182 (c) (cahier du J3, § 0.64 ; lot T2b-1a) : le champ 56 (Chemins de la Poussée, Int32 2 × 30) suit le champ 55, à 79·N + 18 460 ; la trame
 // fait 79·N + 18 700 octets.
+// Décision 218 (cahier du J3, § 0.100 ; lot T2b-10) : le champ 57 (Ce qui nourrit son cœur, Uint8 × N, Int32 8 × 3, Int32 × 1) suit le champ 56, à 79·N + 18 700 ; la trame fait
+// 80·N + 18 800 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 56 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49 et 51 à 56 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 57 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49 et 51 à 57 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -120,6 +122,8 @@ const CHAMPS = [
   [55, 'comptes', 'Comptes du gain', [['comptes', 'Float32', 1, 44]]],
   // champ 56 (décision 182 c) : le chemin de la Poussée du joueur en cours, et celui de l'aperçu
   [56, 'cheminsPoussee', 'Chemins de la Poussée', [['cheminsPoussee', 'Int32', 2, 30]]],
+  // champ 57 (décision 218) : tant que le cœur de la rivale visée est en vue, les flocons qui le nourrissent et le chemin du sucre jusqu'à lui ; et ce qu'en laisserait la coupe de l'aperçu
+  [57, 'repas', 'Ce qui nourrit son cœur', [['repas', 'Uint8', 0, 1], ['repasFlocons', 'Int32', 8, 3], ['repasPhrase', 'Int32', 1, 1]]],
 ];
 
 function verifierMaille(W, H) {
@@ -127,7 +131,8 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 79·N + 18 700 (décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 80·N + 18 800 (décision 218, champ 57 ; avant :
+ * 79·N + 18 700, décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
  * 79·N + 18 248, décision 172 c, champs 52 et 53 ; avant :
  * 78·N + 18 104, décision 162 e, champ 51 ; avant :
  * 78·N + 18 080, sprint S1, champs 48 et 49 ;
@@ -139,16 +144,16 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 79 * W * H + 18700;
+  return 80 * W * H + 18800;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 56 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 57 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49 et 51 à 54), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49 et 51 à 57), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -448,6 +453,16 @@ export const POUSSEE_CADENCE = 4, POUSSEE_CELLULES = 15, POUSSEE_CELLULES_MIN = 
  * chemin, la raison (RAISONS, 36 à 41 ; 0 sinon), et PP_DETAIL, le tic où la plaie se referme (38) ou la rivale (39) ; PP_PREMIER et la suite, les cellules du chemin
  * (y·W + x), PP_CELLULES au plus. Tout à 0 sans Poussée. Celle d'une rivale n'y est pas : le joueur ne voit pas ce qu'elle vise. */
 export const PP_EPINGLE = 0, PP_N = 1, PP_FAITES = 2, PP_PRIX = 3, PP_PAYE = 4, PP_FIN = 5, PP_RAISON = 6, PP_DETAIL = 7, PP_PREMIER = 8, PP_CELLULES = 22, PP_LARGEUR = 30, PP_LIGNES = 2, PP_APERCU = 1;
+/** Champ 57, ce qui nourrit le cœur de la rivale visée (décision 218 ; écrit par trame.js et par l'aperçu, avec repas.js), à l'objectif rivale sous la donnée `conduite: 1`, tant que la
+ * cellule de ce cœur (celui du champ 51) est révélée ; 0 et −1 sinon. `repas`, par cellule, sur le plus court chemin de chaque flocon qui le nourrit jusqu'à lui, dans son corps, même
+ * jamais vu : le pas vers le cœur, plus un (1 à 8 : PAS_X[p − 1], PAS_Y[p − 1]), RP_COEUR sur le cœur, 0 ailleurs. Quatre bits (RP_MASQUE) pour ce qui est, et, RP_RESTE bits plus
+ * haut, quatre pour ce qui resterait après la coupe de l'aperçu (0 hors de lui). `repasFlocons`, RF_LIGNES flocons au plus, du plus proche au plus loin : RF_NUMERO, RF_CELLULE la
+ * cellule où son chemin commence, RF_APRES celle où commencerait le chemin qui reste ; −1 sans. `repasPhrase` (PHRASES_LAME), ce que l'aperçu d'une coupe chez elle annonce : `plus`,
+ * son cœur ne mangera plus ; `encore`, il mangera encore, par les chemins qui restent ; `pasVu`, tu ne vois pas son cœur ; `dejaPlus`, il ne mange déjà plus ; 0, rien. L'annonce ne
+ * compte que les cellules révélées et celles des chemins montrés : rien d'autre de caché ne s'y lit (critère 217-2). */
+export const RP_COEUR = 9, RP_MASQUE = 15, RP_RESTE = 4;
+export const RF_NUMERO = 0, RF_CELLULE = 1, RF_APRES = 2, RF_LARGEUR = 3, RF_LIGNES = 8;
+export const PHRASES_LAME = Object.freeze({ rien: 0, plus: 1, encore: 2, pasVu: 3, dejaPlus: 4 });
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */

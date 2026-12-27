@@ -60,6 +60,7 @@ import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
 import { ouvrirPiocheDue } from './evolution/pioche.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
+import { installerRepas } from './repas.js';
 import { installerRetenue, repousserColonies, calculerApercusRetenue } from './retenue.js';
 import { installerSitesOrgane, majSitesOrgane } from './organes/sites-organe.js';
 
@@ -108,7 +109,7 @@ export function installerRegles(monde, options = {}) {
   // Rendre (rendre.js, lot 0a, tâche 6) : ses tableaux de travail (branche aval, structures lues)
   installerRendre(monde);
   // Traiter (traiter.js, lot 0a, tâche 7) : le drapeau d'acte du joueur, lu à l'étape 15
-  installerTraiter(monde);
+  installerTraiter(monde); installerRepas(monde);
   // la chauffe de la décision des rivales, une fois par processus, avec les structures (lot R ; rivales/rivale.js)
   if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
