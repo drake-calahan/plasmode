@@ -53,12 +53,14 @@ test('fumée : la phrase de l\'examen — à l\'équilibre elle dit le stock d\'
   const v = { stock: 77, n: [80, 80], d: [13, 13], pouls: 30 }, r = T34.prevoirExamen({ ...v, crans: [1, 1] }); assert.ok(Math.abs(r.stock - 77) < 1.5 && Math.abs(r.n[0] - 80) < 1, JSON.stringify(r));
   const a = [1, 2, 3, 5].map(pouls => T34.prevoirExamen({ ...v, pouls, crans: [2, 2] })); for (let k = 1; k < a.length; k++) assert.ok(a[k].stock > a[k - 1].stock && a[k].n[0] < a[k - 1].n[0], JSON.stringify(a));
   assert.deepEqual(T34.prevoirExamen({ ...v, pouls: 0, crans: [2, 2] }), { stock: 77, n: [80, 80] });
+  // la garde : pillée jusqu'à 62 P, puis cueillie
+  const g = T34.prevoirExamen({ ...v, pouls: 6, crans: [2, 2], garde: 62 }), sans = T34.prevoirExamen({ ...v, pouls: 6, crans: [2, 2] }); assert.ok(Math.min(...g.n) >= 60 && Math.min(...sans.n) < 60 && g.stock < sans.stock, JSON.stringify([g, sans]));
   // une colonie qu'il ne tient pas ne donne rien, et repousse
   const s = T34.prevoirExamen({ stock: 40, n: [80, 50], d: [13, 0], pouls: 10, crans: [1, 2] }); assert.ok(s.n[1] > 60 && s.stock < 42, JSON.stringify(s));
 });
 test('fumée : la phrase dite trois pouls avant l\'examen est vraie à 8 P près, stock et colonies (essai rouge : 6 P, écrit avant la mesure) ; le joueur qui la suit pille à la fin et garde ses colonies', () => {
   const r = T34.jouer('scripte', 'base', 3832, { jeu: 'p3' }), a = r.avant.find(q => q[0] === 3), v = T34.prevoirExamen({ stock: a[1], n: [a[2], a[3]], d: [a[4], a[5]], pouls: 3, crans: [2, 2] });
   assert.ok(Math.abs(v.stock - r.stock) < 8 && v.n.every((x, k) => Math.abs(x - r.n[k]) < 8), JSON.stringify([v, r.stock, r.n]));
-  const q = T34.jouer('scripte', 'base', 3832, { jeu: 'phrase' }); assert.ok(q.stock > 95 && Math.min(...q.n) >= 60, JSON.stringify([q.stock, q.n])); assert.ok(q.avant.at(-1)[6] === 2 || q.avant.at(-1)[7] === 2);
+  const q = T34.jouer('scripte', 'base', 3832, { jeu: 'phrase' }); assert.ok(q.stock > 95 && Math.min(...q.n) >= 60, JSON.stringify([q.stock, q.n])); assert.ok(q.dit[0] <= 6 && Math.abs(q.dit[1] - q.stock) < 10, JSON.stringify(q.dit));
   assert.deepEqual(T34.jeuDe('x13728b1-phrase-r24').plan.ordre, [1, 3, 7, 2, 8]); assert.equal(T34.jeuDe('x13728b1-phrase-r24').repos, 24);
 });
