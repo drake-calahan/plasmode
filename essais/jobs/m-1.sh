@@ -1,0 +1,1 @@
+bash essais/outils/mutations.sh t2b12 W1,W5,W9,C1,C5,C9,H2,H6,H10,H14,G4,G8,A1,A5,A9,V3,V7,V11,B3,P3,T2,T6,T10,T14,U4,U8,U12

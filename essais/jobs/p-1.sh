@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh panneau 1 4 node tools/sondes/panneau-t2b12.mjs detour+pousse,contact:assaut+pousse,contact:vivres+pousse,lampe+pousse,eveil,contact:trancher+pousse,detour,contact:attendre,lampe,contact+pousse G-G
