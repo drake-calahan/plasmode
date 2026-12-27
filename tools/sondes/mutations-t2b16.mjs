@@ -67,7 +67,7 @@ const MUTATIONS = [
   ['F3', 'le départ attend aussi un pouls', SI, 'if (!part && tic - manques[r] < POULS)', 'if (tic - manques[r] < POULS)', par],
   ['F4', 'un manque fini compte pour le suivant', SI, '{ manques[r] = -1; continue; }', 'continue;', par],
   ['F5', 'le départ se dit avant ses dix dernières secondes', SI, 'part = depart >= 0 && depart <= DERNIERES;', 'part = depart >= 0;', par],
-  ['F6', 'le mot couvre le cœur', SI, 'bord = c + 8;', 'bord = -o.l / 2;', par],
+  ['F6', 'le mot couvre le cœur', SI, 'o.vide = c + 1; bord = c + 8;', 'o.vide = c + 1; o.chezElle = true; bord = 0;', par],
   // M : l'enceinte
   ['M1', 'l\'enceinte se tait', SI, ' ?? mur(x, y);', ';', par],
   ['M2', 'elle parle loin de tout sol', SI, 'if (vue.proprio[b * W + a] !== PROPRIO_MUR) return MESSAGES_GESTE.mur;', 'return MESSAGES_GESTE.mur;', par],

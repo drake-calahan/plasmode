@@ -125,6 +125,7 @@ test('238 c : ton épingle est sur la même case : la sienne se met à côté, l
     const q = dessinee(vue({ ordres: [ORDRE], epingles: [{ numero: 1, x: 60 + dx, y: 40 + dy, t0: 100 }] }), { l, h }), [o] = signe(q, 'ordreAzur'), p = la(q, 60, 40), m = la(q, 60 + dx, 40 + dy); assert.ok(o, `${l}, ${dx}, ${dy}`);
     const [b, ...plus] = bleues(q); assert.ok(b, `${l}`); assert.equal(plus.length, 0); assert.ok(b.tete < b.bas - 5 && Math.abs(b.bas - b.tete - TETE_EPINGLE) < 1, 'forme d\'avant : la tête en bas'); assert.ok(!couvre(boite(b.x, (b.haut + b.bas) / 2, 2 * RAYON_TETE, SOMMET_EPINGLE), epingle(q, 60 + dx, 40 + dy)), `${l}, ${dx}, ${dy} : ${b.x - m.x} px`);
     assert.ok(Math.abs(b.x - p.x) <= 4 * RAYON_TETE + 8, `${l} : ${b.x - p.x} px`); assert.match(net(q.signes.phraseSous(b.x, b.tete)), /Azur/, 'sa tête se touche');
+    assert.equal(q.dessus.some(t => t.quoi === 'trait' && t.couleur === BLEU && t.chemins.some(L => L.length === 2 && Math.hypot(L[0][0] - p.x, L[0][1] - p.y) < 1 && Math.hypot(L[1][0] - b.x, L[1][1] - p.y) < 1)), Math.abs(b.x - p.x) > 1, `${l}, ${dx}, ${dy} : un fil la tient à sa case dès qu'elle s'en écarte`);
   }
 });
 test('238 c : elle va du côté libre, et n\'en change pas ; ta tienne partie, elle revient sur sa case ; sans place, elle se tait et se touche encore', () => {
@@ -183,6 +184,7 @@ test('241 b : « Peu de sucre » au second pouls, à côté de ton cœur ; avant
 test('241 b : ce mot dit son cœur, et se touche ; il ne couvre pas le cœur ; un départ se dit dans ses dix dernières secondes, tout de suite', () => {
   const q = pageDe(faim({ tic: 360 }), { tenu: 60 }), [o] = signe(q, 'coeur'), p = la(q, 52, 52), c = q.s.coeurs[0]; assert.ok(o); assert.ok(!couvre(o, boite(p.x, p.y, 2 * c.r, 2 * c.r))); assert.match(net(q.signes.phraseSous(o.x, o.y)), /peu de sucre/); assert.equal(SUJETS.coeur, 'coeur');
   const r = pageDe(faim({ faim: 2, tic: 330, effet: 419 })), [s] = signe(r, 'coeur'); assert.deepEqual([s.nom, net(s.texte)], ['mot', 'Ton cœur part dans 9 s'], 'forme d\'avant : la goutte et « part : 9 s »'); conforme(s.texte);
+  const [z] = signe(pageDe(faim({ faim: 2, tic: 318, effet: 419 }), { tenu: 60 }), 'coeur'); assert.equal(net(z.texte), 'Peu de sucre', 'à onze secondes, pas encore de compte');
 });
 
 // ---------------------------------------------------------------- 238 (a) : son cœur vu plus tôt
@@ -212,6 +214,8 @@ test('238 a : l\'objectif dit que son cœur n\'est plus en vue, qu\'il mange, qu
 test('241 d : un mur répond au toucher et à la souris : « Un mur : aucun bras n\'y passe. » ; loin de tout sol, l\'écran se tait', () => {
   const MUR = 'Un mur : aucun bras n\'y passe.'; assert.equal(net(MESSAGES_GESTE.mur), MUR, 'forme d\'avant : « Un mur : aucun chemin par là. »'); conforme(MUR);
   for (const [l, h] of TAILLES) { const q = pageDe(vue(), { l, h }), i = 52 * q.vue.W + 1; assert.equal(q.vue.proprio[i], F.PROPRIO_MUR); assert.equal(net(q.au(1, 52)), MUR, `${l}`); assert.equal(q.au(0, 0), null, 'le coin de la carte, loin du lieu'); assert.equal(q.au(40, 40), null, 'le sol nu'); }
+  // ce qui est posé là parle d'abord : son cœur contre l'enceinte, dont le losange couvre le mur
+  { const v = vue(), y = 52; let u = 90; while (v.proprio[y * v.W + u] !== F.PROPRIO_MUR) u++; const q = pageDe(vue({ coeur: [u - 1, y] })); assert.equal(q.vue.proprio[y * v.W + u], F.PROPRIO_MUR); assert.match(net(q.au(u, y)), /^Cœur d'Azur/); }
 });
 
 // ---------------------------------------------------------------- 241 (e) : l'objectif
