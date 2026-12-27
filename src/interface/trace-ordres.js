@@ -349,6 +349,8 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     if (t.refus !== refus) { t.refus = refus; t.texteRefus = bulleJalonRefuse(refus.rang, refus.cause); }
     poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus, CHIFFRES[refus.rang]);
   }
+  // (240 c) un ordre refusé entre deux bras montre les deux : « ces deux bras » sont ceux qu'on a touchés, pas toujours ceux qu'on visait. Avant, le premier seul
+  else if (vise !== null && vise.refus && k.corps && js.length > 0 && vue.proprio[vise.y * W + vise.x] === JOUEUR) poserJalon(t, camera, mesurer, js.length + 1, 'refuse', vise.x, vise.y, null, CHIFFRES[js.length + 1]);
   const vers = v !== null && !etat.ruban ? v.trait ?? null : null;   // (205 c) au glisser, le ruban le porte
   if (vers !== null) poserTrait(t, camera, vers, v.limite === true);
   if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null, CHIFFRES[js.length + 1]);

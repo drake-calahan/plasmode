@@ -65,7 +65,7 @@ import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
 import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } from './textes/gain.js';
-import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, REGLAGE_TENU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { SANS_PROGRES } from './ressenti.js';
 import { deliesDits } from './delies.js';
@@ -815,14 +815,14 @@ export function boutonsCoin(notions) {
  * réglage prend la dernière. `fait` d'un cran : ce qu'il fait, sous le verrou aussi ('' : rien à en dire), pour le portrait (245 a). `verrous` : la fin du verrou de chaque réglage, que le contrôle suit (controle.etat().verrous) ; sans
  * lui, la fin la plus lointaine des trois, la seule que la trame porte (contre-s1-1d.md, m2).
  */
-export function panneauPouls(vue, notions, reglages = null, verrous = null) {
+export function panneauPouls(vue, notions, reglages = null, verrous = null, tenus = null) {
   const T = vue.tableauBord, n = Array.isArray(notions) ? notions : [], rangees = [];
   const verrouDe = p => { const fin = verrous ? verrous[p] : T[TB_VERROU]; return fin > vue.tic ? verrouille(Math.max(1, Math.ceil((fin - vue.tic) / 10))) : null; };
   const proche = (valeurs, v) => { let k = 0; for (let i = 1; i < valeurs.length; i++) if (Math.abs(valeurs[i] - v) < Math.abs(valeurs[k] - v)) k = i; return k; };
   // le cran tenu : le choix en attente, sinon celui de la trame ; et ce que dit sa troisième ligne
   const tenu = (p, v) => { const x = reglages ? reglages[p] : undefined, k = x === undefined ? -1 : RANGEES[p].indexOf(x); return k >= 0 ? k : proche(RANGEES[p], v); };
   const enAttente = p => !!reglages && reglages[p] !== undefined;
-  const mot = p => (enAttente(p) ? REGLAGE_ATTENDU : verrouDe(p));
+  const mot = p => (tenus?.[p] !== undefined ? REGLAGE_TENU : enAttente(p) ? REGLAGE_ATTENDU : verrouDe(p));
   const effetDe = (p, k, c, defaut) => (k !== c ? defaut : mot(p) ?? defaut);
   if (n.includes('cran')) {
     const c = tenu('cran', T[TB_CRAN]), courant = T[TB_APERCU_CRAN + c];
@@ -3197,7 +3197,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   options.versSortie = versSortie;   // (décision 243) l'allure de ton cœur, celle de l'Objectif
   options.coeurCourt = e.coeurCourt === true;   // (décision 230 c) la règle du lieu, de l'état du contrôle
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
-  m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null) : null;
+  m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null, e.reglagesTenus ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)
   if (m.pouls !== null) m.pouls.place = placePouls(d, m.pouls.rangees.map(r => r.parametre), menaces, t !== null ? (t.placePouls ??= { x: 0, y: 0, l: 0, h: 0 }) : { x: 0, y: 0, l: 0, h: 0 });
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;

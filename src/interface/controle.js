@@ -103,7 +103,7 @@ import { BULLES } from './textes/ordres.js';
 import { ETIQUETTES } from './textes/eveil.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
 import { brancheMorte } from './branche.js';
-import { coupeAnnoncee, parade, seTranche } from './parer.js';
+import { coupeAnnoncee, parade, paradeTracee, seTranche } from './parer.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, autreCorps, coupeDuTrait, segmentCoupe, traitALaPortee } from './offre.js';
 import { jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
@@ -119,6 +119,8 @@ import {
 export const LOUPE_RAYON = 80, LOUPE_FACTEUR = 2;
 /** (Lot I3, J3-95) Combien de tics l'annonce d'un refus reste écrite (90 tics : 3 s à la vitesse 1, un pouls et demi). */
 export const DUREE_REFUS = 90;
+/** (Décision 245 c) Combien de tics un réglage pris reste verrouillé (parametres.js, VERROU_REGLAGE ; un essai compare) : la trame ne le dit qu'au tic d'après. */
+export const VERROU_REGLAGE = 300;
 /** (Sprint S1, lot S1-1d) Combien de tics après une commande un refus de sa sorte est tenu pour sa réponse. */
 export const FENETRE_REFUS = 12;
 /** (Contre-s1-1d.md, m4) Combien de tics une Morsure due attend son jeton (verrouillé un pouls), au plus. */
@@ -1495,15 +1497,15 @@ export function creerControle({
 
   function basculerPause() {
     arretDeLaPage = false;
-    if (vitesse > 0) { memoire = vitesse; vitesse = 0; } else vitesse = memoire;
+    if (vitesse > 0) { memoire = vitesse; vitesse = 0; } else { vitesse = memoire; partirReglages(); }
     regler(vitesse);
   }
-  function choisirVitesse(v) { arretDeLaPage = false; vitesse = v; memoire = v; regler(v); }
+  function choisirVitesse(v) { arretDeLaPage = false; vitesse = v; memoire = v; if (v > 0) partirReglages(); regler(v); }
   function vitesseSuivante() {
     arretDeLaPage = false;
     if (vitesse === 0) vitesse = memoire;
     else vitesse = VITESSES[(VITESSES.indexOf(vitesse) + 1) % VITESSES.length];
-    memoire = vitesse;
+    memoire = vitesse; partirReglages();
     regler(vitesse);
   }
   // La rotation du bouton Lentille : aucune (0), Flux (1), puis (J2) Solidité (2) et (J3, § 2.2) Besoins (3), chacune
@@ -1561,8 +1563,9 @@ export function creerControle({
   // (décision 155 g, D6) Le tracé lit le même refus que la commande (offre.js, refusCoupe) : refusé, il ne lance rien et la ligne dit
   // où couper ; dans le vide, elle le dit aussi. Formes d'avant : un aperçu, [Confirmer], puis « Refus : hors du territoire » ;
   // et rien, sans un mot.
+  // (240 c) `{ coupe, envers }`, ou null ; `envers` : la Lame part de l'autre bout du tracé
   function coupeSous(sx0, sy0, sx1, sy1) {
-    const s = traitSuivi(sx0, sy0, sx1, sy1); if (s !== null) return s.coupe;
+    const s = traitSuivi(sx0, sy0, sx1, sy1); if (s !== null) return s;
     const [x0, y0] = mondeEntier(sx0, sy0), [x1, y1] = mondeEntier(sx1, sy1); return coupeEntre(x0, y0, x1, y1);
   }
   // (Décision 236 d : ce que l'écran propose, un doigt l'obtient) Un tracé dont les deux bouts tombent à AIMANT_DOIGT px de ceux du trait proposé est ce trait, à la case près,
@@ -1577,14 +1580,19 @@ export function creerControle({
     }
     return null;
   }
-  const coupeEntre = (x0, y0, x1, y1) => (vue && (x0 !== x1 || y0 !== y1) ? coupeDuTrait(vue, { x0, y0, x1, y1 }) : null);
+  // (240 c) un trait à travers les ciseaux d'une coupe annoncée la pare, d'un bout ou de l'autre (parer.js, paradeTracee) ; sinon, le corps que ce trait coupe
+  function coupeEntre(x0, y0, x1, y1) {
+    if (!vue || (x0 === x1 && y0 === y1)) return null;
+    const t = { x0, y0, x1, y1 }, p = paradeTracee(vue, t); if (p !== null) return p;
+    const c = coupeDuTrait(vue, t); return c === null ? null : { coupe: c, envers: false };
+  }
   // le trait de la Lame est plein, ou en tirets là où la coupe serait refusée ; dans le vide, il reste plein : il n'a pas fini
   // (décision 224 a) et il s'arrête où la Lame s'arrêtera : `de` et `a`, ses parts qui coupent (trace-lame.js) ; relu à chaque trame, ta portée bouge avec ton corps
-  function partsDuTrait(c) { const court = c === null ? null : traitALaPortee(vue, c); return { valide: c === null || auCompte(refusCoupe(vue, c), c) === 0, de: court?.de ?? 0, a: court?.a ?? 1 }; }
-  function rubanLame(g) {
-    const p = partsDuTrait(vue ? coupeSous(g.x0, g.y0, g.x, g.y) : null), envers = vue !== null && traitSuivi(g.x0, g.y0, g.x, g.y)?.envers === true;
-    return { x0: g.x0, y0: g.y0, x: g.x, y: g.y, genre: 'lame', valide: p.valide, de: envers ? 1 - p.a : p.de, a: envers ? 1 - p.de : p.a };
+  function partsDuTrait(s) {
+    if (s === null) return { valide: true, de: 0, a: 1 };
+    const c = s.coupe, court = traitALaPortee(vue, c), de = court?.de ?? 0, a = court?.a ?? 1; return { valide: auCompte(refusCoupe(vue, c), c) === 0, de: s.envers ? 1 - a : de, a: s.envers ? 1 - de : a };
   }
+  const rubanLame = g => ({ x0: g.x0, y0: g.y0, x: g.x, y: g.y, genre: 'lame', ...partsDuTrait(vue ? coupeSous(g.x0, g.y0, g.x, g.y) : null) });
   function relireTrait() {
     if (ruban !== null && ruban.genre === 'lame') ruban = rubanLame(ruban);
     if (boutTrait !== null && croix !== null && vue) boutTrait = { x: boutTrait.x, y: boutTrait.y, ...partsDuTrait(coupeEntre(boutTrait.x, boutTrait.y, croix.x, croix.y)) };
@@ -1597,7 +1605,7 @@ export function creerControle({
     coupeTracee(a.x, a.y, b.x, b.y); return true;
   }
   function coupeTracee(sx0, sy0, sx1, sy1) {
-    const c = coupeSous(sx0, sy0, sx1, sy1), raison = c === null ? RAISONS.invalide : auCompte(refusCoupe(vue, c), c);
+    const c = coupeSous(sx0, sy0, sx1, sy1)?.coupe ?? null, raison = c === null ? RAISONS.invalide : auCompte(refusCoupe(vue, c), c);
     // (décision 157 k, N9) un trait mal placé se retrace : la Lame reste armée, et le refus le dit. Avant, elle se rangeait sans un mot,
     // et le trait suivant posait un Appel
     // (essai I7) son cœur qui l'arrête avant toute cellule, vu avant de rien lancer, aussi : la ligne dit de tracer plus loin de lui
@@ -1652,7 +1660,7 @@ export function creerControle({
         pincement = false; consommeVue = false;
         if (pioche) return true;
         if (fantome) { annuler(); consommeVue = true; return true; }
-        if (feuille) { feuille = null; consommeVue = true; return true; }
+        feuille = null;   // (245 c) elle se ferme, et la vue suit le doigt du même geste ; avant, ce glissement ne faisait que la fermer
         return true;
       case 'vue:bouge':
         if (consommeVue) return true;
@@ -1763,6 +1771,7 @@ export function creerControle({
   function trame(v) { parTrame = true; suivreTrame(v); if (lame) relireTrait(); parTrame = false; }
   function suivreTrame(v) {
     vue = v; boiteLue = false; version++;
+    if (reglagesTenus !== null && v.tic > ticTenus) partirReglages();
     if (!ordonne) ordonne = dejaOrdonne(v);   // une partie reprise
     if (lecture !== null && !lecture.doigt && solNu(lecture.x, lecture.y)) lecture = null;   // (211 a) ce qu'on lisait n'y est plus
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; rendus = 0; attendus = AUCUN_ATTENDU; porteuseDue = -1; if (feuille !== null && feuille.cranChoisi !== undefined) feuille = { ...feuille, cranChoisi: undefined }; }
@@ -1808,6 +1817,9 @@ export function creerControle({
   // (sprint S1, lot S1-1d, § 3.3 point 10) les réglages choisis que la trame n'a pas encore pris : { paramètre: valeur } ; un choix
   // s'efface quand le tableau de bord (champ 29) le suit, quand la logique le refuse, ou après deux pouls
   let reglages = null, reglagesTic = -1;
+  // (décision 245 c) à l'arrêt, un choix ne part pas : il attend la reprise, et se reprend jusque-là. Ceux qui attendent sont dans `reglages` comme les autres, et ici : { paramètre: valeur }. Avant, il partait
+  // aussitôt, et verrouillait son réglage trente secondes : un doigt qui voulait lire « Franc » l'avait choisi, et ne pouvait plus revenir
+  let reglagesTenus = null, ticTenus = -1;
   const COLONNES_REGLAGE = { cran: TB_CRAN, curiosite: TB_CURIOSITE, garde: TB_PHI_COEUR };
   // (contre-s1-1d.md, m2) la fin du verrou de chaque réglage (tic). Le tableau de bord n'en porte qu'une, la plus lointaine des
   // trois (trame.js, TB_VERROU) : quand elle avance, elle est celle du réglage que ce contrôle vient de demander et que sa
@@ -1830,14 +1842,24 @@ export function creerControle({
     for (let k = 0; k < 3; k++) colonnes[PARAMETRES[k]] = T[COLONNES_REGLAGE[PARAMETRES[k]]];
     finVerrou = fin; ticVerrous = v.tic;
   }
-  // le réglage p refuserait-il un choix à la commande qui part maintenant ? (elle joue au tic suivant)
-  const verrouille = p => vue !== null && (reglages !== null && reglages[p] !== undefined || (verrous[p] !== finCommune && verrous[p] - vue.tic > 1));
+  // le réglage p refuserait-il un choix à la commande qui part maintenant ? (elle joue au tic suivant) Un choix qui attend la reprise ne le verrouille pas
+  const parti = p => reglages !== null && reglages[p] !== undefined && reglagesTenus?.[p] === undefined;
+  const verrouille = p => vue !== null && (parti(p) || (verrous[p] !== finCommune && verrous[p] - vue.tic > 1));
+  // la fin de son verrou, que le refus dit ; parti à l'instant, la trame ne l'a pas encore
+  const finDuVerrou = p => (parti(p) ? reglagesTic + VERROU_REGLAGE : verrous[p]);
+  function oublierReglage(p) { const { [p]: _, ...reste } = reglages, { [p]: __, ...tenus } = reglagesTenus; reglages = Object.keys(reste).length > 0 ? reste : null; reglagesTenus = Object.keys(tenus).length > 0 ? tenus : null; }
+  // le temps repart (ou un tic a passé : une page qui avance à la main) : les choix de l'arrêt partent, dans l'ordre du panneau
+  function partirReglages() {
+    if (reglagesTenus === null) return;
+    const q = reglagesTenus; reglagesTenus = null; reglagesTic = Math.max(0, ticVu); version++;
+    for (const p of PARAMETRES) if (q[p] !== undefined) soumettre({ type: 'regler', parametre: p, valeur: q[p] });
+  }
   function reglagesDuTic(v) {
     if (reglages === null) return;
     const reste = {};
     let n = 0;
     if (v.tic >= reglagesTic && v.tic - reglagesTic < 120) {
-      for (const p of Object.keys(reglages)) if (Math.abs(v.tableauBord[COLONNES_REGLAGE[p]] - reglages[p]) > 1e-3) { reste[p] = reglages[p]; n++; }
+      for (const p of Object.keys(reglages)) if (reglagesTenus?.[p] !== undefined || Math.abs(v.tableauBord[COLONNES_REGLAGE[p]] - reglages[p]) > 1e-3) { reste[p] = reglages[p]; n++; }
     }
     if (n < Object.keys(reglages).length) { reglages = n > 0 ? reste : null; version++; }
   }
@@ -1860,8 +1882,8 @@ export function creerControle({
       // (S1, § 2.15 et § 3.2 ; 151 g, 153 d) toute raison d'un refus du joueur est annoncée : celles qui ne portent pas
       // l'organisme, quand elles répondent à une commande que ce contrôle vient de soumettre (FENETRE_REFUS tics)
       if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) {
-        refus = { commande: a1, raison, detail: raison === RAISONS.plaieFraiche || raison === RAISONS.rivaleDevant ? a3 : 0, tic: v.tic, ...causeRelier(a1, raison, a3) }; message = null;
-        if (a1 === COMMANDES.regler) reglages = null;
+        refus = { commande: a1, raison, detail: raison === RAISONS.plaieFraiche || raison === RAISONS.rivaleDevant ? a3 : a1 === COMMANDES.regler && raison === RAISONS.verrou ? v.tableauBord[TB_VERROU] : 0, tic: v.tic, ...causeRelier(a1, raison, a3) }; message = null;
+        if (a1 === COMMANDES.regler) reglages = reglagesTenus;
         rearmer(a1, raison);
         continue;
       }
@@ -1873,6 +1895,7 @@ export function creerControle({
     }
     if (refus && (v.tic - refus.tic >= DUREE_REFUS || v.tic < refus.tic)) refus = null;
     // (215 d, 219 c) ce qui empêche ta Lame de parer ne se dit que tant que c'est vrai : ni après la coupe, ni quand un Appel est revenu. Forme d'avant : neuf secondes, comme tout refus
+    if (refus?.commande === COMMANDES.regler && refus.raison === RAISONS.verrou && refus.detail > 0 && refus.detail <= v.tic) refus = null;   // (245 c) le verrou fini, son décompte s'en va
     if (refus?.paree === true) { const c = coupeAnnoncee(v); if (c === null || refusParade(empeche(parade(v, c.org, c.x, c.y))) !== refus.raison) refus = null; }
   }
   // (décision 155 d, D3 et D6) l'aperçu dont la commande serait refusée (champ 45 : son code et sa raison, fantome.js) se ferme à la
@@ -2015,7 +2038,8 @@ export function creerControle({
       case 'dabord':   // (S1, § 3.2) [D'abord] sur la feuille d'une épingle : la feuille se ferme avec l'action
         if (!feuille || feuille.genre !== 'epingle') return false;
         return mettreDabord(feuille.numero);
-      case 'bilan': loupe = null; garderQuestion(); feuille = { genre: 'bilan', puces: [] }; return true;
+      // (décision 245 c) la case du revenu ouvre son panneau et le referme ; avant, un doigt ne le fermait qu'en touchant ailleurs, et cet ailleurs donnait un ordre
+      case 'bilan': loupe = null; garderQuestion(); feuille = feuille?.genre === 'bilan' ? null : { genre: 'bilan', puces: [] }; return true;
       // (J3, partie 5 § 2.1, J3-86) toucher la puce d'un nutriment en jeu passe l'addition du bandeau à lui, sans commande
       case 'nutriment':
         if (!vue || !Number.isInteger(k) || k < 0 || k >= nutrimentsEnJeu(vue)) return false;
@@ -2078,9 +2102,14 @@ export function creerControle({
       case 'cran': {
         const rangee = RANGEES[k];
         if (!rangee || !feuille || feuille.genre !== 'pouls' || !ouverte(k) || !rangee.includes(t)) return false;
-        if (reglages !== null && reglages[k] === t) return true;   // déjà choisi : il attend le prochain pouls
+        if (reglages !== null && reglages[k] === t) return true;   // déjà choisi : il attend la reprise, ou le prochain pouls
         // (contre-s1-1d.md, m2) sous son verrou, le refus de la règle dès le clic, en pause aussi : rien n'est soumis
-        if (verrouille(k)) { refus = { commande: COMMANDES.regler, raison: RAISONS.verrou, tic: vue.tic }; return false; }
+        if (verrouille(k)) { refus = { commande: COMMANDES.regler, raison: RAISONS.verrou, detail: finDuVerrou(k), tic: vue.tic }; return false; }
+        if (vitesse === 0 && vue) {
+          if (pres(vue.tableauBord[COLONNES_REGLAGE[k]], t)) { if (reglagesTenus?.[k] !== undefined) oublierReglage(k); return true; }   // revenu au réglage tenu : rien à envoyer
+          reglagesTenus = { ...reglagesTenus, [k]: t }; ticTenus = vue.tic; reglages = { ...reglages, [k]: t }; reglagesTic = vue.tic;
+          return true;
+        }
         soumettre({ type: 'regler', parametre: k, valeur: t });
         reglages = { ...reglages, [k]: t }; reglagesTic = Math.max(0, ticVu);
         return true;
@@ -2549,7 +2578,7 @@ export function creerControle({
       message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
-      arme, coeurCourt, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), autreCorps: offreCoupe()?.autre ?? null, sansAppel: offreCoupe()?.sansAppel === true, jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous, enVol, surCoeurAzur, surObjectif };
+      arme, coeurCourt, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), autreCorps: offreCoupe()?.autre ?? null, sansAppel: offreCoupe()?.sansAppel === true, jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, reglagesTenus, verrous, enVol, surCoeurAzur, surObjectif };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche
