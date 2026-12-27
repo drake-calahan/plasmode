@@ -221,7 +221,7 @@ function part({ tic = 100, promis = 278, corps = CONTRE, coupee = 1, org = AZUR,
   l.revele.fill(1); for (const [u, v] of gris) l.cellules[F.CE_LARGEUR * (v * W + u) + F.CE_SAT] = F.SAT_LAMBEAU; return l;
 }
 const restes = trames => { const r = creerRessenti(); for (const t of trames) r.trame(part(t)); return [...r.modele.restes, ...r.modele.coeurs.filter(c => c.second === true)].map(p => net(p.texte)); };
-test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur » ; tu la lâches, le compte à rebours reprend ; la tienne, Azur la touche', () => {
+test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur » ; tu la lâches, le compte à rebours reprend ; la tienne, qu\'Azur touche, compte à rebours (215 b)', () => {
   const TOUCHE = 'Garde le contact : pas de second cœur';
   assert.deepEqual(restes([{}]), [TOUCHE]); assert.deepEqual(restes([{}, { tic: 111, promis: 289 }, { tic: 121, promis: 299 }]), [TOUCHE], 'à chaque pas de contact, l\'attente recommence');
   // elle vient d'être coupée, rien ne la touche : le compte à rebours ; lâchée depuis une seconde aussi, même si ton bras revient contre elle entre deux pas
@@ -229,8 +229,9 @@ test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur
   assert.deepEqual(restes([{}, { tic: 121, promis: 278 }]), ['Un second cœur d\'Azur naît ici dans 16 s : 36 cellules, il en faut 15']);
   // une part que le contact a usée n'a toujours pas de mot
   assert.deepEqual(restes([{ coupee: 0 }]), []);
-  assert.deepEqual(restes([{ org: 1 }]), ['Azur touche ta part : son second cœur attend']); assert.deepEqual(restes([{ org: 1, corps: MOI }]), ['Un second cœur naît ici dans 18 s']);
-  for (const t of [TOUCHE, 'Azur touche ta part : son second cœur attend']) conforme(t);
+  // (215 b) forme d'avant, dans le lot : « Azur touche ta part : son second cœur attend » ; la règle ne vaut plus que pour les parts d'Azur
+  for (const corps of [CONTRE, MOI]) assert.deepEqual(restes([{ org: 1, corps }]), ['Un second cœur naît ici dans 18 s']);
+  conforme(TOUCHE);
 });
 test('210-3 : la feuille de cette part le dit aussi ; et une part tranchée, perdue puis promise de nouveau pendant que tu la touches, garde son mot', () => {
   const f = o => feuilleDe(part(o), { genre: 'rivale', org: AZUR, x: 72, y: 62 }, { notions: ['morsure'], u1: true }).pourquoi.map(net);

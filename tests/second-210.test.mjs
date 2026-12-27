@@ -1,6 +1,7 @@
-// Décisions 210-3 et 212 (c) du cahier du J3 (lot T2b-7) : une part détachée que l'adversaire touche recommence son attente. Le second cœur naît dix-huit secondes après la coupure
-// (coeur.js) ; touchée, dix-huit secondes après le dernier contact. Même règle pour les deux camps.
-// Forme d'avant : l'attente partait de la coupure, quoi que fasse l'adversaire ; garder le contact n'empêchait rien.
+// Décisions 210-3, 212 (c) et 215 (b) du cahier du J3 (lot T2b-7) : une part détachée d'une rivale que l'adversaire touche recommence son attente. Le second cœur naît dix-huit secondes
+// après la coupure (coeur.js) ; touchée, dix-huit secondes après le dernier contact. La part du joueur garde son heure, touchée ou non (215 b : avec la règle des deux camps, la politique à
+// l'écran gagnait 18 parties sur 20, pour une borne de 19 ; et un compte qu'Azur remet à zéro arrive au joueur sans qu'il y puisse rien).
+// Formes d'avant : l'attente partait de la coupure, quoi que fasse l'adversaire ; puis, dans le lot (212 c), la même règle valait pour les deux camps.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b7.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,15 +45,19 @@ function promises(s) {
   return l;
 }
 
-test('210-3 : une part touchée recommence son attente ; son second cœur naît dix-huit secondes après le dernier contact, celui de l\'autre part à son heure ; dans les deux camps', () => {
-  for (const q of [2, 1]) {
-    const s = scene(q); assert.deepEqual(promises(s), [['touchée', 189], ['autre', 189]], `camp ${q}`);
-    jusqua(s, 100); toucher(s, 49, 20); jusqua(s, 189); assert.deepEqual(seconds(s).map(x => x >= 80), [true], 'l\'autre part a eu le sien');
-    jusqua(s, 500); assert.equal(seconds(s).length, 1, 'tant que le contact dure, pas de second cœur');
-    lacher(s, 49, 20); jusqua(s, 509); const [[ou, t], ...reste] = promises(s); assert.deepEqual([ou, reste], ['touchée', []]);
-    // (dernier pas de contact au tic 491, juste après le calcul des corps du tic 489)
-    assert.equal(t, 669); jusqua(s, 668); assert.equal(seconds(s).length, 1); jusqua(s, 669); assert.deepEqual(seconds(s).map(x => x < 60).sort(), [false, true], `née au tic promis, camp ${q}`);
-  }
+test('210-3 : une part touchée recommence son attente ; son second cœur naît dix-huit secondes après le dernier contact, celui de l\'autre part à son heure', () => {
+  const s = scene(); assert.deepEqual(promises(s), [['touchée', 189], ['autre', 189]]);
+  jusqua(s, 100); toucher(s, 49, 20); jusqua(s, 189); assert.deepEqual(seconds(s).map(x => x >= 80), [true], 'l\'autre part a eu le sien');
+  jusqua(s, 500); assert.equal(seconds(s).length, 1, 'tant que le contact dure, pas de second cœur');
+  lacher(s, 49, 20); jusqua(s, 509); const [[ou, t], ...reste] = promises(s); assert.deepEqual([ou, reste], ['touchée', []]);
+  // (dernier pas de contact au tic 491, juste après le calcul des corps du tic 489)
+  assert.equal(t, 669); jusqua(s, 668); assert.equal(seconds(s).length, 1); jusqua(s, 669); assert.deepEqual(seconds(s).map(x => x < 60).sort(), [false, true], 'née au tic promis');
+});
+
+test('215 (b) : ta part, elle, garde son heure : Azur la touche, son second cœur naît dix-huit secondes après la coupure', () => {
+  // forme d'avant (212 c, dans le lot) : le même essai que celui d'Azur, dans les deux camps
+  const s = scene(1); jusqua(s, 100); toucher(s, 49, 20); jusqua(s, 151); assert.deepEqual(promises(s), [['touchée', 189], ['autre', 189]]);
+  jusqua(s, 188); assert.equal(seconds(s).length, 0); jusqua(s, 189); assert.deepEqual(seconds(s).map(x => x < 60).sort(), [false, true]);
 });
 
 test('210-3 : un seul contact, d\'une cellule sans force, recommence l\'attente ; il suffit d\'un coin', () => {
