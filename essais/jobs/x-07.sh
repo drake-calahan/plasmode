@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh i-30.50.80-sansPiller 3801 3840 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs ecran --regles course --jeux sud-paie-relais-t78-d30-pare-coud-fuit-q30.50.80
