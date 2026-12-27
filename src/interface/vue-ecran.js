@@ -535,7 +535,7 @@ export function celluleAzur(vue) { const i = coeurAzur(vue); return i >= 0 ? i :
  * et plus au milieu de son corps, qui ne disait ni où trancher ni quoi presser.
  */
 export function coeurAzur(vue) { const V = vue.vivres; return V !== undefined && V[VI_X] >= 0 && V[VI_Y] >= 0 ? V[VI_Y] * vue.W + V[VI_X] : -1; }
-/** (Décision 232 d) Azur a un cœur, et tu ne le vois pas : « Son cœur n'est pas en vue. » */
+/** (Décision 232 d) Azur a un cœur, et tu ne le vois pas : « Son cœur est caché. » */
 export const coeurCache = vue => vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;
 /**
  * (Lot I5-carmin) La cellule montrée d'une rivale de souche `souche` (celle de son corps la plus proche de son centre ;

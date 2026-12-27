@@ -224,7 +224,7 @@ test('238 a : l\'objectif dit que son cœur n\'est plus en vue, qu\'il mange ou 
   // (refondu, décision 253 d : l'état d'Azur, plus son sucre. Formes d'avant : « Cœur hors de vue, il mange : encore 12 S », « Son cœur mange : encore 12 S »)
   // (réunion avec T2b-10, décision 246 : tant qu'un flocon le nourrit, il mange ; forme d'avant : affamée, « Cœur hors de vue, il a faim : encore 12 S », et avant encore « Azur a faim : plus que 12 S »)
   assert.deepEqual([breve(true), breve(true, true), breve(false)], ['Cœur d\'Azur caché, il mange sur 2 flocons', 'Cœur d\'Azur caché, sans flocon : 0 s sur 6', 'Le cœur d\'Azur mange sur 2 flocons']);
-  for (const s of [false, true]) { assert.match(panneau(true, s), /Son cœur n'est pas en vue\./, `${s}`); assert.doesNotMatch(panneau(false, s), /en vue/); assert.doesNotMatch(breve(false, s), /hors de vue/); conforme(panneau(true, s)); conforme(breve(true, s)); }
+  for (const s of [false, true]) { assert.match(panneau(true, s), /Son cœur est caché\./, `${s}`); assert.doesNotMatch(panneau(false, s), /caché/); assert.doesNotMatch(breve(false, s), /caché/); conforme(panneau(true, s)); conforme(breve(true, s)); }
 });
 
 // ---------------------------------------------------------------- 241 (d) : l'enceinte

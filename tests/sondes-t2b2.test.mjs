@@ -10,14 +10,14 @@ const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = a => spawn
 
 test('fumée : tools/sondes/mutations-t2b2.mjs porte les phrases (P), le suivi des flocons (S), la barre (B), le Scripté (J) et le lieu (L), trouve chaque motif une fois (--verifier) et refuse le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-t2b2.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
-  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)); assert.deepEqual(l.map(m => m.id), [...rangs('P', 7), ...rangs('S', 13), ...rangs('B', 2), ...rangs('J', 9), ...rangs('L', 3)]);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)); assert.deepEqual(l.map(m => m.id), [...rangs('P', 9), ...rangs('S', 13), ...rangs('B', 2), ...rangs('J', 9), ...rangs('L', 3)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-t2b2.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
 test('253 (d) : sur une partie entière au lieu livré, chaque compte de flocons que dit l\'Objectif est celui du monde, à trois secondes près', () => {
   const r = mesurerCompte('trancher', 1); assert.ok(r.justes > 3000, `${r.justes} phrases`); assert.deepEqual([r.faux, r.exemples], [0, []]);
-  assert.ok(Object.keys(r.dits).some(d => /Il ne lui reste qu'un flocon\./.test(d)) && Object.keys(r.dits).some(d => /mange sur N flocons\./.test(d)), JSON.stringify(r.dits));
+  assert.ok(Object.keys(r.dits).some(d => /Il ne lui reste qu'un flocon\./.test(d)) && Object.keys(r.dits).some(d => /mange sur N flocons\./.test(d)) && Object.keys(r.dits).some(d => /[Uu]n seul flocon (le nourrit|nourrit son cœur)\./.test(d)), JSON.stringify(r.dits));
 });
 
 test('J2-38 sur le lieu de 253 (a) : le relevé livré tient, dix graines sur dix avant 6 000', () => {

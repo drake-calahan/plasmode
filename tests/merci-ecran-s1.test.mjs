@@ -61,13 +61,13 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     // (0/6) », « Elle est sans flocon : 6 s de suite (3/6) » et (0/6), « Prive-la de flocons : 6 s de suite (2/6) »)
     // (décision 232 d, lot T2b-13) son cœur n'est pas en vue, et le panneau le dit ; formes d'avant : « Son cœur mange : encore … », et (S1-2c2) une espace ordinaire avant « S »
     // (décision 253 d) l'état d'Azur, plus son sucre ; forme d'avant : « Il mange : encore 387 S. »
-    assert.equal(p.condition, 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange sur un seul flocon.');
+    assert.equal(p.condition, 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Un seul flocon le nourrit.');
     assert.ok(v.vivres[F.VI_RESTE] > 0);
     assert.equal(p.issue, 'À 0:00, le lieu est perdu.');
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte
     // (238 a) qu'il n'est pas en vue se dit là aussi ; forme d'avant : « Son cœur ne mange plus : 6 s de suite (3/6) », lui caché ou non
-    assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur n\'est pas en vue. Il ne mange plus : 6 s de suite (3/6)');
-    assert.equal(panneau(voies(copier(v), 0, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur n\'est pas en vue. Il ne mange plus : 6 s de suite (0/6)');
+    assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur est caché. Il ne mange plus : 6 s de suite (3/6)');
+    assert.equal(panneau(voies(copier(v), 0, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur est caché. Il ne mange plus : 6 s de suite (0/6)');
     // (refondu, lot T2b-7, décision 210-1 : le compte pressé redescend, il ne repart plus de zéro. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
     assert.equal(panneau(voies(copier(v), 2, 47, F.VO_BRECHE), L, H).condition, 'Son cœur est pressé : 2 s sur 6');
     // une trame sans le champ : les voies sans leurs nombres

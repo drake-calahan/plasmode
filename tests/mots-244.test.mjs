@@ -66,7 +66,7 @@ const A = 0b0010, B = 0b0100;
 const dites = trames => { const s = creerSuiviVivres(); return trames.map(([tic, reste, flocons]) => { const p = { condition: '' }, v = lire([], { tic, taches: [], gisements: [], s1: { vivres: [80, 40, reste, flocons, 0, 0] }, j2: { voies: [0, 6, 47, 0] } }); suivreVivres(v, s); vivresAuPanneau(v, s, p); return net(p.condition); }); };
 test('244 : « Son cœur mange de nouveau » quand il ne mangeait plus rien ; « Son cœur a un flocon de plus » s\'il mangeait déjà ailleurs, qu\'il ait déjà eu ce flocon ou non', () => {
   // formes d'avant : « Un flocon retrouvé : encore 57 S », « Un flocon de plus : encore 57 S » ; (refondu, décision 253 d) puis « … : encore 57 S » au lieu du compte
-  const SEUL = 'Prive-la de flocons, 6 s de suite. Son cœur mange sur un seul flocon.';
+  const SEUL = 'Prive-la de flocons, 6 s de suite. Un seul flocon nourrit son cœur.';
   assert.deepEqual(dites([[300, 90, A], [310, 0, 0], [320, 57, A]]), [SEUL, '', 'Son cœur mange de nouveau'], 'le même flocon, retrouvé');
   assert.deepEqual(dites([[300, 90, A], [310, 0, 0], [320, 57, B]]).at(-1), 'Son cœur mange de nouveau', 'un autre flocon, après avoir eu faim');
   assert.deepEqual(dites([[300, 90, A], [310, 157, A | B]]).at(-1), 'Son cœur a un flocon de plus : 2 en tout');

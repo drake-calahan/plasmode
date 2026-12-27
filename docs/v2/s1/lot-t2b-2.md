@@ -15,7 +15,7 @@ En ligne, tout gagne : le plan complet 100 fois sur 100, attaquer 81 fois, prend
 | la barre montrait ce qu'Azur avait mangé : aux trois quarts pleine, elle se lisait « j'ai presque gagné » | elle montre la victoire : vide tant que son cœur mange, puis les secondes tenues sur 6 | 253 d |
 | « Azur couvre plus de sucre » | la phrase part ; un flocon de plus se dit « Son cœur a un flocon de plus : 3 en tout » | 253 d |
 
-- « Il ne lui reste » ne se dit que si elle en a eu plus d'un. Au départ : « Son cœur mange sur un seul flocon. »
+- « Il ne lui reste » ne se dit que si elle en a eu plus d'un. Au départ : « Un seul flocon nourrit son cœur. »
 - Un flocon n'est perdu pour elle qu'après 3 s sans y manger. Au bord d'un flocon disputé, une cellule de son bras meurt et repousse deux fois par seconde ; le compte clignotait, et « Son cœur a un flocon de plus » avec lui, six fois en une minute (graine 2).
 - « Jusqu'à 0:00 » : ce qui lui reste, lu toutes les 10 s, au débit médian de la dernière minute, la mène à la fin, deux lectures de suite. Pas avant 2:00. La phrase reste jusqu'à ce qu'elle perde un flocon.
 - Le toucher d'un flocon dit toujours son sucre.
@@ -131,7 +131,7 @@ Lu une fois, le 27/12, sur la tête `e67c195a` : 7 200 parties, aucune rejouée.
 ## 7. Essais et mutations
 
 - `tests/etat-azur-253.test.mjs`, l'état dit et la barre, vus échouer avant le code ; `tests/sondes-t2b2.test.mjs` ; « décision 253 » dans `tests/scriptes.test.mjs`.
-- `tools/sondes/mutations-t2b2.mjs` : 34 sur 34 prises (`releves/t2b2-mutations.jsonl`), dont trois neuves sur les phrases du téléphone. Une survivait d'abord, le débit le plus fort pris au lieu de la médiane : son essai est resserré. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), sept refaites (162 E3 et E4 ; 163b H5, H7 et H10 ; t2b5 F3 ; s2c2 V11).
+- `tools/sondes/mutations-t2b2.mjs` : 36 sur 36 prises (`releves/t2b2-mutations.jsonl`), dont trois neuves sur les phrases du téléphone et deux sur les phrases courtes du § 8. Une survivait d'abord, le débit le plus fort pris au lieu de la médiane : son essai est resserré. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), sept refaites (162 E3 et E4 ; 163b H5, H7 et H10 ; t2b5 F3 ; s2c2 V11).
 
 ## 8. La réunion avec T3-3, T2b-19 et T2b-17 (décision 255 d)
 
@@ -161,5 +161,18 @@ Lu une fois, le 27/12, sur la tête `e67c195a` : 7 200 parties, aucune rejouée.
 - **366 parties sur 1 800 ne sont plus les mêmes, et ce n'est pas [Relier].** Elles sont toutes à des plans qui poussent. Pour pousser, le joueur touche la goutte de son épingle. Avant, quand deux cibles se touchaient, la loupe s'ouvrait d'abord ; T2b-17 ouvre la feuille du premier coup (240 c). La Poussée ne part plus au même moment, et la suite de la partie change. Avec la seule règle d'avant remise dans `src/interface/selection.js`, 12 parties rejouées sur 12, prises dans les six plans, redeviennent celles d'avant. L'issue change 52 fois : 26 gagnées, 26 perdues.
 - **J2-38 : 10 sur 10** sur la page réunie.
 - **La suite entière** au banc : 5 353 essais verts. Restent les six dettes connues, et deux essais qui lisaient le code dans sa forme d'avant la réunion (`pause-t33`, `boutons-245`), remis à sa forme.
-- **Mutations** : les 61 que la réunion touche sont prises (`releves/t2b2-mutations-reunion.jsonl`) ; les 88 tables retrouvent leurs motifs.
-- **Une ligne de plus au panneau, à 1400 et à 823.** Au départ, « Son cœur n'est pas en vue. Il mange sur un seul flocon. » prend quatre lignes à 1400, au lieu de trois ; à 823, « Son cœur mange sur un seul flocon. » en prend trois, au lieu de deux. Au téléphone, deux au plus. Ce sont les phrases de 253 (d), gardées ; la règle de 249 (c), aucune ligne de plus, n'est donc pas tenue là. Une forme plus courte, « Il mange sur un flocon. », n'a pas été essayée.
+- **Mutations** : les 66 que la réunion et les phrases courtes touchent sont prises (`releves/t2b2-mutations-reunion.jsonl`) ; les 88 tables retrouvent leurs motifs.
+- **Un seul flocon : des phrases plus courtes.** Les premières formes de 253 (d) prenaient une ligne de plus qu'avant 251 (« encore 216 S »). Lignes mesurées dans la vraie boîte du panneau, à 1400 et à 823 :
+
+| ce que dit le panneau, après « Prive-la de flocons, 6 s de suite. » | 1400 | 823 |
+|---|---|---|
+| avant 251 : « Son cœur mange : encore 216 S. » | 3 | 2 |
+| première forme : « Son cœur mange sur un seul flocon. » | 3 | **3** |
+| gardée : « Un seul flocon nourrit son cœur. » | 3 | 2 |
+| « Il ne lui reste qu'un flocon. », gardée | 3 | 2 |
+| avant 251, caché : « Son cœur n'est pas en vue. Il mange : encore 216 S. » | 3 | 3 |
+| premières formes : « Son cœur n'est pas en vue. Il mange sur un seul flocon. », « … Il ne lui reste qu'un flocon. » | **4** | 3 |
+| gardées : « Son cœur est caché. Un seul flocon le nourrit. », « … Il ne lui reste qu'un flocon. » | 3 | 3 |
+
+  Plus aucune phrase n'ajoute de ligne à ce qu'il y avait. À 823, caché, aucune forme essayée ne tient en deux lignes.
+- **« Son cœur est caché. »** remplace « Son cœur n'est pas en vue. » partout où il se dit : au panneau, sur la feuille d'Azur, sur son corps (246, une chose, une phrase). La barre du téléphone disait déjà « caché ».
