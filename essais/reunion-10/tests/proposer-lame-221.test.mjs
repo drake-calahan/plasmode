@@ -1,0 +1,149 @@
+// Décision 221 (b) du J3 (cahier, § 0.103), lot T2b-10 : quand l'écran sait qu'une coupe à portée affame son cœur (« ne mangera plus »), il la propose, et le joueur simulé `ordres` la joue.
+// Le trait se cherche sur ce que la trame montre, et rien d'autre : le chemin de ce qui nourrit son cœur (champ 57), les cellules vues d'Azur, où la Lame porte (champ 53), un Appel libre.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as F from '../src/interface/lecteur-trame.js';
+import { traitQuiAffame } from '../src/interface/coupe-proposee.js';
+import { PROPOSITIONS, PAS_PROPOSITION, DUREE_PROPOSITION, REVIENT_LAME, creerPropositions, proposer } from '../src/interface/propositions.js';
+import { refusCoupe, traitALaPortee } from '../src/interface/offre.js';
+import { TEXTES_PROPOSITIONS } from '../src/interface/textes/ordres.js';
+import { filetAvecBulle } from '../src/interface/filet-coeur.js';
+import { SIGNE_REPAS } from '../src/interface/premieres.js';
+import { creerHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerCamera, redimensionner, versEcranDans } from '../src/interface/camera.js';
+import { COULEURS_LAME } from '../src/interface/trace-lame.js';
+import { creerPartie, avancerPartie, mondeDe, prendreTrame, rendreTrame, republierTrame } from '../src/jeu/partie.js';
+import { lancerFantome, ecrireFantome, annulerFantome } from '../src/jeu/fantome.js';
+import { naitre } from '../src/logique/corps.js';
+import { lireLieu } from '../tools/automates/scriptes.mjs';
+import { creerDocument, role } from './aides/dom.mjs';
+import { vueDe } from './aides/viser-163.mjs';
+import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { suivreEcran, REACTION } from '../tools/sondes/suivre-ecran.mjs';
+
+const AZUR = 2, NOTIONS = ['appel', 'coupe', 'morsure'], net = t => (t ?? '').replaceAll('\u00a0', ' ');
+/** Premier contact au tic 1 300, où deux flocons nourrissent Azur, le sien (4) et celui du centre (3) ; `vides` : ceux qu'on vide ; `vue` : ce que le joueur voit ; `k` : une cellule du joueur est
+ * posée au plus près de la k-ième case du bras, depuis son flocon (null : aucune). */
+function scene({ vides = [4], voit = () => true, k = 14, libres = null, pont = null } = {}) {
+  const P = creerPartie(lireLieu('contact'), { graine: 1 }), m = mondeDe(P); avancerPartie(P, 1300, { auDela: true });
+  const L = m.L, coeur = m.organismes[AZUR].etat.coeurs[0].cellule, moi = m.organismes[1], r = moi.revele, lecteur = F.creerLecteur();
+  for (let i = 0; i < m.N; i++) if (vides.includes(m.gisement[i])) m.reserve[0][i] = 0;
+  const reveler = () => { for (let i = 0; i < m.N; i++) r[i] = voit(i, coeur) ? 1 : 0; };
+  const s = { P, m, L, coeur, lire: f => { let t = prendreTrame(P); if (t === null) { republierTrame(P); t = prendreTrame(P); } const v = f(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer); return v; } };
+  reveler(); republierTrame(P); s.bras = s.lire(brasDe);
+  if (k !== null && s.bras !== undefined) {
+    const x = s.bras[k] % L, y = (s.bras[k] / L) | 0; let pose = -1;
+    for (let d = 1; d <= 3 && pose < 0; d++) for (let v = -d; v <= d && pose < 0; v++) for (let u = -d; u <= d && pose < 0; u++) { const j = (y + v) * L + x + u; if (m.proprio[j] === 0 && m.mur[j] === 0) pose = j; }
+    assert.ok(pose >= 0); naitre(m, moi, pose, 1); s.pose = pose;
+  }
+  if (pont !== null) pont(s);
+  if (libres === 0) for (const j of moi.etat.jetons) { j.etat = 2; j.fin = m.tic + 600; }
+  reveler(); republierTrame(P);
+  return s;
+}
+/** Le plus long des chemins de son repas, de son flocon au cœur. */
+function brasDe(v) {
+  const l = [];
+  for (let r = 0; r < F.RF_LIGNES; r++) { const b = r * F.RF_LARGEUR; if (v.repasFlocons[b + F.RF_NUMERO] < 0) continue; const c = []; for (let i = v.repasFlocons[b + F.RF_CELLULE]; ;) { c.push(i); const p = v.repas[i] & F.RP_MASQUE; if (p === F.RP_COEUR) break; i += F.PAS_X[p - 1] + v.W * F.PAS_Y[p - 1]; } l.push(c); }
+  return l.sort((a, b) => b.length - a.length)[0];
+}
+const trait = s => s.lire(v => { const t = traitQuiAffame(v); return t === null ? null : { ...t, coupe: { ...t.coupe }, refus: refusCoupe(v, t.coupe) }; });
+/** La phrase que la Lame dit de cette coupe, à l'aperçu. */
+function phrase(s, c) { const A = lancerFantome(s.P, c, { mode: 'complet' }); ecrireFantome(s.P, A); const q = s.lire(v => v.repasPhrase[0]); annulerFantome(A); ecrireFantome(s.P, A); return [A.refus, q]; }
+
+test('221 (b) : une coupe à portée après laquelle son cœur ne mange plus : l\'écran la trouve, sur le chemin du repas ; la règle l\'accepte, et la Lame y dit « ne mangera plus »', () => {
+  let n = 0;
+  for (const k of [6, 14, 22, 30]) {
+    const s = scene({ k }), t = trait(s); if (t === null) continue; n++;
+    assert.equal(t.refus, 0); assert.equal(t.coupe.type, 'couper'); assert.equal(t.coupe.cible, AZUR); assert.ok(s.bras.includes(t.y * s.L + t.x), `case ${k} : le milieu du trait est sur le chemin`);
+    assert.deepEqual(phrase(s, t.coupe), [0, F.PHRASES_LAME.plus], `case ${k}`);
+  }
+  assert.ok(n >= 3, `${n} traits`);
+});
+test('221 (b) : rien si un autre flocon le nourrit encore, si la Lame n\'y porte pas, sans Appel libre, son cœur caché, ou s\'il ne mange déjà plus', () => {
+  assert.notEqual(trait(scene()), null, 'le témoin');
+  assert.equal(trait(scene({ vides: [] })), null, 'il a deux flocons'); assert.equal(trait(scene({ k: null })), null, 'trop loin');
+  assert.equal(trait(scene({ libres: 0 })), null, 'sans Appel'); assert.equal(trait(scene({ voit: (i, c) => i !== c })), null, 'caché'); assert.equal(trait(scene({ vides: [3, 4] })), null, 'affamé');
+});
+test('221 (b), 217-2 : le trait ne sort que de ce que l\'écran montre : un détour caché autour de lui n\'y change rien ; vu, il se tait ou en trouve un autre', () => {
+  const pont = s => {
+    const { m, L, bras } = s, a = bras[7], b = bras[21], az = m.organismes[AZUR], y0 = Math.min((a / L) | 0, (b / L) | 0) - 5, l = [];   // un pont par-dessus la coupe : cinq cases plus haut, d'une case du bras à une autre
+    for (const c of [a, b]) for (let y = y0; y < ((c / L) | 0); y++) l.push(y * L + c % L); for (let x = Math.min(a % L, b % L); x <= Math.max(a % L, b % L); x++) l.push(y0 * L + x);
+    for (const c of l) if (m.proprio[c] === 0 && m.mur[c] === 0) naitre(m, az, c, 1);
+  };
+  const sans = scene({ voit: (i, c) => i === c }), cache = trait(scene({ voit: (i, c) => i === c, pont }));
+  assert.notEqual(cache, null); assert.deepEqual(cache, trait(sans));
+  const s = scene({ pont }), t = trait(s); if (t !== null) assert.deepEqual(phrase(s, t.coupe), [0, F.PHRASES_LAME.plus]);
+  assert.notDeepEqual(t, trait(scene()), 'le détour vu compte');
+});
+test('221 (b) : un flocon que tu n\'as pas vu, mais dont la carte montre le chemin, compte : une coupe qui le laisse ne se propose pas', () => {
+  // (la sonde s'y était trompée : le champ 7 ne porte que les flocons révélés, le champ 57 montre tous ceux qui le nourrissent)
+  const s = scene({ vides: [], voit: (i, c) => i === c }); assert.equal(s.lire(v => [0, 1].every(r => v.repasFlocons[r * F.RF_LARGEUR] >= 0)), true); assert.equal(trait(s), null);
+});
+test('221 (b) : la proposition : sa case est la Lame, elle bat ; « Coupe ici », ce que ça fait, et son prix ; à la fin de la table', () => {
+  const p = PROPOSITIONS.at(-1); assert.deepEqual([p.id, p.ordre, p.bouton, p.notion, PROPOSITIONS.length], ['lame', 'lame', null, 'coupe', 8]); assert.equal(net(p.texte), 'Coupe ici : son cœur ne mangera plus · 1 Appel'); assert.equal(p.texte, TEXTES_PROPOSITIONS.lame);
+  const s = scene(), t = trait(s), q = s.lire(v => proposer(v, {}, { notions: NOTIONS })); assert.deepEqual([q.id, q.ordre, q.x, q.y], ['lame', 'lame', t.x, t.y]);
+  assert.equal(s.lire(v => proposer(v, {}, { notions: ['appel', 'morsure'] })), null, 'un lieu sans Lame'); const u = scene({ k: null }); assert.equal(u.lire(v => proposer(v, {}, { notions: NOTIONS })), null);
+});
+test('221 (b) : elle paraît à la seconde lecture, s\'en va quand la Lame est armée ou que sa cause part ; et revient, une fois sa cause tue, REVIENT_LAME secondes après', () => {
+  const s = scene(), u = scene({ k: null }), Q = creerPropositions({ notions: NOTIONS }), lire = (sc, tic, etat = {}) => sc.lire(v => { v.tic = tic; Q.avancer(tic / 10, { etat }); Q.trame(v, tic / 10, { etat }); return Q.proposition()?.id ?? null; });
+  let t = 0; const suite = (sc, n, etat) => Array.from({ length: n }, () => lire(sc, t += PAS_PROPOSITION, etat));
+  const un = suite(s, 8); assert.ok(un.indexOf('lame') >= 1 && un.indexOf('lame') <= 3, un.join()); assert.equal(lire(s, t += 5, { lame: true }), null, 'la Lame armée, elle a servi'); assert.ok(suite(s, 6).every(x => x === null), 'désarmée, elle ne se redit pas aussitôt');
+  suite(u, 4); assert.ok(suite(s, 2 * (REVIENT_LAME - 10)).every(x => x === null), 'avant l\'heure'); assert.ok(suite(s, 40).includes('lame'), 'elle revient');
+  assert.ok(REVIENT_LAME >= DUREE_PROPOSITION);
+});
+test('221 (b), 224 (e) : le trait proposé se dessine avec sa bulle, puis reste tant que la Lame est armée ; ni sans l\'une ou l\'autre, ni pendant l\'aperçu d\'une coupe, ni sans trait à trouver', () => {
+  const s = scene(), t = trait(s).coupe, u = scene({ k: null }), Q = creerPropositions({ notions: NOTIONS }), voir = (sc, tic, etat) => sc.lire(v => { v.tic = tic; Q.avancer(tic / 10, { etat }); Q.trame(v, tic / 10, { etat }); const c = Q.trait(v, etat); return c === null ? null : [c.x0, c.y0, c.x1, c.y1]; }), T = [t.x0, t.y0, t.x1, t.y1];
+  assert.equal(voir(s, 5, {}), null); for (const k of [10, 15, 20]) voir(s, k, {}); assert.equal(Q.proposition()?.id, 'lame'); assert.deepEqual(voir(s, 25, {}), T, 'avec sa bulle');
+  assert.deepEqual(voir(s, 30, { lame: true }), T, 'la Lame armée'); assert.equal(Q.proposition(), null); assert.deepEqual(voir(s, 600, { lame: true, ruban: { genre: 'lame' } }), T, 'tant qu\'elle l\'est, sous le doigt aussi');
+  assert.equal(voir(s, 605, { lame: true, fantome: { type: 'couper' } }), null, 'l\'aperçu montre la sienne'); assert.equal(voir(s, 610, {}), null, 'désarmée'); assert.equal(voir(u, 620, { lame: true }), null, 'rien à couper');
+  const sans = creerPropositions({ notions: ['appel'] }); assert.equal(s.lire(v => sans.trait(v, { lame: true })), null, 'un lieu sans Lame');
+});
+test('221 (b) : à l\'écran, le trait proposé est en tirets vifs entre deux barres, du milieu d\'une case au milieu d\'une autre ; la page le lui donne', () => {
+  const s = scene(), t = trait(s).coupe, document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, d = { j2: true, u1: true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const camera = creerCamera({ largeur: s.L, hauteur: s.m.H }); redimensionner(camera, 1400, 966, { haut: 0, bas: 0, gauche: 0, droite: 0 }); hud.disposer(1400, 966, d); ecran.disposer(1400, 966, d);
+  const image = trait => s.lire(v => { const J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0; ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, v, camera, { lentille: 0, lame: false, fantome: null }, { trait }); return J2.appels.map(a => [...a]); });
+  assert.equal(image(null).some(a => a[1] === COULEURS_LAME.trait), false); const l = image(t); let tirets = null, vif = false, p = null; const traits = [];
+  for (const a of l) { if (a[0] === 'setLineDash') tirets = a[1]; else if (a[0] === '=strokeStyle') vif = a[1] === COULEURS_LAME.trait; else if (a[0] === 'moveTo') p = [a[1], a[2]]; else if (a[0] === 'lineTo' && vif) traits.push({ de: p, a: [a[1], a[2]], tirets: tirets.length > 0 }); }
+  const px = (x, y) => { const q = { x: 0, y: 0 }; versEcranDans(camera, x + 0.5, y + 0.5, q); return [q.x, q.y]; }, pres = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1;
+  assert.equal(traits.length, 3); assert.deepEqual(traits.map(q => q.tirets), [true, false, false]); assert.ok(pres(traits[0].de, px(t.x0, t.y0)) && pres(traits[0].a, px(t.x1, t.y1)));
+  for (const [k, bout] of [[1, traits[0].de], [2, traits[0].a]]) assert.ok(pres([(traits[k].de[0] + traits[k].a[0]) / 2, (traits[k].de[1] + traits[k].a[1]) / 2], bout), 'une barre à chaque bout');
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /optionsEcranJ2\.trait = rencontres \? propositions\.trait\(vue, etat\) : null/);
+});
+test('221 (b) et 218 (b) : le filet se montre avec elle, comme avec sa première fois ; une autre bulle, ou une bulle qui part, ne l\'appelle pas', () => {
+  assert.equal(filetAvecBulle({ id: 'lame', partante: false }), true); assert.equal(filetAvecBulle({ id: 'signe-repas', signe: SIGNE_REPAS, partante: false }), true);
+  for (const b of [null, { id: 'route', partante: false }, { id: 'signe-mange', signe: SIGNE_REPAS - 1, partante: false }, { id: 'lame', partante: true }, { id: 'signe-repas', signe: SIGNE_REPAS, partante: true }]) assert.equal(filetAvecBulle(b), false);
+});
+test('221 (b) : qui suit l\'écran la joue, REACTION tics après l\'avoir vue : son cœur ne mange plus', () => {
+  const s = scene(), S = suivreEcran('contact', { suit: true }), mange = () => s.lire(v => v.repasFlocons[F.RF_NUMERO] >= 0); let avant = null;
+  for (let k = 0; k < 60; k++) { if (avancerPartie(s.P, 1, { auDela: true }) !== 1) break; S.suivre(s.P); s.lire(v => S.voir(v)); const q = S.propositions[0]; if (q?.fait === 'fait' && avant === null) avant = k; if (avant !== null && k > avant + 2) break; }
+  assert.deepEqual([S.propositions[0]?.id, S.propositions[0]?.fait], ['lame', 'fait']); assert.ok(S.propositions[0].suivi - S.propositions[0].tic >= REACTION); assert.equal(mange(), false); assert.deepEqual(S.refus, {});
+});
+
+// ---------------------------------------------------------------- ce qui se referme en une naissance n'est pas coupé (217-1 : vraie 98 fois sur 100)
+const W = 104, COEUR = [76, 60], BRAS = segment(76, 60, 90, 60), un = ([x, y]) => y * W + x;
+/** Azur mange par un bras droit, de (90, 60) à son cœur ; la Lame porte sur trois colonnes, autour de (84, 60). `plus` : d'autres cellules d'elle ; `flocon` : un flocon plein, { x, y, rayon } ; `moi`, `murs` : tes cellules, des murs. */
+function fabrique({ plus = [], flocon = null, moi = [], murs = [] } = {}) {
+  const l = [...BRAS].reverse(), repas = {}; l.forEach((q, k) => { repas[un(q)] = k === l.length - 1 ? F.RP_COEUR : 2; });   // (le pas vers l'ouest : PAS_X[1], plus un)
+  const elle = [...BRAS, ...plus].map(([x, y]) => [x, y, AZUR]), corps = [...goutte(40, 52), ...moi];
+  const v = vueDe(descriptionEveil({ corps, etrangers: elle, gisements: flocon === null ? [] : [{ numero: 5, reste: 200, resteInitial: 400, ...flocon }], taches: [], epingles: [], coeurs: [{ x: 40, y: 52 }], jetons: { libres: 1 }, tic: 300,
+    j2: codeAzur(corps.length, elle.length), s1: { vivres: [...COEUR, 200, 1, 0, 0], repas, repasPhrase: F.PHRASES_LAME.rien, repasFlocons: [[4, un(l[0]), -1]] } }));
+  v.revele.fill(1); for (const q of murs) v.proprio[un(q)] = F.PROPRIO_MUR; v.porteeLame.fill(0); for (let y = 54; y <= 66; y++) for (let x = 83; x <= 85; x++) v.porteeLame[un([x, y])] |= F.PL_TRAIT; return v;
+}
+test('221 (b), 217-1 : un flocon à une case de ce qui reste, un bout d\'elle à une case libre, une diagonale que tient une cellule à toi : une naissance les rejoint, l\'écran ne promet rien ; à deux cases de plus, ou fermé par un mur, il promet', () => {
+  const dit = o => traitQuiAffame(fabrique(o)) !== null; assert.equal(dit({}), true, 'le témoin');
+  const rayon = 2, ras = COEUR[1] - 1 - rayon; assert.deepEqual([dit({ flocon: { x: 78, y: ras, rayon } }), dit({ flocon: { x: 78, y: ras - 2, rayon } })], [false, true], 'un flocon');
+  // un second bras contourne la coupe par le haut, jusqu'au bout qui mange ; son pied est à `trou` cases du corps qui reste
+  const detour = trou => [...segment(78, 60 - 1 - trou, 78, 50), ...segment(78, 50, 90, 50), ...segment(90, 50, 90, 60)]; assert.deepEqual([dit({ plus: detour(0) }), dit({ plus: detour(1) }), dit({ plus: detour(2) })], [false, false, true], 'un bout d\'elle');
+  // un bras part du cœur en diagonale : la règle le dit coupé de lui tant que ses deux coins sont pris ; tes cellules peuvent mourir, un mur non
+  const biais = [...segment(75, 59, 75, 50), ...segment(75, 50, 90, 50), ...segment(90, 50, 90, 60)]; assert.deepEqual([dit({ plus: biais, moi: [[76, 59], [75, 60]] }), dit({ plus: biais, murs: [[76, 59], [75, 60]] })], [false, true], 'une diagonale');
+});
+test('221 (b) : le trait proposé coupe d\'un bout à l\'autre : ses cases, lues par demi-pas comme la règle les lit, sont toutes à portée', () => {
+  for (const k of [6, 10, 14, 18, 22, 26, 30]) { const s = scene({ k }), t = trait(s); if (t !== null) assert.equal(s.lire(v => traitALaPortee(v, t.coupe) === t.coupe), true, `case ${k}`); }
+  // un escalier de lumière : ses cases se touchent par les coins, le demi-pas entre deux tombe dans l'ombre
+  const v = fabrique(); v.porteeLame.fill(0); for (const q of [[83, 61], [84, 60], [85, 59]]) v.porteeLame[un(q)] = F.PL_TRAIT; const t = traitQuiAffame(v); if (t !== null) assert.equal(traitALaPortee(v, t.coupe), t.coupe);
+});
