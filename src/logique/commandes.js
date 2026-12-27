@@ -21,7 +21,7 @@ import { coeurVise, noterVisee } from './viser-coeur.js';
 import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
-import { distanceDansCorps, coeurAffame, ORDRE_GRATUIT } from './coeur.js';
+import { butDuCoeur, coeurAffame, ORDRE_GRATUIT } from './coeur.js';
 import { causeMort } from './rupture.js';
 import { CAUSES_RUPTURE, CAUSES_RELIER } from './trame-format.js';
 import { trocJoueur, accepterTroc, estRivaleTroc, TAILLES_TROC, tribut, pacte, rompreSiPacte } from './troc.js';
@@ -386,8 +386,8 @@ function regler(monde, c) {
  * `{ type: 'deplacerCoeur', org, coeur, x, y }` (J3-83 ; cahier du J3, partie 4, § 12 et § 18 du modèle) : le cœur de rang
  * `coeur` part vers la cellule (x, y) de son corps, un pas par seconde (coeur.js, avancerDeplacements), 2 S par pas pris à
  * son trésor ; tant qu'il a faim, gratuitement, au rythme de sa marche de faim (décision 164 g, pasGratuit), ou d'un par seconde si une rivale le presse (décision 165 e, rythmePas) ; donné affamé, l'ordre est gratuit jusqu'au bout (décision 197 a, ORDRE_GRATUIT). Refus : « notion fermée » (acte I, ou lieu qui ne la nomme pas) ; « invalide » (rang hors de coeurs[]) ;
- * « coordonnées invalides » ; « cible invalide » pour une cible hors de son corps (Choix du lot L1 : la raison 18
- * existante ; l'écran écrit « hors du corps », partie 5 § 3.3). Une commande neuve remplace la cible en cours.
+ * « coordonnées invalides » ; « cible invalide » (Choix du lot L1 : la raison 18 existante) pour une cible où son corps ne peut pas aller : un mur, une rivale qu'il a vue, un sol sans passage
+ * (décision 230 a, lot T3-1 ; avant, toute cible hors de son corps, la règle d'une rivale encore). Une commande neuve remplace la cible en cours ; vers la cellule où il est, elle l'arrête.
  */
 function deplacerCoeur(monde, c) {
   if (fermee(monde, c, 'deplacerCoeur')) return;
@@ -395,9 +395,10 @@ function deplacerCoeur(monde, c) {
   const cs = org.etat.coeurs, h = c.coeur;
   if (!(Number.isInteger(h) && h >= 0 && h < cs.length)) { refuser(monde, c, org.id, 'invalide'); return; }
   if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
-  const i = c.y * monde.L + c.x;
-  if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }
-  const D = cs[h].deplacement; D.actif = coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1; D.x = c.x; D.y = c.y;
+  const i = c.y * monde.L + c.x, D = cs[h].deplacement;
+  if (i === cs[h].cellule) { D.actif = 0; return; }
+  if (butDuCoeur(monde, org, cs[h].cellule, i) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }
+  D.actif = coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1; D.x = c.x; D.y = c.y;
 }
 
 // ---------------------------------------------------------------- commandes du J2 (cahier du jalon 2, § 3.4)

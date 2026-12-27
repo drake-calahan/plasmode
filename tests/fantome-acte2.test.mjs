@@ -79,11 +79,12 @@ test('J3-96 (a) : le fantôme de deplacerCoeur écrit pas, pas restants et coût
   }
 });
 
-test('J3-96 (a) : une cible hors du corps — refus prévu « cible invalide », ni pas ni coût ; un fantôme sans acte de l\'acte II : 0', () => {
+test('J3-96 (a) : une cible sans passage — refus prévu « cible invalide », ni pas ni coût ; un fantôme sans acte de l\'acte II : 0', () => {
   const lecteur = creerLecteur(), P = partie(), monde = PARTIE.mondeDe(P), L = monde.L;
-  const t = 52 * L + 80;   // dans le couloir, loin du corps
+  // (décision 230 a, lot T3-1) refondu une fois ; forme d'avant : « const t = 52 * L + 80;   // dans le couloir, loin du corps » : le sol relié au corps se vise, un mur non
+  const t = monde.mur.indexOf(1);
   assert.notEqual(monde.proprio[t], 1);
-  const Fa = lancerFantome(P, { type: 'deplacerCoeur', coeur: 0, x: 80, y: 52 }, { mode: 'complet', tics: 10 });
+  const Fa = lancerFantome(P, { type: 'deplacerCoeur', coeur: 0, x: t % L, y: (t - t % L) / L }, { mode: 'complet', tics: 10 });
   while (!avancerFantome(Fa, 1e9).fini);
   ecrireFantome(P, Fa);
   assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, 0, 0, 0, 0, 0, F.RAISONS.cibleInvalide]);
@@ -114,9 +115,9 @@ test('J3-96 (a) : après un fantôme prêt et non annulé, chaque trame des tics
 // des pas restants qu'un refus n'a pas). Une cible hors de la maille (x ou y hors de 0 … L − 1, 0 … H − 1, ou non entier)
 // donne la cible −1 et la raison « invalide ».
 test('J3-96 (a) : un refus prévu porte k1, x et coût à 0 pendant le calcul comme une fois prêt ; une cible hors de la maille : cible −1, « invalide »', () => {
-  const lecteur = creerLecteur(), P = partie(), monde = PARTIE.mondeDe(P), L = monde.L, H = monde.H;
+  const lecteur = creerLecteur(), P = partie(), monde = PARTIE.mondeDe(P), L = monde.L, H = monde.H, mur = monde.mur.indexOf(1);
   const cas = [
-    [{ x: 80, y: 52 }, 52 * L + 80, F.RAISONS.cibleInvalide],   // dans le couloir, hors du corps
+    [{ x: mur % L, y: (mur - mur % L) / L }, mur, F.RAISONS.cibleInvalide],   // (décision 230 a : un mur ; forme d'avant : « { x: 80, y: 52 }, 52 * L + 80, dans le couloir, hors du corps »)
     [{ x: L, y: 52 }, -1, F.RAISONS.invalide],
     [{ x: -1, y: 52 }, -1, F.RAISONS.invalide],
     [{ x: 52, y: H }, -1, F.RAISONS.invalide],

@@ -79,6 +79,8 @@ function creerPlace(tampon, entete) {
     seconds: tableau(tampon, P.seconds), presse: tableau(tampon, P.presse),
     // champ 59 (décision 199 b) : par épingle, le bras qui la sert et le passage de son Appel (PS_* ; −1 sans passage)
     passages: tableau(tampon, P.passages),
+    // champ 60 (décision 230 a) : où ton cœur est envoyé et son trajet entier, puis celui de l'aperçu (TJ_*)
+    trajets: tableau(tampon, P.trajets),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

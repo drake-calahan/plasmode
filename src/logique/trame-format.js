@@ -42,13 +42,14 @@
 // Décision 203 (d) (cahier du J3, § 0.85 ; lot T2b-5) : le champ 58 (Seconds cœurs et cœur pressé, Int32 8 × 8 puis Int32 × 6) suit le champ 56, à 79·N + 18 700.
 // Décision 199 (b) (cahier du J3, § 0.81 ; lot T2b-1c) : le champ 59 (Passages des Appels, Int32 6 × 18 ; 57, à un autre lot) suit le champ 58, à 79·N + 18 980 ;
 // la trame fait 79·N + 19 412 octets.
+// Décision 230 (a) (cahier du J3, § 0.112 ; lot T3-1) : le champ 60 (Trajets des cœurs envoyés, Int32 5 × 30) suit le champ 59, à 79·N + 19 412 ; la trame fait 79·N + 20 012 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 58 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49, 51 à 56, 58 et 59 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 59 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49, 51 à 56, 58 à 60 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -127,6 +128,8 @@ const CHAMPS = [
   [58, 'seconds', 'Seconds cœurs et cœur pressé', [['seconds', 'Int32', 8, 8], ['presse', 'Int32', 1, 6]]],
   // champ 59 (décision 199 b) : par épingle du joueur, dans l'ordre du champ 9, le bout du bras qui la sert et le passage qu'il suit
   [59, 'passages', 'Passages des Appels', [['passages', 'Int32', 6, 18]]],
+  // champ 60 (décision 230 a) : par cœur du joueur, dans l'ordre du champ 11, où il est envoyé et son trajet entier ; puis celui de l'aperçu
+  [60, 'trajets', 'Trajets des cœurs envoyés', [['trajets', 'Int32', 5, 30]]],
 ];
 
 function verifierMaille(W, H) {
@@ -134,7 +137,7 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 79·N + 19 412 (décisions 203 d et 199 b, champs 58 et 59 ; avant : 79·N + 18 700, décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 79·N + 20 012 (décision 230 a, champ 60 ; avant : 79·N + 19 412, décisions 203 d et 199 b, champs 58 et 59 ; avant : 79·N + 18 700, décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
  * 79·N + 18 248, décision 172 c, champs 52 et 53 ; avant :
  * 78·N + 18 104, décision 162 e, champ 51 ; avant :
  * 78·N + 18 080, sprint S1, champs 48 et 49 ;
@@ -146,13 +149,13 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 79 * W * H + 19412;
+  return 79 * W * H + 20012;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 57 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 59 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
  *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49, 51 à 54 et 59), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
@@ -482,6 +485,13 @@ export const PR_X = 0, PR_Y = 1, PR_CELLULES = 2, PR_FORCE = 3, PR_TENUE = 4, PR
  * brisée, droite entre deux sommets. −1 au-delà, et partout pour une épingle sans passage : une Route, un Relier (le champ 50 les porte), une Morsure, un lieu où un Appel ne va pas
  * droit (`appelDroit`). Ceux des rivales n'y sont pas : le joueur ne voit pas où elles vont. */
 export const PS_TETE_X = 0, PS_TETE_Y = 1, PS_PREMIER = 2, PS_SOMMETS = 8, PS_LARGEUR = 18, PS_LIGNES = 6;
+/** Champ 60, trajets des cœurs envoyés (décision 230 a, lot T3-1 ; coeur.js, tracerTrajet) : une ligne par cœur du joueur, dans l'ordre du champ 11, puis (TJ_APERCU) celui de l'aperçu, écrit par
+ * republierTrame. TJ_ETAT, ETATS_TRAJET, 0 sans ordre ; TJ_X, TJ_Y, la cellule où le joueur l'envoie ; TJ_PAS, les pas qu'il a à faire dans son corps, sans borne ; TJ_AU_DELA, ceux qui restent de
+ * là à la cible, par le sol, où son corps n'est pas encore ; TJ_COURUS, à l'aperçu fini, les pas payés de TJ_PAS ; TJ_PREMIER et la suite, les pas de tout le trajet, TJ_CHEMIN au plus,
+ * PAS_PAR_ENTIER par entier, codés comme au champ 50 (PAS_X). */
+export const TJ_ETAT = 0, TJ_X = 1, TJ_Y = 2, TJ_PAS = 3, TJ_AU_DELA = 4, TJ_COURUS = 5, TJ_PREMIER = 6, TJ_LARGEUR = 30, TJ_LIGNES = 5, TJ_APERCU = 4, TJ_CHEMIN = 240;
+/** va : il a des pas à faire dans son corps ; attend : il est au plus près, et son corps doit avancer. */
+export const ETATS_TRAJET = Object.freeze({ va: 1, attend: 2 });
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
@@ -563,6 +573,9 @@ export const EVENEMENTS = Object.freeze({
   // décision 212 (a) du J3 (lot T2b-7) : le cœur d'une rivale que visait un ordre du joueur sort de sa vue ; a1 l'épingle (0 : une cible qui attend la fin de son verrou), a3 la
   // case où elle reste, la dernière où il l'a vu (y·L + x)
   coeurHorsDeVue: 67,
+  // décision 230 (b) du J3 (lot T3-1) : la fin d'un ordre du cœur du joueur ; coeurArrive, il est où on l'a envoyé ; coeurArrete, plus aucun passage n'y mène. a1 le cœur, a3 la cellule visée
+  // (y·L + x). Un ordre remplacé, ou arrêté par le joueur, n'en publie pas
+  coeurArrive: 68, coeurArrete: 69,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({

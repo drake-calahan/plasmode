@@ -967,7 +967,7 @@ export function coeurIrait(monde, org, H) {
  * (Décision 186 b) Un cœur que le joueur envoie quelque part : le chemin de son ordre (cheminOrdonne), et non celui de sa faim, que la règle tait alors.
  */
 export function cheminDuCoeur(monde, org, H, pas) {
-  if (H.deplacement.actif !== 0) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);
+  if (H.deplacement.actif !== 0) return cheminOrdonne(monde, org, H.cellule, butDuCoeur(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x), pas);
   const c = H.cellule, T = monde.travail, id = org.id, affame = H.faim >= 3, essai = T.essaiAnnonces[ESSAI_CHEMIN] > 0;
   if (c < 0 || (!affame && !essai)) return 0;
   const irait = coeurIrait(monde, org, H);
@@ -1168,7 +1168,7 @@ function pasOrdonne(monde, X, c) {
  * arrêtera l'ordre). Rien n'y change de l'état : `monde.travail.deplacer` est un travail, refait à chaque lecture.
  */
 function cheminOrdonne(monde, org, c, t, pas) {
-  if (c < 0 || c === t) return 0;
+  if (c < 0 || t < 0 || c === t) return 0;
   const X = distancesDepuis(monde, org, t), voisin = monde.voisin;
   if (X.gen[c] !== X.g) return 0;
   let n = 0;
@@ -1180,6 +1180,73 @@ function cheminOrdonne(monde, org, c, t, pas) {
   }
   return n;
 }
+
+// la cellule i est-elle fermée à un passage par le sol ? Un mur, ou une autre que l'organisme `id` a vue
+function solFerme(mur, proprio, revele, id, i) { const p = proprio[i]; return (mur[i] | ((p !== 0) & (p !== id) & revele[i])) !== 0; }
+// un pas de la direction d depuis i par le sol : ni la cellule, ni ses coins ne ferment
+function solOuvert(monde, org, i, d) { const { mur, proprio } = monde, r = org.revele, o = org.id; return !(solFerme(mur, proprio, r, o, i + monde.voisin[d]) || solFerme(mur, proprio, r, o, i + monde.pasX[d]) || solFerme(mur, proprio, r, o, i + monde.pasY[d])); }
+// distances (pas, 8 voisines) par le sol depuis la cellule `t`, jusqu'au rang de la première cellule marquée par `X` (distancesDepuis) : travail.sol. Un mur ferme, coins compris, et une autre que
+// `org` a vue (revele) ; cachée, elle ne ferme rien : l'écran ne la montre pas (décision 231). Rend, parmi les cellules marquées de ce rang, la plus proche de la source de X, puis d'indice le plus
+// petit ; −1 : aucun passage.
+function solDepuis(monde, org, t, X) {
+  const T = monde.travail;
+  if (!T.sol || T.sol.dist.length !== monde.N) T.sol = { dist: new Int32Array(monde.N), file: new Int32Array(monde.N), gen: new Int32Array(monde.N), g: 0 };
+  const S = T.sol, dist = S.dist, file = S.file, gen = S.gen, voisin = monde.voisin;
+  S.g = S.g >= 0x3fffffff ? 1 : S.g + 1;
+  if (S.g === 1) gen.fill(0);
+  const g = S.g;
+  if (solFerme(monde.mur, monde.proprio, org.revele, org.id, t)) return -1;
+  let debut = 0, fin = 0, but = -1;
+  gen[t] = g; dist[t] = 0; file[fin++] = t;
+  while (debut < fin) {
+    const i = file[debut++];
+    if (but >= 0 && dist[i] > dist[but]) break;
+    if (X.gen[i] === X.g && (but < 0 || X.dist[i] < X.dist[but] || (X.dist[i] === X.dist[but] && i < but))) but = i;
+    if (but >= 0) continue;
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d];
+      if (gen[j] === g || !solOuvert(monde, org, i, d)) continue;
+      gen[j] = g; dist[j] = dist[i] + 1; file[fin++] = j;
+    }
+  }
+  return but;
+}
+/**
+ * (Décision 230 a et b du J3, lot T3-1) Où va, dans son corps, le cœur en `c` qu'on envoie en `t` : `t` quand son corps y mène ; sinon, pour le joueur, la cellule de son corps la plus proche de `t`
+ * par le sol (solDepuis) : le cœur y attend que le corps avance ; −1 sans passage, ou, pour une rivale, hors de son corps (la règle d'avant). Rien n'y change de l'état.
+ */
+export function butDuCoeur(monde, org, c, t) {
+  if (c < 0) return -1;
+  const X = distancesDepuis(monde, org, c);
+  if (X.gen[t] === X.g && monde.proprio[t] === org.id) return t;
+  return org.id === 1 ? solDepuis(monde, org, t, X) : -1;
+}
+/** Le trajet d'un cœur envoyé, laissé par tracerTrajet : `pas`, ce qu'il a à faire dans son corps ; `auDela`, ce que son corps doit encore pousser jusqu'à la cible (0 : elle y est) ; `n`, les pas
+ * écrits. Repris d'un appel à l'autre. */
+export const TRAJET = { pas: 0, auDela: 0, n: 0 };
+/**
+ * (230 a) Écrit dans `pas` (des directions de VX et VY) le trajet entier du cœur en `c` d'`org` envoyé en `t` : dans son corps jusqu'à butDuCoeur, le chemin même d'avancerDeplacements, puis par le
+ * sol jusqu'à `t` ; TRAJET dit où finit l'un et commence l'autre. 0 partout sans passage. Rien n'y change de l'état.
+ */
+export function tracerTrajet(monde, org, c, t, pas) {
+  const but = butDuCoeur(monde, org, c, t), S = monde.travail.sol, voisin = monde.voisin;
+  TRAJET.pas = 0; TRAJET.auDela = 0; TRAJET.n = 0;
+  if (but < 0) return TRAJET;
+  let n = cheminOrdonne(monde, org, c, but, pas);
+  TRAJET.pas = but === c ? 0 : monde.travail.deplacer.dist[c];
+  if (but !== t) {
+    TRAJET.auDela = S.dist[but];
+    for (let i = but; n === TRAJET.pas + S.dist[but] - S.dist[i] && i !== t && n < pas.length;) {
+      let d = 0; while (d < 8 && !(S.gen[i + voisin[d]] === S.g && S.dist[i + voisin[d]] === S.dist[i] - 1 && solOuvert(monde, org, i, d))) d++;
+      if (d === 8) break;
+      pas[n++] = d; i += voisin[d];
+    }
+  }
+  TRAJET.n = n;
+  return TRAJET;
+}
+/** (230 a) L'ordre en cours du cœur H attend-il son corps ? Il est à la cellule la plus proche de sa cible, et sa cible est plus loin. */
+export function coeurAttend(monde, org, H) { const t = H.deplacement.y * monde.L + H.deplacement.x; return H.deplacement.actif !== 0 && H.cellule !== t && butDuCoeur(monde, org, H.cellule, t) === H.cellule; }
 
 /** Le nombre de pas dans le corps de org de la cellule a à la cellule b (8 voisines, pas ouverts) ; −1 hors de son corps. */
 export function distanceDansCorps(monde, org, a, b) {
@@ -1231,6 +1298,9 @@ export function coeurPresse(monde, org, h) {
  */
 export function rythmePas(monde, org, h) { return coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS; }
 
+// (230 b) la fin d'un ordre du joueur, dite : il est arrivé, ou plus aucun passage n'y mène
+function finirOrdre(monde, id, h, cellule, type) { if (id === 1) publier(monde, type, { org: id, coeur: h, cellule }); }
+
 /**
  * Étape des cœurs, tic ≡ 9 (mod 10), avant la migration de faim (J3-83) : chaque cœur dont le deplacerCoeur est actif
  * fait un pas vers sa cible, le long d'un plus court chemin dans son corps (la voisine la plus proche de la cible, la
@@ -1239,20 +1309,23 @@ export function rythmePas(monde, org, h) { return coeurAffame(monde, org, org.et
  * (décision 164 g du J3) Tant que ses pas sont gratuits (pasGratuit), il ne paie rien, trésor vide ou non, et va au rythme de sa marche de
  * faim : un pas aux tics ≡ pasFaim − 1 seulement ; (décision 165 e) un par seconde tant qu'une rivale le presse (rythmePas). Rassasié, le pas par
  * seconde revient, et le prix aussi, sauf si l'ordre a été donné affamé (décision 197 a). La faim lue est celle de la cellule qu'il quitte ; la marche de faim la compte ensuite sur celle où il arrive.
- * La cible atteinte, sortie du corps ou coupée de lui : le déplacement finit (au passage suivant pour un pas gratuit : la marche de faim n'en
- * ajoute pas un second au même tic). Un cœur ne change jamais de corps.
+ * La cible atteinte : le déplacement finit (au passage suivant pour un pas gratuit : la marche de faim n'en ajoute pas un second au même tic), et coeurArrive est publié.
+ * (Décision 230 b, lot T3-1) La cible sortie du corps du joueur ou coupée de lui : l'ordre reste, et le cœur va à la cellule de son corps la plus proche d'elle, où il attend
+ * (butDuCoeur). Plus aucun passage : l'ordre finit, et coeurArrete est publié. Avant : l'ordre tombait sans un mot. Un cœur ne change jamais de corps.
  */
 export function avancerDeplacements(monde) {
-  const orgs = monde.organismes, L = monde.L, tissu = monde.tissu, proprio = monde.proprio;
+  const orgs = monde.organismes, L = monde.L, tissu = monde.tissu;
   for (let id = 1; id < orgs.length; id++) {
     const org = orgs[id], cs = org.etat.coeurs;
     for (let h = 0; h < cs.length; h++) {
       const H = cs[h], D = H.deplacement;
       if (D.actif === 0) continue;
       const t = D.y * L + D.x, c = H.cellule;
-      if (c === t || c < 0 || proprio[t] !== id) { D.actif = 0; continue; }
-      const X = distancesDepuis(monde, org, t);
-      if (X.gen[c] !== X.g) { D.actif = 0; continue; }
+      if (c === t || c < 0) { D.actif = 0; if (c === t) finirOrdre(monde, id, h, t, 'coeurArrive'); continue; }
+      const but = butDuCoeur(monde, org, c, t);
+      if (but < 0) { D.actif = 0; finirOrdre(monde, id, h, t, 'coeurArrete'); continue; }
+      if (but === c) continue;   // il attend que son corps avance
+      const X = distancesDepuis(monde, org, but);
       const gratuit = pasGratuit(monde, org, H), rythme = rythmePas(monde, org, h);
       if (monde.tic % rythme !== rythme - 1 || (!gratuit && !(H.tresor[0] >= PRIX_PAS_COEUR))) continue;
       const j = pasOrdonne(monde, X, c);
@@ -1263,7 +1336,7 @@ export function avancerDeplacements(monde) {
       if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; org.etatJ2.comptes[CG_COEUR] += PRIX_PAS_COEUR; }
       tissu[c] = 0; tissu[j] = 1; H.cellule = j;
       publier(monde, 'coeurDeplace', { org: id, coeur: h, vers: j, cause: 'commande' });
-      if (j === t && !gratuit) D.actif = 0;
+      if (j === t && !gratuit) { D.actif = 0; finirOrdre(monde, id, h, t, 'coeurArrive'); }
     }
   }
 }
