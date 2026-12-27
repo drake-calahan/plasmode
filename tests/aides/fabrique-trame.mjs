@@ -63,6 +63,7 @@
 //   Clé `passages` (champ 59, décision 199 b : 6 lignes au plus de 18 entiers au plus, colonnes PS_*) ; ce qui n'est pas donné vaut −1.
 //   Clés `repas` (champ 57, décision 218 : `{ case : valeur }`, RP_*), `repasFlocons` (lignes de 3 entiers, RF_* ; −1 sans) et `repasPhrase` (un nombre, PHRASES_LAME).
 //   Clé `traitsAnnonces` (champ 61, décision 224 d : lignes de 6 nombres, TC_* ; −1 sans).
+//   Clés `rivale` (champ 62, décision 258 : un numéro et sa souche), `venues` (lignes de 5, VN_*) et `colonies` (lignes de 3, CN_*) ; −1 sans.
 //   Clé `porteeLame` (champ 53 : un nombre, une fonction (x, y, i) ou un tableau de N octets, PL_*) ; sans elle, celle de la carte (portee-lame.mjs).
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
@@ -375,7 +376,7 @@ export function fabriquerTrame(d, tampon) {
     });
   }
   // 50. Ordres et routes (sprint S1, lot S1-1a).
-  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages', 'trajets', 'repas', 'repasFlocons', 'repasPhrase', 'traitsAnnonces'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages', 'trajets', 'repas', 'repasFlocons', 'repasPhrase', 'traitsAnnonces', 'rivale', 'venues', 'colonies'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
     const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
     for (let r = 0; r < P.ordres.lignes; r++) {
@@ -404,6 +405,11 @@ export function fabriquerTrame(d, tampon) {
   if (P.traitsAnnonces !== undefined) {
     const L = liste(d.s1?.traitsAnnonces, P.traitsAnnonces.lignes, 'lignes de traitsAnnonces'), n = P.traitsAnnonces.largeur;
     for (let c = 0; c < P.traitsAnnonces.lignes * n; c++) ecrire('traitsAnnonces', c, L[Math.floor(c / n)]?.[c % n] ?? -1);
+  }
+  // 62. Où vient la rivale, et tes colonies (décision 258) : −1 partout sans description.
+  if (P.venues !== undefined) for (const nom of ['rivale', 'venues', 'colonies']) {
+    const Z = P[nom], L = liste(nom === 'rivale' ? (d.s1?.rivale === undefined ? [] : [d.s1.rivale]) : d.s1?.[nom], Z.lignes, `lignes de ${nom}`);
+    for (let c = 0; c < Z.lignes * Z.largeur; c++) ecrire(nom, c, L[Math.floor(c / Z.largeur)]?.[c % Z.largeur] ?? -1);
   }
   // 55. Comptes du gain (décision 194 b) : 0 partout sans description.
   for (const nom of ['echeances', 'budget', 'vivres', 'chemins', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages', 'trajets']) {

@@ -41,18 +41,18 @@ function scene({ souche = CARMIN, objectif = STOCK, flocons = [[40, 20, 50]], bo
   return { monde, joueur, elle, L, ix: (x, y) => y * L + x };
 }
 const lire = s => { const tampon = new ArrayBuffer(F.tailleTrame(s.monde.L, s.monde.H)), E = creerEcrivain(s.monde, [tampon]); ecrireTrame(E, 0); return creerLecteur().lire(tampon); };
-const venues = v => { const r = []; for (let b = 0; b < v.venues.length; b += F.VE_LARGEUR) if (v.venues[b + F.VE_NUMERO] >= 0) r.push(Array.from(v.venues.subarray(b, b + F.VE_LARGEUR))); return r; };
+const venues = v => { const r = []; for (let b = 0; b < v.venues.length; b += F.VN_LARGEUR) if (v.venues[b + F.VN_NUMERO] >= 0) r.push(Array.from(v.venues.subarray(b, b + F.VN_LARGEUR))); return r; };
 const colonies = v => { const r = []; for (let b = 0; b < v.colonies.length; b += F.CN_LARGEUR) if (v.colonies[b + F.CN_NUMERO] >= 0) r.push(Array.from(v.colonies.subarray(b, b + F.CN_LARGEUR))); return r; };
 const { vient, bord, dessus } = F.ETATS_VENUE ?? {}, { sans, reliee, coupee } = F.ETATS_COLONIE ?? {};
 
 test('258 (b), champ 62 : la forme, la place et la taille ; docs/v2/trame.md le dit', () => {
   for (const [W, H] of [[104, 104], [114, 114]]) {
     const d = F.disposition(W, H), c = d.champs.at(-1), N = W * H;
-    assert.equal(c.numero, 62); assert.equal(c.nom, 'venues'); assert.equal(c.decalage, 80 * N + 20208); assert.equal(c.longueur, 248); assert.equal(d.taille, 80 * N + 20456);
+    assert.equal(c.numero, 62); assert.equal(c.nom, 'venues'); assert.equal(c.decalage, 80 * N + 20208); assert.equal(c.longueur, 296); assert.equal(d.taille, 80 * N + 20504);
     assert.deepEqual(c.parties.map(p => (typeof p === 'string' ? p : p.nom)), ['rivale', 'venues', 'colonies']);
-    assert.deepEqual([d.parties.rivale, d.parties.venues, d.parties.colonies].map(p => [p.type, p.lignes, p.largeur]), [['Int32', 1, F.RI_LARGEUR], ['Int32', F.VE_LIGNES, F.VE_LARGEUR], ['Int32', F.CN_LIGNES, F.CN_LARGEUR]]);
+    assert.deepEqual([d.parties.rivale, d.parties.venues, d.parties.colonies].map(p => [p.type, p.lignes, p.largeur]), [['Int32', 1, F.RI_LARGEUR], ['Int32', F.VN_LIGNES, F.VN_LARGEUR], ['Int32', F.CN_LIGNES, F.CN_LARGEUR]]);
   }
-  const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`rivale`', '`venues`', '`colonies`', '80·N + 20 456 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`rivale`', '`venues`', '`colonies`', '80·N + 20 504 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('258 (a), champ 62 : la rivale montrée, son numéro et sa souche ; Azur ou Carmin, en vue ou non ; −1 sans elle', () => {
@@ -63,13 +63,15 @@ test('258 (a), champ 62 : la rivale montrée, son numéro et sa souche ; Azur ou
 
 test('258 (b), champ 62 : elle avance vers un flocon (six cases gagnées en 20 s, à 16 cases ou moins), même hors de ta vue ; elle est au bord ; elle est dessus', () => {
   // une case toutes les 2 s : dix cases en 20 s ; le bout de son bras à 16 cases du flocon, puis à 17
-  assert.deepEqual(venues(lire(scene({ bout: 56 }))), [[0, vient, 0, 0]]); assert.deepEqual(venues(lire(scene({ bout: 57 }))), []);
+  assert.deepEqual(venues(lire(scene({ bout: 56 }))), [[0, vient, 0, 0, 1]]); assert.deepEqual(venues(lire(scene({ bout: 57 }))), []);
   // six cases en 20 s : elle vient ; cinq : non
-  assert.deepEqual(venues(lire(scene({ bout: 50, pas: 34 }))), [[0, vient, 0, 0]]); assert.deepEqual(venues(lire(scene({ bout: 50, pas: 40 }))), []);
+  assert.deepEqual(venues(lire(scene({ bout: 50, pas: 34 }))), [[0, vient, 0, 0, 1]]); assert.deepEqual(venues(lire(scene({ bout: 50, pas: 40 }))), []);
   // à cinq cases, au bord, qu'elle avance ou non ; à six, il faut qu'elle avance
-  assert.deepEqual(venues(lire(scene({ bout: 45, pas: 400 }))), [[0, bord, 0, 0]]); assert.deepEqual(venues(lire(scene({ bout: 46, pas: 400 }))), []);
+  assert.deepEqual(venues(lire(scene({ bout: 45, pas: 400 }))), [[0, bord, 0, 0, 1]]); assert.deepEqual(venues(lire(scene({ bout: 46, pas: 400 }))), []);
   // sur une de ses cases : dessus
-  assert.deepEqual(venues(lire(scene({ bout: 42 }))), [[0, dessus, 0, 0]]);
+  assert.deepEqual(venues(lire(scene({ bout: 42 }))), [[0, dessus, 0, 0, 1]]);
+  // un flocon plus près de son cœur que du tien le dit : (43, 20) est à 37 cases des deux, (44, 20) à 38 et 36
+  assert.deepEqual(venues(lire(scene({ bout: 53, flocons: [[43, 20, 50]] }))), [[0, vient, 0, 0, 1]]); assert.deepEqual(venues(lire(scene({ bout: 53, flocons: [[44, 20, 50]] }))), [[0, vient, 0, 0, 0]]);
   // un flocon vide n'attire pas un mot
   const s = scene({ bout: 50 }); for (let k = 0; k < s.monde.K; k++) for (let i = 0; i < s.monde.N; i++) if (s.monde.gisement[i] === 1) s.monde.reserve[k][i] = 0; s.monde.etat.gisements[1].reste = 0; assert.deepEqual(venues(lire(s)), []);
   // ce qui n'est plus relié à son cœur ne vient nulle part
@@ -80,12 +82,13 @@ test('258 (b), champ 62 : elle avance vers un flocon (six cases gagnées en 20 s
 
 test('258 (b), champ 62 : une colonie est plus près des autres : trois cases gagnées en 20 s, à 8 cases ou moins ; et ce que tu y tiens', () => {
   const f = [];                                      // la colonie seule, en (24, 20) ; le joueur y a trois cases (x 22 à 24)
-  assert.deepEqual(venues(lire(scene({ flocons: f, bout: 32 }))), [[0, vient, 3, 1]]); assert.deepEqual(venues(lire(scene({ flocons: f, bout: 33 }))), []);
-  assert.deepEqual(venues(lire(scene({ flocons: f, bout: 32, pas: 60 }))), [[0, vient, 3, 1]]); assert.deepEqual(venues(lire(scene({ flocons: f, bout: 32, pas: 100 }))), []);
+  assert.deepEqual(venues(lire(scene({ flocons: f, bout: 32 }))), [[0, vient, 3, 1, 1]]); assert.deepEqual(venues(lire(scene({ flocons: f, bout: 33 }))), []);
+  assert.deepEqual(venues(lire(scene({ flocons: f, bout: 32, pas: 60 }))), [[0, vient, 3, 1, 1]]); assert.deepEqual(venues(lire(scene({ flocons: f, bout: 32, pas: 100 }))), []);
 });
 
 test('258 (c), champ 62 : une colonie reliée à ton cœur compte ; coupée, ses cases ne comptent plus, au tic même ; sans une case, elle n\'est pas à toi', () => {
   const s = scene({ sans: true }), g = 1; assert.deepEqual(colonies(lire(s)), [[g, reliee, 3]]);
+  for (let a = 0; a < s.joueur.n; a++) s.monde.provision[1][s.joueur.liste[a]] = 1;
   const avant = stockCompte(s.monde, s.joueur, 1);
   mourir(s.monde, s.joueur, s.ix(15, 20)); composerCorps(s.monde); s.monde.tic++;
   assert.deepEqual(colonies(lire(s)), [[g, coupee, 3]]); assert.ok(stockCompte(s.monde, s.joueur, 1) < avant);

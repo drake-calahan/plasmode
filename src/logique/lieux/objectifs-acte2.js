@@ -100,6 +100,9 @@ export function stockCompte(monde, org, k, enCiterne = false) {
   return STOCK[0];
 }
 
+/** (Décision 258 c) Les cases du corps compté de org sur chaque gisement (numéro du monde), pour le champ 62 : ce que le stock de l'objectif voit de chaque colonie. Le tableau est celui du travail, refait à chaque appel. */
+export function casesComptees(monde, org) { marquerCorps(monde, org); return monde.travail.acte2.compteG; }
+
 /**
  * (Sprint S1, § 2.17) Les deux stocks de stockCompte d'un seul parcours, dans sortie[0] (tout le corps compté) et sortie[1]
  * (la part en Citerne) : le champ 49 de la trame (budget.js), la même grandeur que l'objectif.

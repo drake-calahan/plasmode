@@ -53,6 +53,7 @@ import {
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { cheminsDuRepas } from './repas.js';
 import { releveCoups } from './coups.js';
+import { ecrireVenues } from './venues.js';
 import { vivres, affamee } from './rivales/rivale.js';
 import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, cellulesSansAppel, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { nbJalons } from './route.js';
@@ -573,7 +574,8 @@ function ecrireJ3(v, monde, org) {
   // 51 (décision 162 e) : où en est son cœur ; et ses lambeaux, éteints au champ 2 (décision 163 i)
   ecrireVivres(monde, visee, org, v);
   ecrireRepas(monde, visee, v);   // 57 (décision 218) : ce qui nourrit ce cœur, tant qu'il est en vue
-  ecrireTraitsAnnonces(monde, org, v.traitsAnnonces);   // 60 (décision 224 d) : où va couper une rivale
+  ecrireTraitsAnnonces(monde, org, v.traitsAnnonces);   // 61 (décision 224 d) : où va couper une rivale
+  ecrireVenues(monde, visee, org, v);   // 62 (décision 258 b et c) : où elle vient, et quelles colonies comptent
   // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
   ecrireOrdres(monde, org, v.ordres, monde.tic);
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
