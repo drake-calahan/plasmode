@@ -34,7 +34,9 @@ test('T3-3, 2 : gagnée, l\'avance, puis son allure en deux temps et ce qui l\'a
   const g = partie([debut, { ...LENT, s: 270 }, { ...VITE, s: 220, forte: true }]); assert.deepEqual(carte(g, 'objectif'), [tete, compte, lent, 'Puis 1 pas toutes les 2 s : tu as choisi [Garde Forte] quand il restait 7:18.']);
   const b = partie([debut, { ...LENT, s: 270 }, { ...VITE, s: 220, tenu: true }]); assert.deepEqual(carte(b, 'objectif'), [tete, compte, lent, 'Puis 1 pas toutes les 2 s : ton bras est arrivé quand il restait 7:18.']);
   // la Garde prise bien avant qu'il ne coure, ou ton bras arrivé bien avant : la carte ne le leur attribue pas
-  const n = partie([debut, { ...LENT, s: 60 }, { ...LENT, s: 210, forte: true, tenu: true, a: A.vide }, { ...VITE, un: 1, s: 106, forte: true, tenu: true }]); assert.deepEqual(carte(n, 'objectif').slice(1), [compte, 'D\'abord 1 pas toutes les 6 s : ton Trésor était presque vide.', 'Puis, quand il restait 7:18, 1 pas par seconde.']);
+  const n = partie([debut, { ...LENT, s: 150, a: A.vide }, { ...LENT, s: 120, forte: true, tenu: true, a: A.vide }, { ...VITE, un: 1, s: 106, forte: true, tenu: true }]); assert.deepEqual(carte(n, 'objectif').slice(1), [compte, 'D\'abord 1 pas toutes les 6 s : ton Trésor était presque vide.', 'Puis, quand il restait 7:18, 1 pas par seconde.']);
+  // Forte un moment, quittée, puis reprise : c'est la reprise qui compte ; et ce qui le ralentissait, le plus longtemps
+  const deuxFois = partie([debut, { s: 60, un: 6, a: A.attend, forte: true }, { ...LENT, s: 210 }, { ...VITE, s: 220, forte: true }]); assert.deepEqual(carte(deuxFois, 'objectif').slice(2), [lent, 'Puis 1 pas toutes les 2 s : tu as choisi [Garde Forte] quand il restait 7:18.']);
   // les deux à la fois : la plus proche du changement
   const d = partie([debut, { ...LENT, s: 258 }, { ...LENT, s: 12, forte: true }, { ...VITE, s: 220, forte: true, tenu: true }]); assert.match(carte(d, 'objectif')[3], /ton bras est arrivé quand il restait 7:18/);
   // ton bras arrivé, ton cœur ne court qu'un peu plus tard (deux à six pouls, mesuré) : c'est bien lui, à son heure ; quinze pouls plus tard, non
@@ -47,7 +49,7 @@ test('T3-3, 2 : gagnée, l\'avance, puis son allure en deux temps et ce qui l\'a
 });
 test('T3-3, 2 : gagnée d\'une seule allure, elle le dit ; un petit écart, ou moins d\'une minute d\'un côté, n\'en fait pas deux ; sans ordre donné, l\'avance seule', () => {
   const une = partie([{ s: 12, ordre: false }, { s: 450, un: 3, a: A.court }]); assert.deepEqual(carte(une, 'objectif'), ['Ton cœur est sorti avec 4:18 d\'avance.', 'Ce qui a compté : l\'allure de ton cœur, 1 pas toutes les 3 s du départ à la sortie.']);
-  assert.equal(deuxAllures(partie([{ s: 240, un: 3, a: A.court }, { s: 240, un: 2, a: A.court }])).a, -1, 'une fois et demie : la même'); assert.equal(deuxAllures(partie([{ ...LENT, s: 48 }, { ...VITE, s: 300 }])).a, -1, 'moins d\'une minute'); assert.ok(deuxAllures(partie([{ ...LENT, s: 66 }, { ...VITE, s: 300 }])).a > 0);
+  assert.equal(deuxAllures(partie([{ s: 240, un: 3, a: A.court }, { s: 240, un: 2, a: A.court }], { pas: 400 })).a, -1, 'une fois et demie : la même'); assert.equal(deuxAllures(partie([{ ...LENT, s: 48 }, { ...VITE, s: 300 }])).a, -1, 'moins d\'une minute'); assert.ok(deuxAllures(partie([{ ...LENT, s: 66 }, { ...VITE, s: 300 }])).a > 0);
   assert.equal(deuxAllures(partie([{ ...VITE, s: 200 }, { ...LENT, s: 200 }])).a, -1, 'il a ralenti : ce n\'est pas ce qui l\'a fait gagner');
   assert.equal(deuxAllures(partie([{ s: 100, ordre: false }])), null); assert.deepEqual(carte(partie([{ s: 100, ordre: false }]), 'objectif'), ['Ton cœur est sorti avec 10:20 d\'avance.']);
 });
