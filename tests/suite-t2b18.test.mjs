@@ -62,6 +62,7 @@ test('T2b-18, 2 : seul « Peu de sucre » attend : l\'autre épingle levée, un 
   // le bras repart, l'autre passe toujours d'abord ; il s'arrête de nouveau, le sucre manque : c'est un autre arrêt, il n'attend pas (sept silences de plus sinon)
   const reparti = etatNeuf(); for (let t = 300; t < 400; t++) suivreEtat(reparti, t, rang('dabord'), t < 340, 5, () => true); assert.equal(dit(reparti, 400, 'sucre', true), 'sucre');
   const plusTot = apres('sucre').m; suivreEtat(plusTot, 200, RIEN, false, -1, () => false); assert.equal(dit(plusTot, 260, 'sucre', false), 'sucre');
+  assert.equal(dit(apres('sucre').m, 200, 'sucre', false), 'sucre', 'reprise en plein arrêt : rien n\'attend le tic 409');
 });
 
 // ---------------------------------------------------------------- (3) toucher « 2 bras coupés »
