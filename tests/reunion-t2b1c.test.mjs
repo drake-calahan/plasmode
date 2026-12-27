@@ -72,14 +72,23 @@ test('réunion : dans un lieu où l\'Appel ne va pas droit, rien ne change — L
   s.appeler(30, 8); t.appeler(30, 8); assert.deepEqual(t.org.attrait, s.org.attrait);
 });
 
-// Vu sur la vraie page (Premier contact, graine 1) : le trait de l'Appel contournait Azur, et sa Poussée se refusait d'un « Azur lui barre le passage ». La Poussée vise au plus court, murs seuls
-// comptés, et se refuse quand ce chemin-là bute (décision 197 b) ; l'Appel, lui, fait le tour. Le refus parle donc du chemin de la Poussée, pas du passage du bras.
-test('réunion : l\'Appel contourne Azur, sa Poussée bute sur elle — le refus dit que c\'est son chemin qui bute, pas que le passage est fermé', () => {
-  const s = scene(TRONC), { monde: m, org } = s, azur = creerCorps(m, { nom: 'azur' });
-  poser(m, azur, [...segment(66, 10, 66, 50), ...segment(67, 10, 67, 50), ...segment(68, 10, 68, 50)]); coeurEn(m, azur, 66, 10); composerCorps(m);
-  const e = s.appeler(80, 34), sommets = e.passage.filter(x => x >= 0).length / 2; assert.ok(sommets >= 3, `le passage tourne : ${e.passage}`);
-  org.etat.coeurs[0].tresor[0] = 50; const r = s.commander({ type: 'pousser', epingle: e.n }); assert.deepEqual(r, [['refus', RAISONS.rivaleDevant]]);
-  assert.ok(m.travail.cheminPoussee.dOuvert < LOIN, 'un passage reste ouvert');
-  const dit = texteRefus(COMMANDES.pousser, RAISONS.rivaleDevant, 0, true, null, { detail: azur.id, tic: m.tic, souche: 2 }).replaceAll('\u00a0', ' ');
+// Vu sur la vraie page (Premier contact, graine 1) : le trait de l'Appel contournait Azur, et sa Poussée se refusait d'un « Azur lui barre le passage ». La Poussée visait au plus court, murs seuls
+// comptés, et se refusait quand ce chemin-là bute (décision 197 b) ; l'Appel, lui, fait le tour. (Refondu, décision 211 d : la Poussée du joueur fait le tour aussi, là où son Appel va droit. Forme
+// d'avant : `scene(TRONC)`, où l'Appel va droit, refusait la Poussée, `[['refus', RAISONS.rivaleDevant]]`.) Là où elle se refuse encore, le refus parle du chemin de la Poussée, pas du passage du bras.
+test('réunion : l\'Appel contourne Azur, sa Poussée aussi (211 d) ; là où elle bute encore sur elle, le refus dit que c\'est son chemin qui bute, pas que le passage est fermé', () => {
+  const avecAzur = o => {
+    const s = scene(TRONC, o), { monde: m } = s, azur = creerCorps(m, { nom: 'azur' });
+    poser(m, azur, [...segment(66, 10, 66, 50), ...segment(67, 10, 67, 50), ...segment(68, 10, 68, 50)]); coeurEn(m, azur, 66, 10); composerCorps(m);
+    const e = s.appeler(80, 34); s.org.etat.coeurs[0].tresor[0] = 50; return { s, m, azur, e, pousser: () => s.commander({ type: 'pousser', epingle: e.n }) };
+  };
+  const a = avecAzur({}), sommets = a.e.passage.filter(x => x >= 0).length / 2; assert.ok(sommets >= 3, `le passage tourne : ${a.e.passage}`);
+  assert.deepEqual(a.pousser().map(([type]) => type), ['poussee']);
+  const W = a.m.travail.cheminPoussee, faites = [...W.cellules.subarray(0, W.n)], but = 34 * L + 80; assert.ok(W.n >= 3);
+  for (const c of faites) for (let d = 0; d < 8; d++) assert.notEqual(a.m.proprio[c + a.m.voisin[d]], a.azur.id, `(${c % L}, ${Math.floor(c / L)}) touche Azur`);
+  assert.ok(W.ouvert[faites.at(-1)] < W.dOuvert && !faites.includes(but), 'il avance par le passage ouvert');
+  // l'Appel n'y va pas droit : la règle d'avant
+  const b = avecAzur({ droit: 0 }); assert.deepEqual(b.pousser(), [['refus', RAISONS.rivaleDevant]]);
+  assert.ok(b.m.travail.cheminPoussee.dOuvert < LOIN, 'un passage reste ouvert');
+  const dit = texteRefus(COMMANDES.pousser, RAISONS.rivaleDevant, 0, true, null, { detail: b.azur.id, tic: b.m.tic, souche: 2 }).replaceAll('\u00a0', ' ');
   assert.equal(dit, 'Elle n\'y poussera rien : son chemin bute sur Azur. Mords-la ou coupe-la.');
 });
