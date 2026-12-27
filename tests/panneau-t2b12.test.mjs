@@ -61,7 +61,7 @@ test('T2b-12, 4 : « coupé de toi », « perdu », « vide » et « Fragment co
 });
 
 // ---------------------------------------------------------------- décision 228 (e) : « Trésor 12 / 15 S : rien n'y arrive », à côté de « + 3 S par pouls »
-// Treize réponses de lecteurs neufs la disent incompréhensible. Relevé d'avant (rapport, point 5) : sur 1 183 pouls, 225 fois ; le corps grandissait ou épaississait 145 fois, gardait le sucre 80 fois.
+// Treize réponses de lecteurs neufs la disent incompréhensible. Relevé d'avant (t2b12-tresor.jsonl) : sur 2 512 pouls, elle s'écrit 534 fois, et « reste à » à côté d'un gain, 414 fois.
 test('228 (e) : un gain, et un Trésor qui ne bouge pas : la ligne dit où va le gain, comme la rangée du corps : au corps s\'il grandit ou épaissit, en sucre s\'il le garde ; sans gain, ou quand le bilan ne tranche pas, « reste à »', () => {
   const S = SENS_TRESOR, n = k => corpsSur([], k), dit = (o, q = {}) => jouer([pouls({ tresor: 6, ...q }), pouls({ tresor: 6, ...q, ...o })]).at(-1);
   for (const phi of [0.4, 0.7]) for (const [o, texte, sens] of [[{ corps: n(44) }, /grandit/, S.corps], [{ m: 1.2 }, /épaissit/, S.corps], [{}, /garde du sucre/, S.sucre], [{ corps: n(38) }, /garde du sucre/, S.sucre]]) {

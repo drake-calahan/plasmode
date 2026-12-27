@@ -7,7 +7,7 @@
 //           « maigrissent : − 2 S » quand Azur prenait 10 S, ni un vert à une chute de moitié : le septième joueur neuf, si.)
 //   194-2 : la cause écrite au pouls d'une baisse où elle naît ou change est la perte la plus lourde ; sa part, à 1 S près ; et elle existe (son flocon est vide, coupé du cœur…) ; toutes trois dans le même livre,
 //           d'un pouls ou de deux (forme d'avant : de deux) ;
-//   les mots du gain et du Trésor (194 a) : le corps grandit, garde du sucre, maigrit… et rien n'arrive au Trésor ;
+//   les mots du gain et du Trésor (194 a) : le corps grandit, garde du sucre, maigrit… et où va un gain qui n'arrive pas au Trésor (228 e) ;
 //   198 (c) : « Ton Trésor a payé ta Poussée. » se dit quand elle a payé dans ce pouls et qu'il a baissé (`poussees`, `pousseesJustes`), et se tait sinon (`pousseesTues` : elle devait le dire) ;
 //   199 (a, 3) : la phrase d'un cœur affamé qui reste en place, au tic où le carnet la reçoit (`faims`, `faimsJustes`) : « dépense plus qu'il ne gagne » d'un gain négatif, « ne reçoit rien » d'un cœur qui n'a
 //           pas pris un demi-S au dernier pouls, « a faim » d'un Trésor vide, « peu de sucre » de trois pouls de faim, « Pose un Appel » s'il en reste un ; lu dans le monde ;

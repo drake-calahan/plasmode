@@ -169,7 +169,7 @@ const MUTATIONS = [
   ['P2', 'un signe change de place à la première meilleure place', SI, 'PATIENCE = 10;', 'PATIENCE = 1;', front],
   ['P3', 'un signe sous un panneau y reste sa seconde', SI, '(o.cede || touche(o, o.ax + o.dx, o.ay + o.dy, panneaux))', 'o.cede', coupe],
   ['P4', 'aucune réserve n\'est un panneau', SI, 'panneaux = reserves.n;', '', coupe],
-  ['P5', 'les panneaux ne se mesurent que sous une bulle', 'src/interface/ecran-j2.js', ' || muets !== null);', ');', ['tests/fenetre-s1.test.mjs']],
+  ['P5', 'les panneaux ne se mesurent que sous une bulle', 'src/interface/ecran-j2.js', ' || muets !== null || m.feuille != null);', ' || m.feuille != null);', ['tests/fenetre-s1.test.mjs']],
   ['T1', 'un contact sans perte se tait', SI, 'return frontCalme(soucheDe(vue, org));', 'return null;', front],
   // A : ce qui est à Azur (206 b et c, 204 c)
   ['A1', 'son cœur n\'a pas de signe', SI, 'if (i >= 0) { const o = demander(\'coeurAzur\'', 'if (false) { const o = demander(\'coeurAzur\'', azur],
