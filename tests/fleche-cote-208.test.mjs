@@ -58,10 +58,10 @@ test('208 b, 2, retouche 2 : elle reste trois secondes au moins, et deux seconde
   assert.equal(vie(t => t < 310), 30, 'une cause d\'une seconde : trois secondes'); assert.equal(vie(t => t <= 350), 62, 'cause jusqu\'au tic 350 : du tic 309 au tic 370');
   assert.equal(vie(t => t < 330 || (t >= 345 && t < 360) || t >= 375), 191, 'des trous de moins de deux secondes ne la font pas clignoter');
 });
-test('208 b, 2, retouche 2 : l\'autre camp perd le premier : elle ne se retourne qu\'après une seconde, et pas avant ses trois secondes', () => {
+test('208 b, 2 et 216 a : l\'autre camp perd le premier : elle se retourne aussitôt', () => {
+  // (forme d'avant, retouche 2 du 26/12 : « après une seconde, et pas avant ses trois secondes » ; elle montrait l'ancien gagnant, tests/fleche-216.test.mjs)
   const signes = creerSignes(), couleur = (t, K) => fleches(pageDe(lire(K, { tic: t }), { signes })).map(o => o.couleur).join(), A = [[66, 52, 1]], B = [[66, 52, 2], [67, 52, 1]];
-  for (let t = 300; t <= 312; t++) couleur(t, A); for (let t = 313; t < 339; t++) assert.equal(couleur(t, B), BLEU, `tic ${t} : elle a moins de trois secondes`); assert.equal(couleur(339, B), OR);
-  for (let t = 340; t < 380; t++) assert.equal(couleur(t, B), OR); for (let t = 380; t < 390; t++) assert.equal(couleur(t, A), OR, `tic ${t} : l'autre camp depuis moins d'une seconde`); assert.equal(couleur(390, A), BLEU);
+  for (let t = 300; t <= 312; t++) couleur(t, A); for (let t = 313; t < 380; t++) assert.equal(couleur(t, B), OR, `tic ${t}`); for (let t = 380; t < 391; t++) assert.equal(couleur(t, A), BLEU, `tic ${t}`);
 });
 test('208 b, 2, retouche 2 : elle ne change pas de place tant que le combat est le même, quelle que soit la cellule qui tombe', () => {
   for (const [l, h] of TAILLES) { const signes = creerSignes(), S = SCENES[1], P = []; for (let t = 300; t < 420; t++) { const x = 55 + Math.floor((t % 40) / 8), q = pageDe(scene(S, [[x, 51, 1], [x === 55 ? 60 : 55, 51, 2]], { tic: t }), { l, h, signes }), [o] = fleches(q); if (o) { P.push([Math.round(o.x), Math.round(o.y)]); duCote(q, o, [x, 51], 'elle', `${l}, tic ${t}`); } } assert.equal(P.length, 111); assert.equal(new Set(P.map(String)).size, 1, `${l} : ${[...new Set(P.map(String))].join(' puis ')}`); }
