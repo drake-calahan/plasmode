@@ -68,7 +68,7 @@ export function jouer(plan, graine, { fin = null } = {}) {
   const J = m.organismes[JOUEUR], A = m.organismes[AZUR], H = A.n > 0 ? coeursAzur(m) : [], revele = J.revele;
   F.fin = H.map(h => { let ombre = false; corps(m, AZUR, h, i => { for (const [dx, dy] of PAS) { const j = i + dx + dy * m.L; if (m.mur[j] === 0 && revele[j] === 0) ombre = true; } });
     const g = m.gisement[h], b = mange(m, h); return { mange: b, dessus: g > 0 && ((b >> (g - 1)) & 1) === 1, vu: revele[h] !== 0, ombre, trait: r.issue.etat === 'gagne' ? null : brasTranchable(m, h) }; });
-  Object.assign(F, { etat: r.issue.etat, cause: r.issue.cause, tic: r.issue.tic, coeurs: H.length, coeursToi: J.etat.coeurs.filter(c => c.cellule >= 0).length, cellules: [J.n, A.n], epargnee: A.etatJ2.epargnee === true, toiFin: tient(m, JOUEUR), coupes: r.coupes, morsures: r.morsures.filter(x => x.pris > 0), ecarts: r.ecarts.length });
+  Object.assign(F, { etat: r.issue.etat, cause: r.issue.cause, tic: r.issue.tic, coeurs: H.length, coeursToi: J.etat.coeurs.filter(c => c.cellule >= 0).length, cellules: [J.n, A.n], epargnee: A.etatJ2.epargnee === true, toiFin: tient(m, JOUEUR), coupes: r.coupes, morsures: r.morsures.filter(x => x.pris > 0), vaines: r.morsures.filter(x => !(x.pris > 0)).map(x => x.tic), ecarts: r.ecarts.length });
   const carte = carteFinLieuModele({ rang: rangLieu('contact'), cause: r.issue.cause, tic: r.issue.tic, pic: 0, choix: s.choix, azur: s });
   return { plan, graine, titre: carte.titre, carte: carte.lignes.slice(3), faits: F };
 }

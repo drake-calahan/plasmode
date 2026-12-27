@@ -35,7 +35,11 @@ test('194, point 4 : gagnée par la faim et par la pression à la suite — la c
   assert.deepEqual(lire('assaut', 306).carte, ['Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.']);
 });
 test('194, point 4 : déjà affamée quand ta Morsure tue une de ses cellules — la carte ne crédite pas ta Morsure (forme d\'avant : « ta Morsure de 5:18 (− 2 S pour Azur) », le S que la blessure venait de verser au sol)', () => {
-  assert.deepEqual(lire('assaut', 245).carte, [FAIM, 'Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun.']);
+  // (refondu, lot T2b-7, décisions 210, 212 a et 215 b : à la graine 245, ta Morsure de 6:31 prend maintenant 104 S avant la faim. Forme d'avant : assaut 245, la même carte.) Que la partie soit
+  // bien de cette sorte se lit maintenant : à 4:56, 4:57 et 4:59, une cellule tuée qui ne prend rien, pendant sa faim
+  const { p, carte } = lire('assaut', 207), F = p.faits, k = F.faim.lastIndexOf(0) + 1;
+  assert.deepEqual(carte, [FAIM, 'Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun.']);
+  assert.deepEqual(F.vaines.filter(t => t > F.pas[k]), [2961, 2971, 2991]);
 });
 test('194 (e), point 4 : perdue au temps — depuis quand elle mangeait, et le geste de cette partie-là : trancher, reposer, presser', () => {
   const { p, carte } = lire('attendre3', 305);
