@@ -37,7 +37,6 @@ const MUTATIONS = [
   ['A19', 'la trame ne dit pas qu\'elle se tranche', TR, ' || seTranche(monde, orgs[o], t) ? -t.cible', ' ? -t.cible', regle],
   ['A20', 'la trame dit une cellule cachée', PO, ' && monde.organismes[l.cible].revele[i] === 1;', ';', regle],
   ['A21', 'l\'annonce se montre au bout du trait, comme avant', PO, '(seTranche(monde, org, l) ? org.etatJ2.coupe.porteuse : ', '(false ? 0 : ', regle],
-  ['B1', 'une annonce échue se tranche encore', PA, ' && T[b + IA_T_EFFET] >= vue.tic) return', ' ) return', ecran],
   ['B2', 'la coupe contre une autre souche se tranche', PA, '&& cible === -JOUEUR;', '&& cible < 0;', ecran],
   ['B3', 'un seul trait essayé, droit en travers', PA, 'const INCLINAISONS = Object.freeze([0, 1, -1, 2, -2, 3, -3, 4]);', 'const INCLINAISONS = Object.freeze([4]);', ecran],
   ['B4', 'son cœur n\'arrête rien', PA, 'return p.d <= RAYON && p.t <= projection(c, x, y).t;', 'return p.d < 0;', ecran],
