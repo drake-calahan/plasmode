@@ -1,5 +1,6 @@
 // Décision 163 (f) à (k) du J3 (cahier, § 0.45 ; docs/v2/s1/lot-163b.md) : les fumées des trois outils du lot, les sondes cause-163.mjs et
 // cartes-163.mjs (ajoutée après contre-163b.md) et les mutations-163b.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

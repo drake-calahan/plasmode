@@ -4,6 +4,7 @@
 // Ce qu'une coupe prend : le S que ce cœur atteint par son corps juste avant, moins ce qu'il atteint juste après, les cellules coupées ôtées et rien
 // d'autre changé. « Les derniers S » : il n'atteint plus rien après. Les essais dus par contre-163b-b.md (m2) : T5, T13, T14, T15, T17.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b3b.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

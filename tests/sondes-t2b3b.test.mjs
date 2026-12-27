@@ -1,5 +1,6 @@
 // Tâche T2b-3b (décision 194 d, e, f, docs/v2/s1/lot-t2b-3b.md) : les fumées de ses sondes. Celle de verite-194.mjs est tests/verite-194.test.mjs, la mesure de coups-194.mjs
 // est rejouée par tests/coups-194.test.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

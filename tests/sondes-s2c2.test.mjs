@@ -1,5 +1,6 @@
 // Tâche S1-2c2 (décisions 164 h, 166, 168 c et d, 169 b et c) : les fumées des outils dont docs/v2/s1/lot-s1-2c2.md cite les chiffres. Celle du mode
 // `contact` d'ordre-164.mjs (168 c) vit avec l'outil, tests/sondes-164.test.mjs ; celle de merci-contact-v1.mjs, tests/victoires-v1.test.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

@@ -1,6 +1,7 @@
 // Décision 194 (a, b, c) du J3 (cahier, § 0.76) : le gain dit où il va, et pourquoi il baisse ; au panneau Économie, sur la feuille qu'il ouvre, et nulle part sur la carte. Les parties sont
 // jugées par tools/sondes/juger-194.mjs, qui lit le texte écrit à l'écran et le compare au livre de comptes tenu dans le monde (gain-194.mjs) ; les phrases, une à une, sur des pouls
 // fabriqués (tests/aides/gain-194.mjs). Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b3a.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';

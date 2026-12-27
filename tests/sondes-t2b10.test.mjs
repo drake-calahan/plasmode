@@ -1,4 +1,5 @@
 // Lot T2b-10 (décisions 217 b, 218, 221 b, 224 et 227, docs/v2/s1/lot-t2b-10.md) : les fumées de ses sondes.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

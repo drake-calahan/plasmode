@@ -4,6 +4,7 @@
 // 2 cellules : Entretien − 2 S », quand ses veines épaissies coûtaient ; « Rompu ici : usé au contact d'Azur » contre un reste gris ; au téléphone, « Tronc » et « Artère » par-dessus la cause.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2e.mjs.
 // (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';

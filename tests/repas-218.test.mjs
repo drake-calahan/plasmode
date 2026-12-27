@@ -2,6 +2,7 @@
 // cœur le long du plus court chemin de chaque flocon qui le nourrit (4 bits : ce qui est ; 4 bits : ce qui resterait après la coupe de l'aperçu) ; `repasFlocons`, ces flocons ;
 // `repasPhrase`, ce que l'aperçu de la Lame annonce. Écrit par la règle : l'écran ne devine rien. Hors de ces chemins, rien de caché ne change la trame (217-2).
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

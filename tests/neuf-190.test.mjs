@@ -2,6 +2,7 @@
 // « N'avance plus : il attend du sucre » s'écrivait à 0:05 pendant que le bras avançait, et quand la vraie cause était son propre [D'abord].
 // (c) Une bulle posée sur « Poussée d'Azur dans 2 s » cachait le temps de l'adversaire.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2i.mjs. Mesure contre le monde : tools/sondes/sucre-190.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
