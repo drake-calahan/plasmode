@@ -174,7 +174,8 @@ export function toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly, { boite
   // Ancienne forme : ouvre = !!e.feuille && memeCible(e.feuille, voulue);
   //   atteint = ouvre || nommee || (!!candidats && candidats.some(q => memeCible(q, voulue)));
   ouvre = !!e.feuille && (memeCible(e.feuille, voulue) || (cible.genre === 'structureAutre' && e.feuille.genre === 'rivale' && e.feuille.org === cible.org && nommee));
-  const toi = cible.genre === 'rivale' && !e.feuille && !candidats && plusPresDeToi(vue, camera, p.x + bx, p.y + by, cible.org) && (commande?.type === 'appeler' || e.message?.cle === 'corps');
+  // refondu (tâche T2b-20, décisions 254 b 3 et 257 : un bras à toi s'ouvre du premier toucher) : là, ton corps répond aussi par la feuille de ton bras. Ancienne forme : seulement !e.feuille
+  const toi = cible.genre === 'rivale' && !candidats && plusPresDeToi(vue, camera, p.x + bx, p.y + by, cible.org) && (e.feuille ? e.feuille.genre === 'branche' : commande?.type === 'appeler' || e.message?.cle === 'corps');
   // refondu (T2b-1b, décision 192 : sur un flocon, une odeur ou une tache, le toucher pose un Appel, l'épingle d'un Appel d'une rivale dessous ou non) : cette
   // épingle s'atteint alors par l'appui long, comme une de tes structures. Ancienne forme : sans ce dernier cas, un toucher pour toute épingle.
   const longue = () => { const q = banc(camera, vue, d, boite, notions); q.appuiLong(p.x + bx, p.y + by); const { feuille: f, loupe: l } = q.ctl.etat(); return [...(f ? [f, ...(f.puces ?? [])] : []), ...(l ? l.candidats : [])].some(z => memeCible(z, voulue)); };

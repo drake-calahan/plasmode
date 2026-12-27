@@ -105,9 +105,11 @@ test('211 (a) : sans Appel libre, le mot du clic avant le clic, et aucun trait ;
 test('211 (a) : recoudre montre son passage — sur une part détachée, celui de l\'Appel qui la rattache ; sur la croix d\'une rupture, celui que sa feuille offrira, sans trait d\'Appel', () => {
   const PART = segment(76, 52, 82, 52), monde = { ...detachee(PART), epingles: [], structures: [], gisements: [], etrangers: [] }, b = neuf({ monde }), r = survoler(b, [80, 52]);
   assert.equal(r.soumis.length, 1); const c = r.soumis[0]; assert.deepEqual([c.type, c.x], ['appeler', 76]); assert.deepEqual(r.trait, passage(r.vue, [c.x, c.y])); assert.deepEqual(r.trait.slice(-2), [76, 52]);
-  // un trou étroit entre deux bras reliés : l'Appel au milieu du trou (là où un bras ne se rétracte pas encore : sinon le clic ouvre sa feuille)
-  const trou = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(52, 49, 52, 30), ...segment(53, 30, 66, 30), ...segment(66, 31, 66, 50)], t = survoler(neuf({ notions: ['appel', 'morsure', 'curiosite', 'priorite', 'tenir'], monde: { corps: trou, epingles: [], structures: [], gisements: [], etrangers: [] } }), [66.5, 50.9]);
+  // un trou étroit entre deux bras reliés : l'Appel dans le trou, sous la souris comme au clic ; sur le bord d'un bras, aucun Appel, ni trait (refondu à la tâche T2b-20, décision 257 ; forme d'avant : depuis (66.5, 50.9),
+  // sur le bras, l'Appel au milieu du trou)
+  const trou = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(52, 49, 52, 30), ...segment(53, 30, 66, 30), ...segment(66, 31, 66, 50)], la = () => neuf({ notions: ['appel', 'morsure', 'curiosite', 'priorite', 'tenir'], monde: { corps: trou, epingles: [], structures: [], gisements: [], etrangers: [] } }), t = survoler(la(), [66.5, 51.5]);
   assert.deepEqual(t.soumis, [appeler([66, 51], 'etendue')]); assert.deepEqual([t.trait, t.trait.slice(-2)], [passage(t.vue, [66, 51]), [66, 51]]);
+  const bord = survoler(la(), [66.5, 50.9]); assert.deepEqual([bord.soumis, bord.trait], [[], null]);
   // la croix « Rompu ici »
   const HAUT = [...segment(70, 58, 80, 58), ...segment(80, 50, 80, 57)], BAS = [...segment(55, 54, 64, 54), ...segment(64, 55, 64, 58)], corps = [...goutte(52, 52), ...BAS, ...HAUT], rompu = { corps, structures: [], epingles: [], etrangers: [] };
   const q = neuf({ monde: rompu }), M = creerRessenti(), dire = o => { q.trame({ ...rompu, ...o }); M.trame(q.vue); q.ctl.etiquettes(null, { ressenti: placerRessenti(M.modele, q.camera, (x, y) => versEcran(q.camera, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length }) }, null); };
