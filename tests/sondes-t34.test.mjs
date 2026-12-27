@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { creerPartie } from '../src/jeu/partie.js';
+import { jouerCarmin } from '../tools/verif-carmin.mjs';
 import * as T34 from '../tools/sondes/carmin-t34.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), C = T34.COLONNES;
@@ -22,7 +24,21 @@ test('fumée : le plus haut et le plateau se lisent sur les dix pouls qui y mèn
 });
 test('fumée : la sonde ne change pas le lieu, et refuse un nom inconnu', () => {
   const lire = () => readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8'), avant = lire();
-  for (const r of Object.keys(T34.REGLES)) T34.lieuDe(r);
+  for (const r of Object.keys(T34.REGLES)) assert.doesNotThrow(() => creerPartie(T34.lieuDe(r), { graine: 3801 }), r);
+  const t = T34.lieuDe('toutes'); assert.deepEqual([t.service, t.usure, t.usureMorsure, t.appelDroit, t.coeurFixe, t.coeurCourt, t.curiositeDepart, t.tresorMinJoueur, t.ordres.length, t.notions.includes('deplacerCoeur')], ['relatif', 300, 300, 1, 1, 1, 0, 5, 5, true]);
   assert.equal(lire(), avant);
   assert.equal(spawnSync(process.execPath, ['tools/sondes/carmin-t34.mjs', '3801-3801', '--regles', 'rien'], { cwd: racine }).status, 2);
+});
+test('fumée : son Scripté est celui du dépôt, au bit près', () => {
+  const a = T34.jouer('scripte', 'base', 3801, { duree: 1500 }), b = jouerCarmin({ graine: 3801, variante: 'complet', duree: 1500 });
+  assert.equal(a.empreinte, b.empreinteFin);
+});
+test('fumée : tools/sondes/rustines-t34.mjs — éteinte, le jeu ne change pas ; [Piller] et la Citerne scellée changent la fin', () => {
+  const lire = (...a) => { const r = spawnSync(process.execPath, [...a, 'tools/sondes/carmin-t34.mjs', '1-1', '--regles', 'base', '--joueurs', 'scripte', '--duree', '3000', '--jeux', a.length ? 'complet,sceller0' : 'complet'], { cwd: racine, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim().split('\n').map(l => JSON.parse(l)); };
+  const [seule] = lire(), [eteinte, scellee] = lire('--import', './tools/sondes/rustines-t34.mjs');
+  assert.equal(seule.empreinte, eteinte.empreinte); assert.notEqual(scellee.empreinte, eteinte.empreinte); assert.ok(scellee.livre.pCiterne < 1e-6 && eteinte.livre.pCiterne > 0.1, JSON.stringify([scellee.livre, eteinte.livre]));
+});
+test('fumée : la Moisson pille ses colonies aux derniers pouls, et la garde les laisse au-dessus de 60 P', () => {
+  const l = ['complet', 'p5', 'g5'].map(jeu => T34.jouer('scripte', 'base', 3832, { jeu }));
+  assert.ok(l[1].stock > l[0].stock + 5, JSON.stringify(l.map(x => [x.stock, x.n]))); assert.ok(Math.min(...l[2].n) >= 60, JSON.stringify(l[2].n));
 });

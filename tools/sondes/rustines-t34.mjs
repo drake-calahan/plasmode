@@ -1,0 +1,23 @@
+// PLASMODE v2 — lot T3-4 (docs/v2/s1/lot-t3-4.md) : deux règles de Carmin qui ne sont pas dans le jeu, essayées en mémoire. Aucun fichier du jeu ne change :
+// le texte de deux modules est changé au chargement, et chaque motif doit y être une fois, sinon tout s'arrête. À charger avant la sonde :
+//
+//   node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs …
+//
+//   scelle   le P d'une Citerne du joueur ne pourrit plus (le « sceller0 » du prototype B, travail/sprint-s1/proto-b : sans prix, dès le tic 0) ;
+//   raid     quand Carmin peut lancer un raid, elle le lance, avant toute autre action (docs/v2/s1/SPEC.md § 2.12).
+// Les deux se lisent à chaque partie dans globalThis.T34 ({ scelle, raid }) ; éteintes, le jeu est au bit près celui du dépôt.
+import { registerHooks } from 'node:module';
+
+globalThis.T34 = { scelle: false, raid: false };
+export const MOTIFS = Object.freeze([
+  ['/src/logique/organes/organes.js', 'monde.travail.organes.citerne[i] === 1 ? PERTE_CITERNE : taux;', 'monde.travail.organes.citerne[i] === 1 ? (globalThis.T34.scelle && monde.proprio[i] === 1 ? 0 : PERTE_CITERNE) : taux;'],
+  ['/src/logique/rivales/rivale.js', 'const c = T.candidats[T.n++]; utiliteDans(c, g, w); }\n  // le Front commun', 'const c = T.candidats[T.n++]; utiliteDans(c, g, w); if (globalThis.T34.raid) c.U = 1e9; }\n  // le Front commun'],
+]);
+registerHooks({
+  load(url, contexte, suite) {
+    const r = suite(url, contexte), m = MOTIFS.filter(q => url.endsWith(q[0])); if (m.length === 0) return r;
+    let texte = typeof r.source === 'string' ? r.source : Buffer.from(r.source).toString('utf8');
+    for (const [fichier, avant, apres] of m) { if (texte.split(avant).length !== 2) throw new Error(`rustine morte : ${fichier}`); texte = texte.replace(avant, () => apres); }
+    return { ...r, source: texte };
+  },
+});

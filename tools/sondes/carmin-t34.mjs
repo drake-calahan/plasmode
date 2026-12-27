@@ -1,7 +1,8 @@
 // PLASMODE v2 — lot T3-4, décision 248 du J3 (docs/v2/s1/lot-t3-4.md ; sa fumée : tests/sondes-t34.test.mjs) : Carmin, mesuré sans toucher au jeu.
 // (c) où va le P du joueur, pouls par pouls ; (a) les règles des autres lieux, une par une, puis toutes. Les données du lieu changent ici, en mémoire.
 //
-//   nice -n 19 node tools/sondes/carmin-t34.mjs <a-b> [--regles base,…] [--joueurs scripte,expert,ecran,attend] [--duree n] [--pouls]
+//   nice -n 19 node tools/sondes/carmin-t34.mjs <a-b> [--regles base,…] [--joueurs scripte,expert,ecran,attend] [--jeux complet,…] [--duree n] [--pouls]
+// (b) les variantes du joueur (--jeux, JEUX) ; celles qui changent une règle du jeu (scelle, raid) demandent `--import ./tools/sondes/rustines-t34.mjs`.
 //
 // Une ligne par partie : etat, cause, tic ; stock (le P que l'Objectif compte, au dernier pouls), haut (le plus haut) et hautA (son pouls) ; nees, seules, pas, faim (compter, regles-t30.mjs) ;
 //   livre : le livre du P, en tout ; plateau : le livre moyen des dix pouls qui finissent au plus haut ; avec --pouls, `pouls` : le livre de chaque pouls.
@@ -14,7 +15,7 @@
 //   mange      ce que Carmin prend au contact (la moitié tombe au sol) ;   coupe : ce qui sort du compte parce que ton corps est coupé de tout cœur (négatif : il revient) ;
 //   coeur      ce qui arrive au Trésor (à l'intérieur du stock : il n'entre ni ne sort) ;       autre1, autre2 : ce que Carmin tire des mêmes colonies.
 import { pathToFileURL } from 'node:url';
-import { avancerPartie, creerPartie, etatPartie, evenements, mondeDe } from '../../src/jeu/partie.js';
+import { avancerPartie, choisirCarte, creerPartie, empreintePartie, etatPartie, evenements, mondeDe, prendreTrame, rendreTrame, soumettreJoueur } from '../../src/jeu/partie.js';
 import { creerExpert } from '../../src/jeu/automates/expert.js';
 import { creerInerte } from '../../src/jeu/automates/inerte.js';
 import { stockCompte } from '../../src/logique/lieux/objectifs-acte2.js';
@@ -22,8 +23,13 @@ import { populationColonie, SU_PERMISE_DER, SUIVI_LARGEUR } from '../../src/logi
 import { perteCellule } from '../../src/logique/tissu.js';
 import { FACTEUR_C_CITERNE } from '../../src/logique/organes/organes.js';
 import { prendrePiochePassable } from '../automates/pioche-passable.mjs';
-import { lieuCarmin, scripteCarmin } from '../verif-carmin.mjs';
-import { partieEcranActe2, POLITIQUES_ECRAN_ACTE2 } from '../verifier-ecran.mjs';
+import { lieuCarmin } from '../verif-carmin.mjs';
+import { partieEcranActe2 } from '../verifier-ecran.mjs';
+import { creerMemoireCarmin, politiqueCarmin } from '../../src/interface/automates/politique-carmin.js';
+import { decide, ligneGisement, tenu } from '../../src/interface/automates/scripte.js';
+import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
+import { creerLecteur, CO_CIBLE_X, CO_FAIM, CO_X, CO_Y, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_RESTE, GI_TENU_RAYON, GI_X, GI_Y, RE_CRAN, RE_LARGEUR, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
+import { distancesCorps } from '../../src/interface/vue-ecran.js';
 import { compter } from './regles-t30.mjs';
 
 /** Le nutriment P, les deux colonies (numéros du lieu), et le pouls en tics. */
@@ -80,21 +86,102 @@ export function lireLivre(pouls) {
   return { stock: arrondi(pouls.at(-1)?.stock ?? 0), haut: arrondi(pouls[a]?.stock ?? 0), hautA: a + 1, livre: total(pouls), plateau: { ...moyen, stock: arrondi(l.reduce((s, q) => s + q.stock, 0) / Math.max(1, l.length)), citerne: arrondi(l.reduce((s, q) => s + q.citerne, 0) / Math.max(1, l.length)) } };
 }
 
-/** Les règles : ce qu'elles changent aux données du lieu. */
-export const REGLES = Object.freeze({ base: () => {} });
+const notion = (...N) => d => { d.notions.push(...N); }, aide = (...N) => d => { d.aides.push(...N); }, ordre = (...N) => d => { d.ordres = ['prendre', 'explorer', 'tenir', 'route', 'relier'].filter(n => ['prendre', 'explorer', ...(d.ordres ?? []), ...N].includes(n)); };
+const service = d => { d.service = 'relatif'; }, usure = d => { service(d); d.usure = 300; }, usureMorsure = d => { service(d); d.usureMorsure = 300; }, appelDroit = d => { service(d); d.appelDroit = 1; };
+const priorite = d => { service(d); notion('priorite')(d); }, tenir = d => { aide('tenir')(d); ordre('tenir')(d); }, route = d => { notion('route')(d); ordre('route')(d); }, relier = d => { aide('relier')(d); ordre('relier')(d); };
+const coeur = d => { notion('deplacerCoeur')(d); }, coeurFixe = d => { d.coeurFixe = 1; }, coeurCourt = d => { d.coeurCourt = 1; }, curiosite = d => { d.curiositeDepart = 0; }, tresor = d => { d.tresorMinJoueur = 5; };
+/**
+ * Les règles : ce qu'elles changent aux données du lieu. `usure`, `usureMorsure`, `appelDroit` et « D'abord » ne valent que sous le service relatif : elles le portent.
+ * `coeur` ouvre [Cœur] ; `coeurFixe` et `coeurCourt` le portent, parce que sans lui le cœur qui attend un ordre n'en recevrait jamais.
+ */
+export const REGLES = Object.freeze({
+  base: () => {}, service, usure, usureMorsure, appelDroit, priorite, tenir, coeur, coeurFixe: d => { coeur(d); coeurFixe(d); }, coeurCourt: d => { coeur(d); coeurFixe(d); coeurCourt(d); }, route, relier, curiosite, tresor,
+  toutes: d => { usure(d); usureMorsure(d); appelDroit(d); priorite(d); tenir(d); coeur(d); coeurFixe(d); coeurCourt(d); route(d); relier(d); curiosite(d); tresor(d); },
+  sansDroit: d => { REGLES.toutes(d); delete d.appelDroit; },   // (décision 239 : l'Appel droit fait perdre au dédale)
+});
 /** Les joueurs : le Scripté du lieu, l'Expert, la politique à l'écran, par gestes, et celui qui ne fait rien. */
 export const JOUEURS = Object.freeze(['scripte', 'expert', 'ecran', 'attend']);
 export function lieuDe(regle) { const d = structuredClone(lieuCarmin()); REGLES[regle](d); return d; }
 
+/**
+ * Ce que le Scripté (et la politique à l'écran) fait de plus : `moisson`, [Piller] sur ses deux colonies pendant les k derniers pouls ; `garde`, il revient à [Cueillir] sur une colonie qui n'a plus ce P ;
+ * `cran`, son réglage avant ; `sansCiterne` ; `scelle` et `raid`, les deux règles de rustines-t34.mjs.
+ */
+const M = (moisson, plus = {}) => ({ moisson, ...plus });
+export const JEUX = Object.freeze({
+  complet: {}, sceller0: { scelle: true }, m7020: M(2), sc0m7020: M(2, { scelle: true }), m7020sc: M(2, { sansCiterne: true }), sansCiterne: { sansCiterne: true },
+  piller: { cran: 2 }, cueillir: { cran: 0 }, raid: { raid: true }, raidSc0m7020: M(2, { scelle: true, raid: true }),
+  ...Object.fromEntries([1, 3, 4, 5, 6, 8, 10, 15].map(k => [`p${k}`, M(k)])),
+  ...Object.fromEntries([2, 3, 4, 5, 6, 8, 10, 15, 20, 30].map(k => [`g${k}`, M(k, { garde: 68 })])),
+});
+const FIN = 7200, FAIM = 3, CARMIN_COLONIES = [C1, C2];
+// (là où le lieu ouvre [Cœur], le joueur s'en sert : affamé, il l'envoie le long de son corps au flocon de sucre tenu le plus proche, comme le Scripté de Premier contact ; politique-contact.js, 0 bis)
+function envoyerCoeur(vue, sortie, m) {
+  const C = vue.coeurs, W = vue.W, P = vue.proprio, depart = C[CO_Y] * W + C[CO_X], G = vue.gisements, buts = new Set();
+  if (C[CO_X] < 0 || !(C[CO_FAIM] >= FAIM) || P[depart] !== 1 || (C[CO_CIBLE_X] >= 0 && m.vers >= 0 && P[m.vers] === 1)) return;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] === VIDE || CARMIN_COLONIES.includes(G[b + GI_NUMERO]) || !(G[b + GI_RESTE] > 0) || !tenu(vue, r)) continue;
+    const x0 = G[b + GI_X], y0 = G[b + GI_Y], R = rayonDe(G[b + GI_TENU_RAYON]); let c = -1, dc = Infinity;
+    for (let y = y0 - R; y <= y0 + R; y++) for (let x = x0 - R; x <= x0 + R; x++) { const d = (x - x0) ** 2 + (y - y0) ** 2; if (d <= R * R && d < dc && P[y * W + x] === 1) { c = y * W + x; dc = d; } }
+    if (c >= 0) buts.add(c);
+  }
+  if (buts.size === 0 || buts.has(depart)) return;
+  const de = new Map([[depart, 0]]), file = [depart];
+  for (let q = 0; q < file.length; q++) {
+    const i = file[q]; if (buts.has(i)) { if (de.get(i) <= 2) return; m.vers = i; sortie.push({ type: 'deplacerCoeur', coeur: 0, x: i % W, y: (i - i % W) / W }); return; }
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const j = i + v * W + u; if (P[j] === 1 && !de.has(j)) { de.set(j, de.get(i) + 1); file.push(j); } }
+  }
+}
+/** La politique du Scripté de Carmin, et ce que la variante `jeu` y change. */
+function politique(vue, distances, sortie, m) {
+  const n = politiqueCarmin(vue, distances, sortie, m), J = m.jeu;
+  if (!decide(vue.tic) || (n > 0 && sortie[0].type === 'pioche')) return n;
+  if (J.moisson !== undefined && vue.tic >= FIN - 60 * J.moisson - 1) {
+    for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
+    for (const c of CARMIN_COLONIES) {
+      const g = ligneGisement(vue, c); if (g < 0 || !tenu(vue, g)) continue;
+      const voulu = m.antibiotique.has(c) || (J.garde !== undefined && vue.gisements[g * GI_LARGEUR + GI_RESTE] <= J.garde) ? 0 : 2;
+      if (vue.retenue[g * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
+    }
+  }
+  if (m.coeur) envoyerCoeur(vue, sortie, m);
+  return sortie.length;
+}
+const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), vers: -1 });
+// (les deux bras de tools/automates/scriptes.mjs et de politiques-ecran.js, pour une politique qui n'est pas la leur)
+function scripteDe(jeu, lieu) {
+  const lecteur = creerLecteur(), sortie = [], m = memoireDe(jeu, lieu); let distances = new Int32Array(0);
+  return { apres(P) {
+    const e = etatPartie(P); if (!decide(e.tic) && !e.pioche) return; const t = prendreTrame(P); if (t === null) return;
+    const vue = lecteur.lire(t.buffer); if (distances.length < vue.N) distances = new Int32Array(vue.N); distancesCorps(vue, distances);
+    const n = politique(vue, distances, sortie, m); rendreTrame(P, t.buffer);
+    for (let a = 0; a < n; a++) if (sortie[a].type === 'pioche') choisirCarte(P, { carte: sortie[a].carte }); else soumettreJoueur(P, sortie[a]);
+  } };
+}
+function ecranDe(jeu, lieu) {
+  const vo = creerVueObservee(), m = memoireDe(jeu, lieu); let distances = new Int32Array(0);
+  return (o, sortie) => {
+    sortie.length = 0; if (!decide(o.tic) && !(o.pioche && o.pioche.etat === 1)) return 0;
+    const v = vo.lire(o); if (distances.length < v.N) distances = new Int32Array(v.N); distancesCorps(v, distances); const n = politique(v, distances, sortie, m);
+    for (let k = 0; k < n; k++) if (sortie[k].type === 'retenue') vo.noterRetenue(sortie[k].gisement, sortie[k].cran);
+    return n;
+  };
+}
+
 /** Une partie de Carmin : sa ligne. */
-export function jouer(joueur, regle, graine, { duree = null, pouls = false } = {}) {
-  const lieu = lieuDe(regle), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic;
-  const suivre = (P, ev) => { compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); livre.voir(); };
+export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet' } = {}) {
+  const lieu = lieuDe(regle), J = JEUX[jeu], t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [];
+  if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
+  if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; }
+  const suivre = (P, ev) => {
+    partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); livre.voir(); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]);
+    const m = mondeDe(P); if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
+  };
   if (joueur === 'ecran') {
-    const p = partieEcranActe2({ source: lieu, graine, decider: POLITIQUES_ECRAN_ACTE2.carmin({ graine, lieu: 'carmin' }), duree, suivre });
+    const p = partieEcranActe2({ source: lieu, graine, decider: ecranDe(J, lieu), duree, suivre });
     etat = p.gagne ? 'gagne' : p.issue.etat; cause = p.issue.cause; tic = p.ticGagne ?? p.issue.tic;
   } else {
-    const A = joueur === 'expert' ? creerExpert(1, { horizon: 10 }) : joueur === 'attend' ? creerInerte() : scripteCarmin({}), P = creerPartie(lieu, { graine });
+    const A = joueur === 'expert' ? creerExpert(1, { horizon: 10 }) : joueur === 'attend' ? creerInerte() : scripteDe(J, lieu), P = creerPartie(lieu, { graine });
     evenements(P); if (A.avant) A.avant(P);
     for (let t = 0; t < (duree ?? lieu.fin + 10); t++) {
       if (avancerPartie(P, 1) === 0) break;
@@ -103,14 +190,16 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false } = {
     }
     etat = etatPartie(P).etat; cause = etatPartie(P).cause ?? null; tic = mondeDe(P).etat.lieu.issue.tic ?? null;
   }
-  const r = { joueur, regle, graine, etat, cause, tic, ...lireLivre(livre.pouls), ...compte.rendre(), ms: Date.now() - t0 };
+  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, raids, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
+  // (les pouls où deux colonies ont donné ; le premier)
+  const deux = livre.pouls.map((q, k) => q.c1 > 0.5 && q.c2 > 0.5 ? k + 1 : 0).filter(k => k > 0); r.deux = [deux.length, deux[0] ?? 0]; r.une = livre.pouls.findIndex(q => q.c1 + q.c2 > 0.5) + 1;
   if (pouls) r.pouls = livre.pouls.map(q => COLONNES.map(c => arrondi(q[c])));
   return r;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const A = process.argv.slice(2), opt = n => { const k = A.indexOf(n); return k < 0 ? null : A[k + 1]; }, g = /^(\d+)-(\d+)$/.exec(A[0] ?? ''), duree = opt('--duree');
-  const regles = opt('--regles')?.split(',') ?? Object.keys(REGLES), joueurs = opt('--joueurs')?.split(',') ?? JOUEURS;
-  if (g === null || regles.some(r => !Object.hasOwn(REGLES, r)) || joueurs.some(j => !JOUEURS.includes(j))) { console.error(`usage : node tools/sondes/carmin-t34.mjs <a-b> [--regles ${Object.keys(REGLES).join(',')}] [--joueurs ${JOUEURS.join(',')}] [--duree n] [--pouls]`); process.exit(2); }
-  for (let k = Number(g[1]); k <= Number(g[2]); k++) for (const j of joueurs) for (const r of regles) console.log(JSON.stringify(jouer(j, r, k, { duree: duree === null ? null : Number(duree), pouls: A.includes('--pouls') })));
+  const regles = opt('--regles')?.split(',') ?? Object.keys(REGLES), joueurs = opt('--joueurs')?.split(',') ?? JOUEURS, jeux = opt('--jeux')?.split(',') ?? ['complet'];
+  if (g === null || regles.some(r => !Object.hasOwn(REGLES, r)) || joueurs.some(j => !JOUEURS.includes(j)) || jeux.some(j => !Object.hasOwn(JEUX, j))) { console.error(`usage : node tools/sondes/carmin-t34.mjs <a-b> [--regles ${Object.keys(REGLES).join(',')}] [--joueurs ${JOUEURS.join(',')}] [--jeux ${Object.keys(JEUX).join(',')}] [--duree n] [--pouls]`); process.exit(2); }
+  for (let k = Number(g[1]); k <= Number(g[2]); k++) for (const j of joueurs) for (const r of regles) for (const v of jeux) console.log(JSON.stringify(jouer(j, r, k, { duree: duree === null ? null : Number(duree), pouls: A.includes('--pouls'), jeu: v })));
 }
