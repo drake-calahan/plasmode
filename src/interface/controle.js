@@ -189,7 +189,7 @@ export const DELAI_ORDRE = 1500;
 export function creerControle({
   camera, soumettre: sortir = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
   notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
-  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, appelDroit = false,
+  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, appelDroit = false, motSous = () => null,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
@@ -1393,10 +1393,11 @@ export function creerControle({
   const remplacement = (numero, q) => (q.ordre === 'tenir' ? { type: 'remplacer', epingle: numero, x: q.x, y: q.y, ordre: 'tenir' } : { type: 'remplacer', epingle: numero, x: q.x, y: q.y });
   const monde = (x, y) => { const w = versMonde(camera, x, y); return [w.x, w.y]; };
   // (décision 211 a) le sol nu, sous la souris : ni un corps, ni un flocon, ni une tache. Sa carte ne disait que « Hors de ton corps », là où l'on veut voir l'Appel qu'on va poser
+  // (204-4 et 206, à la réunion) un signe de la carte posé là n'est pas du sol nu : `motSous` (signes.js, phraseSous), ce qu'il dit au point (sx, sy), ou null
   function solNu(sx, sy) {
     if (vue === null) return false;
     const [x, y] = mondeEntier(sx, sy), i = y * vue.W + x;
-    return proprioSous(x, y) === PROPRIO_LIBRE && gisementDe(vue, i) < 0 && tacheDe(vue, i) < 0;
+    return proprioSous(x, y) === PROPRIO_LIBRE && gisementDe(vue, i) < 0 && tacheDe(vue, i) < 0 && motSous(sx, sy) === null;
   }
 
   // ---------------------------------------------------------------- la vue et le temps
