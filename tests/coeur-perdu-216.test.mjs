@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { modeleHud } from '../src/interface/hud.js';
-import { celluleSouche } from '../src/interface/vue-ecran.js';
+import { celluleSouche, creerSuiviAzur, suivreAzur } from '../src/interface/vue-ecran.js';
 import { creerSignes } from '../src/interface/signes.js';
 import { versEcran } from '../src/interface/camera.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -25,7 +25,10 @@ function toile() {
 }
 /** Une partie : `voir(tic, coeur, options)` rend la page de cette image, avec les anneaux bleus tracés (centre, rayon, en tirets ou non). */
 function partie([l, h] = TAILLES[0], options = {}) {
-  const { cercles, lentilles } = toile(), signes = creerSignes(); return (tic, coeur, o = {}) => { cercles.length = 0; const q = pageDe(vue(tic, coeur, o), { l, h, signes, lentilles, ...options }); return { ...q, anneaux: cercles.filter(k => k.couleur === BLEU).map(k => [Math.round(k.x), Math.round(k.y), k.tirets.length > 0]) }; };
+  const { cercles, lentilles } = toile(), signes = creerSignes(), suivi = creerSuiviAzur(); return (tic, coeur, o = {}) => {
+    cercles.length = 0; const v = vue(tic, coeur, o); suivreAzur(v, suivi); if (o.sansImage) return null;   // une trame lue, et pas d'image
+    const q = pageDe(v, { l, h, signes, lentilles, coeurPerdu: suivi.perdu.ou, ...options }); return { ...q, anneaux: cercles.filter(k => k.couleur === BLEU).map(k => [Math.round(k.x), Math.round(k.y), k.tirets.length > 0]) };
+  };
 }
 const la = (q, x, y) => { const p = versEcran(q.camera, x + 0.5, y + 0.5); return [Math.round(p.x), Math.round(p.y)]; }, signe = q => q.signes.pose.filter(o => o.genre === 'coeurAzur').length;
 
@@ -59,6 +62,13 @@ test('216 b : ni une autre partie, ni un cœur mort ne gardent cet anneau ; là 
   const voir = partie(); voir(500, [84, 60]); let q = voir(20, [-1, -1]); assert.notEqual(net(q.au(84, 60)), PERDU, 'une autre partie');
   voir(30, [84, 60]); q = voir(40, null); assert.deepEqual(q.anneaux.map(a => a[2]), [false]); assert.notEqual(net(q.au(84, 60)), PERDU);
   q = voir(50, null, { etrangers: [] }); assert.deepEqual(q.anneaux, [], 'plus rien d\'elle');
+});
+test('216 b : au portrait, sans les signes de la carte, rien : cet anneau en est un', () => {
+  const { lentilles } = toile(), v = vue(311, [-1, -1]), { camera } = pageDe(v, { l: 390, h: 844 }), voir = muets => lentilles.dessiner(v, {}, camera, { largeur: 390, hauteur: 844, muets, coeurPerdu: 60 * v.W + 80 }).azur;
+  assert.equal(voir(null), null); assert.equal(voir(creerSignes().muets).perdu, true);
+});
+test('216 b : vu un instant entre deux images, il a été vu', () => {
+  const voir = partie(); voir(300, [84, 60], { sansImage: true }); voir(301, [82, 60], { sansImage: true }); const q = voir(302, [-1, -1]); assert.deepEqual(q.anneaux, [[...la(q, 82, 60), true]]); assert.equal(net(q.au(82, 60)), PERDU);
 });
 test('216 b : une lentille ouverte rend son nom à côté de l\'anneau en tirets', () => {
   const voir = partie(TAILLES[0], { lentille: 2 }); voir(300, [80, 60]); const q = voir(311, [-1, -1]); assert.equal(net(q.s.azur.etiquette.texte), 'Azur'); assert.equal(q.s.azur.etiquette.cachee, false); assert.equal(q.anneaux[0][2], true);

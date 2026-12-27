@@ -250,7 +250,7 @@ export function creerSignes() {
   }
   function pivoter(o) {
     if (o.tour === 0) return;
-    const u = heure < o.debut ? 1 : (heure - o.debut) / PIVOT; if (u >= 1) { o.angle = o.sens * TAU / SENS_X.length; o.tour = 0; } else o.angle = o.de + o.tour * u * u * (3 - 2 * u);
+    const u = (heure - o.debut) / PIVOT; if (u >= 1) { o.angle = o.sens * TAU / SENS_X.length; o.tour = 0; } else o.angle = o.de + o.tour * u * u * (3 - 2 * u);
   }
 
   // ---------------------------------------------------------------- Azur : ce qu'elle annonce, là où ça tombera

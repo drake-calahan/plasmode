@@ -638,7 +638,7 @@ async function demarrer() {
     entreeLentilles.u1 = d.u1 === true;   // (lot U1c, U1-10) Azur nommée sur la toile, à l'acte I
     // (lot U1e, 138 b) son repère avant qu'elle soit révélée ; (corrections d'U1e, m1 de contre-u1e) plus après Dévorer ou
     // sa mort, que le suivi d'Azur sait (sa ligne du champ 23 est alors vide)
-    entreeLentilles.azur = lieuEcran !== null ? repereAzur(vue, suiviAzur, lieuEcran.azur) : null;
+    entreeLentilles.azur = lieuEcran !== null ? repereAzur(vue, suiviAzur, lieuEcran.azur) : null; entreeLentilles.coeurPerdu = suiviAzur.perdu.ou;
     // (décision 91 a, c2-8) l'étiquette du cœur affamé évite le bandeau : ses places, reprises à chaque disposition
     if (dEvitee !== d) {
       dEvitee = d; entreeLentilles.eviter = [];
@@ -691,7 +691,7 @@ async function demarrer() {
     mImage = modeleHud(entreeHud, sortieHud);
     return mImage.emergences;
   }
-  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false, muets: null }, sortieHud = {};
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false, muets: null }, sortieHud = {};
   const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null };   // reprise d'une image à l'autre
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi

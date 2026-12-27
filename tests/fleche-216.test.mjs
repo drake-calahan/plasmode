@@ -26,6 +26,7 @@ test('216 a : l\'autre camp perd le premier : la même flèche, à la même plac
       const sienne = Math.floor((t - 321) / 9) % 2 === 1, F = fleches(voir(t, sienne ? A : B)); assert.equal(F.length, 1, `${T[0]}, tic ${t}`); const [f] = F;
       assert.equal(f.couleur, sienne ? BLEU : OR, `${T[0]}, tic ${t} : elle montre encore l'autre`); assert.equal(f.azur, sienne); assert.deepEqual([f.cle, f.x, f.y, f.l], [o.cle, o.x, o.y, o.l], `${T[0]}, tic ${t}`);
     }
+    for (let t = 400; t < 460; t++) assert.deepEqual(fleches(voir(t, B)).map(f => [f.couleur, f.cle, f.x, f.y]), [[OR, o.cle, o.x, o.y]], `${T[0]}, tic ${t} : elle reste où elle est tant que ce combat dure`);
   }
 });
 test('216 a : l\'autre camp perdra le premier, mais pas bientôt : elle ne se retourne pas', () => {
@@ -51,6 +52,13 @@ test('216 a : retournée en plein pivot, elle repart d\'où elle est ; une flèc
   const { voir } = posee(); voir(320, A, { temps: 50 }); const L = []; for (let k = 0; k <= 6; k++) L.push(angle(voir(321, B, { temps: 50 + k / 60 }))); for (let k = 7; k <= 30; k++) L.push(angle(voir(322, A, { temps: 50 + k / 60 })));
   for (let k = 1; k < L.length; k++) assert.ok(entre(L[k], L[k - 1]) < 0.08, `image ${k} : elle saute de ${L[k - 1]} à ${L[k]}`); assert.ok(entre(L[6], L.at(-1)) > 0.05); assert.ok(entre(L[22], L[30]) < 1e-6);
   const signes = creerSignes(); let q; for (let t = 300; t < 310; t++) q = pageDe(lire(B, { tic: t, ...NU }), { signes, temps: 9 }); const a = angle(q); assert.ok(entre(a, angle(pageDe(lire(B, { tic: 310, ...NU }), { signes, temps: 12 }))) < 1e-6, 'à sa naissance, elle est déjà tournée');
+});
+test('216 a : la cellule qui tombe change, dans le même camp : elle tourne de ce peu, par le plus court, puis revient', () => {
+  const HAUT = [[66, 49, 1]], BAS = [[66, 56, 1]], { voir } = posee(TAILLES[0], HAUT); let tic = 320, t = 50; voir(tic, HAUT, { temps: t });
+  for (const K of [BAS, HAUT]) {
+    const debut = angle(voir(tic, K === BAS ? HAUT : BAS, { temps: t + 0.4 })), L = []; tic++; t += 0.5; for (let k = 0; k <= 20; k++) L.push(angle(voir(tic, K, { temps: t + k / 60 })));
+    const fin = entre(L.at(-1), debut); assert.ok(fin > 1 / 20 && fin < 0.4, `elle tourne de ${fin} tour`); for (const [k, a] of L.entries()) assert.ok(entre(a, debut) <= fin + 1e-9, `image ${k} : par le plus long`);
+  }
 });
 test('216 a : sans l\'heure de l\'écran, le pivot suit la partie : trois dixièmes de seconde plus tard, elle est tournée', () => {
   const { voir, q } = posee(), debut = angle(q); voir(321, B); const fin = angle(voir(324, B)); assert.ok(entre(fin, debut) > 0.45); assert.ok(entre(fin, angle(voir(330, B))) < 1e-6);
