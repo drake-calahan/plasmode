@@ -49,6 +49,8 @@ test('245 (b) : « du milieu », à dix cases au plus du centre en largeur et en
   assert.equal(nom([[-11, 0], LOIN]), 'flocon de gauche'); assert.equal(nom([[0, 11], [30, -30]]), 'flocon du bas'); assert.equal(nom([[-10, 11], [30, -30]]), 'flocon du bas');
   // deux au milieu : aucun des deux n'est « du milieu », leur côté les montre
   assert.deepEqual([nom([[-8, 0], [8, 0]]), nom([[-8, 0], [8, 0]], 1)], ['flocon de gauche', 'flocon de droite']);
+  // au centre même, avec un autre au milieu, rien ne le montre : celui du départ est « de départ »
+  assert.equal(nomFlocon(creerGain({ flocons: [{ numero: 0, x: 57, y: 57, riche: false, depart: true }, { numero: 1, x: 62, y: 62, riche: false, depart: false }] }).nom(vueDe({ largeur: 114, hauteur: 114, gisements: [] }, [5, 5], []), 0)), 'flocon de départ');
   // le seul riche garde son nom ; et celui du milieu n'est à gauche de personne : l'autre est « de gauche », pas « tout à gauche »
   assert.equal(nom([[2, 0, true], LOIN]), 'flocon riche'); assert.equal(nom([[-35, 0], [-8, 0]]), 'flocon de gauche'); assert.equal(nom([[-35, 0], [-12, 0]]), 'flocon tout à gauche');
   assert.deepEqual(relever('Flocon du milieu vide : vises-en un autre'), []);
