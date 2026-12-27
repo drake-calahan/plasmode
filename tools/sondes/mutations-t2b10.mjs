@@ -134,12 +134,13 @@ const MUTATIONS = [
   ['G22', 'une rivale croisée dans l\'ombre se coupe', OF, 'compter(vue, c, true)', 'compter(vue, c)', geste],
   ['G23', 'le trait proposé n\'a pas de mot sur la carte', LE, 'else if (motDuTrait(trait, camera, largeur, hauteur, eviterRuban, eviterFilet, etat.lame === true)) s.motRuban = MOT_RUBAN;', '', geste],
   ['G24', 'son mot saute d\'une place à l\'autre', TO, 'for (let k = rang >= 0 ? -1 : 0; k < PLACES_MOT.length; k++)', 'for (let k = 0; k < PLACES_MOT.length; k++)', geste],
-  ['G25', 'un signe barre son mot', TO, 'if (contre(B, r, part, cote, largeur, hauteur) && !sousPanneau(B, eviter)) return q;', 'if (contre(B, r, part, cote, largeur, hauteur)) return q;', geste],
+  ['G25', 'un signe barre son mot', TO, 'if (rapprocher(B, r, part, largeur, hauteur) && !sousPanneau(B, eviter)) return q;', 'if (rapprocher(B, r, part, largeur, hauteur)) return q;', geste],
   ['G26', 'la page ne dit pas au mot où sont les signes', PP, 'const ecrit = etat.ruban || entreeLentilles.trait !== null;', 'const ecrit = etat.ruban;', geste],
   ['G27', 'au portrait, la bande de l\'aperçu s\'écrit sur la ligne du carnet', HU, 'const B = d.portrait && e.fantome ? bandeDe(d) : null;', 'const B = null;', geste],
   ['G28', 'une épingle à toi près des ciseaux prend le doigt', CT, '    if (c.distance <= aimant()) return c;', '', parer],
   ['G30', 'Lame en main, le trait ne dit pas la suite', LE, 'for (let k = suite ? 0 : 1; k < 2; k++) {', 'for (let k = 1; k < 2; k++) {', geste],
   ['G31', 'sans la place de la phrase, plus aucun mot', LE, 'for (let k = suite ? 0 : 1; k < 2; k++) {', 'for (let k = suite ? 0 : 1; k < (suite ? 1 : 2); k++) {', geste],
+  ['G32', 'une phrase large reste loin de son trait', TO, 'for (let k = 0; k < 8; k++) { const q = (de + a) / 2;', 'for (let k = 0; k < 0; k++) { const q = (de + a) / 2;', geste],
   ['G29', 'le trait proposé, touché, range la Lame', CT, '        if (lame && traitTouche(g.x, g.y)) return true;\n', '', geste],
 ];
 

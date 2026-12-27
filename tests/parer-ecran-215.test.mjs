@@ -112,7 +112,7 @@ test('215 (d) : le même toucher quel que soit l\'état ouvert ; une épingle à
 });
 
 test('236 (d) : les ciseaux gagnent à la précision de ce qui vise : à 12 px d\'eux, un doigt pare, même quand une épingle à toi est sous lui ; la souris, elle, ouvre l\'épingle qu\'elle montre', () => {
-  // (relevé : 101 parades sur 15 291 ouvraient la loupe ou la feuille de l'épingle. Forme d'avant : une épingle à toi dessinée plus près passait avant, au doigt aussi)
+  // (relevé : 112 parades sur 15 291, à 8 et 12 px, ouvraient la loupe ou la feuille de l'épingle. Forme d'avant : une épingle à toi dessinée plus près passait avant, au doigt aussi)
   const vue = lire({ epingles: [{ numero: 3, x: 67, y: 51, t0: 100 }] }), voir = { camera: { ...VUE.camera, echelle: 6 } }, d = doigt(vue, { ...voir, genre: 'doigt' }), s = doigt(vue, voir), [x, y] = d.ecran(...P), type = r => r.soumis.map(c => c.type);
   for (let k = 0; k < 8; k++) for (const r of [0, 8, 12]) assert.deepEqual(type(d.toucher([x + r * Math.cos(k * Math.PI / 4), y + r * Math.sin(k * Math.PI / 4)])), ['couper'], `${r} px, ${k}`);
   assert.deepEqual(type(d.toucher(d.ecran(67, 51))), ['couper'], 'l\'épingle, à 8,5 px des ciseaux');

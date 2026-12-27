@@ -8,7 +8,7 @@ import { mesurerPlan } from '../tools/sondes/plans-contact.mjs';
 import { REACTION } from '../tools/sondes/suivre-ecran.mjs';
 import { mesurer, resumer } from '../tools/sondes/verite-218.mjs';
 
-const COMPTES = { N: 9, F: 6, L: 12, P: 17, C: 3, U: 3, A: 27, G: 30 };
+const COMPTES = { N: 9, F: 6, L: 12, P: 17, C: 3, U: 3, A: 27, G: 31 };
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
 
 test('fumée : tools/sondes/mutations-t2b10.mjs porte le repas (N), le filet (F), la Lame (L), la proposition (P), la parade (C), l\'automate de Premier contact (U) le trait d\'Azur (A) et le geste de la Lame (G) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {

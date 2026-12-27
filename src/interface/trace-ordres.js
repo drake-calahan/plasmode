@@ -214,6 +214,22 @@ function contre(B, { x0, y0, x1, y1 }, part, cote, largeur, hauteur) {
   B.x = x0 + dx * part + ex * d; B.y = y0 + dy * part + ey * d;
   return B.x - B.l / 2 >= m && B.x + B.l / 2 <= largeur - m && B.y - B.h / 2 >= m && B.y + B.h / 2 <= hauteur - m;
 }
+// Le trait passe-t-il à moins d'ECART_TRAIT px de `B` ?
+function touche(B, { x0, y0, x1, y1 }) {
+  let de = 0, a = 1;
+  for (let k = 0; k < 2; k++) {
+    const p = k === 0 ? x0 : y0, d = k === 0 ? x1 - x0 : y1 - y0, demi = (k === 0 ? B.l : B.h) / 2 + ECART_TRAIT, bas = (k === 0 ? B.x : B.y) - demi, haut = bas + 2 * demi;
+    if (d === 0) { if (p <= bas || p >= haut) return false; continue; }
+    const u = (bas - p) / d, v = (haut - p) / d; de = Math.max(de, Math.min(u, v)); a = Math.min(a, Math.max(u, v)); if (de >= a) return false;
+  }
+  return true;
+}
+// (236 c) `B`, posé par contre(), rapproché du trait tant qu'il ne le touche pas : une phrase large, à côté d'un trait penché, en était à 80 px ; faux s'il sort de l'écran
+function rapprocher(B, r, part, largeur, hauteur) {
+  const px = r.x0 + (r.x1 - r.x0) * part, py = r.y0 + (r.y1 - r.y0) * part, ex = B.x - px, ey = B.y - py, m = 4; let de = 0, a = 1;
+  for (let k = 0; k < 8; k++) { const q = (de + a) / 2; B.x = px + ex * q; B.y = py + ey * q; if (touche(B, r)) de = q; else a = q; }
+  B.x = px + ex * a; B.y = py + ey * a; return B.x - B.l / 2 >= m && B.x + B.l / 2 <= largeur - m && B.y - B.h / 2 >= m && B.y + B.h / 2 <= hauteur - m;
+}
 // (part, côté) : du milieu vers les bouts, au-dessus puis au-dessous ; au-delà d'un bout, puis de l'autre
 const PLACES_MOT = Object.freeze([[0.5, 1], [0.5, -1], [0.25, 1], [0.25, -1], [0.75, 1], [0.75, -1], [0, 1], [0, -1], [1, 1], [1, -1], [0, 0], [1, 0]]);
 /**
@@ -221,7 +237,8 @@ const PLACES_MOT = Object.freeze([[0.5, 1], [0.5, -1], [0.25, 1], [0.25, -1], [0
  * ce que tient `eviter`. Rend son rang, ou -1 : aucune place, rien ne s'écrit (227 : un mot ne se fait jamais barrer). `rang` : celui de l'image d'avant, gardé tant qu'il est libre.
  */
 export function poserMotTrait(B, r, largeur, hauteur, eviter = JALONS_VIDES, rang = -1) {
-  for (let k = rang >= 0 ? -1 : 0; k < PLACES_MOT.length; k++) { const q = k < 0 ? rang : k, [part, cote] = PLACES_MOT[q]; if (contre(B, r, part, cote, largeur, hauteur) && !sousPanneau(B, eviter)) return q; }
+  if (r.x0 === r.x1 && r.y0 === r.y1) return -1;
+  for (let k = rang >= 0 ? -1 : 0; k < PLACES_MOT.length; k++) { const q = k < 0 ? rang : k, [part, cote] = PLACES_MOT[q]; contre(B, r, part, cote, largeur, hauteur); if (rapprocher(B, r, part, largeur, hauteur) && !sousPanneau(B, eviter)) return q; }
   return -1;
 }
 /**

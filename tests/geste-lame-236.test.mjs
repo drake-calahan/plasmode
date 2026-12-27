@@ -96,6 +96,14 @@ test('236 (c) : le mot est posé contre son trait, à moins de 20 px, sans le ba
   }
   assert.equal(n, 48); for (const [x, y] of [[20, 20], [810, 690], [12, 340]]) { const m = mot(), t = T(0.4, 40, x, y); if (poserMotTrait(m, t, 823, 707, []) >= 0) assert.ok(m.x - m.l / 2 >= 0 && m.x + m.l / 2 <= 823 && m.y - m.h / 2 >= 0 && m.y + m.h / 2 <= 707); }
 });
+test('236 (c) : une phrase entière reste contre son trait aussi, quelle que soit sa pente : à moins de 20 px, sans le barrer', () => {
+  // (relevé sur la page, 235 : écrite de travers, « Coupe ici : son cœur ne mangera plus » finissait à 55 px de son trait à 390 px, à 80 px à 1400)
+  for (const [l, h] of [[66, 20], [150, 20], [250, 20], [250, 30]]) for (let k = 0; k < 16; k++) for (const long of [24, 60, 120]) {
+    const a = k * Math.PI / 8, t = { x0: 400 - Math.cos(a) * long / 2, y0: 340 - Math.sin(a) * long / 2, x1: 400 + Math.cos(a) * long / 2, y1: 340 + Math.sin(a) * long / 2 }, m = { x: 0, y: 0, l, h };
+    assert.ok(poserMotTrait(m, t, 823, 707, []) >= 0); const d = ecart(m, t); assert.ok(d > 4 && d < 20, `${l} px, pente ${k}, ${long} px : ${d}`);
+    for (let r = 1; r < 12; r++) { const b = { x: 0, y: 0, l, h }; if (poserMotTrait(b, t, 823, 707, [], r) === r) { const e = ecart(b, t); assert.ok(e > 4 && e < 20, `${l} px, pente ${k}, ${long} px, place ${r} : ${e}`); } }
+  }
+});
 test('236 (c) : la carte écrit « Coupe ici » contre le trait proposé, avec sa bulle, et ce qui s\'ensuit pour Azur quand la Lame est armée ; sous le doigt, c\'est « Coupe » ; sans trait, ou sans place, rien', () => {
   const b = banc(); trame(b); const ecrit = (etat, trait, eviterRuban = []) => {
     const mots = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? q => ({ width: 7 * q.length }) : (...q) => { if (k === 'fillText') mots.push(q); return { addColorStop() {} }; }), set: () => true });
