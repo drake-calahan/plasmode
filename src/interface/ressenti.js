@@ -216,20 +216,21 @@ export function creerRessenti() {
     }
   }
   // le sort Dévorer de la rivale org, s'il vise un cœur du joueur (l'épingle du sort, champ 24)
-  function sort(vue, org, tEffet) {
+  function sort(vue, org, tEffet, repris = false) {
     const T = vue.intentionsAutres;
     for (let r = 0; r < IA_LIGNES; r++) {
       const b = r * IA_LARGEUR, x = T[b + 2], y = T[b + 3];
-      if (T[b] !== org || T[b + 1] !== GENRES_INTENTION.sort || !coeursDe(vue).some(c => c.x === x && c.y === y)) continue;
+      if (T[b] !== org || T[b + 1] !== GENRES_INTENTION.sort || !(repris || coeursDe(vue).some(c => c.x === x && c.y === y))) continue;
       modele.sorts.push({ org, souche: rivales.get(org)?.souche ?? soucheDe(vue, org), x, y, tEffet });
       return;
     }
   }
   // (décision 194 f) à la première trame d'une partie reprise, l'annonce est déjà passée : les sorts qui dévorent un cœur du joueur (cible positive : trame.md,
-  // champ 24) se relisent à leur épingle. Forme d'avant : la plaque Menace manquait, alors que son cœur allait être dévoré
+  // champ 24) se relisent à leur épingle. Forme d'avant : la plaque Menace manquait, alors que son cœur allait être dévoré ; et (lot T2b-9) elle manquait encore quand ce cœur, en route,
+  // avait quitté depuis l'annonce la case de l'épingle : la cible dit déjà que c'est le sien
   function reprendreSorts(vue) {
     const T = vue.intentionsAutres;
-    for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) if (T[b + IA_GENRE] === GENRES_INTENTION.sort && T[b + IA_CIBLE] > 0 && T[b + IA_T_EFFET] > vue.tic && !modele.sorts.some(s => s.org === T[b])) sort(vue, T[b], T[b + IA_T_EFFET]);
+    for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) if (T[b + IA_GENRE] === GENRES_INTENTION.sort && T[b + IA_CIBLE] === JOUEUR && T[b + IA_T_EFFET] > vue.tic && !modele.sorts.some(s => s.org === T[b])) sort(vue, T[b], T[b + IA_T_EFFET], true);
   }
   // garde les sorts que `tient` retient, et rend si l'un d'eux est parti
   function sansSorts(tient) { const L = modele.sorts, n = L.length; for (let k = n - 1; k >= 0; k--) if (!tient(L[k])) L.splice(k, 1); return L.length < n; }
