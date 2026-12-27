@@ -7,7 +7,7 @@
 // ou la structure qui la porte. Deux copies de cet instant avancent sans autre ordre, `--duree` tics (600) : l'une avec l'ordre, l'autre sans. Une ligne par partie :
 //   tic, genre ('mort' | 'structure', null si le doigt ne trouve rien), n (cellules), S (leur matière), promis (l'aperçu, « rendent N S en 18 s ») ;
 //   rendu18, rendu60 : ce que la règle a rendu (le recyclage de ce qui a fondu) moins ce que ses mortes ont laissé au sol ; reste18, reste60 : ce que le reste du corps et le Trésor ont de plus que sans l'ordre ;
-//   ruptures : [tic après l'ordre, cellules du bras coupées] où une de ses mortes a coupé le corps ; sol : ce que ses mortes ont laissé au sol ; fini : au bout de combien de tics il n'en reste rien (null) ;
+//   ruptures : [tic après l'ordre, cellules du bras coupées, cause] où une de ses mortes a coupé le corps (cause 0 : la fonte de l'ordre ; 7, l'usure d'une rivale : CAUSES_RUPTURE) ; sol : ce que ses mortes ont laissé au sol ; fini : au bout de combien de tics il n'en reste rien (null) ;
 //   deliees : les cellules du bras déjà coupées du cœur à l'ordre ; coeur : son cœur vit-il encore, et vivait-il sans l'ordre.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -49,7 +49,7 @@ export async function jouer(lieu, graine, { racine = ICI, duree = 600 } = {}) {
   for (let t = 2; t <= duree; t++) {
     if (PA.avancerPartie(A, 1) === 0) break; PA.avancerPartie(T, 1); const ev = PA.evenements(A); PA.evenements(T);
     for (const i of vives) if (m.proprio[i] !== 1) { if (reliee.has(i)) o.sol += Math.max(0, m.reserve[0][i] - sols.get(i)); vives.delete(i); } else sols.set(i, m.reserve[0][i]);
-    for (const e of ev) if (e.type === 'rupture' && B.has(e.cellule)) o.ruptures.push([t, detachees(m, org, vives)]);
+    for (const e of ev) if (e.type === 'rupture' && B.has(e.cellule)) o.ruptures.push([t, detachees(m, org, vives), e.cause]);
     if (o.fini === null && vives.size === 0) o.fini = t;
     if (t === 180 || t === duree) { const n = t === 180 ? '18' : '60'; o[`rendu${n}`] = recy * fondu() - o.sol; o[`reste${n}`] = reste(A) - reste(T); }
   }
@@ -66,9 +66,10 @@ function detachees(m, org, vives) {
 }
 
 const mediane = l => { const t = [...l].sort((a, b) => a - b); return t.length === 0 ? null : t[Math.floor((t.length - 1) / 2)]; }, arrondi = x => (x === null ? null : Math.round(x * 100) / 100);
-/** Par lieu et par genre, puis en tout : parties, rompues, à 10 % près de l'aperçu, le sol, et le reste du corps par S promis. */
+const parOrdre = r => r[2] === 0;
+/** Par lieu et par genre, puis en tout : parties, rompues par la fonte de l'ordre, rompues par autre chose (`autres`), à 10 % près de l'aperçu, le sol, et le reste du corps par S promis. */
 export function resumer(L) {
-  const r = {}, de = l => ({ parties: l.length, rompues: l.filter(o => o.ruptures.length > 0).length, coupees: mediane(l.filter(o => o.ruptures.length > 0).map(o => Math.max(...o.ruptures.map(x => x[1])))), justes: l.filter(o => o.rendu18 !== undefined && Math.abs(o.rendu18 - o.promis) <= 0.1 * o.promis).length,
+  const r = {}, de = l => ({ parties: l.length, rompues: l.filter(o => o.ruptures.some(parOrdre)).length, autres: l.filter(o => o.ruptures.length > 0 && !o.ruptures.some(parOrdre)).length, coupees: mediane(l.filter(o => o.ruptures.some(parOrdre)).map(o => Math.max(...o.ruptures.map(x => x[1])))), justes: l.filter(o => o.rendu18 !== undefined && Math.abs(o.rendu18 - o.promis) <= 0.1 * o.promis).length,
     part18: arrondi(mediane(l.filter(o => o.promis > 0 && o.rendu18 !== undefined).map(o => o.rendu18 / o.promis))), reste60: arrondi(mediane(l.filter(o => o.promis > 0 && o.reste60 !== undefined).map(o => o.reste60 / o.promis))), sol: arrondi(l.reduce((s, o) => s + o.sol, 0) / l.reduce((s, o) => s + o.S, 0)), fini: mediane(l.filter(o => o.fini !== null).map(o => o.fini)), restent: l.filter(o => o.fini === null).length });
   const l = L.filter(o => o.genre === 'mort' || o.genre === 'structure');
   for (const g of ['mort', 'structure']) { r[g] = de(l.filter(o => o.genre === g)); for (const lieu of new Set(l.map(o => o.lieu))) r[`${lieu} ${g}`] = de(l.filter(o => o.genre === g && o.lieu === lieu)); }
