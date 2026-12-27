@@ -1,0 +1,166 @@
+// Tâche T2b-12, décision 226 b : une feuille prend la hauteur de son contenu, et ne couvre pas le trait qu'elle annonce. La carte glisse pour que le trait et son épingle restent visibles, puis revient
+// quand la feuille se ferme, sauf si le joueur l'a bougée. Relevé avant (docs/v2/s1/lot-t2b-12.md) : 130 px vides sous la feuille de la Poussée à 1400 × 966 ; à deux fois la taille, un trait sur cinq
+// couvert de plus d'un dixième à 823 × 707. Deux garde-fous : moins d'un quart de seconde à l'aller comme au retour, et un toucher posé pendant le mouvement vise ce que le joueur voyait en posant le doigt.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { creerDocument, role } from './aides/dom.mjs';
+import { creerHud, modeleHud, disposition } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerControle } from '../src/interface/controle.js';
+import { creerCamera, redimensionner, poserBoite, versEcran, deplacer, allerAuPalier, animer } from '../src/interface/camera.js';
+import { TETE_EPINGLE } from '../src/interface/selection.js';
+import { descriptionEveil } from './aides/eveil-trame.mjs';
+import { vueDe } from './aides/viser-163.mjs';
+import { CORPS, AZUR } from './aides/ordres-s2c1.mjs';
+import { mesurer, TAILLES } from '../tools/sondes/feuille-t2b12.mjs';
+
+const V = await import('../src/interface/vue-feuille.js').catch(() => ({})), pas = nom => (typeof V[nom] === 'function' ? V[nom] : () => assert.fail(`${nom} : pas encore`));
+const BARRE = ['appel', 'poussee', 'morsure', 'route', 'coeur', 'lame'].map(nom => ({ nom }));
+const mesure = (e, nom, value) => Object.defineProperty(e, nom, { value, configurable: true });
+const place = e => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: e.offsetHeight ?? 0 });
+
+// ---------------------------------------------------------------- la hauteur
+/** La page (HUD et écran du J2) à cette taille, avec sa barre ; `image(etat, haut, fantome)` : une image, la feuille ayant `haut` px de contenu. */
+function page([L, H]) {
+  const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(L, H, { u1: true, j2: true, barre: BARRE }); const d = ecran.disposer(L, H, { u1: true, j2: true, barre: BARRE }), un = n => role(document.body, n);
+  const c = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
+  const vue = vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300 }));
+  const hauteur = pas('creerHauteurFeuille')({ racine: hud.racine, document }); let t = 1000;
+  return { d, un, document, hauteur, image(etat, haut, fantome = null, ms = 16) {
+    t += ms; hauteur.avant(d, etat); const e = un('feuille'); mesure(e, 'offsetHeight', Math.min(haut, d.feuillePleine?.h ?? Infinity));
+    const m = modeleHud({ vue, etat, camera: c, disposition: d, notions: ['morsure', 'poussee'] }); hud.image(m); if (fantome !== null) m.fantome = { nom: 'Poussée', texte: fantome, confirmer: 'Confirmer', inactif: false }; ecran.image(m, vue, c, etat, {});
+    return hauteur.image(d, m, etat, t);
+  } };
+}
+const EPINGLE = { feuille: { genre: 'epingle', numero: 3, rang: 0, x: 60, y: 40, puces: [] } }, POUSSER = { ...EPINGLE, fantome: { type: 'pousser', epingle: 3 } };
+
+test('226 b : une feuille prend la hauteur de son contenu, pas plus ; au paysage son bas ne bouge pas, la bande de l\'aperçu et les puces la suivent ; au portrait son haut ne bouge pas', () => {
+  for (const taille of TAILLES) {
+    const p = page(taille), ou = taille.join(' × '), avant = { ...p.d.places.feuille }, puces = { ...p.d.places.puces }, bas = avant.y + avant.h;
+    for (const haut of [90, 121]) {
+      p.image(EPINGLE, haut); const F = p.d.places.feuille, e = place(p.un('feuille'));
+      assert.equal(F.h, haut, `${ou} : ${haut} px de contenu, une feuille de ${F.h}`); assert.equal(e.y, F.y, `${ou} : la feuille est là où l'écran la croit`);
+      if (p.d.portrait) { assert.equal(F.y, avant.y, ou); assert.equal(p.d.places.puces.y, puces.y, ou); }
+      else { assert.equal(F.y + F.h, bas, `${ou} : son bas`); assert.equal(F.y - p.d.places.puces.y, avant.y - puces.y, `${ou} : les puces, au-dessus`); assert.equal(parseFloat(p.un('puces').style.top), p.d.places.puces.y, `${ou} : leur rangée`); }
+    }
+    p.image(POUSSER, 100, 'Pousser · 12 cellules'); const F = p.d.places.feuille, b = p.un('fantome'), hb = parseFloat(b.style.top) + parseFloat(b.style.height);
+    if (p.d.portrait) assert.ok(place(p.un('feuille')).y >= hb && F.y + F.h === place(p.un('feuille')).y + 100, `${ou} : la bande, puis la feuille`); else assert.ok(hb <= F.y && F.y - hb <= F.y - p.d.places.puces.y - p.d.places.puces.h, `${ou} : la bande de l'aperçu touche la feuille`);
+    p.image(EPINGLE, 2000); assert.equal(p.d.places.feuille.h, avant.h, `${ou} : jamais plus haute qu'avant, elle défile`);
+  }
+});
+
+test('226 b : fermée, ou le panneau Pouls ouvert, la place entière revient avant que l\'écran la lise ; une hauteur neuve demande l\'image qui suit, une hauteur gardée non', () => {
+  for (const taille of TAILLES) {
+    const p = page(taille), ou = taille.join(' × '), avant = { ...p.d.places.feuille }, puces = { ...p.d.places.puces };
+    assert.equal(p.image(EPINGLE, 90), true, ou); assert.equal(p.image(EPINGLE, 90), false, ou);
+    for (const etat of [{ feuille: null }, { feuille: { genre: 'pouls', puces: [] } }]) { p.hauteur.avant(p.d, etat); assert.deepEqual({ ...p.d.places.feuille }, avant, ou); assert.deepEqual({ ...p.d.places.puces }, puces, ou); p.image(EPINGLE, 90); }
+  }
+});
+
+test('226 b : [Pousser] pressé, la feuille se resserre et la bande de l\'aperçu descend : un second clic au même endroit, dans la demi-seconde, n\'atteint ni [Confirmer] ni la carte ; une ligne de moins ne garde rien', () => {
+  for (const taille of TAILLES.slice(0, 2)) {
+    const p = page(taille), ou = taille.join(' × '); p.image(EPINGLE, 180); const F = { ...p.d.places.feuille }; p.image(EPINGLE, 160); const garde = () => p.un('feuille-garde');
+    assert.ok(garde() === null || garde().hidden, `${ou} : une ligne de moins`);
+    p.image(EPINGLE, 180); p.image(POUSSER, 100, 'Pousser · 12 cellules'); const g = garde(); assert.ok(g !== null && !g.hidden, `${ou} : la place quittée prend le toucher`);
+    assert.deepEqual([parseFloat(g.style.top), parseFloat(g.style.left), parseFloat(g.style.width), parseFloat(g.style.height)], [F.y, F.x, F.l, F.h], ou);
+    p.image(POUSSER, 100, 'Pousser · 12 cellules', 400); assert.ok(!garde().hidden, ou); p.image(POUSSER, 100, 'Pousser · 12 cellules', 150); assert.ok(garde().hidden, `${ou} : après une demi-seconde, [Confirmer] répond`);
+  }
+});
+
+// ---------------------------------------------------------------- le plus court glissement
+const ZONE = { x0: 0, y0: 0, x1: 1000, y1: 640 }, FEUILLE = { x: 60, y: 440, l: 820, h: 200 };
+const droite = (x0, y0, x1, y1) => [[[x0, y0], [x1, y1]]];
+const couverts = (T, r, q = { dx: 0, dy: 0 }) => T.reduce((n, l) => n + l.slice(1).reduce((s, b, k) => { const a = l[k], d = Math.hypot(b[0] - a[0], b[1] - a[1]); let c = 0; for (let i = 0; i <= d; i++) { const x = a[0] + (b[0] - a[0]) * i / d + q.dx, y = a[1] + (b[1] - a[1]) * i / d + q.dy; if (r.some(o => x >= o.x && x < o.x + o.l && y >= o.y && y < o.y + o.h) || x < 0 || y < 0 || x > 1000 || y > 640) c++; } return s + c; }, 0), 0);
+const glisse = (T, cles, rects, zone = ZONE) => pas('glissePour')(pas('semer')(T, cles), rects, zone);
+
+test('226 b : un trait que rien ne couvre laisse la carte où elle est, même s\'il frôle la feuille', () => {
+  assert.deepEqual(glisse(droite(300, 100, 500, 430), [[500, 430]], [FEUILLE]), { dx: 0, dy: 0 });
+});
+
+test('226 b : la carte glisse au plus court vers la place libre : ni sous la feuille, ni sous un panneau, tout le trait et son épingle visibles', () => {
+  const a = glisse(droite(400, 200, 500, 500), [[500, 500], [500, 480]], [FEUILLE]); assert.ok(a.dx === 0 && a.dy <= -60 && a.dy >= -80, `vers le haut, juste assez : ${JSON.stringify(a)}`);
+  // un panneau occupe le haut : monter couvrirait la tête du trait, la carte va de côté
+  const P = { x: 0, y: 0, l: 520, h: 300 }, T = droite(400, 320, 500, 500), b = glisse(T, [[500, 500]], [FEUILLE, P]); assert.equal(couverts(T, [FEUILLE, P], b), 0, JSON.stringify(b)); assert.ok(b.dx > 0, 'à droite du panneau');
+  // au bord de la feuille : un petit pas de côté vaut mieux que toute sa hauteur
+  const U = droite(870, 200, 870, 600), c = glisse(U, [[870, 600]], [FEUILLE]); assert.equal(couverts(U, [FEUILLE], c), 0); assert.ok(Math.abs(c.dy) < 1 && c.dx >= 10 && c.dx <= 30, JSON.stringify(c));
+});
+
+test('226 b : un trait plus grand que la place libre montre d\'abord l\'épingle et la fin du trait', () => {
+  const T = droite(500, -300, 500, 620), q = glisse(T, [[500, 620], [500, 600]], [FEUILLE]);
+  assert.ok(620 + q.dy < 440 && 620 + q.dy > 380, `l'épingle au-dessus de la feuille, le plus de trait possible derrière elle : ${JSON.stringify(q)}`);
+});
+
+// ---------------------------------------------------------------- l'aller, le retour
+/** Une carte et sa feuille : `voir(ouvert)` joue une image ; le trait va de `de` à `a`, en cellules. */
+function scene({ cadence = 16, reduit = false, de = [50, 60], a = [55, 95], cle = 'A' } = {}) {
+  const camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, 1000, 700, { bas: 60 }); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+  const M = pas('creerVueFeuille')({ camera, reduit: () => reduit }), s = { camera, M, t: 1000, cle, de, a, au: () => { const p = versEcran(camera, s.a[0], s.a[1]); return [p.x, p.y]; },
+    image(ouvert = true, ms = cadence) { s.t += ms; animer(camera, ms / 1000); M.image(s.t); const p = versEcran(camera, s.de[0], s.de[1]); M.voir(ouvert ? { cle: s.cle, trait: pas('semer')([[[p.x, p.y], s.au()]], [s.au()]), rects: [FEUILLE], zone: ZONE } : null); return s; },
+    pose: () => [camera.cx, camera.cy, camera.echelle], jouer(n, ouvert = true) { for (let k = 0; k < n; k++) s.image(ouvert); return s; } };
+  return s;
+}
+
+test('226 b, garde-fou : l\'aller et le retour durent chacun moins d\'un quart de seconde, à toute cadence, et la carte revient exactement où elle était', () => {
+  for (const cadence of [8, 16, 33, 66, 100, 150, 240]) {
+    const s = scene({ cadence }), depart = s.pose(); let t0 = s.image().t, fin = null; for (let k = 0; k < 60; k++) { const q = s.pose().join(); s.image(); if (s.pose().join() !== q) fin = s.t; }
+    assert.ok(fin !== null, `${cadence} ms : la carte a glissé`); assert.ok(fin - t0 < 250, `${cadence} ms par image : l'aller dure ${fin - t0} ms`); assert.ok(s.au()[1] < FEUILLE.y, `${cadence} ms : l'épingle est au-dessus de la feuille`);
+    t0 = s.image(false).t; fin = null; for (let k = 0; k < 60; k++) { const q = s.pose().join(); s.image(false); if (s.pose().join() !== q) fin = s.t; }
+    assert.ok(fin !== null && fin - t0 < 250, `${cadence} ms par image : le retour dure ${fin - t0} ms`); assert.deepEqual(s.pose(), depart, `${cadence} ms : la carte est revenue`);
+  }
+});
+
+test('226 b, garde-fou : sous « moins de mouvement », la carte se place d\'un coup, sans glisser, et revient de même', () => {
+  const s = scene({ reduit: true }), depart = s.pose(), poses = new Set(); for (let k = 0; k < 30; k++) poses.add(s.image().pose().join()); assert.equal(poses.size, 2, 'une place, puis l\'autre'); assert.ok(s.au()[1] < FEUILLE.y);
+  for (let k = 0; k < 30; k++) poses.add(s.image(false).pose().join()); assert.equal(poses.size, 2); assert.deepEqual(s.pose(), depart);
+});
+
+test('226 b : la carte ne revient pas si le joueur l\'a bougée ou agrandie pendant que la feuille était ouverte, et ne glisse plus sous elle ; la feuille suivante glisse de nouveau', () => {
+  for (const [nom, bouger] of [['un glisser', c => deplacer(c, 40, 120)], ['un palier', c => allerAuPalier(c, 1, 500, 300)]]) {
+    const s = scene().jouer(30); bouger(s.camera); s.jouer(80); const la = s.pose(); s.jouer(40); assert.deepEqual(s.pose(), la, `${nom} : la feuille ouverte, la carte reste où il l'a mise`);
+    s.jouer(40, false); assert.deepEqual(s.pose(), la, `${nom} : fermée, elle y reste`);
+    s.camera.cx = 52; s.camera.cy = 52; s.jouer(3, false); s.cle = 'B'; const q = s.pose(); s.jouer(30); assert.notDeepEqual(s.pose(), q, `${nom} : la feuille suivante glisse`); s.jouer(30, false); assert.deepEqual(s.pose(), q, `${nom} : et revient`);
+  }
+});
+
+test('226 b : d\'une feuille à l\'autre, la carte ne fait pas l\'aller et retour : elle reste où le trait se voit, et revient à la fin où elle était avant la première', () => {
+  const s = scene(), depart = s.pose(); s.jouer(30); const la = s.pose(); s.cle = 'B'; s.de = [50, 50]; s.a = [52, 80]; s.jouer(30); assert.deepEqual(s.pose(), la, 'le trait de la seconde se voit déjà'); s.jouer(30, false); assert.deepEqual(s.pose(), depart);
+});
+
+test('226 b : la feuille s\'ouvre pendant que la carte va ailleurs (un palier demandé) : le glissement attend qu\'elle soit arrivée, et le retour va là', () => {
+  const s = scene(); allerAuPalier(s.camera, 1, 500, 560); s.jouer(120); const milieu = s.pose(); assert.ok(s.au()[1] < FEUILLE.y); s.jouer(40, false); assert.equal(s.camera.cible, null); const fin = s.pose(); assert.notDeepEqual(fin, milieu);
+  const t = scene(); allerAuPalier(t.camera, 1, 500, 560); t.jouer(120, false); assert.deepEqual(fin.map(v => +v.toFixed(6)), t.pose().map(v => +v.toFixed(6)));
+});
+
+test('226 b, garde-fou, « ça part ailleurs » : un toucher posé pendant le mouvement vise ce que le joueur voyait en posant le doigt ; la carte attend le doigt, puis finit', () => {
+  for (const [L, H, genre] of [[1400, 966, 'souris'], [823, 707, 'souris'], [823, 707, 'doigt']]) {
+    const ou = `${L} × ${H}, ${genre}`, d = disposition(L, H, { j2: true, u1: true, barre: BARRE }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+    const E = [{ numero: 3, x: 60, y: 96, t0: 100 }, { numero: 9, x: 44, y: 30, t0: 200 }], vue = vueDe(descriptionEveil({ corps: CORPS, etrangers: [], epingles: E, jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300 }));
+    const c = creerControle({ camera, notions: ['appel', 'poussee'], priorite: true, hauteurFeuille: () => NaN }), M = pas('creerVueFeuille')({ camera, reduit: () => false }); c.trame(vue);
+    let t = 1000; const image = () => { t += 16; c.image(t, 0.016); M.image(t); const f = c.etat().feuille; const px = n => { const e = E.find(q => q.numero === n), q = versEcran(camera, e.x + 0.5, e.y + 0.5); return [q.x, q.y]; };
+      M.voir(f === null ? null : { cle: `epingle ${f.numero}`, trait: pas('semer')([], [px(f.numero)]), rects: [d.places.feuille], zone: { x0: 0, y0: 0, x1: L, y1: H - d.marges.bas } }); };
+    const doigt = (phase, q) => { const e = { phase, id: 1, x: q.x, y: q.y, t, genre, bouton: 0 }; M.pointeur(e); c.gestes.pointeur(e); }, tete = e => { const q = versEcran(camera, e.x + 0.5, e.y + 0.5); return { x: q.x, y: q.y - TETE_EPINGLE }; };
+    image(); { const q = tete(E[0]); doigt('bas', q); image(); doigt('haut', q); } image(); assert.equal(c.etat().feuille?.numero, 3, `${ou} : la feuille de la première épingle`);
+    for (let k = 0; k < 3; k++) image(); const vu = tete(E[1]), cy = camera.cy; doigt('bas', vu); for (let k = 0; k < 6; k++) image(); assert.equal(camera.cy, cy, `${ou} : le doigt posé, la carte s'arrête`);
+    doigt('haut', vu); image(); assert.equal(c.etat().feuille?.numero, 9, `${ou} : le toucher ouvre l'épingle que le joueur voyait sous son doigt`);
+  }
+  // un toucher sans effet (sur la feuille d'à côté, un survol) : le mouvement finit
+  const s = scene().jouer(4), q = s.pose(); s.M.pointeur({ phase: 'bas', id: 4 }); s.jouer(20); assert.deepEqual(s.pose(), q); s.M.pointeur({ phase: 'haut', id: 4 }); s.jouer(14); assert.ok(s.au()[1] < FEUILLE.y, 'le doigt levé, la carte finit son chemin');
+  // la fenêtre perd la main pendant l'appui : aucun doigt ne reste noté
+  const r = scene().jouer(4); r.M.pointeur({ phase: 'bas', id: 4 }); r.M.annuler(); r.jouer(20); assert.ok(r.au()[1] < FEUILLE.y);
+});
+
+// ---------------------------------------------------------------- sur de vraies parties
+test('226 b : les six ordres d\'une vraie partie, à trois tailles et à deux grossissements : leur trait et leur épingle hors de la feuille, de l\'aperçu et des panneaux, sauf un trait plus grand que la place libre', () => {
+  const vus = new Set(); for (const [graine, palier] of [[2, 1], [3, 2]]) for (const r of mesurer(graine, palier, { glisse: true })) {
+    if (r.rate !== undefined) continue; assert.equal(r.glisse226, true, 'la sonde joue la règle neuve'); if (r.grand) continue; vus.add(r.quoi.split(' ')[0]);
+    assert.ok(r.couvert + r.panneau + r.hors <= 0.1, `${r.taille}, × ${palier}, ${r.quoi} : ${r.couvert} sous la feuille, ${r.panneau} sous un panneau, ${r.hors} hors de l'écran`); assert.equal(r.epingle, false, `${r.taille}, × ${palier}, ${r.quoi} : l'épingle`);
+  }
+  assert.deepEqual([...vus].sort(), ['appel', 'coeur', 'lame', 'poussee', 'relier', 'route']);
+});
+
+test('226 b : la page joue ce glissement : le contrôle ne bouge plus la carte de lui-même, un doigt posé et « moins de mouvement » lui arrivent', () => {
+  const p = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  for (const m of [/creerVueFeuille\(\{[^\n]*prefers-reduced-motion: reduce/, /creerHauteurFeuille\(/, /hauteurFeuille: \(\) => NaN/, /vueFeuille\.image\(now\)/, /vueFeuille\.pointeur\(/, /vueFeuille\.annuler\(/]) assert.match(p, m);
+});
