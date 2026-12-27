@@ -42,6 +42,11 @@ function parcourir(monde, org, W, pas) {
     }
   }
 }
+/** (T3-2) Les pas de chaque cellule du corps de `org` au cœur, dans monde.travail.branche.pas (−1 : pas reliée) : l'ordre dans lequel un bras se rend (rendre.js). */
+export function pasDuCoeur(monde, org) {
+  const W = monde.travail.branche; W.pas.fill(-1); W.boule.fill(0); W.vu.fill(0);
+  parcourir(monde, org, W, W.pas); return W.pas;
+}
 // la cellule du corps relié la plus proche de la cellule c en chemin, à égalité le plus petit indice, sert ; aucune, si nul chemin n'y mène
 const source = new Int32Array(1);
 function noterPres(monde, org, W, c) {

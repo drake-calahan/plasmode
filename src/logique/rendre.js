@@ -25,7 +25,7 @@ import { lireStructures } from './structures/api.js';
 import { RENDRE } from './parametres.js';
 import { modeJeu } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
-import { brancheMorte, installerBranche } from './branche.js';
+import { brancheMorte, installerBranche, pasDuCoeur } from './branche.js';
 import { CG_RENDUE, PL_RENDUE } from './trame-format.js';
 
 export { RENDRE };
@@ -132,12 +132,13 @@ export function rendre(monde, c) {
   let neuves = 0;
   for (let a = 0; a < org.n; a++) { const i = liste[a]; neuves += dansBranche(marque[i]) & (rendue[i] === 0 ? 1 : 0); }
   if (neuves === 0) { effacer(monde, org); refuser(monde, c, o, cellule ? 'cible invalide' : 'structure inconnue'); return; }
-  const { cible, front } = monde, pas = monde.travail.branche.pas;
+  const { cible, front } = monde, pas = cellule ? monde.travail.branche.pas : pasDuCoeur(monde, org);
   let fourche = Infinity;   // les pas du cœur à la première cellule du bras
-  if (cellule) for (let a = 0; a < org.n; a++) if (dansBranche(marque[liste[a]]) === 1) fourche = Math.min(fourche, pas[liste[a]]);
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1 && pas[i] >= 0) fourche = Math.min(fourche, pas[i]); }
   for (let a = 0; a < org.n; a++) {
     const i = liste[a]; if (dansBranche(marque[i]) === 0) continue;
-    rendue[i] = cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : 1; cible[i] = 0; front[i] = 0;
+    // (une cellule déliée que l'empreinte porte encore n'a pas de pas : elle ne retient personne)
+    rendue[i] = pas[i] < 0 ? 1 : Math.min(RANG_MAX, pas[i] - fourche + 1); cible[i] = 0; front[i] = 0;
   }
   effacer(monde, org);
   publier(monde, 'retracte', { org: o, identite: s === null ? 0 : s.numero, cellules: n });
