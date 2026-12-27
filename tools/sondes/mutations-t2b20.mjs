@@ -1,5 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-20, « les fiches au doigt » (décision 254 b du cahier du J3 ; docs/v2/s1/lot-t2b-20.md), sur le modèle de mutations-t2b17.mjs.
-// H : la hauteur et la place d'une fiche au téléphone (point 1).
+// H : la hauteur et la place d'une fiche au téléphone (point 1). F : le toucher qui ferme (point 2). B : le bras vivant, la règle et sa feuille (point 3, décision 257). A : un ordre donné à l'arrêt (point 4).
+// D : le devis qui se refuse (point 5). S : « Sortie » ne quitte pas sa place (point 6). Z : deux choses se disputent le doigt, la marge des boutons, l'aide (décision 260 e).
 // Relevé : docs/v2/s1/releves/t2b20-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b20.mjs <copie> [--json] [--seules=H1,H2…]
@@ -13,7 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const FD = 'src/interface/feuille-doigt.js', VF = 'src/interface/vue-feuille.js', HU = 'src/interface/hud.js', EC = 'src/interface/ecran-j2.js', PR = 'src/jeu/principal.js', CT = 'src/interface/controle.js';
-const fiches = ['tests/fiches-t2b20.test.mjs'];
+const BR = 'src/logique/branche.js', RE = 'src/logique/rendre.js', RT = 'src/interface/retrait.js', TO = 'src/interface/textes/ordres.js', RS = 'src/interface/textes/ressenti.js', A1 = 'src/interface/textes/acte1.js', A2 = 'src/interface/textes/acte2.js', RP = 'src/interface/reperes.js',
+  DI = 'src/interface/dispute.js', FA = 'src/jeu/fantome.js', PA = 'src/jeu/page.js';
+const fiches = ['tests/fiches-t2b20.test.mjs'], fermer = ['tests/fermer-t2b20.test.mjs'], regle = ['tests/bras-vivant-257.test.mjs'], bras = ['tests/bras-ecran-257.test.mjs'], arret = ['tests/arret-t2b20.test.mjs'], sortie = ['tests/sortie-t2b20.test.mjs'], doigt = ['tests/doigt-260.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // H : au téléphone, une fiche montre ses boutons (254 b 1)
@@ -37,6 +40,77 @@ const MUTATIONS = [
   ['H18', 'un refus s\'écrit sur les puces', EC, ' || refusPuces !== d.places.puces.y', '', fiches],
   ['H19', 'le titre d\'une fiche se tait', EC, "if (auDoigt) texte(ficheTitre, m.feuille.vu[0]);", '', fiches],
   ['H20', 'une fiche sans bouton ne montre que ce que la rangée laisse', FD, 'Math.min(q.contenu, FICHE_BASSE)', '0', fiches],
+  // F : fermer une fiche n'envoie pas un bras où le joueur n'a rien visé (254 b 2)
+  ['F1', 'fermer sur une tache floue appelle', CT, 'return cible === null ? null : { cible, nette: montre(cible) };', "return cible === null ? null : { cible, nette: cible.typeAppel === 'gisement' || tacheDe(vue, i) >= 0 };", fermer],
+  ['F2', 'fermer sur un flocon vide appelle', CT, 'return g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0; };', 'return g >= 0; };', fermer],
+  ['F3', 'Entrée qui ferme la loupe sur une tache floue appelle', CT, 'if (v !== null && !v.nette) { dire(\'feuilleFermee\'); return; } }', '}', fermer],
+  ['F4', 'fermer tout contre un bras promet un Appel que le toucher suivant ne pose pas', CT, 'if (cible !== null && !montre(cible) && formes.candidats.length === 0 && brasPres(w) >= 0) return null;', '', bras],
+  // B : un bras à toi s'ouvre du premier toucher, et se rétracte (254 b 3, 257)
+  ['B1', 'un bras vivant ne se rétracte pas', RE, 'brancheMorte(monde, org, c) || brancheVive(monde, org, c)', 'brancheMorte(monde, org, c)', regle],
+  ['B2', 'une boucle se rétracte', BR, '|| !unSeulEndroit(monde, org, W, s, p)) return 0;', ') return 0;', regle],
+  ['B3', 'un petit trou est une boucle', BR, 'export const TROU_BRAS = 4;', 'export const TROU_BRAS = 0;', regle],
+  ['B4', 'toucher un moignon rétracte le bras qui le porte', BR, '(s !== c && n > BOUT_MAX) || ', '', regle],
+  ['B5', 'le bout d\'un bras ne se rétracte pas', BR, 's = m;', 's = -1; break;', regle],
+  ['B6', 'il prend aussi ce qui est plus près du cœur', BR, 'vu[j] === 0 && pas[j] >= p && ouvert', 'vu[j] === 0 && pas[j] >= p - 6 && ouvert', regle],
+  ['B7', 'un bras vivant touché dit « C\'est ton corps »', CT, "(celluleDuBras(w, 0) < 0 ? effet(() => dire('corps')) : effet(() => ouvrirBras(i, w)));", "effet(() => dire('corps'));", bras],
+  ['B8', 'tout contre un bras, un doigt pose un Appel', CT, 'const pres = croix ? -1 : brasPres(w);', 'const pres = -1;', bras],
+  ['B9', 'dans un grand lieu, à 4 px d\'un bras, un doigt pose un Appel', CT, 'Math.max(PORTEE_BRAS, PRES_BRAS / camera.echelle)', 'PORTEE_BRAS', bras],
+  ['B10', 'à côté d\'un bras, l\'aimant mène à un flocon vide', CT, 'const g = c !== null ? gisementDe(vue, c.y * W + c.x) : -1, vide', 'const g = c !== null && gisementDe(vue, y * W + x) >= 0 ? gisementDe(vue, c.y * W + c.x) : -1, vide', bras],
+  ['B11', 'une souris, à côté d\'un bras, l\'ouvre au lieu d\'appeler', CT, "genre === 'doigt' ? Math.max(PORTEE_BRAS", "true ? Math.max(PORTEE_BRAS", bras],
+  ['B12', 'un flocon vide sous ton bras appelle', CT, 'if (c !== null && montre(c)) return lireAppel(c);', 'if (c !== null) return lireAppel(c);', bras],
+  ['B13', 'à côté d\'un bras, [Appel ici] n\'est plus offert', CT, "...(c === null ? null : { sol: { x: u, y: v, cible: c, flocon: -1, proche: true } }) };", '};', bras],
+  ['B14', 'une boucle offre [Rétracter] sans le faire', HU, "...(feuille.refus === null && ouverte('rendre') ? [decision('retracter')] : [])", "...(ouverte('rendre') ? [decision('retracter')] : [])", bras],
+  ['B15', 'le bras qui rentre déjà s\'offre encore', RT, "if (P !== undefined && cellules.every(i => (P[i] & PL_RENDUE) !== 0)) { r.refus = 'deja'; return r; }", '', bras],
+  ['B16', 'la feuille tait ce que le bras mange', RT, 'r.mange = cellules.some(', 'r.mange = false && cellules.some(', bras],
+  ['B17', 'l\'aperçu tait l\'Appel qui le renverrait', RT, 'appels: appelsServis(vue, pas) }; }', 'appels: [] }; }', bras],
+  ['B18', 'tout le corps part sans que rien le dise', RT, "if (reste < BRANCHE_MIN) return 'tout';", '', bras],
+  ['B19', 'à droite et à gauche se confondent', RT, "(dx > 0 ? 'droite' : 'gauche')", "(dx < 0 ? 'droite' : 'gauche')", bras],
+  ['B20', 'un corps des deux côtés du cœur n\'en dit qu\'un', RT, "if (Math.hypot(dx, dy) < 0.5 * loin / n) return 'deux';", '', bras],
+  ['B21', '[Lever et rétracter] ne lève pas', CT, "for (const a of l) { soumettre({ type: 'rappeler', epingle: a.numero }); compte.levees++; } return true;", 'return true;', bras],
+  ['B22', '[Lever et rétracter] lève d\'abord', CT, "const c = fantome; fantome = null; feuille = null; confirmerFantome(c); if (!soumettre(c)) return true;", "const c = fantome; fantome = null; feuille = null; confirmerFantome(c); for (const a of l) soumettre({ type: 'rappeler', epingle: a.numero }); if (!soumettre(c)) return true;", bras],
+  ['B23', 'un Appel déjà levé se nomme encore', CT, 'renvoientLus = l.filter(a => !enLevee(a.numero));', 'renvoientLus = l;', bras],
+  ['B24', 'le bouton [Lever et rétracter] reste caché', EC, 'montrer(lever, leve);', '', bras],
+  ['B25', 'la feuille ne suit pas le bras qui pousse', CT, 'else if (b.appels !== feuille.appels) feuille = { ...feuille, ...b }; }', '}', bras],
+  // A : à l'arrêt, la réponse qu'il aurait en marche (254 b 4)
+  ['A1', 'l\'ordre refusé part quand même', CT, 'if (!REGLAGES.has(c.type) && refusee(c)) return false;', '', arret],
+  ['A2', 'la séance ne juge rien', PA, "refusPrevu(P, c)),", 'null),', arret],
+  ['A3', 'le refus d\'un ordre d\'avant passe pour le sien', FA, 'if (l.length <= avant) return null;', 'if (l.length === 0) return null;', arret],
+  ['A4', 'l\'acte pris à l\'arrêt ne se dit pas', CT, 'accepter(); montrerEnvoi(c); sortir(c); return true;', 'accepter(); sortir(c); return true;', arret],
+  ['A5', 'il se dit encore quand le temps avance', CT, 'attendus = AUCUN_ATTENDU; envoye = null;', 'attendus = AUCUN_ATTENDU;', arret],
+  ['A6', 'le trajet du cœur s\'efface à la confirmation', CT, 'trajet: S.slice(s0, s0 + TJ_LARGEUR)', 'trajet: null', arret],
+  ['A7', 'une question s\'ouvre pour un Appel que la règle refuserait', CT, "if (sort !== 'part' && refusee(commandeAppel(auCoeur(c)), RAISONS.aucunJeton)) return;", '', arret],
+  ['A8', 'le refus se tait', CT, 'poserRefus(COMMANDES[c.type] ?? COMMANDES.autre, r.raison, r.detail, vue.tic); causeDite = false;', 'causeDite = false;', arret],
+  // D : un devis se refuse (254 b 5)
+  ['D1', 'un devis n\'a pas [Annuler]', EC, "  bouton('action', 'annulerDevis', fantome, ANNULER, () => controle.bouton('annulerDevis'));", '', fermer],
+  ['D2', '[Annuler] ne fait rien', CT, 'fantome = null; annulerFantome(); return true;', 'return true;', fermer],
+  ['D3', '[Annuler] ferme aussi la feuille', CT, 'fantome = null; annulerFantome(); return true;', 'fantome = null; feuille = null; annulerFantome(); return true;', fermer],
+  ['D4', 'il perd les choix du Troc', CT, "if (feuille !== null && feuille.genre === 'troc' && feuille.etape === 4) return boutonJ2('retour');", '', fermer],
+  // S : « Sortie » ne quitte pas sa place (254 b 6)
+  ['S1', 'elle revient au milieu du dédale', RP, 'r = (q.rayon ?? 0) * camera.echelle;', 'r = 0;', sortie],
+  ['S2', 'une bulle la chasse', PR, 'entreeReperes.durs.length = 0; for (const r of entreeLentilles.eviterRessenti) entreeReperes.durs.push(r);', 'entreeReperes.durs.length = 0; for (const r of entreeLentilles.eviterRessenti) entreeReperes.durs.push(r); if (mImage !== null && mImage.bulle !== null) entreeReperes.durs.push(mImage.bulle);', sortie],
+  ['S3', 'la bulle couvre l\'ouverture', VF, 'if (garde !== null && bulle !== null) datees.push(garde);', '', sortie],
+  ['S4', 'sans autre place, elle la couvre encore', VF, ' || (garde !== null && surFiche(garde, m.bulle))', '', sortie],
+  ['S5', 'la ligne la couvre', PR, 'ressenti.modele.ruptures, gardeSortie, ligne', 'ressenti.modele.ruptures, null, ligne', sortie],
+  ['S6', 'la garde oublie l\'ouverture, elle ne tient que la flèche', RP, 'if (!fleche.ici) return garde;', 'return garde;', sortie],
+  ['S7', 'une tête la chasse de l\'ouverture', RP, 'if (longerMur(q, milieu, r, o, L, H, e, durs, tetes, Infinity) || longerMur(q, milieu, r, o, L, H, e, durs, null, Infinity)) return tourner(o, x, y);', '', sortie],
+  ['S8', 'faute de place contre le mur, elle se pose dans le dédale', RP, '(r === 0 || horsDisque(i, j, milieu, r, e)) && ', '', sortie],
+  // Z : deux choses se disputent le doigt, la marge des boutons, l'aide (260 e)
+  ['Z1', 'l\'aimant de l\'épingle prend le sol', DI, "return c.bord > DESSUS && (g < 0 || g !== gisementDe(vue, c.y * vue.W + c.x)) ? sel.candidats : null; }", 'return null; }', doigt],
+  ['Z2', 'l\'aimant d\'Azur prend le sol', DI, 'return rivale.distance > PORTEE_PEAU ? ', 'return false ? ', doigt],
+  ['Z3', 'sur le fil même, la loupe', DI, 'rivale.distance > PORTEE_PEAU ?', 'rivale.distance > 0 ?', doigt],
+  ['Z4', 'sur l\'épingle même, la loupe', DI, 'return c.bord > DESSUS && ', 'return ', doigt],
+  ['Z5', 'l\'épingle et son flocon se disputent le doigt', DI, '(g < 0 || g !== gisementDe(vue, c.y * vue.W + c.x))', 'true', doigt],
+  ['Z6', 'la loupe s\'ouvre sur une grande carte', DI, '!(echelle < ECHELLE_LOUPE) || ', '', doigt],
+  ['Z7', 'la loupe s\'ouvre sans dire comment choisir', CT, "dire('loupe', { souche: C[0].genre === 'epingle' ? 0 : soucheDe(vue, C[0].org) });", '', doigt],
+  ['Z8', 'elle nomme l\'épingle pour Azur', RS, "message.souche > 0 ? nomSouche(message.souche) : 'l\\'épingle'", "'l\\'épingle'", doigt],
+  ['Z9', 'le vide d\'une fiche appuie sur le bouton d\'à côté', FD, 'if (Math.max(r.left - x, x - r.right, r.top - y, y - r.bottom) > MARGE) { e.stopImmediatePropagation(); e.preventDefault(); }', '', doigt],
+  ['Z10', 'la zone neutre prend le bord du bouton', FD, 'const MARGE = 4,', 'const MARGE = 0,', doigt],
+  ['Z11', 'elle prend aussi la souris', FD, "doigt = e.pointerType === 'touch';", 'doigt = true;', doigt],
+  ['Z12', 'elle prend le clavier', FD, 'if (!doigt || !(e.detail > 0)) return;', 'if (!doigt) return;', doigt],
+  ['Z13', 'elle prend la croix d\'une bulle', FD, 'if (!f || f === racine) return; const r', 'const r', doigt],
+  ['Z14', 'la page l\'oublie', PR, 'zoneNeutre(hud.racine);', '', doigt],
+  ['Z15', 'l\'aide tait le geste du doigt', A1, 'au doigt, glisse depuis le sol vide ; ', '', doigt],
+  ['Z16', 'la ligne de la vue se cache au premier lieu', A2, 'vue: gele([]),', "vue: gele(['cran']),", doigt],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
