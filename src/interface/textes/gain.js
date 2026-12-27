@@ -73,6 +73,9 @@ export const ligneCause = c => I(c.famille === FAMILLES.flocon && c.etat === ETA
 
 /** (251 c, 4) Ce que lit un lecteur d'écran sur cette rangée quand elle se touche (hud.js, controle.js) : elle mène à l'endroit. */
 export const montrerOu = ligne => `${ligne}. Montrer où`;
+/** (249 c, 8) La même rangée au téléphone, deux lignes : mesuré à 390, « Flocon de gauche vide : vises-en un autre » (quarante et un signes) en prend trois. Le geste reste, et le détail que la rangée ouvre dit lequel. */
+export const causeAuTelephone = (ligne, c) => (c !== null && c.famille === FAMILLES.flocon && c.etat === ETATS_FLOCON.vide && !c.hausse && ligne.length > 40 ? FLOCON_VIDE : ligne);
+const FLOCON_VIDE = I('Flocon vide : vises-en un autre');
 /** La rangée se touche-t-elle ? Une usure a un endroit, et de quoi l'expliquer : ce qui use est là. */
 export const seMontre = c => c !== null && c.famille === FAMILLES.combat;
 

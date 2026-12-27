@@ -64,7 +64,7 @@ import { VI_RESTE, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGE
 import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
 import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge, termeEchanges, montrerOu, seMontre } from './textes/gain.js';
+import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge, termeEchanges, montrerOu, seMontre, causeAuTelephone } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { ligneDuBras, phraseFeuille } from './textes/mots-bras.js';
@@ -3140,7 +3140,7 @@ function gainPortrait(d, gain, m, o) {
   if (gain === null || gain.texte === '') return null;
   const b = m.bandeau, libre = (m.menace ?? null) === null && (b.acte2 ?? null) === null, A = d.places.addition;
   if (gain.ton === 'etat' && (!libre || b.alterne !== null)) return null;
-  o.texte = gain.texte; o.ton = gain.ton; o.ou = seMontre(gain.cause ?? null); o.dansAddition = !libre;
+  o.texte = causeAuTelephone(gain.texte, gain.cause ?? null); o.ton = gain.ton; o.ou = seMontre(gain.cause ?? null); o.dansAddition = !libre;
   if (libre) { const p = d.places; p.gain ??= { x: A.x, y: A.y + A.h, l: A.l, h: A.h }; o.place = p.gain; b.alterne = null; } else o.place = A;
   return o;
 }

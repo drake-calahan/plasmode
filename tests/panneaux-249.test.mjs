@@ -159,7 +159,7 @@ test('249 c, 8 : au téléphone, la cause garde ses deux lignes : un nom trop lo
     assert.equal(dite(t, VIDE, TAILLES[2]), bref ? 'Flocon vide : vises-en un autre' : t); for (const taille of TAILLES.slice(0, 2)) assert.equal(dite(t, VIDE, taille), t, 'le panneau a la place'); }
   conforme('Flocon vide : vises-en un autre');
   // seulement un flocon vide : les autres causes gardent leur phrase
-  const autre = 'Usé contre un bras coupé d\'Azur : − 12 S'; assert.equal(dite(autre, { ...VIDE, famille: GAINS.FAMILLES.combat }, TAILLES[2]), autre); const moins = 'Flocon du haut à gauche moins tenu : − 4 S'; assert.equal(dite(moins, { ...VIDE, etat: GAINS.ETATS_FLOCON.moins }, TAILLES[2]), moins); assert.equal(dite('Ton corps garde du sucre, et grandit encore', null, TAILLES[2]), 'Ton corps garde du sucre, et grandit encore');
+  const autre = 'Usé contre un bras coupé d\'Azur : − 120 S'; assert.equal(dite(autre, { ...VIDE, famille: GAINS.FAMILLES.combat }, TAILLES[2]), autre); const moins = 'Flocon du haut à gauche moins tenu : − 4 S'; assert.equal(dite(moins, { ...VIDE, etat: GAINS.ETATS_FLOCON.moins }, TAILLES[2]), moins); assert.equal(dite('Ton corps garde du sucre, et grandit encore', null, TAILLES[2]), 'Ton corps garde du sucre, et grandit encore');
 });
 
 // ---------------------------------------------------------------- 9. les deux traits bleus, la vitesse nulle
