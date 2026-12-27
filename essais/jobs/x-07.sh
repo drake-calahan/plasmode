@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh h-L-sansParade 3801 3840 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs ecran --regles course --jeux sud-paie-phrase-relais-t78-d30-coud-fuit-juste-q40.60.80
