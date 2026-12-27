@@ -46,8 +46,8 @@ export function jouer(plan, graine, { fin = null } = {}) {
   // à chaque pas de contact, juste avant lui : l'état que la règle de la merci lit (traiter.js). (Première forme : juste après ; une cellule morte à ce pas et née
   // de nouveau avant le suivant y passait pour une faim, et une cellule née à ce pas pour un repas : 14 phrases vraies jugées fausses sur 200 parties)
   const lire = M => {
-    const A = M.organismes[AZUR], H = A.n > 0 ? coeursAzur(M) : [], l = H.map(h => mange(M, h)), corps = H.map(h => mangeAuCorps(M, h)), nue = corps.some(b => b === 0), T = tient(M, JOUEUR);
-    F.pas.push(M.tic); F.entre.push(entre); entre = 0; F.elle.push(H.reduce((a, h, k) => a | l[k] | corps[k], 0)); F.toi.push(T); F.faim.push(nue ? 1 : 0);
+    const A = M.organismes[AZUR], H = A.n > 0 ? coeursAzur(M) : [], corps = H.map(h => mangeAuCorps(M, h)), nue = corps.some(b => b === 0), T = tient(M, JOUEUR);
+    F.pas.push(M.tic); F.entre.push(entre); entre = 0; F.elle.push(corps.reduce((a, b) => a | b, 0)); F.toi.push(T); F.faim.push(nue ? 1 : 0);
     // la merci tenue : ce que tu tiens tant que la faim dure
     if (M.etatJ2.mercis.some(x => x.org === AZUR && x.attaquant === JOUEUR && x.fin >= 0)) { if (nue && F.mercis.length > 0) F.mercis.at(-1)[1] = T; }
     if (A.n > 0) for (const e of A.etat.intentions) { const i = e.y * M.L + e.x, g = M.gisement[i]; if (g > 0 && (T >> (g - 1)) & 1) F.vises |= 1 << (g - 1); }
@@ -61,7 +61,9 @@ export function jouer(plan, graine, { fin = null } = {}) {
   const r = mesurerCoups(plan, graine, { fin, voir: v => suivreAzur(v, s), suivre: (P, monde) => {
     // entre deux pas, ce qui l'a nourrie, ne serait-ce que quelques tics : la carte date un repas de sa première bouchée. (Forme d'avant : une lecture par seconde ; un repas de six tics, trois
     // secondes avant le suivant, assaut 208 à 5:06, passait inaperçu, et la phrase vraie pour fausse ; décision 205, la troisième réunion)
-    if (m !== null) { if (m.organismes[AZUR].n > 0) for (const h of coeursAzur(m)) entre |= mange(m, h) | mangeAuCorps(m, h); return; }
+    // Au corps que la règle lit, et à lui seul : un lien d'un ou deux tics, cassé avant qu'elle ne relise le corps, ne nourrit pas son cœur ; sans autre flocon, sa merci compterait. (Forme d'avant : le
+    // corps suivi de proche en proche comptait aussi ; attendre3 202 et trancher 273, sept et treize secondes sans ce flocon, passaient pour un seul repas, et deux cartes justes pour fausses)
+    if (m !== null) { if (m.organismes[AZUR].n > 0) for (const h of coeursAzur(m)) entre |= mangeAuCorps(m, h); return; }
     m = monde;
     const pas = m.etapes.find(e => e.nom === 'contacts'), contacts = pas.fonction; pas.fonction = M => { lire(M); contacts(M); relire(M); };
   } });
@@ -178,7 +180,8 @@ export function juger({ carte, faits: F }) {
     const m = r[0].exec(ligne.startsWith('Pour gagner') ? ligne : p); if (m === null) faux.push([ligne, 'phrase inconnue du juge']); else if (ligne.startsWith('Pour gagner')) { r[1](ligne); break; } else r[1](p, ...m.slice(1));
   }
   // la carte dit la bonne sorte de fin
-  if (cause === 'finDatee' && !carte.some(l => /mangeait|Au temps écoulé|à ta merci/.test(l))) faux.push([carte[0], 'perdue au temps, sans ce qui a manqué']);
+  // (privée de flocons à la fin aussi, mais moins longtemps qu'avant, la carte dit sa plus longue faim, vivres 241 ; forme d'avant : refusée)
+  if (cause === 'finDatee' && !carte.some(l => /mangeait|Au temps écoulé|à ta merci|n'a été privée de flocons que/.test(l))) faux.push([carte[0], 'perdue au temps, sans ce qui a manqué']);
   // et le but, une fois : les 6 s, ou sa merci (195 c)
   if (perdue && !carte.some(l => /il en faut 6|manquer 6 s|à ta merci/.test(l))) faux.push([carte.at(-1), 'perdue, sans le but']);
   return faux;

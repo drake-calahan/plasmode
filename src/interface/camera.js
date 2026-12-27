@@ -134,6 +134,12 @@ export function versEcran(c, x, y) {
 }
 
 /**
+ * Un point de l'écran gardé d'une image à l'autre. Une classe, et non un objet écrit : `{ x: 0.5, y: 0.5 }` écrit au chargement d'un module donne sa forme à tous les `{ x, y }`, le `depart`
+ * des lieux compris ; V8 met alors leurs entiers en boîte, la cellule du cœur aussi (16 octets par lecture, et une désoptimisation au tic 2 800 : tests/perf-j2, tests/tic).
+ */
+export class PointEcran { constructor() { this.x = 0.5; this.y = 0.5; } }
+
+/**
  * versEcran sans objet neuf : le point (k·x, k·y) du monde, à l'écran, écrit dans `p` (`{ x, y }`) et rendu (un redessin
  * n'alloue rien ; k = ½ laisse passer des coordonnées doublées en entiers, qu'un appel ne met pas en boîte).
  */

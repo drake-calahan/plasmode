@@ -86,6 +86,8 @@ test('187 (b), M13 : l\'aperçu ne compte que les cellules d\'Azur que le joueur
   let vues = 0;
   rejouerNeuf(22, { joueur: 'e', fin: 1762, avant(c, m, P) {
     if (c.type !== 'couper' || m.tic !== 1761) return;
+    // (décision 224 a : la Lame s'arrête à la portée ; ce trait-là, tout entier chez le joueur, coupe d'un bout à l'autre. Forme d'avant : le trait seul)
+    for (let n = 80, k = 0; k <= n; k++) m.territoire[Math.round(c.y0 + (c.y1 - c.y0) * k / n) * m.L + Math.round(c.x0 + (c.x1 - c.x0) * k / n)] = 1;
     const revele = m.organismes[1].revele, apercu = () => { const F = lancerFantome(P, c, { mode: 'complet' }); finir(F); const R = resultatFantome(F); ecrireFantome(P, F); const t = prendreTrame(P), v = creerLecteur().lire(t.buffer), dit = { ...R, n: v.additionFantome[AF_MEURENT], marques: [...v.fantome].flatMap((b, i) => (b & 1 ? [i] : [])) }; rendreTrame(P, t.buffer); annulerFantome(F); return dit; };
     const clair = apercu(), siennes = clair.morts.filter(i => m.proprio[i] === 2), noir = siennes.slice(0, siennes.length >> 1); vues = siennes.length;
     for (const i of noir) revele[i] = 0;
@@ -145,14 +147,15 @@ test('172 (c) 1 : l\'image qui recopierait la partie pour jouer l\'acte garde le
 });
 
 // (refondu à la décision 181 (c), cahier du J3, § 0.63 : les dépenses en mots ; formes d'avant : « effet : Revenu + 3 · Entretien + 1 » et « effet : Pertes − 2 »)
+// (décision 236 b : l'aperçu dit d'abord qui est coupé ; forme d'avant : « Trancher · effet : … »)
 test('172 (c) 1 : les mots de l\'aperçu — « effet », puis les seuls termes que l\'acte change ; rien ne change, il le dit ; les morts, l\'Humeur et l\'Appel ensuite', () => {
   const P = duel(1200, 1), c = coupeTravers(P), F = lancerFantome(P, c, { mode: 'complet' }); finir(F); ecrireFantome(P, F);
   const t = prendreTrame(P), v = creerLecteur().lire(t.buffer), net = x => x.replaceAll('\u00a0', ' ');
   const dit = (termes, morts = 0) => { v.additionFantome.fill(0); termes.forEach((x, k) => { v.additionFantome[k] = x; }); v.additionFantome[AF_MEURENT] = morts; if (morts === 0) v.fantome.fill(0); return net(texteFantome(v, c)); };
-  assert.equal(dit([3.4, 0.6, 0, 0], 0), 'Trancher · effet : Revenu + 3 · Entretien : 1 S de moins');
-  assert.equal(dit([0, 0, -2, 0.4], 0), 'Trancher · Pertes : 2 S de plus');
-  assert.equal(dit([0.3, -0.4, 0, 0], 0), 'Trancher · effet : ton sucre ne change pas');
-  assert.equal(dit([-4, 0, 0, 1], 0), 'Trancher · effet : Revenu − 4 · Échanges + 1');
+  assert.equal(dit([3.4, 0.6, 0, 0], 0), 'Tu te coupes · effet : Revenu + 3 · Entretien : 1 S de moins');
+  assert.equal(dit([0, 0, -2, 0.4], 0), 'Tu te coupes · Pertes : 2 S de plus');
+  assert.equal(dit([0.3, -0.4, 0, 0], 0), 'Tu te coupes · effet : ton sucre ne change pas');
+  assert.equal(dit([-4, 0, 0, 1], 0), 'Tu te coupes · effet : Revenu − 4 · Échanges + 1');
   for (const x of [dit([3.4, 0.6, 0, 0]), dit([0, 0, 0, 0])]) assert.deepEqual(relever(x), [], decrireManques(x, relever(x)));
   rendreTrame(P, t.buffer); annulerFantome(F);
 });

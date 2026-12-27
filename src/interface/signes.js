@@ -20,15 +20,16 @@ import { vientMangerLa } from './annonces.js';
 import { parade, seTranche } from './parer.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
-import { phraseCombat, frontCalme, motCombat, motCoupe, motCoupeCourt, motExtinction, motMorsure, motDepart, motNait, MOT_BRAS_COUPE, phraseEpingle, phraseAzur, phraseBras, phrasePart, phraseOdeur, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
+import { phraseCombat, frontCalme, motCombat, motCoupe, motCoupeCourt, motExtinction, motMorsure, motDepart, motNait, MOT_BRAS_COUPE, phraseEpingle, phraseAzur, phraseBras, phrasePart, phraseOdeur, secondesDe, phraseCoeur, PHRASE_SECOND, PHRASE_REPAS } from './textes/signes.js';
 import { phraseReste, phrasePression, suitSonCoeur, texteRefus, SECOND_FEUILLE } from './textes/ressenti.js';
 import { DERNIERES } from './ressenti.js';
 import { conseilDe } from './conseil.js';
-import { SIGNES_DITS } from './premieres.js';
+import { SIGNES_DITS, SIGNE_REPAS } from './premieres.js';
+import { filetDit } from './filet-coeur.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
 import { creerNoms, DEMI_CROIX } from './noms-carte.js';
-import { JOUEUR, VIDE, COMMANDES, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS } from './lecteur-trame.js';
+import { JOUEUR, VIDE, COMMANDES, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS, TC_ORG, TC_X0, TC_Y0, TC_X1, TC_Y1, TC_LARGEUR, TC_LIGNES } from './lecteur-trame.js';
 
 export { COULEURS_SIGNES };
 
@@ -57,6 +58,7 @@ const RANGS = Object.freeze({ goutte: rangDe('attend'), pause: rangDe('passe'), 
 const HAUT_ORDRE = SOMMET_EPINGLE, LARGE_ORDRE = 2 * RAYON_TETE;
 /** Un second cœur, en clé : une part porte 2000 et son numéro, le tien 2900 et son rang, le sien cette clé et sa cellule ; ses ordres, une autre ; le mot d'un combat, une autre encore. */
 const CLE_SECOND = 5e7, CLE_ORDRE = 2e7, CLE_MOT = 3e7, CLE_COUPE = 4e7;
+const AUCUN_BOUT = Object.freeze([]);
 /** (228 a) « Bras coupé » passe à une autre part quand elle est plus grosse d'un dixième. */
 const AVANCE_BRAS = 1.1;
 
@@ -93,11 +95,11 @@ class Marque {
  * est sous le point de l'écran, ou null ; `pose` : les marques montrées à la dernière image.
  */
 export function creerSignes() {
-  const front = creerFront(), marques = Array.from({ length: 40 }, () => new Marque()), ordre = [], pose = [], reserves = new Rectangles(), p = { x: 0.5, y: 0.5 }, ancre = { x: 0.5, y: 0.5 }, essai = { x: 0.5, y: 0.5 };
+  const front = creerFront(), marques = Array.from({ length: 40 }, () => new Marque()), ordre = [], pose = [], reserves = new Rectangles(), ecrits = new Rectangles(), p = { x: 0.5, y: 0.5 }, ancre = { x: 0.5, y: 0.5 }, essai = { x: 0.5, y: 0.5 };
   // les places que chaque genre préfère, autour de ce qu'il nomme : des écarts, dans l'ordre
   const SX = new Float64Array(128), SY = new Float64Array(128); let nSouhaits = 0;
   const annonces = { n: 0, lignes: [] }, enCours = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), presses = new Int32Array(Math.max(64, EP_LIGNES)), largeurs = new Map(); let toile = null;
-  let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, vuAu = -1, heure = 0.5, pres = 0, textes = 0, textesPres = 0, panneaux = 0, rond0 = 0, rond1 = 0, fermes = 0;     // fermes : après elles, les croix, qu'une flèche ne fuit pas ; panneaux : tant de réserves, les premières, sont à l'écran et non à la carte ; de rond0 à rond1, ce sont des ronds
+  let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, vuAu = -1, heure = 0.5, pres = 0, textes = 0, textesPres = 0, panneaux = 0, rond0 = 0, rond1 = 0, fermes = 0, bouts0 = 0;     // fermes : après elles, les croix, qu'une flèche ne fuit pas ; bouts0 : après elles, les points du filet (244) ; panneaux : tant de réserves, les premières, sont à l'écran et non à la carte ; de rond0 à rond1, ce sont des ronds
 
   const noms = creerNoms(), su = { scene: null, marques, contacts: front.modele.contacts, mots: null, textes: 0, e: 1 }, savoir = mots => { su.scene = scene; su.mots = mots; su.textes = textes; su.e = e; };
   const ecran = (x, y, q) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, q, 0.5);
@@ -107,10 +109,10 @@ export function creerSignes() {
   const coin = b => { if (b !== null && b !== undefined && b.l > 0 && b.h > 0) reserves.ajouter(b.x + b.l / 2, b.y + b.h / 2, b.l, b.h); };
   const centre = b => { if (b !== null && b !== undefined && b.l > 0) reserves.ajouter(b.x, b.y, b.l, b.h); };
   // un mot que la carte écrit encore : il compte parmi les trois (204-1)
-  const mot = b => { if (b === null || b === undefined || !(b.l > 0)) return; centre(b); textes++; if (proche(b.x, b.y, b.l, b.h)) textesPres++; };
+  const mot = b => { if (b === null || b === undefined || !(b.l > 0)) return; centre(b); textes++; ecrits.ajouter(b.x, b.y, b.l, b.h); if (proche(b.x, b.y, b.l, b.h)) textesPres++; };
   const PLACES = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage', 'aide'], VRAIES = ['objectif', 'menace', 'economie'];
-  function reserver(s, m, d, mots) {
-    reserves.n = 0;
+  function reserver(s, m, d, mots, bouts) {
+    reserves.n = ecrits.n = 0;
     for (let k = 0; k < PLACES.length; k++) if (PLACES[k] !== 'aide' || m.aide) coin(d.places[PLACES[k]]);
     if (d.vraies) for (let k = 0; k < VRAIES.length; k++) coin(d.vraies[VRAIES[k]]);
     if (m.carnet) coin(m.carnet.place);
@@ -132,6 +134,8 @@ export function creerSignes() {
     // (228 b) « vide », au milieu de son flocon : il en est le dessin, et ne compte pas parmi les trois. (228 a) la croix d'un bras coupé
     if (s.vides) for (let k = 0; k < s.vides.length; k++) centre(s.vides[k]);
     fermes = reserves.n; if (s.ressenti) for (let k = 0; k < s.ressenti.traits.length; k++) { const q = s.ressenti.traits[k]; if (q.coupe) reserves.ajouter(q.xc, q.yc, 2 * DEMI_CROIX * e, 2 * DEMI_CROIX * e); }
+    // (décision 244) et le point de chaque flocon qui nourrit son cœur, au bout du filet, tant qu'il se montre
+    bouts0 = reserves.n; for (let k = 0; k < bouts.length; k++) coin(bouts[k]);
   }
 
   // ---------------------------------------------------------------- la place d'un signe
@@ -144,8 +148,8 @@ export function creerSignes() {
   const proche = (x, y, l, h) => { const r = (PRES_SIGNE * camera.echelle) ** 2; return auContact(x, y, l, h, r) < r; };
   const dehors = (x, y, l, h) => x < l / 2 + 2 || y < h / 2 + 2 || x > camera.largeurEcran - l / 2 - 2 || y > camera.hauteurEcran - h / 2 - 2;
   // la boîte de la marque, en (x, y), touche-t-elle une des `n` premières réserves ?
-  function touche(o, x, y, n) {
-    const R = reserves.t; for (let k = 0; k < n; k++) if (Math.abs(x - R[4 * k]) < (o.l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (o.h + R[4 * k + 3]) / 2 + 2) return true;
+  function touche(o, x, y, n, k0 = 0) {
+    const R = reserves.t; for (let k = k0; k < n; k++) if (Math.abs(x - R[4 * k]) < (o.l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (o.h + R[4 * k + 3]) / 2 + 2) return true;
     return false;
   }
   function libre(o, x, y, ecart = o.ecart) {
@@ -165,12 +169,41 @@ export function creerSignes() {
     return true;
   }
   const vaut = (o, k) => libre(o, o.ax + SX[k], o.ay + SY[k]);
-  // la première place libre, d'abord celles qu'il préfère, puis de plus en plus loin ; dans `essai`, et son rang (− 2 : aucune)
-  function chercher(o) {
-    for (let k = 0; k < nSouhaits; k++) if (vaut(o, k)) { essai.x = SX[k]; essai.y = SY[k]; return k; }
+  // (224 d) le trait de la coupe que cette marque annonce (champ 61), à l'écran, dans `barre` : vrai s'il est là. Sa tige passe à côté ; ce qui touche presque la cellule qu'elle nomme ne
+  // compte pas
+  const barre = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, PRES_TRAIT = 9, PIED_TRAIT = 10;
+  function barree(o) {
+    const T = vue.traitsAnnonces; if (T === undefined) return false;
+    for (let b = 0; b < TC_LIGNES * TC_LARGEUR; b += TC_LARGEUR) if (T[b + TC_ORG] === o.org) { ecran(T[b + TC_X0], T[b + TC_Y0], p); barre.x0 = p.x; barre.y0 = p.y; ecran(T[b + TC_X1], T[b + TC_Y1], p); barre.x1 = p.x; barre.y1 = p.y; return true; }
+    return false;
+  }
+  function franche(o, dx, dy) {
+    const u = o.ax + dx + (dx >= 0 ? -1 : 1) * (o.l / 2 - o.large), w = o.ay + dy, R = ecrits.t;
+    // (227) un mot ne se fait jamais barrer par un signe
+    for (let k = 0; k < ecrits.n; k++) if (barreLe(o.ax, o.ay, u, w, R[4 * k], R[4 * k + 1], R[4 * k + 2] / 2 + 4 * e, R[4 * k + 3] / 2 + 4 * e)) return false;
+    if (!barree(o)) return true;
+    for (let k = 0; k <= 8; k++) {
+      const x = barre.x0 + (barre.x1 - barre.x0) * k / 8, y = barre.y0 + (barre.y1 - barre.y0) * k / 8; if (Math.hypot(x - o.ax, y - o.ay) < PIED_TRAIT * e) continue;
+      if (aCote(x, y, o.ax, o.ay, u, w) < PRES_TRAIT * e) return false;
+    }
+    return true;
+  }
+  // le segment (x0, y0)-(x1, y1) passe-t-il dans le rectangle de centre (x, y), de demi-côtés l et h ? Sa part dans la bande des x, puis dans celle des y
+  function barreLe(x0, y0, x1, y1, x, y, l, h) {
+    let de = 0, a = 1;
+    for (let k = 0; k < 2; k++) {
+      const s = k === 0 ? x0 - x : y0 - y, d = k === 0 ? x1 - x0 : y1 - y0, r = k === 0 ? l : h; if (d === 0) { if (Math.abs(s) >= r) return false; continue; }
+      const u = (-r - s) / d, v = (r - s) / d; de = Math.max(de, Math.min(u, v)); a = Math.min(a, Math.max(u, v));
+    }
+    return de < a;
+  }
+  // la première place libre, d'abord celles qu'il préfère, puis de plus en plus loin ; dans `essai`, et son rang (− 2 : aucune) ; pour les ciseaux, d'abord celles d'où leur tige ne barre rien
+  function chercher(o) { const la = o.genre === 'coupeAzur' ? trouver(o, true) : -2; return la === -2 ? trouver(o, false) : la; }
+  function trouver(o, libreDuTrait) {
+    for (let k = 0; k < nSouhaits; k++) if (vaut(o, k) && (!libreDuTrait || franche(o, SX[k], SY[k]))) { essai.x = SX[k]; essai.y = SY[k]; return k; }
     for (let d = 5 * e; d < 200 * e; d += 6 * e) for (let k = 0; k < 16; k++) {
       const a = -Math.PI / 4 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * TAU / 16, x = Math.cos(a) * (d + o.l / 2), y = Math.sin(a) * (d + o.h / 2);
-      if (libre(o, o.ax + x, o.ay + y)) { essai.x = x; essai.y = y; return 90; }
+      if (libre(o, o.ax + x, o.ay + y) && (!libreDuTrait || franche(o, x, y))) { essai.x = x; essai.y = y; return 90; }
     }
     return -2;
   }
@@ -191,7 +224,7 @@ export function creerSignes() {
     else {
       const tient = libre(o, o.ax + o.dx, o.ay + o.dy); let mieux = !tient;
       for (let k = 0; tient && !mieux && !o.fidele && k < nSouhaits && k < o.souhait; k++) mieux = vaut(o, k);
-      if (!mieux) o.depuis = -1; else if (!tient && (o.cede || touche(o, o.ax + o.dx, o.ay + o.dy, panneaux))) ou = chercher(o);   // un panneau la cache : elle n'attend pas sa seconde
+      if (!mieux) o.depuis = -1; else if (!tient && (o.cede || touche(o, o.ax + o.dx, o.ay + o.dy, panneaux) || touche(o, o.ax + o.dx, o.ay + o.dy, reserves.n, bouts0))) ou = chercher(o);   // un panneau la cache, ou elle couvre un point du filet, que ta Lame vient de montrer : elle n'attend pas sa seconde
       else if (o.depuis < 0 || o.depuis > tic) o.depuis = tic; else if (tic - o.depuis >= PATIENCE) ou = chercher(o);
     }
     if (ou >= 0) { o.dx = essai.x; o.dy = essai.y; o.souhait = ou; o.posee = true; o.depuis = -1; o.echelle = camera.echelle; }
@@ -511,7 +544,8 @@ export function creerSignes() {
   }
 
   // (206 b, 5) le signe de chaque sorte que cette image montre, le même tant qu'il est là : premieres.js en dit la phrase, la première fois. Un bras coupé n'a pas de marque, son
-  // trait est tracé avec le ressenti : `coupee` en tient lieu, à sa croix. De même l'anneau d'un cœur que tu presses, et une odeur : la tache la plus proche de ton cœur.
+  // trait est tracé avec le ressenti : `coupee` en tient lieu, à sa croix. De même l'anneau d'un cœur que tu presses, et une odeur : la tache la plus proche de ton cœur. (218 b) Et le
+  // filet de ce qui nourrit son cœur : `repasVu`, à son cœur, tant qu'on le voit manger.
   const rangSigne = o => (o.nom === 'mot' ? -1 : o.genre === 'combat' ? (o.azur ? RECULE : AVANCE) : o.genre === 'part' ? (partDe(o)?.fin === '' ? NAIT : -1) : o.genre === 'secondCoeur' ? SECOND : o.genre === 'ordreAzur' ? ORDRE : o.genre === 'secondAzur' && o.rang === 0 ? SECOND_AZUR : o.nom === 'machoires' ? (o.azur ? MORD : FINIT) : RANGS[o.nom]);
   function laTache() {
     const T = vue.taches, x = vue.coeurs[CO_X], y = vue.coeurs[CO_Y]; let mieux = Infinity, la = -1; odeur.l = odeur.h = 0;
@@ -522,7 +556,7 @@ export function creerSignes() {
     if (la < 0) return null;
     odeur.cle = T[la + TA_NUMERO]; odeur.wx = T[la + TA_CX]; odeur.wy = T[la + TA_CY]; odeur.classe = T[la + TA_CLASSE]; odeur.l = odeur.h = 2 * T[la + TA_RAYON] * camera.echelle; ecran(odeur.wx, odeur.wy, p); odeur.x = p.x; odeur.y = p.y; return odeur;
   }
-  const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), lieu = () => ({ cle: -1, wx: 0.5, wy: 0.5, x: 0.5, y: 0.5, l: 0.5, h: 0.5, classe: 0 }), coupee = lieu(), presse = lieu(), odeur = lieu(), sorti = lieu();
+  const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), lieu = () => ({ cle: -1, wx: 0.5, wy: 0.5, x: 0.5, y: 0.5, l: 0.5, h: 0.5, classe: 0 }), coupee = lieu(), presse = lieu(), odeur = lieu(), sorti = lieu(), repasVu = lieu();
   function lirePremiers() {
     premiers.fill(null);
     for (let i = 0; i < pose.length; i++) { const o = pose[i], k = rangSigne(o); if (k < 0) continue; if (premiers[k] === null || o.cle === cles[k]) premiers[k] = o; }
@@ -531,12 +565,13 @@ export function creerSignes() {
     // (228 d, 232 d) son losange évidé : le cœur d'Azur, là où tu l'as vu en dernier
     if (perdu() && !dehors(scene.azur.x, scene.azur.y, 0, 0)) { const w = versMonde(camera, scene.azur.x, scene.azur.y); sorti.cle = 1; sorti.wx = Math.floor(w.x); sorti.wy = Math.floor(w.y); sorti.x = scene.azur.x; sorti.y = scene.azur.y; sorti.l = sorti.h = 2 * scene.azur.r; premiers[PERDU] = sorti; }
     premiers[ODEUR] = laTache();
+    const c = filetDit(vue) ? coeurAzur(vue) : -1; if (c >= 0) { repasVu.cle = 1; repasVu.wx = c % vue.W; repasVu.wy = (c - c % vue.W) / vue.W; premiers[SIGNE_REPAS] = repasVu; }
     for (let k = 0; k < cles.length; k++) cles[k] = premiers[k] === null ? -1 : premiers[k].cle;
   }
   function poser(entree) {
     vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; tic = vue.tic; vuAu = entree.vuAu ?? tic; heure = entree.temps ?? tic / 10; pres = textes = textesPres = 0; ordre.length = 0; pose.length = 0;
     for (let k = 0; k < marques.length; k++) marques[k].demandee = false;
-    front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null);
+    front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null, entree.bouts ?? AUCUN_BOUT);
     // la dernière image a montré celles-ci : une marque qui naît ne prend pas leur place
     for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (!o.montree) continue; ecran(o.wx, o.wy, p); o.x = p.x + o.dx; o.y = p.y - o.oy + o.dy; o.demandee = true; }
     demanderTout();
@@ -557,16 +592,38 @@ export function creerSignes() {
   // le milieu de la pastille : du côté de ce qu'elle nomme, son texte de l'autre
   const milieu = o => (o.large === 0 ? o.x : o.x + (o.dx >= 0 ? -1 : 1) * (o.l / 2 - o.large));
   // le fil d'une marque à ce qu'elle nomme, quand elle a dû s'en écarter
+  const file = o => Math.hypot(milieu(o) - o.ax, o.y - o.ay) >= (o.pres > 0 ? o.pres : o.r + 5 * e);
   function fil(ctx, o) {
-    const x1 = milieu(o), d = Math.hypot(x1 - o.ax, o.y - o.ay); if (d < (o.pres > 0 ? o.pres : o.r + 5 * e)) return;
+    if (!file(o)) return; const x1 = milieu(o), d = Math.hypot(x1 - o.ax, o.y - o.ay);
     const x0 = o.ax + (x1 - o.ax) * o.vide / d, y0 = o.ay + (o.y - o.ay) * o.vide / d, x = x1 + (x0 - x1) * o.r / d, y = o.y + (y0 - o.y) * o.r / d, epais = o.ecrite ? 2.5 : 1.5;
     relierA(ctx, x0, y0, x, y, epais, o.couleur, o.vide === 0);
   }
-  // celui d'un mot : de la queue de sa flèche, ou du bord de sa croix, au bord du mot
-  function tenir(ctx, o) {
-    const x = Math.max(o.x - o.l / 2, Math.min(o.x + o.l / 2, o.ax)), y = Math.max(o.y - o.h / 2, Math.min(o.y + o.h / 2, o.ay)), d = Math.hypot(x - o.ax, y - o.ay), part = o.genre === 'brasCoupe' ? DEMI_CROIX * e : 0;
-    if (d > part + 14 * e) relierA(ctx, o.ax + (x - o.ax) * part / d, o.ay + (y - o.ay) * part / d, x, y, 1.5, o.couleur, false);
+  // (décision 227) ce que les signes de la dernière image tiennent, ajouté à `liste` en boîtes { x, y, l, h } (x, y : un coin) : la pastille et son texte, sa tige, et le trait qu'elle annonce.
+  // Le mot du ruban s'écrit avant eux, sous eux : il se met ailleurs
+  const tenues = Array.from({ length: 200 }, () => ({ x: 0.5, y: 0.5, l: 0.5, h: 0.5 })); let nTenues = 0;
+  function tenue(liste, x, y, l, h) { if (nTenues === tenues.length) return; const b = tenues[nTenues++]; b.x = x - l / 2; b.y = y - h / 2; b.l = l; b.h = h; liste.push(b); }
+  function long(liste, x0, y0, x1, y1, c) { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / c)); for (let k = 0; k <= n; k++) tenue(liste, x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, c, c); }
+  function prises(liste) {
+    nTenues = 0; if (vue === null) return liste;
+    for (let k = 0; k < pose.length; k++) {
+      const o = pose[k];
+      // (décision 235) la flèche d'un combat, là où elle est tracée, et le fil à sa cellule ; l'épingle d'Azur, de sa pointe à sa tête
+      if (o.genre === 'combat') { const c = o.r * Math.cos(o.angle), s = o.r * Math.sin(o.angle); long(liste, o.tx - c, o.ty - s, o.tx + c, o.ty + s, 1.5 * o.r); if (o.relie && !o.va) long(liste, o.ax, o.ay, o.tx + c, o.ty + s, 8 * e); continue; }
+      tenue(liste, o.x, o.y, o.l, o.h); if (o.genre === 'ordreAzur') continue;
+      if (o.nom === 'mot') { if (attache(o)) long(liste, lien.x0, lien.y0, lien.x1, lien.y1, 8 * e); } else if (file(o)) long(liste, o.ax, o.ay, milieu(o), o.y, 8 * e);
+      if (o.genre === 'coupeAzur' && barree(o)) long(liste, barre.x0, barre.y0, barre.x1, barre.y1, 10 * e);
+    }
+    // (228 a) et la croix de chaque bras coupé, que son mot nomme
+    if (scene.ressenti) for (let k = 0; k < scene.ressenti.traits.length; k++) { const q = scene.ressenti.traits[k]; if (q.coupe) tenue(liste, q.xc, q.yc, 2 * DEMI_CROIX * e, 2 * DEMI_CROIX * e); }
+    return liste;
   }
+  // celui d'un mot, dans `lien`, vrai s'il en faut un : de la queue de sa flèche, ou du bord de sa croix, au bord du mot
+  const lien = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 };
+  function attache(o) {
+    const x = Math.max(o.x - o.l / 2, Math.min(o.x + o.l / 2, o.ax)), y = Math.max(o.y - o.h / 2, Math.min(o.y + o.h / 2, o.ay)), d = Math.hypot(x - o.ax, y - o.ay), part = o.genre === 'brasCoupe' ? DEMI_CROIX * e : 0;
+    if (d <= part + 14 * e) return false; lien.x0 = o.ax + (x - o.ax) * part / d; lien.y0 = o.ay + (y - o.ay) * part / d; lien.x1 = x; lien.y1 = y; return true;
+  }
+  function tenir(ctx, o) { if (attache(o)) relierA(ctx, lien.x0, lien.y0, lien.x1, lien.y1, 1.5, o.couleur, false); }
   function relierA(ctx, x0, y0, x, y, epais, couleur, point) {
     for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? C.noir : couleur; ctx.lineWidth = (k === 0 ? epais + 2.5 : epais) * e; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke(); }
     if (point) for (let k = 0; k < 2; k++) { ctx.fillStyle = k === 0 ? C.noir : couleur; ctx.beginPath(); ctx.arc(x0, y0, (k === 0 ? 3.7 : 2.2) * e, 0, TAU); ctx.fill(); }
@@ -598,7 +655,8 @@ export function creerSignes() {
 
   // ---------------------------------------------------------------- ce que dit la ligne du bas (206 b, 5 ; 208 b, 4)
   // la première fois d'un signe : ses coins sont autour de lui, et non de ce qu'il nomme
-  function coinsDuSigne(ctx, o) { if (o === null) return; if (o === coupee) { ecran(o.wx, o.wy, p); tracerCoins(ctx, p.x, p.y, 30 * e, 30 * e, e); } else tracerCoins(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e, e); }
+  function coinsDuSigne(ctx, o) { if (o === null || o === repasVu) return;   // (218 b) le filet se montre lui-même : des coins à son cœur diraient d'y couper
+    if (o === coupee) { ecran(o.wx, o.wy, p); tracerCoins(ctx, p.x, p.y, 30 * e, 30 * e, e); } else tracerCoins(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e, e); }
   // ses quatre coins : autour de l'épingle, de sa pointe à sa tête, du cœur, du flocon, de l'anneau d'Azur, sinon de la cellule
   function coins(ctx, v) {
     const J = scene.ordres ? scene.ordres.jalons : scene.epingles, ici = (q, r) => (q.x - v.x) ** 2 + (q.y - v.y) ** 2 < r * r; let x = v.x, y = v.y, l = 30 * e, h = 30 * e;
@@ -705,9 +763,9 @@ export function creerSignes() {
   }
 
   return {
-    poser, tracer, phraseSous, pose, front: front.modele, premiers,
+    poser, tracer, phraseSous, prises, pose, front: front.modele, premiers,
     /** Ce que dit un signe de `premiers` : la phrase de la souris ; null s'il ne montre plus ce que le monde dit maintenant. */
-    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === presse || o === sorti ? azurIci() : o === odeur ? phraseOdeur(odeur.classe) : change(o) ? null : phraseDe(o)),
+    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === presse || o === sorti ? azurIci() : o === odeur ? phraseOdeur(odeur.classe) : o === repasVu ? (filetDit(vue) ? PHRASE_REPAS : null) : change(o) ? null : phraseDe(o)),
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur) ; rend combien de noms de structures un signe a ôtés du HUD (228 c) : il est alors à refaire. */
     image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); savoir(entree.mots ?? null); return noms.oter(entree.m.emergences); },
     /** (228 c) Où le nom d'une structure peut se poser, à cette image (hud.js, pucesEcranDans). */

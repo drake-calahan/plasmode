@@ -116,7 +116,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
     montrer(racine, presente);
     if (!presente) montrer(ligne, false);
   }
-  function image(etat, cachee = false, libres = 1, eclaire = false, propose = null) {
+  function image(etat, cachee = false, libres = 1, eclaire = 0, propose = null) {
     if (!presente) return;
     montrer(racine, !cachee);
     const arme = etat.lame === true ? 'lame' : etat.arme ?? 'appel', envoi = etat.jalons.length > 0 && pointsDe(arme)?.envoi === true;

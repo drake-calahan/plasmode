@@ -81,7 +81,7 @@ test('209-2, vraie partie : Premier contact, graine 1302, où [Cœur] sortait à
 });
 
 test('209 : les lignes de [Tenir] et de [D\'abord] gardent leur place : le masque gardé avec une sauvegarde d\'avant dit toujours la même chose des autres ; celle de [Cœur] aussi', () => {
-  assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord', 'lever']);
+  assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord', 'lever', 'lame']);
   // une sauvegarde d'avant, où [Tenir] (bit 3) a été dit : la Route (bit 4) parle encore ; où la Route a été dite : elle se tait
   assert.equal(lire(creerPropositions({ notions: TOUT, vues: 1 << 3 }), roche(), 2)[1], 'route');
   assert.ok(lire(creerPropositions({ notions: TOUT, vues: 1 << 4 }), roche(), 20).every(x => x === null));
@@ -115,8 +115,8 @@ const tenue = (age = 600, o = {}, e = {}) => banc({ monde: { corps: BRAS, etrang
 test('209-3 : une proposition dont l\'ordre prend un Appel le dit : « 1 Appel » pour Relier, la Route est un Appel', () => {
   assert.equal(nue(TEXTES_PROPOSITIONS.relier), 'Le scalpel va couper ce bras : relie-le à l\'autre · 1 Appel');
   let prennent = 0;
-  for (const p of PROPOSITIONS) if (p.ordre !== null && p.texte !== null && AIDES[p.ordre](0).includes(PRIX_APPEL)) { prennent++; assert.match(nue(p.texte), /\bAppel\b/, p.id); }
-  assert.equal(prennent, 2, 'Relier et la Route');
+  for (const p of PROPOSITIONS) if (p.ordre !== null && p.texte !== null && (p.ordre === 'lame' || AIDES[p.ordre](0).includes(PRIX_APPEL))) { prennent++; assert.match(nue(p.texte), /\bAppel\b/, p.id); }
+  assert.equal(prennent, 3, 'Relier, la Route, et la Lame chez une rivale (221 b)');
 });
 
 test('209-3 : un [Tenir] posé depuis une minute sur un bras qui tient encore au cœur : l\'écran dit de lever l\'épingle, avec son bouton', () => {

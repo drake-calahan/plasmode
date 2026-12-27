@@ -21,7 +21,8 @@ const PARADES = Object.freeze({
   [G.cran]: [['Elle change d\'allure.']],
   [G.trocPropose]: [['Elle te propose un Troc : sa feuille le montre.']],
 });
-const FAIM = Object.freeze(['Elle a faim et vient manger ici.', 'Prends-lui la place, ou tranche le bras qui y va.']), POUSSE = Object.freeze(['Son corps pousse vers cette épingle.']);
+// (décision 246 ; avant, « Elle a faim et vient manger ici. », pendant que son cœur mangeait encore ailleurs)
+const FAIM = Object.freeze(['Elle vient manger ici.', 'Prends-lui la place, ou tranche le bras qui y va.']), POUSSE = Object.freeze(['Son corps pousse vers cette épingle.']);
 
 /** (Décisions 215 d et 219 f) Le geste d'une coupe annoncée (`raison` 0, parer.js), ou ce qui l'empêche : les mêmes mots sur la carte, aux ciseaux (`court` : à l'étroit), en bas et au refus. */
 const GESTE = Object.freeze({ texte: 'Touche les ciseaux : ta Lame la pare', court: 'Ta Lame la pare' }), SANS_APPEL = Object.freeze({ texte: 'Aucun Appel libre pour parer', court: 'Aucun Appel libre' });

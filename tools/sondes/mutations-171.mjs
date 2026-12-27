@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const RI = 'src/logique/rivales/rivale.js', essais = ['tests/prevoyance-171.test.mjs'];
-const PC = 'src/interface/automates/politique-contact.js', scripte = ['tests/scriptes.test.mjs'], APPROCHE = 'if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) libres--;';
+const PC = 'src/interface/automates/politique-contact.js', scripte = ['tests/scriptes.test.mjs'], APPROCHE = 'if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) { libres--; memoire.approches.push({ i: bras.lieu, vue: false, finie: -1 }); }';
 const CA = 'src/interface/automates/coupe-affame.js', TR = 'src/logique/traiter.js', merci = ['tests/traiter.test.mjs'], vivre = ['tests/vivres-coeur-163.test.mjs'];
 const OB = 'src/logique/lieux/objectifs.js', VE = 'src/interface/vue-ecran.js', fin = ['tests/objectifs.test.mjs'], carte = ['tests/fin-contact-s1.test.mjs'];
 const MUTATIONS = [
@@ -43,12 +43,12 @@ const MUTATIONS = [
   ['C4', 'un jeton promis à une annonce passe pour gardé', RI, 'const garde = reglee && !faim && jetonsDisponibles(org) < 2', 'const garde = reglee && !faim && org.etat.jetons.filter(j => j.etat === LIBRE).length < 2', essais],
   ['C5', 'l\'Appel gardé retient aussi ses Morsures', RI, "if (nAdv > 0 && libre && !estLichen(org) && notionOuverte(monde, 'morsure')", "if (nAdv > 0 && libre && !garde && !estLichen(org) && notionOuverte(monde, 'morsure')", essais],
   ['D1', 'le Scripté ne s\'approche plus du bras', PC, `  ${APPROCHE}\n`, '', scripte],
-  ['D2', 'l\'approche ne compte pas son jeton', PC, APPROCHE, APPROCHE.replace(' libres--;', ' ;'), scripte],
-  ['D3', 'au carrefour, aucun premier trait', PC, "bras = { etat: 'nourri', ...coupeQuiPrive(vue, vu, distances) };", ';', scripte],
-  ['D4', 'il s\'approche d\'un bras qui ne mène à rien', CA, '      if (n >= tous) continue;\n', '', scripte],
+  ['D2', 'l\'approche ne compte pas son jeton', PC, APPROCHE, APPROCHE.replace(' libres--;', ''), scripte],
+  ['D3', 'au carrefour, aucun premier trait', PC, "bras = { etat: 'nourri', ...coupeQuiPrive(vue, vu, distances, vaine) };", ';', scripte],
+  ['D4', 'il s\'approche d\'un bras qui ne mène à rien', CA, 'if (n >= tous || n > restentLieu) continue;', 'if (n > restentLieu) continue;', scripte],
   ['D5', 'au carrefour, il ne s\'approche pas', CA, 'distances[j]; lieu = j; restentLieu = n; }', 'distances[j]; restentLieu = n; }', scripte],
   ['D6', 'privé de la coupe, il s\'approche quand même d\'un bras', PC, 'if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander', 'if (bras.lieu >= 0 && libres > 0 && demander', scripte],
-  ['D7', 'l\'approche redemandée sans délai', PC, 'etendue(bras.lieu, W), DELAI_BRAS)) libres--;', 'etendue(bras.lieu, W), 0)) libres--;', scripte],
+  ['D7', 'l\'approche redemandée sans délai', PC, 'etendue(bras.lieu, W), DELAI_BRAS)) {', 'etendue(bras.lieu, W), 0)) {', scripte],
   ['D8', 'il presse son cœur alors qu\'il a un bras à rejoindre', PC, "if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser", "if (bras.coupe === null && bras.etat !== 'affame') presser", scripte],
   ['E1', 'un cœur provisoire compte toujours', TR, "if (coeurs[h].provisoire !== 1) return true;", 'return true;', merci],
   ['E2', 'seul, un cœur provisoire ne compte jamais', TR, 'if (coeurs[h].provisoire !== 1) return true;', 'return coeurs[h].provisoire !== 1;', merci],

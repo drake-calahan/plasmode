@@ -28,7 +28,9 @@ import { ecrireTrajet } from '../logique/trame.js';
 import { trocRendu } from '../logique/troc.js';
 import { apercuRendre, brancheRendre, parCellule } from '../logique/rendre.js';
 import { ecrireChemin } from '../logique/poussee.js';
-import { PP_LARGEUR, PP_EPINGLE, PP_RAISON, PP_DETAIL, TJ_LARGEUR, TJ_AU_DELA, TJ_COURUS } from '../logique/trame-format.js';
+import { PP_LARGEUR, PP_EPINGLE, PP_RAISON, PP_DETAIL, TJ_LARGEUR, TJ_AU_DELA, TJ_COURUS, RP_RESTE, RF_LIGNES, PHRASES_LAME } from '../logique/trame-format.js';
+import { cheminsDuRepas } from '../logique/repas.js';
+import { coeurVise, rivaleVisee } from '../logique/trame.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31 ; `prise` (décision 168 c) : les tics d'une Morsure, 15 s, au bout
@@ -84,7 +86,9 @@ function creerContexte(P) {
     temoin: { mort: new Uint8Array(N), tombe: new Uint8Array(N), termes: new Float64Array(4), humeur: new Int32Array(8), pris: 0, copie: 0.5 },
     // acte : le champ 45 (apercuActe, lot I2), recopié par republierTrame
     // ; chemin : la ligne de l'aperçu du champ 56 (décision 182 c), écrite au lancement ; trajet : celle du champ 60 (décision 230 a), de même
-    trame: { bits: new Uint16Array(N), entiers: new Int32Array(4), reels: new Float32Array(8), acte: new Int32Array(8), chemin: new Int32Array(PP_LARGEUR), trajet: new Int32Array(TJ_LARGEUR) },
+    trame: { bits: new Uint16Array(N), entiers: new Int32Array(4), reels: new Float32Array(8), acte: new Int32Array(8), chemin: new Int32Array(PP_LARGEUR), trajet: new Int32Array(TJ_LARGEUR),
+      // repas : ce que la Lame annonce de son cœur (champ 57, décision 218), écrit au lancement
+      repas: { phrase: 0, n: 0, pas: new Uint8Array(N), numeros: new Int32Array(RF_LIGNES), cellules: new Int32Array(RF_LIGNES) } },
     options: { fantome: null, carte: null },
     copie: { region: null },
     morts: new Int32Array(N), chutes: new Int32Array(N), sauvees: new Int32Array(N),
@@ -182,6 +186,7 @@ export function lancerFantome(P, commande, options) {
   copierEtAppliquer(C, P, c, null);
   F.refus = refusDuJoueur(m, c);
   cheminPoussee(m, c, F.refus, C.trame.chemin);
+  annoncerRepas(src, m, c, F.refus, C.trame.repas);
   const mord = c !== null && c.type === 'mordre' && F.refus === 0 && tics < FANTOME.prise; F.pris0 = mord ? o1.etatJ2.evolution.morsure : 0;
   F.suite = mord || (C.suivi[0] > 0 && F.refus === 0);
   // (une autre Morsure mord déjà : ce qu'elle prendra d'ici FANTOME.prise tics n'est pas à celle-ci, et le témoin va jusque-là)
@@ -338,6 +343,25 @@ function cheminPoussee(m, c, refus, t) {
   if (refus < RAISONS['bras déjà là']) return;
   t[PP_EPINGLE] = c.epingle | 0; t[PP_RAISON] = refus;
   for (const e of m.evenements) if (e.type === 'refus' && e.org === 1 && e.code === refus) t[PP_DETAIL] = e.detail | 0;
+}
+
+// (décision 218 c) ce que la Lame annonce du cœur de la rivale visée (champ 57) : après la coupe, dans la jumelle, un chemin mène-t-il encore d'un flocon à lui, par des cellules que le
+// joueur voit ou que la carte lui montre ? Au lancement, avant tout tic : la phrase est là dès la première image, et ne change plus. Hors de sa vue, elle dit seulement qu'il ne le voit pas.
+const VISE = new Int32Array(4);
+function annoncerRepas(src, m, c, refus, t) {
+  t.phrase = PHRASES_LAME.rien; t.n = 0; t.pas.fill(0);
+  if (c === null || c.type !== 'couper' || (refus !== 0 && refus !== RAISONS['cœur'])) return;   // (un trait arrêté au cœur a bien lieu : coupe.js)
+  const az = rivaleVisee(src);
+  if (az === null || c.cible !== az.id || src.etatJ2.lieu.conduite !== 1) return;
+  coeurVise(src, az, VISE); if (VISE[0] < 0) return;
+  const coeur = az.etat.coeurs[VISE[0]].cellule, revele = src.organismes[1].revele, W = m.travail.repas;
+  if (revele[coeur] !== 1) { t.phrase = PHRASES_LAME.pasVu; return; }
+  W.montre.fill(0);
+  if (cheminsDuRepas(src, az.id, coeur, null, null, W.montre, 0) === 0) { t.phrase = PHRASES_LAME.dejaPlus; return; }
+  if (m.proprio[coeur] !== az.id) return;
+  t.n = cheminsDuRepas(m, az.id, coeur, revele, W.montre, t.pas, RP_RESTE);
+  for (let r = 0; r < t.n; r++) { t.numeros[r] = W.numeros[r]; t.cellules[r] = W.cellules[r]; }
+  t.phrase = t.n > 0 ? PHRASES_LAME.encore : PHRASES_LAME.plus;
 }
 
 // Les cellules de chaque organisme reliées à un de ses cœurs (pas ouverts, comme composerCorps), dans `sortie`.
@@ -583,7 +607,7 @@ export function resultatFantome(F) {
 export function ecrireFantome(P, F) {
   const C = contexte(P), T = C.trame, b = T.bits, e = T.entiers, r = T.reels, a = T.acte, N = C.N;
   if (F.annule || F.statut === AUCUN) {
-    b.fill(0); e.fill(0); r.fill(0); a.fill(0); T.chemin.fill(0); T.trajet.fill(0);
+    b.fill(0); e.fill(0); r.fill(0); a.fill(0); T.chemin.fill(0); T.trajet.fill(0); T.repas.phrase = PHRASES_LAME.rien;
     republierTrame(P, C.options);
     return;
   }

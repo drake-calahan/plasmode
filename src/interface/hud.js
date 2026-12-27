@@ -12,7 +12,7 @@
 // La racine du bandeau couvre la toile sans prendre les gestes (pointer-events: none) : seuls ses boutons, la feuille,
 // la question et les cartes les prennent, et ce qui tombe ailleurs va à la toile, que gestes.js écoute. Aucun bouton ne
 // prend le focus du clavier (Espace reste la pause, V la lentille).
-import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
+import { PointEcran, versEcran, versEcranDans, versMonde, cellule } from './camera.js';
 import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
@@ -22,11 +22,11 @@ import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, resteMenace, mercis, structuresAutres, epinglesRivales, piocheDe,
-  marquesDe, cellulesAzurVues,
+  marquesDe, cellulesAzurVues, coeurAzur,
 } from './vue-ecran.js';
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
-  titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, LIGNE_LAMPE_OCTANTS, LIGNE_LAMPE_OCTANTS_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, ligneFaimRivale, puceDeSouche,
+  titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, LIGNE_LAMPE_OCTANTS, LIGNE_LAMPE_OCTANTS_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, puceDeSouche,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, humeurEpargnee, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, EFFETS_GARDE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
   titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, deSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, SUITE_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
@@ -51,7 +51,7 @@ import {
   objectifPanneau, etapeFlocons, surplusPouls, additionNommee, effetNomme, effetPoussee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
-import { pourquoiIci } from './feuille-azur.js';
+import { pourquoiIci, repasDeLaRivale } from './feuille-azur.js';
 import { nutrimentsEnJeu, passageDe, suitCoeur, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, LIGNES_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
@@ -59,11 +59,10 @@ import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, 
   titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
-import { VI_RESTE, VI_FAIM, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
+import { VI_RESTE, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
-import { apercuAffame } from './nourrice.js';
 import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
-import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
+import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
@@ -76,7 +75,8 @@ import { conseilDe } from './conseil.js';
 import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCorps, coeurCoupe, auDelaApercu, coeurRepu, coeurCache, estReste, resteUse, lireTresor } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
-import { appelDuSol, refusCouvert, soucheDe, surSonCoeur } from './visee.js';
+import { appelDuSol, refusCouvert, soucheDe, surSonCoeur, PORTEE_COEUR } from './visee.js';
+import { boutsDuFilet } from './filet-coeur.js';
 import { parade, seTranche } from './parer.js';
 import { vientMangerLa } from './annonces.js';
 import { defautPortee } from './portee-morsure.js';
@@ -1094,9 +1094,9 @@ function panneauDans(vue, id, p) {
     // (champ 23) ; sans le champ, les voies sans leurs nombres
     if (id === OBJECTIFS.rivale) {
       const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1, vu = pas > 0;
-      // (décision 162 e) ce qui reste à manger à son cœur, et sa faim (champ 51)
+      // (décision 162 e) ce qui reste à manger à son cœur (champ 51)
       const M = vue.vivres, mange = M !== undefined && M[VI_COEUR] >= 0 ? M[VI_RESTE] | 0 : -1;
-      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, mange >= 0 && M[VI_FAIM] === 1, vu ? sensDuCompte(V) : 0, coeurCache(vue));
+      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, vu ? sensDuCompte(V) : 0, coeurCache(vue));
       p.but = w.but; p.condition = w.condition; p.etape = w.etape;
       // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
       // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait ; (décision 163 h) avec le suivi de la
@@ -1453,7 +1453,9 @@ function appelIci(vue, feuille, notions, causes) {
  * prend, deux lignes sous « Elle tient ici » ; ce qui tombe, l'Humeur et le jeton restent.
  */
 export function texteFantome(vue, c) {
-  const nom = nomActeFantome(c), A = vue.pause, F = vue.additionFantome, tient = neprendPas(vue, c), tete = nom ? `${nom} · ` : '';
+  const nom = nomActeFantome(c), A = vue.pause, F = vue.additionFantome, tient = neprendPas(vue, c);
+  // (décision 236 b) une coupe dit d'abord qui est coupé ; forme d'avant : « Trancher », pour ton bras comme pour celui d'Azur
+  const tete = c.type === 'couper' ? `${quiEstCoupe(soucheCoupee(vue, c))} · ` : nom ? `${nom} · ` : '';
   if (!(A && A[1] === 2)) return `${tete}${fantomeEnCalcul(Math.round((A ? A[2] : 0) / 10))}`;
   const Q = vue.proprio;
   const parSouche = bit => {
@@ -1462,10 +1464,10 @@ export function texteFantome(vue, c) {
     return [...l].sort((a, b) => a[0] - b[0]).map(([org, n]) => ({ n, nom: org === JOUEUR ? null : nomSouche(soucheDe(vue, org)) }));
   };
   const morts = parSouche(1), sauves = tient ? [] : parSouche(FANTOME_SAUVEE);   // (194 f) une Morsure qui ne prend rien n'en compte aucune, comme ses morts (173 a)
-  // (décision 162 e) la coupe qui laisse le cœur d'Azur sans rien à manger le dit, avant le compte des morts
-  const affame = c.type === 'couper' && c.cible > 0 && soucheDe(vue, c.cible) === SOUCHE_AZUR && apercuAffame(vue) ? coupeAffame(SOUCHE_AZUR) : '';
+  // (décision 218 c) ce que cette coupe fait de son cœur, avant le compte des morts : la trame le porte, l'écran le dit
+  const dire = c.type === 'couper' && vue.repasPhrase !== undefined ? DIRES_LAME[vue.repasPhrase[0]] ?? '' : '';
   const autres = consequencesFantome({ morts: tient ? [] : morts, sauves, total: tient ? 0 : Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), humeurVa: humeurDEpargner(vue, c), jeton: jetonDeLActe(c) });
-  const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
+  const suite = dire && autres ? `${dire} · ${autres}` : dire || autres;
   // (décision 184 b) une Poussée se paie au Trésor, hors des quatre termes du pouls : son prix d'abord ; (182 c) celui du chemin qu'elle fera (champ 56)
   const P = PP_APERCU * PP_LARGEUR, n = c.type === 'pousser' ? vue.cheminsPoussee[P + PP_N] : 0;
   // (T2b-4, 197 f) le trajet du cœur se paie au Trésor, hors des termes du pouls : « ton sucre ne change pas » se lisait à côté de « 38 S » ; sous un demi S aussi, comme les termes s'arrondissent
@@ -1487,8 +1489,6 @@ function humeurDEpargner(vue, c) {
 /** (Décision 168 c) Le S d'une petite cellule prise à Azur au contact : la moitié de ce qu'elle porte va à qui la mord (contact.js), 0,38 au médian de cent
  * cellules touchées. Un peu dessous : 2 avertissements faux sur ces cent Morsures, 6 à 0,385 (docs/v2/s1/releves/s2c2-morsures.jsonl). */
 export const CELLULE_PRISE = 0.3;
-// (décision 168 d) Azur a faim, son cœur vu (champ 51)
-const aFaimAzur = (vue, souche) => souche === SOUCHE_AZUR && vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;
 // (décision 186 c) une Morsure hors de portée dont l'aperçu dit déjà le S qu'elle prendra au bout de 15 s : ton corps pousse jusqu'à elle. Un bout délié y mord
 // déjà, et meurt : sa phrase reste
 const yArrive = (vue, c, defaut) => {
@@ -1505,6 +1505,8 @@ const neprendPas = (vue, c) => {
 };
 // ce que l'acte prend à un jeton : la Morsure le tient tant qu'elle mord (intention.js, poserMorsure : sans fin), une Poussée
 // 1 pouls (poussee.js, 60 tics), une coupe chez une autre souche 3 pouls (coupe.js, COUPE.immobilisation 180 tics)
+// (236 b) la souche que coupe cette Lame ; 0, le joueur
+const soucheCoupee = (vue, c) => (c.cible > 0 && c.cible !== JOUEUR ? soucheDe(vue, c.cible) : 0);
 const jetonDeLActe = c => c.type === 'mordre' ? 'morsure' : c.type === 'pousser' ? 1 : c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR ? 3 : 0;
 export function confirmerInactif(vue, c) {
   if (!c || vue.apercuActe === undefined) return false;
@@ -1657,16 +1659,16 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       // (sprint S1, lot S1-1d, § 3.3 point 5, § 3.4) des mots, la force et la tenue au contact ; les chiffres bruts des pulsions à
       // la lentille Besoins seulement, dans les deux dispositions (avant, sans u1, « Voracité … », « U … · prix … »)
       if (rel === null) {
-        const f = texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, faim: aFaimAzur(vue, r.souche), contact: contactRivale(vue, feuille.org, feuille.x, feuille.y), cache: r.souche === SOUCHE_AZUR && !aMerci && !r.aMerci && coeurCache(vue) });
+        const f = texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, repas: repasDeLaRivale(vue, r.souche, feuille.x, feuille.y), contact: contactRivale(vue, feuille.org, feuille.x, feuille.y), cache: r.souche === SOUCHE_AZUR && !aMerci && !r.aMerci && coeurCache(vue) });
         // (décision 203 d) touchée sur son cœur, sur une part promise à un second cœur, ou sur lui : les lignes de cet endroit, à la place de celles du front et de son tempérament
         const ici = aMerci || r.aMerci ? null : pourquoiIci(vue, feuille.org, r.souche, feuille.x, feuille.y);
-        if (ici !== null) f.pourquoi = [...(!ici.reste && aFaimAzur(vue, r.souche) ? [ligneFaimRivale(nomSouche(r.souche))] : []), ...ici.lignes];
+        if (ici !== null) { const repas = ici.reste ? null : repasDeLaRivale(vue, r.souche, feuille.x, feuille.y); f.pourquoi = repas === null ? ici.lignes : [repas, ...ici.lignes]; }
         // (décision 172 c, point 5) la cellule touchée est grise : ce qu'elle est, d'abord
         if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x)), ...f.pourquoi];
         return avec(f, decisions);
       }
       for (const n of ACTES_ECHANGE) if (ouverte(n)) decisions.push(decision(n));
-      return enU1(avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci, faim: aFaimAzur(vue, r.souche) }, rel, vue.tic), decisions));
+      return enU1(avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci, repas: repasDeLaRivale(vue, r.souche, feuille.x, feuille.y) }, rel, vue.tic), decisions));
     }
     // (lot I4, § 3.2) la feuille de Troc, étapes 1 à 5 (l'état du contrôle) ; les chiffres des champs 11, 23, 31, 39, 45
     case 'troc': {
@@ -1703,7 +1705,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       if (!l) return null;
       const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;
       const decisions = [], norme = Math.hypot(l.nx, l.ny) || 1;
-      if (ouverte('coupe')) offrir(decisions, 'trancher', COMMANDES.couper, refusCoupe(vue, segmentCoupe(l.x, l.y, l.nx / norme, l.ny / norme, l.org)));
+      if (ouverte('coupe')) offrir(decisions, 'trancher', COMMANDES.couper, refusCoupe(vue, segmentCoupe(l.x, l.y, l.nx / norme, l.ny / norme, l.org), l.x, l.y));
       decisions.push(...appelIci(vue, feuille, notions, causes));
       return avec(feuilleStructureAutre({ souche, t: l.t, c: l.c, longueur: l.longueur, gisements: l.gisements, cellules: l.cellules }), decisions);
     }
@@ -2175,6 +2177,39 @@ function placeCarteSourisU1(o, px, py, h, L, H, Z, P, F = AUCUNE) {
   X[4] = px - W / 2; Y[4] = bas; X[5] = X[4]; Y[5] = haut;
   return choisirPlaceU1(o, 6, h, L, H, Z, P, px, py, 0, 0, 0, 0, F, floconLu(F, px, py));
 }
+/**
+ * (Décision 244) La carte de lecture ouverte à la souris ou au clavier sur le cœur d'Azur, en (cx, cy) : contre son anneau, là où elle couvre le moins des deux corps, des signes et du filet qui le nourrit ;
+ * si elle en couvre trop partout, sur le bord de l'écran, à sa hauteur. Forme d'avant : à 16 px du pointeur, comme sur toute cellule ; elle couvrait le bras que son nom ne nomme pas, et quatre lecteurs
+ * sur quatre l'ont lue « loin de son cœur ». Écrit `o.x`, `o.y`.
+ */
+export const CONTRE_COEUR = 24;
+const TROP_COUVERT = 0.12, COUTS_COEUR = new Float64Array(16), BOUTS_COEUR = [];
+export function placeCarteAuCoeur(o, vue, camera, d, menaces, flocons, poses, cx, cy) {
+  const e = echelleCarte(d), W = o.l, h = o.h, L = d.largeur, H = d.hauteur, X = CANDIDATS_U1_X, Y = CANDIDATS_U1_Y, C = COUTS_COEUR, r = CONTRE_COEUR * e, g = 15 * e; let n = 0;
+  const essai = (x, y) => { X[n] = Math.round(x); Y[n++] = Math.round(y); };
+  // dessous et dessus : son nom au milieu, puis d'un côté, puis de l'autre ; à droite et à gauche : son nom à la hauteur du cœur, puis la carte au-dessus
+  essai(cx - W / 2, cy + r); essai(cx - g, cy + r); essai(cx + g - W, cy + r); essai(cx + r, cy - g); essai(cx - r - W, cy - g);
+  essai(cx - W / 2, cy - r - h); essai(cx - g, cy - r - h); essai(cx + g - W, cy - r - h); essai(cx + r, cy + g - h); essai(cx - r - W, cy + g - h);
+  const bord = n, y = borner(cy - h / 2, 12, H - h - 12), droite = L - W - 12; essai(cx > L / 2 ? droite : 12, y); essai(cx > L / 2 ? 12 : droite, y);
+  BOUTS_COEUR.length = 0; boutsDuFilet(BOUTS_COEUR, vue, camera, d.e);
+  for (let k = 0; k < n; k++) {
+    const x = X[k], w = Y[k]; if (x < 0 || w < 0 || x + W > L || w + h > H) { C[k] = Infinity; continue; }
+    let a = (k < bord ? 0 : TROP_COUVERT * W * h) + POIDS_PANNEAU * airePlaces(x, w, W, h, d.places) + 4 * aireMenaces(x, w, W, h, menaces);
+    if (d.vraies) for (const nom of VRAIS_PANNEAUX) { const q = d.vraies[nom]; if (q) a += POIDS_PANNEAU * aireRect(x, w, W, h, q.x, q.y, q.l, q.h); }
+    for (const q of BOUTS_COEUR) a += 100 * aireRect(x, w, W, h, q.x, q.y, q.l, q.h);
+    for (const f of flocons) if (f.x > x && f.x < x + W && f.y > w && f.y < w + h) a += 600;
+    for (const q of poses) a += 3 * aireRect(x, w, W, h, q.x - q.l / 2, q.y - q.h / 2, q.l, q.h);
+    C[k] = a;
+  }
+  const { proprio: P, revele: R } = vue, c = camera.echelle, q = COIN_COEUR;
+  for (let i = 0; i < vue.N; i++) {
+    if (P[i] === 0 || P[i] === PROPRIO_MUR || R[i] !== 1) continue; const u = i % vue.W; versEcranDans(camera, 2 * u + 1, 2 * ((i - u) / vue.W) + 1, q, 0.5);
+    for (let k = 0; k < n; k++) if (q.x > X[k] && q.x < X[k] + W && q.y > Y[k] && q.y < Y[k] + h) C[k] += c * c;
+  }
+  let k0 = 0; for (let k = 1; k < n; k++) if (C[k] < C[k0]) k0 = k;
+  o.x = borner(X[k0], 0, L - W); o.y = borner(Y[k0], 0, H - h); return o;
+}
+const COIN_COEUR = new PointEcran(), VRAIS_PANNEAUX = Object.freeze(['objectif', 'menace', 'economie']), SANS_POSE = Object.freeze([]);
 
 // La carte de lecture gardée (troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30) : les mêmes lignes que carteDe,
 // chacune gardée par la valeur qu'elle affiche (arrondie comme son texte l'arrondit), écrites dans une liste et un objet
@@ -2631,7 +2666,7 @@ function travailHud(m) {
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       // (lot U1c, U1-9) la bulle de première rencontre rendue (reprise) et le point de son ancre
       bulle: { id: '', titre: '', texte: '', bouton: null, signe: -1, x: 0, y: 0, l: 0, h: 0, largeur: 0, hauteur: 0, vise: null, p: { x: 0, y: 0 } },
-      reserveEmergences: [], croix: { x: 0.5, y: 0.5, doigt: false },   // (204-4) la croix du clavier, à l'écran
+      reserveEmergences: [], croix: { x: 0.5, y: 0.5, doigt: false }, coeurLu: new PointEcran(),   // (204-4) la croix du clavier, à l'écran
       // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
       placesHud: [],
       // les feuilles, la question, la rangée et la carte de lecture : refaites seulement quand leur trame ou leur état change
@@ -3037,7 +3072,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     // (lot S1-1d, § 3.5) hors des épingles et des croix, la place que la toile évite aussi (placeLigneLibre)
     if (placeLigne !== null) { c.place.x = placeLigne.x; c.place.y = placeLigne.y; }
     c.voix = ligne.carnet === true ? 'carnet' : ligne.voix; c.texte = ligne.texte;   // les deux gestes : voix du carnet
-    m.carnet = c;
+    // (lot T2b-10, vu à 390 px, 236 b) la bande d'un aperçu, à deux boutons et six lignes, passait sur elle : elle se tait dessous
+    const B = d.portrait && e.fantome ? bandeDe(d) : null; if (coupePlace(c.place.x, c.place.y, c.place.l, c.place.h, B) === 0) m.carnet = c;
   }
   // (lot U1b, U1-8 ; audit D4) la légende de la lentille allumée (acte I en paysage, u1) : dépliée DUREE_LEGENDE secondes
   // après chaque allumage ou toucher, puis repliée en une ligne
@@ -3065,6 +3101,10 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (204-4) au clavier, la croix lit ce qu'elle touche, là où un signe a un mot ; une feuille ou un aperçu ouvert le dit déjà
   if (!lu && signes !== null && e.croix && !e.feuille && !e.fantome) { const q = versEcranDans(camera, 2 * e.croix.x + 1, 2 * e.croix.y + 1, t.croix, 0.5); dite = signes.phraseSous(q.x, q.y); if (dite !== null) lu = q; }
   m.lecture = garder ? lectureGardee(t.lecture, vue, lu, camera, d, menaces, flocons, dite) : carteDe(vue, lu, camera, d, menaces, flocons, dite);
+  // (244) sur le cœur d'Azur, elle se pose contre lui, ou au bord
+  if (m.lecture !== null && m.lecture.loupe === null) {
+    const c = coeurAzur(vue); if (c >= 0) { const x = c % vue.W, q = versEcranDans(camera, 2 * x + 1, 2 * ((c - x) / vue.W) + 1, t.coeurLu, 0.5); if (Math.hypot(lu.x - q.x, lu.y - q.y) <= PORTEE_COEUR) placeCarteAuCoeur(m.lecture, vue, camera, d, menaces, flocons, signes?.pose ?? SANS_POSE, q.x, q.y); }
+  }
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
   // la puce évite aussi les places fixes du HUD : le bandeau, la carte d'objectif, la ligne du carnet (là où elle est
@@ -3177,6 +3217,11 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   // (décision 186 a) au portrait, la bande couvre la fiche du cœur jusqu'à « Pourquoi » : elle dit elle-même les pas, le prix et la durée
   if (d.portrait && m.fantome !== null && e.fantome.type === 'deplacerCoeur' && m.feuille?.trajet) m.fantome.texte = `${m.feuille.trajet}\n${m.fantome.texte}`;
   if (e.appelIci && defaut === null && m.fantome !== null) m.fantome.appelIci = texteBouton(e.appelIci);
+  // (décision 236 b) le trait croise les deux corps : le même bouton, d'un corps à l'autre ; sans Appel libre, la rivale reste, et rien ne se confirme
+  if (e.autreCorps && m.fantome !== null) {
+    m.fantome.autreCorps = plutot(soucheCoupee(vue, e.autreCorps));
+    if (e.sansAppel === true) { m.fantome.texte = sansAppelPourCouper(soucheCoupee(vue, e.fantome)); m.fantome.inactif = true; }
+  }
 }
 
 /** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */
@@ -3594,6 +3639,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // (décision 230) au téléphone, celui du dédale se plie et se rouvre à la place (`pliable` : il a une ligne courte)
   let pliable = false;
   objectif.addEventListener('click', () => controle.bouton(pliable ? 'plierObjectif' : 'objectif'));
+  // (218 b) sous la souris, le doigt posé ou le clavier, la carte montre d'où mange son cœur, tant que tu le vois (filet-coeur.js)
+  objectif.setAttribute('tabindex', '0');
+  for (const [type, oui] of [['pointerenter', true], ['pointerleave', false], ['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['focus', true], ['blur', false]]) objectif.addEventListener(type, () => controle.surObjectif?.(oui));
   const objectif1 = creer('span', 'ligne', null, objectif), objectif2 = creer('span', 'ligne', null, objectif);
   // (lot U1a, U1-2) le panneau Objectif de l'acte I en paysage (disposition u1) : le mot « Objectif », le but en gros, la
   // condition, les pastilles et l'étape, le temps restant, la barre du progrès ; caché hors de u1 (les deux lignes d'avant)

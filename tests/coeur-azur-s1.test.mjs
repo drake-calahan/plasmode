@@ -32,9 +32,9 @@ const FLOCON = { numero: 5, x: 90, y: 60, reste: 300, rayon: 2 };
 /** vivres : [x, y, reste, flocons, faim, cœur] */
 const VIVRES = [74, 60, 165, 1 << 5, 0, 0];
 const VOIES = (compte = 0, siege = 0) => [compte, 6, 47, siege];
-const lire = ({ vivres = VIVRES, voies = VOIES(), j2 = {}, ...o } = {}) => {
+const lire = ({ vivres = VIVRES, voies = VOIES(), j2 = {}, repasPhrase = 0, ...o } = {}) => {
   const v = creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: CORPS_AZUR, epingles: [], jetons: { libres: 2 }, tic: 300, gisements: [FLOCON],
-    s1: vivres === null ? {} : { vivres }, j2: { ...codeAzur(CORPS.length, CORPS_AZUR.length), voies, ...j2 }, ...o }));
+    s1: vivres === null ? {} : { vivres, repasPhrase }, j2: { ...codeAzur(CORPS.length, CORPS_AZUR.length), voies, ...j2 }, ...o }));
   // tout est vu, sauf ce que l'essai cache
   v.revele.forEach((_, i) => { if (v.proprio[i] !== 255) v.revele[i] = 1; });
   return v;
@@ -72,13 +72,13 @@ function panneau(v, L = 1400, H = 966) {
   redimensionner(c, L, H, d.marges); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
   return structuredClone(modeleHud({ vue: v, etat: {}, camera: c, disposition: d }, {}).bandeau.panneau);
 }
-test('162 (e) : l\'Objectif dit le moyen et où en est son cœur : il mange, elle a faim, il ne mange plus, on le presse', () => {
+test('162 (e) : l\'Objectif dit le moyen et où en est son cœur : il mange, il ne mange plus, on le presse', () => {
   const objectif = { id: F.OBJECTIFS.rivale, fin: 6000 };
   const p = (vivres, voies) => panneau(lire({ vivres, voies, objectif })).condition;
   // (refondu à la tâche S1-2c2 : le nombre ne quitte plus son « S », U+00A0 ; forme d'avant : une espace ordinaire, « encore 165 S. »)
   assert.equal(p(VIVRES), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165\u00a0S.');
-  assert.equal(p([74, 60, 60, 32, 1, 0]), 'Prive-la de flocons, 6 s de suite. Azur a faim : plus que 60\u00a0S.');
-  assert.equal(p([74, 60, 60, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60\u00a0S.', 'la faim est celle du champ 51');
+  // (refondu, décision 246 : tant qu'un flocon la nourrit, qu'elle ait faim ou non, une seule phrase. Forme d'avant, à sa faim : « Azur a faim : plus que 60 S. »)
+  for (const faim of [0, 1]) assert.equal(p([74, 60, 60, 32, faim, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60\u00a0S.');
   assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange : encore 165\u00a0S.', 'son cœur caché, l\'état reste dit');   // (décision 232 d) forme d'avant : « Son cœur mange : encore 165 S. »
   assert.equal(p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE)), 'Son cœur ne mange plus : 6 s de suite (3/6)');
   assert.equal(p(VIVRES, VOIES(2)), 'Son cœur est pressé : 2 s sur 6');   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
@@ -105,28 +105,14 @@ function apercu(morts, o = {}, commande = { type: 'couper', x0: 82, y0: 57, x1: 
   return texteFantome(v, commande);
 }
 const COUPE = segment(81, 60, 83, 60);
-test('162 (e) : l\'aperçu de la Lame dit « Cette coupe affame Azur » quand son cœur n\'aurait plus rien à manger, et seulement alors', () => {
-  const PHRASE = 'Cette coupe affame Azur', dit = (...a) => apercu(...a).includes(PHRASE);
-  assert.ok(apercu(COUPE).split('\n')[1].startsWith(PHRASE), apercu(COUPE));
-  // le bras coupé au-delà du flocon, ou pas coupé : elle mange encore
-  assert.equal(dit(segment(74, 45, 74, 47)), false, 'l\'autre bras');
-  assert.equal(dit([]), false);
-  // un second chemin contourne la coupe
-  assert.equal(dit(COUPE, { etrangers: [...CORPS_AZUR, ...segment(78, 60, 82, 64).map(([x, y]) => [x, y, AZUR]), ...segment(82, 64, 86, 60).map(([x, y]) => [x, y, AZUR])] }), false, 'un second chemin');
-  // … qu'une cellule du joueur ferme, à l'angle d'une de ses diagonales : son corps n'y passe pas (composerCorps), la coupe affame
-  const DETOUR = [...CORPS_AZUR, ...segment(78, 60, 82, 64).map(([x, y]) => [x, y, AZUR]), ...segment(82, 64, 86, 60).map(([x, y]) => [x, y, AZUR])];
-  assert.equal(dit(COUPE, { etrangers: DETOUR, corps: [...CORPS, [80, 61]] }), true, 'une diagonale fermée');
-  // une cellule cachée au bord de ce que le cœur touche encore : on ne sait pas, rien n'est promis
-  assert.equal(dit(COUPE, { caches: [[73, 41]] }), false, 'une voisine cachée');
-  // un flocon sous le cœur
-  assert.equal(dit(COUPE, { gisements: [FLOCON, { numero: 6, x: 74, y: 60, reste: 40, rayon: 1 }] }), false, 'un flocon sous le cœur');
-  // un flocon vide ne nourrit pas ; elle n'y mangeait déjà plus : la coupe n'y change rien
-  assert.equal(dit(COUPE, { gisements: [{ ...FLOCON, reste: 0, resteInitial: 300 }] }), false, 'elle ne mangeait déjà plus');
-  // son cœur pas encore vu, ta propre coupe, un autre acte, un aperçu encore en calcul
-  assert.equal(dit(COUPE, { vivres: [-1, -1, 165, 32, 0, 0] }), false);
-  assert.equal(dit(COUPE, {}, { type: 'couper', x0: 82, y0: 57, x1: 82, y1: 63 }), false, 'ta propre coupe');
-  assert.equal(dit(COUPE, {}, { type: 'mordre', cible: AZUR, x: 82, y: 60 }), false, 'une Morsure');
-  const v = lire(); v.pause[1] = 1; assert.ok(!texteFantome(v, { type: 'couper', x0: 82, y0: 57, x1: 82, y1: 63, cible: AZUR }).includes(PHRASE));
+// (refondu à la décision 218 c : la trame porte ce que la coupe annonce, par la règle ; l'écran le dit, et ne devine plus. Forme d'avant : « Cette coupe affame Azur », relue ici sur ce que la
+// carte montrait, qui se taisait dès qu'une voisine était cachée. Les cas de la règle sont dans tests/repas-218.test.mjs)
+test('162 (e), 218 (c) : l\'aperçu de la Lame dit ce qu\'elle fait de son cœur, tout de suite après son effet, et seulement ce que la trame annonce', () => {
+  const PHRASE = 'Son cœur ne mangera plus', dit = (...a) => apercu(...a).includes('cœur'), annonce = { repasPhrase: 1 };
+  assert.ok(apercu(COUPE, annonce).split('\n')[1].startsWith(PHRASE), apercu(COUPE, annonce));
+  assert.equal(dit(COUPE), false, 'la trame n\'annonce rien : l\'écran ne devine rien');
+  assert.equal(dit(COUPE, annonce, { type: 'mordre', cible: AZUR, x: 82, y: 60 }), false, 'une Morsure');
+  const v = lire(annonce); v.pause[1] = 1; assert.ok(!texteFantome(v, { type: 'couper', x0: 82, y0: 57, x1: 82, y1: 63, cible: AZUR }).includes(PHRASE), 'encore en calcul');
   conforme(PHRASE);
 });
 
@@ -154,7 +140,8 @@ test('162 (g) : la première faim d\'Azur, une fois, au carnet de Premier contac
   // graine 14 du quatrième joueur neuf, à 2:57, juste après sa coupe. Refondu à la décision 203 d, 203-3 : la troisième façon dit comment. Forme d'avant : « TEXTE =
   // 'Azur a faim : elle cherche un flocon. Prends-lui la place, tranche son bras, ou presse son cœur.' ».)
   // (refondu, lot T2b-7, décision 212 a : un Appel posé sur son cœur le suit. Forme d'avant : « un Appel contre lui »)
-  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.';
+  // (refondu, décision 246 : elle a faim avant d'être vide, et son cœur mange encore quand cette ligne vient. Forme d'avant : « Azur a faim. »)
+  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Contre Azur, trois moyens. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.';
   assert.ok(ligne); assert.equal(ligne.voix, 'conseil'); assert.equal(texteLigne(ligne, {}), TEXTE); conforme(TEXTE);
   const jouer = (lieu, faims) => {
     const c = creerCarnetActe1({ lieu });

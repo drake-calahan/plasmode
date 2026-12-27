@@ -81,6 +81,10 @@ function creerPlace(tampon, entete) {
     passages: tableau(tampon, P.passages),
     // champ 60 (décision 230 a) : où ton cœur est envoyé et son trajet entier, puis celui de l'aperçu (TJ_*)
     trajets: tableau(tampon, P.trajets),
+    // champ 57 (décision 218) : tant que son cœur est en vue, ce qui le nourrit (RP_*, RF_*), et ce que l'aperçu de la Lame en annonce (PHRASES_LAME)
+    repas: tableau(tampon, P.repas), repasFlocons: tableau(tampon, P.repasFlocons), repasPhrase: tableau(tampon, P.repasPhrase),
+    // champ 61 (décision 224 d) : le trait de chaque coupe annoncée contre le joueur (TC_* ; −1 sans)
+    traitsAnnonces: tableau(tampon, P.traitsAnnonces),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }
