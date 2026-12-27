@@ -95,5 +95,6 @@ test('au panneau, la ligne se touche et le montre ; elle n\'ouvre pas le détail
   hud.disposer(390, 844, {}); hud.image(modeleHud({ vue: w, etat: {}, camera, disposition: d, notions: ['appel'] })); const p = role(hud.racine, 'alterne'); assert.equal(p.hidden, false); assert.match(net(p.textContent), /repu/); assert.notEqual(p.getAttribute('data-touche'), '1'); p.declencher('click'); assert.deepEqual(clics, []);
 });
 test('la page donne au contrôle le ressenti, et ce que ses panneaux couvrent', () => {
-  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(src, /montrerPart: v => ressenti\.montrerPart\(v\)/); assert.match(src, /couverte: \(x, y\) => /);
+  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(src, /montrerPart: v => ressenti\.montrerPart\(v, signes\?\.croixDite\(\) \?\? null\)/);   // (T2b-18, 3) forme d'avant : montrerPart(v), et le premier toucher menait à la croix que le joueur voyait déjà
+  assert.match(src, /couverte: \(x, y\) => /);
 });

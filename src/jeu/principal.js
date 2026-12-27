@@ -316,7 +316,7 @@ async function demarrer() {
     ...(GLISSE ? { hauteurFeuille: () => NaN } : null),   // (226 b) la carte glisse sous une feuille par vue-feuille.js, et le contrôle ne la bouge plus de lui-même (camera.js, garderAuDessus). Forme d'avant : la distance du bas de l'écran au haut de la feuille, barre comprise
     coeurFixe: lieu.coeurFixe === 1,   // (190 h) toucher un cœur que rien ne déplace le dit
     motSous: (x, y) => (signesMontres ? signes.phraseSous(x, y) : null),   // (204-4, 211 a) la souris lit un signe posé sur le sol nu, non le sol nu
-    montrerPart: v => ressenti.montrerPart(v),   // (T2b-15) toucher « 1 bras coupé » : la croix de la part revient
+    montrerPart: v => ressenti.montrerPart(v, signes?.croixDite() ?? null),   // (T2b-15) toucher « 1 bras coupé » : la croix de la part revient
     couverte: (x, y) => mImage !== null && entreeHud.disposition !== null && couvrants(entreeHud.disposition, { ...mImage, feuille: null, question: null, fantome: null, puces: [] }).some(r => x > r.x - 12 && x < r.x + r.l + 12 && y > r.y - 12 && y < r.y + r.h + 12),   // sans la feuille : le toucher la ferme
     appelDroit: lieu.appelDroit === 1,   // (205 c) l'aperçu d'un Appel montre le passage que la pose tracera
     seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande

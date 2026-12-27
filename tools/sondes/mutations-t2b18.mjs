@@ -1,0 +1,96 @@
+// PLASMODE v2 — les mutations du lot T2b-18 (les quatre suites du lot T2b-15 ; décision 241 a du cahier du J3, § 0.123 ; docs/v2/s1/lot-t2b-18.md), sur le modèle de mutations-t2b15.mjs.
+// A : « S'use contre Azur », un pouls après le mot d'un combat ; B : « Peu de sucre » après « L'Appel 2 d'abord » ; C : toucher « 2 bras coupés » ; D : « vide » cède le premier. Une mutation par règle.
+// Relevé : docs/v2/s1/releves/t2b18-mutations.jsonl.
+//
+// Usage : node tools/sondes/mutations-t2b18.mjs <copie> [--json] [--seules=A1,B2,…]
+//         node tools/sondes/mutations-t2b18.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt ; le dépôt de la sonde lui-même est refusé (code 2). Code 1 si un motif manque ou se répète, ou si une mutation
+//   survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
+
+const SI = 'src/interface/signes.js', EB = 'src/interface/etat-bras.js', MP = 'src/interface/montrer-part.js', PP = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', suite = ['tests/suite-t2b18.test.mjs'];
+
+const MUTATIONS = [
+  ['A1', 'le mot revient dès que celui du combat s\'est tu', SI, 'return tic >= t && tic - t < POULS;', 'return false;', suite],
+  ['A2', 'il ne revient que deux pouls après', SI, 'return tic >= t && tic - t < POULS;', 'return tic >= t && tic - t < 2 * POULS;', suite],
+  ['A3', 'un combat qui se rouvre ne recommence pas l\'attente', SI, '{ combatDit.set(o.numero, tic); return true; }', '{ if (!combatDit.has(o.numero)) combatDit.set(o.numero, tic); return true; }', suite],
+  ['A4', 'le combat fait taire toutes les épingles, non celles qui sont à côté', SI, 'const t = combatDit.get(o.numero) ?? -POULS;', 'const t = Math.max(-POULS, ...combatDit.values());', suite],
+  ['A5', 'une date à venir fait attendre', SI, 'return tic >= t && tic - t < POULS;', 'return tic - t < POULS;', suite],
+  ['A6', 'l\'attente vaut aussi pour un bras arrêté depuis dix secondes', SI, 'if (etat !== \'usure\' || tic - causeDe(o).depuis >= COMBAT_PARLE) return false;', 'if (etat !== \'usure\') return false; if (tic - causeDe(o).depuis >= COMBAT_PARLE) { const z = combatDit.get(o.numero) ?? -POULS; return tic >= z && tic - z < POULS; }', suite],
+  ['A7', 'à côté du combat, le mot parle : seule sa fin fait attendre', SI, '{ combatDit.set(o.numero, tic); return true; }', '{ combatDit.set(o.numero, tic); return false; }', suite],
+  ['B1', '« Peu de sucre » s\'écrit aussitôt après « L\'Appel 2 d\'abord »', EB, '  if (m.etat === RIEN && m.suite && vrai === SUCRE && tic - m.vus[DABORD] < POULS) return null;\n', '', suite],
+  ['B2', 'il attend deux pouls', EB, 'tic - m.vus[DABORD] < POULS', 'tic - m.vus[DABORD] < 2 * POULS', suite],
+  ['B3', 'il attend même si « L\'Appel 2 d\'abord » n\'a pas été écrit', EB, 'm.suite = vrai === DABORD; if', 'm.suite = true; if', suite],
+  ['B4', 'l\'attente fait taire aussi les autres états', EB, 'm.suite && vrai === SUCRE && tic', 'm.suite && vrai !== DABORD && tic', suite],
+  ['B5', 'pendant l\'attente, l\'état d\'avant reste écrit', EB, 'tic - m.vus[DABORD] < POULS) return null;', 'tic - m.vus[DABORD] < POULS) return ETATS_BRAS[DABORD];', suite],
+  ['B6', 'un bras qui repart garde l\'attente de son arrêt d\'avant', EB, 'm.etat = RIEN; m.suite = false; return null; }', 'm.etat = RIEN; return null; }', suite],
+  ['B7', 'une épingle oubliée garde la sienne', EB, 'm.apres = -1; m.suite = false; }', 'm.apres = -1; }', suite],
+  ['B8', 'le mot de l\'autre épingle, qui tient encore, s\'efface un tic sur deux', EB, 'if (m.etat === RIEN && m.suite', 'if (m.suite', ['tests/mots-bras-241.test.mjs', 'tests/dabord-245.test.mjs']],
+  ['C1', 'le premier toucher montre la croix que le joueur voit déjà', PP, 'signes?.croixDite() ?? null', 'null', suite],
+  ['C2', 'la croix déjà dite ne passe pas après les autres', MP, 'const autre = p => dite === null || p.x !== dite.x || p.y !== dite.y;', 'const autre = () => true;', suite],
+  ['C3', 'la colonne seule reconnaît la croix déjà dite', MP, 'p.x !== dite.x || p.y !== dite.y', 'p.x !== dite.x', suite],
+  ['C4', 'la ligne seule', MP, 'p.x !== dite.x || p.y !== dite.y', 'p.y !== dite.y', suite],
+  ['C5', 'le tour fini, il recommence par celle qu\'on voit', MP, 'q = L.find(autre) ?? L[0]; }', 'q = L[0]; }', suite],
+  ['C6', 'un seul bras coupé, déjà dit : le toucher ne mène nulle part', MP, 'q = L.find(autre) ?? L[0]; }', 'q = L.find(autre); if (q === undefined) return null; }', suite],
+  ['C7', 'le mot ne va pas à l\'Appel que le joueur demande', SI, 'const n = L[k].numero === voulu ? Infinity : f.masse', 'const n = f.masse', suite],
+  ['C8', 'il ne va pas à la part que rien n\'appelle', SI, 'if (o.coupe !== true || o.montree !== true) continue;', 'continue;', suite],
+  ['C9', 'il y reste au-delà de dix-huit secondes', SI, 'M !== null && tic <= M.jusqua ? M.numero : -1', 'M !== null ? M.numero : -1', suite],
+  ['C10', 'il en part un tic trop tôt', SI, 'tic <= M.jusqua', 'tic < M.jusqua', suite],
+  ['C11', 'l\'Appel demandé d\'avant garde le mot quand une rupture est demandée', MP, 'modele.montree = q.fixe ? { numero: q.numero, jusqua: t + duree } : null;', 'if (q.fixe) modele.montree = { numero: q.numero, jusqua: t + duree };', suite],
+  ['C12', 'la rupture demandée d\'avant garde le mot quand un Appel est demandé', MP, 'for (const o of modele.ruptures) o.montree = false;', '', suite],
+  ['C13', 'la croix demandée prend le mot même hors de l\'écran', SI, 'ecran(o.x, o.y, p); if (!dehors(p.x, p.y, 0, 0) && !sousPanneau(p.x, p.y)) c = o; }', 'c = o; }', suite],
+  ['C14', 'la page ne sait pas quelle croix porte le mot', SI, 'if (pose[k].genre === \'brasCoupe\') return', 'if (false) return', suite],
+  ['C15', 'toute épingle dite passe pour la croix qui porte le mot', SI, 'if (pose[k].genre === \'brasCoupe\') return', 'return', suite],
+  ['D1', '« vide » ne cède pas', SI, 'plein = tic; muets.add(\'vide\');', 'plein = tic;', suite],
+  ['D2', 'il cède à deux mots', SI, 'if (n >= TEXTES_MAX) { plein', 'if (n >= TEXTES_MAX - 1) { plein', suite],
+  ['D3', 'il ne cède qu\'à quatre', SI, 'if (n >= TEXTES_MAX) { plein', 'if (n > TEXTES_MAX) { plein', suite],
+  ['D4', 'les noms des structures ne comptent pas', SI, 'taireVides(textes + (N ? N.length : 0));', 'taireVides(textes);', suite],
+  ['D5', 'il revient dès qu\'une place se libère', SI, 'tic < plein || tic - plein >= POULS', 'true', suite],
+  ['D6', 'il ne revient pas', SI, 'muets.delete(\'vide\');', ';', suite],
+  ['D7', 'une date à venir le fait attendre', SI, 'tic < plein || tic - plein >= POULS', 'tic - plein >= POULS', suite],
+  ['D8', 'une place libre un instant : l\'attente ne recommence pas', SI, 'plein = tic; muets.add(\'vide\');', 'if (!muets.has(\'vide\')) plein = tic; muets.add(\'vide\');', suite],
+  ['D9', 'une autre partie garde les mots tus par la première', SI, 'const muets = new Set(MUETS); let plein', 'const muets = MUETS; let plein', suite],
+  ['D10', '« vide » s\'en va, et son cercle en tirets avec', LE, 'o.vide = !(reste > 0);', 'o.vide = !(reste > 0) && !(muets !== null && muets.has(\'vide\'));', suite],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-t2b18.mjs <copie> [--json] [--seules=A1,B2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-t2b18 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
+    if (n !== 1 || !c.compile) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n, compile: c.compile, erreur: c.erreur };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
+    continue;
+  }
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);

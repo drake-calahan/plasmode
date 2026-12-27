@@ -378,11 +378,12 @@ export function creerSignes() {
   const aLaCroix = o => { const g = (DEMI_CROIX + 3) * e + o.l / 2, h = (DEMI_CROIX + 2) * e + o.h / 2; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(0, -h); souhaiter(0, h); for (let k = 0; k < 4; k++) souhaiter(k % 2 === 0 ? 0.6 * g : -0.6 * g, k < 2 ? -h : h); };
   function sousPanneau(x, y) { const R = reserves.t; for (let k = 0; k < panneaux; k++) if (Math.abs(x - R[4 * k]) < R[4 * k + 2] / 2 && Math.abs(y - R[4 * k + 1]) < R[4 * k + 3] / 2) return true; return false; }
   function motDuBras() {
-    const L = modele.services; let q = null, gros = 0;
-    for (let k = 0; k < L.length; k++) { const f = L[k].coupe ?? null; if (f === null || L[k].rompu !== true) continue; ecran(f.x, f.y, p); if (dehors(p.x, p.y, 0, 0) || sousPanneau(p.x, p.y)) continue; const n = f.masse * (L[k].numero === porteur ? AVANCE_BRAS : 1); if (q === null || n > gros) { gros = n; q = L[k]; } }
+    // (T2b-18) d'abord la croix que le joueur vient de demander, celle d'un Appel ou d'une rupture ; hors de l'écran, celle qu'il voit
+    const L = modele.services, X = modele.ruptures, M = modele.montree ?? null, voulu = M !== null && tic <= M.jusqua ? M.numero : -1; let q = null, c = null, gros = 0;
+    for (let k = 0; k < X.length; k++) { const o = X[k]; if (o.coupe !== true || o.montree !== true) continue; ecran(o.x, o.y, p); if (!dehors(p.x, p.y, 0, 0) && !sousPanneau(p.x, p.y)) c = o; }
+    for (let k = 0; c === null && k < L.length; k++) { const f = L[k].coupe ?? null; if (f === null || L[k].rompu !== true) continue; ecran(f.x, f.y, p); if (dehors(p.x, p.y, 0, 0) || sousPanneau(p.x, p.y)) continue; const n = L[k].numero === voulu ? Infinity : f.masse * (L[k].numero === porteur ? AVANCE_BRAS : 1); if (q === null || n > gros) { gros = n; q = L[k]; } }
     porteur = q === null ? -1 : q.numero; if (q !== null) { porteuse = null; ecrireCoupe(CLE_COUPE + q.numero, q.numero, q.coupe.x, q.coupe.y); return; }
-    const X = modele.ruptures; let c = null;
-    for (let k = 0; k < X.length; k++) { const o = X[k]; if (o.coupe !== true) continue; ecran(o.x, o.y, p); if (dehors(p.x, p.y, 0, 0) || sousPanneau(p.x, p.y)) continue; const n = o.montree === true ? Infinity : o.masse * (o === porteuse ? AVANCE_BRAS : 1); if (c === null || n > gros) { gros = n; c = o; } }
+    if (c === null) for (let k = 0; k < X.length; k++) { const o = X[k]; if (o.coupe !== true) continue; ecran(o.x, o.y, p); if (dehors(p.x, p.y, 0, 0) || sousPanneau(p.x, p.y)) continue; const n = o.masse * (o === porteuse ? AVANCE_BRAS : 1); if (c === null || n > gros) { gros = n; c = o; } }
     porteuse = c; if (c !== null) ecrireCoupe(CLE_CROIX + c.y * vue.W + c.x, -1, c.x, c.y);
   }
   function ecrireCoupe(cle, numero, x, y) {
@@ -533,7 +534,13 @@ export function creerSignes() {
   const etatDe = o => (o.type === TYPE_MORSURE ? (finit(o) ? 'finit' : null) : (o.coupe ?? null) !== null && o.rompu === true ? null : finit(o) ? 'finit' : causeDe(o)?.mot ?? null);
   // le mot d'un combat est là, et lui ou ce combat est à moins de six cases de cette cellule
   function presDuCombat(x, y) { if (leDit === null || !leDit.montree) return false; ecran(x, y, p); return Math.hypot(x - leDit.wx, y - leDit.wy) < PRES_SIGNE || Math.hypot(Math.max(0, Math.abs(leDit.x - p.x) - leDit.l / 2), Math.max(0, Math.abs(leDit.y - p.y) - leDit.h / 2)) < PRES_SIGNE * camera.echelle; }
-  const tu = (o, etat) => etat === 'usure' && vue.tic - causeDe(o).depuis < COMBAT_PARLE && (presDuCombat(o.x1, o.y1) || presDuCombat(o.x0, o.y0));
+  // (T2b-18) il ne revient qu'un pouls après la fin de ce mot : un combat s'ouvre et se ferme, et le mot du bras paraissait moins de deux secondes une fois sur quatre
+  const combatDit = new Map();     // par épingle : quand le mot d'un combat a parlé pour elle en dernier
+  function tu(o, etat) {
+    if (etat !== 'usure' || tic - causeDe(o).depuis >= COMBAT_PARLE) return false;
+    if (presDuCombat(o.x1, o.y1) || presDuCombat(o.x0, o.y0)) { combatDit.set(o.numero, tic); return true; }
+    const t = combatDit.get(o.numero) ?? -POULS; return tic >= t && tic - t < POULS;
+  }
   let tete = 0;
   // à droite de la tête de son épingle, à gauche, ou au-dessus
   const cotes = o => { const g = tete + 3 + o.l / 2, t = o.large > 0 ? o.l / 2 - o.large : 0, h = tete + 3 + (o.large > 0 ? o.demi : o.h / 2); souhaiter(g, 0); souhaiter(-g, 0); souhaiter(t, -h); if (t > 0) souhaiter(-t, -h); };
@@ -624,6 +631,9 @@ export function creerSignes() {
   }
   // un mot ouvre la feuille de l'épingle de son bras, non de la plus proche de sa croix
   function aSonEpingle(numero) { for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k]; if (q.numero !== numero) continue; ecran(q.x1, q.y1, p); ancre.x = p.x; ancre.y = p.y; } }
+  // (T2b-18) trois mots sur la carte, noms de structures compris : « vide » cède le premier, et le cercle en tirets de son flocon reste seul (lentilles.js, à l'image suivante). Il revient quand une place a été libre un pouls entier
+  const muets = new Set(MUETS); let plein = -POULS;
+  function taireVides(n) { if (n >= TEXTES_MAX) { plein = tic; muets.add('vide'); } else if (tic < plein || tic - plein >= POULS) muets.delete('vide'); }
   // dans l'ordre de leur force (206 b, 3 ; 228 a) : la coupe d'Azur, la flèche de chaque combat, « Bras coupé », le mot du combat, le bras qui se perd ; un cœur affamé, un second cœur, une part et leurs
   // comptes ; ce que font tes autres bras (241 a), qui ne presse pas : les trois textes sont d'abord à ce qui a un temps ; puis ce qui n'est qu'à elle. (241 c) son cœur que tu presses passe
   // devant tous les mots : c'est ce que tu es en train de gagner
@@ -792,13 +802,15 @@ export function creerSignes() {
     /** Ce que dit un signe de `premiers` : la phrase de la souris ; null s'il ne montre plus ce que le monde dit maintenant. */
     phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === odeur ? phraseOdeur(odeur.classe) : change(o) ? null : phraseDe(o)),
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur) ; rend combien de noms de structures un signe a ôtés du HUD (228 c) : il est alors à refaire. */
-    image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); savoir(entree.mots ?? null); return noms.oter(entree.m.emergences); },
+    image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); savoir(entree.mots ?? null); const N = entree.m.emergences, otes = noms.oter(N); taireVides(textes + (N ? N.length : 0)); return otes; },
     /** (228 c) Où le nom d'une structure peut se poser, à cette image (hud.js, pucesEcranDans). */
     noms(v, c, etiquettes) { savoir(su.mots); return noms.lire(v, c, su, etiquettes); },
+    /** (T2b-18) La croix qui porte « Bras coupé » à cette image, sa cellule ; null, aucune. */
+    croixDite() { for (let k = 0; k < pose.length; k++) if (pose[k].genre === 'brasCoupe') return { x: Math.round(pose[k].wx), y: Math.round(pose[k].wy) }; return null; },
     /** (241 a) Le mot de cette épingle a laissé sa place à un bras qui n'avait pas parlé : lu une fois, il ne revient pas pour la même cause (tools/sondes/bras-233.mjs). */
     aCede: numero => marques.some(o => o.cle === 1000 + numero && o.dit),
     /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti) et ceux de l'écran du J2 (une annonce, par son geste). */
-    muets: MUETS,
+    muets,
     /** Les mots de la carte à cette image, ceux de l'écran compris (204-1) : TEXTES_MAX au plus pour un signe de plus. */
     ecrits: () => textes,
   };
