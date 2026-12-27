@@ -85,17 +85,17 @@ function estRoute(vue, numero) {
   return false;
 }
 /**
- * Le ressenti d'une partie : `trame(vue)` à chaque trame lue (les événements d'un tic déjà lu ne comptent pas deux fois),
+ * Le ressenti d'une partie (`lieu` : ecranDuLieu de page.js, ou null) : `trame(vue)` à chaque trame lue (les événements d'un tic déjà lu ne comptent pas deux fois),
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
  * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1, detour : les cellules où son trait tourne, à plat, ou null, décision 199 b }), `arrets` (arret.js), `ruptures` ({ x, y, texte, dit : la phrase de la souris, T2b-4, coupe : elle dit une coupe et part avec sa part, croix-coupe.js }),
  * `tombes` ({ x, y, texte, court, soi, n, x0, y0, x1, y1 } : un combat, sa cellule la plus pressée et sa boîte, décision 155 e), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
- * `gain` (où va le gain et pourquoi il baisse : le modèle de gain.js, décision 194), `restes` ({ x, y, texte, court } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c),
+ * `gain` (où va le gain et pourquoi il baisse : le modèle de gain.js, décision 194), `restes` ({ x, y, texte, court, taille } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c ; `taille`, ses cellules),
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sauts` ({ x0, y0, x1, y1, texte } : le cœur passé sur le plus gros morceau après une rupture, décision 156 a), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
  */
-export function creerRessenti() {
+export function creerRessenti(lieu = null) {
   const arrets = creerArrets();   // (décision 183) ce qui arrête chaque Appel
   const fils = creerFils();   // (décision 208 b, 3) où s'arrête le trait d'un bras coupé
-  const gain = creerGain();     // (décision 194) où va le gain, et pourquoi il baisse : au panneau Économie, jamais sur la carte
+  const gain = creerGain(lieu ?? undefined);     // (décision 194) où va le gain, et pourquoi il baisse : au panneau Économie, jamais sur la carte
   const seconds = creerSeconds();   // (décision 203 d) les parts détachées, leur compte à rebours et leurs seconds cœurs
   const issues = creerIssues();   // (décision 203 d) pourquoi une annonce d'une rivale est tombée, et comment une Morsure du joueur a fini
   const pression = creerPression();   // (décision 203 d) le cœur d'Azur pressé : le compte, ta force, et pourquoi il retombe
@@ -526,7 +526,7 @@ export function creerRessenti() {
     const N = vue.N, W = vue.W, P = vue.proprio, K = vue.contact, t = vue.tic, L = modele.restes, dit = seconds.dit(org => soucheDe(vue, org));
     if (gris.length !== N) { gris = new Int32Array(N).fill(-1); vu = new Int32Array(N); file = new Int32Array(N); tour = 0; }
     L.length = 0; tour++;
-    let mieux = -1, force = 0, terme = 0, use = false;
+    let mieux = -1, force = 0, terme = 0, use = false, taille = 0;
     for (let i = 0; i < N; i++) if (estReste(vue, i)) { if (gris[i] < 0 || gris[i] > t) gris[i] = t; } else gris[i] = -1;
     for (let i = 0; i < N; i++) {
       if (gris[i] < 0 || vu[i] === tour) continue;
@@ -545,13 +545,13 @@ export function creerRessenti() {
       }
       // un corps qui touche passe avant un corps neuf ; celui qui porte déjà le mot, avant les autres qui touchent
       const f = promise ? 0 : touche > 0 ? N + touche + (garde ? N : 0) : t - ne <= DUREE_RESTE ? n : 0;
-      if (f > force) { force = f; mieux = garde ? nomme : ou; terme = Math.max(0, long); use = perd; }
+      if (f > force) { force = f; mieux = garde ? nomme : ou; terme = Math.max(0, long); use = perd; taille = n; }
     }
     nomme = mieux;
     if (dit !== null) { L.push({ ...dit, compte: true }); return; }
     if (mieux < 0) return;
     const s = soucheDe(vue, P[mieux]), x = mieux % W;
-    L.push({ x, y: (mieux - x) / W, texte: resteDe(s, terme, use), court: resteCourt(s, use) });
+    L.push({ x, y: (mieux - x) / W, texte: resteDe(s, terme, use), court: resteCourt(s, use), taille });
   }
   function faim(vue) {
     const T = vue.echeances, L = modele.coeurs;
@@ -908,6 +908,11 @@ function marquePression(ctx, o, e) {
   }
 }
 
+/** L'anneau d'un reste d'une rivale, coupé de son cœur (172 c, 5) : sur la carte, et à la page des signes (249 c, 6). */
+export function tracerReste(ctx, x, y, r, e) {
+  ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = 5 * e; cercle(ctx, x, y, r);
+  ctx.setLineDash(RESTE); ctx.strokeStyle = COULEURS.reste; ctx.lineWidth = 2.5 * e; cercle(ctx, x, y, r); ctx.setLineDash(PLEIN);
+}
 /** (Décision 241 c) Les secondes d'un cœur pressé, autour de son losange et à la page des gestes : `compte` parts sur `pas`, à `r` px. Forme d'avant : les parts vides aussi. */
 export function tracerParts(ctx, x, y, r, compte, pas, e) {
   const un = 2 * Math.PI / pas; ctx.setLineDash(PLEIN); ctx.lineCap = 'butt';
@@ -939,9 +944,7 @@ export function tracerRessenti(ctx, s, e = 1) {
     ctx.setLineDash(o.mur ? PLEIN : SITE); ctx.strokeStyle = COULEURS.site; ctx.lineWidth = (o.mur ? 3 : 2) * e; cercle(ctx, o.x, o.y, o.r);
   }
   if (s.restes) for (let k = 0; k < s.restes.length; k++) {
-    const o = s.restes[k];
-    ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = 5 * e; cercle(ctx, o.x, o.y, o.r);
-    ctx.setLineDash(RESTE); ctx.strokeStyle = COULEURS.reste; ctx.lineWidth = 2.5 * e; cercle(ctx, o.x, o.y, o.r);
+    const o = s.restes[k]; tracerReste(ctx, o.x, o.y, o.r, e);
   }
   ctx.setLineDash(PLEIN);
   if (s.parts) for (let k = 0; k < s.parts.length; k++) marquePart(ctx, s.parts[k], e);

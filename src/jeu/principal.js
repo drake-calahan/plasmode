@@ -46,7 +46,8 @@ import { creerRencontres } from '../interface/rencontres.js';
 import { creerPremieres } from '../interface/premieres.js';
 import { boutsDuFilet, filetAvecBulle, filetUtile, prisesDuFilet } from '../interface/filet-coeur.js';
 import { avecAttente, ligneDuBas, bulleQuiReste } from '../interface/ligne-bas.js';
-import { creerPropositions } from '../interface/propositions.js';
+import { creerPropositions, occupe } from '../interface/propositions.js';
+import { creerCalme } from '../interface/calme.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
 import { creerLecteur, PROPRIO_MUR, VIDE, BP_STOCK_P, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
@@ -55,17 +56,19 @@ import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } fro
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { casesBarre, ordreEnCours } from '../interface/ordres.js';
-import { creerHud, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesOuvertes } from '../interface/hud.js';
+import { creerHud, gardeForte, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesActe2, placesBandeau, placesOuvertes, revenuMonte } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace, placesDatees, rectanglesToile } from '../interface/lentilles.js';
 import { creerSurvol } from '../interface/survol.js';
 import { creerRaccourcis } from '../interface/raccourcis.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
 import { creerSignes } from '../interface/signes.js';
+import { lieuUsure } from '../interface/lieu-usure.js';
 import { creerReperes, creerSortie } from '../interface/reperes.js';
+import { creerCompteDedale } from '../interface/compte-dedale.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
-import { annonce, couvrants, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
+import { annonce, coeurCouvert, couvrants, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
@@ -320,6 +323,7 @@ async function demarrer() {
     coeurCourt: lieu.coeurCourt === 1,   // (230 c) là où ses pas se paient même s'il a faim, l'écran ne dit pas « gratuit »
     motSous: (x, y) => (signesMontres ? signes.phraseSous(x, y) : null),   // (204-4, 211 a) la souris lit un signe posé sur le sol nu, non le sol nu
     montrerPart: v => ressenti.montrerPart(v, signes?.croixDite() ?? null),   // (T2b-15) toucher « 1 bras coupé » : la croix de la part revient
+    montrerUsure: v => lieuUsure(v, ressenti.modele.gain.cause),   // (251 c, 4) toucher « Usé contre un bras coupé d'Azur » y mène
     couverte: (x, y) => mImage !== null && entreeHud.disposition !== null && couvrants(entreeHud.disposition, { ...mImage, feuille: null, question: null, fantome: null, puces: [] }).some(r => x > r.x - 12 && x < r.x + r.l + 12 && y > r.y - 12 && y < r.y + r.h + 12),   // sans la feuille : le toucher la ferme
     appelDroit: lieu.appelDroit === 1,   // (205 c) l'aperçu d'un Appel montre le passage que la pose tracera
     seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande
@@ -345,8 +349,10 @@ async function demarrer() {
     // (m3 de contre-l2-5.md) pageVue() : la même, sans copie, pour l'appel de chaque image
     return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), pageVue: () => (typeof c.pageVue === 'function' ? c.pageVue() : null), fin() {} };
   })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null })));
+  // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
+  const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
   // (lot S1-1d, § 3.3) le ressenti : ce que chaque trame lue dit au carnet et à la toile (ressenti.js)
-  const ressenti = creerRessenti();
+  const ressenti = creerRessenti(lieuEcran);
   function lireCarnet() {
     carnet.trame(vue, temps, controle.etat());
     direRessenti(ressenti, vue, carnet, temps);
@@ -361,7 +367,12 @@ async function demarrer() {
   const premieres = creerPremieres({ vus: enreg.signes() });
   const lieuJoue = LIEUX_CAMPAGNE[rangJ2], propositions = creerPropositions({ notions: rencontres ? notions : null, vues: rencontres ? enreg.propositions(lieuJoue) : 0 });
   const contexte = { etat: null, rencontre: false, carte: false, echelle: 0 };
-  const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; contexte.echelle = camera.echelle; return contexte; };
+  // (T3-3, décision 242 c) rien de neuf depuis deux pouls : le bouton du temps propose × 4 (calme.js) ; sa phrase, une fois dans la campagne, a sa place dans la mémoire des propositions, sous le nom « calme »
+  const calme = rencontres ? creerCalme({ dite: enreg.propositions('calme') > 0 }) : null; let calmeNote = calme === null || calme.dite();
+  // (T3-3, décision 250 d et e) au banc au rythme des tics, le temps de l'écran s'arrête déjà avec le jeu, et la vitesse y reste à 0 : la pause n'y retient rien de plus
+  const EN_TICS = BANC && q.get('temps') === 'tics', auTemps = e => (EN_TICS && e.pause === true ? { ...e, pause: false } : e);
+  const arrete = e => auTemps(e).pause === true || !!e.fantome || !!e.pioche;   // le jeu est arrêté : la ligne du carnet attend
+  const contexteEcran = () => { contexte.etat = auTemps(controle.etat()); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; contexte.echelle = camera.echelle; return contexte; };
   const cede = b => b !== null && bulleQuiReste(carnet, b) === null;   // (215 d) la bulle cachée par la ligne d'une coupe annoncée ne vieillit pas
   let rencontresNotees = rencontres ? rencontres.vues() : 0, propositionsNotees = propositions.vues(), signesNotes = premieres.vus();
   function lireRencontres() {
@@ -373,6 +384,7 @@ async function demarrer() {
     if (p !== propositionsNotees) { propositionsNotees = p; enreg.noterPropositions(lieuJoue, p); }
     if (signesMontres) premieres.trame(vue.tic, temps, signes, carnet.ligne() === null);
     noterPremieres();
+    controle.calme(calme.trame(vue, propositions.proposition() !== null || rencontres.montree() || premieres.bulle() !== null || carnet.ligne() !== null, occupe(contexte.etat), ressenti.modele.arrets.length));
   }
   function noterPremieres() { const s = premieres.vus(); if (s !== signesNotes) { signesNotes = s; enreg.noterSignes(s); } }
   let enJeu = BANC && !CARTES, finMontree = false;
@@ -381,7 +393,7 @@ async function demarrer() {
     commencer: () => { hud.cacher(); commencer(); },
     continuer: async () => { hud.cacher(); const R = await reprise(); if (R) remplacer(R); commencer(); },
     rejouer: () => { try { sessionStorage.setItem('plasmode.v2.rejouer', '1'); } catch { /* rien */ } enreg.effacer(); location.reload(); },
-    fermerBulle: () => { if (propositions.proposition() !== null) propositions.fermer(); else if (rencontres && rencontres.montree()) rencontres.fermer(); else { premieres.fermer(); noterPremieres(); } },
+    fermerBulle: () => { if (propositions.proposition() !== null) propositions.fermer(); else if (rencontres && rencontres.montree()) rencontres.fermer(); else if (calme !== null && calme.bulle() !== null) calme.fermer(); else { premieres.fermer(); noterPremieres(); } },
   });
   // (J2) window.__v2.fantome, pioche, campagne, observer (page.js)
   const crochets = J2 ? crochetsBanc({
@@ -525,7 +537,7 @@ async function demarrer() {
   const secondes = [];   // par seconde réelle : { images, ticPiloteMoyParImage, ticsMax, pire image }
   let seconde = { t0: 0, images: 0, tp: 0, ticsMax: 0, imagePire: 0 };
   const empreintes = [];
-  const affiche = creerTempsAffiche(BANC && q.get('temps') === 'tics');   // (corrections de S1-1f, m6) au banc, en tics
+  const affiche = creerTempsAffiche(EN_TICS);   // (corrections de S1-1f, m6) au banc, en tics
   let temps = 0;   // secondes d'affichage depuis le départ
 
   const soumettreAutomatePage = c => seance.soumettre(c);
@@ -617,7 +629,8 @@ async function demarrer() {
     enJeu = false;
     // (lot U1e, décision 138 c) la carte de fin de Premier contact dit le choix fait sur Azur, suivi de trame en trame
     // (la dernière trame seule ne le dit plus après Dévorer : la ligne d'Azur au champ 23 est vide)
-    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix, azur: suiviAzur, marques: ressenti.modele.marques, detour: ressenti.modele.detour, profil: marquesDe(vue).profil, coeurs: coeursVivants(vue), stockP: lieuEcran !== null && lieuEcran.objectif && vue.budget ? vue.budget[BP_STOCK_P] : undefined });
+    if (compteDedale !== null) compteDedale.trame(vue, sortieDuLieu.lire(vue), gardeForte(vue));   // (T3-3) la dernière trame, que l'écran n'a pas encore montrée
+    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix, azur: suiviAzur, marques: ressenti.modele.marques, detour: ressenti.modele.detour, dedale: compteDedale, profil: marquesDe(vue).profil, coeurs: coeursVivants(vue), stockP: lieuEcran !== null && lieuEcran.objectif && vue.budget ? vue.budget[BP_STOCK_P] : undefined });
   }
 
   // La surcouche (lentilles.js) et le HUD : ils ne se refont que si ce qu'ils montrent a pu changer depuis la dernière
@@ -630,13 +643,13 @@ async function demarrer() {
   function ecran(forcer, ts) {
     // (S1-2c1, 161 i) un ordre armé fait taire la ligne du carnet, dont l'aide prend la place, et la bulle de première rencontre
     // (206 d, 208 b 4) sinon la bulle passe devant la ligne, qui attend ; (215 d) pas devant celle d'une coupe annoncée. Forme d'avant : la ligne ne se taisait que sous une proposition, ou si la bulle la disait déjà
-    const etat = controle.etat(), vise = ordreEnCours(etat), bulleVue = rencontres && !vise ? propositions.proposition() ?? bulleQuiReste(carnet, rencontres.bulle() ?? premieres.bulle()) : null;
-    const dite = ligneDuBas(carnet, bulleVue, temps, acteII && (!!etat.feuille || !!etat.question)), ligne = vise ? null : dite;   // (230 h) à l'acte II, elle ne monte plus sur la carte au-dessus d'une feuille : elle attend
+    const etat = controle.etat(), vise = ordreEnCours(etat), bulleVue = rencontres && !vise ? propositions.proposition() ?? bulleQuiReste(carnet, rencontres.bulle() ?? premieres.bulle()) ?? calme.bulle() : null;
+    const dite = ligneDuBas(carnet, bulleVue, temps, acteII && ((!!etat.feuille && !(etat.feuille.genre === 'bilan' && revenuMonte(d))) || !!etat.question), arrete(etat)), ligne = vise ? null : dite;   // (230 h) à l'acte II, elle ne monte plus sur la carte au-dessus d'une feuille : elle attend
     const choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
-    cleNeuve[12] = rencontres ? rencontres.version() + 65536 * (propositions.version() + 65536 * premieres.version()) : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition, (206 b 5) la phrase d'un signe
+    cleNeuve[12] = rencontres ? rencontres.version() + 65536 * (propositions.version() + 65536 * (premieres.version() + calme.version())) : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition, (206 b 5) la phrase d'un signe
     // (corrections de S1-1f, m6) et un panneau dont la taille mesurée change sous une bulle (ecran-j2.js) : la bulle le quitte
     let pareil = !forcer && !feuilleNeuve && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true;
     for (let k = 0; pareil && k < 13; k++) pareil = cle[k] === cleNeuve[k];
@@ -661,7 +674,7 @@ async function demarrer() {
     }
     // (lot S1-1d) les étiquettes du ressenti évitent aussi les boutons de coin et la ligne du carnet montrée
     entreeLentilles.eviterRessenti.length = 0;
-    for (const p of entreeLentilles.eviter) entreeLentilles.eviterRessenti.push(p);
+    placesBandeau(entreeLentilles.eviter, d, mImage?.objectifPlie, entreeLentilles.eviterRessenti);
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
     // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles et des croix ; sous une feuille ou une question, sa place
     entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, null, ligne, placeLigneVue) : null;
@@ -670,11 +683,11 @@ async function demarrer() {
     if (bulleVue !== null) entreeLentilles.carnet = (mImage !== null ? mImage.bulle : null) ?? d.places.carnet ?? null;   // (208 b 4) la bulle, là où elle était à l'image d'avant : les étiquettes la lui cèdent
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     if (d.ligneDite) entreeLentilles.eviterRessenti.push(d.ligneDite);   // (211) ce que dit l'écran, écrit sur la table : un refus, ou « Aucun Appel : … » au portrait (ecran-j2.js)
-    placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
+    placesOuvertes(d, etat, entreeLentilles.eviterRessenti); if (mImage !== null) placesActe2(mImage.bandeau, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question ; (T2b-17) les puces et le stock de l'acte II
     // (230 e) les repères prennent leur place les premiers, hors de tout panneau ; les mots de la carte la leur laissent
-    entreeHud.versSortie = sortieDuLieu !== null ? sortieDuLieu.lire(vue) : null; entreeLentilles.organe = (ligne !== null && ORGANE_CONSEILLE.has(ligne.id)) || (bulleVue !== null && bulleVue.id === 'citerne');
+    entreeHud.versSortie = sortieDuLieu !== null ? sortieDuLieu.lire(vue) : null; if (compteDedale !== null) compteDedale.trame(vue, entreeHud.versSortie, gardeForte(vue)); entreeLentilles.organe = (ligne !== null && ORGANE_CONSEILLE.has(ligne.id)) || (bulleVue !== null && bulleVue.id === 'citerne');
     if (signesMontres) {
-      entreeReperes.vue = vue; entreeReperes.sortie = entreeHud.versSortie !== null && entreeHud.versSortie.pas > 0 ? entreeHud.versSortie : null; entreeReperes.e = d.e; entreeReperes.largeur = camera.largeurEcran; entreeReperes.hauteur = camera.hauteurEcran; entreeReperes.jalons = etat.jalons ?? null;
+      entreeReperes.vue = vue; entreeReperes.sortie = entreeHud.versSortie !== null && entreeHud.versSortie.pas > 0 ? entreeHud.versSortie : null; entreeReperes.e = d.e; entreeReperes.largeur = camera.largeurEcran; entreeReperes.hauteur = camera.hauteurEcran; entreeReperes.jalons = etat.jalons ?? null; entreeReperes.bande = etat.fantome ? d.bande : null;
       reperes.poser(entreeReperes); for (let k = 0; k < reperes.coeurs.length; k++) entreeLentilles.eviterRessenti.push(reperes.coeurs[k]); if (reperes.sortie.vue) entreeLentilles.eviterRessenti.push(reperes.sortie.boite);
     }
     // (décision 244) le point de chaque flocon qui nourrit son cœur, au bout du filet, quand il se montre : une place gardée, pour les mots des trois toiles et la carte de lecture
@@ -708,7 +721,7 @@ async function demarrer() {
       ecranJ2.carnet(entreeCarnet);
     }
     // (226 b) la feuille écrite prend sa hauteur ; ce que l'écran annonce, à la vue de cette image
-    if (GLISSE) { feuilleNeuve = hauteurFeuille.image(d, m, etat, instantImage); vueFeuille.voir(annonce({ etat, vue, scene: sceneVue, services: ressenti.modele.services, camera, d, m })); }
+    if (GLISSE) { feuilleNeuve = hauteurFeuille.image(d, m, etat, instantImage); vueFeuille.voir(annonce({ etat, vue, scene: sceneVue, services: ressenti.modele.services, camera, d, m }), coeurCouvert(d, vue, camera, etat)); }
     return tl;
   }
   // (lot U1d, U1-12) entre la scène et son tracé : les étiquettes de la toile que les puces évitent (les fortes en tête :
@@ -739,10 +752,9 @@ async function demarrer() {
   let dEvitee = null, instantImage = 0;
   const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null, muets: null, premiere: false, trait: null, mot: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
-  // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
-  const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
   const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], datees: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, causes: ressenti.modele.causes, pression: ressenti.modele.pression, placeLigne: null, suiviAzur, signes: null, versSortie: null };
-  const sortieDuLieu = lieuEcran !== null && lieuEcran.sortie ? creerSortie(lieuEcran.sortie) : null, entreeReperes = { vue: null, camera, sortie: null, e: 1, largeur: 0, hauteur: 0, durs: entreeLentilles.eviterRessenti, jalons: null };   // (230 e)
+  const sortieDuLieu = lieuEcran !== null && lieuEcran.sortie ? creerSortie(lieuEcran.sortie) : null, entreeReperes = { vue: null, camera, sortie: null, e: 1, largeur: 0, hauteur: 0, durs: entreeLentilles.eviterRessenti, jalons: null, bande: null };   // (230 e)
+  const compteDedale = sortieDuLieu !== null ? creerCompteDedale() : null;   // (T3-3) ce que la carte de fin du Dédale dira
   const ORGANE_CONSEILLE = new Set(['dedale.siteMur', 'carmin.siteMur']);   // les lignes du carnet qui conseillent un organe : « mûr » s'écrit alors sur la carte
   const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, placeLigneMontee = { x: 0, y: 0, l: 0, h: 0 };
 
@@ -791,7 +803,7 @@ async function demarrer() {
     controle.image(now, rdt); instantImage = now; if (GLISSE) vueFeuille.image(now);
     carnet.avancer(temps);
     // (S1-2c1, 161 i) son temps attend la fin de l'ordre, (S1-2c3, 161 h) celle d'une proposition, et (226 b) la fermeture d'une feuille dont elle couvrirait le trait
-    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null || cede(rencontres.bulle()) || bulleCede.cede()); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle()) || bulleCede.cede(), signesMontres ? signes : null); }
+    if (rencontres) { const e = auTemps(controle.etat()); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null || cede(rencontres.bulle()) || bulleCede.cede()); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle()) || bulleCede.cede(), signesMontres ? signes : null); calme.avancer(temps, e.passer, e.passe, ordreEnCours(e)); if (!calmeNote && calme.dite()) { calmeNote = true; enreg.noterPropositions('calme', 1); } }
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;
@@ -845,7 +857,7 @@ async function demarrer() {
     hud.cacher();
     if (BANC) { const v = num('vitesse', 1); if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, vitesseBanc()); }
     if (seance.etat() === 'titre') ecranJ2.titre(seance.carteTitre(), { sauvegarde: !blocSession && !BANC && enreg.aSauvegarde() });
-    else if (CARTES) commencer();
+    else if (CARTES) { ecranJ2.pageDonnee(rangJ2); commencer(); }
   } else if (BANC) {
     const v = num('vitesse', 1);
     if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, [0, 1, 2, 4].includes(v) ? v : 1);

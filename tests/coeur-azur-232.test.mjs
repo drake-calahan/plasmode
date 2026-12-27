@@ -79,7 +79,7 @@ test('232 d : son cœur jamais vu : aucun cercle au milieu de ce que tu vois d\'
     for (const [x, y] of [[i % n, (i - i % n) / n], [70, 60], [84, 60], [78, 60]]) assert.equal(net(q.au(x, y)), 'Azur. Son cœur n\'est pas en vue.', `${T[0]} : ${x}, ${y}`); assert.equal(q.au(75, 40), null, 'à côté d\'elle, rien');
   }
   // son cœur en vue, son corps se tait, comme avant ; un reste gris dit ce qu'il est
-  assert.equal(partie()(300, [84, 60]).au(70, 60), null); { const q = pageDe(griser(vue(300, [-1, -1]), [[70, 60]])); assert.match(net(q.au(70, 60)), /^Reste d'Azur/); }
+  assert.equal(partie()(300, [84, 60]).au(70, 60), null); { const q = pageDe(griser(vue(300, [-1, -1]), [[70, 60]])); assert.match(net(q.au(70, 60)), /^Bras coupé d'Azur/, '(décision 251 c, 4) forme d\'avant : « Reste d\'Azur »'); }
 });
 test('232 d : une lentille ouverte rend le nom d\'Azur près de son corps, sans cercle', () => {
   const q = partie(TAILLES[0], { lentille: 2 })(300, [-1, -1]); assert.deepEqual([tirets(q), pleins(q)], [[], []]); assert.equal(net(q.s.azur?.etiquette.texte), 'Azur'); assert.equal(q.s.azur.etiquette.cachee, false);

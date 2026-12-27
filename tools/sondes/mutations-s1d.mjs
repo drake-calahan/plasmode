@@ -39,7 +39,7 @@ const MUTATIONS = [
   ['G10', 'deux touchers sur une épingle ferment sa feuille', CT, 'instant - d.t <= DOUBLE_TOUCHER &&', 'instant - d.t < 0 &&', gestes],
   ['G11', 'Maj ralentit encore', GE, "KeyB: 'lent',", "KeyB: 'lent', ShiftLeft: 'lent',", gestes],
   ['G12', 'le cran de la Retenue attend la trame', HU, 'tenu: k === (feuille.cranChoisi ?? l.cran) };', 'tenu: k === l.cran };', ['tests/gestes-acte2.test.mjs']],
-  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, ': d.panneaux ? P.carnet.y - h - 4 : d.alerte', ': d.alerte', fenetre],
+  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, ': d.panneaux ? hautAuPortrait(P, h, pris) : d.alerte', ': d.alerte', fenetre],
   // S1-03, les coups subis
   // (motif refondu, décision 205 e ; forme d'avant : « if (delie && t - ticRupture > APPARIEMENT) { »)
   ['X1', 'une séparation sans mort reste muette', RE, 'if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) separe(vue, delie);', '', ressenti],
@@ -59,7 +59,7 @@ const MUTATIONS = [
   ['P1', 'le P stocké arrondi vers le haut au bandeau', HU, 'ec.stockP = aP ? STOCK_P(Math.floor(', 'ec.stockP = aP ? STOCK_P(Math.ceil(', ressenti],
   ['P2', 'les petites pertes de P tues', HU, 'aP && Math.abs(G[BP_POURRI_P]) > 0 ?', 'aP && Math.abs(G[BP_POURRI_P]) >= 0.5 ?', ressenti],
   ['P3', 'le portrait sans P stocké', HU, 'if (portrait && K === 2 && places.menaceEtage != null && eco !== null && eco.stockP !== null) {', 'if (false) {', ressenti],
-  ['P4', 'la carte de fin sans P stocké', EJ, 'if (Number.isFinite(carte.stockP)) lignes.push(ligneStockFin(carte.stockP));', '', ressenti],
+  ['P4', 'la carte de fin sans P stocké', EJ, 'if (Number.isFinite(carte.stockP)) phrases.push(ligneStockFin(carte.stockP));', '', ressenti],
   // § 3.4 et § 3.5, les textes et la place
   ['E1', '« ronde » de retour dans les faits des marques', TR, 'organe actif 3:00 de suite', 'organe actif toute une ronde', essai('S1-07 : carmin', 'tests/ecran-s1.test.mjs')],
   ['E2', 'une cellule d\'Azur dite « de ton corps »', HU, 'return org > 0 && org !== JOUEUR ? MOTS_AUTRE', 'return false ? MOTS_AUTRE', ressenti],
@@ -77,7 +77,7 @@ const MUTATIONS = [
   ['C2', 'une partie neuve garde les croix de l\'autre', RE, 'modele.ruptures.length = 0; ', '', ressenti],
   ['C3', 'une partie neuve garde les marques de l\'autre', RE, 'modele.marques.length = 0; ', '', ressenti],
   ['C4', 'l\'étape de La lampe reste cochée quand le tic recule', HU, 'p.cacheTrouve === undefined || vue.tic < p.cacheTic', 'p.cacheTrouve === undefined', ressenti],
-  ['C5', 'un refus de réglage garde le cran choisi', CT, 'if (a1 === COMMANDES.regler) reglages = null;', '', gestes],
+  ['C5', 'un refus de réglage garde le cran choisi', CT, 'if (a1 === COMMANDES.regler) reglages = reglagesTenus;', '', gestes],
   ['C6', 'le relais du cœur d\'une rivale dit au joueur', RE, 'type === EVENEMENTS.coeurSuccede && a3 === JOUEUR', 'type === EVENEMENTS.coeurSuccede', ressenti],
   ['C7', 'l\'épingle usée d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0', 'type === EVENEMENTS.morsureUsee) && a3 >= 0', ressenti],
   ['C8', 'la rupture d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.rupture && a1 === JOUEUR', 'type === EVENEMENTS.rupture', ressenti],

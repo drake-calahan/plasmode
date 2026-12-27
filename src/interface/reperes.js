@@ -22,12 +22,12 @@ const REMONTE = 2, JEU = 4, PRES = 6;   // la brèche : les cellules de dehors �
 
 /**
  * La sortie du disque `zone` ({ cx, cy, rayon }) : `lire(vue)` rend `{ pas, x, y, ux, uy, allure, dans }`, les pas de ton premier cœur à la première cellule de dehors (0 : il y est ; − 1 : aucun chemin, ou
- * aucun cœur), la brèche (x, y, en cellules) et la direction de dehors, ou null tant qu'aucune n'est connue ; `allure` et `dans` : allure.js. Les murs seuls ferment, coins compris.
+ * aucun cœur), la brèche (x, y, en cellules) et la direction de dehors, ou null tant qu'aucune n'est connue ; `allure` et `dans` : allure.js ; `tenu` : ton corps tient déjà tout le chemin de ton cœur jusqu'à elle. Les murs seuls ferment, coins compris.
  * (Décision 242 a 4) Un seul compte : envoyé, les pas du chemin qu'il suit (champ 60), et tout compte de ce chemin s'arrête là (bornerTrajets) ; sa cible dedans, de là au plus court ; sans ordre, à pied au
  * plus court. Son chemin se refait quand ton corps change : un pas ou deux de plus ne se disent pas (REMONTE). Forme d'avant : au plus court, ordre ou pas ; un joueur neuf lisait 140 pour 152 à marcher.
  */
 export function creerSortie(zone) {
-  const o = { pas: -1, x: -1, y: -1, ux: 1, uy: 0, allure: 0, dans: -1 }, allure = creerAllure(), r2 = zone.rayon * zone.rayon, dehors = (x, y) => (x - zone.cx) ** 2 + (y - zone.cy) ** 2 > r2;
+  const o = { pas: -1, x: -1, y: -1, ux: 1, uy: 0, allure: 0, dans: -1, tenu: false }, allure = creerAllure(), r2 = zone.rayon * zone.rayon, dehors = (x, y) => (x - zone.cx) ** 2 + (y - zone.cy) ** 2 > r2;
   let dist = new Int32Array(0), file = new Int32Array(0), de = -1, W = 0, court = -1, cible = -1, reste = -1, bout = -1, dit = -1, vers = -1;
   function parcourir(vue, c) {
     const N = vue.N, H = vue.H, mur = vue.proprio; W = vue.W;
@@ -60,14 +60,14 @@ export function creerSortie(zone) {
   }
   return {
     lire(vue) {
-      const hx = vue.coeurs[CO_X], c = hx < 0 ? -1 : vue.coeurs[CO_Y] * vue.W + hx; if (c < 0) { de = -1; o.pas = -1; o.allure = 0; o.dans = -1; return o.x < 0 ? null : o; }
+      const hx = vue.coeurs[CO_X], c = hx < 0 ? -1 : vue.coeurs[CO_Y] * vue.W + hx; if (c < 0) { de = -1; o.pas = -1; o.allure = 0; o.dans = -1; o.tenu = false; return o.x < 0 ? null : o; }
       if (c !== de || dist.length !== vue.N) { de = c; cible = -1; parcourir(vue, c); court = o.pas; }
       const T = vue.trajets, envoye = T !== undefined && T[TJ_ETAT] !== 0, n = envoye ? suivre(vue, 0, c) : -1; let tenu = false; o.pas = court;
       if (n >= 0) { o.pas = n; tenu = n <= T[TJ_PAS]; }
       else if (envoye) { if (bout !== cible) { cible = bout; reste = compter(vue, bout); } if (reste >= 0) o.pas = Math.min(TJ_CHEMIN, T[TJ_PAS] + T[TJ_AU_DELA]) + reste; }
       const ou = envoye ? T[TJ_Y] * W + T[TJ_X] : -1; if (ou >= 0 && ou === vers && o.pas > dit && o.pas <= dit + REMONTE) o.pas = dit; dit = o.pas; vers = ou;
       bornerTrajets(vue, n >= 0 ? o.pas : n, T !== undefined && T[TJ_APERCU * TJ_LARGEUR + TJ_ETAT] !== 0 ? suivre(vue, TJ_APERCU, c) : -1);
-      const a = allure.lire(vue, o.pas, tenu); o.allure = o.pas === 0 ? 0 : a.allure; o.dans = o.pas === 0 ? -1 : a.dans;   // sorti, il n'est plus ni lent ni pressé
+      const a = allure.lire(vue, o.pas, tenu); o.allure = o.pas === 0 ? 0 : a.allure; o.dans = o.pas === 0 ? -1 : a.dans; o.tenu = tenu;   // sorti, il n'est plus ni lent ni pressé
       return o.x < 0 ? null : o;
     },
   };
@@ -103,24 +103,31 @@ const dessous = (x, y, durs) => { for (let k = 0; k < durs.length; k++) { const 
 function tourner(o, x, y) { const d = Math.hypot(x - o.x, y - o.y) || 1; o.ux = (x - o.x) / d; o.uy = (y - o.y) / d; return o; }
 
 /**
- * Les repères d'une page : `poser({ vue, camera, sortie, e, largeur, hauteur, durs, jalons })`, avant la scène, fixe leurs places ; `coeurs`, les boîtes (coin haut gauche) du signe de ton cœur, et `sortie`,
+ * Les repères d'une page : `poser({ vue, camera, sortie, e, largeur, hauteur, durs, jalons, bande })`, avant la scène, fixe leurs places (`bande` : celui des `durs` qui est la bande d'un aperçu, ou null) ; `coeurs`, les boîtes (coin haut gauche) du signe de ton cœur, et `sortie`,
  * celle de la flèche ({ vue, ici, x, y, ux, uy, boite }), que les mots de la carte évitent ; `tracer(ctx)`, après tout le reste, les dessine.
  */
 export function creerReperes() {
-  const boite = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }, coeurs = [], fleche = { vue: false }, tetes = []; let e = 1;
+  const boite = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }, coeurs = [], fleche = { vue: false }, tetes = [], sansBande = [], mise = { x: -1, y: -1, cx: 0.5, cy: 0.5, echelle: 0.5, L: -1, H: -1 }; let e = 1;
+  // la flèche est-elle déjà posée pour cette sortie, à cette caméra ? et retenir où elle l'est
+  const enPlace = (q, c, L, H) => mise.x === q.x && mise.y === q.y && mise.cx === c.cx && mise.cy === c.cy && mise.echelle === c.echelle && mise.L === L && mise.H === H;
+  function retenir(q, c, L, H) { mise.x = q.x; mise.y = q.y; mise.cx = c.cx; mise.cy = c.cy; mise.echelle = c.echelle; mise.L = L; mise.H = H; }
   return {
     coeurs, sortie: fleche,
     poser(entree) {
-      const { vue, camera, durs, jalons } = entree, T = vue.coeurs, E = vue.epingles; e = entree.e > 1 ? entree.e : 1; coeurs.length = 0; tetes.length = 0; fleche.vue = false;
+      const { vue, camera, durs, jalons, bande = null } = entree, T = vue.coeurs, E = vue.epingles, etait = fleche.vue; e = entree.e > 1 ? entree.e : 1; coeurs.length = 0; tetes.length = 0; fleche.vue = false;
       for (let r = 0; r < CO_LIGNES; r++) {
         const b = r * CO_LARGEUR; if (T[b + CO_X] < 0 || (T[b + CO_REPU] & REPU_PROVISOIRE) !== 0) continue;
         centreDans(camera, T[b + CO_X], T[b + CO_Y], p); const d = demiCoeur(e); boite.l = boite.h = 2 * d; boite.x = p.x - d; boite.y = p.y - d; coeurs.push(boite); break;
       }
-      if (!entree.sortie) return;
+      if (!entree.sortie) { mise.x = -1; return; }
+      // (décision 242 c, lot T3-3) un aperçu passe : la flèche garde sa place, serait-elle sous sa bande. Forme d'avant : la bande la chassait, et « Sortie » s'écrivait au milieu du labyrinthe
+      if (bande !== null && etait && enPlace(entree.sortie, camera, entree.largeur, entree.hauteur)) { fleche.vue = true; return; }
+      retenir(entree.sortie, camera, entree.largeur, entree.hauteur); let libres = durs;
+      if (bande !== null) { sansBande.length = 0; for (let k = 0; k < durs.length; k++) if (durs[k] !== bande) sansBande.push(durs[k]); libres = sansBande; }
       if (coeurs.length > 0) tetes.push(p.x, p.y);
       for (let r = 0; r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE) { centreDans(camera, E[r * EP_LARGEUR + EP_X], E[r * EP_LARGEUR + EP_Y], p); tetes.push(p.x, p.y); }
-      if (jalons) for (let k = 0; k < jalons.length; k++) { centreDans(camera, jalons[k].x, jalons[k].y, p); tetes.push(p.x, p.y); }
-      placerSortie(entree.sortie, camera, entree.largeur, entree.hauteur, e, durs, tetes, fleche);
+      if (jalons && bande === null) for (let k = 0; k < jalons.length; k++) { centreDans(camera, jalons[k].x, jalons[k].y, p); tetes.push(p.x, p.y); }
+      placerSortie(entree.sortie, camera, entree.largeur, entree.hauteur, e, libres, tetes, fleche);
     },
     tracer(ctx) {
       if (!ctx) return;

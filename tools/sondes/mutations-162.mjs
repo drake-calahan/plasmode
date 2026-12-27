@@ -47,7 +47,7 @@ const MUTATIONS = [
   ['E11', 'une Morsure annoncée compte pour posée', RS, ' || T[b + 5] >= 0 || ', ' || ', ecran],
   ['E12', 'la première faim tue au carnet', CA, 'vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1', 'false', ecran],
   ['E13', 'la carte oublie les flocons d\'avant', VE, 's.flocons |= vue.vivres[VI_FLOCONS];', 's.flocons = vue.vivres[VI_FLOCONS];', ecran],
-  ['E14', 'la carte garde la ligne d\'avant', FI, 'if (azur.serie === 0) return repas(azur.flocons ?? 0);', "if (azur.serie === 0) return 'Azur a toujours gardé un flocon.';", ecran],
+  ['E14', 'la carte garde la ligne d\'avant', FI, 'azur.serie === 0 ? repas(azur.flocons ?? 0) : tropPeu(azur)', "azur.serie === 0 ? 'Azur a toujours gardé un flocon.' : tropPeu(azur)", ecran],
   ['J1', 'la vue observée tout éclairée', VO, 'v.revele[i] = c.revele ? c.revele[i] : 1;', 'v.revele[i] = 1;', joueurs],
   ['J2', 'le trait emporte le cœur', CO, 'if (!ote(coeur) && !coeurMange(vue, coeur, ote, ombre)) {', 'if (!coeurMange(vue, coeur, ote, ombre)) {', joueurs],
   ['J3', 'le trait hors de portée', CO, 'if (refusCoupe(vue, c) !== RAISONS.horsTerritoire) {\n        const ote = retirees(traitALaPortee(vue, c) ?? c, W);\n', 'if (true) {\n        const ote = retirees(traitALaPortee(vue, c) ?? c, W);\n', joueurs],

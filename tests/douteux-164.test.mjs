@@ -81,7 +81,8 @@ test('164 (a) : la cellule touchée prise entre-temps, [Appel au flocon] vise la
   const w = monde(), c = doigt(w, { camera: camera(9.5) }), u = c.toucher(c.ecran(78, 38.2));
   for (let i = 0; i < w.N; i++) if (Math.hypot(i % w.W - 78, Math.floor(i / w.W) - 37) <= 3) w.proprio[i] = 2;
   assert.deepEqual([u.hud().feuille.decisions[0].nom, u.hud().feuille.decisions[0].inactif], ['appelFlocon', true]);
-  assert.ok(u.hud().feuille.pourquoi.includes('Flocon couvert par Azur : mords-la d\'abord.')); assert.equal(u.ctl.bouton('appelFlocon'), false); assert.deepEqual(u.soumis, []);
+  // (refondu, relecture du 27/12 (249 c) : forme d'avant : « mords-la d'abord »)
+  assert.ok(u.hud().feuille.pourquoi.includes('Flocon couvert par Azur : [Morsure] d\'abord.')); assert.equal(u.ctl.bouton('appelFlocon'), false); assert.deepEqual(u.soumis, []);
 });
 
 test('164 (a) : une épingle à toi posée ailleurs sur ce flocon : [Appel au flocon] ouvre sa feuille, sans second Appel (157 b)', () => {

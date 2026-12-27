@@ -38,18 +38,25 @@ export const AIDES = Object.freeze({
   coeur: (_, court) => prix('Cœur : touche où l\'envoyer, même plus loin que ton corps', `${PRIX_PAS}\u00a0S par pas, ${court ? 'gratuit et lent sans Trésor' : 'gratuit s\'il a faim'}`),
   lame: () => aideLame(),
 });
+/** (Décision 245 c) Ce que dit l'appui long sur la case d'un ordre, sans l'armer : son geste et son prix. */
+export const LIRE_APPEL = prix('Appel : touche un endroit, ton corps y pousse un bras');
+export const lireOrdre = (nom, mot) => (nom === 'appel' ? LIRE_APPEL : nom === 'lame' ? I(`Lame : ${aideLame()[0].toLowerCase()}${aideLame().slice(1)}`) : AIDES[nom] !== undefined ? AIDES[nom](0) : mot);
 /** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : la ligne du bas le dit avant le trait, au survol, au clavier et quand on l'arme ; `nom` : celui de la
  * case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf) ; puis la case changeait de mot (« Lame chez toi ») :
  * un bouton qui change de nom fait douter du nom (208 b, 5, réponse du 26/12). Il garde ses tirets. */
-export const LAME_SANS_APPEL = Object.freeze({ nom: 'Lame, sans Appel libre', aide: I('Sans Appel libre, la Lame ne coupe que ton corps.') });
+export const LAME_SANS_APPEL = Object.freeze({ nom: 'Lame, 0 Appel libre', aide: I('Sans Appel libre, la Lame ne coupe que ton corps.'), compte: I('0 Appel') });
+const ATTENTES = Array.from({ length: 100 }, (_, s) => Object.freeze({ nom: I(`Lame, prochain Appel dans ${s} s`), aide: I(`Sans Appel libre, la Lame ne coupe que ton corps. Prochain Appel dans ${s} s.`), compte: I(`${s} s`) }));
+/** (Décision 249 c, 3) Ce que porte la case de la Lame sans Appel libre, à la place de son dessin, et ce qu'en dit la ligne du bas : dans combien de secondes un Appel se libère (`attente`), ou « 0 Appel » (− 1 :
+ * tous sont à des épingles). Forme d'avant : ses tirets seuls ; quatre lecteurs sur quatre ne savaient ni pourquoi ni jusqu'à quand. */
+export const lameSansAppel = attente => (attente >= 0 ? ATTENTES[Math.min(99, attente)] : LAME_SANS_APPEL);
 /**
  * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, les Appels `libres` et la rivale que la Lame `eclaire` (sa souche, 0 sans) : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
  * plusieurs touchers à perdre ; les autres ordres se désarment par leur case) ; null au repos.
  */
-export function aideOrdre(etat, libres = 1, eclaire = 0) {
+export function aideOrdre(etat, libres = 1, eclaire = 0, attente = -1) {
   const nom = etat.lame === true ? 'lame' : etat.arme ?? null;
   if (nom === null || AIDES[nom] === undefined) return null;
-  if (nom === 'lame' && !(libres > 0)) return { texte: LAME_SANS_APPEL.aide, annuler: false };
+  if (nom === 'lame' && !(libres > 0)) return { texte: lameSansAppel(attente).aide, annuler: false };
   if (nom === 'lame') return { texte: aideLame(eclaire), annuler: false };
   return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0, etat.coeurCourt === true), annuler: nom === 'route' };
 }
@@ -96,6 +103,12 @@ const CAUSES = CAUSES_RELIER, SANS_PASSAGE = Object.freeze({
 export const texteRelierRefuse = (cause, n = 0) => (cause === CAUSES.loin ? I(`Trop loin : ${cellules(n)}, ${PASSAGE_MAX} au plus`) : SANS_PASSAGE[cause] ?? SANS_PASSAGE[CAUSES.mur]);
 /** (T2b-1b, 4) La feuille d'une croix « Rompu ici » : ce que [Relier] y fera, `n` cellules libres, et son prix. */
 export const feuilleCouture = n => ({ vu: [I(`Relier : ${cellules(n)} à pousser, ${PRIX_APPEL}`)], pourquoi: [I('Tes deux bras poussent l\'un vers l\'autre ; sur une plaie fraîche, ils attendent.'), I('Le passage tient tant que cet Appel y reste.')] });
+/** (Décision 249 b) Sans Appel libre, [Relier] prend celui d'une épingle posée sur la part qu'il recoud (recoudre.js) : la bulle, et la feuille de la croix ; `rang` : son numéro sur la carte. */
+export const bulleReprise = rang => I(`Relier : l'Appel ${rang} recoud ce bras`);
+export const feuilleReprise = (n, rang) => ({ vu: [`${bulleReprise(rang)}.`], pourquoi: [I(`${n > 1 ? `Tes deux bras poussent ces ${cellules(n)}` : 'Tes deux bras poussent cette cellule'} ; sur une plaie fraîche, ils attendent.`), I(`L'Appel ${rang} quitte sa cible : le passage tient tant qu'il y reste.`)] });
+/** (249 b) Tous tes Appels tiennent des Morsures, `n` : Relier n'en prend aucune ; quoi lever. */
+const NOMBRES = Object.freeze(['', '', 'deux', 'trois', 'quatre', 'cinq', 'six']);
+export const appelsMordent = n => I(n > 1 ? `Tes ${NOMBRES[n]} Appels mordent : lève une Morsure` : 'Ton seul Appel mord : lève ta Morsure');
 /** (T2b-1b, 5) La feuille d'un bras qui ne mène à rien (branche.js), `n` cellules ; sa ligne vient aussi en tête de la feuille d'une forme qu'il porte. */
 export const ligneBrasMort = n => I(`Ce bras ne mène à rien : ${cellules(n)}`);
 export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps. Laissé, il s\'amincit seul, le plus souvent.')] });
@@ -111,6 +124,8 @@ export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
 export const effetRetracter = (n, s, cote = false) => I(`Rétracter : ${cellules(n)} te rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s${cote ? ', de ce côté de ton cœur' : ''}`);
 /** (T3-2) Sous elle, quand le bras rendu mange : ce qui change ensuite. Le Revenu, pas le gain : un pouls après la fonte, l'un baisse 123 fois sur 125, l'autre 115 (docs/v2/s1/lot-t3-2.md). */
 export const BRAS_NOURRIT = I('Ce bras te nourrit : ton Revenu baissera.');
+/** (T3-3) À sa place dès que l'aperçu le sait (fantome.js, suivreRendu) : ce que le gain d'un pouls perd après la fonte, et pourquoi si ce bras mangeait. */
+export const apresRendu = (n, mange) => I(`Ensuite : ${n} S de moins par pouls${mange ? ', ce bras mangeait' : ''}.`);
 /** (T3-2) La feuille d'une forme où est ton cœur : touchée loin de lui, ce que [Rétracter] en rend ; touchée contre lui, où toucher. */
 export const UN_COTE = I('Ton cœur est sur ce bras : [Rétracter] ne rend que le côté touché.'), SUR_TON_COEUR = I('Ton cœur est là. Pour rendre un côté de ce bras, touche-le plus loin de lui.');
 /** (T2b-1b, 4) L'Appel d'une croix que Relier ne sait pas recoudre : la cause ; `part` : l'Appel est parti (sinon l'écran demande lequel remplacer). `cause` null : un seul bras. */
@@ -135,12 +150,14 @@ export function tousLesTextesDOrdre() {
   for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));
   for (const c of Object.values(CAUSES)) t.push(texteRelierRefuse(c, 27), texteChuteRelier(c));
+  t.push(LIRE_APPEL, lireOrdre('lame', 'Lame'));
   t.push(bulleRelier(1), bulleRelier(14), etapeRelier(0, 14, false), etapeRelier(8, 14, false), etapeRelier(14, 14, true), etapeRelier(13, 14, true), etapeRelier(12, 14, true), PASSAGE_OUVERT, PASSAGE_PERDU, TIENDRA);
   for (const n of [1, 2]) t.push(...['Servir', 'Prendre', 'Explorer'].map(v => bulleDabord(v, n)), dabordRalentit(n));
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
-  for (const n of [1, 5]) { const f = feuilleCouture(n); t.push(...f.vu, ...f.pourquoi); }
+  for (const n of [1, 5]) { const f = feuilleCouture(n), r = feuilleReprise(n, 3); t.push(...f.vu, ...f.pourquoi, ...r.vu, ...r.pourquoi); }
+  t.push(bulleReprise(1)); for (let n = 1; n <= 6; n++) t.push(appelsMordent(n), `${appelsMordent(n)}.`);
   for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, effetRetracter(n, n / 2), effetRetracter(n, n / 2, true)); }
-  t.push(BRAS_NOURRIT);
+  t.push(BRAS_NOURRIT, apresRendu(7, true), apresRendu(3, false));
   t.push(UN_COTE, SUR_TON_COEUR);
   for (const etat of ['part', 'attend']) for (const levee of [true, false]) { const f = feuilleAttendue({ etat, levee, flocon: levee }); t.push(...f.vu, ...f.pourquoi); }
   for (const c of [null, ...Object.values(CAUSES)]) for (const part of [true, false]) t.push(texteCoutureRefusee(c, 27, part));

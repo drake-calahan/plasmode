@@ -203,7 +203,7 @@ export function proposer(vue, etat = {}, { notions = null } = {}) {
 }
 
 // (161 h) ce que le joueur est en train de faire : rien ne se propose par-dessus
-const occupe = e => e.lame === true || !!(e.arme || e.ruban || e.question || e.fantome || e.feuille || e.loupe || e.lecture || e.pioche);
+export const occupe = e => e.lame === true || !!(e.arme || e.ruban || e.question || e.fantome || e.feuille || e.loupe || e.lecture || e.pioche);
 const rivales = { n: 0, lignes: [] };
 /** (162) Azur annonce, avec sa date, une coupe sur toi ou la fin de ton cœur : son étiquette est sur la carte, le conseil attend. */
 export function dangerDate(vue) {

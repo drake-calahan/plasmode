@@ -103,7 +103,7 @@ const MUTATIONS = [
   ['L1', 'sous une feuille, la ligne monte sur la carte, comme avant', LB, 'return bulle !== null || feuille ? null : dite;', 'return bulle !== null ? null : dite;', rep],
   ['L2', 'sous une feuille, elle se perd au lieu d\'attendre', LB, ': feuille && dite?.presse !== true;', ': false;', rep],
   ['L3', 'la ligne d\'une coupe attend et se dit après coup', LB, ': feuille && dite?.presse !== true;', ': feuille;', rep],
-  ['L4', 'la page ne dit pas à la ligne qu\'une feuille est ouverte', JP, 'ligneDuBas(carnet, bulleVue, temps, acteII && (!!etat.feuille || !!etat.question))', 'ligneDuBas(carnet, bulleVue, temps)', rep],
+  ['L4', 'la page ne dit pas à la ligne qu\'une feuille est ouverte', JP, 'ligneDuBas(carnet, bulleVue, temps, acteII && ((!!etat.feuille && !(etat.feuille.genre === \'bilan\' && revenuMonte(d))) || !!etat.question), arrete(etat))', 'ligneDuBas(carnet, bulleVue, temps, false, arrete(etat))', rep],
   ['L5', 'la feuille du [Cœur] ne garde visible que la ligne droite', VF, 'if (c.genre === g) { chemin(c); vus++; }', '{}', rep],
   ['L6', 'elle ne garde que ce qui est dans ton corps', VF, 'for (const g of [\'coeur\', \'coeurLoin\'])', 'for (const g of [\'coeur\'])', rep],
   // P : l'Objectif se plie, au téléphone
@@ -148,7 +148,7 @@ const MUTATIONS = [
   ['S8', 'la borne d\'une trame d\'avant sert encore', VE, 'borne.vue === vue && borne.tic === vue.tic && borne.coeur > 0', 'borne.coeur > 0', allure],
   ['S9', 'la brèche saute avec le compte de sa cible', RP, 'if (x >= 0) { o.x = x; o.y = y; o.ux = ux; o.uy = uy; } return n;', 'return n;', allure],
   // A : l'allure et sa cause à l'Objectif, le choix à la feuille, les Gardes au Pouls (243, 1 et 3)
-  ['A1', 'l\'Objectif garde sa condition', HU, '? \'\' : PANNEAU_SORTIE.allures[sortie?.allure | 0] || PANNEAU_SORTIE.condition;', '? \'\' : PANNEAU_SORTIE.condition;', allure],
+  ['A1', 'l\'Objectif garde sa condition', HU, 'if (a === 0) return PANNEAU_SORTIE.condition;', 'return PANNEAU_SORTIE.condition;', allure],
   ['A2', 'plié, l\'allure ne se dit pas', HU, '(a > 0 ? `\\n${PANNEAU_SORTIE.alluresCourtes[a]}` : \'\')', '\'\'', allure],
   ['A3', 'lent, il court déjà', AL, 'n > (court ? LENT : COURT - 1)', 'n > LENT', allure],
   ['A4', 'trois pas en six secondes : lent, au premier ralenti', AL, 'n > (court ? LENT : COURT - 1)', 'n > COURT - 1', allure],
@@ -171,7 +171,7 @@ const MUTATIONS = [
   ['A21', 'les effets des Gardes à l\'envers', AC, 'gele([\'ton cœur d\\\'abord\', \'partage\', \'ton corps d\\\'abord\'])', 'gele([\'ton corps d\\\'abord\', \'partage\', \'ton cœur d\\\'abord\'])', allure],
   ['A22', 'la ligne du carnet le dit immobile quand il marche', CA, ' && a.sauf?.(vue) !== true;', ';', allure],
   ['A23', 'sorti, il est encore lent', RP, 'o.allure = o.pas === 0 ? 0 : a.allure;', 'o.allure = a.allure;', allure],
-  ['A24', 'sorti, il doit encore sortir', HU, 'sortie && sortie.pas === 0 ? \'\' : PANNEAU_SORTIE.allures', 'PANNEAU_SORTIE.allures', allure],
+  ['A24', 'sorti, il doit encore sortir', HU, 'if (!sortie || sortie.pas === 0) return sortie ? \'\' : PANNEAU_SORTIE.condition;', 'if (!sortie) return PANNEAU_SORTIE.condition;', allure],
   // H : l'heure de sortie (243, 2)
   ['H1', 'l\'heure dès la sortie tenue', AL, 'const TENU = 5 * POULS,', 'const TENU = 0,', allure],
   ['H2', 'l\'heure au rythme d\'un seul pouls', AL, 'RYTHME = 3 * POULS;', 'RYTHME = POULS;', allure],
@@ -188,7 +188,7 @@ const MUTATIONS = [
   ['T6', 'les bords d\'avant, le texte sort du cran', EC, 'b.style.padding = \'3px 4px\';', '', panneau],
   ['T7', 'plié, il reprend la largeur de son texte, sous la carte rouge', HU, '.hud .objectif.u1[data-plie="1"] .court { margin-top: 2px; white-space: pre-line; }', '.hud .objectif.u1[data-plie="1"] { width: auto !important; }\n.hud .objectif.u1[data-plie="1"] .court { margin-top: 2px; white-space: pre-line; }', pli],
   ['T8', 'plié, ses lignes ne se coupent plus', HU, '.court { margin-top: 2px; white-space: pre-line; }', '.court { margin-top: 2px; white-space: pre; }', pli],
-  ['T9', 'le panneau Pouls couvre l\'Objectif ouvert', HU, ' || e.feuille?.genre === \'pouls\'; ', '; ', pli],
+  ['T9', 'le panneau Pouls couvre l\'Objectif ouvert', HU, ' || e.feuille?.genre === \'pouls\' || (', ' || (', pli],
   ['T10', 'les ciseaux d\'Azur se posent sur ton cœur', SI, 'Math.max(2 * c.r + 10, 2 * demiCoeur(e) - 4)', '2 * c.r + 10', rep],
   ['T11', 'ton cœur prend plus que sa place, et l\'épingle d\'Azur reste sous ses ciseaux', SI, '2 * demiCoeur(e) - 4)', '2 * demiCoeur(e) + 4 * e)', marques],
 ];

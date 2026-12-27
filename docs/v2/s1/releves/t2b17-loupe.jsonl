@@ -1,0 +1,180 @@
+{"regle":"avant","lieu":"contact","parties":60,"touche":"coeur 1400 0","n":1904,"dit":{"juste":1874,"autre epingle":30},"coups":[0,1874,30,0],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"coeur 1400 8","n":1904,"dit":{"juste":1875,"autre epingle":29},"coups":[0,1875,29,0],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"coeur 390 0","n":1905,"dit":{"juste":399,"loupe":1505,"ordre":1},"coups":[1,399,1505,0],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"coeur 390 8","n":1905,"dit":{"juste":550,"loupe":1355},"coups":[0,550,1334,21],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"coeur 823 0","n":1907,"dit":{"juste":763,"loupe":1144},"coups":[0,763,1144,0],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"coeur 823 8","n":1907,"dit":{"juste":1005,"loupe":902},"coups":[0,1005,878,24],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"epingleRivale 1400 0","n":1724,"dit":{"140":6,"141":6,"autre epingle":152,"ordre":298,"autre rivale":60,"juste":1135,"autre structure":35,"autre epingleRivale":8,"rien":24},"coups":[386,1135,203,0],"meprises":8}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"epingleRivale 1400 8","n":1724,"dit":{"140":6,"141":6,"autre epingle":134,"ordre":273,"juste":1208,"autre structure":26,"autre epingleRivale":8,"autre rivale":43,"rien":20},"coups":[341,1208,175,0],"meprises":8}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"epingleRivale 390 0","n":1709,"dit":{"140":7,"141":6,"ordre":324,"autre rivale":75,"autre structure":112,"loupe":868,"autre epingle":144,"autre epingleRivale":4,"juste":142,"rien":27},"coups":[373,142,1180,14],"meprises":8}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"epingleRivale 390 8","n":1709,"dit":{"140":6,"141":6,"ordre":285,"loupe":927,"autre rivale":63,"juste":188,"autre epingle":114,"autre structure":93,"rien":27},"coups":[335,188,1083,103],"meprises":8}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"epingleRivale 823 0","n":1717,"dit":{"140":6,"141":6,"ordre":328,"autre rivale":62,"loupe":734,"juste":369,"autre epingle":117,"autre structure":57,"autre epingleRivale":4,"rien":34},"coups":[423,369,911,14],"meprises":8}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"epingleRivale 823 8","n":1717,"dit":{"140":6,"141":6,"ordre":289,"loupe":820,"juste":367,"autre epingle":100,"autre structure":53,"autre epingleRivale":4,"autre rivale":46,"rien":26},"coups":[363,367,884,103],"meprises":8}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"pointe 1400 0","n":2445,"dit":{"juste":2316,"autre rivale":121,"autre epingle":6,"ordre":2},"coups":[2,2316,127,0],"meprises":6}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"pointe 1400 8","n":2445,"dit":{"juste":2354,"autre rivale":62,"autre epingle":25,"ordre":4},"coups":[4,2354,87,0],"meprises":25}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"pointe 390 0","n":2445,"dit":{"140":2,"juste":1156,"loupe":1154,"autre rivale":120,"ordre":13},"coups":[15,1156,1267,7],"meprises":6}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"pointe 390 8","n":2445,"dit":{"140":2,"juste":1244,"loupe":1123,"autre rivale":62,"autre epingle":4,"ordre":10},"coups":[12,1244,997,192],"meprises":19}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"pointe 823 0","n":2445,"dit":{"140":1,"juste":1315,"loupe":1000,"autre rivale":121,"ordre":8},"coups":[9,1315,1115,6],"meprises":6}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"pointe 823 8","n":2445,"dit":{"juste":1370,"loupe":1004,"autre rivale":62,"autre epingle":4,"ordre":5},"coups":[5,1370,869,201],"meprises":15}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"rivale 1400 0","n":8646,"dit":{"140":5,"juste":7717,"autre epingleRivale":168,"autre epingle":594,"autre structureAutre":5,"autre structure":4,"ordre":150,"rien":3},"coups":[169,7717,760,0],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"rivale 1400 8","n":8646,"dit":{"140":5,"juste":7569,"autre epingleRivale":190,"autre epingle":603,"autre structure":72,"ordre":178,"rien":7,"corps":11,"autre structureAutre":7,"autre branche":4},"coups":[221,7569,856,0],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"rivale 390 0","n":8551,"dit":{"140":11,"141":10,"juste":6098,"loupe":2114,"autre epingle":51,"autre structureAutre":8,"autre structure":22,"ordre":236,"rien":1},"coups":[261,6098,2013,179],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"rivale 390 8","n":8551,"dit":{"140":15,"141":9,"juste":5573,"ordre":325,"loupe":2247,"autre structure":283,"autre epingle":51,"autre structureAutre":14,"corps":18,"rien":12,"autre branche":4},"coups":[389,5573,2223,366],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"rivale 823 0","n":8627,"dit":{"140":6,"141":1,"juste":7128,"loupe":1274,"autre epingle":26,"autre structureAutre":6,"autre structure":7,"ordre":176,"rien":3},"coups":[191,7128,1192,116],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"rivale 823 8","n":8627,"dit":{"140":8,"141":1,"juste":6928,"ordre":228,"autre structure":177,"loupe":1212,"autre epingle":35,"corps":12,"rien":10,"autre structureAutre":7,"autre branche":8,"mur":1},"coups":[279,6928,1207,213],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structure 1400 0","n":4449,"dit":{"juste":3415,"ordre":618,"autre structure":229,"autre epingle":100,"autre epingleRivale":38,"rien":43,"autre rivale":2,"autre coeur":4},"coups":[743,3415,291,0],"meprises":229}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structure 1400 8","n":4449,"dit":{"juste":3813,"ordre":256,"autre structure":284,"autre rivale":5,"autre epingleRivale":33,"autre epingle":42,"rien":12,"autre coeur":4},"coups":[294,3813,342,0],"meprises":284}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structure 390 0","n":4451,"dit":{"140":3,"juste":3044,"loupe":818,"ordre":486,"autre epingle":54,"rien":38,"autre rivale":8},"coups":[580,3044,815,12],"meprises":7}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structure 390 8","n":4451,"dit":{"140":2,"juste":3157,"autre rivale":221,"ordre":110,"loupe":949,"autre epingle":9,"rien":3},"coups":[123,3157,1005,166],"meprises":139}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structure 823 0","n":4455,"dit":{"140":1,"juste":3330,"ordre":593,"loupe":409,"autre epingle":78,"rien":42,"autre rivale":2},"coups":[714,3330,404,7],"meprises":3}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structure 823 8","n":4455,"dit":{"juste":3590,"ordre":220,"loupe":515,"autre rivale":94,"autre epingle":21,"rien":15},"coups":[255,3590,506,104],"meprises":92}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structureAutre 1400 0","n":3220,"dit":{"autre rivale":3132,"autre epingle":71,"juste":9,"ordre":8},"coups":[12,9,3199,0],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structureAutre 1400 8","n":3220,"dit":{"autre rivale":3072,"autre structure":16,"autre epingle":104,"autre epingleRivale":3,"juste":16,"ordre":9},"coups":[10,16,3194,0],"meprises":0}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structureAutre 390 0","n":3191,"dit":{"140":3,"autre rivale":2706,"ordre":35,"autre epingle":22,"loupe":412,"juste":13},"coups":[60,13,2980,138],"meprises":18}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structureAutre 390 8","n":3191,"dit":{"140":2,"141":1,"autre rivale":2568,"loupe":545,"ordre":31,"autre epingle":30,"juste":14},"coups":[45,14,2963,169],"meprises":17}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structureAutre 823 0","n":3210,"dit":{"autre rivale":3028,"loupe":147,"autre epingle":13,"juste":9,"ordre":13},"coups":[16,9,3155,30],"meprises":4}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"structureAutre 823 8","n":3210,"dit":{"140":2,"autre rivale":2947,"loupe":205,"ordre":16,"autre epingle":27,"juste":13},"coups":[21,13,3124,52],"meprises":5}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"tete 1400 0","n":2445,"dit":{"140":1,"juste":2394,"autre epingle":48,"ordre":2},"coups":[3,2394,48,0],"meprises":48}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"tete 1400 8","n":2445,"dit":{"140":1,"juste":2401,"autre epingle":42,"ordre":1},"coups":[2,2401,42,0],"meprises":42}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"tete 390 0","n":2445,"dit":{"140":4,"juste":1480,"loupe":951,"autre epingle":6,"ordre":4},"coups":[8,1480,927,30],"meprises":36}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"tete 390 8","n":2445,"dit":{"140":1,"juste":1486,"loupe":953,"autre epingle":2,"ordre":3},"coups":[4,1486,917,38],"meprises":40}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"tete 823 0","n":2445,"dit":{"140":1,"juste":1550,"loupe":885,"autre epingle":6,"ordre":3},"coups":[4,1550,870,21],"meprises":27}
+{"regle":"avant","lieu":"contact","parties":60,"touche":"tete 823 8","n":2445,"dit":{"140":1,"juste":1549,"loupe":892,"autre epingle":2,"ordre":1},"coups":[2,1549,871,23],"meprises":25}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"coeur 1400 0","n":1895,"dit":{"juste":1865,"autre epingle":30},"coups":[0,1865,30,0],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"coeur 1400 8","n":1895,"dit":{"juste":1866,"autre epingle":29},"coups":[0,1866,29,0],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"coeur 390 0","n":1896,"dit":{"juste":1824,"loupe":71,"ordre":1},"coups":[1,1824,71,0],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"coeur 390 8","n":1896,"dit":{"juste":1815,"loupe":81},"coups":[0,1815,67,14],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"coeur 823 0","n":1898,"dit":{"juste":1841,"loupe":57},"coups":[0,1841,57,0],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"coeur 823 8","n":1898,"dit":{"juste":1846,"loupe":52},"coups":[0,1846,40,12],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"epingleRivale 1400 0","n":1709,"dit":{"140":5,"141":6,"autre epingle":155,"ordre":285,"autre rivale":63,"juste":1128,"autre structure":35,"autre epingleRivale":8,"rien":24},"coups":[372,1128,209,0],"meprises":8}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"epingleRivale 1400 8","n":1709,"dit":{"140":5,"141":6,"autre epingle":136,"ordre":262,"juste":1203,"autre structure":26,"autre epingleRivale":8,"autre rivale":43,"rien":20},"coups":[328,1203,178,0],"meprises":8}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"epingleRivale 390 0","n":1694,"dit":{"140":5,"141":6,"ordre":311,"autre rivale":78,"autre structure":120,"loupe":799,"autre epingle":204,"autre epingleRivale":4,"juste":139,"rien":27,"autre coeur":1},"coups":[363,139,1187,5],"meprises":8}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"epingleRivale 390 8","n":1694,"dit":{"140":4,"141":6,"ordre":273,"loupe":869,"autre rivale":63,"juste":181,"autre epingle":175,"autre structure":95,"rien":27,"autre coeur":1},"coups":[329,181,1100,84],"meprises":8}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"epingleRivale 823 0","n":1702,"dit":{"140":5,"141":6,"ordre":315,"autre rivale":65,"loupe":703,"juste":364,"autre epingle":150,"autre structure":55,"autre epingleRivale":4,"rien":34,"autre coeur":1},"coups":[409,364,924,5],"meprises":8}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"epingleRivale 823 8","n":1702,"dit":{"140":5,"141":6,"ordre":279,"loupe":796,"juste":357,"autre epingle":129,"autre structure":54,"autre epingleRivale":4,"autre rivale":46,"rien":26},"coups":[352,357,901,92],"meprises":8}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"pointe 1400 0","n":2418,"dit":{"juste":2292,"autre rivale":119,"autre epingle":5,"ordre":2},"coups":[2,2292,124,0],"meprises":5}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"pointe 1400 8","n":2418,"dit":{"juste":2338,"autre rivale":61,"autre epingle":15,"ordre":4},"coups":[4,2338,76,0],"meprises":15}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"pointe 390 0","n":2418,"dit":{"140":2,"juste":2103,"autre rivale":111,"loupe":184,"autre epingle":3,"ordre":15},"coups":[17,2103,290,8],"meprises":5}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"pointe 390 8","n":2418,"dit":{"140":2,"juste":2198,"autre rivale":55,"loupe":145,"autre epingle":6,"ordre":12},"coups":[14,2198,168,38],"meprises":12}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"pointe 823 0","n":2418,"dit":{"140":1,"juste":2188,"autre rivale":117,"loupe":99,"autre epingle":3,"ordre":10},"coups":[11,2188,217,2],"meprises":5}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"pointe 823 8","n":2418,"dit":{"juste":2246,"autre rivale":61,"loupe":100,"autre epingle":6,"ordre":5},"coups":[5,2246,142,25],"meprises":15}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"rivale 1400 0","n":8592,"dit":{"140":4,"juste":7691,"autre epingleRivale":179,"autre epingle":571,"autre structureAutre":4,"autre structure":2,"ordre":138,"rien":3},"coups":[157,7691,744,0],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"rivale 1400 8","n":8592,"dit":{"140":4,"juste":7556,"autre epingleRivale":195,"autre epingle":583,"autre structure":66,"ordre":163,"corps":6,"rien":5,"autre structureAutre":8,"autre branche":6},"coups":[201,7556,835,0],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"rivale 390 0","n":8501,"dit":{"140":10,"141":10,"juste":6054,"loupe":1148,"autre epingle":1009,"autre structureAutre":5,"autre structure":30,"ordre":229,"rien":2,"autre coeur":4},"coups":[259,6054,2104,84],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"rivale 390 8","n":8501,"dit":{"140":14,"141":9,"juste":5527,"ordre":316,"loupe":1509,"autre structure":284,"autre epingle":795,"autre structureAutre":12,"corps":16,"rien":12,"autre coeur":3,"autre branche":4},"coups":[388,5527,2390,196],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"rivale 823 0","n":8575,"dit":{"140":5,"141":1,"juste":7107,"loupe":862,"autre epingle":422,"autre structureAutre":5,"autre structure":7,"ordre":163,"rien":3},"coups":[176,7107,1236,56],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"rivale 823 8","n":8575,"dit":{"140":7,"141":1,"juste":6905,"ordre":212,"autre structure":189,"loupe":798,"autre epingle":428,"corps":10,"autre structureAutre":6,"autre branche":10,"rien":6,"mur":1,"autre coeur":2},"coups":[261,6905,1296,113],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structure 1400 0","n":4432,"dit":{"juste":3391,"ordre":616,"autre structure":231,"autre epingle":108,"autre epingleRivale":39,"rien":41,"autre rivale":2,"autre coeur":4},"coups":[745,3391,296,0],"meprises":231}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structure 1400 8","n":4432,"dit":{"juste":3787,"ordre":256,"autre structure":287,"autre rivale":5,"autre epingleRivale":34,"autre epingle":46,"rien":13,"autre coeur":4},"coups":[297,3787,348,0],"meprises":287}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structure 390 0","n":4435,"dit":{"140":3,"juste":3025,"loupe":799,"ordre":485,"autre epingle":82,"rien":35,"autre rivale":6},"coups":[580,3025,819,11],"meprises":9}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structure 390 8","n":4435,"dit":{"140":2,"juste":3144,"autre rivale":212,"ordre":107,"loupe":923,"autre epingle":42,"rien":3,"autre coeur":2},"coups":[121,3144,1007,163],"meprises":141}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structure 823 0","n":4438,"dit":{"140":1,"juste":3311,"ordre":592,"loupe":386,"autre epingle":106,"rien":40,"autre rivale":2},"coups":[717,3311,404,6],"meprises":5}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structure 823 8","n":4438,"dit":{"juste":3568,"ordre":219,"loupe":503,"autre rivale":92,"autre epingle":40,"rien":15,"autre coeur":1},"coups":[256,3568,512,102],"meprises":96}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structureAutre 1400 0","n":3200,"dit":{"autre rivale":3113,"autre epingle":74,"juste":7,"ordre":6},"coups":[9,7,3184,0],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structureAutre 1400 8","n":3200,"dit":{"autre rivale":3056,"autre structure":16,"autre epingle":105,"autre epingleRivale":3,"juste":14,"ordre":6},"coups":[6,14,3180,0],"meprises":0}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structureAutre 390 0","n":3171,"dit":{"140":2,"autre rivale":2701,"ordre":34,"autre epingle":169,"loupe":254,"juste":11},"coups":[59,11,3026,75],"meprises":16}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structureAutre 390 8","n":3171,"dit":{"140":2,"141":1,"autre rivale":2555,"loupe":395,"ordre":30,"autre epingle":176,"juste":12},"coups":[43,12,3020,96],"meprises":11}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structureAutre 823 0","n":3192,"dit":{"autre rivale":3007,"loupe":126,"autre epingle":40,"juste":7,"ordre":12},"coups":[15,7,3150,20],"meprises":4}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"structureAutre 823 8","n":3192,"dit":{"140":2,"autre rivale":2934,"loupe":155,"ordre":15,"autre epingle":75,"juste":11},"coups":[22,11,3130,29],"meprises":5}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"tete 1400 0","n":2418,"dit":{"140":1,"juste":2390,"autre epingle":25,"ordre":2},"coups":[3,2390,25,0],"meprises":25}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"tete 1400 8","n":2418,"dit":{"140":1,"juste":2389,"autre epingle":27,"ordre":1},"coups":[2,2389,27,0],"meprises":27}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"tete 390 0","n":2418,"dit":{"140":4,"juste":2306,"loupe":97,"autre epingle":7,"ordre":4},"coups":[8,2306,90,14],"meprises":21}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"tete 390 8","n":2418,"dit":{"140":1,"juste":2305,"loupe":102,"autre epingle":7,"ordre":3},"coups":[4,2305,93,16],"meprises":23}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"tete 823 0","n":2418,"dit":{"140":1,"juste":2337,"loupe":69,"autre epingle":8,"ordre":3},"coups":[4,2337,66,11],"meprises":19}
+{"regle":"apres","lieu":"contact","parties":60,"touche":"tete 823 8","n":2418,"dit":{"140":1,"juste":2337,"loupe":71,"autre epingle":8,"ordre":1},"coups":[2,2337,72,7],"meprises":15}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"coeur 1400 0","n":464,"dit":{"juste":464},"coups":[0,464,0,0],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"coeur 1400 8","n":464,"dit":{"juste":464},"coups":[0,464,0,0],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"coeur 390 0","n":464,"dit":{"juste":53,"loupe":411},"coups":[0,53,411,0],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"coeur 390 8","n":464,"dit":{"juste":71,"loupe":393},"coups":[0,71,385,8],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"coeur 823 0","n":464,"dit":{"juste":152,"loupe":312},"coups":[0,152,312,0],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"coeur 823 8","n":464,"dit":{"juste":126,"loupe":338},"coups":[0,126,332,6],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"pointe 1400 0","n":337,"dit":{"juste":337},"coups":[0,337,0,0],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"pointe 1400 8","n":337,"dit":{"juste":337},"coups":[0,337,0,0],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"pointe 390 0","n":337,"dit":{"juste":252,"loupe":85},"coups":[0,252,85,0],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"pointe 390 8","n":337,"dit":{"juste":255,"loupe":82},"coups":[0,255,75,7],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"pointe 823 0","n":337,"dit":{"juste":291,"loupe":46},"coups":[0,291,46,0],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"pointe 823 8","n":337,"dit":{"juste":280,"loupe":57},"coups":[0,280,56,1],"meprises":0}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"structure 1400 0","n":1283,"dit":{"juste":794,"autre structure":470,"ordre":9,"autre coeur":5,"autre epingle":5},"coups":[10,794,479,0],"meprises":470}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"structure 1400 8","n":1283,"dit":{"juste":802,"autre structure":471,"autre coeur":6,"autre epingle":4},"coups":[1,802,480,0],"meprises":471}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"structure 390 0","n":1282,"dit":{"juste":734,"loupe":542,"ordre":6},"coups":[6,734,532,10],"meprises":9}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"structure 390 8","n":1282,"dit":{"juste":690,"loupe":592},"coups":[0,690,362,230],"meprises":227}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"structure 823 0","n":1283,"dit":{"juste":771,"loupe":503,"ordre":8,"autre epingle":1},"coups":[9,771,493,10],"meprises":9}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"structure 823 8","n":1283,"dit":{"juste":777,"loupe":506},"coups":[0,777,398,108],"meprises":108}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"tete 1400 0","n":337,"dit":{"juste":336,"autre epingle":1},"coups":[0,336,1,0],"meprises":1}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"tete 1400 8","n":337,"dit":{"juste":336,"autre epingle":1},"coups":[0,336,1,0],"meprises":1}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"tete 390 0","n":337,"dit":{"juste":269,"loupe":68},"coups":[0,269,67,1],"meprises":1}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"tete 390 8","n":337,"dit":{"juste":271,"loupe":66},"coups":[0,271,65,1],"meprises":1}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"tete 823 0","n":337,"dit":{"juste":294,"loupe":43},"coups":[0,294,42,1],"meprises":1}
+{"regle":"avant","lieu":"detour","parties":16,"touche":"tete 823 8","n":337,"dit":{"juste":298,"loupe":39},"coups":[0,298,39,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"coeur 1400 0","n":467,"dit":{"juste":467},"coups":[0,467,0,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"coeur 1400 8","n":467,"dit":{"juste":466,"autre epingle":1},"coups":[0,466,1,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"coeur 390 0","n":467,"dit":{"juste":461,"loupe":6},"coups":[0,461,6,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"coeur 390 8","n":467,"dit":{"juste":436,"loupe":31},"coups":[0,436,24,7],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"coeur 823 0","n":467,"dit":{"juste":466,"loupe":1},"coups":[0,466,1,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"coeur 823 8","n":467,"dit":{"juste":465,"loupe":2},"coups":[0,465,0,2],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"pointe 1400 0","n":343,"dit":{"juste":343},"coups":[0,343,0,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"pointe 1400 8","n":343,"dit":{"juste":343},"coups":[0,343,0,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"pointe 390 0","n":343,"dit":{"juste":340,"loupe":3},"coups":[0,340,3,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"pointe 390 8","n":343,"dit":{"juste":341,"loupe":2},"coups":[0,341,1,1],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"pointe 823 0","n":343,"dit":{"juste":341,"loupe":2},"coups":[0,341,2,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"pointe 823 8","n":343,"dit":{"juste":341,"loupe":2},"coups":[0,341,2,0],"meprises":0}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"structure 1400 0","n":1303,"dit":{"juste":803,"autre structure":478,"ordre":9,"autre epingle":8,"autre coeur":5},"coups":[13,803,487,0],"meprises":478}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"structure 1400 8","n":1303,"dit":{"juste":809,"autre structure":481,"autre coeur":9,"autre epingle":4},"coups":[2,809,492,0],"meprises":481}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"structure 390 0","n":1302,"dit":{"juste":745,"loupe":534,"autre epingle":16,"ordre":6,"autre coeur":1},"coups":[7,745,543,7],"meprises":7}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"structure 390 8","n":1302,"dit":{"juste":694,"loupe":588,"autre epingle":13,"autre coeur":7},"coups":[1,694,380,227],"meprises":226}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"structure 823 0","n":1302,"dit":{"juste":780,"loupe":508,"ordre":8,"autre epingle":5,"autre coeur":1},"coups":[11,780,504,7],"meprises":7}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"structure 823 8","n":1302,"dit":{"juste":787,"loupe":508,"autre coeur":4,"autre epingle":3},"coups":[1,787,402,112],"meprises":112}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"tete 1400 0","n":343,"dit":{"juste":342,"autre epingle":1},"coups":[0,342,1,0],"meprises":1}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"tete 1400 8","n":343,"dit":{"juste":342,"autre epingle":1},"coups":[0,342,1,0],"meprises":1}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"tete 390 0","n":343,"dit":{"juste":340,"loupe":3},"coups":[0,340,2,1],"meprises":1}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"tete 390 8","n":343,"dit":{"juste":339,"loupe":4},"coups":[0,339,3,1],"meprises":1}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"tete 823 0","n":343,"dit":{"juste":341,"loupe":2},"coups":[0,341,1,1],"meprises":1}
+{"regle":"apres","lieu":"detour","parties":16,"touche":"tete 823 8","n":343,"dit":{"juste":341,"loupe":2},"coups":[0,341,2,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"coeur 1400 0","n":389,"dit":{"juste":385,"autre epingle":4},"coups":[0,385,4,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"coeur 1400 8","n":389,"dit":{"juste":384,"autre epingle":5},"coups":[0,384,5,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"coeur 390 0","n":390,"dit":{"juste":203,"loupe":187},"coups":[0,203,187,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"coeur 390 8","n":390,"dit":{"juste":223,"loupe":167},"coups":[0,223,158,9],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"coeur 823 0","n":390,"dit":{"juste":306,"loupe":84},"coups":[0,306,84,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"coeur 823 8","n":390,"dit":{"juste":242,"loupe":148},"coups":[0,242,141,7],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"pointe 1400 0","n":333,"dit":{"juste":333},"coups":[0,333,0,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"pointe 1400 8","n":333,"dit":{"juste":333},"coups":[0,333,0,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"pointe 390 0","n":333,"dit":{"juste":250,"loupe":83},"coups":[0,250,83,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"pointe 390 8","n":333,"dit":{"juste":253,"loupe":80},"coups":[0,253,69,11],"meprises":9}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"pointe 823 0","n":333,"dit":{"juste":297,"loupe":36},"coups":[0,297,36,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"pointe 823 8","n":333,"dit":{"juste":298,"loupe":35},"coups":[0,298,31,4],"meprises":1}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"structure 1400 0","n":645,"dit":{"juste":588,"autre structure":16,"ordre":21,"rien":19,"autre coeur":1},"coups":[40,588,17,0],"meprises":16}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"structure 1400 8","n":645,"dit":{"juste":625,"autre structure":18,"rien":1,"autre epingle":1},"coups":[1,625,19,0],"meprises":18}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"structure 390 0","n":644,"dit":{"juste":570,"loupe":38,"ordre":21,"rien":15},"coups":[36,570,38,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"structure 390 8","n":644,"dit":{"juste":595,"loupe":47,"rien":1,"ordre":1},"coups":[2,595,47,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"structure 823 0","n":645,"dit":{"juste":587,"loupe":20,"ordre":21,"rien":17},"coups":[38,587,20,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"structure 823 8","n":645,"dit":{"juste":616,"loupe":23,"ordre":4,"rien":2},"coups":[6,616,23,0],"meprises":0}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"tete 1400 0","n":333,"dit":{"juste":331,"autre epingle":2},"coups":[0,331,2,0],"meprises":2}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"tete 1400 8","n":333,"dit":{"juste":328,"autre epingle":5},"coups":[0,328,5,0],"meprises":5}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"tete 390 0","n":333,"dit":{"juste":235,"loupe":98},"coups":[0,235,95,3],"meprises":3}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"tete 390 8","n":333,"dit":{"juste":233,"loupe":100},"coups":[0,233,97,3],"meprises":3}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"tete 823 0","n":333,"dit":{"juste":284,"loupe":49},"coups":[0,284,48,1],"meprises":1}
+{"regle":"avant","lieu":"lampe","parties":16,"touche":"tete 823 8","n":333,"dit":{"juste":289,"loupe":44},"coups":[0,289,44,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"coeur 1400 0","n":389,"dit":{"juste":385,"autre epingle":4},"coups":[0,385,4,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"coeur 1400 8","n":389,"dit":{"juste":384,"autre epingle":5},"coups":[0,384,5,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"coeur 390 0","n":390,"dit":{"juste":384,"loupe":6},"coups":[0,384,6,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"coeur 390 8","n":390,"dit":{"juste":379,"loupe":11},"coups":[0,379,9,2],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"coeur 823 0","n":390,"dit":{"juste":384,"loupe":6},"coups":[0,384,6,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"coeur 823 8","n":390,"dit":{"juste":384,"loupe":6},"coups":[0,384,5,1],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"pointe 1400 0","n":332,"dit":{"juste":332},"coups":[0,332,0,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"pointe 1400 8","n":332,"dit":{"juste":331,"autre epingle":1},"coups":[0,331,1,0],"meprises":1}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"pointe 390 0","n":332,"dit":{"juste":294,"loupe":38},"coups":[0,294,38,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"pointe 390 8","n":332,"dit":{"juste":298,"loupe":34},"coups":[0,298,26,8],"meprises":7}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"pointe 823 0","n":332,"dit":{"juste":319,"loupe":13},"coups":[0,319,13,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"pointe 823 8","n":332,"dit":{"juste":317,"loupe":15},"coups":[0,317,11,4],"meprises":2}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"structure 1400 0","n":644,"dit":{"juste":587,"autre structure":16,"ordre":23,"rien":17,"autre coeur":1},"coups":[40,587,17,0],"meprises":16}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"structure 1400 8","n":644,"dit":{"juste":624,"autre structure":18,"rien":1,"autre epingle":1},"coups":[1,624,19,0],"meprises":18}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"structure 390 0","n":644,"dit":{"juste":570,"loupe":35,"ordre":23,"autre epingle":3,"rien":13},"coups":[36,570,38,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"structure 390 8","n":644,"dit":{"juste":596,"loupe":39,"autre epingle":7,"rien":1,"ordre":1},"coups":[2,596,46,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"structure 823 0","n":644,"dit":{"juste":586,"loupe":20,"ordre":23,"rien":15},"coups":[38,586,20,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"structure 823 8","n":644,"dit":{"juste":615,"loupe":23,"ordre":4,"rien":2},"coups":[6,615,23,0],"meprises":0}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"tete 1400 0","n":332,"dit":{"juste":329,"autre epingle":3},"coups":[0,329,3,0],"meprises":3}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"tete 1400 8","n":332,"dit":{"juste":327,"autre epingle":5},"coups":[0,327,5,0],"meprises":5}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"tete 390 0","n":332,"dit":{"juste":301,"loupe":31},"coups":[0,301,27,4],"meprises":4}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"tete 390 8","n":332,"dit":{"juste":302,"loupe":30},"coups":[0,302,26,4],"meprises":4}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"tete 823 0","n":332,"dit":{"juste":318,"loupe":14},"coups":[0,318,13,1],"meprises":1}
+{"regle":"apres","lieu":"lampe","parties":16,"touche":"tete 823 8","n":332,"dit":{"juste":319,"loupe":13},"coups":[0,319,13,0],"meprises":0}

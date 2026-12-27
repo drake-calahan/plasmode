@@ -79,7 +79,7 @@ const MUTATIONS = [
   ['H4', '« fixe » se dit là où [Déplacer le cœur] est ouvert', CT, "coeurFixe === true && !ouverte('deplacerCoeur')", 'coeurFixe === true', neuf],
   ['H5', '« fixe » se dit là où il marche de lui-même', CT, "coeurFixe === true && !ouverte('deplacerCoeur')", "!ouverte('deplacerCoeur')", neuf],
   ['H6', 'la page ne donne pas la donnée du lieu au contrôle', PA, '    coeurFixe: lieu.coeurFixe === 1,   // (190 h)', '    // (190 h)', neuf],
-  ['H7', 'le devis d\'une coupe tait sa plaie', HU, '${suite ? `\\n${suite}` : \'\'}${plaie}`;', '${suite ? `\\n${suite}` : \'\'}`;', neuf],
+  ['H7', 'le devis d\'une coupe tait sa plaie', HU, '${promis}${plaie}`;', '${promis}`;', neuf],
   ['H8', 'une entaille annonce une plaie', HU, "c.type === 'couper' && (morts.length > 0 || F[AF_MEURENT] > 0) ?", "c.type === 'couper' ?", neuf],
   ['H9', 'la plaie dure trente secondes', TE, 'DUREE_PLAIE = 360', 'DUREE_PLAIE = 300', neuf],
   ['H10', '[Épargner] dit l\'écart d\'un pouls', HU, 'humeurVa: epargne ? humeurEpargnee(r.humeur) : \'\'', 'humeurVa: \'\'', neuf],   // (décision 244 : à l'acte II ; avant, humeurDEpargner)

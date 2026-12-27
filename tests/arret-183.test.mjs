@@ -56,9 +56,10 @@ const ENCLOS = [...segment(77, 49, 83, 49), ...segment(77, 55, 83, 55), ...segme
 const CAUSES = {
   coupe: [[{ corps: [...goutte(52, 52), ...segment(55, 52, 60, 52), ...segment(63, 52, ...TETE)] }], 'Ce bras est coupé de ton cœur', 'Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.'],
   plaie: [[{ plaies: PLAIE(...TETE, 420), visent: [TETE] }], 'Une plaie l\'arrête encore 0:12', 'Rien ne pousse sur une plaie fraîche. Attends, ou appelle d\'un autre côté.'],
-  rivale: [[{ etrangers: BARRE }], 'Azur lui barre le passage', 'Mords-la ou coupe-la ici.'],
+  // (refondu, relecture du 27/12 (249 c) : le geste a le nom de son bouton, ici et plus bas ; forme d'avant : « Mords-la ou coupe-la ici. » « Mords-la, ou rappelle ton bras. » et, d'un bras coupé, « Mords-le »)
+  rivale: [[{ etrangers: BARRE }], 'Azur lui barre le passage', 'Touche-la ici, puis [Morsure], ou coupe-la avec [Lame].'],
   mur: [[{ murs: ENCLOS }], 'Un mur l\'arrête', 'Appelle au coin du mur, puis derrière.'],
-  usure: [[{ corps: [...CORPS, [67, 52]], etrangers: [[68, 53, AZUR]], tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: [[68, 53, AZUR]] }], 'Ce bras s\'use contre Azur', 'Mords-la, ou rappelle ton bras.'],
+  usure: [[{ corps: [...CORPS, [67, 52]], etrangers: [[68, 53, AZUR]], tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: [[68, 53, AZUR]] }], 'Ce bras s\'use contre Azur', 'Touche-la, puis [Morsure], ou rappelle ton bras.'],
   sucre: [[DIX], 'Il attend du sucre', 'Ce bras a faim : garde moins d\'Appels à la fois, ou prends un flocon plus près.'],   // (249 a, 1) forme d'avant : « Peu de sucre arrive au bout de ce bras. Garde… »
 };
 
@@ -72,7 +73,7 @@ test('183 (a), 190 (a) : après cinq secondes sans avancer, dix pour le sucre, l
 
 test('183 (a) : la page donne au panneau ce que le ressenti a lu ; sans rien qui arrête l\'Appel, la feuille ne change pas', () => {
   const { r, v } = suite({ etrangers: BARRE }), modele = arrets => modeleHud({ vue: v, etat: { feuille: { genre: 'epingle', numero: 3 } }, camera: cameraDe(v), disposition: disposition(...LARGE, { u1: true, j2: true }), notions: OPTIONS.notions, ...(arrets ? { arrets } : {}) }).feuille.pourquoi.map(net);
-  assert.deepEqual(modele(r.modele.arrets), ['Azur lui barre le passage. Mords-la ou coupe-la ici.', ...modele(null)]);
+  assert.deepEqual(modele(r.modele.arrets), ['Azur lui barre le passage. Touche-la ici, puis [Morsure], ou coupe-la avec [Lame].', ...modele(null)]);
   // (la suite n'ouvre pas principal.js : sa ligne s'y lit)
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /arrets: ressenti\.modele\.arrets/);
 });
@@ -122,11 +123,12 @@ test('183 (a) : une seule cause à la fois, la première vraie dans l\'ordre bra
   const nommee = [[67, 51, AZUR], [67, 52, 3], [67, 53, 3]]; { const { r } = suite({ etrangers: nommee }); assert.deepEqual(r.modele.arrets.map(q => [q.cause, q.org]), [['rivale', 3]]); }
 });
 
-test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le reste gris était le plus nombreux autour des cellules mortes', () => {
+// (refondu, décision 251 c, 4 : ce que l'écran nommait « un reste » est « un bras coupé d'Azur » ; formes d'avant : « Ce bras s'use contre un reste d'Azur »)
+test('183 (a), 184 (c) : « ce bras s\'use contre un bras coupé d\'Azur » quand le reste gris était le plus nombreux autour des cellules mortes', () => {
   const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], mourir = gris => { const { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris }); return [premier(r, v), feuille(r, v)[0]]; };
-  assert.deepEqual(mourir([]), ['Ce bras s\'use contre Azur', 'Ce bras s\'use contre Azur. Mords-la, ou rappelle ton bras.']);
+  assert.deepEqual(mourir([]), ['Ce bras s\'use contre Azur', 'Ce bras s\'use contre Azur. Touche-la, puis [Morsure], ou rappelle ton bras.']);
   assert.equal(mourir([[68, 51]])[0], 'Ce bras s\'use contre Azur');
-  assert.deepEqual(mourir([[68, 51], [68, 53]]), ['Ce bras s\'use contre un reste d\'Azur', 'Ce bras s\'use contre un reste d\'Azur. Mords-le, ou rappelle ton bras.']);
+  assert.deepEqual(mourir([[68, 51], [68, 53]]), ['Ce bras s\'use contre un bras coupé d\'Azur', 'Ce bras s\'use contre un bras coupé d\'Azur. Touche-le, puis [Morsure], ou rappelle ton bras.']);
   // une cellule morte loin de toute rivale ne s'est pas usée contre elle ; ni une morte il y a plus de dix secondes
   // (190 a : le sucre se lit dix secondes après son dernier progrès, au tic 399, où une cellule morte à 300 compte encore ; forme d'avant : dès 300)
   { const { r, v } = suite({ corps: [...CORPS, [67, 52]], tic: 299, ordres: [ordre({ sans: 0 })] }, {}, { tic: 399, ...DIX }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
@@ -139,7 +141,7 @@ test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le r
 // (Décision 203 d, 203-1) Sur 6 parties, 498 trames sur 1 215 le disaient sans une cellule grise contre les tiennes : la part avait repris vie, avec son second cœur ou recousue,
 // et le mot gardait ce que les cellules mortes avaient touché dix secondes plus tôt. Azur vive use et mord ; un reste, non : le mot suit ce qui touche maintenant
 test('203 (d) : la part qui usait ce bras reprend vie : il s\'use contre Azur, aussitôt ; encore grise, ou partie, le mot reste', () => {
-  const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], GRIS = [[68, 51], [68, 53]], RESTE = 'Ce bras s\'use contre un reste d\'Azur', avant = [{ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: GRIS, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: GRIS }];
+  const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], GRIS = [[68, 51], [68, 53]], RESTE = 'Ce bras s\'use contre un bras coupé d\'Azur', avant = [{ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: GRIS, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: GRIS }];
   const puis = o => { const { r, v } = suite(...avant, { tic: 305, ...o }); return premier(r, v); };
   assert.equal(puis({ etrangers: ELLE }), 'Ce bras s\'use contre Azur'); assert.equal(puis({ etrangers: ELLE, gris: GRIS }), RESTE); assert.equal(puis({}), RESTE);
   // une partie d'elle seulement : ce qui est le plus nombreux
@@ -149,7 +151,7 @@ test('203 (d) : la part qui usait ce bras reprend vie : il s\'use contre Azur, a
 });
 
 // (vu aux captures du lot, assaut, graine 11, 6:42, au téléphone : quatre mots sur trois cellules, dont deux pour le même reste)
-test('203 (d) : l\'Appel dit « contre un reste d\'Azur » : le reste ne se nomme pas une seconde fois ; son anneau reste', () => {
+test('203 (d) : l\'Appel dit « contre un bras coupé d\'Azur » : le reste ne se nomme pas une seconde fois ; son anneau reste', () => {
   const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], GRIS = ELLE.map(([x, y]) => [x, y]), { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: GRIS, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: GRIS });
   assert.equal(r.modele.restes.length, 1);
   for (const taille of [LARGE, TELEPHONE]) { const c = cameraDe(v, ...taille), s = placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7.5 * t.length + 8 }); assert.deepEqual([s.etiquettes.map(e => e.genre), s.restes.length], [['usure'], 1]); }

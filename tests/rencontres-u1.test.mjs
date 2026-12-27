@@ -61,7 +61,8 @@ test('U1-9 : les textes des bulles (audit § 3.5, décision 125 c) passent le re
     //   'Délié : une part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls.'
     // L'épingle (3, 3) est dans cette vue : la bulle repu s'y ancre (« cette épingle ») ; vueVide n'a pas de veines,
     // la part déliée n'est pas trouvée et la bulle Délié reste sous l'Économie (« une part »).
-    ['repu', 'Première fois', 'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [Poussée].'],
+    // (refondu, décision 249 c, 5, T2b-19) forme d'avant : « Cœur repu : ton Trésor est plein, ton cœur ne tire plus. »
+    ['repu', 'Première fois', 'Ton Trésor est plein, ton cœur n\'en prend plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [Poussée].'],
     // (T2b-16, décision 244) Formes d'avant : « Délié : une part de ton corps… », « Coupé, ce qui est derrière se délie. », « 1 corps délié »
     ['delie', 'Première fois', 'Bras coupé : une part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, pose un Appel sur elle.'],
     ['pont', 'Première fois', 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.'],

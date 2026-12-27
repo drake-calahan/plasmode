@@ -49,7 +49,7 @@ const MUTATIONS = [
   ['H3', 'la place des puces ne la suit pas', VF, 'd.portrait ? T.puces : T.puces + F.y - T.y;', 'T.puces;', feu],
   ['H4', 'les puces ne bougent pas à l\'écran', VF, 'if (puces !== null) puces.style.top = px(d.places.puces.y);', '', feu],
   ['H5', 'la bande de l\'aperçu reste en haut', VF, 'bande.style.top = px(B.y);', '', feu],
-  ['H6', 'trop longue, elle déborde au lieu de défiler', VF, 'S.maxHeight = px(placeOuverte(d, !!m.fantome, B).h);', '', feu],
+  ['H6', 'trop longue, elle déborde au lieu de défiler', VF, 'S.maxHeight = px(monte ? hautMonte(d) : placeOuverte(d, !!m.fantome, B).h);', '', feu],
   ['H7', 'au portrait, elle passe sous la bande de l\'aperçu', VF, 'o.y = d.portrait && bande ?', 'o.y = false ?', feu],
   ['H8', 'une hauteur neuve ne demande pas l\'image qui suit', VF, 'cle = neuve; return change;', 'cle = neuve; return false;', feu],
   ['H9', 'fermée, la place entière ne revient pas', VF, 'avant(d, etat) { if (!ouverte(etat)) resserrer(d, Infinity); },', 'avant() {},', feu],
@@ -109,8 +109,7 @@ const MUTATIONS = [
   ['T1', '« Trésor plein » lit le compte du dernier pouls seul, comme avant', HU, 'm.bandeau.economie.jauge >= 1000 && ', '', pan],
   ['T2', '« Trésor plein » se dit à neuf dixièmes', HU, 'm.bandeau.economie.jauge >= 1000 && ', 'm.bandeau.economie.jauge >= 900 && ', pan],
   ['T3', '« Trésor plein » se dit dès le premier pouls', HU, 'vue.budget[BP_PLEIN] >= 2 && Array', 'vue.budget[BP_PLEIN] >= 1 && Array', pan],
-  ['T4', '« Cœur repu » suit la trame seule, comme avant', HU, ' && C[k * CO_LARGEUR + CO_TRESOR] >= 0.9 * C[k * CO_LARGEUR + CO_PLAFOND]) repu', ') repu', pan],
-  ['T5', '« Cœur repu » attend le Trésor plein', HU, 'CO_TRESOR] >= 0.9 * C[k * CO_LARGEUR + CO_PLAFOND]) repu', 'CO_TRESOR] >= C[k * CO_LARGEUR + CO_PLAFOND]) repu', pan],
+  // (décision 249 c, 5, T2b-19) T4 et T5, retirées : « Cœur repu » n'est plus au panneau ; mutations-t2b19.mjs, E1
   ['T6', 'la cause de la baisse ne se relit pas, comme avant', GA, 'if (dit !== null && dementie(vue, dit.cause)) retirer();', '', pan],
   ['T7', 'un flocon qui a de nouveau de quoi donner reste « vide »', GA, 'vue.gisements[b + GI_RESTE] >= VIDE_ECRIT; }', 'false; }', pan],
   ['T8', '« perdu » ne se relit pas', GA, 'c.etat > ETATS_FLOCON.perdu))', 'c.etat >= ETATS_FLOCON.perdu))', pan],
@@ -130,7 +129,7 @@ const MUTATIONS = [
   ['U7', 'une unité de biomasse vaut 1,2 S', GA, 'TISSU_S = 1.5', 'TISSU_S = 1.2', pan],
   ['U8', 'plein se lit sans arrondi', VE, 'L.plein = L.plafond > 0 && L.t >= L.plafond;', 'L.plein = L.plafond > 0 && vue.coeurs[b + CO_TRESOR] >= L.plafond;', pan],
   ['U9', 'plein, le gain en dit encore quelque chose', GA, 'if (lu.plein || lu.plafond <= 0) return 0;', '', pan],
-  ['U10', 'au téléphone, la phrase entière déborde des pastilles', TG, 'etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens', 'sens', pan],
+  ['U10', 'au téléphone, la phrase entière déborde des pastilles', TG, '(etroit && senSansJauge(sens)) || ', '', pan],
   ['U11', 'au téléphone, où va le gain ne se dit plus', HU, 'montrer(tresorGain, ou !== null);', 'montrer(tresorGain, false);', pan],
   ['U12', 'sa ligne couvre le temps avant un Appel libre', HU, 'const ou = b.decompte === null && a2', 'const ou = a2', pan],
 ];

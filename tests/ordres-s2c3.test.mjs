@@ -304,9 +304,10 @@ test('161 (e), S1-18 : le Cœur au clavier — C pose la croix sur lui, Entrée 
 
 // (vraie page de S1-2c3, Premier contact au tic 1502) un Tronc passe sous le cœur : la loupe s'ouvrait sous la croix, et Entrée, encore, la rouvrait sans
 // fin ; la croix vise une cellule, sans aimant : rien à grossir. Les autres formes de la cellule restent en puces sur la feuille
-test('161 (e), S1-18 : la croix n\'ouvre pas la loupe — un Tronc sous le cœur, Entrée ouvre la feuille du cœur, l\'autre forme en puce ; au doigt, la loupe s\'ouvre comme avant', () => {
+test('161 (e), S1-18 : la croix n\'ouvre pas la loupe — un Tronc sous le cœur, Entrée ouvre la feuille du cœur, l\'autre forme en puce ; au doigt aussi, du premier coup', () => {
   const monde = { structures: [{ numero: 2, t: 'tronc', cellules: [[51, 52], [52, 52], [53, 52]] }] };
-  const d = bancBras({ monde }); d.clic([52, 52]); assert.ok(d.etat().loupe !== null, 'au doigt, deux formes serrées ouvrent la loupe');
+  // (refondu, lot T2b-17, décisions 240 c et 245 c : le doigt sur son cœur ouvre sa feuille, le Tronc en puce. Forme d'avant : « au doigt, deux formes serrées ouvrent la loupe »)
+  const d = bancBras({ monde }); d.clic([52, 52]); assert.deepEqual([d.etat().loupe, resume(d)], [null, 'feuille coeur']); assert.ok(d.etat().feuille.puces.some(q => q.genre === 'structure'));
   const b = bancBras({ monde }); b.touche('KeyC'); b.touche('Enter'); assert.deepEqual([b.etat().loupe, resume(b)], [null, 'feuille coeur']);
   assert.ok(b.etat().feuille.puces.some(q => q.genre === 'structure'), 'le Tronc garde sa puce');
   b.touche('Enter'); assert.equal(b.etat().feuille?.cible, 'attente'); mener(b, HAUT); b.touche('Enter'); b.touche('Enter');

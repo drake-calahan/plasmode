@@ -79,17 +79,19 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
 
 test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte de défaite disent la même condition', () => {
   const textes = { debut: ligneCarnet('contact.debut'), conseil: ligneCarnet('contact.noue.conseil'), defaite: lignesFin('contact', 'finDatee').join(' '), abrege: A1.OBJECTIFS_ABREGES.rivale };
+  // (refondu à T3-3, retouche de la décision 250 : la carte de défaite dit un geste, sans nombre ; les 6 s sont dans l'Objectif et au carnet. Forme d'avant : elle aussi, « flocon » et le délai de la règle)
   for (const [ou, t] of Object.entries(textes)) {
+    conforme(t, ou); if (ou === 'defaite') { assert.match(t, /nourrit/); assert.doesNotMatch(t, /\d/); continue; }
     assert.match(t, /flocon/, `${ou} : les flocons`);
     assert.deepEqual([...t.matchAll(/(\d+) s/g)].map(m => +m[1]), [MERCI.pas], `${ou} : le délai de la règle, « ${t} »`);
-    conforme(t, ou);
   }
   for (const ou of ['debut', 'conseil', 'defaite']) assert.match(textes[ou], /à ta merci/, ou);
   assert.match(textes.debut, /choisis Dévorer ou Épargner/);
   // (refondu à la décision 162 g : les trois façons de faire ; forme d'avant : « prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes
   // ses cellules. »)
   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Après 6 s de suite, elle est à ta merci »)
-  assert.equal(POUR_GAGNER.contact, 'trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis.');
+  // (refondu à T3-3, retouche de la décision 250 : un seul geste, sans nombre. Forme d'avant : « trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis. »)
+  assert.equal(POUR_GAGNER.contact, 'coupe ce qui nourrit Azur, ou presse son cœur, jusqu\'à ce qu\'elle soit à ta merci.');
 });
 
 test('153 (a) : aucun texte ne donne la Morsure, la brèche ni le contact comme voie de la merci, ni un mot interdit (S1-07)', () => {

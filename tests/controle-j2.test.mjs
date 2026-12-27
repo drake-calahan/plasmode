@@ -125,7 +125,8 @@ test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe s
   b.glisser(b.ecran(85, 70), b.ecran(70, 70));
   assert.ok(b.camera.cx > cx + 5, 'la vue a glissé'); assert.deepEqual(b.soumis, []);
   b = ouvrir.feuille(banc()); const cx2 = b.camera.cx;
-  b.glisser(b.ecran(85, 70), b.ecran(70, 70)); sans(b, 'feuille'); assert.equal(b.camera.cx, cx2, 'le glisser ne fait que fermer');
+  // (refondu, T2b-17 : un joueur au doigt glissait la vue, une feuille ouverte, et la vue ne bougeait pas. Forme d'avant : « assert.equal(b.camera.cx, cx2, 'le glisser ne fait que fermer') »)
+  b.glisser(b.ecran(85, 70), b.ecran(70, 70)); sans(b, 'feuille'); assert.ok(b.camera.cx > cx2 + 5, 'elle se ferme, et la vue glisse'); assert.deepEqual(b.soumis, []);
   // Lame armée, en travers d'Azur depuis le vide : coupe étrangère sur Azur (décision 236 a : le trait la croise ; forme d'avant : « la première cellule vivante croisée est à elle »)
   b = ouvrir.lame(banc(PRES));
   b.glisser(b.ecran(76, 57), b.ecran(76, 64));

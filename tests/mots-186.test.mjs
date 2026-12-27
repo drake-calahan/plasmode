@@ -35,10 +35,11 @@ const fin = (trames, o = {}) => { const r = creerRessenti(); for (const t of tra
 
 // ---------------------------------------------------------------- (d)
 
+// (refondu, décision 251 c, 4 : ce que l'écran nommait « un reste » est « un bras coupé d'Azur » ; formes d'avant : « ce bras s'use contre un reste d'Azur »)
 test('186 (d) : un Appel, une Route, une Morsure s\'éteignent ; un bras s\'use', () => {
   const E = F.TYPES_EPINGLE, mot = net(T.motArret({ cause: 'usure', org: 2, reste: true }, 0, F.SOUCHE_AZUR));
-  assert.equal(mot, 'ce bras s\'use contre un reste d\'Azur');
-  assert.equal(net(T.suse(150, E.etendue, mot)), 'Ton Appel s\'éteint dans 0:15 : ce bras s\'use contre un reste d\'Azur');
+  assert.equal(mot, 'ce bras s\'use contre un bras coupé d\'Azur');
+  assert.equal(net(T.suse(150, E.etendue, mot)), 'Ton Appel s\'éteint dans 0:15 : ce bras s\'use contre un bras coupé d\'Azur');
   assert.equal(net(T.suse(120, E.route, 'elle attend du sucre')), 'Ta Route s\'éteint dans 0:12 : elle attend du sucre');
   assert.equal(net(T.suse(120, F.TYPE_MORSURE)), 'Ta Morsure s\'éteint dans 0:12 : elle ne prend rien');
   assert.equal(net(T.suse(6, E.etendue, 'il attend du sucre')), 'Ton Appel s\'éteint : il attend du sucre');
@@ -116,7 +117,7 @@ test('186 (e) : le carnet dit la dernière cause écrite sur l\'épingle ; « ri
   assert.deepEqual(fin([tard]), ['Ton Appel vers la droite s\'est éteint : il attendait du sucre.']);
   assert.deepEqual(fin([{ epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4, sans: 299, reste: 1 })] }]), ['Ta Route vers la droite s\'est éteinte : elle attendait du sucre.']);
   const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], gris = [[68, 51], [68, 53]];
-  assert.deepEqual(fin([{ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris, tic: 299, ordres: [ordre({ sans: 0 })] }, { tic: 300, etrangers: ELLE, gris, ...tard }]), ['Ton Appel vers la droite s\'est éteint : ce bras s\'usait contre un reste d\'Azur.']);
+  assert.deepEqual(fin([{ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris, tic: 299, ordres: [ordre({ sans: 0 })] }, { tic: 300, etrangers: ELLE, gris, ...tard }]), ['Ton Appel vers la droite s\'est éteint : ce bras s\'usait contre un bras coupé d\'Azur.']);
   assert.equal(net(T.ligneUsure(3, 0, { cause: 'mur' })), 'Ton Appel vers la droite s\'est éteint : un mur l\'arrêtait.');
   // aucune cause dite : elle s'éteint avant qu'un mot ait pu s'écrire
   assert.deepEqual(fin([{ ordres: [ordre({ sans: 10 })] }]), ['Ton Appel vers la droite s\'est éteint : rien n\'y mène.']);

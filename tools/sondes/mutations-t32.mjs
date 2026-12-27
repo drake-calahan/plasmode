@@ -39,7 +39,7 @@ const MUTATIONS = [
   // F : l'aperçu
   ['F1', 'l\'aperçu ne dit jamais qu\'un seul côté se rend', FA, 'brancheRendre(src, 1, c.structure, ENTIERE) !== RENDU[0] ? 1 : 0;', 'brancheRendre(src, 1, c.structure, ENTIERE) !== RENDU[0] ? 0 : 0;', ecran],
   ['F2', 'il le dit toujours', FA, 'brancheRendre(src, 1, c.structure, ENTIERE) !== RENDU[0] ? 1 : 0;', '1;', ecran],
-  ['F3', 'le champ 45 ne le porte pas', FA, 'a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;\n  } else if (F.refus', 'a[3] = F.acteX; a[5] = F.acteY; a[7] = F.refus;\n  } else if (F.refus', ecran],
+  ['F3', 'le champ 45 ne le porte pas', FA, 'a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;\n    if (F.gainSu)', 'a[3] = F.acteX; a[5] = F.acteY; a[7] = F.refus;\n    if (F.gainSu)', ecran],
   ['F4', 'l\'aperçu marque la structure entière', FA, 'const n = brancheRendre(m, 1, c, C.file);', 'const n = brancheRendre(m, 1, c.structure, C.file);', ecran],
   ['F5', 'l\'aperçu ne sait pas que le bras mange', RE, 'if (absorbe[i] > 0) mange = 1;', '', ecran],
   ['F6', 'tout bras passe pour un bras qui mange', RE, 'if (absorbe[i] > 0) mange = 1;', 'mange = 1;', ecran],
@@ -60,7 +60,7 @@ const MUTATIONS = [
   ['H5', 'l\'aperçu ne dit pas le côté', HU, 'R[AA_K1] / 1000, R[AA_K2] === 1)', 'R[AA_K1] / 1000, false)', ecran],
   ['H6', 'la phrase de l\'aperçu l\'oublie', TX, '${cote ? \', de ce côté de ton cœur\' : \'\'}', '', ecran],
   ['H7', 'les termes du premier pouls reviennent avant ce qui est rendu', HU, '${rentre || `${tete}${termes}`}', '${tete}${termes}${rentre ? `\\n${rentre}` : \'\'}', ecran],
-  ['H8', 'l\'aperçu ne prévient pas que le Revenu baissera', HU, 'R[AA_Y] === 1 ? `\\n${BRAS_NOURRIT}` : \'\'', '\'\'', ecran],
+  ['H8', 'l\'aperçu ne prévient pas que le Revenu baissera', HU, '(mange ? `\\n${BRAS_NOURRIT}` : \'\')', '\'\'', ecran],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

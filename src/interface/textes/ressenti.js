@@ -5,8 +5,8 @@ import { RAISONS, COMMANDES, GENRES_INTENTION, TYPES_EPINGLE, TYPE_MORSURE, PRIX
 import { motParade } from './parades.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
-import { nomSouche, deSouche, gesteDe, CRAN_EN_COURS } from './acte1.js';
-import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse, texteCoutureRefusee } from './ordres.js';
+import { bouton, nomSouche, deSouche, gesteDe, CRAN_EN_COURS } from './acte1.js';
+import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse, texteCoutureRefusee, appelsMordent } from './ordres.js';
 import { insecable as I } from './typographie.js';
 
 const gele = o => {
@@ -81,8 +81,10 @@ export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOt
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné
  * sur une rivale : `{ cle: 'rivale', ordre, souche }` ; 158 d, un Relier : `{ cle: 'relier', cause, cellules }`) ; null sans message. */
 export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.`
+  : message.cle === 'lu' ? message.texte
   : message.cle === 'morsureRestee' ? `${DEFAUTS_QUESTION[message.defaut].replace(/\.?$/, '.')} Ta Morsure reste où elle est.`
   : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.`
+    : message.cle === 'mordent' ? `${appelsMordent(message.n)}.`   // (249 b)
     : message.cle === 'couture' ? texteCoutureRefusee(message.cause, message.cellules, message.part) : MESSAGES_GESTE[message.cle] ?? null);
 
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
@@ -108,6 +110,8 @@ const DEJA_LA = 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas attein
 const PASSAGE_PLEIN = I('Ce passage est déjà ouvert et plein, rien n\'y pousserait.');   // (165 ; 186 f) la Poussée et [D'abord] sur un Relier
 /** (Décision 215 d) Le refus que l'écran donne pour la réponse `raison` de la parade (parer.js) ; celui d'une Morsure qui n'a pas encore pris reste le sien. */
 export const refusParade = raison => (raison === R.aucunJeton ? REFUS_ECRAN.pareeJeton : raison === R.coeur ? REFUS_ECRAN.pareeCoeur : raison === R.horsTerritoire ? REFUS_ECRAN.pareeLoin : raison);
+/** (Décision 245 c) Un réglage refusé sous son verrou : ce qu'il en reste, là où l'écran le dit. */
+export function verrouRestant(secondes) { return `Réglage verrouillé : encore ${secondes} s.`; }
 /** (Décisions 215 d et 219 f) La ligne du bas à l'annonce d'une coupe : le geste (`raison` 0), ou ce qui l'empêche. */
 export const ligneParade = (raison, souche) => { const t = motParade(raison).texte; return raison === 0 || raison === R.aucunJeton ? `${t}.` : `${gesteDe(GENRES_INTENTION.coupeEtrangere, souche)} : ${t[0].toLowerCase()}${t.slice(1)}.`; };
 // par commande, puis par raison ; `*` : la raison pour toute commande
@@ -126,7 +130,7 @@ const REMEDES = {
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, 6 s au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.',
     [REFUS_ECRAN.plein]: PASSAGE_PLEIN },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
-  [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
+  [C.regler]: { [R.verrou]: verrouRestant(30) },   // (245 c) forme d'avant : « attends la fin du verrou, écrite au panneau Pouls », qui n'en disait rien
   [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: `${TROP_LOIN}, ou le long du bras d'une Morsure.`,
     [REFUS_ECRAN.courte]: 'Ta Lame s\'arrête au bord de la lumière, avant elle : approche ton corps.',
     // (215 d) toucher les ciseaux d'une coupe annoncée, quand ta Lame ne peut pas
@@ -141,7 +145,7 @@ const REMEDES = {
   [C.deplacerCoeur]: { [R.cibleInvalide]: MESSAGES_GESTE.coeurCorps },
   [C.retenue]: { [R.invalide]: 'Rien à régler ici : cette colonie n\'est plus là.' },
 };
-for (let s = 2; s <= 4; s++) REMEDES[C.appeler][REFUS_ECRAN.couvert + s] = `Flocon couvert par ${nomSouche(s)} : mords-la d'abord.`;
+for (let s = 2; s <= 4; s++) REMEDES[C.appeler][REFUS_ECRAN.couvert + s] = `Flocon couvert par ${nomSouche(s)} : [Morsure] d'abord.`;   // (relecture du 27/12, 249 c) sa feuille est ouverte, le bouton y est ; forme d'avant : « mords-la d'abord »
 for (let s = 1; s <= 6; s++) REMEDES[C.couper][REFUS_ECRAN.pasPrise + s] = I(`Ta Morsure n'a pas encore pris : ${s} s`);
 gele(REMEDES);
 /**
@@ -153,6 +157,7 @@ gele(REMEDES);
 export const texteRefus = (commande, raison, seuilPoussee = 5, bras = true, relier = null, quoi = null) => relier !== null ? `${texteRelierRefuse(relier.cause, relier.cellules)}.`
   : commande === C.pousser && CHEMIN_BOUCHE[raison] !== undefined ? texteChemin(raison, quoi)
   : commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee)
+    : commande === C.regler && raison === R.verrou && quoi?.detail > 0 ? verrouRestant(Math.max(1, Math.ceil((quoi.detail - quoi.tic) / 10)))
     : commande === C.couper && raison === R.horsTerritoire && !bras ? TROP_LOIN_DU_CORPS : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
 /** (décision 160 b) Ce que la ligne d'une coupe refusée ajoute quand la Lame est armée, et seulement alors (contrôle, `lame`). */
 export const LAME_ARMEE = 'La Lame reste armée.';
@@ -173,7 +178,7 @@ export const bullePoussee = (n, s) => I(`${n} cellules, ${Math.round(s)} S`);
 export function tousLesTextesDeGeste() {
   const t = [...Object.values(MESSAGES_GESTE), coutPoussee(6), coutPoussee(15), bullePoussee(8, 6)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
-  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), texteCoupeRefusee(R.coeur, true), TROP_LOIN_DU_CORPS);
+  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), texteCoupeRefusee(R.coeur, true), TROP_LOIN_DU_CORPS, lireReglage('Fort', 'plus de chemins, cher'), lireBouton('Lentille'));
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
   return [...new Set(t)];
 }
@@ -183,13 +188,15 @@ export function tousLesTextesDeGeste() {
 const N = '−';
 const USURE = 7;
 /** Les causes d'une rupture, par leur code (CAUSES_RUPTURE, a3 de l'événement `rupture`) ; '' pour une cause inconnue. */
+/** (251 c, 4) Ce que l'écran nommait « un reste » : des cellules d'une rivale, sombres, coupées de son cœur. */
+export const BRAS_COUPE = 'un bras coupé';
 export const MOTS_RUPTURE = Object.freeze(['', 'capillaire trop fin', 'ta coupe', 'une rivale t\'a coupé', 'scalpel', 'Morsure', 'ton cœur est mort', 'usé au contact']);
 /**
  * L'étiquette au lieu d'une rupture. (décision 163 g) L'usure nomme la rivale touchée (`souche`), ou « d'une rivale » si l'écran n'en montre
  * plus aucune autour ; forme d'avant : « Rompu ici : Morsure » pour toute mort au contact. (Décision 172 c, point 5) `reste` : elle ne touchait là que des
  * cellules coupées de leur cœur.
  */
-export const etiquetteRupture = (cause, souche = 0, reste = false) => (cause === USURE && reste ? `Rompu ici : usé par un reste ${souche > 0 ? deSouche(nomSouche(souche)) : 'd\'une rivale'}` : MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}${cause === USURE ? ` ${souche > 0 ? deSouche(nomSouche(souche)) : 'd\'une rivale'}` : ''}` : 'Rompu ici');
+export const etiquetteRupture = (cause, souche = 0, reste = false) => (cause === USURE && reste ? `Rompu ici : usé par ${BRAS_COUPE} ${souche > 0 ? deSouche(nomSouche(souche)) : 'd\'une rivale'}` : MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}${cause === USURE ? ` ${souche > 0 ? deSouche(nomSouche(souche)) : 'd\'une rivale'}` : ''}` : 'Rompu ici');
 /**
  * La même au carnet, avec ce que cela veut dire ; et, pour un capillaire trop fin (décision 155 h), quoi faire : la logique recoud la
  * part déliée quand une épingle y est posée (décision 155 f, intention.js). Forme d'avant : la phrase sans la suite.
@@ -242,6 +249,8 @@ export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps
 export const SECOND_MIN = 15;
 const second = souche => `second cœur${souche > 0 ? ` ${deSouche(nomSouche(souche))}` : ''}`, unSecond = souche => second(souche).replace('s', 'S');
 export const secondDans = (souche, s, n = 0) => `Un ${second(souche)} naît ici dans ${s} s${n > 0 ? ` : ${n} cellules, il en faut ${SECOND_MIN}` : ''}`;
+/** (T3-3, décision 242 b) Le même, avant la coupe : ce que l'aperçu de la Lame annonce de la part qu'elle détache ; `touche` : ton corps la touche, et l'attente d'une rivale recommence tant qu'il y est ; les mots de la carte (249 a, SECOND_TOUCHE). */
+export const secondPromis = (souche, s, touche = false) => (touche ? `Part coupée : tu bloques son ${second(0)} tant que tu la touches` : `Dans ${s} s, ${souche > 0 ? 'un' : 'ton'} ${second(souche)} naît dans la part coupée`);
 export const secondDansCourt = (souche, s) => `${unSecond(souche)} : ${s} s`;
 /** (Décisions 210-3, 212 c et 215 b) La part d'une rivale que tu touches recommence son attente à chaque seconde : tant que le contact tient, aucun second cœur n'y naît. La tienne garde son heure. */
 // (249 a, 2) forme d'avant : « Garde le contact : pas de second cœur » ; avec quoi, pour quoi, conseil ou menace ?
@@ -285,11 +294,13 @@ export const coeurIciAffame = (k, n) => `Son cœur n'a plus de flocon : ${k} s s
 /** (Décisions 210-1 et 212 a) Forme d'avant : « Presse-le 6 s de suite : un Appel contre lui et une Morsure, ensemble. » ; le compte repartait de zéro, et l'ordre restait à la case touchée. */
 export const gestePresser = n => `Presse-le ${n} s : un Appel et une Morsure posés sur lui le suivent tant que tu le vois. Une seconde sans pression en retire une. D'ordinaire, il faut 2 ou 3 cellules à toi contre la même des siennes.`;
 const CHUTES = Object.freeze({
-  bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', encore: () => 'son cœur a encore mangé', cedee: () => 'la cellule pressée est tombée', coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
+  bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', encore: () => 'son cœur a encore mangé', cedee: (souche, a, b, court) => { const c = `cellule ${deSouche(nomSouche(souche))}`; return court ? `${c} morte, vise son cœur` : `la ${c} que tu pressais est morte, avance vers son cœur`; }, coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
   tombe: (souche, n) => (n > 1 ? `${n} cellules à toi sont tombées` : 'une cellule à toi est tombée'), force: (souche, f, t) => ilEnFaut(f, t),
 });
-/** `n` : ce qu'il reste du compte (décision 210-1). Forme d'avant : « Retour à 0 » à tout pas sans pression. */
-export const compteRetombe = (cause, souche, a = 0, b = 0, n = 0) => `${n > 0 ? 'Il redescend' : 'Retour à 0'} : ${CHUTES[cause](souche, a, b)}`;
+/** `n` : ce qu'il reste du compte (décision 210-1). Forme d'avant : « Retour à 0 » à tout pas sans pression. (251 c, 3) Sa cellule est tombée et son cœur a passé à une autre : à qui elle était, et le geste ; forme d'avant : « la cellule pressée est tombée ». `court` : la barre du téléphone, deux lignes.
+ * (relecture du 27/12, 249 c) De qui est la cellule, et où avancer : la suivante qui compte touche son cœur, ou c'est lui (traiter.js, evaluerMercis). Son début se raccourcit à la barre, où la phrase prenait trois lignes ; forme d'avant : « sa cellule que tu pressais est morte, avance ». */
+export const compteRetombe = (cause, souche, a = 0, b = 0, n = 0, court = false) => (court && cause === 'cedee' ? `${n > 0 ? 'Il baisse' : 'À 0'} : ${CHUTES.cedee(souche, a, b, true)}`
+  : `${n > 0 ? 'Il redescend' : 'Retour à 0'} : ${CHUTES[cause](souche, a, b, court)}`);
 /** (T2b-4, réunion) La même cause, au carnet : sans le nombre, qui bouge à chaque seconde. `p` : l'état de pression.js pendant une chute. */
 export const ligneChute = (souche, p) => `Le compte ${leCoeur(souche).replace('C', 'du c')} ${p.compte > 0 ? 'redescend' : 'est retombé à 0'} : ${p.texte.slice(p.texte.indexOf(' : ') + 3)}.`;
 /** (T2b-4, réunion) Son cœur pressé, à la souris et la première fois : où en est le compte, et ce qu'il faut. `p` : l'état de pression.js. */
@@ -330,7 +341,7 @@ export const serviceTenues = (k, n) => `${k} cellule${k > 1 ? 's' : ''} sur ${n}
 export const serviceNumero = (rang, texte) => (texte === null ? String(rang) : `${rang} · ${texte}`);
 /**
  * (Décision 183) Ce qui arrête un Appel (`arret` : arret.js), en une proposition ; `tic` : l'instant, pour le temps d'une plaie. Le pronom est celui de l'Appel, « il »,
- * ou de la Route, « elle ». (184 c) Des cellules mortes surtout contre des grises : « un reste d'Azur ». (190 b) `rang` : le numéro, celui des feuilles, de l'épingle
+ * ou de la Route, « elle ». (184 c) Des cellules mortes surtout contre des grises : « un bras coupé d'Azur » (251 c, 4 ; forme d'avant : « un reste d'Azur »). (190 b) `rang` : le numéro, celui des feuilles, de l'épingle
  * qui passe d'abord. (206 b, 4) `temps` : comment se dit une durée ; sur la carte, en secondes.
  */
 export function motArret({ cause, fin = 0, org = 0, rang = 0, reste = false, route = false }, tic = 0, souche = org, temps = duree) {
@@ -340,7 +351,7 @@ export function motArret({ cause, fin = 0, org = 0, rang = 0, reste = false, rou
     case 'plaie': return `une plaie l'arrête encore${fin - tic >= 10 ? ` ${temps(fin - tic)}` : ''}`;
     case 'rivale': return `${nom} lui barre le passage`;
     case 'mur': return 'un mur l\'arrête';
-    case 'usure': return `ce bras s'use contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
+    case 'usure': return `ce bras s'use contre ${reste ? `${BRAS_COUPE} ${deSouche(nom)}` : nom}`;
     case 'dabord': return `${rang > 0 ? `l'épingle ${rang}` : 'une autre épingle'} passe d'abord`;   // (245 d) son numéro à cet instant ; sans lui quand la carte n'en montre pas
     case 'seule': return 'cette part de ton corps est coupée et vit seule : elle ne tient pas ce flocon pour toi';   // (208) reliée au seul second cœur
     default: return `${route ? 'elle' : 'il'} attend du sucre`;
@@ -354,7 +365,7 @@ export function motArretPasse({ cause, org = 0, reste = false, route = false }, 
     case 'plaie': return 'une plaie l\'arrêtait';
     case 'rivale': return `${nom} lui barrait le passage`;
     case 'mur': return 'un mur l\'arrêtait';
-    case 'usure': return `ce bras s'usait contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
+    case 'usure': return `ce bras s'usait contre ${reste ? `${BRAS_COUPE} ${deSouche(nom)}` : nom}`;
     case 'dabord': return 'une autre épingle passait d\'abord';   // (245 d) forme d'avant : « l'épingle 2 passait d'abord » ; elles ont pu changer de rang depuis
     default: return `${route ? 'elle' : 'il'} attendait du sucre`;
   }
@@ -365,20 +376,21 @@ const POSE = 'Pose un Appel ';
  * d'abord d'où il viendra. (conseil.js la passe à qui l'écrit.)
  */
 export const conseilLibre = (texte, libres, poses) => (libres > 0 || !texte.includes(POSE) ? texte : texte.replace(POSE, poses > 0 ? 'Lève une épingle, puis pose son Appel ' : 'Ton Appel revient, pose-le '));
-/** Ce que la feuille de l'épingle dit d'y faire. */
+/** Ce que la feuille de l'épingle dit d'y faire. (relecture du 27/12, 249 c) Mordre a le nom de son bouton, sur la feuille que le toucher ouvre ; forme d'avant : « Mords-la », et trois lecteurs sur quatre cherchaient un bouton Mordre. */
+const MORDS = 'puis [Morsure]', COUPE = 'ou coupe-la avec [Lame].';
 const REMEDES_ARRET = Object.freeze({
   coupe: 'Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.',
   plaie: 'Rien ne pousse sur une plaie fraîche. Attends, ou appelle d\'un autre côté.',
-  rivale: 'Mords-la ou coupe-la ici.',
+  rivale: `Touche-la ici, ${MORDS}, ${COUPE}`,
   mur: 'Appelle au coin du mur, puis derrière.',
-  usure: 'Mords-la, ou rappelle ton bras.',
+  usure: `Touche-la, ${MORDS}, ou rappelle ton bras.`,
   dabord: 'Retire-lui [D\'abord], ou attends qu\'elle arrive.',
   seule: 'Touche-la pour la recoudre.',
   place: 'Attends qu\'elle arrive, ou garde moins d\'Appels à la fois.',   // (208) elle passe d'abord sans porter « d'abord »
   sucre: 'Ce bras a faim : garde moins d\'Appels à la fois, ou prends un flocon plus près.',   // (249 a, 1) forme d'avant : « Peu de sucre arrive au bout de ce bras. Garde… »
 });
 const majuscule = t => t[0].toUpperCase() + t.slice(1);
-export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(motArret(arret, tic, souche, temps))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause === 'dabord' && arret.place ? 'place' : arret.cause]}`;
+export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(motArret(arret, tic, souche, temps))}. ${arret.cause === 'usure' && arret.reste ? `Touche-le, ${MORDS}, ou rappelle ton bras.` : REMEDES_ARRET[arret.cause === 'dabord' && arret.place ? 'place' : arret.cause]}`;
 /**
  * (Décision 208, lot T2b-4) Ce qui retient un bras que rien ne sert (OR_SERVIE à 0), à la souris et dans sa feuille, sans attendre les délais de la carte (`cause` : une ligne de
  * `causes`, arret.js) ; « en attente », la forme d'avant, ne disait pas de quoi.
@@ -395,7 +407,7 @@ const CHEMIN_BOUCHE = Object.freeze({
   [R.brasCoupe]: { cause: 'coupe', remede: 'Relie-le d\'abord.' },
   [R.plaieFraiche]: { cause: 'plaie', remede: 'Attends, ou appelle d\'un autre côté.' },
   // (la troisième réunion de T2b, 205) l'Appel, lui, contourne la rivale ; la Poussée vise au plus court, et se refuse (197 b). Forme d'avant : « Azur lui barre le passage »
-  [R.rivaleDevant]: { mot: souche => `son chemin bute sur ${souche > 0 ? nomSouche(souche) : 'une rivale'}`, remede: 'Mords-la ou coupe-la.' },
+  [R.rivaleDevant]: { mot: souche => `son chemin bute sur ${souche > 0 ? nomSouche(souche) : 'une rivale'}`, remede: `Touche-la, ${MORDS}, ${COUPE}` },
   [R.murDevant]: { cause: 'mur', remede: REMEDES_ARRET.mur },
   [R.brasSeRetracte]: { mot: () => 'le bras qui y mène se rétracte', remede: 'Attends qu\'il soit parti.' },
 });
@@ -437,7 +449,7 @@ export function suse(tics, type = TYPES_EPINGLE.etendue, cause = null, temps = d
 const enMoins = n => `en moins de ${6 * n} s`;
 export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, contreMoi = true, parElle = false, parToi = false }, court = false) {
   const nom = souche > 0 ? nomSouche(souche) : 'tes rivales', de = deSouche(nom);
-  const contre = souche === 0 ? '' : reste ? ` contre un reste${court && miennes === 1 ? '' : ` ${de}`}` : ` contre ${nom}`, mordue = parElle && souche !== 0 && !reste;
+  const contre = souche === 0 ? '' : reste ? ` contre ${BRAS_COUPE}${court && miennes === 1 ? '' : ` ${de}`}` : ` contre ${nom}`, mordue = parElle && souche !== 0 && !reste;
   const temps = enMoins(n), fin = court ? ` : ${6 * n} s` : `, la première tombe ${temps}`;
   if (leurs === 0) {
     if (miennes === 1) return court ? `Ta cellule${mordue ? ` mordue par ${nom}` : contre}${fin}` : mordue ? `Ta cellule mordue par ${nom} tombe ${temps}` : `Ta cellule tombe ${temps}${contre}`;
@@ -450,12 +462,13 @@ export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, cont
 /**
  * (Décision 172 c, point 5) Un reste d'une rivale : des cellules coupées de son cœur, grises. `n` : les pouls avant que sa dernière cellule tombe, quand la trame
  * le sait (0 : elle ne le sait pas) ; `use` : une cellule à toi qui le touche perd (décision 184 f ; forme d'avant : « il use encore ce qui le touche » toujours).
+ * (251 c, 4) Il se nomme par ce qu'il est ; formes d'avant : « Reste d'Azur : coupé de son cœur », « un reste d'Azur » : trois lecteurs sur quatre au moins ne savaient pas de quoi.
  */
-export const resteDe = (souche, n = 0, use = true) => `Reste ${deSouche(nomSouche(souche))} : ${use ? `il use encore ce qui le touche${n > 0 ? `, et tombe ${enMoins(n)}` : ''}` : `coupé de son cœur${n > 0 ? `, il tombe ${enMoins(n)}` : ''}`}`;
+export const resteDe = (souche, n = 0, use = true) => `Bras coupé ${deSouche(nomSouche(souche))}${use ? ` : il use encore ce qui le touche${n > 0 ? `, et tombe ${enMoins(n)}` : ''}` : n > 0 ? ` : il tombe ${enMoins(n)}` : ''}`;
 /** Le même, à l'étroit. */
-export const resteCourt = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))}${use ? ' : il use encore' : ''}`;
+export const resteCourt = (souche, use = true) => `Bras coupé ${deSouche(nomSouche(souche))}${use ? ' : il use encore' : ''}`;
 /** Le même, sur sa feuille. */
-export const phraseReste = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))} : coupé de son cœur${use ? ', il use encore ce qui le touche' : ''}.`;
+export const phraseReste = (souche, use = true) => `Bras coupé ${deSouche(nomSouche(souche))} : ${use ? 'il use encore ce qui le touche' : 'plus rien ne le relie à son cœur'}.`;
 /**
  * (Décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu. `genre` : celui de l'annonce (GENRES_INTENTION) ; `issue` (issues.js) : 'paree', le joueur l'a parée ; 'loin', elle n'est plus
  * à portée ; 'perdue' (215 d), la cellule qui la portait est morte ou coupée de son cœur, sans ta Lame ; '' : la trame ne dit pas pourquoi. (Décision 203 d, 203-4 ; forme d'avant : « Coupe d'Azur parée » toujours, faux 103 fois sur 106.) (Décision 244) « Tu as paré Azur » : qui, et contre qui.
@@ -500,10 +513,12 @@ export const ligneSansService = (rang, premiere) => (premiere === rang ? 'Cette 
 /** (§ 3.3, point 4) Le bandeau économique. */
 export const stockP = p => `P stocké ${p}`;
 export const pourrisP = p => (p < 1 ? 'moins de 1 P pourri' : `${N} ${p} P pourri${p > 1 ? 's' : ''}`);
-export const tresorPlein = gestes => `Trésor plein : dépense-le (${gestes.join(', ')})`;
+export const tresorPlein = gestes => I(`Trésor plein : ${DEPENSER[gestes[0]]()}`);
 export const manqueP = (p, lettre) => `Manque ${p} ${lettre}`;
 /** Les gestes qui dépensent le trésor, dans l'ordre de la ligne. */
 export const GESTES_TRESOR = Object.freeze(['Poussée', 'Exprimer', 'Déplacer le cœur']);
+/** (Décision 249 c, 7) Le geste, par le nom de son bouton ; le premier qui se fait, un seul. Forme d'avant : « Trésor plein : dépense-le (Poussée, Déplacer le cœur) » ; aucun bouton ne porte ces noms. */
+const DEPENSER = Object.freeze({ Poussée: () => `touche une épingle, puis [${bouton('poussee')}]`, Exprimer: () => 'exprime une carte', 'Déplacer le cœur': () => 'déplace ton cœur, 2 S par pas' });
 /** Un trésor au-dessus du plafond de son cœur : le Lobe gras garde le reste. */
 export const LOBE_EN_PLUS = ' (+ Lobe)';
 /** L'addition du portrait à deux nutriments : ce qui rentre, ce qui part, sur deux lignes (une seule sortait de sa case). */
@@ -512,9 +527,14 @@ const avecSigne = x => (x > 0 ? `+ ${x}` : x < 0 ? `${N} ${-x}` : '± 0');
 
 /** (§ 3.3, point 10) Le réglage : le choix que le prochain pouls prendra, puis son verrou. */
 export const REGLAGE_ATTENDU = 'au prochain pouls';
+/** (Décision 245 c) Ce que dit l'appui long sur un réglage, qu'il ne choisit pas ; sur un bouton qui n'a rien d'autre à dire, son nom. */
+export const lireReglage = (nom, quoi) => `${nom} : ${quoi}. Pour choisir, un toucher bref.`;
+export const lireBouton = nom => `${nom} : pour presser, un toucher bref.`;
+/** (Décision 245 c) À l'arrêt, le choix attend la reprise, et se reprend jusque-là. */
+export const REGLAGE_TENU = 'part à la reprise';
 export const verrouille = secondes => `verrouillé · ${secondes} s`;
 /** La même chose en une ligne, au-dessus d'une rangée du portrait : « Franc en cours · verrouillé · 24 s ». */
-export const etatReglage = (nom, mot) => `${nom} ${CRAN_EN_COURS}${mot ? ` · ${mot}` : ''}`;
+export const etatReglage = (nom, mot) => (mot === REGLAGE_TENU ? `${nom} · ${mot}` : `${nom} ${CRAN_EN_COURS}${mot ? ` · ${mot}` : ''}`);
 
 /** (§ 3.3, point 5) L'aperçu d'un acte. */
 export const fantomeEnCalcul = pour100 => `aperçu ${pour100} %`;

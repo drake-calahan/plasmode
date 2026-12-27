@@ -27,7 +27,9 @@ test('le jugement de 226 (a), graines 3001 à 3200, chez ceux qui agissent et ch
 
 test('fumée : tools/sondes/feuille-t2b12.mjs — une graine, la même qu\'au relevé ; usage refusé', () => {
   const L = mesurer(1, 1, { glisse: true }).filter(r => !r.rate), R = releve('t2b12-trait').filter(r => r.palier === 1); assert.ok(L.length > 0);
-  for (const r of R) assert.deepEqual(L.filter(l => l.taille === r.taille && l.quoi === r.quoi).sort((a, b) => a.tic - b.tic).map(l => Math.round(100 * (l.couvert + l.panneau + l.hors))), r.apres.filter((_, k) => r.graines[k] === 1), `${r.taille} ${r.quoi}`);
+  // (lot T2b-17, décision 240 c : à 390, le Relier de cette graine, manqué au relevé, est donné du premier coup ; rien ne couvre son trait)
+  const neuf = r => (r.taille === 390 && r.quoi === 'relier' ? [0] : []);
+  for (const r of R) assert.deepEqual(L.filter(l => l.taille === r.taille && l.quoi === r.quoi).sort((a, b) => a.tic - b.tic).map(l => Math.round(100 * (l.couvert + l.panneau + l.hors))), [...neuf(r), ...r.apres.filter((_, k) => r.graines[k] === 1)], `${r.taille} ${r.quoi}`);
   assert.equal(noeud(['tools/sondes/feuille-t2b12.mjs']).status, 2);
 });
 
@@ -57,6 +59,7 @@ test('le relevé du Trésor (228 e) : chaque ligne vraie au livre du monde, chez
 test('fumée : tools/sondes/mutations-t2b12.mjs porte la fin du Détour (W), le carnet et la carte de fin (C), la hauteur d\'une feuille (H), le glissement (G), ce que l\'écran annonce (A), la vue (V), la bulle (B), la page (P), l\'alerte et les causes (T), où va le gain (U) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t2b12.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (s, n) => Array.from({ length: n }, (_, k) => `${s}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...suite('W', 13), ...suite('C', 11), ...suite('H', 14), ...suite('G', 11), ...suite('A', 10), ...suite('V', 12), ...suite('B', 4), ...suite('P', 5), ...suite('T', 14), ...suite('U', 12)]); assert.equal(noeud(['tools/sondes/mutations-t2b12.mjs', racine]).status, 2);
-  const R = releve('t2b12-mutations'); assert.deepEqual(R.map(m => m.id), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
+  const vive = id => id !== 'T4' && id !== 'T5';   // (décision 249 c, 5, T2b-19) « Cœur repu » n'est plus au panneau : ces deux-là n'ont plus de code à muter ; forme d'avant : les quatorze T. Le relevé du lot garde les siennes
+  assert.deepEqual(l.map(m => m.id), [...suite('W', 13), ...suite('C', 11), ...suite('H', 14), ...suite('G', 11), ...suite('A', 10), ...suite('V', 12), ...suite('B', 4), ...suite('P', 5), ...suite('T', 14).filter(vive), ...suite('U', 12)]); assert.equal(noeud(['tools/sondes/mutations-t2b12.mjs', racine]).status, 2);
+  const R = releve('t2b12-mutations'); assert.deepEqual(R.map(m => m.id).filter(vive), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
 });

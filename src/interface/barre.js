@@ -2,8 +2,9 @@
 // table d'ordres.js, à la place que la disposition lui garde (hud.js, places.cases), et la ligne d'aide de l'ordre armé avec [Annuler]. Elle ne lit
 // que l'état du contrôle et ne décide de rien : chaque case appelle controle.bouton. Un élément n'est réécrit que s'il change.
 import { CASES, SIGNE_ENVOYER, caseDe, pointsDe } from './ordres.js';
+import { presser } from './appui-bouton.js';
 import { insecable } from './textes/typographie.js';
-import { NOM_BARRE, ENVOYER, ANNULER, LAME_SANS_APPEL, aideOrdre } from './textes/ordres.js';
+import { NOM_BARRE, ENVOYER, ANNULER, lameSansAppel, aideOrdre, lireOrdre } from './textes/ordres.js';
 
 /** Les couleurs de la barre (contrastes essayés : 4,5:1 pour les mots, 3:1 pour les bords ; tests/barre-s2c1.test.mjs). */
 export const COULEURS_BARRE = Object.freeze({
@@ -23,6 +24,7 @@ export const STYLE_BARRE = `
 .hud .ordre:active { background: ${K.fondArmee}; }
 .hud .ordre .signe { display: block; width: calc(22px * var(--e, 1)); height: calc(22px * var(--e, 1)); }
 .hud .ordre .signe svg { display: block; width: 100%; height: 100%; }
+.hud .ordre .signe[data-compte="1"] { width: auto; font-size: var(--t, 14px); line-height: calc(22px * var(--e, 1)); font-weight: 600; white-space: nowrap; }
 .hud .ordre .mot { display: block; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); white-space: nowrap; }
 .hud .ordre[aria-pressed="true"] .mot { font-weight: 700; }
 .hud .ordre[data-prive="1"] { border-style: dashed; }
@@ -39,8 +41,7 @@ export const STYLE_BARRE = `
 @media (forced-colors: active) { .hud .ordre[aria-pressed="true"] { border-color: Highlight; } .hud .ordre[data-propose="1"] { outline: 3px solid Highlight; outline-offset: 2px; } }
 `;
 
-// ce que dit la case de la Lame sans Appel libre, avant qu'on l'arme
-const SANS_APPEL = Object.freeze({ texte: LAME_SANS_APPEL.aide, annuler: false });
+const LAME_ARMEE = Object.freeze({ lame: true });   // au survol, sans Appel libre, la ligne du bas dit ce qu'elle dirait de la Lame armée
 const SVG = 'http://www.w3.org/2000/svg';
 // un signe de la table : ses tracés dans 24 × 24, à la couleur du mot ; sans SVG (un document réduit), rien
 function dessiner(document, parent, signe) {
@@ -63,7 +64,7 @@ function dessiner(document, parent, signe) {
  * La barre, dans `parent` (l'élément .hud), avant `avant` s'il est donné. `boutons` : les boutons qui existent déjà et que la barre reprend
  * ({ lame }) ; `placer(element, rect)` de l'appelant. Rend `{ disposer(d, barre), image(etat, cachee, libres, eclaire, propose) }` : `barre`, les places de
  * casesBarre (vide : pas de barre) ; `cachee` : sous la pioche, ou une feuille qui a pris la place de l'aide ; `libres` : les Appels libres (champ 10 ; sans
- * aucun, la case de la Lame est en tirets, et la ligne du bas dit pourquoi, au survol, au clavier et quand on l'arme : 172 c, 208 b, 5) ; `eclaire` : la Lame armée éclaire une cellule d'une rivale (184 e) ; `propose` : la case qu'une
+ * aucun, la case de la Lame est en tirets, et porte « 0 Appel » ou les secondes qui l'en séparent, `attente` (− 1 : aucun compte ne court) ; la ligne du bas le dit aussi, au survol, au clavier et quand on l'arme : 172 c, 208 b, 5, 249 c, 3) ; `eclaire` : la Lame armée éclaire une cellule d'une rivale (184 e) ; `propose` : la case qu'une
  * proposition fait battre, ou null.
  */
 export function creerBarre({ document, parent, avant = null, controle, placer, boutons = {} }) {
@@ -71,7 +72,6 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
   const montrer = (e, oui) => { if (e.hidden === oui) e.hidden = !oui; };
   const ecrire = (e, t) => { if (e.texteBarre !== t) { e.texteBarre = t; e.textContent = insecable(t); } };
   const attribut = (e, n, v) => { const c = (e.attributsBarre ??= {}); if (c[n] !== v) { c[n] = v; e.setAttribute(n, v); } };
-  const agir = (b, action) => b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
 
   const racine = creer('div', 'barreOrdres', 'barre-ordres');
   racine.style.cssText = 'pointer-events: none';   // (161 i) les trous entre les cases laissent passer le toucher
@@ -80,7 +80,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
   aide.setAttribute('role', 'status'); aide.setAttribute('aria-live', 'polite');
   annuler.setAttribute('type', 'button'); annuler.tabIndex = -1; annuler.textContent = insecable(ANNULER);
   annuler.style.minWidth = '44px'; annuler.style.minHeight = '44px';
-  agir(annuler, () => controle.bouton('annulerOrdre'));
+  presser(annuler, controle, () => controle.bouton('annulerOrdre'));
   if (avant !== null) { parent.insertBefore(racine, avant); parent.insertBefore(ligne, avant); } else { parent.appendChild(racine); parent.appendChild(ligne); }
   racine.hidden = true; ligne.hidden = true;
 
@@ -92,13 +92,14 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
     b.className = 'place ordre'; b.textContent = ''; b.hidden = false;
     b.setAttribute('type', 'button'); b.setAttribute('data-ordre', c.nom); b.tabIndex = -1;
     if (typeof b.removeAttribute === 'function') b.removeAttribute('aria-label');   // le mot de la case est son nom
-    if (repris === null) agir(b, () => controle.bouton('ordre', c.nom));
+    b.lireHud = lireOrdre(c.nom, c.mot);   // (245 c) l'appui long la lit, sans l'armer
+    if (repris === null) presser(b, controle, () => controle.bouton('ordre', c.nom));
     const signe = creer('span', 'signe', null, b), mot = creer('span', 'mot', null, b), touche = creer('span', 'touche', null, b);
     touche.setAttribute('aria-hidden', 'true'); touche.hidden = true; ecrire(touche, c.lettre ?? ''); ecrire(mot, c.mot); dessiner(document, signe, c.signe);
     const venir = ev => { if (ev?.pointerType !== 'touch') survolee = c.nom; }, partir = () => { if (survolee === c.nom) survolee = null; };
     b.addEventListener('pointerenter', venir); b.addEventListener('focus', venir); b.addEventListener('pointerleave', partir); b.addEventListener('blur', partir);
     racine.appendChild(b);
-    return { c, b, signe, mot, touche, envoi: false, lettres: null, prive: false };
+    return { c, b, signe, mot, touche, envoi: false, lettres: null, prive: null };   // `prive` : ce que dit la case sans Appel libre (lameSansAppel), null sinon
   }
   function disposer(d, barre) {
     const P = d.places;
@@ -116,7 +117,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
     montrer(racine, presente);
     if (!presente) montrer(ligne, false);
   }
-  function image(etat, cachee = false, libres = 1, eclaire = 0, propose = null) {
+  function image(etat, cachee = false, libres = 1, eclaire = 0, propose = null, attente = -1) {
     if (!presente) return;
     montrer(racine, !cachee);
     const arme = etat.lame === true ? 'lame' : etat.arme ?? 'appel', envoi = etat.jalons.length > 0 && pointsDe(arme)?.envoi === true;
@@ -125,10 +126,11 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
       attribut(f.b, 'aria-pressed', n === arme ? 'true' : 'false');
       attribut(f.b, 'data-propose', n === propose ? '1' : '0');
       if (f.envoi !== e) { f.envoi = e; ecrire(f.mot, e ? ENVOYER : f.c.mot); dessiner(document, f.signe, e ? SIGNE_ENVOYER : f.c.signe); }
-      const prive = n === 'lame' && !(libres > 0);
-      if (f.prive !== prive) {
-        f.prive = prive; attribut(f.b, 'data-prive', prive ? '1' : '0'); 
-        if (prive) f.b.setAttribute('aria-label', insecable(LAME_SANS_APPEL.nom)); else if (typeof f.b.removeAttribute === 'function') f.b.removeAttribute('aria-label');
+      const prive = n === 'lame' && !(libres > 0) ? lameSansAppel(attente) : null;
+      attribut(f.b, 'data-prive', prive !== null ? '1' : '0');
+      if (f.prive !== prive) {   // (249 c, 3) son compte prend la place de son dessin
+        f.prive = prive; attribut(f.signe, 'data-compte', prive !== null ? '1' : '0');
+        if (prive !== null) { f.signe.textContent = insecable(prive.compte); f.b.setAttribute('aria-label', prive.nom); } else { dessiner(document, f.signe, f.c.signe); if (typeof f.b.removeAttribute === 'function') f.b.removeAttribute('aria-label'); }
       }
       montrer(f.touche, etat.clavier === true && f.c.lettre !== null);
       // (S1-2c2, 164 h) les raccourcis d'une lettre coupés, la case n'annonce plus la sienne et se prend par Tab
@@ -136,7 +138,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
       if (f.lettres !== lettres) { f.lettres = lettres; f.b.tabIndex = lettres ? -1 : 0; attribut(f.b, 'aria-keyshortcuts', lettres ? f.c.lettre ?? '' : ''); }
     }
     // la ligne d'aide, à la hauteur de celle du carnet ; une feuille ou une question ouverte prend cette place
-    const a = cachee || etat.feuille || etat.question ? null : aideOrdre(etat, libres, eclaire) ?? (survolee === 'lame' && !(libres > 0) ? SANS_APPEL : null);
+    const a = cachee || etat.feuille || etat.question ? null : aideOrdre(etat, libres, eclaire, attente) ?? (survolee === 'lame' && !(libres > 0) ? aideOrdre(LAME_ARMEE, 0, 0, attente) : null);
     montrer(ligne, a !== null);
     if (a !== null) { ecrire(aide, a.texte); montrer(annuler, a.annuler); }
   }
