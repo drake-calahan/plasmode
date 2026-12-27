@@ -1150,13 +1150,18 @@ function panneauStock(vue, ob, p) {
 
 // (sprint S1, lot S1-1d, § 3.5) le panneau Objectif de la sortie du cœur (type 11, champ 44)
 // (décision 230 e) `sortie` : celle de creerSortie (reperes.js), les pas qui restent ; sans elle, ou sans chemin, l'étape se tait
-const ETAPE_SORTIE = memoire(PANNEAU_SORTIE.etape);
+const ETAPE_SORTIE = memoire(PANNEAU_SORTIE.etape), COURT_SORTIE = memoire((n, sec) => PANNEAU_SORTIE.court(n, 10 * sec));
 function panneauSortie(vue, p, sortie) {
   const OA = vue.objectifActe, mil = Math.max(0, Math.min(1000, Math.round(OA[OA_PROGRES]))) | 0, reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
   p.but = PANNEAU_SORTIE.but; p.condition = PANNEAU_SORTIE.condition; p.etape = sortie && sortie.pas > 0 ? ETAPE_SORTIE(sortie.pas) : ''; p.issue = '';
   p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
   p.pastilles.faites = 0; p.pastilles.total = 0; p.progres = mil;
   return p;
+}
+/** Sa ligne au téléphone, une fois plié : les pas qui restent et le temps ; sans l'un, l'autre seul. */
+function courtSortie(vue, p, sortie) {
+  const fin = vue.objectifActe[OA_FIN];
+  return p.etape === '' || fin < 0 ? p.etape || p.temps : COURT_SORTIE(sortie.pas | 0, Math.floor(Math.max(0, fin - vue.tic) / 10) | 0);
 }
 
 // ---------------------------------------------------------------- les feuilles
@@ -1461,8 +1466,8 @@ export function texteFantome(vue, c) {
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
   // (décision 184 b) une Poussée se paie au Trésor, hors des quatre termes du pouls : son prix d'abord ; (182 c) celui du chemin qu'elle fera (champ 56)
   const P = PP_APERCU * PP_LARGEUR, n = c.type === 'pousser' ? vue.cheminsPoussee[P + PP_N] : 0;
-  // (T2b-4, 197 f) le trajet du cœur se paie au Trésor, hors des termes du pouls : « ton sucre ne change pas » se lisait à côté de « 38 S »
-  const termes = c.type === 'deplacerCoeur' && F[0] === 0 && F[1] === 0 && F[2] === 0 && F[3] === 0 ? GAIN_INCHANGE : c.type === 'pousser' ? effetPoussee(n, n * vue.cheminsPoussee[P + PP_PRIX] / 1000, F[0], F[1], F[2], F[3]) : effetNomme(F[0], F[1], F[2], F[3]);
+  // (T2b-4, 197 f) le trajet du cœur se paie au Trésor, hors des termes du pouls : « ton sucre ne change pas » se lisait à côté de « 38 S » ; sous un demi S aussi, comme les termes s'arrondissent
+  const termes = c.type === 'deplacerCoeur' && Math.max(Math.abs(F[0]), Math.abs(F[1]), Math.abs(F[2]), Math.abs(F[3])) < 0.5 ? GAIN_INCHANGE : c.type === 'pousser' ? effetPoussee(n, n * vue.cheminsPoussee[P + PP_PRIX] / 1000, F[0], F[1], F[2], F[3]) : effetNomme(F[0], F[1], F[2], F[3]);
   // (décision 190 h) une coupe qui tue laisse une plaie où rien ne naît, chez toi non plus : le joueur neuf l'apprenait quand ses bras s'y arrêtaient
   const plaie = c.type === 'couper' && (morts.length > 0 || F[AF_MEURENT] > 0) ? `\n${PLAIE_DE_COUPE}` : '';
   // (T2b-1b, 5) [Rétracter] : les cellules qui partent, et ce que leur fonte rend au corps (champ 45)
@@ -2996,6 +3001,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const effective = pause ? null : vitesse?.effective ?? null;
   m.temps.vitesse = d.u1 ? VITESSE_U1(vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0)
     : VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
+  // (décision 230) au téléphone, l'Objectif du dédale se plie : sa ligne (null : il ne se plie pas), et s'il l'est
+  m.objectifCourt = d.portrait && d.panneaux && (vue.objectifActe?.[OA_TYPE] | 0) === 11 && m.bandeau.panneau !== null ? courtSortie(vue, m.bandeau.panneau, versSortie) : null; m.objectifPlie = e.objectifPlie === true;
   m.lentille.active = (e.lentille | 0) > 0;
   m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille, gain) : feuilleDe(vue, e.feuille, { gain });
   m.question = garder ? questionGardee(t.question, vue, e.question, e.attendus) : questionDe(vue, e.question, e.attendus);
@@ -3219,6 +3226,11 @@ export const STYLE = `
 .hud .objectif[data-vif="1"] .barre > div { width: 0; height: 100%; background: #ffd27a; }
 .hud .objectif.u1 { height: auto !important; overflow: visible; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-left: calc(4px * var(--e, 1)) solid #ffd27a; border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: left; }
 .hud .objectif.u1 .kicker { font-size: var(--t, 14px); letter-spacing: 0.12em; text-transform: uppercase; color: #ffd27a; font-weight: 600; }
+.hud .objectif.u1[data-plie="1"] { width: auto !important; }
+.hud .objectif.u1[data-plie="1"] .court { margin-top: 2px; white-space: nowrap; }
+.hud .objectif.u1:is([data-plie="0"], [data-plie="1"]) .kicker { display: flex; justify-content: space-between; gap: 12px; }
+.hud .objectif.u1:is([data-plie="0"], [data-plie="1"]) .kicker::after { content: '\\203a'; transform: rotate(90deg); }
+.hud .objectif.u1[data-plie="0"] .kicker::after { transform: rotate(-90deg); }
 .hud .objectif.u1 .but { margin-top: 2px; line-height: 1.3; white-space: normal; }
 .hud .objectif.u1 .doux { margin-top: 2px; color: #c9c1ab; white-space: normal; }
 .hud .objectif.u1 .etapes { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
@@ -3573,7 +3585,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   let jaugeEco = -1;
   const objectif = creer('div', 'place etage2', 'objectif', hud);
   // (J3, lot I2b, § 2.3) toucher l'objectif abrégé ouvre la fiche de l'objectif (le contrôle la refuse hors de l'acte II)
-  objectif.addEventListener('click', () => controle.bouton('objectif'));
+  // (décision 230) au téléphone, celui du dédale se plie et se rouvre à la place (`pliable` : il a une ligne courte)
+  let pliable = false;
+  objectif.addEventListener('click', () => controle.bouton(pliable ? 'plierObjectif' : 'objectif'));
   const objectif1 = creer('span', 'ligne', null, objectif), objectif2 = creer('span', 'ligne', null, objectif);
   // (lot U1a, U1-2) le panneau Objectif de l'acte I en paysage (disposition u1) : le mot « Objectif », le but en gros, la
   // condition, les pastilles et l'étape, le temps restant, la barre du progrès ; caché hors de u1 (les deux lignes d'avant)
@@ -3582,6 +3596,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const obCondition = creer('div', 'doux', 'objectif-condition', objectif), obEtapes = creer('div', 'etapes', 'objectif-etapes', objectif);
   const obPastilles = creer('span', 'pastilles', 'objectif-pastilles', obEtapes), obEtape = creer('span', null, 'objectif-etape', obEtapes);
   const obTemps = creer('div', 'doux', 'objectif-temps', objectif), obIssue = creer('div', 'doux', 'objectif-issue', objectif), obBarre = creer('div', 'barre', 'objectif-barre', objectif);
+  const obCourt = creer('div', 'court', 'objectif-court', objectif);
   const obRemplie = creer('div', null, null, obBarre), pastilles = [];
   let largeurBarre = -1;
   // les boutons de coin et de marge
@@ -3722,9 +3737,11 @@ export function creerHud({ document = globalThis.document, racine, controle, com
 
   // (lot U1a, U1-2) le panneau Objectif : ses textes, une pastille par étape (pleine quand elle est faite), la barre en
   // centièmes du progrès (une largeur écrite d'avance par centième : le redessin n'alloue rien)
-  function panneauObjectif(p) {
-    const vu = p !== null;
-    montrer(obTitre, vu); montrer(obBut, vu); montrer(obBarre, vu);
+  function panneauObjectif(p, court, ferme) {
+    const titre = p !== null;
+    pliable = titre && court !== null; const plie = pliable && ferme, vu = titre && !plie;
+    attribut(objectif, 'data-plie', plie ? '1' : pliable ? '0' : ''); montrer(obCourt, plie); if (plie) { poser(obTitre, p.titre); poser(obCourt, court); }
+    montrer(obTitre, titre); montrer(obBut, vu); montrer(obBarre, vu);
     montrer(obCondition, vu && p.condition !== ''); montrer(obTemps, vu && p.temps !== ''); montrer(obIssue, vu && p.issue !== '' && p.issue !== undefined); montrer(obEtapes, vu && p.etape !== '');
     if (!vu) return;
     poser(obTitre, p.titre); poser(obBut, p.but); poser(obCondition, p.condition); poser(obEtape, p.etape); poser(obTemps, p.temps); poser(obIssue, p.issue ?? '');
@@ -3856,7 +3873,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     poser(objectif1, vif !== null ? vif.texte : pan === null && b.objectif ? b.objectif[0] : ''); poser(objectif2, pan === null && b.objectif ? b.objectif[1] : '');
     montrer(objectif1, pan === null); montrer(objectif2, pan === null);
     montrer(objectif, pan !== null || b.objectif !== null);
-    panneauObjectif(pan);
+    panneauObjectif(pan, m.objectifCourt ?? null, m.objectifPlie);
     attribut(objectif, 'data-vif', vif !== null ? '1' : '0'); attribut(objectif, 'data-alerte', vif !== null && vif.alerte ? '1' : '0');
     if (vif !== null) { montrer(obBarre, true); remplirBarre(vif.progres); }
     // les boutons

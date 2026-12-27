@@ -69,9 +69,9 @@ test('fumée : tools/sondes/regles-t31.mjs — chaque règle se charge, le fichi
   const l1 = (regle, graine, etat) => ({ joueur: 'laroute', regle, graine, etat, tic: 100, avancement: 1, nees: 10, seules: 4, odeur: 2, pas: { commande: 3, faim: 1, refuge: 0, morceau: 0 }, faim: 5, faimPayable: 1, pouls: 10, ordres: { arrives: 1, perdus: 0 }, appels: 1, immobiles: 0 });
   const R = REGLES.resumer([l1('base', 1, 'gagne'), l1('base', 2, 'perdu'), l1('droit', 1, 'perdu'), l1('droit', 2, 'perdu')]).find(o => o.regle === 'droit'); assert.deepEqual([R.parties, R.gagnees, R.plus, R.moins], [2, 0, 0, 1]);
 });
-test('fumée : tools/sondes/mutations-t31.mjs porte l\'ordre dans les règles (O), l\'affamé qui court (C), l\'écran (E), ce que l\'aperçu dit (D), les repères (R), la ligne et la feuille (L), rien ne part seul (F) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les donne toutes prises', () => {
+test('fumée : tools/sondes/mutations-t31.mjs porte l\'ordre dans les règles (O), l\'affamé qui court (C), l\'écran (E), ce que l\'aperçu dit (D), les repères (R), la ligne et la feuille (L), l\'Objectif plié (P), rien ne part seul (F) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t31.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (s, n) => Array.from({ length: n }, (_, k) => `${s}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...suite('O', 13), ...suite('C', 10), ...suite('E', 18), ...suite('D', 12), ...suite('R', 18), ...suite('L', 6), ...suite('F', 5)]); assert.equal(noeud(['tools/sondes/mutations-t31.mjs', racine]).status, 2);
+  assert.deepEqual(l.map(m => m.id), [...suite('O', 13), ...suite('C', 10), ...suite('E', 18), ...suite('D', 12), ...suite('R', 18), ...suite('L', 6), ...suite('P', 11), ...suite('F', 5)]); assert.equal(noeud(['tools/sondes/mutations-t31.mjs', racine]).status, 2);
   const R = releve('t31-mutations'); assert.deepEqual(R.map(m => m.id), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
 });

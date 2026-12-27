@@ -86,12 +86,13 @@ export const LIGNES_DEPLACER = gele({
 const MARCHE_LONGUE = 1800;
 // (Décision 230 a à c, lot T3-1) `auDela` : les pas qui restent là où ton corps n'est pas encore, dits à part ; `payes` : ceux qu'il a payés dans la jumelle (0 : pas encore su) ; les autres sont gratuits et
 // lents. Un bras qui se retire ne perd plus l'ordre : forme d'avant, « il n'arrivera pas : ce bras se retire avant ».
-// (Décision 230 c) `court` : là où il paie tant que son Trésor a de quoi, et va gratuit et lent en dessous ; au-delà de trois minutes, ce qu'il paiera n'est pas su, la règle se dit à sa place.
+// (Décision 230 c) `court` : là où il paie tant que son Trésor a de quoi, et va gratuit et lent en dessous ; au-delà de trois minutes, et tant que la jumelle calcule, ce qu'il paiera n'est pas su : la
+// règle se dit à sa place. Forme d'avant, en calcul : « gratuit », et un joueur neuf a payé 78 pas.
 function trajetDit({ pas, auDela = 0, payes = 0, duree = 0, cout, tresor, court = false }) {
   if (pas === 0) return auDela > 0 ? `il attend ici que ton corps avance : encore ${entier(auDela)} pas` : 'il y est déjà';
   if (duree < 0) return `${entier(pas)} pas · ce bras se retire avant : il attendra au bout`;
   const su = duree > 0 && duree < MARCHE_LONGUE, moitie = su && payes > 0 && payes < pas, reste = pas - payes;
-  const prix = court && duree >= MARCHE_LONGUE ? '2\u00a0S par pas tant que ton Trésor en a, puis gratuit et lent' : moitie ? `${entier(cout / 1000)} S pour ${entier(payes)}, ${reste === 1 ? 'l\'autre gratuit et lent' : `les ${entier(reste)} autres gratuits et lents`}` : cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : 'gratuit';
+  const prix = court && !su ? '2\u00a0S par pas tant que ton Trésor en a, puis gratuit et lent' : moitie ? `${entier(cout / 1000)} S pour ${entier(payes)}, ${reste === 1 ? 'l\'autre gratuit et lent' : `les ${entier(reste)} autres gratuits et lents`}` : cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : 'gratuit';
   return `${entier(pas)} pas · ${prix} · ${dureeTrajet(duree, su)}${auDela > 0 ? `, puis il attend que ton corps avance : encore ${entier(auDela)} pas` : ''}`;
 }
 const dureeTrajet = (duree, su) => `${su ? dureeDite(Math.max(1, Math.round(duree / 10))) : duree > 0 ? `plus de ${MARCHE_LONGUE / 600} min` : 'durée en calcul'}`;
@@ -451,7 +452,9 @@ export const LIGNE_RAID = 'Elle coupera ce pont. Un second chemin te garde la co
 // (sprint S1, lot S1-1d, § 3.5) Le panneau Objectif du Dédale (type 11, « sortie ») à la grammaire d'U1 : le but, où aller, ce qui
 // est fait (OA_PROGRES), le temps restant. Avant, à la disposition du J2 : « Sortir le cœur · 40 % ». (Décision 230 e, lot T3-1) L'étape dit les pas qui restent,
 // comptés à chaque pas du cœur (reperes.js, creerSortie). Forme d'avant : « Fait à 42 % », qui reculait sans raison dite.
-export const PANNEAU_SORTIE = gele({ but: 'Sors ton premier cœur', condition: 'Mène-le hors du dernier cercle de murs.', etape: n => `Encore ${entier(n)} pas jusqu'à la sortie` });
+export const PANNEAU_SORTIE = gele({ but: 'Sors ton premier cœur', condition: 'Mène-le hors du dernier cercle de murs.', etape: n => `Encore ${entier(n)} pas jusqu'à la sortie`,
+  // au téléphone, plié (dès le premier ordre) : sa seule ligne
+  court: (n, tics) => `Encore ${entier(n)} pas · ${duree(tics)}` });
 /** (Décision 230 e) Le nom de la sortie, sous sa flèche, sur la carte. */
 export const SORTIE = 'Sortie';
 export const PANNEAU_STOCK = gele({
