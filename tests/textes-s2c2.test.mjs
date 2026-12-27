@@ -97,7 +97,7 @@ test('166 (g) : « Azur a dévoré ton cœur » dit sa cause à la carte de fin,
     const s = creerSuiviAzur(), trame = (tic, evenements = []) => suivreAzur(vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [], tic, evenements, objectif: { id: F.OBJECTIFS.rivale, fin: 6000 }, j2: { ...codeAzur(CORPS.length, AZUR.length), voies: [0, pas, 40, 0] } })), s);
     trame(300); trame(310, [{ type: 'devore', a1: F.JOUEUR, a2: 2 }]);
     const carte = { genre: 'lieu', victoire: false, rang: rangLieu('contact'), cause, tic: 2541, pic: 170, boutons: ['rejouer'], choix: null, azur: s }, lignes = carteFinLieuModele(carte).lignes;
-    assert.ok(lignes.some(l => new RegExp(`Azur a pressé ton cœur ${pas} s de suite, puis l'a dévoré`).test(l)), `${cause}, ${pas} : ${lignes.join(' | ')}`);
+    assert.ok(lignes.some(l => new RegExp(`Azur a pressé ton cœur ${pas} s, puis l'a dévoré`).test(l)), `${cause}, ${pas} : ${lignes.join(' | ')}`);   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « 4 s de suite, puis l'a dévoré »)
   }
 });
 

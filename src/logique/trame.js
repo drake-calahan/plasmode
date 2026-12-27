@@ -30,6 +30,7 @@
 // 20 à 35 sont écrits depuis l'état déclaré du J2 (monde.etatJ2, org.etatJ2 et les champs j2) ; le champ 22 n'est écrit
 // que par une trame republiée (partie.js, republierTrame : E.republiee), 0 dans la trame d'un tic.
 
+import { ouverte } from './monde.js';
 import { ecrireSitesTrame } from './organes/sites-organe.js';
 import {
   disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, PROPRIO_MUR, VIDE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES,
@@ -41,10 +42,11 @@ import {
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, CASE_GREFFE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
-  GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE, VO_FAIMS,
-  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
+  GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE, VO_FAIMS, VO_REDESCEND,
+  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_SUIT, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU,
+  SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, PR_LARGEUR,
   PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_LARGEUR,
   CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
 } from './trame-format.js';
@@ -58,9 +60,10 @@ import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireComptes } from './comptes.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
-import { cheminDuCoeur, coeurIrait, plafondCoeur } from './coeur.js';
+import { cheminDuCoeur, coeurIrait, plafondCoeur, partsPromises, PROMESSES, DELAI_SECOND } from './coeur.js';
 import { plaiesVisees, solEnPlaie, porteeLame } from './coupe.js';
 import { ecrireChemin, prixCellule } from './poussee.js';
+import { suiviDe } from './viser-coeur.js';
 import { notionOuverte } from './commandes.js';
 import { choisitSaPousse, porteeSeule } from './pointes.js';
 import { tache } from './sol.js';
@@ -190,10 +193,10 @@ function ranger(E, type, a1, a2, a3) {
 // (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32 ;
 // (sprint S1, lot S1-1b) et 34, l'ordre invalide, plus 16 fois sa cause quand c'est un Relier (158 d, tâche S1-2a2 : 34, CAUSES_RELIER) ;
 // 33 porte le rang du jalon refusé d'une Route, ou les cellules du passage trop long d'un Relier (plus de 20) ; (lot T2b-1a) 36 à 41, ce qui bouche le chemin d'une
-// Poussée, leur détail (poussee.js)
-const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_LONGUEUR = 33, REFUS_CHEMIN = 36, PAR_CAUSE = 16;
+// Poussée, leur détail (poussee.js) ; (décision 203 d) 3, « cœur », la cellule du cœur qui a arrêté la coupe
+const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_LONGUEUR = 33, REFUS_CHEMIN = 36, REFUS_COEUR = 3, PAR_CAUSE = 16;
 const detailRefus = (e, r) => (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? e.org | 0 : r === REFUS_ORDRE ? (e.org | 0) + PAR_CAUSE * (e.cause | 0)
-  : r === REFUS_LONGUEUR ? (e.cause === CAUSES_RELIER.loin ? e.cellules : e.rang) | 0 : r >= REFUS_CHEMIN ? e.detail | 0 : e.epingle | 0);
+  : r === REFUS_LONGUEUR ? (e.cause === CAUSES_RELIER.loin ? e.cellules : e.rang) | 0 : r >= REFUS_CHEMIN || r === REFUS_COEUR ? e.detail | 0 : e.epingle | 0);
 // a3 de l'événement fusion (lot R8) : round(S) + 65 536·round(P) du trésor passé, bornés
 function tresorFusion(t) {
   if (t === undefined || t === null) return 0;
@@ -276,6 +279,8 @@ function coderJ2(E, e, T, L) {
     case 'relierTombe': if ((e.org | 0) === 1) ranger(E, T, e.epingle | 0, e.cause | 0, e.milieu | 0); break;
     // décision 161 (k), tâche S1-2c3 : l'Appel posé sur une odeur suit le flocon (odeur.js ne publie que pour l'organisme 1)
     case 'odeurSuivie': ranger(E, T, e.epingle | 0, e.gisement - 1, (e.y | 0) * L + (e.x | 0)); break;
+    // décision 212 (a), lot T2b-7 (viser-coeur.js ne publie que pour l'organisme 1)
+    case 'coeurHorsDeVue': ranger(E, T, e.epingle | 0, 0, (e.y | 0) * L + (e.x | 0)); break;
     // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
     case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
     // sprint S1, § 2.16 : la cellule rompue du joueur et sa cause (rupture.js ne publie que pour l'organisme 1)
@@ -572,6 +577,7 @@ function ecrireJ3(v, monde, org) {
   const po = v.cheminsPoussee;
   if (org !== null && monde.etatJ2 !== undefined) ecrireChemin(monde, 1, po, 0); else po.fill(0, 0, PP_LARGEUR);
   po.fill(0, PP_APERCU * PP_LARGEUR);
+  ecrireSeconds(monde, org, v.seconds);   // 58 (décision 203 d) : les parts promises à un second cœur, et ceux des rivales ; `presse` s'écrit avec le champ 51
   // 59 (décision 199 b) : le bras qui sert chaque Appel du joueur, et son passage
   ecrirePassages(monde, org, v.passages);
   const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
@@ -643,6 +649,7 @@ function ecrireOrdres(monde, org, t, tic) {
     if (usureM > 0 && type === TYPE_MORSURE && e.vu !== undefined) {
       const sans = tic - e.vu; t[b + OR_SANS_PROGRES] = sans; t[b + OR_RESTE] = sans < usureM ? usureM - sans : 0;
     }
+    if (type === TYPE_ETENDUE || type === TYPE_MORSURE) t[b + OR_SUIT] = suiviDe(org, e.n);   // (décision 212 a)
   }
 }
 
@@ -685,14 +692,15 @@ function rivaleVisee(monde) {
 // Champ 47 (lot V1 du J3, décision 148 b ; trame-format.js, VO_*) : à l'objectif rivale du lieu, le plus long compte de
 // pas de merci (monde.etatJ2.mercis, traiter.js) d'un cœur du premier organisme de la souche visée envers le joueur, borné
 // à MERCI.pas ; MERCI.pas ; ses cellules vivantes ; la brèche coupée (etatJ2.brecheC) et le siège (assiegee, la règle de
-// traiter.js, sans masque de pénombre : celle qui fait compter les pas), et les pas de faim de ce compte (coups.js, noterFaims). −1 partout ailleurs.
+// traiter.js, sans masque de pénombre : celle qui fait compter les pas), les pas de faim de ce compte (coups.js, noterFaims), et s'il redescend
+// (décision 210-1). −1 partout ailleurs.
 function ecrireVoies(monde, az, vo) {
   if (az === null) { vo[VO_PRESSION] = -1; vo[VO_PAS] = -1; vo[VO_RESTE] = -1; vo[VO_SIEGE] = -1; return; }
   const J = monde.etatJ2, M = J.mercis;
-  const sue = J.lieu.conduite === 1; let p = 0, faims = sue ? 0 : -1;
-  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) { p = l.compte; if (sue) faims = az.etatJ2.coups.faims[a]; } }
+  const sue = J.lieu.conduite === 1; let p = 0, faims = sue ? 0 : -1, baisse = 0;
+  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) { p = l.compte; baisse = l.redescend; if (sue) faims = az.etatJ2.coups.faims[a]; } }
   vo[VO_PRESSION] = p < MERCI.pas ? p : MERCI.pas; vo[VO_PAS] = MERCI.pas; vo[VO_RESTE] = az.n;
-  vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0) | (faims < 0 ? 0 : (faims + 1) << VO_FAIMS);
+  vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0) | (faims < 0 ? 0 : (faims + 1) << VO_FAIMS) | (baisse === 1 ? VO_REDESCEND : 0);
 }
 
 // (décision 163 i) Un lambeau de la rivale visée `az` (un corps sans cœur : tDelie, composerCorps) ne la nourrit plus, et l'écran l'éteint : la
@@ -710,6 +718,7 @@ const VIVRES_COEUR = new Int32Array(2);
 function ecrireVivres(monde, az, org, v) {
   const vi = v.vivres;
   for (let c = 0; c < VI_LARGEUR; c++) vi[c] = -1;
+  for (let c = 0; c < PR_LARGEUR; c++) v.presse[c] = -1;
   if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }
   ecrireCoups(az.etatJ2.coups, v.coups);
   if (org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);
@@ -725,9 +734,56 @@ function ecrireVivres(monde, az, org, v) {
   }
   if (choisi < 0) return;
   const c = cs[choisi].cellule;
-  if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
+  if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; ecrirePresse(monde, az, c, v.presse); }
   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
   vi[VI_FAIM] = affamee(az, vivres(monde, az)) ? 1 : 0;
+}
+
+// Champ 58, `presse` (décision 203 d ; trame-format.js, PR_*) : des cellules d'Azur qui touchent son cœur `c`, et de la sienne (décision 210-2) (celles que lit la merci, traiter.js,
+// evaluerMercis), celle où tes cellules sont le plus près de passer sa tenue : la force (contactPression : la somme de tes cellules, la sienne ôtée) et la tenue du dernier pas de
+// contact, gardées par contact.js.
+function ecrirePresse(monde, az, c, pr) {
+  const { proprio, voisin, mur, pasX, pasY } = monde, F = monde.travail.contactPression, R = monde.travail.contactTenue;
+  let mieux = -1, combien = 0;
+  for (let d = 0; d <= 8; d++) {
+    const j = d === 8 ? c : c + voisin[d];
+    if (proprio[j] !== az.id || (d < 8 && !ouverte(monde, c, d)) || !(R[j] > 0)) continue;
+    let n = 0;
+    for (let e = 0; e < 8; e++) if (proprio[j + voisin[e]] === 1 && (mur[j + pasX[e]] | mur[j + pasY[e]]) === 0) n++;
+    if (n === 0 || (mieux >= 0 && F[j] - R[j] <= F[mieux] - R[mieux])) continue;
+    mieux = j; combien = n;
+  }
+  if (mieux < 0) return;
+  pr[PR_X] = mieux % monde.L; pr[PR_Y] = (mieux / monde.L) | 0; pr[PR_CELLULES] = combien; pr[PR_PRESSE] = F[mieux] > R[mieux] ? 1 : 0;
+  pr[PR_FORCE] = F[mieux] > 0 ? Math.round(100 * F[mieux]) : 0; pr[PR_TENUE] = Math.round(100 * R[mieux]);
+}
+
+// Champ 58, `seconds` (décision 203 d ; trame-format.js, SC_*) : les parts promises à un second cœur, du joueur d'abord, puis des rivales, sous le masque de ce qu'il voit ; et les
+// seconds cœurs des rivales, là où il les voit. Lu par la règle même (coeur.js, partsPromises) ; rien n'y est écrit.
+function ecrireSeconds(monde, org, t) {
+  t.fill(0);
+  if (org === null) return;
+  const O = monde.organismes, P = PROMESSES, L = monde.L;
+  let r = 0;
+  for (let id = 1; id < O.length; id++) {
+    const o = O[id], mien = id === 1, n = partsPromises(monde, o, mien ? null : org.revele);
+    for (let p = 0; p < n && r < SC_LIGNES; p++) {
+      const c = mien ? P.place[p] : P.vue[p], b = SC_LARGEUR * r;
+      if (c < 0) continue;
+      t[b + SC_ORG] = id; t[b + SC_ETAT] = P.etat[p]; t[b + SC_X] = c % L; t[b + SC_Y] = (c / L) | 0; t[b + SC_TIC] = P.depuis[p] + DELAI_SECOND;
+      t[b + SC_CELLULES] = mien ? P.cellules[p] : P.vues[p]; t[b + SC_ENTIERE] = mien || P.vues[p] === P.cellules[p] ? 1 : 0;
+      // (les corps se comptent aux tics ≡ 9 : une coupe des dix tics d'avant l'a détachée)
+      t[b + SC_COUPEE] = o.etat.ticCoupe <= P.depuis[p] && o.etat.ticCoupe > P.depuis[p] - 10 ? 1 : 0;
+      r++;
+    }
+    const cs = o.etat.coeurs;
+    for (let h = 0; h < cs.length && !mien && r < SC_LIGNES; h++) {
+      const c = cs[h].cellule, b = SC_LARGEUR * r;
+      if (cs[h].provisoire !== 1 || c < 0 || org.revele[c] !== 1) continue;
+      t[b + SC_ORG] = id; t[b + SC_ETAT] = coeurCompte(cs, h) ? ETATS_SECOND.compte : ETATS_SECOND.ne; t[b + SC_X] = c % L; t[b + SC_Y] = (c / L) | 0;
+      r++;
+    }
+  }
 }
 
 // Champ 54 (décision 194 d ; trame-format.js, CJ_*) : le relevé des coups du joueur sur la rivale visée, tenu par la règle (coups.js), recopié.

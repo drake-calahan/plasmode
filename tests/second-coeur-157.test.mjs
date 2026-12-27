@@ -22,12 +22,15 @@ const premier = { x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }, secon
 const lire = (o = {}) => creerLecteur().lire(trameEveil({ corps: [...RELIE, ...PART], coeurs: [premier, second], gisements: [], taches: [], epingles: [], jetons: { libres: 2 }, tic: 300, delie: { n: 0, x: 0 }, ...o }));
 const dit = r => r.annonces().map(a => a.texte);
 
-test('157 (m), N8 : le second cœur s\'annonce à sa naissance, porte son nom tant qu\'il bat, et sa fin est dite', () => {
+// refondu à la décision 203 (d), cahier du J3, § 0.85, 203-5 : son nom se lit dix-huit secondes, le temps qu'a duré son compte à rebours, qui a pris cette place ; ensuite son
+// disque le montre. Forme d'avant : il porte son nom tant qu'il bat (au tic 400, le nom reste)
+test('157 (m), N8 : le second cœur s\'annonce à sa naissance, porte son nom, et sa fin est dite', () => {
   const r = creerRessenti();
   r.trame(lire({ tic: 200, coeurs: [premier] })); assert.deepEqual([dit(r), r.modele.coeurs], [[], []]);
   r.trame(lire({ tic: 201, evenements: [{ type: 'coeurProvisoire', a1: 1, a2: 52 * L + 76, a3: 1 }] }));
   assert.deepEqual(dit(r), [T.SECOND_NE]); assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[76, 52, T.SECOND_COEUR]]);
-  r.trame(lire({ tic: 400 })); assert.deepEqual([dit(r), r.modele.coeurs.length], [[], 1], 'le nom reste');
+  r.trame(lire({ tic: 381 })); assert.deepEqual([dit(r), r.modele.coeurs.length], [[], 1], 'le nom reste');
+  r.trame(lire({ tic: 400 })); assert.deepEqual([dit(r), r.modele.coeurs.length], [[], 0], 'puis son disque suffit');
   r.trame(lire({ tic: 401, coeurs: [premier], evenements: [{ type: 'coeurFondu', a1: 1, a2: 0, a3: 1 }] }));
   assert.deepEqual([dit(r), r.modele.coeurs], [[T.SECOND_FONDU], []]);
   // il meurt : sa fin n'est pas celle du premier

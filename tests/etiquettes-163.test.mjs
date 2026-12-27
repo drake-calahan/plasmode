@@ -46,7 +46,8 @@ test('163 (c) : la liste des genres est complète : chaque mot que les trois mod
   const appels = [...lire('ecran-j2').matchAll(/(?<!function )\betiquette\((.*)\);/g)], nommes = appels.map(m => /'(\w+)', \w+$/.exec(m[1])?.[1]);
   assert.equal(appels.length, 6); for (const g of nommes) { assert.ok(g); genres.add(g); }
   assert.deepEqual([...genres].filter(g => !Object.hasOwn(SUJETS, g)), []);
-  assert.equal(genres.size, 18, [...genres].join(' '));   // (refondu à la décision 172 (c), point 5 : « reste », les restes gris d'une rivale ; avant : 17)
+  // (refondu à la décision 203 (d), § 0.85 : « second », le compte à rebours de ta part détachée ; avant : 18)
+  assert.equal(genres.size, 19, [...genres].join(' '));   // (refondu à la décision 172 (c), point 5 : « reste », les restes gris d'une rivale ; avant : 17)
     // les cinq autres (vide, objectif, menace, marque, fleche) n'ont pas de genre dans la scène
 });
 

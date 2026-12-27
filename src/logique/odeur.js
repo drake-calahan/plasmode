@@ -22,6 +22,7 @@ import { publier } from './monde.js';
 import { tache, gisementRevele } from './sol.js';
 import { choisitSaPousse } from './pointes.js';
 import { sousLampe } from './observateur.js';
+import { viseUnCoeur } from './viser-coeur.js';
 import { viserFlocon, finirSurFlocon, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_ROUTE, VERROUILLE } from './intention.js';
 
 const lue = { cx: 0, cy: 0, rayon: 0, classe: 0 };
@@ -34,7 +35,7 @@ export function suivreOdeurs(monde) {
   const org = monde.organismes[1], liste = org.etat.intentions, J = org.etat.jetons;
   if (!choisitSaPousse(monde, org)) return;   // un lieu sans la donnée du sprint S1 garde l'Appel vers le sol : ses journaux se rejouent
   for (let r = 0; r < liste.length; r++) suivre(monde, org, r, n);
-  for (let a = 0; a < J.length; a++) if (J[a].etat === VERROUILLE && J[a].x >= 0 && J[a].type === TYPE_ETENDUE) {
+  for (let a = 0; a < J.length; a++) if (J[a].etat === VERROUILLE && J[a].x >= 0 && J[a].type === TYPE_ETENDUE && !viseUnCoeur(org, 0, a)) {
     const c = floconSuivi(monde, org, J[a].x, J[a].y, n, dejaAppele);
     if (c >= 0) { J[a].x = c % monde.L; J[a].y = (c / monde.L) | 0; J[a].type = TYPE_GISEMENT; annoncer(monde, 0, c); }
   }
@@ -44,6 +45,7 @@ export function suivreOdeurs(monde) {
 function suivre(monde, org, r, n) {
   const t = org.etat.intentions[r];
   if (t.type === TYPE_ETENDUE) {
+    if (viseUnCoeur(org, t.n, -1)) return;   // (décision 212 a : elle vise un cœur, pas une odeur)
     const c = floconSuivi(monde, org, t.x, t.y, n, dejaAppele);
     if (c >= 0) { viserFlocon(monde, org, r, c); annoncer(monde, t.n, c); }
   } else if (t.type === TYPE_ROUTE) {

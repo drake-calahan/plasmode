@@ -226,6 +226,55 @@ export const SECOND_COEUR = 'Second cœur';
 export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra ce que ton Trésor peut tenir.';
 export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a fondu dans le premier.';
 export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps ne se nourrit plus.';
+/**
+ * (Décision 203 d, 203-1) La part détachée à qui la règle promet un second cœur (seconds.js) : son compte à rebours, et à l'étroit ; `souche` : celle de la rivale, 0 pour la
+ * tienne ; `n` : ses cellules, quand tu les vois toutes (0 sinon). Quinze au moins : le nombre que la règle demande (coeur.js, composerCorps). Puis ses fins.
+ */
+export const SECOND_MIN = 15;
+const second = souche => `second cœur${souche > 0 ? ` ${deSouche(nomSouche(souche))}` : ''}`, unSecond = souche => second(souche).replace('s', 'S');
+export const secondDans = (souche, s, n = 0) => `Un ${second(souche)} naît ici dans ${s} s${n > 0 ? ` : ${n} cellules, il en faut ${SECOND_MIN}` : ''}`;
+export const secondDansCourt = (souche, s) => `${unSecond(souche)} : ${s} s`;
+/** (Décisions 210-3, 212 c et 215 b) La part d'une rivale que tu touches recommence son attente à chaque seconde : tant que le contact tient, aucun second cœur n'y naît. La tienne garde son heure. */
+export const SECOND_TOUCHE = `Garde le contact : pas de ${second(0)}`;
+export const SECOND_TOUCHE_FEUILLE = `Tant que tu la touches, aucun ${second(0)} n'y naît.`;
+/** Né chez une rivale : ce que mange cette part reste à elle, le premier cœur n'en reçoit rien (traiter.js, coeurCompte). */
+export const secondVivant = souche => `${unSecond(souche)} : il ne nourrit que cette part`;
+export const secondVivantCourt = souche => unSecond(souche);
+/** La feuille d'une part promise parle du cercle, pas de la cellule touchée : deux restes gris peuvent se toucher, et la trame ne dit pas de quelle part est chacune. */
+export const secondFeuille = (souche, s, n = 0) => `Un ${second(souche)} naît dans ${s} s là où le cercle se vide${n > 0 ? ` : ${n} cellules, il en faut ${SECOND_MIN}` : ''}.`;
+/** Sur sa feuille : le vrai cœur seul compte pour la merci (traiter.js, coeurCompte). */
+export const SECOND_FEUILLE = souche => `${secondVivant(souche)}. Le presser ne met pas ${nomSouche(souche)} à ta merci.`;
+export const SECOND_RECOUSU = 'Ta part est recousue';
+export const secondSansFlocon = souche => `Aucun flocon ici : pas de ${second(souche)}`;
+export const secondTropPetit = souche => `Moins de ${SECOND_MIN} cellules ici : pas de ${second(souche)}`;
+/**
+ * (Décision 203 d, 203-3) L'étiquette du cœur d'Azur, à la place de son Humeur (pression.js) : le compte des pas où il est pressé, ou sans flocon ; ta force contre sa tenue quand tes
+ * cellules le touchent sans le presser, dans l'unité de sa feuille (ligneForce) ; et pourquoi un compte redescend ou vient de retomber. Avant : le compte partait sans un mot.
+ */
+const leCoeur = souche => `Cœur ${deSouche(nomSouche(souche))}`;
+export const coeurPresse = (souche, k, n) => `${leCoeur(souche)} pressé : ${k}/${n}`;
+export const coeurAffame = (souche, k, n) => `${leCoeur(souche)} sans flocon : ${k}/${n}`;
+/** Il mange de nouveau, et le compte attend le pas suivant pour retomber ; ou il redescend (décision 210-1), et rien à l'écran n'en montre la cause. */
+export const coeurCompte = (souche, k, n) => `${leCoeur(souche)} : ${k}/${n}`;
+export const coeurAMerci = souche => `${leCoeur(souche)} à ta merci`;
+export const coeurTient = (souche, force, tenue) => `${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`;
+/** La feuille d'Azur touchée sur son cœur : tes cellules contre lui, leur force et sa tenue, le compte s'il court (`k` > 0), et s'il redescend (`baisse`, décision 210-1) ; puis le geste qui presse, le meilleur des sept mesurés
+ * (tools/sondes/geste-presser-203.mjs : un Appel et une Morsure ensemble ; une cellule à toi contre la sienne presse 28 fois sur 67, deux 41 sur 48, trois ou plus 42 sur 45). */
+export const coeurIci = (cellules, force, tenue, k, n, baisse = false) => { const c = k > 0 ? ` : ${k} s sur ${n}${baisse ? ', le compte redescend' : ''}` : '';
+  return cellules === 0 ? `${k > 0 && !baisse ? 'Son cœur' : 'Rien ne presse son cœur'}${c}.` : `À son cœur : ${cellules} cellule${cellules > 1 ? 's' : ''} à toi, ta force ${force} contre sa tenue ${tenue}${c}.`; };
+export const coeurIciAffame = (k, n) => `Son cœur n'a plus de flocon : ${k} s sur ${n}.`;
+/** (Décisions 210-1 et 212 a) Forme d'avant : « Presse-le 6 s de suite : un Appel contre lui et une Morsure, ensemble. » ; le compte repartait de zéro, et l'ordre restait à la case touchée. */
+export const gestePresser = n => `Presse-le ${n} s : un Appel et une Morsure posés sur lui le suivent tant que tu le vois. Une seconde sans pression en retire une. D'ordinaire, il faut 2 ou 3 cellules à toi contre la même des siennes.`;
+const CHUTES = Object.freeze({
+  bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', encore: () => 'son cœur a encore mangé', cedee: () => 'la cellule pressée est tombée', coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
+  tombe: (souche, n) => (n > 1 ? `${n} cellules à toi sont tombées` : 'une cellule à toi est tombée'), force: (souche, f, t) => `ta force ${f}, sa tenue ${t}`,
+});
+/** `n` : ce qu'il reste du compte (décision 210-1). Forme d'avant : « Retour à 0 » à tout pas sans pression. */
+export const compteRetombe = (cause, souche, a = 0, b = 0, n = 0) => `${n > 0 ? 'Il redescend' : 'Retour à 0'} : ${CHUTES[cause](souche, a, b)}`;
+/** (Décision 212 a) L'épingle qui suit le cœur d'une rivale, sur sa feuille ; et, hors de vue, à la dernière case vue et au carnet, une fois par ordre. */
+export const COEUR_HORS_DE_VUE = 'Son cœur est sorti de ta vue', LIGNE_HORS_DE_VUE = `${COEUR_HORS_DE_VUE} : ton ordre reste là où tu l'as vu.`;
+/** `souche` : 0, l'écran ne sait pas de qui (la case n'est plus à elle). */
+export const suitSonCoeur = (vu, souche = 0) => (vu ? `Elle suit ${souche > 0 ? `le cœur ${deSouche(nomSouche(souche))}` : 'son cœur'} tant que tu le vois.` : `${COEUR_HORS_DE_VUE} : elle reste là où tu l'as vu.`);
 /** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
 export const SORT_LEVE = 'Ton cœur est dégagé.';
 
@@ -362,9 +411,16 @@ export const resteDe = (souche, n = 0, use = true) => `Reste ${deSouche(nomSouch
 export const resteCourt = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))}${use ? ' : il use encore' : ''}`;
 /** Le même, sur sa feuille. */
 export const phraseReste = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))} : coupé de son cœur${use ? ', il use encore ce qui le touche' : ''}.`;
-/** (décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu : « Coupe d'Azur parée ». `genre` : celui de l'annonce (GENRES_INTENTION). */
-export const annonceParee = (genre, souche) => (ANNONCES[genre] ? `${ANNONCES[genre]} ${deSouche(nomSouche(souche))} parée` : null);
-const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: 'Morsure', [GENRES_INTENTION.poussee]: 'Poussée', [GENRES_INTENTION.coupeEtrangere]: 'Coupe' });
+/**
+ * (Décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu. `genre` : celui de l'annonce (GENRES_INTENTION) ; `issue` (issues.js) : 'paree', le joueur l'a parée ; 'loin', elle n'est plus
+ * à portée ; '' : la trame ne dit pas pourquoi. (Décision 203 d, 203-4 ; forme d'avant : « Coupe d'Azur parée » toujours, faux 103 fois sur 106.)
+ */
+export const annonceTombee = (genre, souche, issue) => !ANNONCES[genre] ? null : issue === 'paree' ? `${ANNONCES[genre][0]} ${deSouche(nomSouche(souche))} parée`
+  : issue === 'loin' && genre === GENRES_INTENTION.coupeEtrangere ? `Pas de coupe : ${nomSouche(souche)} n'est plus assez près` : `${nomSouche(souche)} n'a pas ${ANNONCES[genre][1]}`;
+const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: ['Morsure', 'mordu'], [GENRES_INTENTION.poussee]: ['Poussée', 'poussé'], [GENRES_INTENTION.coupeEtrangere]: ['Coupe', 'coupé'] });
+/** (Décision 203 d, 203-4) Une Morsure du joueur dont la cible n'est plus là : elle a cédé sous ta force, ou elle est partie autrement. Son Appel est libre dans les deux cas. `n` : combien finissent ensemble. */
+export const morsurePrise = n => (n > 1 ? `Tes ${n} Morsures ont pris : ${n} Appels rendus` : 'Ta Morsure a pris : ton Appel est rendu');
+export const morsureSansCible = n => `Plus de cible ici : ${n > 1 ? `${n} Appels rendus` : 'ton Appel est rendu'}`;
 /** (décision 161 k) L'Appel posé sur une odeur devient un Appel sur le flocon qui se révèle : l'étiquette, à ce flocon, et la ligne du carnet. */
 export const ODEUR_SUIVIE = I('L\'odeur menait ici : ton Appel prend ce flocon');
 export const LIGNE_ODEUR = I('L\'odeur que suivait ton Appel s\'est montrée : il va maintenant à ce flocon.');
