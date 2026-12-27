@@ -3,7 +3,12 @@
 // partait dehors). Point 5 : un devis se refuse par un bouton. Les gestes et les boutons du joueur, sur des trames fabriquées (tests/aides/ordres-s2c1.mjs). Rapport : docs/v2/s1/lot-t2b-20.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { creerDocument, role } from './aides/dom.mjs';
 import { banc, resume, ETATS, appeler, EPINGLE, DEPART, FLOCON, TACHE, NU } from './aides/ordres-s2c1.mjs';
+import { creerHud, modeleHud, zoneFantome } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { casesBarre } from '../src/interface/ordres.js';
+import { ANNULER } from '../src/interface/textes/ordres.js';
 import { gisementDe, tacheDe } from '../src/interface/vue-ecran.js';
 import { MESSAGES_GESTE } from '../src/interface/textes/ressenti.js';
 
@@ -32,4 +37,46 @@ test('254 b 2 : la question d\'un Appel de trop : une tache touchée la ferme, u
   const q = ETATS.question(); q.clic(TACHE); assert.deepEqual([q.soumis, resume(q), q.ligne()], [[], 'repos', MESSAGES_GESTE.questionFermee]);
   const r = ETATS.question(); r.clic(FLOCON); assert.deepEqual([r.soumis, resume(r)], [[], 'question']); assert.equal(r.etat().question.typeAppel, 'gisement');
   const g = ETATS.feuille(); g.glisser(DEPART, TACHE); assert.deepEqual([g.soumis, resume(g)], [[appeler(TACHE, 'etendue')], 'repos'], '155 b : un geste d\'ordre reste un ordre');
+});
+
+// ---------------------------------------------------------------- point 5 : un devis se refuse
+const TAILLES = [[1400, 966], [823, 707], [412, 915], [390, 844], [360, 740]];
+/** Un devis de chaque genre, ouvert par les gestes du joueur ; puis la feuille dont il vient, qui revient. */
+const DEVIS = {
+  'une Poussée': [b => { b.clic(EPINGLE); b.ctl.bouton('poussee'); }, 'feuille epingle'], 'un bras rétracté': [b => { b.clic([60, 52]); b.ctl.bouton('retracter'); }, 'feuille structure'],
+  'la Lame par la feuille': [b => { b.clic([60, 52]); b.ctl.bouton('trancher'); }, 'feuille structure'], 'le trait de la Lame': [b => { b.ctl.bouton('lame'); b.glisser([60, 48], [60, 56]); }, 'repos'],
+  'une Morsure': [b => b.glisser(DEPART, [78, 70]), 'repos'], 'le cœur, à la barre': [b => { b.ordre('coeur'); b.clic([60, 52]); }, 'feuille coeur'],
+};
+
+test('254 b 5 : un devis se refuse par [Annuler] : rien ne part, la feuille dont il vient revient, et aucun mot ne s\'écrit ; sans devis, le bouton ne fait rien', () => {
+  for (const [largeur, hauteur] of TAILLES) for (const genre of ['doigt', 'souris']) for (const [nom, [ouvrir, reste]] of Object.entries(DEVIS)) {
+    const b = banc({ genre, largeur, hauteur }), cas = `${largeur}, ${genre}, ${nom}`; assert.equal(b.ctl.bouton('annulerDevis'), false, `${cas} : rien à refuser`);
+    ouvrir(b); assert.ok(b.etat().fantome !== null, `${cas} : ${resume(b)}`); assert.equal(b.annules.length, 0);
+    assert.equal(b.ctl.bouton('annulerDevis'), true, cas); assert.deepEqual(b.soumis, [], cas); assert.equal(b.etat().fantome, null, cas); assert.equal(b.annules.length, 1, `${cas} : la carte n'en montre plus rien`); assert.equal(resume(b), reste, cas); assert.equal(b.ligne(), null, cas);
+  }
+});
+
+test('254 b 5 : [Annuler] se voit sur tout devis, à toute taille, juste avant [Confirmer], qui garde sa place au bord ; il se presse', () => {
+  for (const [L, H] of TAILLES) {
+    const document = creerDocument(), presses = [], controle = { bouton: n => { presses.push(n); return true; }, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), o = { u1: true, j2: true, barre: casesBarre(['appel', 'cran', 'coupe']) };
+    hud.disposer(L, H, o); const d = ecran.disposer(L, H, o), b = banc({ largeur: L, hauteur: H }); b.clic(EPINGLE); b.ctl.bouton('poussee'); const m = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: d, notions: ['poussee', 'coupe'] }); assert.ok(m.fantome !== null);
+    hud.image(m); ecran.image(m, b.vue, b.camera, b.etat(), {}); const f = role(document.body, 'fantome'), vus = f.children.filter(x => x.tagName === 'BUTTON' && !x.hidden), a = vus.find(x => x.textContent === ANNULER);
+    assert.ok(a !== undefined, `${L} : ${vus.map(x => x.textContent)}`); assert.deepEqual(vus.slice(-2).map(x => x.textContent), [ANNULER, m.fantome.confirmer], `${L} : l'un à côté de l'autre, [Confirmer] au bord`);
+    a.click(); assert.deepEqual(presses, ['annulerDevis'], `${L}`);
+  }
+});
+
+test('254 b 5 : aucune phrase ne s\'écrit sur un devis : ni la ligne d\'état (« Aucun Appel : ton corps attend… »), ni un refus, ni celle du carnet, ni une bulle', () => {
+  const BULLE = { id: 'pont', titre: 'Première fois', texte: 'Un bras a rejoint un autre : le sucre passe des deux côtés, et une coupe ne sépare plus rien.', ancre: { genre: 'monde', x: 60, y: 40 } }, croise = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
+  for (const [L, H] of TAILLES) for (const barre of [casesBarre(['appel', 'cran', 'coupe']), casesBarre(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'priorite', 'tenir', 'route', 'relier', 'deplacerCoeur'])]) for (const haut of [0, 96, 180, 260]) {
+    const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), o = { u1: true, j2: true, barre };
+    hud.disposer(L, H, o); const d = ecran.disposer(L, H, o), b = banc({ largeur: L, hauteur: H, monde: { epingles: [] } }); b.ctl.bouton('lame'); b.glisser([60, 48], [60, 56]); assert.ok(b.etat().fantome);
+    if (d.portrait) { const F = d.places.feuille; F.h = Math.max(haut, 96); F.y = Math.min(F.y, d.places.barre.y - 6 - F.h); d.places.puces.y = Math.min(d.places.puces.y, F.y - 56); }   // comme la page la pose (feuille-doigt.js)
+    d.bandeFantome = haut; const Z = zoneFantome(d, { x: 0, y: 0, l: 0, h: 0 }), ou = `${L} × ${H}, ${barre.length} cases, un devis de ${haut} px : `;
+    const etat = { ...b.etat(), message: { cle: 'corps', tic: b.vue.tic } }, m = modeleHud({ vue: b.vue, etat, camera: b.camera, disposition: d, notions: ['appel', 'coupe'], bulle: BULLE, ligne: 'Azur a mordu ton bras de l\'ouest : tu y perds 12 cellules.' });
+    hud.image(m); ecran.image(m, b.vue, b.camera, etat, {}); const e = role(document.body, 'refus'), r = { x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: parseFloat(e.style.height) }; assert.ok(!e.hidden && e.textContent.length > 0, `${ou}le refus se dit`);
+    assert.ok(!croise(r, Z), `${ou}la ligne d'état et le refus, ${JSON.stringify(r)} sur ${JSON.stringify(Z)}`);
+    if (m.bulle !== null) assert.ok(!croise(m.bulle, Z), `${ou}la bulle ${JSON.stringify([m.bulle.x, m.bulle.y, m.bulle.l, m.bulle.h])} sur ${JSON.stringify(Z)}`);
+    if (d.portrait) assert.ok((m.carnet ?? null) === null || !croise(d.places.carnet, Z), `${ou}la ligne du carnet`);
+  }
 });
