@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-12 (décision 226 ; docs/v2/s1/lot-t2b-12.md), sur le modèle de mutations-t2b11.mjs.
 // W : les attentes du Détour (226 a) ; C : le flocon riche au carnet et à la carte de fin (226 c) ; H : la hauteur de la feuille ; G : où la carte glisse ; A : le trait que l'écran annonce ; V : l'aller et le
-// retour ; B : la bulle devant ce trait ; P : la page (226 b) ; T : les lignes du panneau qui se contredisaient (point 4 du lot). Relevé : docs/v2/s1/releves/t2b12-mutations.jsonl.
+// retour ; B : la bulle devant ce trait ; P : la page (226 b) ; T : les lignes du panneau qui se contredisaient (point 4 du lot) ; U : où va un gain que le Trésor ne prend pas (228 e). Relevé : docs/v2/s1/releves/t2b12-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b12.mjs <copie> [--json] [--seules=W1,G2,…]
 //         node tools/sondes/mutations-t2b12.mjs <dépôt> --verifier [--json]
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const OB = 'src/logique/lieux/objectifs.js', TR = 'src/logique/trame.js', HU = 'src/interface/hud.js', CA = 'src/interface/carnet.js', CD = 'src/interface/compte-detour.js', FI = 'src/interface/textes/fins.js',
-  VF = 'src/interface/vue-feuille.js', GA = 'src/interface/gain.js', TO = 'src/interface/trace-ordres.js', EJ = 'src/interface/ecran-j2.js', JP = 'src/jeu/principal.js',
+  VF = 'src/interface/vue-feuille.js', GA = 'src/interface/gain.js', TG = 'src/interface/textes/gain.js', VE = 'src/interface/vue-ecran.js', TO = 'src/interface/trace-ordres.js', EJ = 'src/interface/ecran-j2.js', JP = 'src/jeu/principal.js',
   att = ['tests/attente-detour-t2b12.test.mjs'], car = ['tests/carnet-detour-t2b12.test.mjs'], fin = ['tests/fin-detour-t2b11.test.mjs', 'tests/carnet-detour-t2b12.test.mjs'], feu = ['tests/feuille-t2b12.test.mjs'], pan = ['tests/panneau-t2b12.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -118,6 +118,17 @@ const MUTATIONS = [
   ['T12', 'mort, le fragment passe pour recousu', GA, 'return recousu; }', 'return true; }', pan],
   ['T13', 'la feuille garde la phrase que le panneau a retirée', GA, 'f.vu.slice(enTete)', 'f.vu', pan],
   ['T14', 'la page ne sait pas que la feuille a changé', GA, 'pourquoi: f.pourquoi }; modele.version++;', 'pourquoi: f.pourquoi };', pan],
+  // U : 228 (e) : où va un gain que le Trésor ne prend pas ; une seule lecture du Trésor
+  ['U1', 'sans gain, il dit aussi où il va', GA, 'if (!gagne(a) || a.frappe', 'if (a.frappe', pan],
+  ['U2', 'au pouls où le scalpel frappe, il tranche quand même', GA, ' || a.frappe || b.frappe || 2 *', ' || 2 *', pan],
+  ['U3', 'un second cœur prend le gain, et il dit « va au corps »', GA, ' || 2 * (a.tresors - b.tresors) >= a.net', '', pan],
+  ['U4', 'le corps épaissit, et il ne le dit pas', GA, 'etat.e === E.grandit || etat.e === E.epaissit ? SENS', 'etat.e === E.grandit ? SENS', pan],
+  ['U5', 'le corps garde le sucre, et il ne le dit pas', GA, 'etat.e === E.garde ? SENS_TRESOR.sucre : SENS_TRESOR.reste', 'SENS_TRESOR.reste', pan],
+  ['U6', 'le tissu se compte en biomasse, comme avant', GA, 'm = TISSU_S * (a.m - b.m)', 'm = a.m - b.m', pan],
+  ['U7', 'une unité de biomasse vaut 1,2 S', GA, 'TISSU_S = 1.5', 'TISSU_S = 1.2', pan],
+  ['U8', 'plein se lit sans arrondi', VE, 'L.plein = L.plafond > 0 && L.t >= L.plafond;', 'L.plein = L.plafond > 0 && vue.coeurs[b + CO_TRESOR] >= L.plafond;', pan],
+  ['U9', 'plein, le gain en dit encore quelque chose', GA, 'if (lu.plein || lu.plafond <= 0) return 0;', '', pan],
+  ['U10', 'au téléphone, la phrase entière déborde des pastilles', TG, 'etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens', 'sens', pan],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
