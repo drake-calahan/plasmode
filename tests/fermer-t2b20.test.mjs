@@ -11,6 +11,7 @@ import { casesBarre } from '../src/interface/ordres.js';
 import { ANNULER } from '../src/interface/textes/ordres.js';
 import { gisementDe, tacheDe } from '../src/interface/vue-ecran.js';
 import { MESSAGES_GESTE } from '../src/interface/textes/ressenti.js';
+import { bancRivale, TOUTES } from './aides/rivale-acte2.mjs';
 
 // un flocon montré, plein ; et un autre, vide, dont le cercle est encore dessiné
 const VIDE = [40, 70], FLOCONS = [{ numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299 }, { numero: 1, x: 68, y: 52, reste: 234, resteInitial: 234 }, { numero: 2, x: VIDE[0], y: VIDE[1], reste: 0, resteInitial: 200 }];
@@ -31,6 +32,13 @@ test('254 b 2 : le toucher qui ferme une fiche n\'appelle que sur un flocon mont
     if (nom === 'une loupe') continue;   // le flocon est sous elle
     const b = nouveau(genre); ouvrir(b); b.attendre(600); b.clic(FLOCON); assert.deepEqual(b.soumis, [appeler(FLOCON, 'gisement')], `${genre}, ${nom} : le flocon montré, 157 b`); assert.equal(resume(b), 'repos');
   }
+});
+
+test('254 b 2 : au clavier, l\'Entrée qui ferme la loupe sur une tache floue ne fait que la fermer, et le dit ; la suivante appelle', () => {
+  const b = nouveau('doigt'); OUVRIR['une loupe'](b); assert.equal(resume(b), 'loupe'); b.touche('KeyC'); assert.ok(b.etat().croix, 'la croix'); assert.equal(resume(b), 'loupe', 'encore ouverte');
+  for (let k = 0; k < 200 && (b.etat().croix.x !== TACHE[0] || b.etat().croix.y !== TACHE[1]); k++) { const c = b.etat().croix; b.touche(c.x < TACHE[0] ? 'ArrowRight' : c.x > TACHE[0] ? 'ArrowLeft' : c.y < TACHE[1] ? 'ArrowDown' : 'ArrowUp'); }
+  assert.deepEqual([b.etat().croix.x, b.etat().croix.y], TACHE); if (resume(b) !== 'loupe') assert.fail(resume(b));
+  b.touche('Enter'); assert.deepEqual([b.soumis, resume(b), b.ligne()], [[], 'repos', MESSAGES_GESTE.feuilleFermee]); b.touche('Enter'); assert.deepEqual(b.soumis, [appeler(TACHE, 'etendue')]);
 });
 
 test('254 b 2 : la question d\'un Appel de trop : une tache touchée la ferme, un flocon montré la reprend ; un glisser du corps vers une tache reste un ordre', () => {
@@ -79,4 +87,10 @@ test('254 b 5 : aucune phrase ne s\'écrit sur un devis : ni la ligne d\'état (
     if (m.bulle !== null) assert.ok(!croise(m.bulle, Z), `${ou}la bulle ${JSON.stringify([m.bulle.x, m.bulle.y, m.bulle.l, m.bulle.h])} sur ${JSON.stringify(Z)}`);
     if (d.portrait) assert.ok((m.carnet ?? null) === null || !croise(d.places.carnet, Z), `${ou}la ligne du carnet`);
   }
+});
+
+test('254 b 5 : [Annuler] sur le devis d\'un Troc revient à son étape d\'avant, ce qu\'on a choisi gardé', () => {
+  const b = bancRivale([...TOUTES, 'cran', 'coupe', 'retenue', 'deplacerCoeur', 'citerne', 'bouche', 'sphincter'], { intentions: [[2, 11, 9, 5, 0, 780]] });
+  b.toucher(5, 1); b.bouton('troc'); b.bouton('donne', 0); b.bouton('montant', 0); b.bouton('demande', 1); assert.equal(b.feuille().etape, 4); assert.ok(b.ctl.etat().fantome);
+  assert.ok(b.bouton('annulerDevis')); const f = b.feuille(); assert.deepEqual([b.ctl.etat().fantome, f?.genre, f?.etape, f?.k1, f?.montant], [null, 'troc', 3, 0, 20]); assert.deepEqual(b.soumis, []);
 });

@@ -47,6 +47,7 @@ test('254 (b) 6 : à toute brèche, aux cinq tailles, « Sortie » est à l\'ouv
         if (o.ici) continue;
         assert.ok(dedans(E, o.boite) <= 0, `${quoi}, dans le dédale de ${dedans(E, o.boite).toFixed(0)} px, ${dire(E, deg, o)}`);
         const d = Math.hypot(p.x - o.x, p.y - o.y); assert.ok((o.ux * (p.x - o.x) + o.uy * (p.y - o.y)) / d > 0.98, `${quoi}, elle montre l'ouverture, ${dire(E, deg, o)}`);
+        assert.ok(dedans(E, o.boite) > -14 * e, `${quoi}, contre le mur : à ${(-dedans(E, o.boite)).toFixed(0)} px, ${dire(E, deg, o)}`);
         assert.ok(d <= (quoi === 'un panneau dessus' ? 240 : 160) * e, `${quoi}, au plus près : ${d.toFixed(0)} px, ${dire(E, deg, o)}`);
       }
     }
@@ -119,7 +120,7 @@ test('254 (b) 6 : la ligne du carnet ne couvre pas non plus l\'ouverture', () =>
 test('254 (b) 6 : la page ne donne à la flèche que ce qui reste à l\'écran, et son ouverture à la bulle et à la ligne', () => {
   const s = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), corps = s.slice(s.indexOf('reperes.poser(entreeReperes)') - 2500, s.indexOf('reperes.poser(entreeReperes)'));
   // sa liste à elle, faite du bandeau, des boutons, des panneaux mesurés et de l'acte II ; la bulle, la ligne, un refus et une feuille n'y sont pas
-  assert.match(s, /durs: \[\], jalons: null/); assert.match(corps, /placesOuvertes\(d, RIEN_OUVERT, entreeReperes\.durs\)/); assert.doesNotMatch(corps, /entreeReperes\.durs\.push\((entreeLentilles\.carnet|d\.ligneDite)/);
+  assert.match(s, /durs: \[\], jalons: null/); assert.match(corps, /placesOuvertes\(d, RIEN_OUVERT, entreeReperes\.durs\)/); assert.deepEqual([...corps.matchAll(/entreeReperes\.durs\.push\(([^)]*)\)/g)].map(m => m[1]), ['r'], 'rien d\'autre'); assert.match(corps, /for \(const r of entreeLentilles\.eviterRessenti\) entreeReperes\.durs\.push\(r\)/);
   assert.match(s, /placeLigneLibre\(d, vue, camera, ressenti\.modele\.ruptures, gardeSortie, ligne, placeLigneVue\)/);
   assert.match(s, /bulleCede\.avant\(A, entreeHud\.bulle, datees, gardeSortie\)/); assert.match(s, /bulleCede\.apres\(A, mImage, d === null \? null : d\.places\.feuille, gardeSortie\)/);
 });

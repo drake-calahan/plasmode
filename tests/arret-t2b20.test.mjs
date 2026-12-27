@@ -62,6 +62,18 @@ test('254 b 4 : elle compte les ordres déjà donnés à cet arrêt : l\'Appel d
   assert.equal(b.S.juger({ type: 'appeler', x: x - 1, y, typeAppel: 'etendue' })?.raison, RAISONS.aucunJeton);
 });
 
+test('254 b 4 : un ordre d\'avant, que la règle refusera, n\'est pas le refus du tien', () => {
+  const b = page('dedale'), bon = sol(b, false), loin = sol(b, true); b.S.soumettre({ type: 'appeler', x: loin[0], y: loin[1], typeAppel: 'etendue' });
+  assert.equal(b.S.juger({ type: 'appeler', x: bon[0], y: bon[1], typeAppel: 'etendue' }), null, 'le sien est bon'); assert.equal(b.S.juger({ type: 'appeler', x: loin[0], y: loin[1], typeAppel: 'etendue' })?.raison, RAISONS.horsDePortee);
+});
+
+test('254 b 4 : plus un Appel libre : à un endroit que la règle refuse, son refus, et pas « Remplacer quelle épingle ? » ; à un endroit qu\'elle prend, la question', () => {
+  for (const loin of [true, false]) {
+    const b = page('contact'), c = sol(b, loin), libres = b.libres(), [x, y] = sol(b, false); for (let k = 0; k < libres; k++) b.S.soumettre({ type: 'appeler', x: x + (k % 2), y: y + (k >> 1), typeAppel: 'etendue' }); b.jouer(3); assert.equal(b.libres(), 0);
+    b.toucher(loin ? c : [x + 3, y + 3]); const e = b.ctl.etat(); assert.deepEqual(b.soumis, []); assert.deepEqual([e.question === null, e.refus?.raison ?? null], loin ? [true, RAISONS.horsDePortee] : [false, null], loin ? 'loin' : 'près');
+  }
+});
+
 for (const nom of ['dedale', 'contact']) test(`254 b 4 (${nom}) : à l'arrêt, un Appel trop loin se refuse au toucher, comme en marche : rien ne part, aucune épingle ne se dessine, aucun Appel n'est pris`, () => {
   const mots = [];
   for (const arret of [true, false]) {

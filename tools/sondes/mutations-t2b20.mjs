@@ -92,7 +92,7 @@ const MUTATIONS = [
   ['S4', 'sans autre place, elle la couvre encore', VF, ' || (garde !== null && surFiche(garde, m.bulle))', '', sortie],
   ['S5', 'la ligne la couvre', PR, 'ressenti.modele.ruptures, gardeSortie, ligne', 'ressenti.modele.ruptures, null, ligne', sortie],
   ['S6', 'la garde oublie l\'ouverture, elle ne tient que la flèche', RP, 'if (!fleche.ici) return garde;', 'return garde;', sortie],
-  ['S7', 'une tête la chasse de l\'ouverture', RP, 'if (longerMur(q, milieu, r, o, L, H, e, durs, tetes, Infinity) || longerMur(q, milieu, r, o, L, H, e, durs, null, Infinity)) return tourner(o, x, y);', '', sortie],
+  ['S7', 'couverte par un panneau, elle s\'éloigne du mur', RP, 'if (longerMur(q, milieu, r, o, L, H, e, durs, tetes, Infinity) || longerMur(q, milieu, r, o, L, H, e, durs, null, Infinity)) return tourner(o, x, y);', '', sortie],
   ['S8', 'faute de place contre le mur, elle se pose dans le dédale', RP, '(r === 0 || horsDisque(i, j, milieu, r, e)) && ', '', sortie],
   // Z : deux choses se disputent le doigt, la marge des boutons, l'aide (260 e)
   ['Z1', 'l\'aimant de l\'épingle prend le sol', DI, "return c.bord > DESSUS && (g < 0 || g !== gisementDe(vue, c.y * vue.W + c.x)) ? sel.candidats : null; }", 'return null; }', doigt],
