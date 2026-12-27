@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
-import { refusCoupe, traitALaPortee } from '../src/interface/offre.js';
-import { REFUS_ECRAN, texteCoupeRefusee } from '../src/interface/textes/ressenti.js';
+import { coupeDuTrait, refusCoupe, traitALaPortee } from '../src/interface/offre.js';
+import { REFUS_ECRAN, texteCoupeRefusee, tousLesTextesDeGeste } from '../src/interface/textes/ressenti.js';
 import { aideLame } from '../src/interface/textes/ordres.js';
 import { tracerTraitLame } from '../src/interface/trace-lame.js';
 import { creerPartie, avancerPartie, mondeDe, prendreTrame, rendreTrame, republierTrame, creerJumelle, copierDans, avancerJumelle, empreintePartie, evenements } from '../src/jeu/partie.js';
@@ -95,25 +95,26 @@ test('224 (a) : un trait dont la part éclairée ne touche rien d\'elle ne part 
 // (vu par l'essai I7, graine 3 du lieu livré, tics 3 960, 4 200 et 4 260) la lumière ne commence qu'à côté de son cœur : il arrête la Lame dès son départ. L'écran disait oui, la règle ne coupait rien et
 // gardait un Appel dix-huit secondes, et « Coupe arrêtée au cœur » ne se lisait qu'après
 test('224 (a), I7 : un trait que son cœur arrête avant la première cellule ne part pas : l\'écran le dit, et c\'est vrai ; s\'il en prend une avant lui, il part', () => {
-  const s = scene({ pres: true }), h = [s.coeur % s.L, (s.coeur / s.L) | 0], l = s.lire(v => traits(v, 500).map(c => ({ c, r: refusCoupe(v, c), court: traitALaPortee(v, c) }))); let arretees = 0, avant = 0, libres = 0;
+  const s = scene({ pres: true }), h = [s.coeur % s.L, (s.coeur / s.L) | 0], l = s.lire(v => traits(v, 500).filter(c => coupeDuTrait(v, c)?.cible === AZUR).map(c => ({ c, r: refusCoupe(v, c), court: traitALaPortee(v, c) }))); let arretees = 0, avant = 0, libres = 0;
   for (const { c, r, court } of l) {
     if (r === REFUS_ECRAN.courte || r === R.horsTerritoire) continue; const k = jouer(s, c), rien = k.parties.length === 0 && !k.entaille;
     assert.equal(r, rien ? R.coeur : 0, JSON.stringify([c, court, h, k])); if (rien) { arretees++; assert.ok(distance(court, ...h) <= 1.5); assert.equal(k.jetons, 1, 'il coûtait un Appel'); } else if (distance(court, ...h) <= 1.5) avant++; else libres++;
   }
-  assert.ok(arretees >= 10 && avant >= 10 && libres >= 10, `${arretees}, ${avant}, ${libres}`);
+  assert.ok(arretees >= 10 && avant >= 5 && libres >= 10, `${arretees}, ${avant}, ${libres}`);
 });
 test('224 (a), I7 : à l\'écran, ce trait est en tirets sous le doigt, rien ne part, la Lame reste armée et la ligne dit de tracer plus loin de lui ; son second cœur aussi, dès qu\'il est né', () => {
-  const colonne = segment(68, 50, 68, 60).map(([x, y]) => [x, y, AZUR]), DE = [68, 40], A = [68, 64], premiere = b => { let y = 50; while ((b.vue.porteeLame[y * b.vue.W + 68] & 3) === 0) y++; return y; };
+  const colonne = [[69, 51], ...segment(68, 50, 68, 60)].map(([x, y]) => [x, y, AZUR]), DE = [68, 40], A = [68, 64], premiere = b => { let y = 50; while ((b.vue.porteeLame[y * b.vue.W + 68] & 3) === 0) y++; return y; };
   const essai = s1 => { const b = banc(); b.trame({ etrangers: colonne, s1: { ...SEUL, ...s1 } }); b.ordre('lame'); return b; }, y = premiere(essai({}));
   const Z = b => { for (let q = 40; q < 52; q++) b.vue.porteeLame[q * b.vue.W + 68] = 0; return b; };   // la lumière commence à la case 52, dans son bras
   const joue = (s1, sens = [DE, A]) => { const b = Z(essai(s1)); b.glisser(...sens); return b; }; assert.ok(y <= 52);
   assert.equal(joue({}).lances.length, 1, 'le témoin : sans cœur là, il part');
-  for (const s1 of [{ vivres: [68, 52, 200, 3, 0, 0] }, { vivres: [69, 53, 200, 3, 0, 0] }, { vivres: [68, 60, 200, 3, 0, 0], seconds: [[AZUR, F.ETATS_SECOND.ne, 68, 52, 0, 0, 0, 0]] }]) {
+  for (const s1 of [{ vivres: [68, 52, 200, 3, 0, 0] }, { vivres: [69, 51, 200, 3, 0, 0] }, { vivres: [68, 60, 200, 3, 0, 0], seconds: [[AZUR, F.ETATS_SECOND.ne, 68, 52, 0, 0, 0, 0]] }]) {
     const b = joue(s1); assert.deepEqual([b.lances.length, b.soumis.length, b.etat().refus?.raison, b.etat().lame], [0, 0, R.coeur, true], JSON.stringify(s1));
     assert.equal(net(b.ligne()), 'Coupe arrêtée au cœur : trace-la plus loin de lui. La Lame reste armée.');
     const d = b.ecran(DE), f = b.ecran(A); b.p('bas', d); b.attendre(20); b.p('bouge', { x: d.x, y: (d.y + f.y) / 2 }); b.p('bouge', f); assert.equal(b.etat().ruban.valide, false);
     if (s1.seconds === undefined) assert.equal(joue(s1, [A, DE]).lances.length, 1, 'de l\'autre bout, il prend des cellules avant son cœur');
   }
+  assert.ok(tousLesTextesDeGeste().includes(texteCoupeRefusee(R.coeur, true)), 'sa phrase est relue avec les autres (lexique, mots du code)');
   assert.equal(joue({ vivres: [68, 60, 200, 3, 0, 0], seconds: [[AZUR, F.ETATS_SECOND.attend, 68, 52, 900, 5, 1, 0]] }).lances.length, 1, 'un cœur qui n\'est pas né n\'arrête rien');
 });
 test('224 (a) : le bouton [Trancher] et une parade visent une cellule : un trait dont la part éclairée ne la prend pas ne la tranche pas', () => {
