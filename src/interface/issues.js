@@ -1,8 +1,10 @@
 // PLASMODE v2 — deux fins que l'écran disait mal, ou taisait (décision 203 d du J3, cahier § 0.85, 203-4). Une annonce d'Azur qui n'a pas eu lieu disait toujours « parée » : sur 200
 // parties, 106 annonces tombées, 3 par un ordre du joueur (tools/sondes/parees-203.mjs). Une Morsure du joueur qui a tué sa cible disparaissait sans un mot (défaut 8 du joueur neuf).
 // Tout vient de la trame ; ce module retient ce qui dure plus d'une trame, ressenti.js le lit et le pose à la place de l'annonce ou de l'épingle.
+import { estReste } from './vue-ecran.js';
+import { seTranche } from './parer.js';
 import {
-  JOUEUR, PROPRIO_MUR, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, CJ_COUPES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPE_MORSURE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_T_EFFET, IA_LARGEUR, IA_LIGNES,
+  JOUEUR, PROPRIO_MUR, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, CJ_COUPES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPE_MORSURE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES,
 } from './lecteur-trame.js';
 
 /** La règle : un bout de coupe porte à deux cellules d'une rivale, ou dans son territoire (rivales/rivale.js, acceptable). */
@@ -11,6 +13,8 @@ const PORTEE = 2;
 const BOUT = 5.5, BUTOIR = 7;
 /** Le territoire suit la coupe une trame plus tard : au-delà, ce n'est plus elle qui a éloigné Azur. */
 const SUITE_COUPE = 2;
+/** (Décision 215 d) Tranché, un bras grise au pas de corps d'après (tic ≡ 9 mod 10) : dix tics, et la trame qui suit. */
+const SUITE_GRISE = 12;
 /** L'étape des contacts, où une cellule cède (tic ≡ 1 mod 10) ; la fin d'un pouls, où une Morsure sans cible rend son Appel (tic ≡ 59 mod 60). */
 const PAS_CONTACT = 10, POULS = 60;
 /** Deux Morsures qui finissent au même pouls, à trois cellules au plus, ont une seule phrase : la même deux fois au même endroit ne dit rien de plus. */
@@ -44,7 +48,7 @@ function butee(vue, org, i) {
 
 /**
  * Le suivi d'une partie. `trame(vue)` d'abord, à chaque trame neuve ; puis `tombee(vue, org, genre, i)`, pourquoi l'annonce de la cellule i est tombée : 'paree' (la Lame du joueur a tué,
- * pendant l'annonce, les dernières cellules d'elle à portée), 'loin' (elle n'y est plus, sans lui), '' (l'écran ne le voit pas, ou un cœur du joueur a pu l'arrêter) ; et `finies`, les Morsures du joueur dont la cible n'est plus
+ * pendant l'annonce, les dernières cellules d'elle à portée ; d'une coupe que porte la cellule i, décision 215 d : elle l'a tuée, ou coupée de son cœur), 'perdue' (cette cellule est morte ou coupée de son cœur sans elle), 'loin' (elle n'y est plus, sans lui), '' (l'écran ne le voit pas, ou un cœur du joueur a pu l'arrêter) ; et `finies`, les Morsures du joueur dont la cible n'est plus
  * là et dont l'épingle vient de partir : `{ x, y, prise, n }`, `prise` : elle a cédé au pas de contact, une cellule du joueur contre elle ; `n` : combien,
  * au même endroit.
  */
@@ -69,7 +73,7 @@ export function creerIssues() {
     for (let k = annonces.length - 1; k >= 0; k--) if (annonces[k].fin < vue.tic - 1) annonces.splice(k, 1);
     for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) {
       const org = T[b + IA_ORG], i = T[b + IA_Y] * vue.W + T[b + IA_X], genre = T[b + IA_GENRE], fin = T[b + IA_T_EFFET];
-      if (org > JOUEUR && T[b + IA_X] >= 0 && !annonces.some(a => a.org === org && a.i === i && a.genre === genre && a.fin === fin)) annonces.push({ org, i, genre, fin, pres: portee(vue, org, i), coupe: -Infinity, paree: false });
+      if (org > JOUEUR && T[b + IA_X] >= 0 && !annonces.some(a => a.org === org && a.i === i && a.genre === genre && a.fin === fin)) annonces.push({ org, i, genre, fin, pres: portee(vue, org, i), coupe: -Infinity, paree: false, tranche: seTranche(genre, T[b + IA_CIBLE]) });
     }
     for (const a of annonces) {
       const p = portee(vue, a.org, a.i);
@@ -104,6 +108,8 @@ export function creerIssues() {
     },
     tombee(vue, org, genre, i) {
       const a = annonces.find(a => a.org === org && a.i === i && a.genre === genre);
+      // (215 d) la cellule qui portait la coupe : morte, ou un reste ; vivante et reliée, c'est la règle qui a refusé la coupe à son échéance
+      if (a !== undefined && a.tranche) { const morte = vue.proprio[i] !== org; if (morte || estReste(vue, i)) return vue.tic - a.coupe < (morte ? SUITE_COUPE : SUITE_GRISE) ? 'paree' : 'perdue'; }
       return butee(vue, org, i) ? '' : a !== undefined && a.paree ? 'paree' : portee(vue, org, i) === 0 ? 'loin' : '';
     },
     finies,
