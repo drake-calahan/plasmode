@@ -44,7 +44,7 @@
 //    de la brèche et du cœur de départ, qu'Azur quitte (à la graine 5 il coupait encore la brèche, 300 cellules contre 100, sans aller à son
 //    cœur). Au tic 0, l'odeur riche et les deux odeurs les plus proches de son cœur. Puis, dans cet ordre, tant qu'il a des jetons : trancher
 //    le bras qui le nourrit (coupe-affame.js) dès qu'un trait est à portée ; s'approcher de ce bras (décision 171 ; avant, après les flocons :
-//    chaque jeton rendu y repartait) ; prendre les flocons qu'elle visera, du plus proche d'elle au plus loin ; et si aucun trait ne peut
+//    chaque jeton rendu y repartait ; décision 224 a : jamais là où une épingle va déjà, ni là où l'une vient de s'user) ; prendre les flocons qu'elle visera, du plus proche d'elle au plus loin ; et si aucun trait ne peut
 //    l'affamer (posée sur son flocon, ou perdue de vue), aller au bord de
 //    son cœur et mordre ses voisines. Avant, il attendait à la brèche : il gagnait parce qu'elle mourait de faim toute seule.
 // 0 bis (décision 158 e du J3, tâche S1-2a2). au même endroit, son propre cœur : affamé depuis FAIM_COEUR pouls (la faim où il marcherait seul),
@@ -81,7 +81,7 @@ export const PROCHE_BOUT = 40, DELAI_BOUT = 600;
 export const DEBUT_BOUCHE = 2400;
 /** Décision 154 (m), étape 8 : les tics sans Appel avant d'en poser un, là où le corps ne pousse plus seul (3 pouls : la mesure du lot S1-1f, graines 1 à 15 et campagnes 1 à 10) ; avant de rappeler le même gisement. */
 export const DELAI_REPOS = 180, DELAI_REPOSE = 1200;
-/** Décision 162, étape 0 : les tics avant de redemander un même flocon, ou de s'approcher encore du bras ; le flocon où elle est posée (cellules de son cœur : une odeur se montre à 6 au plus de son flocon). */
+/** Décision 162, étape 0 : les tics avant de redemander un même flocon, ou de s'approcher encore du bras ; le flocon où elle est posée (cellules de son cœur : une odeur se montre à 6 au plus de son flocon). (décision 224 a) DELAI_VAINE : un endroit du bras où un Appel s'est usé n'est plus visé pendant ce temps. */
 export const DELAI_VIVRES = 180, DELAI_BRAS = 240, DELAI_VAINE = 1200, CHEZ_ELLE = 6;
 /** Décision 158 (e), étape 0 bis : les pouls de faim avant de déplacer son cœur (coeur.js, pasGratuit : la faim où ses pas ne coûtent rien). */
 export const FAIM_COEUR = 3;
@@ -213,7 +213,8 @@ function presser(vue, distances, sortie, memoire, coeur, libres) {
     memoire.mordF2[i] = vue.tic; sortie.push({ type: 'mordre', cible: AZUR, x, y }); libres--;
   }
   const i = libres > 0 ? bordDuCoeur(vue, distances, coeur) : -1;
-  if (i >= 0) demander(vue, sortie, memoire, etendue(i, W), DELAI_BRAS);
+  if (i >= 0 && demander(vue, sortie, memoire, etendue(i, W), DELAI_BRAS)) libres--;
+  return libres;
 }
 // (décision 224 a) s'approcher d'un bras prend plusieurs Appels : un endroit qu'une épingle vise déjà, ou d'où l'épingle est partie usée depuis moins de DELAI_VAINE tics, ne se demande pas ;
 // il vise le même bras un peu plus loin
@@ -241,6 +242,7 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   if (bras.etat === 'nourri' && bras.coupe === null) bras = { ...bras, ...propose(vue) };
   if (bras.etat === 'nourri' && bras.coupe === null && bras.lieu < 0 && libres > 0) bras = { etat: 'nourri', ...coupeQuiPrive(vue, vu, distances, vaine) };
   if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }
+  if (bras.etat === 'nourri' && bras.coupe === null && memoire.approches.some(a => a.finie >= 0)) libres = presser(vue, distances, sortie, memoire, coeur, libres);
   if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) { libres--; memoire.approches.push({ i: bras.lieu, vue: false, finie: -1 }); }
   for (const v of vivresAPrendre(vue, coeur)) if (libres > 0 && demander(vue, sortie, memoire, v, DELAI_VIVRES)) libres--;
   if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser(vue, distances, sortie, memoire, coeur, libres);
