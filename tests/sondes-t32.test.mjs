@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { resumer } from '../tools/sondes/rendre-t32.mjs';
+import { resumer, resumerTermes } from '../tools/sondes/rendre-t32.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
 const releve = nom => readFileSync(new URL(`../docs/v2/s1/releves/${nom}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)), LIEUX = ['detour', 'contact', 'lampe', 'dedale', 'carmin'];
@@ -26,6 +26,10 @@ test('la borne de 242 (b), sur 200 parties de cinq lieux, graines 3701 à 3740 :
   const U = de('reuni'), u = resumer(U); assert.deepEqual(U.map(l => `${l.lieu} ${l.graine}`), B.map(l => `${l.lieu} ${l.graine}`)); assert.equal(u.tout.rompues, 0); assert.ok(u.tout.justes >= 0.95 * u.tout.parties, JSON.stringify(u.tout));
   // le bras mort d'une cellule partait déjà par le bout (T2b-1b) : rien n'y change
   assert.deepEqual(a.mort, b.mort);
+});
+test('ce que rendre un bras change au pouls, sur les mêmes 200 parties : un bras qui mange fait baisser le Revenu 123 fois sur 125, et la phrase le dit ; le gain, 115 seulement ; 13 bras qui ne mangent pas le font baisser quand même, et l\'écran n\'en dit rien', () => {
+  const T = releve('t32-termes'); assert.deepEqual(T.map(l => `${l.lieu} ${l.graine} ${l.tic} ${l.n}`), releve('t32-rendre').filter(l => l.jeu === 'reuni').map(l => `${l.lieu} ${l.graine} ${l.tic} ${l.n}`));
+  const r = resumerTermes(T); assert.deepEqual([r.mesures, r.mangeurs, r.revenu, r.gain, r.autres, r.quandMeme], [194, 125, 123, 115, 69, 13]); assert.ok(r.revenu >= 0.95 * r.mangeurs && r.gain < 0.95 * r.mangeurs);
 });
 test('les autres lieux : 200 journaux des six lieux se rejouent au bit près, sauf à Carmin quand son joueur rend un bras, à partir du premier rang ; suivre l\'écran ne change rien, 140 parties sur 140', () => {
   const I = releve('t32-ident'); assert.equal(I.length, 200); for (const l of I) assert.ok(l.ecart === null || (l.lieu === 'carmin' && l.ecart[1] === 'monde.rendue'), JSON.stringify(l)); assert.equal(I.filter(l => l.ecart !== null).length, 5);

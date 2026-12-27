@@ -1,6 +1,6 @@
 // PLASMODE v2 — lot T3-2 (décision 242 b) : [Rétracter] rompt-il le bras qu'il rend, et rend-il le sucre que l'aperçu promet ? (docs/v2/s1/lot-t3-2.md)
 //
-//   nice -n 19 node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics]
+//   nice -n 19 node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes]
 //   node tools/sondes/rendre-t32.mjs --resume <relevé.jsonl>
 //
 // Le Scripté du lieu joue jusqu'à un tic tiré par la graine. Un doigt tiré par la graine touche alors une cellule du corps, et [Rétracter] part comme l'écran le donne (controle.js) : le bras mort de cette cellule,
@@ -9,6 +9,7 @@
 //   rendu18, rendu60 : ce que la règle a rendu (le recyclage de ce qui a fondu) moins ce que ses mortes ont laissé au sol ; reste18, reste60 : ce que le reste du corps et le Trésor ont de plus que sans l'ordre ;
 //   ruptures : [tic après l'ordre, cellules du bras coupées, cause] où une de ses mortes a coupé le corps (cause 0 : la fonte de l'ordre ; 7, l'usure d'une rivale : CAUSES_RUPTURE) ; sol : ce que ses mortes ont laissé au sol ; fini : au bout de combien de tics il n'en reste rien (null) ;
 //   deliees : les cellules du bras déjà coupées du cœur à l'ordre ; coeur : son cœur vit-il encore, et vivait-il sans l'ordre.
+//   --termes : mange et mangeTout, ce que le bras et le corps entier mangent à ce tic (S par seconde) ; à la fin de chaque pouls, `seul`, les termes cumulés sans l'ordre (Revenu, Entretien, Pertes, Échanges, recyclé, brûlé), et `cumuls`, ce que l'ordre y change.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,7 +19,7 @@ const ICI = fileURLToPath(new URL('../..', import.meta.url)), FENETRES = { eveil
 const tirer = (graine, k) => { let x = (graine * 2654435761 + k * 40503) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; x = Math.imul(x, 3266489917) >>> 0; x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 
 /** Une partie du lieu `lieu` sur le jeu de la copie `racine` : sa ligne. */
-export async function jouer(lieu, graine, { racine = ICI, duree = 600 } = {}) {
+export async function jouer(lieu, graine, { racine = ICI, duree = 600, termes = false } = {}) {
   const imp = p => import(pathToFileURL(join(resolve(racine), p)).href), { jouerScripte, lireLieu } = await imp('tools/automates/scriptes.mjs'), PA = await imp('src/jeu/partie.js'), { lireStructures } = await imp('src/logique/structures/api.js');
   const { brancheMorte } = await imp('src/logique/branche.js'), [a, b] = FENETRES[lieu], quand = a + Math.floor(tirer(graine, 0) * (b - a)); let photo = null;
   jouerScripte(lieu, { graine, duree: quand, suivre: P => { if (PA.mondeDe(P).tic === quand) photo = PA.instantanePartie(P); } });
@@ -42,6 +43,7 @@ export async function jouer(lieu, graine, { racine = ICI, duree = 600 } = {}) {
   PA.evenements(A); PA.soumettreJoueur(A, demande); PA.avancerPartie(A, 1); PA.avancerPartie(T, 1);
   const pris = PA.evenements(A).find(e => e.type === 'retracte' && e.org === 1); if (!pris) return { ...o, genre: 'refus' };
   B = new Set(); for (let k = 0; k < org.n; k++) if (m.rendue[org.liste[k]] !== 0) B.add(org.liste[k]);
+  if (termes) { const mange = l => { let q = 0; for (const i of l) q += m.travail.absorbe[i]; return Math.round(q * 1000) / 1000; }; o.mange = mange(B); o.mangeTout = mange(org.liste.subarray(0, org.n)); o.cumuls = []; o.seul = []; }
   o.n = B.size; o.S = ap[1]; o.promis = ap[2]; o.ruptures = []; o.sol = 0; o.fini = null; const recy = ap[1] > 0 ? ap[2] / ap[1] / 0.950212931632136 : 0.8; let M0 = 0;
   // ce qui est coupé du cœur ne lui rend rien : ces cellules-là ne comptent ni dans ce qui est rendu, ni dans ce qui tombe au sol
   const reliee = new Set([...B].filter(i => m.tDelie[i] < 0)); o.deliees = B.size - reliee.size; for (const i of reliee) M0 += tissu(m, i);
@@ -51,11 +53,17 @@ export async function jouer(lieu, graine, { racine = ICI, duree = 600 } = {}) {
     for (const i of vives) if (m.proprio[i] !== 1) { if (reliee.has(i)) o.sol += Math.max(0, m.reserve[0][i] - sols.get(i)); vives.delete(i); } else sols.set(i, m.reserve[0][i]);
     for (const e of ev) if (e.type === 'rupture' && B.has(e.cellule)) o.ruptures.push([t, detachees(m, org, vives), e.cause]);
     if (o.fini === null && vives.size === 0) o.fini = t;
+    if (termes && t % 60 === 0) { const x = lesTermes(m.organismes[1]), y = lesTermes(PA.mondeDe(T).organismes[1]); o.cumuls.push(x.map((v, k) => arrondi(v - y[k]))); o.seul.push(y.map(arrondi)); }
     if (t === 180 || t === duree) { const n = t === 180 ? '18' : '60'; o[`rendu${n}`] = recy * fondu() - o.sol; o[`reste${n}`] = reste(A) - reste(T); }
   }
   o.coeur = [A, T].map(P => PA.mondeDe(P).organismes[1]?.etat.coeurs.length ?? 0);
   for (const k of ['S', 'promis', 'rendu18', 'rendu60', 'reste18', 'reste60', 'sol']) if (o[k] !== undefined) o[k] = Math.round(o[k] * 100) / 100;
   return o;
+}
+// les termes du bilan depuis le début de la partie (fantome.js, termesS), puis le recyclé et le brûlé
+function lesTermes(g) {
+  if (!g) return [0, 0, 0, 0, 0, 0]; const cu = g.etat.cumul, cx = g.etatJ2.contact;
+  return [cu.extrait[0], -(cu.entretien[0] + cu.pompe[0]), -(cu.pertes[0] + cu.faim[0] + cu.perissable[0] + cu.tropPlein[0] + cu.gaspille[0] + cu.detritus[0] + cx.sol[0]), cx.recu[0] - cx.cede[0] - cu.depense[0] + cx.sol[0], cu.recycle[0], cu.pertes[0]];
 }
 // combien de cellules vives du bras n'atteignent plus un cœur, par les pas ouverts du corps
 function detachees(m, org, vives) {
@@ -63,6 +71,16 @@ function detachees(m, org, vives) {
   const libre = i => m.mur[i] === 0 && (m.proprio[i] === 0 || m.proprio[i] === 1);
   for (let q = 0; q < file.length; q++) for (let d = 0; d < 8; d++) { const i = file[q], j = i + m.voisin[d]; if (m.proprio[j] === 1 && !vu.has(j) && libre(i + m.pasX[d]) && libre(i + m.pasY[d])) { vu.add(j); file.push(j); } }
   let n = 0; for (const i of vives) if (!vu.has(i)) n++; return n;
+}
+
+/** Ce que rendre un bras change au pouls (relevé --termes), un pouls après la fin de la fonte, parmi les bras qui mangent (`mangeurs`) : combien font baisser le Revenu, combien le gain (la somme des quatre termes) ; et parmi les autres, combien font baisser le Revenu de plus de 2 S. */
+export function resumerTermes(L) {
+  const r = { mesures: 0, mangeurs: 0, revenu: 0, gain: 0, autres: 0, quandMeme: 0 };
+  for (const l of L) {
+    const k = l.fini ? Math.ceil(l.fini / 60) : -1; if (k < 1 || !l.cumuls[k]) continue; const p = l.cumuls[k].map((v, a) => v - l.cumuls[k - 1][a]); r.mesures++;
+    if (l.mange > 0) { r.mangeurs++; r.revenu += p[0] < -0.5; r.gain += p[0] + p[1] + p[2] + p[3] < -0.5; } else { r.autres++; r.quandMeme += p[0] < -2; }
+  }
+  return r;
 }
 
 const mediane = l => { const t = [...l].sort((a, b) => a - b); return t.length === 0 ? null : t[Math.floor((t.length - 1) / 2)]; }, arrondi = x => (x === null ? null : Math.round(x * 100) / 100);
@@ -77,10 +95,10 @@ export function resumer(L) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2), usage = () => { console.error('usage : node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] | --resume <relevé.jsonl>'); process.exit(2); };
+  const args = process.argv.slice(2), usage = () => { console.error('usage : node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes] | --resume <relevé.jsonl>'); process.exit(2); };
   const opt = (nom, d) => { const k = args.indexOf(nom); if (k < 0) return d; const v = args[k + 1]; args.splice(k, 2); return v; };
   if (args[0] === '--resume') { if (args.length !== 2) usage(); console.log(JSON.stringify(resumer(readFileSync(args[1], 'utf8').trim().split('\n').map(x => JSON.parse(x))), null, 1)); process.exit(0); }
-  const racine = opt('--racine', ICI), duree = Number(opt('--duree', 600)), [lieu, plage] = args, g = /^(\d+)-(\d+)$/.exec(plage ?? '');
+  const termes = args.includes('--termes') && args.splice(args.indexOf('--termes'), 1).length === 1, racine = opt('--racine', ICI), duree = Number(opt('--duree', 600)), [lieu, plage] = args, g = /^(\d+)-(\d+)$/.exec(plage ?? '');
   if (args.length !== 2 || FENETRES[lieu] === undefined || g === null || !(duree >= 180)) usage();
-  for (let k = Number(g[1]); k <= Number(g[2]); k++) console.log(JSON.stringify(await jouer(lieu, k, { racine, duree })));
+  for (let k = Number(g[1]); k <= Number(g[2]); k++) console.log(JSON.stringify(await jouer(lieu, k, { racine, duree, termes })));
 }

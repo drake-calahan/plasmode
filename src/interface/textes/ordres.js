@@ -109,7 +109,7 @@ export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
  * Forme d'avant : « Rétracter · Pertes : 3 S de plus », puis « 22 cellules rendent 18 S en 18 s » ; ces 3 S sont la chair qui brûle au premier pouls de la fonte, déjà ôtée des 18.
  */
 export const effetRetracter = (n, s, cote = false) => I(`Rétracter : ${cellules(n)} te rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s${cote ? ', de ce côté de ton cœur' : ''}`);
-/** (T3-2) Sous elle, quand le bras rendu mange : ce qui change ensuite. Le Revenu, pas le gain : un pouls après la fonte, l'un baisse 117 fois sur 118, l'autre 109 (docs/v2/s1/lot-t3-2.md). */
+/** (T3-2) Sous elle, quand le bras rendu mange : ce qui change ensuite. Le Revenu, pas le gain : un pouls après la fonte, l'un baisse 123 fois sur 125, l'autre 115 (docs/v2/s1/lot-t3-2.md). */
 export const BRAS_NOURRIT = I('Ce bras te nourrit : ton Revenu baissera.');
 /** (T3-2) La feuille d'une forme où est ton cœur : touchée loin de lui, ce que [Rétracter] en rend ; touchée contre lui, où toucher. */
 export const UN_COTE = I('Ton cœur est sur ce bras : [Rétracter] ne rend que le côté touché.'), SUR_TON_COEUR = I('Ton cœur est là. Pour rendre un côté de ce bras, touche-le plus loin de lui.');
