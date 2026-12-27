@@ -111,7 +111,7 @@ export const RACCOURCIS = gele({
 export const AIDE_GESTES = gele({
   appel: 'Glisse depuis ton corps et relâche ailleurs que sur une rivale : un Appel. Toucher le sol libre ou une tache appelle aussi. Tab va d\'une épingle à l\'autre. F la met d\'abord. Suppr la lève.',
   // (décision 260 e, tâche T2b-20) forme d'avant : « Le bouton du milieu ou les flèches déplacent la vue », à la fin de `lire` ; rien n'en disait le geste au doigt
-  vue: 'Déplacer la vue : au doigt, glisse depuis le sol vide ; à la souris, glisse avec le bouton du milieu ; au clavier, les flèches. La grossir : deux doigts, la molette, ou les boutons Zoom.',
+  vue: 'Déplacer la vue : au doigt, glisse depuis le sol vide ; à la souris, glisse avec le bouton du milieu ; au clavier, les flèches. La grossir : deux doigts, ou la molette.',
   appelFlocon: 'Un flocon que tu sens, sous ton corps ou à son bord : touche-le, c\'est un Appel, même sur un de tes chemins.',
   feuille: 'Appui long sur une de tes structures : sa feuille, même sur un flocon. Hors des flocons, un toucher l\'ouvre aussi.',
   morsure: 'Le même glisser, relâché sur une rivale : une Morsure.',

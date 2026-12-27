@@ -14,6 +14,7 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 import { TETE_EPINGLE } from '../src/interface/selection.js';
 import { versEcran } from '../src/interface/camera.js';
 import { AIDE_GESTES } from '../src/interface/textes/acte1.js';
+import { NOUVELLES } from '../src/interface/textes/ressenti.js';
 import { aideGestes } from '../src/interface/textes/acte2.js';
 
 const D = await import('../src/interface/feuille-doigt.js'), pas = nom => (typeof D[nom] === 'function' ? D[nom] : () => assert.fail(`${nom} : pas encore`));
@@ -36,6 +37,7 @@ test('260 (e) : le sol à côté d\'une épingle à lui : la loupe, qui dit comm
       const g = neuf(); autour(g, [60, 60], dx, dy); dansLaLoupe(g, [60, 60], 0, -TETE_EPINGLE / 3); assert.equal(resume(g), 'feuille epingle', `${L}, l'épingle dans la loupe`); assert.deepEqual(g.soumis, []);
     }
     assert.equal(loupes, 4);
+    assert.ok(NOUVELLES.includes('loupe'), 'la couleur d\'un état, pas celle d\'un refus');
   }
 });
 

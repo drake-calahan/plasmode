@@ -76,8 +76,8 @@ export const MESSAGES_GESTE = gele({
   // (décision 161 e) Entrée sans rien de visé
   croixDabord: I('Rien n\'est visé. C pose la croix, les flèches la mènent.'),
 });
-/** (161 g ; D1) Ces réponses annoncent un ordre servi, pas un refus : l'écran leur donne la couleur d'un état (154 c). */
-export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOte', 'acteDu']);
+/** (161 g ; D1) Ces réponses annoncent un ordre servi, pas un refus, ou (260 e) disent comment choisir : l'écran leur donne la couleur d'un état (154 c). */
+export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOte', 'acteDu', 'loupe']);
 // (Décision 254 b 4) l'acte confirmé à l'arrêt, `type` : il est pris, et part quand le temps repart. Forme d'avant : rien
 const DES_QUE = 'dès que le temps avance.', ACTES_DUS = gele({ deplacerCoeur: I(`Ton cœur part ${DES_QUE}`), pousser: I(`Ta Poussée part ${DES_QUE}`), couper: I(`Ta Lame coupe ${DES_QUE}`), mordre: I(`Ta Morsure part ${DES_QUE}`), rendre: I(`Ton bras se rétracte ${DES_QUE}`), autre: I(`Ordre pris : il part ${DES_QUE}`) });
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné

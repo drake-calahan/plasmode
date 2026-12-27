@@ -103,6 +103,7 @@ const MUTATIONS = [
   ['Z6', 'la loupe s\'ouvre sur une grande carte', DI, '!(echelle < ECHELLE_LOUPE) || ', '', doigt],
   ['Z7', 'la loupe s\'ouvre sans dire comment choisir', CT, "dire('loupe', { souche: C[0].genre === 'epingle' ? 0 : soucheDe(vue, C[0].org) });", '', doigt],
   ['Z8', 'elle nomme l\'épingle pour Azur', RS, "message.souche > 0 ? nomSouche(message.souche) : 'l\\'épingle'", "'l\\'épingle'", doigt],
+  ['Z17', 'elle prend la couleur d\'un refus', RS, ", 'acteDu', 'loupe']", ", 'acteDu']", doigt],
   ['Z9', 'le vide d\'une fiche appuie sur le bouton d\'à côté', FD, 'if (Math.max(r.left - x, x - r.right, r.top - y, y - r.bottom) > MARGE) { e.stopImmediatePropagation(); e.preventDefault(); }', '', doigt],
   ['Z10', 'la zone neutre prend le bord du bouton', FD, 'const MARGE = 4,', 'const MARGE = 0,', doigt],
   ['Z11', 'elle prend aussi la souris', FD, "doigt = e.pointerType === 'touch';", 'doigt = true;', doigt],
