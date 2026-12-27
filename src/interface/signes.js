@@ -984,7 +984,7 @@ export function creerSignes() {
     /** Le titre d'un signe de `premiers`, s'il n'a pas celui de la légende (relecture du 27/12, 249 c) ; null sinon. */
     titreDuSigne: o => { if (o.genre === 'secondCoeur') return titreSecond(0); const q = o.genre === 'part' ? partDe(o) : null; return q === null ? null : titreSecond(q.mien ? 0 : soucheDe(vue, q.org)); },
     /** Ce que dit un signe de `premiers` : la phrase de la souris ; null s'il ne montre plus ce que le monde dit maintenant. */
-    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === odeur ? PHRASE_ODEUR : o === repasVu ? (filetDit(vue) ? PHRASE_REPAS : null) : o === murVu ? MESSAGES_GESTE.mur : o === griseVue ? resteLa(o.wx, o.wy) : change(o) ? null : o.genre === 'secondCoeur' ? BULLE_SECOND : phraseDe(o)),
+    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === odeur ? PHRASE_ODEUR : o === repasVu ? (filetDit(vue) ? PHRASE_REPAS : null) : o === murVu ? MESSAGES_GESTE.mur : o === griseVue ? resteLa(o.wx, o.wy) : o.genre === 'secondCoeur' && !change(o) ? BULLE_SECOND : change(o) ? null : phraseDe(o)),
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur) ; rend combien de noms de structures un signe a ôtés du HUD (228 c) : il est alors à refaire. */
     image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); savoir(entree.mots ?? null); const N = entree.m.emergences, otes = noms.oter(N); taireVides(textes + (N ? N.length : 0)); return otes; },
     /** (228 c) Où le nom d'une structure peut se poser, à cette image (hud.js, pucesEcranDans). */
