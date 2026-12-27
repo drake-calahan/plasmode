@@ -1,0 +1,111 @@
+// PLASMODE v2 — les repères de la carte (décision 230 e, lot T3-1). Au dédale, on ne trouvait pas son cœur : une pastille de 3 px, un mot posé dessus ; ni la sortie : un panneau
+// la couvrait. Ton premier cœur porte son signe sur lui, celui de la case [Cœur], tracé après tout mot. La sortie d'un lieu qui en a une (lieuEcran.sortie : le dernier cercle)
+// porte une flèche et son nom, à sa brèche ; hors de la vue, ou sous un panneau, ils se posent au plus près et la montrent encore. Le compte des pas qui restent est celui de la
+// règle (objectifs-acte2.js, longueurSortie) : à pied, entre les murs. Rien n'est alloué par image ; le parcours se refait quand ton cœur change de cellule.
+import { CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, REPU_PROVISOIRE, PROPRIO_MUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, VIDE } from './lecteur-trame.js';
+import { COULEURS_SIGNES as C, tracerPastille, tracerFleche, demiPastille } from './dessins-signes.js';
+import { SORTIE } from './textes/acte2.js';
+import { versEcranDans } from './camera.js';
+
+/** Le rayon du signe de ton cœur, à l'échelle 1 (px) : celui des pastilles de tes bras. */
+const RAYON = 8.5;
+/** Du centre du signe de ton cœur à son bord (px) : ce qui s'en approche s'arrête là (signes.js). */
+export const demiCoeur = e => demiPastille(RAYON * e, false, -1, e);
+const LONG = 34, MOT = 15, LARGE = 50, HAUT = 58, ECART = 6, PAS = 6, MARGE = 4;   // la flèche, son nom, leur boîte ; de la brèche à la boîte ; d'une place à la suivante ; au bord de l'écran
+const JEU = 4, PRES = 6;   // la brèche : les cellules de dehors à JEU pas de plus que la première ; elle ne bouge pas tant qu'il en reste une à PRES cellules
+
+/**
+ * La sortie du disque `zone` ({ cx, cy, rayon }) : `lire(vue)` rend `{ pas, x, y, ux, uy }`, les pas à pied de ton premier cœur à la première cellule de dehors (0 : il y est ; − 1 : aucun chemin, ou
+ * aucun cœur), la brèche (x, y, en cellules) et la direction de dehors, ou null tant qu'aucune n'est connue. Les murs seuls ferment, coins compris.
+ */
+export function creerSortie(zone) {
+  const o = { pas: -1, x: -1, y: -1, ux: 1, uy: 0 }, r2 = zone.rayon * zone.rayon, dehors = (x, y) => (x - zone.cx) ** 2 + (y - zone.cy) ** 2 > r2;
+  let dist = new Int32Array(0), file = new Int32Array(0), de = -1, W = 0;
+  function parcourir(vue, c) {
+    const N = vue.N, H = vue.H, mur = vue.proprio; W = vue.W;
+    if (dist.length !== N) { dist = new Int32Array(N); file = new Int32Array(N); }
+    dist.fill(-1); let a = 0, b = 0, premier = -1, n = 0, sx = 0, sy = 0, tient = false; dist[c] = 0; file[b++] = c;
+    if (dehors(c % W, (c - c % W) / W)) { o.pas = 0; return; }
+    while (a < b) {
+      const i = file[a++], d = dist[i] + 1, ix = i % W, iy = (i - ix) / W; if (premier >= 0 && d > dist[premier] + JEU) break;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = ix + dx, y = iy + dy, j = y * W + x; if (x < 0 || y < 0 || x >= W || y >= H || dist[j] >= 0 || mur[j] === PROPRIO_MUR || mur[iy * W + x] === PROPRIO_MUR || mur[y * W + ix] === PROPRIO_MUR) continue;
+        dist[j] = d; if (!dehors(x, y)) { file[b++] = j; continue; }
+        if (premier < 0) premier = j;
+        if (o.x >= 0 && Math.abs(x - o.x) <= PRES && Math.abs(y - o.y) <= PRES) tient = true;
+        const px = premier % W; if (Math.abs(x - px) <= PRES && Math.abs(y - (premier - px) / W) <= PRES) { n++; sx += x; sy += y; }
+      }
+    }
+    o.pas = premier < 0 ? -1 : dist[premier]; if (premier < 0 || tient) return;
+    o.x = Math.round(sx / n); o.y = Math.round(sy / n); const l = Math.hypot(o.x - zone.cx, o.y - zone.cy) || 1; o.ux = (o.x - zone.cx) / l; o.uy = (o.y - zone.cy) / l;
+  }
+  return {
+    lire(vue) {
+      const hx = vue.coeurs[CO_X], c = hx < 0 ? -1 : vue.coeurs[CO_Y] * vue.W + hx; if (c < 0) { de = -1; o.pas = -1; return o.x < 0 ? null : o; }
+      if (c !== de || dist.length !== vue.N) { de = c; parcourir(vue, c); }
+      return o.x < 0 ? null : o;
+    },
+  };
+}
+
+const p = { x: 0.5, y: 0.5 }, m = { x: 0.5, y: 0.5 };
+const centreDans = (camera, x, y, q) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, q, 0.5);
+// la boîte de `o`, sa flèche au-dessus de son nom, centrée en (x, y) ; tient-elle dans l'écran, hors des `n` rectangles de `durs`, et hors des têtes `tetes` ({ x, y }, à 16 px) ?
+function tient(o, x, y, L, H, e, durs, tetes) {
+  const b = o.boite; b.l = LARGE * e; b.h = HAUT * e; b.x = x - b.l / 2; b.y = y - b.h / 2 + MOT * e / 2;
+  if (b.x < MARGE || b.y < MARGE || b.x + b.l > L - MARGE || b.y + b.h > H - MARGE) return false;
+  for (let k = 0; k < durs.length; k++) { const q = durs[k]; if (q !== null && q !== undefined && b.x < q.x + q.l && q.x < b.x + b.l && b.y < q.y + q.h && q.y < b.y + b.h) return false; }
+  if (tetes !== null) for (let k = 0; k < tetes.length; k += 2) if (tetes[k] > b.x - 14 * e && tetes[k] < b.x + b.l + 14 * e && tetes[k + 1] > b.y - 4 * e && tetes[k + 1] < b.y + b.h + 30 * e) return false;
+  o.x = x; o.y = y; return true;
+}
+/**
+ * La place de la flèche de la sortie `q` (creerSortie) à l'écran L × H, dans `o` : `{ vue, ici, x, y, ux, uy, boite }`. `ici` : elle est à la brèche, tournée vers dehors ; sinon au plus près sur le trait qui
+ * va de la sortie au milieu de la vue, puis n'importe où de libre, tournée vers elle. `durs` : les panneaux, qui ne la couvrent jamais ; `tetes` : [x, y, …] les épingles et les jalons, qu'elle évite si elle peut.
+ */
+export function placerSortie(q, camera, L, H, e, durs, tetes, o) {
+  o.boite ??= { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }; o.vue = true; o.ici = true; o.ux = q.ux; o.uy = q.uy;
+  centreDans(camera, q.x, q.y, p); const x = p.x, y = p.y, bord = (ECART + LONG / 2) * e;
+  // à la brèche, ou un peu plus loin dehors ; sa cellule hors de la vue, la flèche n'y serait pas à sa place
+  if (x >= 0 && y >= 0 && x <= L && y <= H && !dessous(x, y, durs)) for (let t = 0; t < 2; t++) for (let k = 0; k < 7; k++) if (tient(o, x + q.ux * (bord + k * PAS * e), y + q.uy * (bord + k * PAS * e), L, H, e, durs, t === 0 ? tetes : null)) return o;
+  o.ici = false; versEcranDans(camera, 2 * camera.cx, 2 * camera.cy, m, 0.5); const dx = m.x - x, dy = m.y - y, d = Math.hypot(dx, dy) || 1;
+  for (let t = 0; t < 2; t++) for (let k = bord; k <= d; k += PAS) if (tient(o, x + dx * k / d, y + dy * k / d, L, H, e, durs, t === 0 ? tetes : null)) return tourner(o, x, y);
+  let mieux = Infinity, mx = 0, my = 0;
+  for (let j = HAUT * e / 2; j < H; j += 4 * PAS) for (let i = LARGE * e / 2; i < L; i += 4 * PAS) { const f = (i - x) ** 2 + (j - y) ** 2; if (f < mieux && tient(o, i, j, L, H, e, durs, null)) { mieux = f; mx = i; my = j; } }
+  if (mieux === Infinity) { o.vue = false; return o; }
+  tient(o, mx, my, L, H, e, durs, null); return tourner(o, x, y);
+}
+const dessous = (x, y, durs) => { for (let k = 0; k < durs.length; k++) { const q = durs[k]; if (q !== null && q !== undefined && x > q.x && x < q.x + q.l && y > q.y && y < q.y + q.h) return true; } return false; };
+function tourner(o, x, y) { const d = Math.hypot(x - o.x, y - o.y) || 1; o.ux = (x - o.x) / d; o.uy = (y - o.y) / d; return o; }
+
+/**
+ * Les repères d'une page : `poser({ vue, camera, sortie, e, largeur, hauteur, durs, jalons })`, avant la scène, fixe leurs places ; `coeurs`, les boîtes (coin haut gauche) du signe de ton cœur, et `sortie`,
+ * celle de la flèche ({ vue, ici, x, y, ux, uy, boite }), que les mots de la carte évitent ; `tracer(ctx)`, après tout le reste, les dessine.
+ */
+export function creerReperes() {
+  const boite = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }, coeurs = [], fleche = { vue: false }, tetes = []; let e = 1;
+  return {
+    coeurs, sortie: fleche,
+    poser(entree) {
+      const { vue, camera, durs, jalons } = entree, T = vue.coeurs, E = vue.epingles; e = entree.e > 1 ? entree.e : 1; coeurs.length = 0; tetes.length = 0; fleche.vue = false;
+      for (let r = 0; r < CO_LIGNES; r++) {
+        const b = r * CO_LARGEUR; if (T[b + CO_X] < 0 || (T[b + CO_REPU] & REPU_PROVISOIRE) !== 0) continue;
+        centreDans(camera, T[b + CO_X], T[b + CO_Y], p); const d = demiCoeur(e); boite.l = boite.h = 2 * d; boite.x = p.x - d; boite.y = p.y - d; coeurs.push(boite); break;
+      }
+      if (!entree.sortie) return;
+      if (coeurs.length > 0) tetes.push(p.x, p.y);
+      for (let r = 0; r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE) { centreDans(camera, E[r * EP_LARGEUR + EP_X], E[r * EP_LARGEUR + EP_Y], p); tetes.push(p.x, p.y); }
+      if (jalons) for (let k = 0; k < jalons.length; k++) { centreDans(camera, jalons[k].x, jalons[k].y, p); tetes.push(p.x, p.y); }
+      placerSortie(entree.sortie, camera, entree.largeur, entree.hauteur, e, durs, tetes, fleche);
+    },
+    tracer(ctx) {
+      if (!ctx) return;
+      if (fleche.vue) {
+        tracerFleche(ctx, fleche.x, fleche.y, fleche.ux, fleche.uy, LONG * e, C.or, false, e);
+        ctx.font = `700 ${Math.round(MOT * e)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const y = fleche.y + (LONG / 2 + MOT / 2) * e;
+        ctx.strokeStyle = C.noir; ctx.lineWidth = 4.5 * e; ctx.strokeText(SORTIE, fleche.x, y); ctx.fillStyle = C.or; ctx.fillText(SORTIE, fleche.x, y);
+      }
+      if (coeurs.length > 0) tracerPastille(ctx, 'coeur', boite.x + boite.l / 2, boite.y + boite.h / 2, RAYON * e, C.or, false, -1, e);
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+    },
+  };
+}

@@ -11,12 +11,10 @@ import { creerLaRoute } from '../automates/la-route.mjs';
 import { prendrePiochePassable } from '../automates/pioche-passable.mjs';
 import { lieuDedale, scripteDedale } from '../verif-dedale.mjs';
 import { partieEcranActe2, POLITIQUES_ECRAN_ACTE2 } from '../verifier-ecran.mjs';
-import { compter, pSigne } from './regles-t30.mjs';
+import { compter, pSigne, sansF } from './regles-t30.mjs';
 
 const curiosite = d => { d.curiositeDepart = 0; };
 const ordres = d => { d.service = 'relatif'; d.usure = 300; d.notions.push('priorite'); d.aides.push('tenir'); d.ordres.splice(2, 0, 'tenir'); }, droit = d => { d.service = 'relatif'; d.appelDroit = 1; };
-/** Les données du lieu, sans le point (f). */
-function sansF(d) { delete d.service; delete d.usure; delete d.appelDroit; d.curiositeDepart = 1; for (const c of ['notions', 'aides', 'ordres']) d[c] = (d[c] ?? []).filter(n => n !== 'priorite' && n !== 'tenir'); }
 /** `ordres` : le service relatif, l'usure, [D'abord] et [Tenir] ; `sansDroit` : eux et la curiosité 0 ; `toutes` : et l'Appel droit. */
 export const REGLES = Object.freeze({ base: () => {}, curiosite, ordres, droit, sansDroit: d => { curiosite(d); ordres(d); }, toutes: d => { curiosite(d); ordres(d); droit(d); } });
 export const JOUEURS = Object.freeze(['scripte', 'route', 'ecran', 'laroute']);

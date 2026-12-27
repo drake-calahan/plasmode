@@ -311,7 +311,9 @@ test('notions : une commande d\'une notion fermée est refusée « notion fermé
     else {
       const x = petitMonde(notions), i = x.a.etat.coeurs[0].cellule, L = x.monde.L;
       assert.deepEqual(jouer(x.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: i % L, y: Math.floor(i / L) }), [], 'nommée par le lieu : acceptée');
-      assert.deepEqual(jouer(x.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 1, y: 1 }).map(v => v.raison), ['cible invalide'], 'jugée par la règle de J3-83');
+      // (refondu au lot T3-1, décision 230 a : le sol nu (1, 1) est une cible, un mur ne l'est pas. Forme d'avant : (1, 1), « cible invalide »)
+      assert.deepEqual(jouer(x.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 1, y: 1 }), [], 'plus loin que le corps : acceptée');
+      assert.deepEqual(jouer(x.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 30, y: 10 }).map(v => v.raison), ['cible invalide'], 'jugée par la règle de J3-83');
     }
     intact(notions, { ...appel, typeAppel: 'soin' });
     intact(notions, { ...appel, typeAppel: 'route' });

@@ -5,7 +5,6 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { creerPartie, avancerPartie, evenements, mondeDe, soumettreJoueur } from '../src/jeu/partie.js';
-import { lieuDedale } from '../tools/verif-dedale.mjs';
 import * as REGLES from '../tools/sondes/regles-t30.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -18,9 +17,9 @@ test('fumée : tools/sondes/regles-t30.mjs (229 b) — chaque règle se charge, 
   assert.equal(readFileSync(new URL('../src/logique/lieux/dedale.json', import.meta.url), 'utf8'), avant);
 });
 test('fumée : le compteur voit un ordre du cœur arriver, un autre finir sans arriver, et une cellule partie sans ordre', () => {
-  const P = creerPartie(lieuDedale(), { graine: 1 }), m = mondeDe(P), c = REGLES.compter(P), H = () => m.organismes[1].etat.coeurs[0]; evenements(P);
+  const P = creerPartie(REGLES.lieuDe('base'), { graine: 1 }), m = mondeDe(P), c = REGLES.compter(P), H = () => m.organismes[1].etat.coeurs[0]; evenements(P);
   const tics = n => { for (let k = 0; k < n; k++) { avancerPartie(P, 1); c.voir(evenements(P)); } };
-  tics(120); const seules = c.rendre().seules; assert.ok(seules > 0, 'au Dédale, la Curiosité à 1 pousse seule');
+  tics(120); const seules = c.rendre().seules; assert.ok(seules > 0, 'au Dédale, la Curiosité à 1 pousse seule');   // (forme d'avant : le lieu livré, dont la Curiosité est à 0 depuis T3-1, décision 230 f)
   const vers = q => ({ type: 'deplacerCoeur', org: 1, coeur: 0, x: q % m.L, y: (q / m.L) | 0 }), autre = () => { const l = m.organismes[1].liste, h = H().cellule; for (let a = 0; a < m.organismes[1].n; a++) if (Math.abs(l[a] % m.L - h % m.L) + Math.abs(((l[a] / m.L) | 0) - ((h / m.L) | 0)) === 2) return l[a]; return -1; };
   soumettreJoueur(P, vers(autre())); tics(700); const o = c.rendre().ordres; assert.equal(o.arrives, 1, JSON.stringify(o));
   soumettreJoueur(P, vers(autre())); tics(2); const D = H().deplacement; assert.notEqual(D.actif, 0); D.x = 1; D.y = 1; tics(20);
