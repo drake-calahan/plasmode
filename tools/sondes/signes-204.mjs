@@ -3,7 +3,11 @@
 //   nice -n 10 node tools/sondes/signes-204.mjs [--plans attendre3,vivres,trancher,assaut] [--graines 1-10] [--tailles 1400x966,823x707,390x844] [--fin N] [--json]
 //   node tools/sondes/signes-204.mjs --reunir f.jsonl [g.jsonl …]     les parties de --json, réunies en un résumé
 //
-// `sauts` (206 f) : un signe qui reste et change de place à l'écran, sans que ce qu'il nomme ait bougé d'autant ; par minute de jeu où il y a des signes. La caméra est fixe.
+// `sauts` (206 f) : un signe qui reste et change de place à l'écran, sans que ce qu'il nomme ait bougé d'autant ; par minute de jeu où il y a des signes. La caméra est fixe. (216 a) Une flèche qui se retourne passe de l'autre côté
+// du contact : ce n'est pas un saut, `tours` la compte à part, et dit les sauts avec elle.
+// `fleches` (219 b) : les images où un combat a sa flèche (`muettes` : sans place pour elle) ; de celles qui se voient, celles dont la pointe est à douze pixels au plus d'une cellule du
+// perdant au contact (`touche`), celles qu'un trait y relie (`trait`), et celles qui couvrent une cellule du perdant (`perdant`).
+// `orphelines` (219 c) : les images où une phrase de première fois est écrite, et où son signe n'est plus là depuis une demi-seconde.
 // `pres` (206 b, 3) : les images où plus de trois signes, la flèche à part, sont à moins de six cases d'un contact. `sur` (204 c) : celles où un signe est sur une cellule de contact.
 // `muets` (208 b, 1) : la part des bras à dix secondes de leur fin qui n'ont que leur anneau, sans leur compte.
 // `bras` (208) : les bras arrêtés (ni Morsure, ni bras qui avance), en secondes, et ceux que rien n'explique : un temps court ou « en attente », et ressenti.js n'en sait pas la cause (`arrets`, puis `causes` : 208).
@@ -15,21 +19,28 @@ import { TAILLES } from './bulles-190.mjs';
 import { SIGNES_DITS } from '../../src/interface/premieres.js';
 import { SIGNES_MAX } from '../../src/interface/signes.js';
 import { passageFerme } from '../../src/interface/textes/ressenti.js';
-import { TYPE_MORSURE } from '../../src/interface/lecteur-trame.js';
+import { TYPE_MORSURE, JOUEUR } from '../../src/interface/lecteur-trame.js';
 
-const BOUGE = 4, MINUTE = 600;
+const BOUGE = 4, MINUTE = 600, TOUCHE = 12, SENS = 16;
+/** Une flèche posée, à la fin de son chemin : de sa pointe à la cellule du perdant la plus proche au contact, en px ; et celles du perdant qu'elle couvre (sa tête, sa hampe). */
+function pointeDe(M, vue, camera, contacts, o, toi) {
+  const a = o.vise * 2 * Math.PI / SENS, u = Math.cos(a), w = Math.sin(a), p = { x: 0, y: 0 }; let loin = Infinity, couvre = 0;
+  for (const i of contacts) { if ((vue.proprio[i] === JOUEUR) === toi) continue; const x = i % vue.W; M.versEcranDans(camera, 2 * x + 1, 2 * ((i - x) / vue.W) + 1, p, 0.5); loin = Math.min(loin, Math.hypot(p.x - o.x - o.r * u, p.y - o.y - o.r * w)); const s = (p.x - o.x) * u + (p.y - o.y) * w, t = Math.abs((p.y - o.y) * u - (p.x - o.x) * w); if (Math.abs(s) <= o.r && t <= (s > 0 ? 0.76 * (o.r - s) : 0.34 * o.r)) couvre++; }
+  return { loin, couvre };
+}
 /** Une partie : `{ bilans, tailles: [{ taille, minutes: [sauts], images, pres, sur }], bras, passages, premieres }`. */
 export function mesurerSignes(M, plan, graine, { tailles = TAILLES, fin = null } = {}) {
-  const T = tailles.map(t => ({ taille: t.join('x'), minutes: {}, images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, places: new Map(), sautent: {} })), bras = { arretes: 0, sans: 0, cas: [] }, courants = new Map(), passages = { tous: 0, dits: 0 }, vus = new Set(), premieres = {};
+  const T = tailles.map(t => ({ taille: t.join('x'), minutes: {}, tours: {}, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0 }, images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, places: new Map(), sautent: {} })), bras = { arretes: 0, sans: 0, cas: [] }, courants = new Map(), passages = { tous: 0, dits: 0 }, vus = new Set(), premieres = {};
   const suivre = ({ k, vue, signes, ressenti, premieres: P, camera }) => {
-    const t = T[k], m = Math.floor(vue.tic / MINUTE), avant = t.places; t.places = new Map(); t.images++; if (signes.pose.length > 0) t.minutes[m] ??= 0;
-    const contacts = cellulesDeContact(vue); let n = 0, sur = false;
+    const t = T[k], m = Math.floor(vue.tic / MINUTE), avant = t.places; t.places = new Map(); t.images++; if (signes.pose.length > 0) { t.minutes[m] ??= 0; t.tours[m] ??= 0; }
+    const contacts = cellulesDeContact(vue); let n = 0, sur = false; const vives = signes.front.fleches.filter(f => f.vive); t.fleches.vives += vives.length;
     for (const o of signes.pose) {
       if (o.genre === 'bras' && o.part >= 0) { t.comptes++; if (o.texte === null) t.muets++; }
-      const q = avant.get(o.cle); t.places.set(o.cle, { x: o.x, y: o.y, dx: o.x - o.ax, dy: o.y - o.ay });
+      const q = avant.get(o.cle); t.places.set(o.cle, { x: o.x, y: o.y, dx: o.x - o.ax, dy: o.y - o.ay, azur: o.azur });
       // il a bougé à l'écran, et son écart à ce qu'il nomme a changé : il n'a pas seulement suivi son épingle
-      if (q !== undefined && Math.hypot(q.x - o.x, q.y - o.y) > BOUGE && Math.hypot(q.dx - o.x + o.ax, q.dy - o.y + o.ay) > BOUGE) { t.minutes[m]++; t.sautent[o.genre] = (t.sautent[o.genre] ?? 0) + 1; }
+      if (q !== undefined && Math.hypot(q.x - o.x, q.y - o.y) > BOUGE && Math.hypot(q.dx - o.x + o.ax, q.dy - o.y + o.ay) > BOUGE) if (o.genre === 'combat' && q.azur !== o.azur) t.tours[m]++; else { t.minutes[m]++; t.sautent[o.genre] = (t.sautent[o.genre] ?? 0) + 1; }
       const b = { x: o.x - o.l / 2, y: o.y - o.h / 2, l: o.l, h: o.h }; if (o.genre !== 'combat' && contacts.length > 0 && presDuContact(vue, contacts, camera, b, M.versEcranDans)) n++;
+      if (o.genre === 'combat') { const l = pointeDe(M, vue, camera, contacts, o, !o.azur), F = t.fleches; F.montrees++; if (o.relie) F.trait++; else if (l.loin <= TOUCHE + 0.01 || contacts.length === 0) F.touche++; if (l.couvre > 0) F.perdant++; continue; }
       if (contacts.length > 0 && presDuContact(vue, contacts, camera, b, M.versEcranDans, 0.5)) sur = true;
     }
     if (n > SIGNES_MAX) t.pres++; if (sur) t.sur++;
@@ -44,18 +55,18 @@ export function mesurerSignes(M, plan, graine, { tailles = TAILLES, fin = null }
     for (const n of [...courants.keys()]) if (!la.has(n)) courants.delete(n);
     for (const o of ressenti.ruptures) if (/^Passage fermé/.test(o.texte)) { const id = `${o.x},${o.y},${o.t0}`; if (vus.has(id)) continue; vus.add(id); passages.tous++; if (o.texte !== passageFerme(0)) passages.dits++; }
     for (let i = 0; i < SIGNES_DITS.length; i++) if (signes.premiers[i] !== null) (premieres[SIGNES_DITS[i]] ??= { montre: Math.round(vue.tic / 10), dit: null, fois: 0 });
-    const b = P.bulle(); if (b !== null) { const p = premieres[SIGNES_DITS[b.signe]]; if (p.dit === null) p.dit = Math.round(vue.tic / 10); if (courante !== b.signe) p.fois++; } courante = b === null ? -1 : b.signe;
+    const b = P.bulle(); if (b !== null) { const p = premieres[SIGNES_DITS[b.signe]]; if (p.dit === null) p.dit = Math.round(vue.tic / 10); if (courante !== b.signe) p.fois++; if (signes.premiers[b.signe] === null && absent === b.signe) orphelines++; absent = signes.premiers[b.signe] === null ? b.signe : -1; } else absent = -1; courante = b === null ? -1 : b.signe;
   };
-  let courante = -1;
+  let courante = -1, absent = -1, orphelines = 0;
   const r = mesurerCarte(M, plan, graine, { tailles, fin, signes: true, suivre });
-  return { plan, graine, issue: r.issue.etat, tic: r.issue.tic, bilans: r.bilans, tailles: T.map(({ places, minutes, ...o }) => ({ ...o, minutes: Object.values(minutes) })), bras, passages, premieres };
+  return { plan, graine, issue: r.issue.etat, tic: r.issue.tic, bilans: r.bilans, tailles: T.map(({ places, minutes, tours, ...o }) => ({ ...o, minutes: Object.values(minutes), tours: Object.values(tours) })), orphelines, bras, passages, premieres };
 }
 const quantile = (L, q) => (L.length === 0 ? null : [...L].sort((a, b) => a - b)[Math.min(L.length - 1, Math.floor(q * L.length))]), pc = (a, b) => (b > 0 ? Math.round(1000 * a / b) / 10 : null);
 /** Les parties réunies. */
 export function resumerSignes(L) {
-  const R = { parties: L.length, tailles: {}, bras: null, passages: null, premieres: {} };
-  for (const p of L) for (const t of p.tailles) { const r = R.tailles[t.taille] ??= { images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, minutes: [], sautent: {} }; r.images += t.images; r.pres += t.pres; r.sur += t.sur; r.comptes += t.comptes; r.muets += t.muets; r.minutes.push(...t.minutes); for (const [g, n] of Object.entries(t.sautent)) r.sautent[g] = (r.sautent[g] ?? 0) + n; }
-  for (const r of Object.values(R.tailles)) { const m = r.minutes; Object.assign(r, { pres: pc(r.pres, r.images), sur: pc(r.sur, r.images), muets: pc(r.muets, r.comptes), sauts: { mediane: quantile(m, 0.5), p95: quantile(m, 0.95), pire: Math.max(0, ...m), tenu: pc(m.filter(n => n <= 2).length, m.length) }, minutes: m.length }); }
+  const R = { parties: L.length, orphelines: L.reduce((a, p) => a + p.orphelines, 0), tailles: {}, bras: null, passages: null, premieres: {} };
+  for (const p of L) for (const t of p.tailles) { const r = R.tailles[t.taille] ??= { images: 0, pres: 0, sur: 0, comptes: 0, muets: 0, minutes: [], tours: [], sautent: {}, fleches: { vives: 0, montrees: 0, touche: 0, trait: 0, perdant: 0 } }; r.images += t.images; r.pres += t.pres; r.sur += t.sur; r.comptes += t.comptes; r.muets += t.muets; r.minutes.push(...t.minutes); r.tours.push(...t.tours); for (const k of Object.keys(r.fleches)) r.fleches[k] += t.fleches[k]; for (const [g, n] of Object.entries(t.sautent)) r.sautent[g] = (r.sautent[g] ?? 0) + n; }
+  for (const r of Object.values(R.tailles)) { const m = r.minutes, avec = m.map((n, k) => n + r.tours[k]), F = r.fleches; Object.assign(r, { tours: { parMinute: Math.round(100 * r.tours.reduce((a, b) => a + b, 0) / Math.max(1, m.length)) / 100, avec: { mediane: quantile(avec, 0.5), p95: quantile(avec, 0.95), pire: Math.max(0, ...avec) } }, fleches: { muettes: pc(F.vives - F.montrees, F.vives), touche: pc(F.touche, F.montrees), trait: pc(F.trait, F.montrees), perdant: pc(F.perdant, F.montrees) }, pres: pc(r.pres, r.images), sur: pc(r.sur, r.images), muets: pc(r.muets, r.comptes), sauts: { mediane: quantile(m, 0.5), p95: quantile(m, 0.95), pire: Math.max(0, ...m), tenu: pc(m.filter(n => n <= 2).length, m.length) }, minutes: m.length }); }
   const cas = L.flatMap(p => p.bras.cas.map(c => ({ plan: p.plan, graine: p.graine, ...c }))), som = f => L.reduce((a, p) => a + f(p), 0);
   R.bras = { arretes: som(p => p.bras.arretes), sans: som(p => p.bras.sans), part: pc(som(p => p.bras.sans), som(p => p.bras.arretes)), cas: cas.length, longs: cas.filter(c => c.fin - c.tic >= 20).length, attente: cas.filter(c => c.etat === 'attente').length };
   R.passages = { tous: som(p => p.passages.tous), dits: som(p => p.passages.dits) };

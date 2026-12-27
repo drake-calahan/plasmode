@@ -4,16 +4,23 @@ import assert from 'node:assert/strict';
 import { mesurerSignes, resumerSignes } from '../tools/sondes/signes-204.mjs';
 import { chargerEcran204 } from '../tools/sondes/carte-204.mjs';
 
-const partie = (minutes, bras, premieres = {}) => ({ plan: 'attendre3', graine: 1, tailles: [{ taille: '1400x966', images: 100, pres: 1, sur: 0, comptes: 20, muets: 1, minutes, sautent: { bras: 2 } }], bras, passages: { tous: 2, dits: 1 }, premieres });
+const FL = { vives: 50, montrees: 45, touche: 30, trait: 15, perdant: 0 }, partie = (minutes, bras, premieres = {}, tours = minutes.map(() => 1)) => ({ plan: 'attendre3', graine: 1, orphelines: 1, tailles: [{ taille: '1400x966', images: 100, pres: 1, sur: 0, comptes: 20, muets: 1, minutes, tours, sautent: { bras: 2 }, fleches: { ...FL } }], bras, passages: { tous: 2, dits: 1 }, premieres });
 
 test('206 f, 208 : le résumé des signes : la médiane des sauts par minute, la part des bras sans cause, l\'attente d\'une première phrase', () => {
   const cas = { numero: 1, tic: 100, fin: 125, etat: 'attente' }, R = resumerSignes([partie([0, 1, 5], { arretes: 90, sans: 9, cas: [cas] }, { attend: { montre: 10, dit: 14, fois: 1 } }), partie([1, 2], { arretes: 10, sans: 0, cas: [] }, { attend: { montre: 20, dit: null, fois: 0 } })]), T = R.tailles['1400x966'];
-  assert.deepEqual(T.sauts, { mediane: 1, p95: 5, pire: 5, tenu: 80 }); assert.deepEqual([T.minutes, T.images, T.pres, T.sur, T.sautent.bras], [5, 200, 1, 0, 4]); assert.deepEqual([T.comptes, T.muets], [40, 5], '208 b, 1 : ce qui s\'éteint sans que son compte soit écrit');
+  assert.deepEqual(T.sauts, { mediane: 1, p95: 5, pire: 5, tenu: 80 });
+  // (216 a) une flèche qui se retourne passe de l'autre côté du contact : ce n'est pas un saut, et le relevé dit les deux nombres
+  assert.deepEqual(T.tours, { parMinute: 1, avec: { mediane: 2, p95: 6, pire: 6 } }); assert.deepEqual(T.fleches, { muettes: 10, touche: 66.7, trait: 33.3, perdant: 0 }); assert.equal(R.orphelines, 2);
+  assert.deepEqual([T.minutes, T.images, T.pres, T.sur, T.sautent.bras], [5, 200, 1, 0, 4]); assert.deepEqual([T.comptes, T.muets], [40, 5], '208 b, 1 : ce qui s\'éteint sans que son compte soit écrit');
   assert.deepEqual(R.bras, { arretes: 100, sans: 9, part: 9, cas: 1, longs: 1, attente: 1 }); assert.deepEqual(R.cas, [{ plan: 'attendre3', graine: 1, ...cas }]); assert.deepEqual(R.passages, { tous: 4, dits: 2 });
   assert.deepEqual(R.premieres.attend, { parties: 2, dites: 1, attente: 4, attenteP95: 4, redites: 0 });
 });
 test('la sonde des signes joue une partie à l\'écran : des signes, leur bilan 204-1 et 204-2, et leurs premières phrases', async () => {
   const q = mesurerSignes(await chargerEcran204(), 'attendre3', 1, { tailles: [[1400, 966]], fin: 1100 }), [t] = q.tailles, [b] = q.bilans;
-  assert.equal(t.images, 220); assert.equal(b.images, 110); assert.ok(t.minutes.length >= 1); assert.equal(t.sur, 0); assert.ok(Object.keys(q.premieres).length >= 1); assert.ok(Object.values(q.premieres).some(p => p.dit !== null)); assert.ok(q.bras.arretes > 5); assert.equal(q.bras.sans, 0, 'un bras arrêté dit par quoi (208 ; causes-208)');
+  assert.equal(t.images, 220); assert.equal(b.images, 110); assert.ok(t.minutes.length >= 1); assert.equal(t.sur, 0); assert.equal(q.orphelines, 0, 'une phrase ne parle jamais d\'un signe absent (219 c)'); assert.ok(Object.keys(q.premieres).length >= 1); assert.ok(Object.values(q.premieres).some(p => p.dit !== null)); assert.ok(q.bras.arretes > 5); assert.equal(q.bras.sans, 0, 'un bras arrêté dit par quoi (208 ; causes-208)');
   assert.ok(Object.keys(b.genres).every(g => !/^bras\.|^combat\./.test(g)), 'plus un mot d\'un bras ni d\'un combat sur la carte');
+});
+test('219 b : la sonde lit où est la pointe de chaque flèche : elle touche le contact, ou un trait l\'y relie ; un retournement se compte à part', async () => {
+  const q = mesurerSignes(await chargerEcran204(), 'assaut', 15, { tailles: [[1400, 966]], fin: 2500 }), [t] = q.tailles, F = t.fleches;
+  assert.ok(F.vives > 100 && F.montrees <= F.vives && F.montrees > 0.8 * F.vives, JSON.stringify(F)); assert.equal(F.touche + F.trait, F.montrees, 'l\'un ou l\'autre'); assert.ok(F.touche > F.trait); assert.ok(F.perdant < 0.05 * F.montrees, `${F.perdant} couvrent le perdant`); assert.ok(t.tours.reduce((a, b) => a + b, 0) > 3); assert.equal(t.tours.length, t.minutes.length);
 });
