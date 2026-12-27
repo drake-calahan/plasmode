@@ -16,6 +16,8 @@ import { poussee } from './poussee.js';
 
 /** La plus petite branche qui se rentre, en cellules. */
 export const BRANCHE_MIN = 5;
+/** (T3-2) Jusqu'à combien de pas de ton cœur une cellule touchée n'a pas de côté : au-delà, le corps se sépare autour de lui. */
+export const RAYON_COEUR = 2;
 
 /** Les tableaux de travail (jamais l'état) ; `cellules`, `n` : la dernière branche trouvée ; `pas` : la distance de chaque cellule au cœur, en pas. */
 export function installerBranche(monde) {
@@ -46,6 +48,20 @@ function parcourir(monde, org, W, pas) {
 export function pasDuCoeur(monde, org) {
   const W = monde.travail.branche; W.pas.fill(-1); W.boule.fill(0); W.vu.fill(0);
   parcourir(monde, org, W, W.pas); return W.pas;
+}
+/**
+ * (T3-2) De quel côté de ton cœur est la cellule c du corps de `org` ? Dans monde.travail.branche.vu, 1 aux cellules reliées à c sans passer à RAYON_COEUR pas d'un cœur ; null si c est
+ * elle-même si près, ou déliée. `pas` est celui de pasDuCoeur, refait ici. L'écran refait la même recherche (src/interface/branche.js).
+ */
+export function coteDuCoeur(monde, org, c) {
+  const pas = pasDuCoeur(monde, org), { vu, file } = monde.travail.branche, { proprio, voisin } = monde, id = org.id;
+  if (!(pas[c] > RAYON_COEUR)) return null;
+  vu.fill(0); vu[c] = 1; file[0] = c;
+  for (let q = 0, n = 1; q < n; q++) for (let d = 0; d < 8; d++) {
+    const i = file[q], j = i + voisin[d];
+    if (proprio[j] === id && vu[j] === 0 && pas[j] > RAYON_COEUR && ouvert(monde, id, i, d)) { vu[j] = 1; file[n++] = j; }
+  }
+  return vu;
 }
 // la cellule du corps relié la plus proche de la cellule c en chemin, à égalité le plus petit indice, sert ; aucune, si nul chemin n'y mène
 const source = new Int32Array(1);

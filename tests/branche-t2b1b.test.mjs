@@ -238,7 +238,9 @@ test('T2b-1b, 5 : une structure sur un bras mort — sa feuille, et [Rétracter]
   const T = { numero: 7, t: 'tronc', cellules: segment(64, 55, 64, 66) }, b = banc({ notions: TOUT, monde: monde({ structures: [T] }) }); b.clic([64, 60]); assert.equal(resume(b), 'feuille structure');
   assert.match(net(b.feuille().vu.join(' ')), /ne mène à rien/); assert.ok(b.ctl.bouton('retracter')); assert.deepEqual(b.lances, [{ type: 'rendre', x: 64, y: 60 }]);
   const U = { numero: 7, t: 'tronc', cellules: segment(56, 52, 72, 52) }, s = banc({ notions: TOUT, monde: monde({ structures: [U] }) }); s.clic([68, 52]); assert.equal(resume(s), 'feuille structure');
-  assert.doesNotMatch(net(s.feuille().vu.join(' ')), /ne mène à rien/); assert.ok(s.ctl.bouton('retracter')); assert.equal(s.lances[0].x, undefined); assert.ok(s.lances[0].structure !== undefined);
+  assert.doesNotMatch(net(s.feuille().vu.join(' ')), /ne mène à rien/); assert.ok(s.ctl.bouton('retracter'));
+  // (refondu au lot T3-2, décision 242 b : la cellule touchée part avec la structure, pour ne rendre que son côté du cœur. Forme d'avant : assert.equal(s.lances[0].x, undefined))
+  assert.deepEqual([s.lances[0].x, s.lances[0].y], [68, 52]); assert.ok(s.lances[0].structure !== undefined);
 });
 
 test('T2b-1b, 5 : la feuille se ferme quand le bras n\'est plus mort — un flocon trouvé au bout, le bras parti', () => {

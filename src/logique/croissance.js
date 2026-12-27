@@ -239,7 +239,7 @@ export function releverMorts(monde) {
  * (T2b-1b, point 5) Un bras rentré part par le bout : parmi les morts relevées de l'organisme `id` (de `debut` à `nM`), une cellule rendue attend, sous le seuil,
  * que les cellules rendues de rang plus haut qui la touchent soient parties (`rendue` : son rang depuis la fourche, rendre.js) ; ses réserves passent ainsi de
  * proche en proche au corps. Forme d'avant : le milieu, plus fin, mourait le premier ; le bout se déliait, et 21 S sur 44 tombaient au sol (docs/v2/s1/lot-t2b-1b.md).
- * Une branche rendue par sa structure n'a que des rangs 1 : rien n'y change. Rend le nombre de morts gardées. Le dernier tour est un essai sur une vivante, sans effet,
+ * (T3-2) Un bras rendu par sa structure porte les mêmes rangs, et part de même. Rend le nombre de morts gardées. Le dernier tour est un essai sur une vivante, sans effet,
  * comme celui d'enterrer : la boucle est vue avant la première mort.
  */
 function retenir(monde, id, debut, nM) {

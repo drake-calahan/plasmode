@@ -21,13 +21,12 @@ import { A_LA_DEMANDE, soumettre, ouverte } from '../logique/monde.js';
 import { COMMANDES, RAISONS } from '../logique/commandes.js';
 import { FANTOME_SAUVEE } from '../logique/trame-format.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
-import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
 import { TYPE_MORSURE } from '../logique/intention.js';
 import { coeurAttend, pasGratuit, PRIX_PAS_COEUR, TICS_PAS } from '../logique/coeur.js';
 import { ecrireTrajet } from '../logique/trame.js';
 import { trocRendu } from '../logique/troc.js';
-import { apercuRendre, parCellule } from '../logique/rendre.js';
+import { apercuRendre, brancheRendre, parCellule } from '../logique/rendre.js';
 import { ecrireChemin } from '../logique/poussee.js';
 import { PP_LARGEUR, PP_EPINGLE, PP_RAISON, PP_DETAIL, TJ_LARGEUR, TJ_AU_DELA, TJ_COURUS } from '../logique/trame-format.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
@@ -89,8 +88,8 @@ function creerContexte(P) {
     options: { fantome: null, carte: null },
     copie: { region: null },
     morts: new Int32Array(N), chutes: new Int32Array(N), sauvees: new Int32Array(N),
-    relieAvant: new Uint8Array(N), relie: new Uint8Array(N), ote: new Uint8Array(N), file: new Int32Array(N),
-    graines: new Int32Array(N), distances: creerDistances(m.L, m.H), structures: [],
+    relieAvant: new Uint8Array(N), relie: new Uint8Array(N), file: new Int32Array(N),
+    graines: new Int32Array(N), distances: creerDistances(m.L, m.H),
     phi0: Array.from({ length: m.K }, () => new Float64Array(N)),   // φ du lancement, tenu hors de la région (mode local)
     poignee: null,
   };
@@ -166,7 +165,7 @@ export function lancerFantome(P, commande, options) {
     vu[i] = (p === 1) | (revele !== null && revele[i] === 1 ? 1 : 0);
     delieAvant[i] = p !== 0 && tDelie[i] >= 0 ? 1 : 0;
   }
-  relier(src, C.relieAvant, null, C.file);
+  relier(src, C.relieAvant, C.file);
   termesS(src, C.termes0);
   for (let o = 0; o < C.humeur0.length; o++) C.humeur0[o] = o < src.organismes.length && o >= 1 ? src.organismes[o].humeur[0] : 0;
   // la commande du joueur (org 1)
@@ -216,8 +215,8 @@ export function lancerFantome(P, commande, options) {
 // est la cellule de la place du site (y·L + x de sa ligne ; −1 sans site), k1 le site, x l'effet dans la jumelle après
 // la commande (vouer : le code de la vocation du site ; fermer, ouvrir : 1 fermé, 0 ouvert), sans coût (Choix du lot I3).
 // Les autres actes de l'acte II viendront avec leurs lots. (T2b-1b, 5) Pour rendre, une structure ou une cellule : x les cellules qui partent, k1 le S que
-// leur fonte rend au corps en 3 pouls, × 1 000 (rendre.js, apercuRendre), lus dans la partie avant l'acte ; refusé, sa raison (ecrireFantome).
-const RENDU = new Float64Array(4);
+// leur fonte rend au corps en 3 pouls, × 1 000 (rendre.js, apercuRendre), lus dans la partie avant l'acte ; refusé, sa raison (ecrireFantome). (T3-2) k2 : 1 quand un seul côté du cœur se rend.
+const RENDU = new Float64Array(4), ENTIERE = [];   // ENTIERE : (T3-2) la même forme, sans la cellule touchée
 function apercuActe(m, F, c, src, trajet) {
   F.acteCode = 0; F.acteCible = -1; F.acteLoin = false; F.actePas = 0; F.actePrix = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0; F.acteY = 0;
   if (c !== null && ((c.type === 'traiter' && c.acte === 'troc') || c.type === 'accepter')) { apercuTroc(src, F, c); return; }
@@ -230,7 +229,7 @@ function apercuActe(m, F, c, src, trajet) {
   }
   if (c !== null && (c.type === 'vouer' || c.type === 'fermer' || c.type === 'ouvrir')) { apercuSite(m, F, c); return; }
   if (c !== null && c.type === 'rendre') {
-    if (F.refus === 0 && apercuRendre(src, 1, parCellule(c) ? c : c.structure, RENDU)) { F.acteCode = COMMANDES.rendre; F.acteX = RENDU[0]; F.acteK1 = Math.round(1000 * RENDU[2]); }
+    if (F.refus === 0 && apercuRendre(src, 1, c, RENDU)) { F.acteCode = COMMANDES.rendre; F.acteX = RENDU[0]; F.acteK1 = Math.round(1000 * RENDU[2]); F.acteK2 = !parCellule(c) && brancheRendre(src, 1, c.structure, ENTIERE) !== RENDU[0] ? 1 : 0; }
     return;
   }
   if (c === null || c.type !== 'deplacerCoeur') return;
@@ -341,9 +340,8 @@ function cheminPoussee(m, c, refus, t) {
   for (const e of m.evenements) if (e.type === 'refus' && e.org === 1 && e.code === refus) t[PP_DETAIL] = e.detail | 0;
 }
 
-// Les cellules de chaque organisme reliées à un de ses cœurs (pas ouverts, comme composerCorps), dans `sortie` ; les
-// cellules marquées dans `ote` (ou null) sont tenues pour ôtées.
-function relier(monde, sortie, ote, file) {
+// Les cellules de chaque organisme reliées à un de ses cœurs (pas ouverts, comme composerCorps), dans `sortie`.
+function relier(monde, sortie, file) {
   const proprio = monde.proprio, voisin = monde.voisin, O = monde.organismes;
   sortie.fill(0);
   let n = 0;
@@ -351,7 +349,7 @@ function relier(monde, sortie, ote, file) {
     const H = O[o].etat.coeurs;
     for (let h = 0; h < H.length; h++) {
       const c = H[h].cellule;
-      if (c < 0 || proprio[c] !== o || sortie[c] !== 0 || (ote !== null && ote[c] !== 0)) continue;
+      if (c < 0 || proprio[c] !== o || sortie[c] !== 0) continue;
       sortie[c] = 1; file[n++] = c;
     }
   }
@@ -359,7 +357,7 @@ function relier(monde, sortie, ote, file) {
     const i = file[--n], p = proprio[i];
     for (let d = 0; d < 8; d++) {
       const j = i + voisin[d];
-      if (sortie[j] !== 0 || proprio[j] !== p || (ote !== null && ote[j] !== 0) || !ouverte(monde, i, d)) continue;
+      if (sortie[j] !== 0 || proprio[j] !== p || !ouverte(monde, i, d)) continue;
       sortie[j] = 1; file[n++] = j;
     }
   }
@@ -369,7 +367,7 @@ function relier(monde, sortie, ote, file) {
 // qu'elle délie (reliées à un cœur avant, plus après), et la branche rendue d'un rendre.
 function effetDirect(C, F) {
   const m = C.J.monde, proprio = m.proprio, avant = C.avant, direct = C.direct, N = C.N, ra = C.relieAvant, r = C.relie;
-  relier(m, r, null, C.file);
+  relier(m, r, C.file);
   for (let i = 0; i < N; i++) {
     const a = avant[i], mort = (a !== 0) & (proprio[i] !== a);
     direct[i] = mort | ((mort ^ 1) & (a !== 0 ? 1 : 0) & ra[i] & (r[i] ^ 1)) << 1;
@@ -378,28 +376,15 @@ function effetDirect(C, F) {
   if (c !== null && c.type === 'rendre') brancheRendue(C, c);
 }
 
-// La branche aval d'un rendre (§ 3.10.5) : l'empreinte de la structure visible du joueur, et les cellules de son corps qui
-// ne sont plus reliées au cœur quand on l'ôte ; marquée au bit 1. Rend son nombre de cellules (0 : structure inconnue,
-// ou empreinte sur un cœur). (T2b-1b, 5) D'une cellule : la branche morte que la commande vient de trouver dans la jumelle (branche.js).
+// La branche d'un rendre (§ 3.10.5), marquée au bit 1 : d'une cellule, la branche morte que la commande vient de trouver dans la jumelle (T2b-1b, 5 ; branche.js) ; d'une structure, celle que la règle
+// marquerait (brancheRendre, rendre.js), avec la cellule touchée (T3-2 : l'arrière seul). Forme d'avant : la même recherche, refaite ici. Rend son nombre de cellules (0 : structure inconnue, ou empreinte sur un cœur).
 function brancheRendue(C, c) {
-  const m = C.J.monde, o1 = m.organismes[1], S = C.structures, N = C.N, ote = C.ote, r = C.relie;
-  if (o1 === undefined) return 0;
+  const m = C.J.monde;
+  if (m.organismes[1] === undefined) return 0;
   if (parCellule(c)) { const B = m.travail.branche; for (let a = 0; a < B.n; a++) C.direct[B.cellules[a]] |= 2; return B.n; }
-  const n = lireStructures(m, o1, S);
-  let s = null;
-  for (let a = 0; a < n; a++) if (S[a].numero === c.structure || S[a].id === c.structure) s = S[a];
-  if (s === null) return 0;
-  ote.fill(0);
-  for (let a = 0; a < s.nCellules; a++) ote[s.cellules[a]] = 1;
-  const H = o1.etat.coeurs;
-  for (let h = 0; h < H.length; h++) if (H[h].cellule >= 0 && ote[H[h].cellule] !== 0) return 0;
-  relier(m, r, ote, C.file);
-  let k = 0;
-  for (let i = 0; i < N; i++) {
-    if (m.proprio[i] !== 1 || (ote[i] === 0 && r[i] !== 0)) continue;
-    C.direct[i] |= 2; k++;
-  }
-  return k;
+  const n = brancheRendre(m, 1, c, C.file);
+  for (let a = 0; a < n; a++) C.direct[C.file[a]] |= 2;
+  return Math.max(0, n);
 }
 
 // La région du fantôme local (§ 6.3), dans C.region : couper et rendre, la branche aval du point touché ; pousser, le
@@ -614,7 +599,7 @@ export function ecrireFantome(P, F) {
   } else if (F.acteCode === COMMANDES.traiter || F.acteCode === COMMANDES.accepter) {   // (lot R6) le Troc
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir, (T2b-1b, 5) rendre : connus dès le lancement
-    a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[7] = F.refus;
+    a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[7] = F.refus;
   } else if (F.refus !== 0 && !(F.code === COMMANDES.couper && F.refus === RAISONS['cœur'])) {
     // (décision 155 d) le refus qu'aurait un acte de l'acte I (Morsure, Poussée, Rétracter, Trancher, Dévorer, Épargner) : l'aperçu
     // ne le chiffre pas, il le dit (controle.js). La coupe arrêtée au cœur (commandes.js, couper) a bien lieu : elle garde le sien.
