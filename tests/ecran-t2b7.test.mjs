@@ -5,6 +5,7 @@
 // - 212 (a) : un ordre qui suit son cœur porte un petit cœur sur la tête de son épingle (champ 50, OR_SUIT), et sa feuille le dit ; hors de vue, l'écran le dit une fois.
 // - 210-3 : la part que tu touches ne compte plus à rebours, son second cœur attend.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b7.mjs.
+// (décision 241 e, lot T2b-16) Ta force qui manque se dit « ta force 12, il en faut 17 », une de plus que sa tenue ; formes d'avant, ici : « Cœur d'Azur : ta force 12, sa tenue 16 », « Il redescend : ta force 12, sa tenue 16 ».
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -106,13 +107,13 @@ test('210-1 : le compte redescend : l\'étiquette dit « Il redescend » et la c
   r.trame(lire({ tic: 140, corps: SANS_BRAS, presse: null })); assert.equal(mot(r), 'Retour à 0 : Azur a coupé ton bras');
   r.trame(lire({ tic: 140 + DUREE_CHUTE + 1, corps: SANS_BRAS, presse: null })); assert.equal(mot(r), '');
   // il descend et tu le touches de nouveau, trop faible : c'est ta force qui manque maintenant
-  const q = suite(pas); q.trame(lire({ tic: 120, compte: 2, baisse: true })); assert.equal(mot(q), 'Il redescend : ta force 12, sa tenue 16');
+  const q = suite(pas); q.trame(lire({ tic: 120, compte: 2, baisse: true })); assert.equal(mot(q), 'Il redescend : ta force 12, il en faut 17');
   // son cœur bouge ailleurs pendant qu'il descend : la première cause reste
   const u = suite(pas); u.trame(lire({ tic: 120, coeur: [73, 52], corps: SANS_BRAS, presse: null, compte: 2, baisse: true })); assert.equal(mot(u), 'Il redescend : Azur a coupé ton bras');
 });
 
 test('210-1 : il remonte : plus un mot de la chute, au pas même ; et un compte qui redescend sans cause vue ne se dit jamais « pressé »', () => {
-  const r = suite([{ presse: FORT, compte: 4 }, { tic: 110, compte: 3, baisse: true }]); assert.equal(mot(r), 'Il redescend : ta force 12, sa tenue 16');
+  const r = suite([{ presse: FORT, compte: 4 }, { tic: 110, compte: 3, baisse: true }]); assert.equal(mot(r), 'Il redescend : ta force 12, il en faut 17');
   r.trame(lire({ tic: 120, presse: FORT, compte: 4 })); assert.equal(mot(r), 'Cœur d\'Azur pressé : 4/6'); assert.equal(r.modele.pression.chute, false);
   // la page s'ouvre pendant qu'il descend ; ou la chute a commencé pendant qu'il était caché
   assert.equal(mot(suite([{ presse: null, compte: 3, baisse: true }])), 'Cœur d\'Azur : 3/6');

@@ -414,7 +414,8 @@ export function humeurAzur(vue) {
 }
 const SOUCHE_AZUR_TOILE = 2;
 // (décision 203 d) `pression` : l'état de pression.js ; son texte prend la place de l'Humeur ; son compte se dessine autour de l'anneau (ressenti.js, tracerRessenti)
-function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier = -1, pression = null) {
+// (décision 241 c) `signes` : ils dessinent son cœur, vu ou vu plus tôt (signes.js) ; ici, sa place et son nom, à une lentille. Forme d'avant : un grand anneau bleu en plus
+function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier = -1, pression = null, signes = false) {
   const i = dernier >= 0 ? dernier : celluleAzur(vue);
   let repere = false;
   if (i < 0) {
@@ -423,12 +424,12 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier
     if (etat >= 0 && (etat & SO_VIVANT) === 0) return null;
     repere = true;
   }
-  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, corps: false, perdu: false, muette: false, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
+  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, corps: false, perdu: false, muette: false, signe: false, wx: 0, wy: 0, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
   if (repere) centreDans(camera, depart.x, depart.y, p);
-  else { const x = i % vue.W; centreDans(camera, x, (i - x) / vue.W, p); }
+  else { const x = i % vue.W; a.wx = x; a.wy = (i - x) / vue.W; centreDans(camera, x, a.wy, p); }
   const e = echelle > 1 ? echelle : 1;
-  a.repere = repere; a.perdu = dernier >= 0; a.corps = !repere && !a.perdu && coeurAzur(vue) < 0; a.bord = false; a.angle = 0;
-  a.x = p.x; a.y = p.y; a.r = repere ? Math.round(rayonAnneauAzur(echelle) * 1.6) : a.perdu ? demiPastille(RAYON_COEUR_VU * e, true, -1, e) : a.corps ? 0 : rayonAnneauAzur(echelle);
+  a.repere = repere; a.perdu = dernier >= 0; a.corps = !repere && !a.perdu && coeurAzur(vue) < 0; a.signe = signes && !repere; a.bord = false; a.angle = 0;
+  a.x = p.x; a.y = p.y; a.r = repere ? Math.round(rayonAnneauAzur(echelle) * 1.6) : a.corps ? 0 : a.perdu || a.signe ? demiPastille(RAYON_COEUR_VU * e, true, -1, e) : rayonAnneauAzur(echelle);
   const E = a.etiquette;
   // (décision 162 e) l'anneau est sur son cœur dès qu'il est vu, et le dit
   const montre = !repere && pression !== null && pression.texte !== '' && coeurAzur(vue) >= 0;
@@ -500,7 +501,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   // (lot U1c, U1-10) Azur nommée, sous la grammaire u1 (l'acte I) seulement
   // (lot U1e, 138 b) `azur` : son départ (ecranDuLieu), pour le repère tant qu'elle n'est pas révélée
   // (216 b) `coeurPerdu` : la cellule où tu as vu son cœur en dernier. Au portrait, un cœur que tu vois n'a que son signe (signes.js) ; sorti de ta vue, il a son losange évidé, sans nom (232 d)
-  sortie.azur = u1 === true || (muets !== null && coeurPerdu >= 0) ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur, coeurPerdu, pression) : null;
+  sortie.azur = u1 === true || (muets !== null && coeurPerdu >= 0) ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur, coeurPerdu, pression, muets !== null) : null;
   if (u1 !== true && sortie.azur !== null) sortie.azur.etiquette.cachee = true;
   // (T2b-4, 206 c) son nom et son Humeur sont à la souris, dans sa feuille, et ici quand une lentille est ouverte ; son repère, tant qu'on ne l'a pas vue, garde son nom
   if (sortie.azur !== null) sortie.azur.muette = muets !== null && muets.has('azur') && !(e.lentille > 0) && !sortie.azur.repere;
@@ -1724,7 +1725,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // avec le trait qui le relie à son étiquette quand elle est loin (décision 155 e) : ils barraient « la première tombe »
   function anneauAzur(a) {
     if (a.corps) return;
-    if (a.perdu) tracerPastille(ctx, 'creux', a.x, a.y, RAYON_COEUR_VU * echelleToile, COULEURS_SIGNES.bleu, true, -1, echelleToile); else cercleAzur(a);
+    if (!a.signe) { if (a.perdu) tracerPastille(ctx, 'creux', a.x, a.y, RAYON_COEUR_VU * echelleToile, COULEURS_SIGNES.bleu, true, -1, echelleToile); else cercleAzur(a); }   // (238 a, 241 c) son losange est un signe, au-dessus de la carte
     const E = a.etiquette;
     if (E.cachee || !(a.place > COTES_AZUR)) return;
     const c = Math.atan2(E.y - a.y, E.x - a.x), x = a.x + (a.r + 3) * Math.cos(c), y = a.y + (a.r + 3) * Math.sin(c);

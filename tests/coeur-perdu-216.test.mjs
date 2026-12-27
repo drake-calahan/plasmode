@@ -34,12 +34,13 @@ function partie([l, h] = TAILLES[0], options = {}) {
 }
 const la = (q, x, y) => { const p = versEcran(q.camera, x + 0.5, y + 0.5); return [Math.round(p.x), Math.round(p.y)]; }, signe = q => q.signes.pose.filter(o => o.genre === 'coeurAzur').length;
 
-test('216 b, 232 d : son cœur sort de ta vue : son losange évidé, là où tu l\'as vu en dernier ; son anneau plein quand tu le vois', () => {
+test('216 b, 232 d : son cœur sort de ta vue : son losange évidé, là où tu l\'as vu en dernier ; plein quand tu le vois, et plus d\'anneau (241 c)', () => {
   for (const T of TAILLES) {
-    const voir = partie(T), paysage = T[0] !== 390; let q = voir(300, [84, 60]); assert.deepEqual(q.anneaux, paysage ? [[...la(q, 84, 60), false]] : [], `${T[0]} : vu`); assert.equal(signe(q), 1);
-    q = voir(310, [80, 60]); assert.deepEqual(q.anneaux, paysage ? [[...la(q, 80, 60), false]] : [], `${T[0]} : il marche`);
+    // (241 c) forme d'avant : un anneau bleu plein autour de son cœur, sauf au portrait ; le losange le remplace partout, et l'endroit de son cœur ne reste jamais sans marque
+    const voir = partie(T); let q = voir(300, [84, 60]); assert.deepEqual(q.anneaux, [], `${T[0]} : vu`); assert.equal(signe(q), 1);
+    q = voir(310, [80, 60]); assert.deepEqual(q.anneaux, [], `${T[0]} : il marche`); assert.equal(signe(q), 1);
     for (const t of [311, 400, 900]) { q = voir(t, [-1, -1]); assert.deepEqual(q.creux, la(q, 80, 60), `${T[0]}, tic ${t} : perdu`); assert.deepEqual(q.anneaux, []); assert.equal(signe(q), 0, 'son signe est pour un cœur que tu vois'); }
-    q = voir(901, [70, 60]); assert.deepEqual(q.anneaux, paysage ? [[...la(q, 70, 60), false]] : [], `${T[0]} : revu`); assert.equal(q.creux, null); q = voir(902, [-1, -1]); assert.deepEqual(q.creux, la(q, 70, 60));
+    q = voir(901, [70, 60]); assert.deepEqual(q.anneaux, [], `${T[0]} : revu`); assert.equal(signe(q), 1); assert.equal(q.creux, null); q = voir(902, [-1, -1]); assert.deepEqual(q.creux, la(q, 70, 60));
   }
 });
 test('216 b, 232 d : « Vu ici il y a 1 s », à la souris, sur tout le losange, et au clavier ; son nom reste hors de la carte', () => {

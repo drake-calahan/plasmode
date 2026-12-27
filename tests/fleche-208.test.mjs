@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { creerSignes, COULEURS_SIGNES } from '../src/interface/signes.js';
 import { creerLecteur, GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
 import { versEcran } from '../src/interface/camera.js';
+import { demiPastille } from '../src/interface/dessins-signes.js';
 import { SUJETS } from '../src/interface/etiquettes.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -72,9 +73,10 @@ test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni u
   for (const [l, h] of TAILLES) {
     const vide = pageDe(v, { l, h }), B = prise(vide, 69, 51, 71, 54), q = pageDe(v, { l, h, boites: [B] }), [o] = fleches(q), p = versEcran(q.camera, 66.5, 52.5); assert.ok(o, `${l}`); assert.ok(o.x > p.x, `${l} : du côté d'Azur`);
     for (let k = 0; k <= 20; k++) { const x = o.x + k * (p.x - o.x) / 20, y = o.y + k * (p.y - o.y) / 20; assert.ok(Math.hypot((x - B.x) * 2 / B.l - 1, (y - B.y) * 2 / B.h - 1) >= 1, `${l} : la flèche, en ${Math.round(o.x)}, ${Math.round(o.y)}, montre ce qui est entre elle et la cellule`); }
-    // l'anneau de son cœur pressé aussi, qui se dessine ailleurs que les signes (réunion avec T2b-5 ; forme d'avant : l'anneau gris d'un reste, que la carte ne trace plus)
-    const g = pageDe(v, { l, h, modele: m => { m.pression.x = l === 390 ? 76 : 71; m.pression.y = 52; m.pression.pas = 1; m.pression.compte = 3; } }), r = g.s.ressenti.pression, [f] = fleches(g); assert.ok(r && f, `${l} : l'anneau de son cœur pressé`);
-    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - r.x, f.y + k * (p.y - f.y) / 20 - r.y) >= r.tour - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre son cœur`);
+    // son cœur aussi, là où son losange a sa place (241 c ; formes d'avant : l'anneau de son cœur pressé, qui se dessinait ailleurs que les signes et ne se trace plus ; avant lui, l'anneau gris d'un reste)
+    const X = l === 390 ? 76 : 71, contact = (x, y) => (x === 66 && y === 52 ? 1 : 0), g = pageDe(lire([], { gisements: [], taches: [], s1: { vivres: [X, 52, 300, 1, 0, 0], presse: [X, 52, 3, 17, 16, 1] }, j2: { ...codeAzur(CORPS.length, AZUR.length), voies: [3, 6, 40, 0], contact } }), { l, h }), c = versEcran(g.camera, X + 0.5, 52.5), rayon = demiPastille(8.5 * Math.max(1, g.d.e), true, -1, Math.max(1, g.d.e)), [f] = fleches(g); assert.ok(f, `${l} : une flèche, son cœur à côté`);
+    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - c.x, f.y + k * (p.y - f.y) / 20 - c.y) >= rayon - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre son cœur`);
+    assert.equal(g.signes.pose.filter(o => o.genre === 'coeurAzur').length, 1, `${l} : son losange est là`);
     // un mur entre le contact et la seule place, sur le corps d'Azur : elle s'y pose plutôt que de se taire (forme d'avant : un mur tout autour, à trois cases, et elle derrière lui)
     const large = segment(67, 40, 84, 40).flatMap(([x]) => segment(x, 40, x, 66)).map(([x, y]) => [x, y, 2]), g2 = lire([[66, 52, 1]], { gisements: [], taches: [], etrangers: large, j2: { ...codeAzur(CORPS.length, large.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0) } });
     // sur ce grand corps, une chose entre la place la plus proche et la cellule : elle se met là où rien ne les sépare

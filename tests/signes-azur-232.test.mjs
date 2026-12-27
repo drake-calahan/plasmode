@@ -56,10 +56,12 @@ test('232 d : elle est cerclée de sombre, et se voit donc sur un corps bleu com
     assert.equal(new Set(oeil.chemins[0].map(String)).size, 4, 'quatre sommets'); for (const [x, y] of oeil.chemins[0]) assert.ok(Math.abs(Math.abs(x - cx) + Math.abs(y - cy) - (b[2] - b[0]) / 2) < 0.1, 'un losange');
   }
 });
-test('232 d : ton épingle est sur la même case : la sienne pend dessous, la même goutte renversée', () => {
+test('232 d, 238 c : ton épingle est sur la même case : la sienne se met à côté, la tête en haut', () => {
   for (const [l, h] of TAILLES) {
     const q = pageDe(vue([ORDRE], { epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { l, h }), [o] = ordres(q); assert.ok(o, `${l}`); const [L] = signesDe(q).filter(t => t.quoi === 'plein' && t.couleur === BLEU).map(t => t.chemins[0]), b = boite(L);
-    assert.ok(Math.abs(b[1] - o.ay) <= 0.6 && Math.abs(b[3] - o.ay - SOMMET_EPINGLE) <= 0.6, `${l} : de sa case à ${SOMMET_EPINGLE} px dessous`); assert.ok(L.filter(([x, y]) => Math.abs(Math.hypot(x - o.ax, y - (o.ay + TETE_EPINGLE)) - RAYON_TETE) < 0.2).length >= 20);
+    // (238 c) forme d'avant : dessous, la même goutte renversée ; deux lecteurs sur quatre y ont vu une autre chose
+    assert.ok(Math.abs(b[3] - o.ay) <= 0.6 && Math.abs(b[1] - o.ay + SOMMET_EPINGLE) <= 0.6, `${l} : sa pointe à la hauteur de sa case, sa tête ${SOMMET_EPINGLE} px au-dessus`); assert.ok(Math.abs(o.x - o.ax) >= 2 * RAYON_TETE, `${l} : à côté de la tienne`);
+    assert.ok(L.filter(([x, y]) => Math.abs(Math.hypot(x - o.x, y - (o.ay - TETE_EPINGLE)) - RAYON_TETE) < 0.2).length >= 20);
   }
 });
 test('232 d : « Les signes » la nomment par ce qu\'on en voit', () => {

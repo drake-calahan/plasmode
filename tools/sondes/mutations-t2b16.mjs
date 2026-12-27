@@ -1,0 +1,116 @@
+// PLASMODE v2 — les mutations du lot T2b-16 (docs/v2/s1/lot-t2b-16.md), sur le modèle de mutations-t2b14.mjs.
+// C : le cœur d'Azur est son losange, avec ses parts et « À ta merci dans 3 s » ; V : son cœur vu plus tôt ; O : l'épingle bleue ; S : une part, et un second cœur ; F : « Peu de sucre » ;
+// M : l'enceinte ; J : l'objectif. Relevé : docs/v2/s1/releves/t2b16-mutations.jsonl.
+//
+// Usage : node tools/sondes/mutations-t2b16.mjs <copie> [--json] [--seules=C1,V2,…]
+//         node tools/sondes/mutations-t2b16.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt ; le dépôt de la sonde lui-même est refusé (code 2). Code 1 si un motif manque ou se répète, ou si une mutation
+//   survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
+
+const SI = 'src/interface/signes.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', PR = 'src/interface/pression.js', TS = 'src/interface/textes/signes.js', TR = 'src/interface/textes/ressenti.js', TA = 'src/interface/textes/acte1.js', ET = 'src/interface/etiquettes.js',
+  par = ['tests/signes-parlants-241.test.mjs'], azu = [...par, 'tests/coeur-azur-232.test.mjs'], sec = [...par, 'tests/seconds-signes-204.test.mjs'], pre = [...par, 'tests/pression-203.test.mjs'];
+const MUTATIONS = [
+  // [id, nom, fichier, motif, remplacement, essais]
+  // C : son cœur, un losange sur sa cellule
+  ['C1', 'le grand anneau bleu reste, sous le losange (la forme d\'avant)', LE, 'if (!a.signe) { if (a.perdu)', '{ if (a.perdu)', azu],
+  ['C2', 'l\'anneau de la pression et ses parts vides restent', RE, 'if (p && muets === null && p.x >= 0', 'if (p && p.x >= 0', pre],
+  ['C3', 'trois signes au contact le font taire', SI, 'if (o.proche && !gardee) pres++;', 'if (o.proche && pres >= SIGNES_MAX) { o.montree = false; return; } if (o.proche) pres++;', par],
+  ['C4', 'sa place n\'est pas gardée : ils sont quatre au contact', SI, 'if (gardee) pres = 1;', '', par],
+  ['C5', 'un flocon le fait fuir de sa cellule', SI, 'return k >= rondC ? d < 1 : r >= o.demi && d <= r;', 'return k >= rondC && d < 1;', par],
+  ['C6', 'un petit flocon disparaît dessous', SI, 'r >= o.demi && d <= r', 'd <= r', par],
+  ['C7', 'il couvre le cœur d\'un autre', SI, 'k >= rondC ? d < 1 :', 'k >= rondC ? true :', par],
+  ['C8', 'pressé, aucun mot : ses parts seules', SI, 'mot = pressee() ? motMerci(q) : null;', 'mot = pressee() ? \'\' : null;', par],
+  ['C9', 'pressé, sans place pour le mot, les parts restent', SI, 'if (dite) { o.compte = compte; o.pas = pas; } else {', 'o.compte = compte; o.pas = pas; if (!dite) {', par],
+  ['C10', 'sans place pour le mot, son cœur n\'a plus de marque', SI, 'o.h = 2 * o.demi; poserCompte(o, null, 0, surElle, ECART_CONTACT); }', 'o.h = 2 * o.demi; o.montree = false; }', par],
+  ['C11', 'son mot passe après celui d\'un combat', SI, 'combats(); if (pressee()) sonCoeur(); motsCourts();', 'combats(); motsCourts(); if (pressee()) sonCoeur();', par],
+  ['C12', 'le compte redescend, et « dans 3 s » reste', TS, 'p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.pas - p.compte) : null', 'versMerci(p.pas - p.compte)', par],
+  ['C13', 'il mange de nouveau, et le compte à rebours court encore', PR, 'siege && M[VI_RESTE] > 0 ? 0 : 1; }', '1; }', par],
+  ['C14', 'une seconde de trop', TS, 'versMerci(p.pas - p.compte)', 'versMerci(p.pas - p.compte + 1)', par],
+  ['C15', 'les parts vides autour du losange', RE, 'for (let k = 0; k < compte; k++) for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? COULEURS.noir', 'for (let k = 0; k < pas; k++) for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? COULEURS.noir', par],
+  ['C16', 'la première fois d\'un cœur pressé ne trouve plus son signe', SI, 'if (o.compte > 0) premiers[PRESSE] = o;', '', sec],
+  ['C17', 'ses coins sont autour de sa cellule, et non du signe', SI, 'tracerCoins(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e, e); }', 'tracerCoins(ctx, o.ax, o.ay, 30 * e, 30 * e, e); }', par],
+  // V : son cœur vu plus tôt
+  ['V1', 'le losange évidé passe sous une épingle (la forme d\'avant)', SI, 'if (!perdu()) return;', 'return;', azu],
+  ['V2', 'son âge ne se dit jamais', SI, 'viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null', 'null', par],
+  ['V3', 'son âge se dit toujours', SI, 'viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null', 'motAge(s)', par],
+  ['V4', 'six cases comprises', SI, '(P[b + EP_Y] - y) ** 2 < PRES_SIGNE * PRES_SIGNE', '(P[b + EP_Y] - y) ** 2 <= PRES_SIGNE * PRES_SIGNE', par],
+  ['V5', 'vu et perdu, deux marques : l\'une chasse l\'autre de sa place', SI, 'demander(\'coeurPerdu\', 4000,', 'demander(\'coeurPerdu\', 4001,', azu],
+  ['V6', 'son cœur hors de vue, le panneau ne le dit pas quand Azur a faim', TA, 'faim ? `${cache ? `${COEUR_PAS_EN_VUE} ` : \'\'}Azur a faim', 'faim ? `Azur a faim', par],
+  ['V7', 'ni la barre du portrait', TA, 'faim ? (cache ? `Cœur hors de vue, il a faim : encore ${mange}\\u00a0S` : `Azur a faim : plus que ${mange}\\u00a0S`)', 'faim ? `Azur a faim : plus que ${mange}\\u00a0S`', par],
+  ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur hors de vue, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
+  ['V9', 'le toucher n\'ouvre pas sa feuille', ET, 'coeurPerdu: \'rivale\', ', '', par],
+  // O : l'épingle bleue
+  ['O1', 'là où elle vient manger, rien', SI, 'if (faim === (quoi === 0) && (faim || (force(l) < 0 && muet(l)))) epingler(l);', 'if (!faim && quoi === 1 && force(l) < 0 && muet(l)) epingler(l);', par],
+  ['O2', 'elle se pose sur la tienne', SI, 'if (la === null) mis = planter(o, -o.demi);', 'mis = planter(o, -o.demi);', par],
+  ['O3', 'elle pend sous la case (la forme d\'avant)', SI, 'if (la === null) mis = planter(o, -o.demi);', 'mis = planter(o, la === null ? -o.demi : o.demi);', par],
+  ['O4', 'elle change de côté quand la tienne bouge', SI, '(o.dx !== 0 ? o.dx > 0 : o.ax >= la.x)', '(o.ax >= la.x)', par],
+  ['O5', 'aucun fil ne la tient à sa case', SI, 'if (Math.abs(o.dx) > 1) relierA(ctx, o.ax, o.ay, o.x, o.ay, 1.5, o.couleur, false);', '', par],
+  ['O6', 'à côté de la tienne, elle en couvre une autre', SI, 'mis = mienne(x, o.ay) === null && planter', 'mis = planter', par],
+  // S : une part coupée, un second cœur
+  ['S1', 'la sienne est grise (la forme d\'avant)', SI, 'pastilleDe(o, !q.mien, q.mien ? C.or : C.bleu, q.part);', 'pastilleDe(o, !q.mien, q.mien ? C.or : C.gris, q.part);', sec],
+  ['S2', 'le mot attend ses dix dernières secondes', SI, 'if (L[r].fin !== \'\') continue;', 'if (L[r].fin !== \'\' || L[r].secondes > 10) continue;', sec],
+  ['S3', 'finie, elle garde son signe trois secondes', SI, 'if (L[r].fin !== \'\') continue;', '', sec],
+  ['S4', 'sans place pour le long mot, elle se tait tout de suite', SI, 'o.courte = dire(o, q.touche ? MOT_CONTACT_COURT : motSecondCourt(s), longueur(q.touche ? MOT_CONTACT_COURT : motSecondCourt(18)), surPlace);', 'continue;', par],
+  ['S5', 'touchée, son compte court encore', SI, 'q.touche ? MOT_CONTACT : motSecond(souche, s), longueur', 'motSecond(souche, s), longueur', par],
+  ['S6', 'sans place pour le mot, l\'image reste seule', SI, 'if (!la) { o.recule = 0; o.posee = false; o.montree = false; o.texte = null; } return la;', 'if (!la) { o.recule = 0; o.posee = false; poserCompte(o, null, 0, places, ECART_CONTACT); } return la;', sec],
+  ['S7', 'ta part se tait', SI, 'if (q.mien) { if (!dire(o, motMonSecond(s), longueur(motMonSecond(18)), surPlace)) continue; }', 'if (q.mien) continue;', sec],
+  ['S8', 'ton second cœur reste muet', SI, 'if (dire(o, MOT_SECOND, longueur(MOT_SECOND), surPlace)) retenir(o);', 'planter(o, 0); retenir(o);', sec],
+  ['S9', 'à la naissance, le second cœur saute à côté de l\'attente', SI, ' || (o.genre === \'part\' && partDe(o)?.fin !== \'\')', '', par],
+  // F : le sucre lui manque
+  ['F1', '« Peu de sucre » aussitôt', SI, 'if (!part && tic - manques[r] < POULS) continue;', '', par],
+  ['F2', 'il attend deux pouls', SI, 'tic - manques[r] < POULS', 'tic - manques[r] < 2 * POULS', par],
+  ['F3', 'le départ attend aussi un pouls', SI, 'if (!part && tic - manques[r] < POULS)', 'if (tic - manques[r] < POULS)', par],
+  ['F4', 'un manque fini compte pour le suivant', SI, '{ manques[r] = -1; continue; }', 'continue;', par],
+  ['F5', 'le départ se dit avant ses dix dernières secondes', SI, 'part = depart >= 0 && depart <= DERNIERES;', 'part = depart >= 0;', par],
+  ['F6', 'le mot couvre le cœur', SI, 'bord = c + 8;', 'bord = -o.l / 2;', par],
+  // M : l'enceinte
+  ['M1', 'l\'enceinte se tait', SI, ' ?? mur(x, y);', ';', par],
+  ['M2', 'elle parle loin de tout sol', SI, 'if (vue.proprio[b * W + a] !== PROPRIO_MUR) return MESSAGES_GESTE.mur;', 'return MESSAGES_GESTE.mur;', par],
+  ['M3', 'elle passe devant ce qui est posé là', SI, 'const phraseSous = (x, y) => (vue === null ? null : conseilDe(vue, dite(x, y)));', 'const phraseSous = (x, y) => (vue === null ? null : conseilDe(vue, mur(x, y) ?? dite(x, y)));', par],
+  // J : l'objectif
+  ['J1', 'il en faut autant que sa tenue', TR, 'il en faut ${tenue + 1}`', 'il en faut ${tenue}`', pre],
+  ['J2', 'la forme d\'avant : « sa tenue »', TR, '`Entoure son cœur : ${ilEnFaut(force, tenue)}`', '`${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`', pre],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-t2b16.mjs <copie> [--json] [--seules=C1,V2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-t2b16 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
+    if (n !== 1 || !c.compile) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n, compile: c.compile, erreur: c.erreur };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
+    continue;
+  }
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);

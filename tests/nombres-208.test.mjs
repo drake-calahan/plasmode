@@ -31,9 +31,10 @@ test('208 b, 1 : ta Morsure qui ne prend rien n\'a de signe que dans ses dix der
   const M = { type: TYPE_MORSURE, rang: undefined }; let q = page([[1, 60, 40, 140, M]]); assert.deepEqual(bras(q), []); assert.match(net(q.au(60, 40)), /^Ta Morsure s'éteint dans 14 s/);
   q = page([[1, 60, 40, 80, M]]); assert.deepEqual(bras(q).map(o => [o.nom, o.couleur]), [['machoires', ORANGE]]); assert.deepEqual(mots(q), ['Morsure s\'éteint : 8 s']);
 });
-test('208 b, 1 : ton cœur dit « part : 9 s » dans les dix dernières secondes ; avant, sa goutte seule', () => {
-  const lu = effet => { const v = creerLecteur().lire(trameEveil({ corps: CORPS, tic: 300, epingles: [], jetons: { libres: 1 }, bilan: { S: { surplus: -4 } }, coeurs: [{ x: 52, y: 52, tresor: [10, 0, 0], plafond: [60, 0, 0], faim: 2, repu: 0 }], j2: codeAzur(CORPS.length, 0), s1: { ordres: [], echeances: [[4, 240, effet, 52, 52, 2]] } })), q = pageDe(v), [o] = q.signes.pose; return [o.nom, mots(q), Math.round(100 * o.part)]; };
-  assert.deepEqual([419, 401, 400, 390, 301].map(lu), [['goutte', [], -100], ['goutte', [], -100], ['goutte', ['part : 10 s'], 100], ['goutte', ['part : 9 s'], 90], ['goutte', ['part : 1 s'], 1]]);
+test('208 b, 1, et 241 b : ton cœur dit « Ton cœur part dans 9 s » dans les dix dernières secondes ; avant, et moins d\'un pouls, rien', () => {
+  const lu = effet => { const v = creerLecteur().lire(trameEveil({ corps: CORPS, tic: 300, epingles: [], jetons: { libres: 1 }, bilan: { S: { surplus: -4 } }, coeurs: [{ x: 52, y: 52, tresor: [10, 0, 0], plafond: [60, 0, 0], faim: 2, repu: 0 }], j2: codeAzur(CORPS.length, 0), s1: { ordres: [], echeances: [[4, 240, effet, 52, 52, 2]] } })), q = pageDe(v); return [q.signes.pose.map(o => o.nom), mots(q)]; };
+  // (241 b) formes d'avant : une goutte, muette à 419 et 401, puis son anneau et « part : 10 s », « part : 9 s », « part : 1 s » ; le mot porte maintenant le nombre, et rien d'autre
+  assert.deepEqual([419, 401, 400, 390, 301].map(lu), [[[], []], [[], []], ...[10, 9, 1].map(n => [['mot'], [`Ton cœur part dans ${n} s`]])]);
 });
 test('208 b, 1 : aucun nombre nu : une seconde coupe, le sort de ton cœur et sa Morsure gardent leur anneau, et leur temps à la souris', () => {
   const COUPE = (t, x, y) => [2, G.coupeEtrangere, x, y, 1, t], q = page([[1, 40, 30, 85], [2, 60, 80, 140]], {}, [COUPE(330, 58, 70), COUPE(350, 66, 54), [2, G.sort, 52, 52, 1, 340], [2, G.morsure, 66, 49, 1, 355]]);

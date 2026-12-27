@@ -211,15 +211,16 @@ export const OBJECTIFS_PANNEAU = gele({
 const COMPTE = ['Son cœur est pressé', 'Le compte redescend', 'Son cœur'], COMPTE_BREF = ['Le cœur d\'Azur est pressé', COMPTE[1], 'Le cœur d\'Azur'];
 /** (Décision 232 d) Ce que disent d'un cœur que tu ne vois pas le panneau, la feuille d'Azur et son corps ; la carte n'en montre pas d'endroit. */
 export const COEUR_PAS_EN_VUE = 'Son cœur n\'est pas en vue.';
-const etatDuCoeur = (compte, pas, sansFlocon, mange, faim, sens, cache) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
+// (Décision 238 a) qu'il mange, qu'il ait faim ou plus rien ; forme d'avant : affamée, le panneau et la barre ne disaient pas qu'il n'était plus en vue
+const etatDuCoeur = (compte, pas, sansFlocon, mange, faim, sens, cache) => sansFlocon ? `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} ne mange plus : ${pas} s de suite (${compte}/${pas})`
   : compte > 0 ? `${COMPTE[+sens]} : ${compte} s sur ${pas}`
-    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${mange}\u00a0S.` : `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} mange : encore ${mange}\u00a0S.`}`;
+    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `${cache ? `${COEUR_PAS_EN_VUE} ` : ''}Azur a faim : plus que ${mange}\u00a0S.` : `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} mange : encore ${mange}\u00a0S.`}`;
 /**
  * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
  * les vivres de son cœur, sa faim, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres.
  */
-export const conditionBreve = (compte, pas, sansFlocon, mange, faim, sens = 0, cache = false) => sansFlocon ? `Le cœur d'Azur ne mange plus : ${compte} s sur ${pas}`
-  : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}` : faim ? `Azur a faim : plus que ${mange}\u00a0S` : `${cache ? 'Cœur hors de vue, il' : 'Le cœur d\'Azur'} mange : encore ${mange}\u00a0S`;
+export const conditionBreve = (compte, pas, sansFlocon, mange, faim, sens = 0, cache = false) => sansFlocon ? `${cache ? 'Cœur hors de vue, sans flocon' : 'Le cœur d\'Azur ne mange plus'} : ${compte} s sur ${pas}`
+  : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}` : faim ? (cache ? `Cœur hors de vue, il a faim : encore ${mange}\u00a0S` : `Azur a faim : plus que ${mange}\u00a0S`) : `${cache ? 'Cœur hors de vue, il' : 'Le cœur d\'Azur'} mange : encore ${mange}\u00a0S`;
 /** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
 export const FLOCON_DE_PLUS = mange => `Un flocon de plus : encore ${mange}\u00a0S`;
 /** (Décision 203 d, 203-4) Un flocon qu'elle avait perdu la nourrit de nouveau ; et, sur les mêmes flocons, plus de ses cellules ont du sucre sous elles : le compte est ce qu'elle a sous elle. */

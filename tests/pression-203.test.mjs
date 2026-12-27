@@ -2,6 +2,7 @@
 // est parti sans un mot quand Azur l'a coupé. L'étiquette du cœur d'Azur dit maintenant où en est le compte, et un anneau de six parts le montre ; sans compte, tes cellules collées
 // à lui, ta force contre sa tenue ; quand le compte retombe, la cause, trois secondes. Rien de plus sur la carte : c'est la même étiquette, à la place de son Humeur.
 // La vérité de chaque mot : tools/sondes/verite-203.mjs, sur 160 parties. Mutations : tools/sondes/mutations-t2b5.mjs.
+// (décision 241 e, lot T2b-16) Ta force qui manque se dit « ta force 12, il en faut 17 », une de plus que sa tenue ; formes d'avant, ici : « Cœur d'Azur : ta force 12, sa tenue 16 », « Il redescend : ta force 12, sa tenue 16 ».
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -33,7 +34,7 @@ function dessiner(v, r, [L, H] = [1400, 966], ctx = null, u1 = true) {
 }
 
 test('203-3 : tes cellules contre son cœur, sans le presser : ta force et sa tenue ; pressé : le compte ; sans tes cellules : rien', () => {
-  assert.equal(mot(suite([{}])), 'Cœur d\'Azur : ta force 12, sa tenue 16'); assert.equal(mot(suite([{ presse: null }])), ''); assert.equal(mot(suite([{ voile: true }])), '');
+  assert.equal(mot(suite([{}])), 'Entoure son cœur : ta force 12, il en faut 17'); assert.equal(mot(suite([{ presse: null }])), ''); assert.equal(mot(suite([{ voile: true }])), '');
   for (let k = 1; k < 6; k++) { const r = suite([{ ...PRESSE, compte: k }]); assert.equal(mot(r), `Cœur d'Azur pressé : ${k}/6`); assert.deepEqual([r.modele.pression.compte, r.modele.pression.pas], [k, 6]); }
   // le siège : il ne mange plus, sans qu'une cellule à toi le touche
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 3 }])), 'Cœur d\'Azur sans flocon : 3/6');
@@ -51,7 +52,7 @@ test('203-3 : le compte retombe : la cause se dit trois secondes, puis l\'étiqu
   assert.equal(mot(apres({ corps: sansBras, evenements: coupe, presse: [3, 0, 16] })), 'Retour à 0 : Azur a coupé ton bras');
   assert.equal(mot(apres({ corps: BRAS.filter(([x]) => x < 64), evenements: coupe, presse: null })), 'Retour à 0 : Azur a coupé ton bras');
   // une coupe ailleurs, tes cellules encore reliées : ce n'est pas elle
-  assert.equal(mot(apres({ evenements: coupe })), 'Retour à 0 : ta force 12, sa tenue 16');
+  assert.equal(mot(apres({ evenements: coupe })), 'Retour à 0 : ta force 12, il en faut 17');
   assert.equal(mot(apres({ corps: BRAS.filter(([x, y]) => x !== 70 || y === 52), presse: [1, 6, 16] })), 'Retour à 0 : 2 cellules à toi sont tombées');
   assert.equal(mot(apres({ corps: BRAS.filter(([x, y]) => x !== 70 || y !== 53), presse: [2, 6, 16] })), 'Retour à 0 : une cellule à toi est tombée');
   // la cellule d'Azur que tu pressais est tombée : plus rien à presser à cet endroit
@@ -59,7 +60,7 @@ test('203-3 : le compte retombe : la cause se dit trois secondes, puis l\'étiqu
   // elle tombe au pas même qui compte : la trame de ce pas ne la montre déjà plus, et le compte retombe au suivant
   assert.equal(mot(suite([{ ...PRESSE, compte: 2 }, { tic: 110, elle: ELLE.slice(1), presse: null, compte: 3 }, { tic: 120, elle: ELLE.slice(1), presse: null }])), 'Retour à 0 : la cellule pressée est tombée');
   assert.equal(mot(suite([{ presse: [3, 12, 16] }, { tic: 110, elle: ELLE.slice(1), presse: null, compte: 1 }, { tic: 120, elle: ELLE.slice(1), presse: null }])), 'Retour à 0 : la cellule pressée est tombée');
-  assert.equal(mot(apres({})), 'Retour à 0 : ta force 12, sa tenue 16');
+  assert.equal(mot(apres({})), 'Retour à 0 : ta force 12, il en faut 17');
   // le siège levé
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 110, presse: null, reste: 40 }])), 'Retour à 0 : son cœur mange de nouveau');
   // (au banc, vivres 30 : entre deux pas il a mangé un reste, puis plus rien ; le compte de 4 retombait sans un mot) ; ce qu'il mangeait avant le dernier pas compté n'y est pour rien
@@ -68,12 +69,12 @@ test('203-3 : le compte retombe : la cause se dit trois secondes, puis l\'étiqu
   // il a trouvé à manger entre deux pas : le compte est encore là, sans un mot faux
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 103, presse: null, reste: 40, compte: 4 }])), 'Cœur d\'Azur : 4/6');
   // il sort de ta vue : l'écran ne sait pas, il ne dit rien ; Azur épargnée ou dévorée après la merci : ce n'est pas une chute
-  assert.equal(mot(apres({ voile: true })), ''); assert.equal(mot(suite([{ ...PRESSE, compte: 6, merci: true }, { tic: 110 }])), 'Cœur d\'Azur : ta force 12, sa tenue 16');
+  assert.equal(mot(apres({ voile: true })), ''); assert.equal(mot(suite([{ ...PRESSE, compte: 6, merci: true }, { tic: 110 }])), 'Entoure son cœur : ta force 12, il en faut 17');
   // il revient à ta vue une seconde plus tard, ailleurs : la chute d'un cœur caché n'a pas de cause à l'écran
-  assert.equal(mot(suite([{ ...avant, tic: 100 }, { tic: 110, voile: true }, { tic: 120, coeur: [73, 52], contre: [72, 52] }])), 'Cœur d\'Azur : ta force 12, sa tenue 16'); assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 110, voile: true, reste: 40 }, { tic: 120, presse: null, reste: 40 }])), '');
+  assert.equal(mot(suite([{ ...avant, tic: 100 }, { tic: 110, voile: true }, { tic: 120, coeur: [73, 52], contre: [72, 52] }])), 'Entoure son cœur : ta force 12, il en faut 17'); assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 110, voile: true, reste: 40 }, { tic: 120, presse: null, reste: 40 }])), '');
   // trois secondes, même si le compte repart ; l'anneau, lui, suit le compte
   assert.equal(DUREE_CHUTE, 30);
-  const r = apres({}); r.trame(lire({ tic: 120, ...PRESSE, compte: 1 })); assert.deepEqual([mot(r), r.modele.pression.compte], ['Retour à 0 : ta force 12, sa tenue 16', 1]);
+  const r = apres({}); r.trame(lire({ tic: 120, ...PRESSE, compte: 1 })); assert.deepEqual([mot(r), r.modele.pression.compte], ['Retour à 0 : ta force 12, il en faut 17', 1]);
   r.trame(lire({ tic: 110 + DUREE_CHUTE, ...PRESSE, compte: 3 })); assert.match(mot(r), /^Retour/); r.trame(lire({ tic: 111 + DUREE_CHUTE, ...PRESSE, compte: 3 })); assert.equal(mot(r), 'Cœur d\'Azur pressé : 3/6');
   // une partie recommencée n'est pas une chute
   assert.equal(mot(suite([{ ...avant, tic: 100 }, { tic: 5, presse: null }])), '');
@@ -104,11 +105,12 @@ test('203-3 : au téléphone, qui n\'a ni l\'anneau ni l\'étiquette, le compte 
   const nu = { presse: null }, q = suite([nu]); assert.equal(dessiner(lire(nu), q, [390, 844], null, false).ressenti.pression, null);
   const N = { ...nu, seconds: [[AZUR, F.ETATS_SECOND.ne, 82, 52, 0, 0, 0, 0]] }, n = suite([N]), z = dessiner(lire(N), n, [390, 844], null, false).ressenti; assert.deepEqual([z.pression.seul, z.pression.pas, z.nes.length], [true, 0, 1]); assert.equal(dessiner(lire(N), n).ressenti.pression, null, 'ailleurs, son anneau est déjà là');
   const vif = t => { const r = suite(t), v = lire(t.at(-1)), o = vifAuPortrait(v, { progres: 0, alerte: false, condition: '' }, {}, r.modele.pression); return [net(o.texte), o.alerte]; };
-  assert.deepEqual(vif([{}]), ['Cœur d\'Azur : ta force 12, sa tenue 16', false]); assert.deepEqual(vif([{ ...PRESSE, compte: 4 }]), ['Le cœur d\'Azur est pressé : 4 s sur 6', false]); assert.deepEqual(vif([nu]), ['Le cœur d\'Azur mange : encore 300 S', false]);
-  assert.deepEqual(vif([{ ...PRESSE, compte: 4 }, { tic: 110 }]), ['Retour à 0 : ta force 12, sa tenue 16', true]);
+  assert.deepEqual(vif([{}]), ['Entoure son cœur : ta force 12, il en faut 17', false]); assert.deepEqual(vif([{ ...PRESSE, compte: 4 }]), ['Le cœur d\'Azur est pressé : 4 s sur 6', false]); assert.deepEqual(vif([nu]), ['Le cœur d\'Azur mange : encore 300 S', false]);
+  assert.deepEqual(vif([{ ...PRESSE, compte: 4 }, { tic: 110 }]), ['Retour à 0 : ta force 12, il en faut 17', true]);
 });
 
 test('203-3 : les mots sont ceux de l\'écran, et tiennent au téléphone', () => {
   const textes = [T.coeurPresse(2, 4, 6), T.coeurAffame(2, 4, 6), T.coeurCompte(2, 4, 6), T.coeurAMerci(2), T.coeurTient(2, 12, 16), ...['bouge', 'coupe', 'cedee', 'mange', 'encore'].map(c => T.compteRetombe(c, 2)), T.compteRetombe('tombe', 2, 1), T.compteRetombe('tombe', 2, 3), T.compteRetombe('force', 2, 12, 16)];
-  for (const t of textes) { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.ok(t.length <= 42, `${t.length} signes : ${t}`); assert.doesNotMatch(t, /—|–/); }
+  // (241 e) quarante-cinq signes au plus ; forme d'avant : quarante-deux. Mesuré dans la vraie page à 390 : ils tiennent sur les deux lignes de la barre, et elle ne grandit pas
+  for (const t of textes) { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.ok(t.length <= 45, `${t.length} signes : ${t}`); assert.doesNotMatch(t, /—|–/); }
 });

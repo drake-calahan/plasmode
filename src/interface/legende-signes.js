@@ -10,8 +10,8 @@ const L = 48, H = 40, FIN = 2, rond = (nom, couleur, part = -1) => c => tracerPa
 const VIGNETTES = Object.freeze({
   anneau: rond('barre', C.orange, 0.6), avance: c => tracerFleche(c, L / 2, H / 2, 1, 0, 30, C.or, false, 1), recule: c => tracerFleche(c, L / 2, H / 2, 1, 0, 30, C.bleu, true, 1),
   attend: rond('goutte', C.or), passe: rond('pause', C.or), bloque: rond('barre', C.or), finit: rond('machoires', C.orange), coupe: c => tracerCoupe(c, { x1: 4, y1: 8, x0: 18, y0: 14, xc: L - 14, yc: H - 14 }, 1),
-  ciseaux: losange('ciseaux', C.rouge, 10), mord: losange('machoires', C.rouge, 10), coeurAzur: losange('coeur', C.bleu), mange: losange('mange', C.bleu),
-  nait: losange('creux', C.gris, 8.5, 0.6), second: rond('creux', C.or), presse: c => { tracerPastille(c, 'coeur', L / 2, H / 2, 5, C.bleu, true, -1, 1); tracerParts(c, L / 2, H / 2, 15, 4, 6, 1); }, ordreAzur: c => tracerEpingle(c, L / 2, H / 2 + 14, 28, 1, C.bleu, 1.2), odeur: c => tracerTache(c, L / 2, H / 2, 18, 2),
+  ciseaux: losange('ciseaux', C.rouge, 10), mord: losange('machoires', C.rouge, 10), coeurAzur: losange('coeur', C.bleu),
+  nait: losange('creux', C.bleu, 8.5, 0.6), second: rond('creux', C.or), presse: c => { tracerPastille(c, 'coeur', L / 2, H / 2, 5, C.bleu, true, -1, 1); tracerParts(c, L / 2, H / 2, 15, 4, 6, 1); }, ordreAzur: c => tracerEpingle(c, L / 2, H / 2 + 14, 28, C.bleu, 1.2), odeur: c => tracerTache(c, L / 2, H / 2, 18, 2),
   coeurPerdu: losange('creux', C.bleu),
 });
 

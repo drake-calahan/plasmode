@@ -19,10 +19,10 @@ function vue({ coeur = [84, 60], faim = 0, annonces = [], gris = [], humeur = -1
 }
 const signe = (q, genre) => q.signes.pose.filter(o => o.genre === genre), tous = q => q.signes.pose.map(o => o.genre), RESTE = [[80, 60], [81, 60], [82, 60], [83, 60], [84, 60]];
 
-test('206 b et c : le cœur d\'Azur, dès qu\'il est vu, porte un cœur bleu en losange, sans mot ; caché, son anneau est seul', () => {
+test('206 b et c, 241 c : le cœur d\'Azur, dès qu\'il est vu, porte un cœur bleu en losange, sans mot, sur lui ; caché, rien', () => {
   for (const [l, h] of TAILLES) {
     const q = pageDe(vue(), { l, h }), [o] = signe(q, 'coeurAzur'); assert.ok(o, `${l}`); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte, o.wx, o.wy], ['coeur', BLEU, true, null, 84, 60]);
-    if (q.s.azur !== null) { assert.equal(q.s.azur.etiquette.cachee, true); const d = Math.hypot(o.x - q.s.azur.x, o.y - q.s.azur.y); assert.ok(d > o.demi && d < q.s.azur.r + 2 * o.demi, `${l} : il touche l'anneau sans couvrir son centre, ${d}`); }
+    if (q.s.azur !== null) { assert.equal(q.s.azur.etiquette.cachee, true); const d = Math.hypot(o.x - q.s.azur.x, o.y - q.s.azur.y); assert.ok(d < 0.6, `${l} : sur son cœur, ${d} px ; (décision 241 c) forme d'avant : contre son grand anneau bleu, qui n'est plus`); }
     assert.deepEqual(tous(pageDe(vue({ coeur: [-1, -1] }), { l, h })), []);
   }
 });
@@ -36,10 +36,10 @@ test('206 c : l\'Humeur est à la souris, sur l\'anneau et sur son signe ; nulle
   const q = pageDe(vue({ humeur: -10 })), [o] = signe(q, 'coeurAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), 'Cœur d\'Azur. Humeur − 10 envers toi.');
   const cache = pageDe(vue({ coeur: [-1, -1], humeur: -10 })); assert.equal(cache.s.azur, null, '(232 d) plus aucun cercle au milieu d\'elle'); assert.equal(net(cache.au(84, 60)), 'Azur. Son cœur n\'est pas en vue. Humeur − 10 envers toi.', '(232 d) dit sur son corps ; formes d\'avant : la même phrase sur un cercle en tirets (228 d), « Azur. Humeur − 10 envers toi. » avant elle');
 });
-test('204 c : « Azur vient manger ici » est une goutte pleine en losange bleu, là où elle va ; à la souris, la phrase et quoi faire', () => {
-  const ICI = [2, G.appelGisement, 60, 40, 0, -1], q = pageDe(vue({ faim: 1, annonces: [ICI] })), [o] = signe(q, 'mange'); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte, o.wx, o.wy], ['mange', BLEU, true, null, 60, 40]);
+test('204 c, 241 c : « Azur vient manger ici » est à la souris, sur son épingle bleue, là où elle va, avec quoi faire', () => {
+  const ICI = [2, G.appelGisement, 60, 40, 0, -1], q = pageDe(vue({ faim: 1, annonces: [ICI] })), [o] = signe(q, 'ordreAzur'); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte, o.wx, o.wy], ['epingle', BLEU, true, null, 60, 40], '(décision 241 c) forme d\'avant : une goutte pleine dans un losange, le même ordre d\'elle sous un autre dessin');
   assert.equal(net(q.au(60, 40)), 'Azur vient manger ici. Prends-lui la place, ou tranche le bras qui y va.'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), net(q.au(60, 40)));
-  for (const p of [{ annonces: [ICI] }, { faim: 1, annonces: [[2, G.appelEtendue, 60, 40, 0, -1]] }, { faim: 1, annonces: [[3, G.appelGisement, 60, 40, 0, -1]] }]) assert.deepEqual(signe(pageDe(vue(p)), 'mange'), [], JSON.stringify(p));
+  for (const p of [{ annonces: [ICI] }, { faim: 1, annonces: [[2, G.appelEtendue, 60, 40, 0, -1]] }, { faim: 1, annonces: [[3, G.appelGisement, 60, 40, 0, -1]] }]) { const r = pageDe(vue(p)); assert.equal(signe(r, 'ordreAzur').length, 1, 'la même épingle'); assert.doesNotMatch(net(r.au(60, 40)), /vient manger/, JSON.stringify(p)); }
   assert.equal(net(pageDe(vue({ annonces: [ICI] })).au(60, 40)), 'Appel d\'Azur. Son corps pousse vers cette épingle.', 'elle a de quoi manger : un Appel comme un autre');
 });
 test('206 b : sa Morsure annoncée est une gueule rouge en losange et son anneau ; sa Poussée n\'a qu\'une épingle bleue ; les deux se disent à la souris', () => {
@@ -75,5 +75,5 @@ test('206 b, 3 : au plus trois signes près du contact ; la coupe d\'Azur d\'abo
   assert.equal(T[0], 'coupeAzur'); assert.equal(T[1], 'morsureAzur'); assert.ok(T.length <= 3, T.join());
 });
 test('163 c : au doigt, chacun ouvre la feuille de ce qu\'il nomme ; et chaque dessin existe', () => {
-  assert.deepEqual(['coeurAzur', 'morsureAzur', 'mange', 'ordreAzur', 'secondAzur'].map(g => SUJETS[g]), ['rivale', 'epingleRivale', 'epingleRivale', 'epingleRivale', 'rivale']); for (const n of ['coeur', 'mange', 'creux', 'epingle']) assert.equal(typeof DESSINS[n], 'function', n);
+  assert.deepEqual(['coeurAzur', 'coeurPerdu', 'morsureAzur', 'ordreAzur', 'secondAzur'].map(g => SUJETS[g]), ['rivale', 'rivale', 'epingleRivale', 'epingleRivale', 'rivale'], '(décision 241 c) forme d\'avant : « mange » aussi'); for (const n of ['coeur', 'creux', 'epingle']) assert.equal(typeof DESSINS[n], 'function', n);
 });

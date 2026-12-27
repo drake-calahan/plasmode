@@ -31,12 +31,12 @@ test('219 d : un ordre d\'Azur est une épingle bleue à tête en losange, sa po
   }
   assert.equal(typeof DESSINS.epingle, 'function'); assert.equal(SUJETS.ordreAzur, 'epingleRivale');
 });
-test('219 d : ce qui a déjà son signe n\'a pas d\'épingle de plus : sa coupe, sa Morsure datée, la goutte de qui vient manger ; un raid et un Troc gardent leur mot', () => {
-  for (const [a, o] of [[[2, G.coupeEtrangere, 60, 52, 1, 350], {}], [[2, G.morsure, 60, 52, 1, 340], {}], [[2, G.appelGisement, 60, 40, 0, -1], { faim: 1 }], [[2, G.raid, 60, 52, 1, 360], {}], [[2, G.trocPropose, 60, 52, 1, 360], {}], [[2, G.morsure, 60, 52, 3, 340], {}]]) assert.deepEqual(ordres(pageDe(vue([a], o))), [], JSON.stringify(a));
+test('219 d : ce qui a déjà son signe n\'a pas d\'épingle de plus : sa coupe, sa Morsure datée ; un raid et un Troc gardent leur mot', () => {
+  for (const [a, o] of [[[2, G.coupeEtrangere, 60, 52, 1, 350], {}], [[2, G.morsure, 60, 52, 1, 340], {}], [[2, G.raid, 60, 52, 1, 360], {}], [[2, G.trocPropose, 60, 52, 1, 360], {}], [[2, G.morsure, 60, 52, 3, 340], {}]]) assert.deepEqual(ordres(pageDe(vue([a], o))), [], JSON.stringify(a));
   // même là où ce signe a dû s'écarter et laisse la place libre : contre un bord, au téléphone
   for (const [l, h] of TAILLES) for (const [x, y] of [[60, 52], [50, 6], [52, 98]]) for (const genre of [G.coupeEtrangere, G.morsure]) assert.deepEqual(ordres(pageDe(vue([[2, genre, x, y, 1, 350]], { epingles: [{ numero: 1, x, y, t0: 100 }] }), { l, h })), [], `${l}, ${x}, ${y}`);
-  // la goutte est tenue à sa case par un fil
-  const q = pageDe(vue([[2, G.appelGisement, 60, 40, 0, -1]], { faim: 1 })), [o] = q.signes.pose.filter(s => s.genre === 'mange'), fil = q.N.traits.filter(t => t.couleur === BLEU && t.n === 1 && t.chemins[0].length === 2 && Math.hypot(t.chemins[0][0][0] - o.ax, t.chemins[0][0][1] - o.ay) < 1); assert.equal(fil.length, 1);
+  // (241 c) forme d'avant : qui vient manger portait une goutte en losange, tenue à sa case par un fil ; c'est maintenant l'épingle bleue, une seule, sur sa case, et le toucher dit « Azur vient manger ici »
+  const q = pageDe(vue([[2, G.appelGisement, 60, 40, 0, -1]], { faim: 1 })), L = ordres(q); assert.deepEqual(L.map(o => [o.nom, o.wx, o.wy]), [['epingle', 60, 40]]); assert.equal(q.signes.pose.length, 1); assert.match(net(q.au(60, 40)), /^Azur vient manger ici\./);
 });
 test('219 d : sur la vraie page, plus de point bleu ; un raid, un Troc et une Morsure pour une autre, qui gardent leur mot, gardent leur point', () => {
   const points = (annonces, signes) => {
@@ -46,10 +46,10 @@ test('219 d : sur la vraie page, plus de point bleu ; un raid, un Troc et une Mo
   assert.equal(points([DESSUS], null), 1, 'sans les signes, la forme d\'avant'); assert.equal(points([DESSUS], creerSignes()), 0);
   for (const a of [[2, G.raid, 60, 52, 1, 360], [2, G.trocPropose, 60, 52, 1, 360], [2, G.morsure, 60, 52, 3, 340]]) assert.equal(points([a], creerSignes()), 1, JSON.stringify(a));
 });
-test('219 d : la tienne est au même endroit : la sienne pend sous la case ; un panneau ou une flèche la cache, son mot reste', () => {
-  const q = pageDe(vue([DESSUS], { epingles: [{ numero: 1, x: 60, y: 52, t0: 100 }] })), [o] = ordres(q); assert.ok(o); assert.ok(Math.abs(o.y - o.h / 2 - o.ay) < 0.5, 'sous la case');
-  // sa pointe est sur la case : en bas quand la tête est au-dessus, en haut quand elle pend
-  const sens = (page, s) => page.N.poses.filter(k => Math.hypot(k.x - s.x, k.y - s.y) < 0.5).map(k => Math.sign(k.sy)); assert.deepEqual(sens(q, o), [-1, -1]); { const seule = pageDe(vue([DESSUS])), [s] = ordres(seule); assert.deepEqual(sens(seule, s), [1, 1]); }
+test('219 d : la tienne est au même endroit : la sienne se met à côté, la tête en haut (238 c ; forme d\'avant : elle pendait dessous) ; un panneau ou une flèche la cache, son mot reste', () => {
+  const q = pageDe(vue([DESSUS], { epingles: [{ numero: 1, x: 60, y: 52, t0: 100 }] })), [o] = ordres(q); assert.ok(o); assert.ok(Math.abs(o.y + o.h / 2 - o.ay) < 0.5, 'à la hauteur de sa case'); assert.ok(Math.abs(o.x - o.ax) >= o.l, 'à côté de la tienne');
+  // jamais la tête en bas ; forme d'avant : [- 1, - 1]
+  const sens = (page, s) => page.N.poses.filter(k => Math.hypot(k.x - s.x, k.y - s.y) < 0.5).map(k => Math.sign(k.sy)); assert.deepEqual(sens(q, o), [1, 1]); { const seule = pageDe(vue([DESSUS])), [s] = ordres(seule); assert.deepEqual(sens(seule, s), [1, 1]); }
   const libre = pageDe(vue([DESSUS])), [p] = ordres(libre), boite = { x: p.ax - 40, y: p.ay - 60, l: 80, h: 100 }, cachee = pageDe(vue([DESSUS]), { boites: [boite] }); assert.deepEqual(ordres(cachee), []); assert.match(net(cachee.au(60, 52)), /^Appel d'Azur\./);
 });
 test('219 d et 204-4 : son mot, à la souris sur sa tête comme sur sa pointe, et sa phrase la première fois : la même', () => {

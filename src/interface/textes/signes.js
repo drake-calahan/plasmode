@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mots des signes de la carte (lot T2b-4, décisions 204 et 206) : ce que dit la souris au repos, le doigt posé ou la feuille de ce qui est dessiné. Une phrase
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
-import { combat, phraseArret, phraseAttente, suse, secondDans, secondSansFlocon, secondTropPetit, SECOND_FEUILLE, SECOND_RECOUSU } from './ressenti.js';
-import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS, COEUR_PAS_EN_VUE } from './acte1.js';
+import { combat, phraseArret, phraseAttente, suse, secondDans, SECOND_TOUCHE } from './ressenti.js';
+import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS, COEUR_PAS_EN_VUE, MOT_MERCI } from './acte1.js';
 import { motParade, paradeAnnonce } from './parades.js';
 import { etiquetteOrdre, phraseTache, phraseFaim } from './eveil.js';
 import { insecable } from './typographie.js';
@@ -25,7 +25,20 @@ export function motCoupe(souche, secondes) {
  * la carte ne les écrit que dans les dix dernières secondes.
  */
 const comptes = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} : ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
-export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint'), motDepart = comptes('part'), motCoupeCourt = comptes('coupe'), motNait = comptes('naît');
+export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint'), motCoupeCourt = comptes('coupe');
+/** (Décision 241) Un compte à rebours dit ce qui vient, et dans combien : un seul tour de phrase. Formes d'avant : « naît : 8 s », « part : 5 s », et rien pour sa merci. */
+const rebours = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} dans ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
+export const motDepart = rebours('Ton cœur part'), MOT_SUCRE = insecable('Peu de sucre'), MOT_SECOND = insecable('Ton second cœur'), motMonSecond = rebours('Ton second cœur'), motSecondCourt = rebours('Second cœur');
+const SECONDS = new Map();
+/** (238 b) La part d'une rivale qui attend un second cœur, dans `secondes` ; tenue au contact, son attente recommence (210-3), et aucun compte ne court. */
+export function motSecond(souche, secondes) { let t = SECONDS.get(souche); if (t === undefined) SECONDS.set(souche, t = rebours(`Second cœur ${deSouche(nomSouche(souche))}`)); return t(secondes); }
+export const MOT_CONTACT = insecable(SECOND_TOUCHE), MOT_CONTACT_COURT = insecable('Garde le contact');
+const versMerci = rebours(MOT_MERCI), A_MERCI = insecable(MOT_MERCI), REDESCEND = insecable('Le compte redescend');
+/** (241 c) Son cœur pressé (`p` : l'état de pression.js) : dans combien il est à ta merci. Le compte redescend : aucun compte à rebours, il serait faux ; il attend un pas qui ne montera pas : null. */
+export const motMerci = p => (p.compte >= p.pas ? A_MERCI : p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.pas - p.compte) : null);
+const AGES = new Map();
+/** (238 a) Son cœur vu plus tôt : son âge. Une chaîne par seconde, gardée. */
+export function motAge(secondes) { let t = AGES.get(secondes); if (t === undefined) AGES.set(secondes, t = insecable(`Vu il y a ${secondes} s`)); return t; }
 const PERTES = new Map();
 /** (228 a) Le mot d'un bras coupé de ton cœur, à sa croix : c'est la quatrième fois qu'un signe qui presse, sans mot, est mal lu. */
 export const MOT_BRAS_COUPE = insecable('Bras coupé');
@@ -55,15 +68,13 @@ export const phraseAzur = (souche, humeur, coeur, perdu = 0, cache = false) => `
 // ---------------------------------------------------------------- une part coupée de son cœur, et le second cœur qui y naît
 /**
  * Une part (seconds.js) : `souche`, celle de la rivale, 0 pour la tienne. Promise : dans combien de temps, combien de cellules quand tu la vois entière, et quoi faire ; touchée par ton
- * corps, une part d'une rivale recommence son attente (210-3) ; finie : ce qui a eu lieu.
+ * corps, une part d'une rivale recommence son attente (210-3) ; finie, null : elle n'a plus de signe (241), et le carnet dit ce qui a eu lieu.
  */
 export function phrasePart(souche, p) {
   const d = souche > 0 ? ` ${deSouche(nomSouche(souche))}` : '';
+  if (p.fin !== '') return null;
   if (p.touche) return `Part${d} coupée de son cœur. Tant que tu la touches, aucun second cœur n'y naît.`;
-  if (p.fin === '') return souche > 0 ? `${secondDans(souche, p.secondes, p.n)}. Amène ton corps contre cette part : tant qu'il la touche, aucun n'y naît.` : `Cette part de ton corps est coupée : un second cœur y naît dans ${p.secondes} s. Touche-la pour la recoudre.`;
-  if (p.fin === 'ne') return SECOND_FEUILLE(souche);
-  if (p.fin === 'recousue') return souche > 0 ? `Cette part${d} est recousue : pas de second cœur.` : `${SECOND_RECOUSU}.`;
-  return p.cause === 'flocon' ? `${secondSansFlocon(souche)}.` : p.cause === 'petite' ? `${secondTropPetit(souche)}.` : 'Quatre cœurs battent déjà : pas de second cœur ici.';
+  return souche > 0 ? `${secondDans(souche, p.secondes, p.n)}. Amène ton corps contre cette part : tant qu'il la touche, aucun n'y naît.` : `Cette part de ton corps est coupée : un second cœur y naît dans ${p.secondes} s. Touche-la pour la recoudre.`;
 }
 
 // ---------------------------------------------------------------- une odeur
@@ -120,10 +131,9 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'mord', nom: 'Gueule dans un losange', dit: 'une rivale va mordre ici.', notion: 'poussee' },
   { cle: 'finit', nom: 'Gueule dans un rond', dit: 'ta Morsure ne prend rien, et va s\'éteindre.', notion: 'morsure' },
   { cle: 'coeurAzur', nom: 'Cœur dans un losange', dit: 'un cœur d\'une rivale. Touche-le, il dit lequel.', notion: 'poussee' },
-  { cle: 'mange', nom: 'Goutte pleine', dit: 'une rivale vient manger ici.', notion: 'poussee' },
   { cle: 'nait', nom: 'Cœur creux dans un anneau', dit: 'un second cœur naît là quand l\'anneau est vide.', notion: 'poussee' },
   { cle: 'second', nom: 'Cœur creux dans un rond', dit: 'ton second cœur. Il ne nourrit que sa part.', notion: 'poussee' },
-  { cle: 'presse', nom: 'Anneau en parts', dit: 'le cœur que tu presses. Plein, il est à ta merci.', notion: 'traiter' },
+  { cle: 'presse', nom: 'Parts dorées', dit: 'le cœur que tu presses. À six, il est à ta merci.', notion: 'traiter' },
   { cle: 'ordreAzur', nom: 'Épingle bleue', dit: 'une rivale envoie son corps ici.', notion: 'poussee' },
   { cle: 'odeur', nom: 'Tache jaune floue', dit: 'l\'odeur d\'un flocon que tu ne vois pas encore.' },
   { cle: 'coeurPerdu', nom: 'Cœur creux dans un losange', dit: 'le cœur d\'une rivale, vu là plus tôt, et plus en vue.', notion: 'poussee' },

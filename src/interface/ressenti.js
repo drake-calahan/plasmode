@@ -669,8 +669,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   if (m.nes && muets === null) for (let k = 0; k < m.nes.length; k++) s.nes.push(rond(m.nes[k], rayonMarque(10, e, ech), null));
   if (m.butes) for (let k = 0; k < m.butes.length; k++) s.butes.push(rond(m.butes[k], rayonMarque(14, e, ech), null));
   // le cœur d'Azur : le compte de sa merci en parts, autour de son anneau ; au téléphone, qui n'a pas cet anneau, un cercle à lui, dès qu'un compte ou un second cœur est là, ou qu'il a faim : la carte dit alors de le presser
+  // (décision 241 c) avec les signes, son losange porte le compte, et la carte n'a plus d'anneau : une image seule ne dit rien
   const p = m.pression;
-  if (p && p.x >= 0 && (p.pas > 0 || (azur === null && (m.nes.length > 0 || p.faim)))) { const r = azur !== null ? azur.r : rayonMarque(13, e, ech), q = rond(p, r + 7 * e, null); s.pression = { x: q.x, y: q.y, r, tour: q.r, seul: azur === null, compte: p.compte, pas: p.pas }; }
+  if (p && muets === null && p.x >= 0 && (p.pas > 0 || (azur === null && (m.nes.length > 0 || p.faim)))) { const r = azur !== null ? azur.r : rayonMarque(13, e, ech), q = rond(p, r + 7 * e, null); s.pression = { x: q.x, y: q.y, r, tour: q.r, seul: azur === null, compte: p.compte, pas: p.pas }; }
   // l'ordre de pose est l'ordre de force : (215 d) la parade d'une coupe annoncée, qui n'a que six secondes, la rupture, le saut du cœur, la faim, le trou, l'annonce parée, le combat, l'usure, le reste gris, le site, le service
   const large = Math.max(8, ech);
   if (m.parades) for (let k = 0; k < m.parades.length; k++) { const o = m.parades[k]; etiquette('parade', o.texte, versEcran(o.x, o.y, PA), large, o.alerte, false, null, o.court); }
@@ -881,8 +882,11 @@ function marquePression(ctx, o, e) {
   }
 }
 
-/** (T2b-4) L'anneau d'un cœur pressé, pour la page des gestes : `compte` parts pleines sur `pas`, à `r` px. */
-export const tracerParts = (ctx, x, y, r, compte, pas, e) => marquePression(ctx, { x, y, r, tour: r, seul: false, compte, pas }, e);
+/** (Décision 241 c) Les secondes d'un cœur pressé, autour de son losange et à la page des gestes : `compte` parts sur `pas`, à `r` px. Forme d'avant : les parts vides aussi. */
+export function tracerParts(ctx, x, y, r, compte, pas, e) {
+  const un = 2 * Math.PI / pas; ctx.setLineDash(PLEIN); ctx.lineCap = 'butt';
+  for (let k = 0; k < compte; k++) for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? COULEURS.noir : COULEURS.plein; ctx.lineWidth = (q === 0 ? 7 : 4) * e; ctx.beginPath(); ctx.arc(x, y, r, k * un - Math.PI / 2 + JEU, (k + 1) * un - Math.PI / 2 - JEU); ctx.stroke(); }
+}
 
 /** Trace la pose `s` (placerRessenti) sur `ctx`, police et alignement déjà réglés ; rien n'est alloué (décision 184 g). */
 export function tracerRessenti(ctx, s, e = 1) {
