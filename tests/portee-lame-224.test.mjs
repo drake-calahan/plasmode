@@ -14,21 +14,22 @@ import { naitre } from '../src/logique/corps.js';
 import { couperEtranger } from '../src/logique/coupe.js';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
 import { banc } from './aides/ordres-s2c1.mjs';
+import { segment } from './aides/eveil-trame.mjs';
 
 const SEUL = { budget: [0, 0, 0, 0, 0, 0, 0, 3] };   // (un lieu à `pousseChoisie` : la zone de la trame porte PL_TRAIT)
 const AZUR = 2, R = F.RAISONS, net = t => (t ?? '').replaceAll('\u00a0', ' ');
-/** Premier contact au tic 1 300, tout éclairé, et `bras` cellules du joueur posées en ligne vers son corps (le joueur touche le bras d'Azur). */
-function scene({ lieu = lireLieu('contact'), tic = 1300 } = {}) {
+/** Premier contact au tic 1 300, tout éclairé, et `bras` cellules du joueur posées en ligne vers son corps (le joueur touche le bras d'Azur) ; `pres` : à trois pas de son cœur. */
+function scene({ lieu = lireLieu('contact'), tic = 1300, pres = false } = {}) {
   const P = creerPartie(lieu, { graine: 1 }), m = mondeDe(P); avancerPartie(P, tic, { auDela: true });
   const moi = m.organismes[1], az = m.organismes[AZUR], coeur = az.etat.coeurs[0].cellule, L = m.L, hx = coeur % L, hy = (coeur / L) | 0; let pose = -1, d0 = Infinity;
   // une case libre à trois pas d'une cellule d'Azur, loin de son cœur
   for (let i = 0; i < m.N; i++) {
-    if (m.proprio[i] !== 0 || m.mur[i]) continue; const x = i % L, y = (i / L) | 0; if (Math.hypot(x - hx, y - hy) < 10) continue;
-    let d = Infinity; for (let a = 0; a < az.n; a++) d = Math.min(d, Math.hypot(az.liste[a] % L - x, ((az.liste[a] / L) | 0) - y)); if (d >= 1.9 && d < d0) { d0 = d; pose = i; }
+    if (m.proprio[i] !== 0 || m.mur[i]) continue; const x = i % L, y = (i / L) | 0; if (!pres && Math.hypot(x - hx, y - hy) < 10) continue;
+    let d = pres ? Math.hypot(x - hx, y - hy) : Infinity; if (!pres) for (let a = 0; a < az.n; a++) d = Math.min(d, Math.hypot(az.liste[a] % L - x, ((az.liste[a] / L) | 0) - y)); if (d >= 1.9 && d < d0) { d0 = d; pose = i; }
   }
   naitre(m, moi, pose, 1); moi.revele.fill(1); republierTrame(P);
   const lecteur = F.creerLecteur();
-  return { P, m, L, pose, lire: f => { republierTrame(P); const t = prendreTrame(P), v = f(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer); return v; } };
+  return { P, m, L, pose, coeur, lire: f => { republierTrame(P); const t = prendreTrame(P), v = f(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer); return v; } };
 }
 /** Ce que la règle fait de `c` au tic suivant, dans une jumelle : ses événements de coupe, de refus, d'entaille, ses cellules d'Azur parties, son empreinte. */
 function jouer(s, c, org = 1) {
@@ -81,14 +82,39 @@ test('224 (d) : la coupe d\'une rivale garde toute sa longueur ; dans un lieu sa
   const lieu = structuredClone(lireLieu('contact')); delete lieu.pousseChoisie; const u = scene({ lieu }), long = u.lire(v => { for (const q of traits(v, 400)) if (Math.hypot(q.x1 - q.x0, q.y1 - q.y0) > 12 && morceau(v, q) !== null && refusCoupe(v, q) === 0) return [q, traitALaPortee(v, q)]; return null; });
   assert.deepEqual(long[1], long[0]); const r = jouer(u, long[0]); if (!r.entaille) assert.deepEqual([r.coupe.x0, r.coupe.y0, r.coupe.x1, r.coupe.y1], [long[0].x0, long[0].y0, long[0].x1, long[0].y1]); assert.equal(m.etatJ2.lieu.pousseChoisie, 1);
 });
+// (refondu, I7 : un trait que son cœur arrête avant toute cellule se refuse aussi. Forme d'avant : « ou la règle dit « cœur » », qui laissait partir une coupe pour rien)
 test('224 (a) : un trait dont la part éclairée ne touche rien d\'elle ne part pas : l\'écran le dit, l\'Appel reste, la Lame aussi ; et c\'est vrai, la règle n\'y prend rien', () => {
   const s = scene(), touche = (v, c) => v.proprio.some((p, i) => p === AZUR && distance(c, i % v.W, (i / v.W) | 0) <= 1.5), l = s.lire(v => traits(v, 400).filter(c => touche(v, c)).map(c => [c, refusCoupe(v, c)])); let courtes = 0, bonnes = 0;
-  for (const [c, r] of l) { const k = jouer(s, c); if (r === REFUS_ECRAN.courte) { courtes++; assert.deepEqual([k.parties.length, k.entaille], [0, false], JSON.stringify(c)); } else { assert.equal(r, 0, JSON.stringify(c)); assert.ok(k.parties.length > 0 || k.entaille || k.refus.includes(R['cœur'] ?? R.coeur), JSON.stringify([c, k])); bonnes++; } }
+  for (const [c, r] of l) { const k = jouer(s, c); if (r === REFUS_ECRAN.courte) { courtes++; assert.deepEqual([k.parties.length, k.entaille], [0, false], JSON.stringify(c)); } else { assert.equal(r, 0, JSON.stringify(c)); assert.ok(k.parties.length > 0 || k.entaille, JSON.stringify([c, k])); bonnes++; } }
   assert.ok(courtes >= 8 && bonnes >= 20, `${courtes} et ${bonnes}`);
   assert.equal(net(texteCoupeRefusee(REFUS_ECRAN.courte, true)), 'Ta Lame s\'arrête au bord de la lumière, avant elle : approche ton corps. La Lame reste armée.');
   // à l'écran : ses cellules commencent à dix cases de la lumière, le trait part d'elle
   const b = banc(); b.trame({ etrangers: Array.from({ length: 13 }, (_, k) => [72 + k, 62, AZUR]), s1: SEUL }); b.ordre('lame'); b.glisser([68, 53], [76, 66]);
   assert.equal(b.etat().refus?.raison, REFUS_ECRAN.courte); assert.equal(b.etat().lame, true); assert.deepEqual([b.lances.length, b.soumis.length], [0, 0]);
+});
+// (vu par l'essai I7, graine 3 du lieu livré, tics 3 960, 4 200 et 4 260) la lumière ne commence qu'à côté de son cœur : il arrête la Lame dès son départ. L'écran disait oui, la règle ne coupait rien et
+// gardait un Appel dix-huit secondes, et « Coupe arrêtée au cœur » ne se lisait qu'après
+test('224 (a), I7 : un trait que son cœur arrête avant la première cellule ne part pas : l\'écran le dit, et c\'est vrai ; s\'il en prend une avant lui, il part', () => {
+  const s = scene({ pres: true }), h = [s.coeur % s.L, (s.coeur / s.L) | 0], l = s.lire(v => traits(v, 500).map(c => ({ c, r: refusCoupe(v, c), court: traitALaPortee(v, c) }))); let arretees = 0, avant = 0, libres = 0;
+  for (const { c, r, court } of l) {
+    if (r === REFUS_ECRAN.courte || r === R.horsTerritoire) continue; const k = jouer(s, c), rien = k.parties.length === 0 && !k.entaille;
+    assert.equal(r, rien ? R.coeur : 0, JSON.stringify([c, court, h, k])); if (rien) { arretees++; assert.ok(distance(court, ...h) <= 1.5); assert.equal(k.jetons, 1, 'il coûtait un Appel'); } else if (distance(court, ...h) <= 1.5) avant++; else libres++;
+  }
+  assert.ok(arretees >= 10 && avant >= 10 && libres >= 10, `${arretees}, ${avant}, ${libres}`);
+});
+test('224 (a), I7 : à l\'écran, ce trait est en tirets sous le doigt, rien ne part, la Lame reste armée et la ligne dit de tracer plus loin de lui ; son second cœur aussi, dès qu\'il est né', () => {
+  const colonne = segment(68, 50, 68, 60).map(([x, y]) => [x, y, AZUR]), DE = [68, 40], A = [68, 64], premiere = b => { let y = 50; while ((b.vue.porteeLame[y * b.vue.W + 68] & 3) === 0) y++; return y; };
+  const essai = s1 => { const b = banc(); b.trame({ etrangers: colonne, s1: { ...SEUL, ...s1 } }); b.ordre('lame'); return b; }, y = premiere(essai({}));
+  const Z = b => { for (let q = 40; q < 52; q++) b.vue.porteeLame[q * b.vue.W + 68] = 0; return b; };   // la lumière commence à la case 52, dans son bras
+  const joue = (s1, sens = [DE, A]) => { const b = Z(essai(s1)); b.glisser(...sens); return b; }; assert.ok(y <= 52);
+  assert.equal(joue({}).lances.length, 1, 'le témoin : sans cœur là, il part');
+  for (const s1 of [{ vivres: [68, 52, 200, 3, 0, 0] }, { vivres: [69, 53, 200, 3, 0, 0] }, { vivres: [68, 60, 200, 3, 0, 0], seconds: [[AZUR, F.ETATS_SECOND.ne, 68, 52, 0, 0, 0, 0]] }]) {
+    const b = joue(s1); assert.deepEqual([b.lances.length, b.soumis.length, b.etat().refus?.raison, b.etat().lame], [0, 0, R.coeur, true], JSON.stringify(s1));
+    assert.equal(net(b.ligne()), 'Coupe arrêtée au cœur : trace-la plus loin de lui. La Lame reste armée.');
+    const d = b.ecran(DE), f = b.ecran(A); b.p('bas', d); b.attendre(20); b.p('bouge', { x: d.x, y: (d.y + f.y) / 2 }); b.p('bouge', f); assert.equal(b.etat().ruban.valide, false);
+    if (s1.seconds === undefined) assert.equal(joue(s1, [A, DE]).lances.length, 1, 'de l\'autre bout, il prend des cellules avant son cœur');
+  }
+  assert.equal(joue({ vivres: [68, 60, 200, 3, 0, 0], seconds: [[AZUR, F.ETATS_SECOND.attend, 68, 52, 900, 5, 1, 0]] }).lances.length, 1, 'un cœur qui n\'est pas né n\'arrête rien');
 });
 test('224 (a) : le bouton [Trancher] et une parade visent une cellule : un trait dont la part éclairée ne la prend pas ne la tranche pas', () => {
   const s = scene(); s.lire(v => { let n = 0; for (const c of traits(v, 200)) { if (refusCoupe(v, c) !== 0) continue; const k = traitALaPortee(v, c); for (let i = 0; i < v.N; i++) { if (v.proprio[i] !== AZUR) continue; const x = i % v.W, y = (i - x) / v.W, prise = distance(k, x, y) <= 1.5; assert.equal(refusCoupe(v, c, x, y), prise ? 0 : REFUS_ECRAN.courte); n++; } } assert.ok(n > 100); });
