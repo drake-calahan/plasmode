@@ -8,7 +8,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { bandeau, LARGEUR_MENACE } from '../src/interface/hud.js';
 import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
-import { trameEveil } from './aides/eveil-trame.mjs';
+import { trameEveil, partsDeliees } from './aides/eveil-trame.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { CORPS } from './aides/ordres-s2c1.mjs';
 
@@ -43,7 +43,8 @@ test('161 (k) : l\'écran dit que l\'Appel suit l\'odeur jusqu\'au flocon qui se
 // (161, critère 2 : 0 panneau coupé ; vraie page, Premier contact en 369 × 905, tic 1501) « Délié : 1 corps délié, −1 S » prenait trois lignes dans
 // une place de deux : sa perte, coupée, ne se lisait pas
 test('161 (critère 2) : au portrait, l\'état Délié tient sur les deux lignes de sa place, sa perte comprise ; au paysage, sa ligne d\'avant', () => {
-  const texte = (portrait, n, x) => net(bandeau(creerLecteur().lire(trameEveil({ corps: CORPS, delie: { n, x } })), 0, { portrait }).alterne);
+  // (T2b-4, décision 193 c) une part se compte dès cinq cellules : la trame en porte `n` d'une taille à compter. Forme d'avant : le compte de la trame, sans une cellule déliée au corps
+  const texte = (portrait, n, x) => net(bandeau(creerLecteur().lire(trameEveil({ corps: [...CORPS, ...partsDeliees(n)], delie: { n, x } })), 0, { portrait }).alterne);
   const lignes = t => { const l = ['']; for (const m of t.split(' ')) { const k = l.length - 1, s = l[k] === '' ? m : `${l[k]} ${m}`; if (s.length * 7.4 <= LARGEUR_MENACE - 20 || l[k] === '') l[k] = s; else l.push(m); } return l; };
   assert.equal(texte(false, 1, 1), 'Délié : 1 corps délié, −1 S'); assert.ok(lignes(texte(false, 1, 1)).length > 2);
   for (const [n, x, dit] of [[1, 1, 'Délié, −1 S'], [1, 0.2, 'Délié, ± 0 S'], [2, 14, '2 déliés, −14 S'], [3, 128, '3 déliés, −128 S']]) {

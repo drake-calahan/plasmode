@@ -1,6 +1,7 @@
 // Décision 157 (i) du cahier du J3, défauts N6 et N13 du second joueur neuf de S1-1 (docs/v2/s1/neuf-s1-1-b.md) : une feuille
 // n'offre que des boutons et des puces qui disent leur nom ; un bouton refusé se voit avant qu'on le touche, et sa cause porte
 // son nom, sans « Refus : » pour ce que personne n'a demandé.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
@@ -58,7 +59,7 @@ test('157 (i), N13 : la cause d\'un bouton grisé porte son nom ; plus de « Ref
   const dit = feuilleSur(vueDe({ jetons: { libres: 0 } }), { genre: 'epingle', numero: 3, rang: 0, leve: false }).pourquoi;
   assert.ok(dit.includes('Tenir : ton corps n\'est pas encore à cette épingle, attends qu\'il y arrive.'), dit.join('\n'));
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « … son jeton revient en 1 pouls. »)
-  assert.ok(dit.includes('Poussée : aucun Appel libre, lève une épingle, son Appel revient en 1 pouls.'), dit.join('\n'));
+  assert.ok(dit.includes('Poussée : aucun Appel libre, lève une épingle, son Appel revient en 6 s.'), dit.join('\n'));
   assert.ok(!dit.some(l => l.includes('Refus')), dit.join('\n'));
 });
 

@@ -13,7 +13,7 @@ import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { addition, additionCourte } from '../src/interface/textes/eveil.js';
-import { trameEveil } from './aides/eveil-trame.mjs';
+import { trameEveil, goutte, partsDeliees } from './aides/eveil-trame.mjs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
@@ -24,7 +24,7 @@ const COEURS2 = [
   { x: 60, y: 52, tresor: [120, 60, 0], plafond: [120, 60, 0], repu: [true, true] },
   { x: 56, y: 56, tresor: [3, 0, 0], plafond: [120, 60, 0], repu: [false, false] },
 ];
-const vueDe = (o = {}) => creerLecteur().lire(trameEveil({ tic: 600, bilan: o.bilan ?? BILAN2, coeurs: o.coeurs ?? COEURS2, delie: o.delie ?? { n: 2, x: 14 } }));
+const vueDe = (o = {}) => creerLecteur().lire(trameEveil({ tic: 600, bilan: o.bilan ?? BILAN2, coeurs: o.coeurs ?? COEURS2, delie: o.delie ?? { n: 2, x: 14 }, corps: [...goutte(52, 52), ...partsDeliees((o.delie ?? { n: 2 }).n)] }));   // (T2b-4, décision 193 c) les parts que compte `delie` sont au corps, de cinq cellules chacune ; forme d'avant : le compte de la trame seul
 // (refondu au lot S1-1d, SPEC S1 § 3.3 point 4 et S1-07 : en portrait à deux nutriments, chaque terme a son mot. Forme d'avant :
 // « portrait ? additionCourte(t) : addition(t) », « + 15 − 3 = + 12 »)
 const enMots = t => { const s = Math.round(t.revenu + t.entretien + t.pertes + t.echanges), r = Math.round(t.revenu); return `Revenu + ${r}\nDépensé − ${r - s}`; };   // (S1-05) sur deux lignes ; écrite d'abord avec « · », elle sortait de sa case (Revenu + 26 · Dépensé − 21)
@@ -168,7 +168,7 @@ test('J3-86 : dans la disposition du J2 (marqueur de menace), à K = 2 et 3, en 
   const camera = banc().camera;
   for (const K of [2, 3]) {
     const coeurs = [{ x: 52, y: 52, tresor: [50, 20, 9], plafond: K === 2 ? [120, 60, 0] : [200, 80, 45], repu: [true, true, true] }];
-    const v = creerLecteur().lire(trameEveil({ tic: 600, bilan: K === 2 ? T2 : T3, coeurs, delie: { n: 3, x: 20 }, objectif: { id: 1, progres: 0, cible: 3, fin: 6000 } }));
+    const v = creerLecteur().lire(trameEveil({ tic: 600, bilan: K === 2 ? T2 : T3, coeurs, delie: { n: 3, x: 20 }, corps: [...goutte(52, 52), ...partsDeliees(3)], objectif: { id: 1, progres: 0, cible: 3, fin: 6000 } }));
     for (const [L, H] of [[823, 707], [369, 905]]) {
       // le modèle : bandeau() dans la disposition du J2
       const d = disposition(L, H, { j2: true }), b = bandeau(v, 0, { portrait: d.portrait, j2: true, disposition: d });
@@ -226,7 +226,7 @@ test('décision 82 (h) : au portrait du J2, à K = 2, la puce à l\'étage 2 (90
   };
   for (const K of [2, 3]) {
     const coeurs = [{ x: 52, y: 52, tresor: [50, 20, 9], plafond: K === 2 ? [120, 60, 0] : [200, 80, 45], repu: [true, true, true] }];
-    const v = creerLecteur().lire(trameEveil({ tic: 600, bilan: K === 2 ? T2 : T3, coeurs, delie: { n: 3, x: 20 }, objectif: { id: 1, progres: 0, cible: 3, fin: 6000 } }));
+    const v = creerLecteur().lire(trameEveil({ tic: 600, bilan: K === 2 ? T2 : T3, coeurs, delie: { n: 3, x: 20 }, corps: [...goutte(52, 52), ...partsDeliees(3)], objectif: { id: 1, progres: 0, cible: 3, fin: 6000 } }));
     for (const [L, H] of [[823, 707], [369, 905]]) {
       const att = ATTENDU[`${K} ${L}`];
       const d = disposition(L, H, { j2: true }), b = bandeau(v, 0, { portrait: d.portrait, j2: true, disposition: d });

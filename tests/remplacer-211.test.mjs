@@ -28,7 +28,7 @@ test('211-4 : une Morsure déplacée reste une Morsure — un Appel libre : elle
 
 test('211-4 : sans Appel libre, l\'ancienne se lève et la Morsure part d\'elle-même avec son Appel, un pouls après, même si autre chose s\'est ouvert ; l\'écran l\'annonce', () => {
   const o = { jetons: { libres: 0 } }, b = attend(lieu(o)); b.clic(LA);
-  assert.deepEqual(b.soumis, [lever]); assert.match(b.ligne(), /^Ta Morsure change de place : elle repart là dans 1 pouls/);
+  assert.deepEqual(b.soumis, [lever]); assert.match(b.ligne(), /^Ta Morsure change de place : elle repart là dès que son Appel se libère, en 6 s au plus\.$/);   // (208 b, 5 ; forme d'avant : « dans 1 pouls »)
   b.trame({ ...o, epingles: epingles().slice(1) }); assert.deepEqual(b.soumis, [lever], 'son Appel n\'est pas encore libre');
   b.clic([52.5, 52.5]); const ouvert = resume(b); assert.notEqual(ouvert, 'repos');
   b.trame({ epingles: epingles().slice(1), jetons: { libres: 1 } }, null, 60); assert.deepEqual(b.soumis, [lever, mordre(LA)]); assert.equal(resume(b), ouvert, 'ce que le joueur a ouvert reste ouvert');

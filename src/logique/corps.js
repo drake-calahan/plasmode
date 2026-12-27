@@ -434,6 +434,9 @@ export function etatOrganismeJ2(org) {
     telegraphes: lignes(TELEGRAPHES_MAX, () => ({ genre: 0, x: -1, y: -1, cible: -1, tEffet: -1, x1: -1, y1: -1, acte: 0 })),
     feuille: { g: nombres(5), genre: 0, x: -1, y: -1, U: 0, prix: 0 },
     derniereCoupe: -1, cibleCoeur: false,
+    // (décision 215 d du J3, lot T2b-9) sa coupe annoncée, sous `conduite: 1` : la cellule qui la porte (−1 : aucune), 1 si elle était reliée à son cœur ; la dernière parée : le
+    // milieu de son trait, et le tic où ce passage se réannonce (−1 : aucune). Valeurs neutres ailleurs : l'empreinte des autres lieux ne les voit pas
+    coupe: { porteuse: -1, reliee: 0, paree: -1, fin: -1 },
     // évolution (lot E, § 3.10.14 et § 3.10.15 ; état neuf déclaré, signalé au rapport du lot E) : faits obtenus dans le
     // lieu (bits 1 à 17), offertes du lieu comptées au profil (0 ou 1), pic de biomasse du lieu (fins de pouls), S pris
     // par Morsure, coupes du joueur, et les suivis des faits tenus : début de la Fourche, ronde en cours (revenu,

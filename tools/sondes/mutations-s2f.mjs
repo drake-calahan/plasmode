@@ -60,7 +60,7 @@ const MUTATIONS = [
   ['F3', 'le passage ouvert, la bulle du Relier reste', RC, 'if (id === \'relier\' && ouvert) fin = true;', '', petites],
   ['F4', 'un passage déjà ouvert la fait venir', RC, 'if (k === K.relier && passageDe(vue, r).ouvert) {', 'if (false) {', petites],
   ['F5', 'au portrait, la première rencontre se compte vue sans se voir', HU, '(d.u1 === true || d.portrait || proposition) ?', '(d.u1 === true || proposition) ?', petites],
-  ['F6', 'haute, elle couvre la ligne du carnet', HU, 'Math.min(P.feuille.y + marge, P.carnet.y - h)', 'P.feuille.y + marge', petites],
+  // (T2b-4, décision 208 b 4) F6, « haute, elle couvre la ligne du carnet », est retirée : elle a sa place, et la ligne attend (mutations-t2b4.mjs, L)
   ['F7', 'une proposition se pose par-dessus', PA, 'contexte.rencontre = rencontres !== null && rencontres.montree();', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', petites],
   ['F8', 'la case bat six secondes', BA, 'ordre-propose 0.625s ease-in-out 8 alternate', 'ordre-propose 0.75s ease-in-out 8 alternate', petites],
   ['F9', 'son battement fini, plus rien ne la marque', BA, 'box-shadow: 0 0 0 2px ${K.bordArmee}; animation:', 'animation:', petites],

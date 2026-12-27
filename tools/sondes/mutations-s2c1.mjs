@@ -68,9 +68,9 @@ const MUTATIONS = [
   ['W7', '« Aucun Appel : touche un endroit » parle pendant un ordre armé', HU, 'const corps = ligneRefus === null && !ordreEnCours(e) ?', 'const corps = ligneRefus === null ?', ecran],
   ['W8', '« Un Appel s\'est libéré » a la couleur d\'un refus', 'src/interface/ecran-j2.js', 'm.refus == null || m.nouvelle === true', 'm.refus == null', ecran],
   // T : la toile
-  ['T1', 'un jalon refusé se montre sans sa cause', TO, 'refus.x, refus.y, t.texteRefus);', 'refus.x, refus.y, null);', ecran],
+  ['T1', 'un jalon refusé se montre sans sa cause', TO, 'refus.x, refus.y, t.texteRefus, CHIFFRES', 'refus.x, refus.y, null, CHIFFRES', ecran],
   ['T2', 'le chemin d\'une Route posée ne se voit pas', TO, 'poserChemin(t, camera, W, cheminDe(vue, m, m.jalons, ROUTE), R[b + OR_SERVIE] === 0 ? \'attente\' : \'route\');', '', ecran],
-  ['T3', 'les jalons d\'une Route envoyée ne se voient qu\'au tic suivant', TO, 'for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, \'attendu\', js[k][0], js[k][1], null);', '', ecran],
+  ['T3', 'les jalons d\'une Route envoyée ne se voient qu\'au tic suivant', TO, 'for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, \'attendu\', js[k][0], js[k][1], null, numeros === NUMEROS.aucun ? CHIFFRES[k + 1] : \'\');', '', ecran],
   // E : une Route posée sur la carte
   ['E1', 'la petite épingle couvre le rang du jalon courant', LE, ' || tetesDe(vue, r, TETES).route) continue;', ') continue;', posee],
   ['E2', 'un trait droit double le chemin d\'une Route', RE, 'if (o.route || (o.x0 === o.x1 && o.y0 === o.y1)) continue;', 'if (o.x0 === o.x1 && o.y0 === o.y1) continue;', posee],
@@ -86,8 +86,8 @@ const MUTATIONS = [
   ['B1', 'la bulle « Cœur repu » reste au jalon passé', RC, 'if (p >= 0) { a.numero = E[p + EP_NUMERO];', 'if (p >= 0 && libre(K.repu)) { a.numero = E[p + EP_NUMERO];', bulle],
   ['B2', 'la bulle « Cœur repu » saute d\'une épingle à l\'autre', RC, '(p >= 0 && n !== a.numero)', 'p >= 0', bulle],
   // P : la page
-  ['P1', 'la ligne du carnet parle pendant un ordre', PR, 'dite = vise ? null : carnet.ligne()', 'dite = carnet.ligne()', ecran],
-  ['P2', 'la bulle de première rencontre s\'use pendant un ordre', PR, 'e.pause || ordreEnCours(e)', 'e.pause', ecran],
+  ['P1', 'la ligne du carnet parle pendant un ordre', PR, 'ligne = vise ? null : dite;', 'ligne = dite;', ecran],
+  ['P2', 'la bulle de première rencontre s\'use pendant un ordre', PR, 'rencontres.avancer(temps, e.pause || ordreEnCours(e)', 'rencontres.avancer(temps, e.pause', ecran],
   // Les corrections après la contre-épreuve (docs/v2/s1/contre-s1-2c1.md)
   // F : D1 et m1, ce que « d'abord » fera, et l'Appel déjà parti
   ['F1', 'la bulle dit « Servir d\'abord » à l\'épingle qui l\'est déjà', OR, "const mot = (deja, sien) => (deja ? BULLES.plusServir : avertir(BULLES.servir, 'Servir', sien)),", "const mot = (deja, sien) => avertir(BULLES.servir, 'Servir', sien),", corr],

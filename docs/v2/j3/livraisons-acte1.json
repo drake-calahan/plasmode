@@ -13,17 +13,17 @@
   "seuil": "gagnée"
  },
  "detour": {
-  "decision": "décision 199 b du J3 (lot T2b-1c : l'Appel va droit, donnée `appelDroit` ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
-  "commit": "f636f5fc",
-  "run": 51958634662,
+  "decision": "décision 226 a du J3 (lot T2b-12 : gagné dès que le flocon riche a tenu vingt secondes de suite après la dernière coupe, donnée `suite` ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "f899f1fa",
+  "run": 52070640772,
   "releves": [
-   "docs/v2/s1/releves/t2b1c-j2-38.jsonl"
+   "docs/v2/s1/releves/t2b12-j2-38.jsonl"
   ],
   "j238": {
    "parties": 10,
    "tenues": 10
   },
-  "seuil": "gagnée au tic 6 290"
+  "seuil": "gagnée du tic 5 600 au tic 5 760"
  },
  "contact": {
   "decision": "décision 199 b du J3 (lot T2b-1c : l'Appel va droit, donnée `appelDroit` ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",

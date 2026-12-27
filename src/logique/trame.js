@@ -59,14 +59,17 @@ import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireComptes } from './comptes.js';
 import { ecrireRelations } from './troc.js';
+import { finObjectif } from './lieux/objectifs.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { cheminDuCoeur, coeurIrait, plafondCoeur, partsPromises, PROMESSES, DELAI_SECOND } from './coeur.js';
 import { plaiesVisees, solEnPlaie, porteeLame } from './coupe.js';
+import { cellulesRendues } from './rendre.js';
 import { ecrireChemin, prixCellule } from './poussee.js';
 import { suiviDe } from './viser-coeur.js';
 import { notionOuverte } from './commandes.js';
 import { choisitSaPousse, porteeSeule } from './pointes.js';
 import { tache } from './sol.js';
+import { caseAnnonce, seTranche } from './rivales/porteuse.js';
 import { profilFin } from './evolution/marques.js';
 import { progressionCarte } from './evolution/apercus-cartes.js';
 import { TYPES, NT } from './structures/types.js';
@@ -219,7 +222,7 @@ function coder(E, e, L) {
     case 'gisementAtteint': ranger(E, T, e.numero - 1, org | 0, 0); break;
     case 'gisementEpuise': ranger(E, T, e.numero - 1, 0, 0); break;
     case 'intentionAtteinte': ranger(E, T, e.epingle | 0, org | 0, (e.y | 0) * L + (e.x | 0)); break;   // a3 : la cible (indice de cellule)
-    case 'coupe': ranger(E, T, org | 0, e.cellules | 0, e.partiel ? 1 : 0); break;
+    case 'coupe': ranger(E, T, org | 0, e.cellules | 0, (e.partiel ? 1 : 0) + (e.attaquant > 1 ? 2 * e.attaquant : 0)); break;   // (215 d) qui t'a coupé, quand ce n'est pas toi
     case 'delie': ranger(E, T, org | 0, e.corps | 0, e.cellules | 0); break;
     case 'coeurAffame': ranger(E, T, e.coeur | 0, e.cible | 0, org | 0); break;
     case 'coeurDeplace': ranger(E, T, e.coeur | 0, e.vers | 0, aCle(CAUSES_DEPLACEMENT, e.cause) ? CAUSES_DEPLACEMENT[e.cause] : 0); break;
@@ -473,7 +476,7 @@ export function ecrireTrame(E, rang) {
   const ob = v.objectif, objectif = lieu ? lieu.objectif : null;
   ob[0] = objectif !== null && aCle(OBJECTIFS, objectif.type) ? OBJECTIFS[objectif.type] : 0;
   // cible : n des flocons ; 1 000 pour les types 2 à 5, dont le progrès est en millièmes (décision 77 d du cahier du jalon 2)
-  ob[1] = objectif !== null ? lieu.etatObjectif.progres : 0; ob[2] = objectif === null ? 0 : ob[0] === OBJECTIFS.flocons ? objectif.n : 1000; ob[3] = lieu ? lieu.fin : -1;
+  ob[1] = objectif !== null ? lieu.etatObjectif.progres : 0; ob[2] = objectif === null ? 0 : ob[0] === OBJECTIFS.flocons ? objectif.n : 1000; ob[3] = lieu ? finObjectif(lieu, monde.tic) : -1;
   // (lot U1a du J3, U1-3, décision 125 b) le gisement visé par relie et tenir (son numéro, celui des champs 7 et 8), −1
   // sinon ; les prélèvements passés de relie (les t_p déjà joués), −1 sinon
   const typeOb = objectif !== null ? objectif.type : '';
@@ -809,11 +812,12 @@ function ecrireChemins(monde, org, t) {
 }
 
 // Champ 53 (décision 172 c, point 2 ; PL_*) : où la Lame du joueur porte chez une rivale, écrit par la règle même (coupe.js, porteeLame) ; puis ses pointes qu'une
-// plaie arrête (décision 185 ; coupe.js, plaiesVisees) et le sol que des plaies ferment (décision 211-5 ; solEnPlaie), que la coupe soit ouverte ou non ; puis ses cellules d'où ne part aucun Appel (décision 205 c ; intention.js).
+// plaie arrête (décision 185 ; coupe.js, plaiesVisees) et ses bras qui se rétractent (204 a ; rendre.js, cellulesRendues) et le sol que des plaies ferment (décision 211-5 ; solEnPlaie), que la coupe soit ouverte ou non ; puis ses cellules d'où ne part aucun Appel (décision 205 c ; intention.js).
 function ecrirePorteeLame(monde, org, t) {
   if (org === null || monde.etatJ2 === undefined || monde.travail.bDist === undefined || !notionOuverte(monde, 'coupe')) t.fill(0);
   else porteeLame(monde, org, t);
   if (org !== null && monde.cicatrice !== undefined) { plaiesVisees(monde, org, t); solEnPlaie(monde, t); }
+  if (org !== null && monde.rendue !== undefined) cellulesRendues(monde, org, t);
   if (org !== null && monde.etatJ2 !== undefined) cellulesSansAppel(monde, org, t);
 }
 
@@ -877,11 +881,13 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     for (let a = 0; a < T2.length && ni < IA_LIGNES; a++) {
       const t = T2[a];
       // (les bouts d'une coupe du gué du Lichen ne sont pas entiers, lot R3 : la case du bout, arrondie vers le bas)
-      if (t.genre === 0 || t.x < 0 || t.y < 0 || t.x >= W || revele[Math.floor(t.y) * W + Math.floor(t.x)] !== 1) continue;
+      if (t.genre === 0 || t.x < 0 || t.y < 0 || t.x >= W) continue;
+      // (décision 215 d) la coupe que porte une de ses cellules se montre sur elle, et sa cible y est négative : elle se tranche
+      const c = caseAnnonce(monde, orgs[o], t); if (revele[c] !== 1) continue;
       const b = IA_LARGEUR * ni++;
-      ia[b] = o; ia[b + 1] = t.genre; ia[b + 2] = t.x; ia[b + 3] = t.y; ia[b + 5] = t.tEffet;
+      ia[b] = o; ia[b + 1] = t.genre; ia[b + 2] = c % W; ia[b + 3] = (c - c % W) / W; ia[b + 5] = t.tEffet;
       // (décision 194 f) un sort dit s'il épargne : sa cible y est négative ; la page qui reprend une partie n'a pas entendu l'annonce, et une menace ne se dit que si elle dévore
-      ia[b + 4] = t.genre === GENRES_INTENTION.sort && t.acte === ACTES_SORT.epargner ? -t.cible : t.cible;
+      ia[b + 4] = (t.genre === GENRES_INTENTION.sort && t.acte === ACTES_SORT.epargner) || seTranche(monde, orgs[o], t) ? -t.cible : t.cible;
     }
   }
   // puis (lot R6, partie 2 § 5.4) le Troc proposé ouvert de chaque rivale : genre 11, la cellule de contact du joueur à la

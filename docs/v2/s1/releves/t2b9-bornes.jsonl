@@ -1,0 +1,20 @@
+{"releve":"lot T2b-9, bornes de 191 (d) par paires (215-4)","versions":{"avant":"64fb078b","apres":"c90a7854"},"code":"la règle des coupes est la même à la tête du lot : seul un événement a changé depuis (annonceTombee)","graines":"2201-2400 : le jugement, lues une fois"}
+{"quoi": "vivres", "graines": "1-200", "parties": 200, "avant": 152, "gagnees": 162, "plus": 14, "moins": 4, "p": 0.0309}
+{"quoi": "trancher", "graines": "1-200", "parties": 200, "avant": 121, "gagnees": 122, "plus": 24, "moins": 23, "p": 1.0}
+{"quoi": "assaut", "graines": "1-200", "parties": 200, "avant": 144, "gagnees": 153, "plus": 19, "moins": 10, "p": 0.136}
+{"quoi": "attendre3", "graines": "1-200", "parties": 200, "avant": 21, "gagnees": 21, "plus": 2, "moins": 2, "p": 1.0}
+{"quoi": "attendre", "graines": "1-200", "parties": 200, "avant": 6, "gagnees": 6, "plus": 0, "moins": 0, "p": 1.0}
+{"quoi": "ecran", "graines": "1-20", "parties": 20, "avant": 19, "gagnees": 19, "plus": 0, "moins": 0, "p": 1.0}
+{"quoi": "ecran", "graines": "1-80", "parties": 80, "avant": 71, "gagnees": 73, "plus": 4, "moins": 2, "p": 0.6875}
+{"quoi": "J2-38", "graines": "1-10", "parties": 10, "avant": 10, "gagnees": 10, "plus": 0, "moins": 0, "p": 1.0}
+{"quoi": "ordres", "graines": "1601-1800", "parties": 200, "avant": 158, "gagnees": 170, "plus": 16, "moins": 4, "p": 0.0118}
+{"quoi": "vivres", "graines": "1601-1800", "parties": 200, "avant": 162, "gagnees": 169, "plus": 11, "moins": 4, "p": 0.1185}
+{"quoi": "ordres contre vivres", "version": "base", "parties": 200, "vivres": 162, "ordres": 158, "plus": 7, "moins": 11, "p": 0.4807}
+{"quoi": "ordres contre vivres", "version": "reunie", "parties": 200, "vivres": 169, "ordres": 170, "plus": 8, "moins": 7, "p": 1.0}
+{"quoi": "vivres", "graines": "2201-2400", "parties": 200, "avant": 159, "gagnees": 168, "plus": 13, "moins": 4, "p": 0.049}
+{"quoi": "trancher", "graines": "2201-2400", "parties": 200, "avant": 116, "gagnees": 113, "plus": 14, "moins": 17, "p": 0.7201}
+{"quoi": "assaut", "graines": "2201-2400", "parties": 200, "avant": 153, "gagnees": 155, "plus": 18, "moins": 16, "p": 0.8642}
+{"quoi": "ordres", "graines": "2201-2400", "parties": 200, "avant": 159, "gagnees": 170, "plus": 14, "moins": 3, "p": 0.0127}
+{"quoi": "attendre3", "graines": "2201-2400", "parties": 200, "avant": 18, "gagnees": 20, "plus": 2, "moins": 0, "p": 0.5}
+{"quoi": "ordres contre vivres", "graines": "2201-2400", "version": "base", "parties": 200, "vivres": 159, "ordres": 159, "plus": 8, "moins": 8, "p": 1.0}
+{"quoi": "ordres contre vivres", "graines": "2201-2400", "version": "reunie", "parties": 200, "vivres": 168, "ordres": 170, "plus": 7, "moins": 5, "p": 0.7744}

@@ -27,7 +27,8 @@ const BANC = lire('./donnees/u1d-banc-detour-1400-t1320.json');
 const LIEU = sansS1(lire('../src/logique/lieux/detour.json'));
 const NOTIONS = [...LIEU.notions, ...(LIEU.aides || [])];
 // les places fixes que la bulle évite (placeBulle, PLACES_BULLE ; le relevé du banc, ROLES_PLACES)
-const PANNEAUX = ['objectif', 'menace', 'economie', 'legende', 'carnet', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame'];
+// (refondu, décisions 206 d et 208 b 4 : elle prend la place de la ligne du carnet, qui se tait ; la légende n'est là que sous une lentille. Forme d'avant : 'legende' et 'carnet' aussi)
+const PANNEAUX = ['objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame'];
 // deux rectangles (coin haut gauche) qui se coupent de plus de 1 px dans chaque sens (la règle du relevé du banc)
 const coupe = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
 
@@ -88,8 +89,8 @@ test('U1d, M1 : sur la trame du banc du Détour au tic 1 320 en 1400 × 966, la 
       const q = d.places[k];
       if (q && coupe(b, q)) fautes.push(`(${dx}, ${dy}) : la bulle (${Math.round(b.x)}, ${Math.round(b.y)}, ${Math.round(b.l)} × ${Math.round(b.h)}) coupe ${k} (${q.x}, ${q.y}, ${q.l} × ${q.h})`);
     }
-    // le trait part de la bulle et finit sur le cœur qu'elle désigne
-    assert.ok(b.trait, `(${dx}, ${dy}) : un trait vers le cœur`);
+    // (refondu, décisions 206 d et 208 b 4 ; forme d'avant : « un trait vers le cœur ») elle sait où est le cœur qu'elle désigne : les quatre coins l'entourent
+    assert.ok(b.vise && Number.isFinite(b.vise.x), `(${dx}, ${dy}) : le cœur désigné`);
   }
   assert.deepEqual(fautes, []);
 });

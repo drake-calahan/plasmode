@@ -15,26 +15,26 @@ const issues = {
   pression: coups => carte([{ tic: 3000, coups }, { tic: 3060, merci: PRESSION, coups }]),
   perdue: coups => carte([{ tic: 3000, coups }, { tic: FIN, coups }], { cause: 'finDatee' }),
 };
-const mordue = l => l.filter(x => /Morsure de/.test(x)), DITE = (t, s) => `Ta Morsure de ${t} lui a ôté de quoi manger (− ${s} S).`;
+const mordue = l => l.filter(x => /Morsure, quand il restait/.test(x)), DITE = (t, s) => `Ta Morsure, quand il restait ${t}, lui a ôté de quoi manger (− ${s} S).`;   // (T2b-4, décision 199 d) l'heure du compteur ; forme d'avant : « Ta Morsure de 1:30 »
 
 test('195 (b) : la plus forte Morsure se dit à partir de 3 S ; en dessous, rien', () => {
   for (const [k, jouer] of Object.entries(issues)) {
-    for (const s of [3, 4, 319]) assert.deepEqual(mordue(jouer({ fort: [MORSURE, 904, s] })), [DITE('1:30', s)], `${k}, ${s} S`);
+    for (const s of [3, 4, 319]) assert.deepEqual(mordue(jouer({ fort: [MORSURE, 904, s] })), [DITE('8:29', s)], `${k}, ${s} S`);
     for (const s of [1, 2]) assert.deepEqual(mordue(jouer({ fort: [MORSURE, 904, s] })), [], `${k}, ${s} S`);
     // après la ligne de tes coupes aussi ; et le seuil est celui d'une Morsure, pas d'une coupe
     assert.deepEqual(jouer({ coupes: 2, tuees: 3, fort: [MORSURE, 904, 2] }).filter(x => /^Tes 2/.test(x)), ['Tes 2 coupes ont tué 3 cellules d\'Azur, sans rien lui ôter à manger.'], k);
-    assert.ok(jouer({ coupes: 1, tuees: 3, utiles: 1, fort: [COUPE, 904, 2] }).includes('Ta coupe de 1:30 a tué 3 cellules d\'Azur et lui a ôté de quoi manger (− 2 S).'), k);
+    assert.ok(jouer({ coupes: 1, tuees: 3, utiles: 1, fort: [COUPE, 904, 2] }).includes('Ta coupe, quand il restait 8:29, a tué 3 cellules d\'Azur et lui a ôté de quoi manger (− 2 S).'), k);
   }
 });
 test('195 (b) : celle qui a pris ses derniers S se dit, si petite soit-elle ; « ce qui a compté » la nomme, une autre carte la dit comme un fait ; jamais deux fois', () => {
   const une = { dernier: [MORSURE, 2951, 1], fort: [MORSURE, 2951, 1] }, deux = { dernier: [MORSURE, 2951, 2], fort: [MORSURE, 904, 2] };
   for (const c of [une, deux]) {
     const s = c.dernier[2];
-    assert.deepEqual(mordue(issues.faim(c)), [`Ce qui a compté : ta Morsure de 4:55 (− ${s} S pour Azur).`]);
-    for (const k of ['pression', 'perdue']) assert.deepEqual(mordue(issues[k](c)), [DITE('4:55', s)], `${k} : son heure et ses S, pas ceux de l'autre petite`);
+    assert.deepEqual(mordue(issues.faim(c)), [`Ce qui a compté : ta Morsure, quand il restait 5:04 (− ${s} S pour Azur).`]);
+    for (const k of ['pression', 'perdue']) assert.deepEqual(mordue(issues[k](c)), [DITE('5:04', s)], `${k} : son heure et ses S, pas ceux de l'autre petite`);
   }
   // la plus forte passe le seuil : c'est elle qui se dit, comme avant
-  assert.deepEqual(mordue(issues.perdue({ dernier: [MORSURE, 2951, 1], fort: [MORSURE, 904, 319] })), [DITE('1:30', 319)]);
+  assert.deepEqual(mordue(issues.perdue({ dernier: [MORSURE, 2951, 1], fort: [MORSURE, 904, 319] })), [DITE('8:29', 319)]);
   // une coupe a pris les derniers S : la petite Morsure n'y est pour rien
   assert.deepEqual(mordue(issues.perdue({ coupes: 1, tuees: 2, utiles: 1, dernier: [COUPE, 2951, 1], fort: [MORSURE, 904, 2] })), []);
 });

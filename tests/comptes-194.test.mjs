@@ -42,7 +42,8 @@ test('194 (b) : le champ 55 suit le champ 54 ; quarante-quatre colonnes, une par
 
 test('194 (b) : à chaque pouls, le champ 55 est le livre du monde, terme par terme, dans deux parties de Premier contact, une du Détour, une de La lampe et une de Carmin, où un flocon n\'a que du phosphore', async () => {
   const vus = {};
-  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 4200], ['detour', 1, 3800], ['lampe', 3, 3800], ['carmin', 1, 1900]]) {
+  // (T2b-4, décision 199 d : la vue redescend quand une feuille se ferme, l'automate touche à d'autres pixels, et à la graine 3 de La lampe elle ne brûle plus rien ; forme d'avant : ['lampe', 3, 3800])
+  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 4200], ['detour', 1, 3800], ['lampe', 8, 3800], ['carmin', 1, 1900]]) {
     const L = await deux(quoi, graine, fin); assert.ok(L.length >= 30, `${quoi} : ${L.length} pouls`);
     for (const { la, c, l } of L) {
       const ici = `${quoi} ${graine}, tic ${la.t}`, v = k => la.L[k] ?? 0; let somme = 0;
@@ -81,7 +82,7 @@ test('194 (b) : ce que ta propre coupe te coûte, une branche rendue et son morc
 test('194 (b) : un pas ordonné du cœur se compte à part, 2 S ; un cœur mené par son joueur (graine 6 de T2b-1c)', async () => {
   // (refait à la troisième réunion, décision 199 (b) : l'Appel va droit, la partie n'est plus la même ; forme d'avant : t2b1a-coeur-merci-g13.json, que T2b-1c remplace)
   // (refait à la réunion de T2b, décisions 191 a et 195 e ; forme d'avant : s1-2f-coeur-merci-g10.json, que T2b-1a remplace)
-  const { readFileSync } = await import('node:fs'), d = JSON.parse(readFileSync(new URL('./donnees/t2b7-coeur-merci-g6.json', import.meta.url), 'utf8'));
+  const { readFileSync } = await import('node:fs'), d = JSON.parse(readFileSync(new URL('./donnees/t2b9-coeur-merci-g6.json', import.meta.url), 'utf8'));
   const P = creerPartie(lireLieu('contact'), { graine: d.graine, journal: d.journal }), l = creerLivre(), lecteur = F.creerLecteur(); let vu = 0, n = 0;
   while (n < 3600 && avancerPartie(P, 1) !== 0) {
     n++; l.tic(P); const t = prendreTrame(P), v = lecteur.lire(t.buffer);

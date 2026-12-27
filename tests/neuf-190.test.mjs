@@ -79,6 +79,18 @@ test('190 (a) : un bras dont une pointe est servie n\'attend pas de sucre, il po
   { const r = creerRessenti(), causes = fin => { mots([[300, servie(-1)]], fin, { r }); return r.modele.arrets.map(a => [a.cause, a.t0]); }; assert.deepEqual(causes(405), [['sucre', 400]]); }
 });
 
+// (décision 225 f, lot T2b-4) « Il attend du sucre » et « l'épingle 2 passe d'abord » disent le même manque, une pointe que rien ne sert ; laquelle, ce qu'une autre épingle vient de
+// recevoir le décide. Quand l'un remplaçait l'autre juste avant l'heure, chacun se comptait seul, et le mot attendait encore jusqu'à quatre secondes que le neuf soit le plus fréquent
+test('225 (f) : le manque de sucre se compte d\'une seule pièce ; quand une autre épingle se met à manger, le mot naît à dix secondes et non quatre secondes plus tard', () => {
+  const autre = n => ({ epingles: [APPEL, AUTRE], ordres: [ordre({ servie: 0 }), ordre({ servie: n })] });
+  assert.deepEqual(mots([[300, autre(0)], [395, autre(40)]], 445), [[300, null], [400, 'l\'épingle 2 passe d\'abord']], 'l\'autre mange depuis une demi-seconde');
+  assert.deepEqual(mots([[300, autre(40)], [395, autre(0)]], 445), [[300, null], [400, SUCRE_DIT]], 'l\'autre ne mange plus');
+  // une cause d'un autre remède, elle, se mesure toujours à chacune des deux : barré, le bras le dit dès qu'Azur l'a arrêté plus souvent que le sucre, et plus souvent que l'autre
+  assert.deepEqual(mots([[300, autre(0)], [365, autre(40)], [385, { ...autre(40), etrangers: BARRE }]], 425), [[300, null], [414, BARRE_DIT]]);
+  // et un mot déjà écrit tient son pouls, puis cède à la plus fréquente des deux, comme avant : il ne change pas à chaque bouchée de l'autre
+  assert.deepEqual(mots([[300, autre(0)], [450, autre(40)]], 500), [[300, null], [400, SUCRE_DIT], [489, 'l\'épingle 2 passe d\'abord']]);
+});
+
 /** Une vraie partie de `lieu`, `ordres` : [[tic, commande], …] ; `voir(v, modele, m)` après chaque tic jusqu'à `fin`. */
 function jouer(lieu, graine, ordres, fin, voir) {
   const P = creerPartie(lireLieu(lieu), { graine }), m = mondeDe(P), lecteur = F.creerLecteur(), r = creerRessenti(); let k = 0;
@@ -108,10 +120,12 @@ test('190 (b) : une épingle qui passe derrière celle qui porte « d\'abord » 
   assert.deepEqual(mots([[300, DEUX]], 485, { numero: 5 }), [[300, null], [480, SUCRE_DIT]], 'elle passe d\'abord et n\'avance pas : du sucre');
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre(), ordre({ dabord: 1 })] }]], 405, { numero: 5 }), [[300, null], [400, SUCRE_DIT]], 'elle passe d\'abord, rien ne la sert : du sucre, elle n\'est pas derrière elle-même');
   // (la décision écrivait « que rien ne sert ») derrière elle, une épingle reçoit encore des miettes, 1 à 15 pointes par pouls contre 80 à 200 dans de vraies parties : elle
-  // passe après, tout autant ; servie autant ou plus que l'autre, non ; sans « d'abord » nulle part non plus ; −1 : la trame ne sait pas ce qui la sert
+  // passe après, tout autant ; servie autant ou plus que l'autre, non ; −1 : la trame ne sait pas ce qui la sert
+  // (décision 208, lot T2b-4 ; causes-208) sans « d'abord » nulle part, celle que rien ne sert passe après aussi, et le dit à dix secondes : dans le monde, 9 de ces bras sur 10 ont du
+  // sucre à leur pointe, et c'est une autre qui est mieux placée ; forme d'avant : « il attend du sucre »
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 15 }), ordre({ dabord: 1, servie: 80 })] }]], 420), [[300, null], [350, DABORD_DIT]]);
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 40 }), ordre({ dabord: 1, servie: 40 })] }]], 485), [[300, null], [480, SUCRE_DIT]]);
-  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 0 }), ordre({ servie: 40 })] }]], 420), [[300, null], [400, SUCRE_DIT]]);
+  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 0 }), ordre({ servie: 40 })] }]], 420), [[300, null], [400, DABORD_DIT]]);
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: -1 }), ordre({ dabord: 1, servie: -1 })] }]], 420), [[300, null]], 'sans le service de la trame, aucun mot de service');
 });
 
@@ -182,8 +196,9 @@ test('190 (c) : aux trois tailles, où que soient la bulle et l\'annonce, une bu
   const { placesDatees } = await import('../src/interface/lentilles.js'); assert.equal(typeof placesDatees, 'function', 'lentilles.js : placesDatees, pas encore');
   for (const taille of TAILLES) {
     // au téléphone, la bulle a sa place sous le disque, sauf quand une feuille l'a prise
+    // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas, les annonces lues ici sont donc au bas du disque ; forme d'avant : six points au milieu, [30, 30] à [78, 56], la bulle à côté)
     const { d, camera } = await page(taille), etat = taille[0] === 390 ? { feuille: { genre: 'bilan' } } : {}; let avant = 0; const mal = [];
-    for (const [ax, ay] of [[30, 30], [52, 40], [70, 34], [40, 60], [60, 72], [78, 56]]) for (const [dx, dy] of [[-6, -9], [0, -4], [4, 5], [10, -8], [14, 0], [-12, 6]]) for (const scalpel of [false, true]) {
+    for (const [ax, ay] of [[52, 92], [40, 90], [62, 92], [46, 84], [70, 88], [56, 80]]) for (const [dx, dy] of [[-6, -9], [0, -4], [4, 5], [10, -8], [14, 0], [-12, 6]]) for (const scalpel of [false, true]) {
       const v = datee(scalpel ? { scalpel: [ax + dx, ay + dy] } : { annonce: [G.poussee, ax + dx, ay + dy, 320] }), D = placesDatees(v, camera, d.e, []); assert.equal(D.length, 1, `${scalpel ? 'scalpel' : 'annonce'} ${ax + dx}, ${ay + dy}`);
       const pose = datees => modeleHud({ vue: v, etat, camera, disposition: d, notions: OPTIONS, bulle: bulleSur(ax, ay), datees }).bulle;
       if (couvert(pose(undefined), D[0]) > 0) avant++;
@@ -199,7 +214,7 @@ test('190 (c) : une bulle déjà posée s\'en va ailleurs à l\'image où l\'ann
     const { d, camera } = await page(taille), sortie = {}, D = [], image = v => ({ ...modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle: bulleSur(66, 52), datees: placesDatees(v, camera, d.e, D) }, sortie).bulle });
     const a = image(datee({ tic: 299 })), b = image(datee({ tic: 300 })); assert.deepEqual([b.x, b.y], [a.x, a.y], 'elle tient sa place');
     // la cellule dont le mot s'écrirait au milieu de la bulle
-    let sous = null; for (let y = 6; y < 98 && sous === null; y++) for (let x = 6; x < 98; x++) { const p = versEcran(camera, x + 0.5, y + 0.5); if (Math.abs(p.x - a.x - a.l / 2) < 8 && Math.abs(p.y - 18 - a.y - a.h / 2) < 8) { sous = [x, y]; break; } }
+    let sous = null; for (let y = 6; y < 102 && sous === null; y++) for (let x = 6; x < 98; x++) { const p = versEcran(camera, x + 0.5, y + 0.5); if (Math.abs(p.x - a.x - a.l / 2) < 8 && Math.abs(p.y - 18 - a.y - a.h / 2) < 8) { sous = [x, y]; break; } }
     if (sous === null) { assert.equal(taille[0], 390, `${taille} : la bulle est sur le disque`); continue; }   // au téléphone, elle est sous le disque : rien ne s'y écrit
     const v = datee({ annonce: [G.coupe, ...sous, 340], tic: 301 }), c = image(v), q = placesDatees(v, camera, d.e, [])[0];
     assert.ok(couvert(a, q) > 0, `${taille} : le témoin, l'annonce est sous la bulle`); assert.equal(couvert(c, q), 0, taille.join(' × '));
@@ -406,7 +421,8 @@ test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en 
   // la tête : le titre et [Fermer], le seul ; elle vient la première, les lignes ensuite, le choix des raccourcis à la fin
   const carte = ouvrir('dedale'), tete = carte.children[0], fermer = chercher(carte, e => e.getAttribute && e.getAttribute('data-nom') === 'fermer');
   assert.equal(tete.getAttribute('data-role'), 'aide-tete'); assert.equal(fermer.length, 1); const dans = (e, x) => e === x || chercher(e, y => y === x).length === 1; assert.ok(dans(tete, fermer[0]) && dans(tete, role(carte, 'aide-titre')));
-  const rang = r => carte.children.findIndex(e => dans(e, role(carte, r))); assert.deepEqual([rang('aide-tete'), rang('geste'), rang('raccourcis')], [0, 1, 2]);
+  // (T2b-4, décision 206 b, 5 : « Les signes », leur titre et leurs lignes, viennent sous les gestes ; forme d'avant : les raccourcis au rang 2)
+  const rang = r => carte.children.findIndex(e => dans(e, role(carte, r))); assert.deepEqual([rang('aide-tete'), rang('geste'), rang('signes-titre'), rang('signe'), rang('raccourcis')], [0, 1, 2, 3, 4]);
   // la tête ne défile pas avec la page, et le bouton y fait 44 px au moins
   const regle = sel => { const r = STYLE.split('\n').filter(l => l.startsWith(`${sel} {`)); assert.equal(r.length, 1, sel); return r[0]; };
   assert.match(regle('.hud .cartePleine .tete'), /position: sticky; top: 0;/); assert.match(regle('.hud .cartePleine[data-role="aide-gestes"]'), /padding-top: 0;/, 'le navigateur compte la marge de la carte : la tête s\'arrêtait 48 px plus bas'); assert.match(regle('.hud .cartePleine .tete'), /background: #/); assert.match(regle('.hud .cartePleine .tete button'), /position: absolute;[^}]*right: \d+px/);
@@ -489,19 +505,7 @@ test('190 (h), la clôture : la bulle « Ton Appel : ton corps pousse vers cette
   { const { dit } = await rencontrer(), deux = { epingles: [AUTRE, APPEL] }; assert.deepEqual(dit(300, deux), ['epingle', POUSSE]); assert.deepEqual(dit(301, { ...deux, ...arrive }), ['epingle', POUSSE]); }
 });
 
-test('190 (h), la clôture : au téléphone, le trait d\'une bulle ne traverse aucun bouton ; il part du bord du bouton, vers ce qu\'elle désigne ; aux deux autres tailles, du bord de la bulle', async () => {
-  const { creerRencontres } = await import('../src/interface/rencontres.js'), { casesBarre } = await import('../src/interface/ordres.js'), { versEcranDans } = await import('../src/interface/camera.js');
-  const notions = lireLieu('contact').notions, dedans = (p, q) => p[0] > q.x + 0.5 && p[0] < q.x + q.l - 0.5 && p[1] > q.y + 0.5 && p[1] < q.y + q.h - 0.5; let coupes = 0;
-  for (const [L, H] of [[390, 844], [823, 707], [1400, 966]]) for (const x of [30, 44, 60, 70, 80]) {
-    const v = lire(300, { epingles: [{ ...APPEL, x, y: 40 }] }), R = creerRencontres({ lieu: 'contact', notions }); R.trame(v, 0, {});
-    const d = disposition(L, H, { j2: true, u1: true, barre: casesBarre(notions) }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
-    const b = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions, bulle: R.bulle() }).bulle, t = b.trait, p = versEcranDans(c, 2 * x + 1, 81, {}, 0.5), ou = `${L}, ${x} : ${JSON.stringify(t)}`; assert.ok(t, ou);
-    assert.ok(Math.hypot(t.x1 - p.x, t.y1 - p.y) < 1, `il finit sur l'épingle, ${ou}`);
-    for (const nom of ['lentille', 'pouls', 'moins', 'plus', 'temps', 'lame', 'barre']) { const q = d.places[nom]; if (q) for (let k = 0; k <= 200; k++) assert.ok(!dedans([t.x0 + (t.x1 - t.x0) * k / 200, t.y0 + (t.y1 - t.y0) * k / 200], q), `il traverse ${nom}, ${ou}`); }
-    const bord = t.x0 >= b.x - 0.5 && t.x0 <= b.x + b.l + 0.5 && t.y0 >= b.y - 0.5 && t.y0 <= b.y + b.h + 0.5; if (!bord) { coupes++; assert.equal(L, 390, ou); assert.ok(['lentille', 'pouls', 'moins', 'plus', 'temps'].some(n => Math.abs(t.y0 - d.places[n].y) < 0.5), `du haut d'un bouton, ${ou}`); }
-  }
-  assert.ok(coupes >= 2, `${coupes} traits coupés au téléphone`);
-});
+// (retiré, décisions 206 d et 208 b 4 : « au téléphone, le trait d'une bulle ne traverse aucun bouton ». Une bulle n'a plus de trait ; ce qu'elle désigne est entouré de quatre coins, tests/bulles-208.test.mjs)
 
 test('190 (h), la clôture : Entrée envoie la Route comme J, dès qu\'un jalon est posé et que rien n\'est visé ; sans jalon, elle dit comment viser', async () => {
   const { banc, resume, route, JALONS } = await import('./aides/ordres-s2c1.mjs'), dire = b => b.etat().message?.cle ?? b.etat().message ?? null;

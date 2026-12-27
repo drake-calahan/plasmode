@@ -20,6 +20,8 @@ import { journalDePlan } from './arret-183.mjs';
 /** Tics : une avance dans les deux secondes dément le mot ; aucun mot avant dix secondes de partie. */
 export const DEMENTI = 20, PREMIER = 100;
 
+/** Le manque de sucre, sous ses deux noms : « il attend du sucre », et (décision 208, lot T2b-4) « l'épingle N passe d'abord » quand une autre, mieux placée, mange tout. Derrière un « d'abord » que le joueur a donné, non. */
+const manque = d => d.cause === 'sucre' || (d.cause === 'dabord' && d.place === true);
 /**
  * Les mots « sucre » d'une partie, par chaque module ([nom, creerArrets]) : [nom, [{ n, t, vrai, suite, dt }]]. `n` l'Appel, `t` le tic où le mot s'écrit, `vrai` la
  * cause vraie à ce tic ; `suite`, ce qui vient ensuite : 'avance' (le bras bat son record), 'arrive', 'fin' (l'épingle n'est plus là) ou 'partie', au bout de `dt` tics.
@@ -34,7 +36,7 @@ export function motsSucre(graine, ordres, modules = [['écran', creerArrets]], {
     for (const e of E) {
       e.ecran.suivre(v);
       for (const n of [...e.vifs.keys()]) { const w = S.get(n) ?? null; if (w === null) clore(e, n, 'fin', v.tic); else if (w.arrive || w.avance) clore(e, n, w.arrive ? 'arrive' : 'avance', v.tic); }
-      for (const d of e.ecran.dits) if (d.neuf && d.cause === 'sucre' && !e.vifs.has(d.numero)) { const q = { n: d.numero, t: v.tic, vrai: S.get(d.numero)?.cause ?? null, suite: null, dt: 0 }; e.vifs.set(d.numero, q); e.mots.push(q); }
+      for (const d of e.ecran.dits) if (d.neuf && manque(d) && !e.vifs.has(d.numero)) { const q = { n: d.numero, t: v.tic, vrai: S.get(d.numero)?.cause ?? null, suite: null, dt: 0 }; e.vifs.set(d.numero, q); e.mots.push(q); }
     }
     rendreTrame(P, t.buffer);
   }

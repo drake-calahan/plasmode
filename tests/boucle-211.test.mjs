@@ -96,6 +96,11 @@ test('211-6 : plusieurs cellules qui tombent ensemble (une coupe) font une croix
   assert.deepEqual(dit[0], [[...CASSE, MOT]]);
 });
 
+test('215 (d), T2b-9 : la boucle que coupe une rivale se dit tout de suite, et à chaque coup ; les autres attendent leur tour, et trente secondes', () => {
+  const casse = sans(CORPS, CASSE, [64, 44]), presse = cause => { const r = creerRessenti(), l = []; for (const [t, c, e] of [[300, CORPS], [301, casse, rupture(CASSE, cause)], [302, CORPS], [541, CORPS], [542, casse, rupture(CASSE, cause)]]) { r.trame(lire(t, c, { evenements: e ?? [] })); l.push(...r.annonces().filter(q => q.cle === 'rupture.boucle').map(q => [t, q.presse === true])); } return l; };
+  assert.deepEqual(presse(C_.coupeEtrangere), [[301, true], [542, true]]); assert.deepEqual(presse(C_.atrophie), [[301, false]]);
+});
+
 test('211-6 : la croix part quand la boucle est refaite, et reste sinon ; au-delà de trente secondes, la ligne se redit', () => {
   const r = creerRessenti(), casse = sans(CORPS, CASSE); jouer([[300, CORPS], [301, casse]], r);
   for (let t = 302; t < 330; t++) r.trame(lire(t, casse)); assert.equal(r.modele.ruptures.length, 1);
