@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerCamera, redimensionner, poserBoite, versEcran, deplacer, allerAuPalier, animer } from '../src/interface/camera.js';
-import { creerHud, modeleHud, disposition, placeRefus, revenuMonte } from '../src/interface/hud.js';
+import { creerHud, modeleHud, disposition, placeRefus, revenuMonte, zoneFantome } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { creerDocument, role } from './aides/dom.mjs';
@@ -54,7 +54,7 @@ test('245 (c) : « Aucun Appel » s\'écrit au téléphone sous les boutons, et 
     assert.equal(p.image().dit, seule.dit, ou);
   }
   // un refus, lui, répond au geste : il s'écrit toujours, à côté de ce qui se lit
-  const p = page([390, 844]), r = p.image({ feuille: COEUR, message: { cle: 'corps' } }); assert.ok(r.dit !== null && r.dit.length > 0); assert.equal(coupe(r.place, p.d.places.feuille), false); for (const nom of FLOTTANTS) assert.equal(coupe(r.place, p.d.places[nom]), false, nom);
+  const p = page([390, 844]); p.image(); const r = p.image({ feuille: COEUR, message: { cle: 'corps' } }); assert.ok(r.dit !== null && r.dit.length > 0); assert.equal(coupe(r.place, p.d.places.feuille), false); for (const nom of FLOTTANTS) assert.equal(coupe(r.place, p.d.places[nom]), false, nom);
   const c = p.image({ message: { cle: 'corps' } }, { ligne: LIGNE }); assert.ok(c.dit !== null); assert.equal(coupe(c.place, c.m.carnet.place), false);
   // au paysage, l'état du corps vit au panneau Économie, feuille ouverte ou non
   const large = page([1400, 966]); assert.match(large.image({ feuille: COEUR }).m.bandeau.economie.corps ?? '', /^Aucun Appel/);
@@ -64,6 +64,16 @@ test('245 (c) : le chemin de son cœur tenu jusqu\'à la sortie, il n\'y a plus 
   const p = page([390, 844]), sortie = o => ({ versSortie: { pas: 2, x: 90, y: 52, ux: 1, uy: 0, allure: 4, dans: 3, tenu: false, ...o } });
   assert.match(p.image({}, sortie({})).dit ?? '', /^Aucun Appel/, 'son corps ne tient pas encore tout le chemin'); assert.equal(p.image({}, sortie({ tenu: true })).dit, null);
   const large = page([1400, 966]); assert.equal(large.image({}, sortie({ tenu: true })).m.bandeau.economie.corps ?? null, null); assert.match(large.image({}, sortie({})).m.bandeau.economie.corps ?? '', /^Aucun Appel/);
+});
+
+test('245 (c) : aucun aperçu n\'est couvert au téléphone : le trajet du cœur, [Rétracter], la Poussée, la Lame, avec leur feuille ou sans elle ; l\'état du corps se tait, un refus s\'écrit au-dessus', () => {
+  const APERCUS = [{ type: 'deplacerCoeur', coeur: 0, x: 60, y: 52 }, { type: 'rendre', x: 60, y: 52 }, { type: 'pousser', epingle: 3 }, { type: 'couper', x0: 60, y0: 48, x1: 60, y1: 56 }];
+  for (const t of TELEPHONES) for (const fantome of APERCUS) for (const feuille of [null, COEUR]) for (const h of [0, 140]) {
+    const p = page(t), ou = `${t.join(' × ')}, ${fantome.type}`; if (h > 0) p.d.bandeFantome = h; assert.match(p.image().dit ?? '', /^Aucun Appel/, `${ou} : le témoin`);
+    const etat = { fantome, feuille }; assert.equal(p.image(etat).dit, null, ou);
+    const r = p.image({ ...etat, message: { cle: 'corps' } }), B = zoneFantome(p.d, { x: 0, y: 0, l: 0, h: 0 }); assert.ok(r.dit !== null, ou); assert.equal(coupe(r.place, B), false, `${ou} : le refus sur l'aperçu`); for (const nom of FLOTTANTS) assert.equal(coupe(r.place, p.d.places[nom]), false, `${ou} : sur ${nom}`);
+    assert.match(p.image().dit ?? '', /^Aucun Appel/, `${ou} : l'aperçu fermé, il revient`);
+  }
 });
 
 // ---------------------------------------------------------------- le panneau du revenu

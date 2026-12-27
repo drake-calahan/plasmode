@@ -29,7 +29,7 @@ const retourne = c => ({ ...c, x0: c.x1, y0: c.y1, x1: c.x0, y1: c.y0 });
  * l'autre) ; null s'il n'y passe pas, ou si aucun des deux ne les prend. Forme d'avant : la Lame partait toujours du premier bout, et son cœur, ou la fin de la portée, l'arrêtait avant eux.
  */
 export function paradeTracee(vue, t) {
-  const a = coupeAnnoncee(vue); if (a === null || !surLaLame(t, a.x, a.y)) return null;
+  const a = coupeAnnoncee(vue); if (a === null) return null;
   const c = { type: 'couper', x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1, cible: a.org };
   for (const q of [c, retourne(c)]) { const r = refusCoupe(vue, q, a.x, a.y); if (r === 0 || r === RAISONS.aucunJeton) return { coupe: q, envers: q !== c }; }
   return null;

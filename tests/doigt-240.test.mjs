@@ -10,7 +10,7 @@ import { scene } from '../src/interface/lentilles.js';
 import { creerHud, modeleHud, panneauPouls } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { casesBarre } from '../src/interface/ordres.js';
-import { surLaLame, traitALaPortee } from '../src/interface/offre.js';
+import { refusCoupe, surLaLame, traitALaPortee } from '../src/interface/offre.js';
 import { parade } from '../src/interface/parer.js';
 import { banc, resume, TOUT, CORPS, AZUR as ELLE } from './aides/ordres-s2c1.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -99,18 +99,26 @@ test('245 (c) : la fin du verrou est écrite là où l\'écran l\'annonce : dans
   for (let k = 0; k < 40; k++) b.trame(tableau({ cran: 4, verrou: fin }));
   assert.equal(cran(b, 2), false); const reste = Math.ceil((fin - b.vue.tic) / 10); assert.equal(net(b.ligne()), `Réglage verrouillé : encore ${reste} s.`); assert.equal(net(panneau(b).rangees[0].verrou), `verrouillé · ${reste} s`);
   for (let k = 0; k < 20; k++) b.trame(tableau({ cran: 4, verrou: fin })); assert.equal(net(b.ligne()), `Réglage verrouillé : encore ${reste - 2} s.`);
+  for (let k = 0; b.vue.tic < fin && k < 400; k++) b.trame(tableau({ cran: 4, verrou: fin })); assert.equal(b.ligne(), null, 'le verrou fini, il n\'y a plus rien à attendre');
 });
 
 // ---------------------------------------------------------------- la Lame et Relier
 
 const P = [66, 52], MOI = [...goutte(52, 52), ...segment(55, 52, 64, 52)], BRAS = [[66, 50], [66, 54], ...segment(66, 52, 84, 52)].map(([x, y]) => [x, y, AZUR]), SEUL = { budget: [0, 0, 0, 0, 0, 0, 0, 3] };   // (un lieu à `pousseChoisie` : la zone de la trame porte PL_TRAIT)
+const EN_TRAVERS = (x, y) => (x === 66 && y >= 49 && y <= 55 ? F.PL_TRAIT | F.PL_BOUT : 0);   // la Lame porte tout au long de cette colonne
 const ciseaux = (s1 = {}) => { const b = doigt({ monde: { corps: MOI, etrangers: BRAS, epingles: [], structures: [], jetons: { libres: 2 }, j2: { ...codeAzur(MOI.length, BRAS.length), intentionsAutres: [[AZUR, F.GENRES_INTENTION.coupeEtrangere, ...P, -F.JOUEUR, 460]] }, s1: { ...SEUL, ...s1 } } }); b.vue.revele.fill(1); b.ordre('lame'); return b; };
 test('240 (c) : à la Lame, un trait tracé à travers les ciseaux pare, dans un sens comme dans l\'autre : si son cœur l\'arrête d\'un bout, la coupe part de l\'autre, et le trait sous le doigt le montre', () => {
   const b0 = ciseaux(), p = parade(b0.vue, AZUR, ...P); assert.equal(p.raison, 0);
-  for (const s1 of [{}, { vivres: [66, 54, 200, 3, 0, 0] }, { vivres: [66, 50, 200, 3, 0, 0] }]) for (const [de, a] of [[[66, 48], [66, 56]], [[66, 56], [66, 48]]]) {
+  for (const s1 of [{}, { porteeLame: EN_TRAVERS, vivres: [66, 54, 200, 3, 0, 0] }, { porteeLame: EN_TRAVERS, vivres: [66, 50, 200, 3, 0, 0] }]) for (const [de, a] of [[[66, 48], [66, 56]], [[66, 56], [66, 48]]]) {
     const b = ciseaux(s1); b.glisser(de, a); const c = b.etat().fantome ?? b.soumis[0]; assert.ok(c, JSON.stringify([s1, de, b.etat().refus, b.etat().message]));
-    const court = traitALaPortee(b.vue, c); assert.ok(c.cible === AZUR && surLaLame(court, ...P));
+    const court = traitALaPortee(b.vue, c); assert.ok(c.cible === AZUR && surLaLame(court, ...P)); assert.equal(refusCoupe(b.vue, c, ...P), 0, 'son cœur ne l\'arrête pas avant les ciseaux');
+    const envers = s1.vivres !== undefined && (s1.vivres[1] - P[1]) * (de[1] - P[1]) > 0; assert.deepEqual([c.y0, c.y1], envers ? [a[1], de[1]] : [de[1], a[1]], envers ? 'elle part de l\'autre bout' : 'elle part du doigt');
+    // sous le doigt, la part que la Lame prendra, dans le sens du doigt
+    const q = ciseaux(s1), p0 = q.ecran(de), p1 = q.ecran(a); q.p('bas', p0); for (let k = 1; k <= 6; k++) q.p('bouge', { x: p0.x + (p1.x - p0.x) * k / 6, y: p0.y + (p1.y - p0.y) * k / 6 }); const r = q.etat().ruban, t = traitALaPortee(q.vue, c), D = t.de ?? 0, B = t.a ?? 1;
+    assert.equal(r.valide, true); for (const [vu, veut] of [[r.de, envers ? 1 - B : D], [r.a, envers ? 1 - D : B]]) assert.ok(Math.abs(vu - veut) < 1e-9, JSON.stringify([r, t]));
   }
+  // un trait à côté des ciseaux n'est pas une parade : la Lame part du doigt
+  const loin = ciseaux(); loin.glisser([74, 48], [74, 56]); const c = loin.etat().fantome ?? loin.soumis[0] ?? null; assert.ok(c === null || !surLaLame(c, ...P));
 });
 
 const toile = b => scene(b.vue, b.etat(), b.camera, { mesurer: t => 7 * t.length, sortie: {} });
@@ -138,6 +146,7 @@ test('245 (c) : l\'appui long sur un bouton lit ce qu\'il fait et ne le presse j
   const p = page(); p.b.ctl.bouton('pouls'); p.image(); const fort = () => p.un(e => e.getAttribute('data-parametre') === 'cran' && e.getAttribute('data-valeur') === '4');
   p.presse(fort(), 700); assert.deepEqual(p.b.soumis, []); assert.equal(p.b.etat().reglages, null); assert.equal(net(p.b.ligne()), 'Fort : plus de chemins, cher. Pour choisir, un toucher bref.'); conforme(net(p.b.ligne()));
   p.image().presse(fort(), 120); assert.deepEqual(p.b.soumis.map(c => c.valeur), [4], 'le toucher bref d\'après choisit');
+  const k = page(); k.b.ctl.bouton('pouls'); k.image().presse(k.un(e => e.getAttribute('data-parametre') === 'cran' && e.getAttribute('data-valeur') === '4'), 700); k.un(e => e.getAttribute('data-parametre') === 'cran' && e.getAttribute('data-valeur') === '4').declencher('click'); assert.equal(k.b.soumis.length, 1, 'une lecture ne tait qu\'un clic : Entrée, ensuite, choisit');
   const s = page(); s.b.ctl.bouton('pouls'); s.image().presse(s.un(e => e.getAttribute('data-valeur') === '4' && e.getAttribute('data-parametre') === 'cran'), 700, 'mouse'); assert.equal(s.b.soumis.length, 1, 'la souris n\'a pas d\'appui long');
   const c = page(); c.b.ctl.bouton('pouls'); c.image().un(e => e.getAttribute('data-valeur') === '4' && e.getAttribute('data-parametre') === 'cran').declencher('click'); assert.equal(c.b.soumis.length, 1, 'Entrée non plus');
   // sans image entre l'appui et le lever, il lit aussi
@@ -145,7 +154,7 @@ test('245 (c) : l\'appui long sur un bouton lit ce qu\'il fait et ne le presse j
 });
 test('245 (c) : chaque bouton de l\'écran se lit ainsi : la case d\'un ordre dit son geste sans l\'armer, les autres disent leur nom', () => {
   const p = page(), avant = resume(p.b), cases = p.boutons().filter(e => e.getAttribute('data-ordre')); assert.ok(cases.length >= 6, String(cases.length));
-  for (const e of cases) { p.presse(e, 700); assert.equal(resume(p.b), avant, e.getAttribute('data-ordre')); const l = net(p.b.ligne()); assert.ok(l.length >= 20 && l.length <= 100, l); conforme(l); }
+  for (const e of cases) { p.presse(e, 700); assert.equal(resume(p.b), avant, e.getAttribute('data-ordre')); const l = net(p.b.ligne()); assert.ok(l.length >= 20 && l.length <= 100, l); assert.doesNotMatch(l, /pour presser/, 'elle dit son geste'); conforme(l); }
   const autres = p.boutons().filter(e => !e.getAttribute('data-ordre')); assert.ok(autres.length >= 4);
   for (const e of autres) { const v = JSON.stringify([p.b.etat().feuille, p.b.etat().vitesse, p.b.etat().lentille, p.b.etat().palier, p.b.soumis.length]); p.presse(e, 700); assert.equal(JSON.stringify([p.b.etat().feuille, p.b.etat().vitesse, p.b.etat().lentille, p.b.etat().palier, p.b.soumis.length]), v, e.textContent); assert.ok((p.b.ligne() ?? '').length > 0, e.textContent); }
 });
