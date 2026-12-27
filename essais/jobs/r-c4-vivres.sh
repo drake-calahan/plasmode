@@ -1,1 +1,0 @@
-SURCOUCHE=propose-c bash essais/outils/r6.sh d95cb175219ea55afccf88ed3c8e32bf85ac1d7a c4+vivres 501 600 suivre-221.mjs --plans vivres --variante 4 && SURCOUCHE=propose-c bash essais/outils/r6.sh d95cb175219ea55afccf88ed3c8e32bf85ac1d7a pc+vivres 501 600 propose-221.mjs --plans vivres --c
