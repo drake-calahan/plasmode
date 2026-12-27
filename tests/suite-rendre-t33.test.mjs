@@ -26,9 +26,11 @@ function photo(graine, voulu) {
 const neuve = ph => { const p = restaurerPartie(lireLieu('dedale'), structuredClone(ph)); avancerPartie(p, 1); return p; };   // (un tic : l'aperçu lit ce que le bras a mangé au dernier)
 const lire = (p, F, c) => { ecrireFantome(p, F); const t = prendreTrame(p), v = creerLecteur().lire(t.buffer), r = { A: [...v.apercuActe], l: net(texteFantome(v, c)).split('\n'), addition: [...v.additionFantome], bits: [...v.fantome] }; rendreTrame(p, t.buffer); return r; };
 const finir = F => { let n = 0; while (F.suite) { avancerFantome(F, 1000); n++; assert.ok(n < 100, 'la suite finit'); } };
-// ce que le jeu rend vraiment : le gain d'un pouls, les quatre termes, de 180 à 240 tics après l'ordre
+// ce que le jeu rend vraiment : le gain d'un pouls, les quatre termes, une fois le bras fondu
 const termes = p => { const o = mondeDe(p).organismes[1], u = o.etat.cumul, x = o.etatJ2.contact; return u.extrait[0] - u.entretien[0] - u.pompe[0] - u.pertes[0] - u.faim[0] - u.perissable[0] - u.tropPlein[0] - u.gaspille[0] - u.detritus[0] + x.recu[0] - x.cede[0] - u.depense[0]; };
-const pouls = (ph, c) => { const p = neuve(ph); if (c !== null) soumettreJoueur(p, c); avancerPartie(p, 180); const a = termes(p); avancerPartie(p, 60); return termes(p) - a; };
+const pouls = (ph, c, apres = 180) => { const p = neuve(ph); if (c !== null) soumettreJoueur(p, c); avancerPartie(p, apres); const a = termes(p); avancerPartie(p, 60); return termes(p) - a; };
+/** Le premier pouls, 180 tics au moins, où plus rien de ce bras ne fond dans le vrai jeu. */
+const fonte = (ph, c) => { const p = neuve(ph), m = mondeDe(p); soumettreJoueur(p, c); avancerPartie(p, 180); let t = 180; for (; m.rendue.some((v, i) => v !== 0 && m.proprio[i] === 1) && t < 360; t += 60) avancerPartie(p, 60); return t; };
 
 test('T3-3, 1 : la première ligne vient au bout du pouls, comme avant, avec « ton Revenu baissera » ; puis le nombre, qui est celui que le jeu rend ; ni les cellules montrées ni l\'addition ne bougent', () => {
   const { photo: ph, bras } = photo(3741, l => l.some(b => b.mange)); let dits = 0;
@@ -36,7 +38,7 @@ test('T3-3, 1 : la première ligne vient au bout du pouls, comme avant, avec « 
     const p = neuve(ph), F = lancerFantome(p, q); while (!F.fini) avancerFantome(F, 1000); assert.equal(F.joues, FANTOME.tics); assert.equal(F.suite, true);
     const a = lire(p, F, q); assert.equal(a.A[AA_CODE], COMMANDES.rendre); assert.equal(a.A[AA_Y], RENDRE_MANGE); assert.equal(a.A[AA_COUT], 0); assert.match(a.l[0], /^Rétracter : \d+ cellules te rendent \d+ S en 18 s/); assert.equal(a.l[1], net(BRAS_NOURRIT));
     finir(F); const b = lire(p, F, q); assert.equal(b.A[AA_Y], RENDRE_MANGE | RENDRE_SU); assert.deepEqual([b.A[AA_X], b.A[AA_K1]], [a.A[AA_X], a.A[AA_K1]]); assert.equal(b.l[0], a.l[0]); assert.deepEqual(b.addition, a.addition); assert.deepEqual(b.bits, a.bits);
-    const vrai = pouls(ph, q) - pouls(ph, null), n = -b.A[AA_COUT] / 1000; assert.ok(Math.abs(-n - vrai) < 0.01, `${-n} dit, ${vrai} rendu`);
+    const t = fonte(ph, q), vrai = pouls(ph, q, t) - pouls(ph, null, t), n = -b.A[AA_COUT] / 1000; assert.ok(Math.abs(-n - vrai) < 0.01, `${-n} dit, ${vrai} rendu`);
     if (Math.round(n) >= 1) { dits++; assert.equal(b.l[1], `Ensuite : ${Math.round(n)} S de moins par pouls, ce bras mangeait.`); } else assert.equal(b.l.length, 1, b.l.join(' | '));
     assert.equal(mondeDe(p).tic, mondeDe(neuve(ph)).tic);
   }
@@ -54,7 +56,7 @@ test('T3-3, 1 : la ligne, bord par bord : ce qui se dit avant de savoir, un bras
 test('T3-3, 1 : l\'aperçu annulé, refusé ou remplacé n\'a pas de suite ; budget par budget, la suite tient dans l\'image et rend le même nombre', () => {
   const { photo: ph, bras } = photo(3741, l => l.some(b => b.mange)), q = bras.find(b => b.mange).q, p = neuve(ph);
   let F = lancerFantome(p, q); while (!F.fini) avancerFantome(F, 1000); finir(F); const cout = lire(p, F, q).A[AA_COUT];
-  F = lancerFantome(p, q); while (!F.fini) avancerFantome(F, 0); let images = 0; while (F.suite) { avancerFantome(F, 0); images++; } assert.equal(images, 180 + 240, 'un tic par image, au plus petit budget'); assert.equal(lire(p, F, q).A[AA_COUT], cout);
+  F = lancerFantome(p, q); while (!F.fini) avancerFantome(F, 0); let images = 0; while (F.suite) { avancerFantome(F, 0); images++; } assert.equal(images, fonte(ph, q) + fonte(ph, q) + 60, 'un tic par image, au plus petit budget'); assert.equal(lire(p, F, q).A[AA_COUT], cout);
   F = lancerFantome(p, q); while (!F.fini) avancerFantome(F, 1000); for (let k = 0; k < 200; k++) avancerFantome(F, 0); annulerFantome(F); assert.equal(F.suite, false);
   F = lancerFantome(p, { type: 'rendre', structure: 'rien99' }); while (!F.fini) avancerFantome(F, 1000); assert.equal(F.suite, false); assert.equal(lire(p, F, q).A[AA_COUT], 0);
   F = lancerFantome(p, q); while (!F.fini) avancerFantome(F, 1000); assert.deepEqual([lire(p, F, q).A[AA_Y], lire(p, F, q).A[AA_COUT]], [RENDRE_MANGE, 0], 'un aperçu neuf ne garde pas le nombre d\'avant');
