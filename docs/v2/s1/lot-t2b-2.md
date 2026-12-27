@@ -68,7 +68,7 @@ Celui qui lit l'état (`ordres` avec l'état) relit la phrase du panneau par le 
 
 - Une borne tenue l'est au nombre près : 191 fait casser `complet`, 19 fait casser une ablation.
 - Publiés sans borne : prendre un flocon à la fois, le raid, le centre d'abord.
-- À part, sur d'autres graines : J2-38, dix sur dix aux graines 1 à 10 (§ 6) ; le tic médian, 10 % de plus au plus.
+- À part, sur d'autres graines : J2-38, dix sur dix aux graines 1 à 10 (§ 6) ; le tic médian, 10 % de plus au plus (mesuré : 5 % et 2 % de moins, graines 1 et 2, plan `assaut`, lieu d'avant et lieu livré en alternance).
 - Si une partie échoue par la machine, elle se rejoue seule. Rien d'autre ne se rejoue.
 - **Si une borne casse** : rien ne sort. Les graines 1101 à 1300 ne s'ouvrent qu'après une décision neuve. Aucun nombre ne change après la lecture.
 
