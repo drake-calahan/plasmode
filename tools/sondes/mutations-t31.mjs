@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T3-1 (décisions 230 et 231 ; docs/v2/s1/lot-t3-1.md), sur le modèle de mutations-t2b12.mjs.
 // O : l'ordre du cœur dans les règles (230 a et b, 231 a) ; C : l'affamé qui a de quoi payer court (230 c) ; E : l'ordre à l'écran, son trajet, ses fins, la visée (230 a, b et h) ; D : ce que l'aperçu dit et les
-// phrases fausses (230 d et g) ; R : les repères, ce qui reste et les maturités (230 e) ; L : la ligne du carnet et la feuille du [Cœur] (230 h, 226 b) ; F : rien ne part seul (230 f). Relevé : docs/v2/s1/releves/t31-mutations.jsonl.
+// phrases fausses (230 d et g) ; R : les repères, ce qui reste et les maturités (230 e) ; L : la ligne du carnet et la feuille du [Cœur] (230 h, 226 b) ; P : l'Objectif se plie au téléphone ; F : rien ne part seul (230 f). Relevé : docs/v2/s1/releves/t31-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t31.mjs <copie> [--json] [--seules=O1,R2,…]
 //         node tools/sondes/mutations-t31.mjs <dépôt> --verifier [--json]
@@ -12,10 +12,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const CO = 'src/logique/coeur.js', CM = 'src/logique/commandes.js', TR = 'src/logique/trame.js', CH = 'src/logique/lieux/charger.js', DD = 'src/logique/lieux/dedale.json', FA = 'src/jeu/fantome.js', PA = 'src/jeu/page.js', JP = 'src/jeu/principal.js',
+const CO = 'src/logique/coeur.js', CM = 'src/logique/commandes.js', TR = 'src/logique/trame.js', CH = 'src/logique/lieux/charger.js', DD = 'src/logique/lieux/dedale.json', FA = 'src/jeu/fantome.js', PA = 'src/jeu/page.js', JP = 'src/jeu/principal.js', CL = 'src/interface/controle.js',
   SE = 'src/interface/selection.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', TO = 'src/interface/trace-ordres.js', HU = 'src/interface/hud.js', SI = 'src/interface/signes.js', RP = 'src/interface/reperes.js', VE = 'src/interface/vue-ecran.js',
   LB = 'src/interface/ligne-bas.js', VF = 'src/interface/vue-feuille.js', A2 = 'src/interface/textes/acte2.js', TX = 'src/interface/textes/ordres.js',
-  ordre = ['tests/ordre-coeur-t31.test.mjs'], ecran = ['tests/ordre-coeur-ecran-t31.test.mjs'], court = ['tests/coeur-court-t31.test.mjs'], dit = ['tests/phrases-t31.test.mjs'], rep = ['tests/reperes-t31.test.mjs'], seul = ['tests/rien-seul-t31.test.mjs'];
+  ordre = ['tests/ordre-coeur-t31.test.mjs'], ecran = ['tests/ordre-coeur-ecran-t31.test.mjs'], court = ['tests/coeur-court-t31.test.mjs'], dit = ['tests/phrases-t31.test.mjs'], rep = ['tests/reperes-t31.test.mjs'], seul = ['tests/rien-seul-t31.test.mjs'], pli = ['tests/objectif-plie-t31.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // O : l'ordre dans les règles
@@ -101,6 +101,18 @@ const MUTATIONS = [
   ['L4', 'la page ne dit pas à la ligne qu\'une feuille est ouverte', JP, 'ligneDuBas(carnet, bulleVue, temps, acteII && (!!etat.feuille || !!etat.question))', 'ligneDuBas(carnet, bulleVue, temps)', rep],
   ['L5', 'la feuille du [Cœur] ne garde visible que la ligne droite', VF, 'if (c.genre === g) { chemin(c); vus++; }', '{}', rep],
   ['L6', 'elle ne garde que ce qui est dans ton corps', VF, 'for (const g of [\'coeur\', \'coeurLoin\'])', 'for (const g of [\'coeur\'])', rep],
+  // P : l'Objectif se plie, au téléphone
+  ['P1', 'il ne se plie jamais', CL, 'objectifPlie: pli ?? ordonne,', 'objectifPlie: false,', pli],
+  ['P2', 'il est plié avant le premier ordre', CL, 'let ordonne = false, pli = null;', 'let ordonne = true, pli = null;', pli],
+  ['P3', 'le toucher ne le rouvre pas', CL, 'pli = !(pli ?? ordonne); return true;', 'return true;', pli],
+  ['P4', 'rouvert, l\'ordre d\'après le laisse sur le disque', CL, '{ ordonne = true; pli = null; }', '{ ordonne = true; }', pli],
+  ['P5', 'un réglage du Pouls le plie', CL, 'if (!REGLAGES.has(c.type)) {', 'if (true) {', pli],
+  ['P6', 'une partie reprise l\'ouvre sur le disque', CL, 'if (!ordonne) ordonne = dejaOrdonne(v);', '', pli],
+  ['P7', 'reprise, un cœur envoyé ne compte pas', CL, 'if (v.trajets) for', 'if (false) for', pli],
+  ['P8', 'il se plie au paysage', HU, 'm.objectifCourt = d.portrait && d.panneaux &&', 'm.objectifCourt = d.panneaux &&', pli],
+  ['P9', 'plié, il ne dit plus le temps', A2, 'court: (n, tics) => `Encore ${entier(n)} pas · ${duree(tics)}`', 'court: n => `Encore ${entier(n)} pas`', pli],
+  ['P10', 'ses lignes restent sous la sienne', HU, 'plie = pliable && ferme, vu = titre && !plie;', 'plie = pliable && ferme, vu = titre;', pli],
+  ['P11', 'son toucher ouvre encore la feuille', HU, 'controle.bouton(pliable ? \'plierObjectif\' : \'objectif\')', 'controle.bouton(\'objectif\')', pli],
   // F : rien ne part seul
   ['F1', 'la Curiosité au départ explore', DD, '"curiositeDepart": 0', '"curiositeDepart": 1', seul],
   ['F2', '[Tenir] reste fermé', DD, '"relier", "tenir"],', '"relier"],', seul],

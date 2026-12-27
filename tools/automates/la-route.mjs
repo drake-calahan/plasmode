@@ -6,6 +6,8 @@
 // - si l'écran a refusé ce premier envoi (aucun ordre ne s'est montré), il fait ce que l'ancien jeu permet : son cœur va à la cellule de son corps la plus proche de la sortie, et repart de là quand il
 //   s'arrête. C'est le témoin de la même politique avant (a) à (c).
 // - `regard` : il ne regarde son cœur qu'une fois toutes les `regard` secondes (6 : à chaque pouls ; les joueurs de T3-0 ont laissé le leur arrêté 132 et 204 s).
+// - `garde` : la Garde qu'il choisit au Pouls dès que l'écran montre l'ordre de son cœur (REGLAGES.garde ; null, comme avant : il n'y touche pas, elle reste Moyenne) ;
+//   `auBout` : il attend pour cela que son bras soit à la sortie.
 // Ni Prendre, ni cran, ni forme : la pioche prend sa première carte. La sonde qui la joue : tools/sondes/route-t31.mjs.
 import { JOUEUR, PROPRIO_MUR } from '../../src/interface/lecteur-trame.js';
 import { JALONS_MAX, distancesVers, INATTEIGNABLE } from '../../src/interface/route.js';
@@ -17,7 +19,7 @@ export const DEHORS = 5;
 export const GAIN = 3;
 
 /** Une partie : `decider(o, sortie)`, sa mémoire dedans. `decider.compte` : les Routes posées, les envois à la sortie et ceux dans le corps. */
-export function creerLaRoute({ zone = ZONE, regard = 6 } = {}) {
+export function creerLaRoute({ zone = ZONE, regard = 6, garde = null, auBout = false } = {}) {
   let vu = -Infinity, cible = null, distance = null, envoye = false, montre = false, refuse = false;
   const compte = { routes: 0, sortie: 0, corps: 0 };
   function lireMurs(C) {
@@ -57,6 +59,7 @@ export function creerLaRoute({ zone = ZONE, regard = 6 } = {}) {
       const jalons = jalonsDepuis(C, b);
       if (jalons !== null) { compte.routes++; sortie.push({ type: 'appeler', ordre: 'route', x: jalons[0][0], y: jalons[0][1], jalons }); }
     }
+    if (garde !== null && (!auBout || distance[b] <= 5 * DEHORS) && o.coeur !== null && o.coeur.ordre > 0 && o.apercus.verrou <= o.tic && Math.abs(o.apercus.reglages.phiCoeur - garde) > 1e-3) sortie.push({ type: 'regler', parametre: 'garde', valeur: garde });
     if (o.tic - vu < 10 * regard - 1) return sortie.length;
     vu = o.tic;
     if (o.coeur !== null && o.coeur.ordre > 0) { montre = true; return sortie.length; }

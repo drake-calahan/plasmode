@@ -30,7 +30,9 @@ function dedale(graine = 1) {
 }
 const coupent = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
 
-test('230 (e) : ce qui reste jusqu\'à la sortie est le compte de la règle, à pied entre les murs, au départ et après chaque pas du cœur', () => {
+// (décision 242 a 4) forme d'avant : « … est le compte de la règle, à pied entre les murs, au départ et après chaque pas du cœur » ; envoyé, le compte était encore le plus court chemin (Math.floor(1000 · (1 − q / l0)) égal au
+// champ 44 à chaque pouls), quand le cœur suit ton corps et ses détours : 140 affichés pour 152 à marcher
+test('230 (e), 242 (a) 4 : ce qui reste jusqu\'à la sortie est le compte de la règle, à pied entre les murs ; envoyé, celui du chemin que ton cœur suit, un de moins à chaque pas', () => {
   assert.deepEqual(ecranDuLieu(lireLieu('dedale')).sortie, ZONE, 'la page sait où est le dernier cercle'); assert.equal(ecranDuLieu(lireLieu('contact')).sortie, null);
   const d = dedale(), S = R.creerSortie(ZONE), l0 = () => v.objectifActe[F.OA_SEUIL]; avancerPartie(d.P, 1); let v = d.vue();
   assert.equal(S.lire(v).pas, l0(), 'le compte du départ'); assert.ok(l0() > 100, String(l0()));
@@ -38,8 +40,9 @@ test('230 (e) : ce qui reste jusqu\'à la sortie est le compte de la règle, à 
   soumettreJoueur(d.P, { type: 'appeler', x: 74, y: 62, typeAppel: 'etendue' }); soumettreJoueur(d.P, { type: 'deplacerCoeur', coeur: 0, x: 104, y: 72 });
   const vus = new Set();
   for (let k = 0; k < 40; k++) {
-    avancerPartie(d.P, 60 - d.m.tic % 60 + 1); v = d.vue(); const q = S.lire(v).pas; vus.add(q);
-    assert.equal(Math.floor(1000 * Math.max(0, 1 - q / l0())), v.objectifActe[F.OA_PROGRES], `tic ${v.tic} : ${q} pas`);
+    avancerPartie(d.P, 60 - d.m.tic % 60 + 1); v = d.vue(); const q = S.lire(v).pas; vus.add(q); const T = v.trajets; assert.ok(T[F.TJ_ETAT] > 0, 'son ordre court');
+    // (104, 72) est à une cellule en deçà de la ligne ou sur elle : le compte de la règle ne fait jamais mieux, et le trajet ne va pas plus loin que lui et ce qui reste de là
+    assert.ok(q >= Math.round(l0() * (1 - v.objectifActe[F.OA_PROGRES] / 1000)) - 1, `tic ${v.tic} : ${q} pas, sous le plus court`); assert.ok(q <= T[F.TJ_PAS] + T[F.TJ_AU_DELA] + 2, `tic ${v.tic} : ${q} pas pour ${T[F.TJ_PAS] + T[F.TJ_AU_DELA]}`);
   }
   assert.ok(vus.size >= 4 && Math.min(...vus) < l0() - 4, `il avance : ${[...vus].join(' ')}`);
 });
