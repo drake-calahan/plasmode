@@ -678,17 +678,21 @@ export function creerControle({
     const cible = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
     return cible === null ? null : { cible, nette: cible.typeAppel === 'gisement' || tacheDe(vue, i) >= 0 };
   }
+  // (260 a, 3) un toucher a fermé ce qui était ouvert, et rien d'autre : `mot`, s'il appellerait la fois d'après ; sur Azur, ton corps ou une épingle, ce qu'il a fermé ; hors de la carte ou sur un mur, ce que dit le même toucher au repos
+  function direFermeture(sx, sy, mot, appelle = viseeSous(sx, sy) !== null) {
+    const [x, y] = mondeEntier(sx, sy);
+    if (appelle) dire(mot); else if (x < 0 || y < 0 || x >= vue.W || y >= vue.H || proprioSous(x, y) === PROPRIO_MUR) direSansCible(sx, sy); else dire(`${mot}Ici`);
+  }
   // Le toucher qui ferme un état : l'Appel s'il vise un flocon ou une tache ; sinon `mot` s'il visait le sol nu. (décision 157 b)
   // Sur une autre épingle que celle de la feuille fermée (`numero`), sa feuille s'ouvre : un toucher, un effet
   function appelerEnFermant(sx, sy, mot, numero = VIDE) {
     const w = pointVise(camera, sx, sy), candidats = choisir(vue, w, camera.echelle, aimant()).candidats, c = candidats[0];
-    if (toucherEtiquette(sx, sy, w, numero)) return;
-    if (c !== undefined && c.genre === 'epingle') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }
+    if (toucherEtiquette(sx, sy, w, numero)) { if (feuille === null) direFermeture(sx, sy, mot, false); return; }
+    if (c !== undefined && c.genre === 'epingle') { if (c.numero !== numero) ouvrirFeuille(c, [c]); else direFermeture(sx, sy, mot, false); return; }
     const due = attendueSous(w); if (due !== null) { ouvrirAttendue(due); return; }   // (T2b-11)
     if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)
     const v = viseeSous(sx, sy);
-    if (v === null) return;
-    if (v.nette) appelTouche(v.cible); else dire(mot);
+    if (v !== null && v.nette) appelTouche(v.cible); else direFermeture(sx, sy, mot, v !== null);
   }
   // (J2) le fantôme en attente est annulé : la commande n'est pas soumise ; sa feuille se ferme avec lui
   function annuler() { fantome = null; feuille = null; annulerFantome(); }
@@ -1529,9 +1533,9 @@ export function creerControle({
       const q = question, w = pointVise(camera, x, y), sel = selectionner(vue, w.x, w.y, camera.echelle, aimant(), PORTEE_STRUCTURE, w);
       question = null;
       const m = nommee(x, y, w), c = sel.candidats[0]?.genre !== 'epingle' && m !== null && m.c !== null && m.c.genre === 'epingle' ? m.c : sel.candidats[0];   // (163 c) son numéro la nomme
-      if (c && c.genre === 'epingle' && enPartance(c.numero)) { question = q; return; }   // (157 h) elle part déjà : la question attend une autre réponse
+      if (c && c.genre === 'epingle' && enPartance(c.numero)) { question = q; dire('questionDabord'); return; }   // (157 h) elle part déjà : la question attend une autre réponse
       if (c && c.genre === 'epingle') { repondre(c.numero, q); return; }
-      if (m !== null && m.e.genre === 'demande') { question = q; return; }   // (S1-2c2) son « ? » se lit : l'ordre est déjà demandé là
+      if (m !== null && m.e.genre === 'demande') { question = q; dire('questionDabord'); return; }   // (S1-2c2) son « ? » se lit : l'ordre est déjà demandé là
       // (163 c) un mot de la carte ouvre la feuille de ce qu'il nomme ; (164 a) un toucher douteux aussi ; (contre-s1-2c1.md, D2) la question que l'un ou l'autre recouvre revient, aucun ordre ne se perd
       if (m !== null && m.c !== null) { questionGardee = q; toucherEtiquette(x, y, w); return; }
       if (toucherDouteux(w, camera.echelle, choisir(vue, w, camera.echelle, aimant()).candidats, dansAnneau(x, y))) { questionGardee = q; return; }   // (164 a)
@@ -1543,7 +1547,7 @@ export function creerControle({
     if (feuille) {
       // (S1, § 3.2) le second de deux touchers rapides au même point, sur une épingle : « d'abord »
       const d = dernierToucher; dernierToucher = null;
-      if (d !== null && feuille.genre === 'epingle' && feuille.numero === d.numero && instant - d.t <= DOUBLE_TOUCHER && Math.hypot(x - d.x, y - d.y) <= JEU_DOUBLE && mettreDabord(d.numero)) return;
+      if (dabordOuvert && d !== null && feuille.genre === 'epingle' && feuille.numero === d.numero && instant - d.t <= DOUBLE_TOUCHER && Math.hypot(x - d.x, y - d.y) <= JEU_DOUBLE) { if (!mettreDabord(d.numero)) feuille = null; return; }   // refusé, la feuille se ferme, et le refus reste écrit
       const n = feuille.genre === 'epingle' ? feuille.numero : VIDE;
       feuille = null; appelerEnFermant(x, y, 'feuilleFermee', n); return;
     }
@@ -1707,11 +1711,11 @@ export function creerControle({
   function recevoirJ2(g) {
     switch (g.type) {
       case 'toucher':
-        if (pioche) { if (vue && viseeSous(g.x, g.y) !== null) dire('piocheDabord'); return true; }
+        if (pioche) { dire('piocheDabord'); return true; }
         if ((fantome || lame) && ciseauxSous(g.x, g.y) !== null) { if (fantome) annuler(); parerSous(g.x, g.y); return true; }   // (215 d) l'annonce ne dure que six secondes : son geste ne demande pas deux touchers
-        if (fantome) { annuler(); if (vue && viseeSous(g.x, g.y) !== null) dire('apercuFerme'); return true; }
+        if (fantome) { annuler(); if (vue) direFermeture(g.x, g.y, 'apercuFerme'); return true; }
         if (lame && traitTouche(g.x, g.y)) return true;
-        if (lame) { lame = false; if (vue && viseeSous(g.x, g.y) !== null) dire('lameRangee'); return true; }
+        if (lame) { lame = false; if (vue) direFermeture(g.x, g.y, 'lameRangee'); return true; }
         // (161 c) Maj + clic : un jalon, sans la barre ; (161 b) un ordre armé part vers le point touché
         if (question === null && loupe === null && majClic && caseMaj !== null && (arme === null || arme === caseMaj)) { if (arme === null) ordonner(caseMaj); majRoute = true; }
         if (arme !== null && question === null && loupe === null) { donner(g.x, g.y); return true; }
