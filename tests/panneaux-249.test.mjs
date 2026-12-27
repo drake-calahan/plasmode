@@ -133,6 +133,18 @@ test('249 c, 6 : la chair d\'Azur coupée de son cœur a sa première phrase, ce
   v.cellules.fill(0); assert.equal(q.signes.phraseDuSigne(o), null);
 });
 
+test('249 c, 6 : la bulle de la chair sombre montre la chair sombre : ses coins sont dans le gros de la part, non au bout qui te touche ; ils n\'en changent pas tant que la cellule y est', () => {
+  // un bras fin te touche, et finit par sept cellules sur sept. Vu à l'image : les coins étaient sur la cellule qui touche, et encadraient ton corps jaune et la chair bleue
+  const fin = [...Array(6)].map((_, k) => [67 + k, 53]), gros = []; for (let y = 50; y <= 56; y++) for (let x = 73; x <= 79; x++) gros.push([x, y]);
+  const vue = (part, tic = 300) => griser(ouvert(lire([], { taches: [], tic, etrangers: part.map(([x, y]) => [x, y, 2]), j2: codeAzur(CORPS.length, part.length) })), part), lu = (v, o) => { const q = pageDe(v, o), m = q.signes.premiers[rang('grise')]; return m === null ? null : [m.wx, m.wy]; };
+  for (const [l, h] of TAILLES) assert.deepEqual(lu(vue([...fin, ...gros]), { l, h }), [76, 53], `${l}`);
+  // la part s'use par un bord : les coins ne la suivent pas à chaque tic
+  const signes = creerSignes(); assert.deepEqual(lu(vue([...fin, ...gros]), { signes }), [76, 53]); const usee = gros.filter(([x]) => x < 78); assert.deepEqual(lu(vue([...fin, ...usee], 301), { signes }), [76, 53], 'la même cellule'); assert.deepEqual(lu(vue([...fin, ...usee]), {}), [74, 53], 'sans elle, là où il y en a le plus');
+  // cette cellule morte : là où il y en a le plus ; et une autre part, plus loin, ne prend jamais les coins de celle que l'écran nomme
+  const sans = [...fin, ...usee].filter(([x, y]) => x !== 76 || y !== 53), m = lu(vue(sans, 302), { signes }); assert.ok(m !== null && m[0] >= 73 && m[0] <= 77 && !(m[0] === 76 && m[1] === 53), `${m}`);
+  const loin = []; for (let y = 76; y <= 84; y++) for (let x = 60; x <= 68; x++) loin.push([x, y]); assert.deepEqual(lu(vue([...fin, ...gros, ...loin])), [76, 53]);
+});
+
 // ---------------------------------------------------------------- 7. « Trésor plein »
 test('249 c, 7 : « Trésor plein » dit le geste, par le nom du bouton ; un seul geste, le premier qui se fait', () => {
   dits(tresorPlein([GESTES_TRESOR[0]]), 'Trésor plein : touche une épingle, puis [Poussée]', 'forme d\'avant : « Trésor plein : dépense-le (Poussée) »');
