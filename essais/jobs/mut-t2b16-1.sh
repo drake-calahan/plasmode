@@ -1,0 +1,2 @@
+mkdir -p out
+for q in 0 1 2 3; do ( mkdir /tmp/copie$q && git ls-files | tar -c -T - | tar -x -C /tmp/copie$q; ids=$(node tools/sondes/mutations-t2b16.mjs . --verifier --json | sed 's/^{"id":"\([^"]*\)".*/\1/' | awk "NR % (4 * 2) == 4 * 1 + $q" | paste -sd,); node tools/sondes/mutations-t2b16.mjs /tmp/copie$q --json --seules=$ids > out/c-mut-t2b16-1-$q.jsonl 2>out/mut-$q.err ) & done; wait; cat out/mut-*.err | tail -5
