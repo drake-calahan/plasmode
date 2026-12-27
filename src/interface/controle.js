@@ -90,7 +90,7 @@ import {
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE, DEFAUTS_QUESTION, morsurePasPrise } from './textes/ressenti.js';
 import { tropLoin, defautPortee, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
-import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous } from './visee.js';
+import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous, coeurTouche } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps, reponseCouture } from './ordres.js';
 import { RELIER_MAX, apercuRelier } from './relier.js';
@@ -545,6 +545,14 @@ export function creerControle({
   // sa feuille en tête, ce qui est sous le doigt avec elle dans les puces (une de ses structures, la tienne), et l'endroit touché
   function ouvrirRivale(r, w, echelle, candidats) {
     ouvrirFeuille(r, [r, ...cedees(w, echelle, candidats), ...candidats.filter(c => c.genre !== 'rivale')].slice(0, PUCES)); garderSol(w, echelle); dernierToucher = null;
+  }
+  // (décision 220) le toucher sur son cœur : sa feuille, tes épingles posées sur lui en puces ; sur la tête de l'une d'elles, la sienne. Ni l'un ni l'autre n'attend la loupe
+  function coeurDessous(sx, sy, w, echelle, candidats) {
+    const c = j2 ? coeurTouche(vue, w, echelle, aimant(), candidats) : null;
+    if (c === null) return null;
+    if (c.genre === 'epingle') return effet(() => ouvrirSous(sx, sy, w, { candidats: [c, ...candidats.filter(q => q !== c)] }, undefined, true));
+    const dessus = selectionner(vue, c.x + 0.5, c.y + 0.5, echelle, 0).candidats.filter(q => q.genre === 'epingle' && q.x === c.x && q.y === c.y);
+    return effet(() => ouvrirRivale(c, w, echelle, [...dessus, ...candidats.filter(q => !dessus.some(e => e.numero === q.numero && q.genre === 'epingle'))]));
   }
   // (décision 164 a) un toucher à la fois sur un flocon libre et sur la peau d'une rivale ne pose rien : sa feuille, [Appel au flocon] d'abord. Vrai
   // s'il l'a ouverte (visee.js, rivaleDouteuse ; `anneau` : le doigt est dans l'anneau de son cœur)
@@ -1287,6 +1295,7 @@ export function creerControle({
     // (153 e) le mot « Azur » passe avant la carte, comme toute étiquette (163 c) ; l'anneau, après une épingle ou un cœur
     if (j2 && surAzur(sx, sy, false)) return effet(choisirAzur);
     const m = nommee(sx, sy, w); if (m !== null && m.c !== null) return effet(() => ouvrirFeuille(m.c, [m.c]));   // comme toucherEtiquette
+    const k = coeurDessous(sx, sy, w, camera.echelle, tout.candidats); if (k !== null) return k;   // (220)
     // (163 a) la rivale là où on la voit ; visée par rien, elle cède à ce qui est sous le doigt
     const r = rivaleSous(sx, sy, w, tout.candidats), sel = sansRivale(tout), g = tout.candidats.length > 0 ? tout.candidats[0].genre : '';
     if (r !== null) return effet(() => ouvrirRivale(r, w, camera.echelle, tout.candidats));
@@ -1317,9 +1326,9 @@ export function creerControle({
   const direCoeurTenu = c => { if (coeurTenu && c.genre === 'coeur') dire('coeurFixe'); };   // (décision 190 h)
   // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat. (163 a) `tout` : la
   // sélection avant sansRivale, dont la rivale à l'aimant garde sa puce sur la feuille de ton corps, plus près du doigt.
-  function ouvrirSous(sx, sy, w, sel, tout = sel) {
+  function ouvrirSous(sx, sy, w, sel, tout = sel, sansLoupe = false) {
     // (S1-2c3, 161 e) la croix vise une cellule, sans aimant : rien à grossir ; sous elle, la loupe se rouvrait à chaque Entrée, sans issue
-    if (genre !== 'croix' && loupeOuverte(sel, camera.echelle)) {
+    if (!sansLoupe && genre !== 'croix' && loupeOuverte(sel, camera.echelle)) {
       const r = LOUPE_RAYON;
       loupe = { x: sx, y: sy, cx: Math.min(Math.max(sx, r), Math.max(r, camera.largeurEcran - r)), cy: Math.min(Math.max(sy, r), Math.max(r, camera.hauteurEcran - r)),
         rayon: r, facteur: facteurLoupe(camera, j2), candidats: sel.candidats.map(puceDe) };
@@ -1344,8 +1353,9 @@ export function creerControle({
       const w = pointVise(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
       // (lot I4c, 141 c) la loupe grossit la carte : l'épingle avec proposition y garde la place qu'elle a sur la carte
       const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2, echelleCarte: camera.echelle, vise: w });
+      const k = coeurDessous(x, y, w, echelle, selection.candidats);   // (220 d)
       const r = j2 && (!choisi || choisi.genre === 'rivale') ? rivaleVisee(vue, w, echelle, aimant(), selection.candidats) : null;   // (163 a) comme hors d'elle
-      if (r !== null) ouvrirRivale(r, w, echelle, selection.candidats);
+      if (k !== null) { k.faire(); dernierToucher = null; } else if (r !== null) ouvrirRivale(r, w, echelle, selection.candidats);
       else if ((!choisi || choisi.genre === 'rivale') && toucherDouteux(w, echelle, selection.candidats, false)) return;   // (164 a)
       else if (choisi) { ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES)); garderSol(w, echelle); direCoeurTenu(choisi); }
       else lireSol(w, echelle).faire();

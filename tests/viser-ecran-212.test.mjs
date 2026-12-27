@@ -60,11 +60,11 @@ test('212 (a) : pendant que sa feuille est ouverte, son cœur marche : [Morsure]
   const w = ouvrir(); w.ctl.trame(vue({ voile: true, tic: 301 })); assert.equal(w.ctl.bouton('appelCoeur'), false); assert.deepEqual(w.soumis, []); assert.ok(w.ctl.bouton('morsure')); assert.deepEqual(w.lances.map(ici), [COEUR], 'la dernière case vue');
 });
 
-test('212 (a) : ton Appel déjà sur son cœur ne le cache pas : le glisser y pose la Morsure ; et l\'inverse ; le toucher ouvre la feuille de ton épingle', () => {
+test('212 (a) : ton Appel déjà sur son cœur ne le cache pas : le glisser y pose la Morsure ; et l\'inverse ; le toucher sur la tête de ton épingle ouvre sa feuille (220 b ; forme d\'avant : partout sur son cœur)', () => {
   for (const type of [2, 5]) {   // un Appel, une Morsure
     const b = banc({ epingles: [{ numero: 3, x: 76, y: 60, t0: 100, type }] });
     for (const [dx, dy] of [[0, 0], [9, 0], [-10, 8]]) { const g = b.glisser(b.de, b.pres(dx, dy)); assert.deepEqual([g.ruban, effet(g)], ['morsure', 'morsure'], `${type}, ${dx} ${dy}`); assert.deepEqual(ici(morsure(g)), COEUR); assert.equal(g.etat.appelIci, 'appelCoeur'); }
-    assert.equal(b.toucher(b.c).etat.feuille?.genre, 'epingle');
+    assert.equal(b.toucher(b.pres(0, -13)).etat.feuille?.genre, 'epingle'); assert.equal(b.toucher(b.c).etat.feuille?.genre, 'rivale');
   }
   // son cœur au bord d'elle, le doigt au large, dans l'anneau : ton épingle, plus près que sa peau, ne le cache pas non plus
   const bord = Math.max(...ELLE.filter(([, y]) => y === 60).map(([x]) => x));

@@ -61,3 +61,7 @@ test('220 (d) : dans la loupe, la même règle ; et la charnière d\'une autre s
 test('220 (e) : son cœur caché, ton épingle répond comme ailleurs, et rien ne le trahit', () => {
   for (const genre of GENRES) { const b = banc({ voile: true, structures: [] }, { genre, camera: { cx: 68, cy: 56, echelle: 9.5, palier: 1 } }), t = b.toucher(b.c); assert.deepEqual([t.etat.feuille?.genre, t.etat.feuille?.numero], ['epingle', 3], genre); }
 });
+
+test('220 : une autre de tes épingles, plus près du doigt que son cœur, garde sa feuille', () => {
+  for (const genre of GENRES) { const b = banc({ epingles: [ep(3, 2), ep(5, 2, [77, 61])], structures: [] }, { genre, camera: { cx: 68, cy: 56, echelle: 9.5, palier: 1 } }), t = b.toucher(b.ecran(77, 61)); assert.deepEqual([t.etat.feuille?.genre, t.etat.feuille?.numero], ['epingle', 5], genre); }
+});
