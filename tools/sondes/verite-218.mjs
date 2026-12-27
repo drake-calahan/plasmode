@@ -26,7 +26,7 @@ function apercu(P, c, lecteur) {
   ecrireFantome(Q, F); const t = prendreTrame(Q), v = lecteur.lire(t.buffer), phrase = v.repasPhrase[0]; let chemin = null;
   for (let r = 0; r < RF_LIGNES && chemin === null; r++) {
     let i = v.repasFlocons[r * RF_LARGEUR + RF_APRES]; if (i < 0) continue; const cases = [i];
-    for (let q = (v.repas[i] >> RP_RESTE) & RP_MASQUE; q !== RP_COEUR && q !== 0 && cases.length < v.N; q = (v.repas[i] >> RP_RESTE) & RP_MASQUE) { i += PAS_Y[q] * v.W + PAS_X[q]; cases.push(i); }
+    for (let q = (v.repas[i] >> RP_RESTE) & RP_MASQUE; q !== RP_COEUR && q !== 0 && cases.length < v.N; q = (v.repas[i] >> RP_RESTE) & RP_MASQUE) { i += PAS_Y[q - 1] * v.W + PAS_X[q - 1]; cases.push(i); }
     chemin = { numero: v.repasFlocons[r * RF_LARGEUR + RF_NUMERO], cases };
   }
   rendreTrame(Q, t.buffer); annulerFantome(F);
@@ -41,7 +41,7 @@ export function mesurer(plan, graine, { pas = 100, essais = 6, fin = null } = {}
     for (let s = 1; s <= SECONDES; s++) {
       avancerJumelle(J, 10); const cs = m.organismes[AZUR].etat.coeurs, k = cs.findIndex((q, a) => coeurCompte(cs, a) && Math.hypot((q.cellule % m.L) - (coeur % m.L), ((q.cellule / m.L) | 0) - ((coeur / m.L) | 0)) <= 4);
       if (k < 0) { mange += '-'; continue; } vivresDuCoeur(m, m.organismes[AZUR], cs[k].cellule, S); mange += S[0] > 0 ? '1' : '0';
-      if (s === 1 && chemin !== null) juste = ((S[1] >> (chemin.numero - 1)) & 1) === 1 && chemin.cases.every(i => m.proprio[i] === AZUR) ? 1 : 0;
+      if (s === 1 && chemin !== null) juste = chemin.cases.at(-1) === coeur && ((S[1] >> (chemin.numero - 1)) & 1) === 1 && chemin.cases.every(i => m.proprio[i] === AZUR) ? 1 : 0;
     }
     l.push([v.tic, phrase, +Math.hypot(c.x1 - c.x0, c.y1 - c.y0).toFixed(1), mange, juste]);
   };

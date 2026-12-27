@@ -322,7 +322,7 @@ function suivreDepart(monde, org, h) {
 }
 
 export function placerCoeur(monde, org, i) {
-  i |= 0;   // (un entier rangé comme un entier : le `depart` d'un lieu arrive en nombre à virgule quand la page a chargé des points { x: 0.5, y: 0.5 }, et chaque lecture de la cellule du cœur le mettait en boîte)
+  if (i >= 0) i |= 0;   // (un entier rangé comme un entier : le `depart` d'un lieu arrive en nombre à virgule quand la page a chargé des points { x: 0.5, y: 0.5 }, et chaque lecture de la cellule du cœur le mettait en boîte)
   if (i >= 0 && monde.proprio[i] !== org.id) throw new Error(`placerCoeur : la cellule ${i} n'est pas à l'organisme ${org.id}`);
   const coeurs = org.etat.coeurs, per = org.P.periodePouls | 0, tic = monde.tic;
   if (coeurs.length > 0) { const c = coeurs[0].cellule; if (c >= 0 && monde.proprio[c] === org.id) monde.tissu[c] = 0; }

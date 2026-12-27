@@ -1,13 +1,24 @@
 // Lot T2b-10 (décisions 217 b, 218, 221 b, 224 et 227, docs/v2/s1/lot-t2b-10.md) : les fumées de ses sondes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mesurerPlan } from '../tools/sondes/plans-contact.mjs';
 import { REACTION } from '../tools/sondes/suivre-ecran.mjs';
 import { mesurer, resumer } from '../tools/sondes/verite-218.mjs';
 
+const COMPTES = { N: 9, F: 6, L: 12, P: 17, C: 3, U: 3, A: 21 };
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+
+test('fumée : tools/sondes/mutations-t2b10.mjs porte le repas (N), le filet (F), la Lame (L), la proposition (P), la parade (C), l\'automate de Premier contact (U) et le trait d\'Azur (A) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
+  const r = noeud(['tools/sondes/mutations-t2b10.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = l.map(m => m.id), par = {}; for (const id of ids) par[id[0]] = (par[id[0]] ?? 0) + 1;
+  assert.deepEqual(par, COMPTES); assert.equal(new Set(ids).size, ids.length); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-t2b10.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+  const releve = readFileSync(new URL('../docs/v2/s1/releves/t2b10-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set(ids));
+});
 
 test('fumée : tools/sondes/proposer-221.mjs (217-1) relève la coupe que l\'écran propose, la joue dans une jumelle, tout de suite et deux secondes après, et lit dix secondes si son cœur mange', () => {
   const r = noeud(['tools/sondes/proposer-221.mjs', '--plans', 'assaut', '--graines', '589', '--fin', '1530']); assert.equal(r.status, 0, r.stderr);
