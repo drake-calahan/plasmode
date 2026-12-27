@@ -169,7 +169,7 @@ const MUTATIONS = [
   ['F24', 'le temps d\'une plaie compte depuis le début de la partie', TR, '` ${temps(fin - tic)}`', '` ${temps(fin)}`', arret],
   ['F25', '« Mords-la » d\'un reste, qui est « le »', TR, 'arret.cause === \'usure\' && arret.reste ? ', 'false ? ', arret],
   ['F26', 'une Route attend « il »', TR, '${route ? \'elle\' : \'il\'} attend du sucre', 'il attend du sucre', arret],
-  ['F27', 'le mot suit le dernier tic, pas la cause la plus fréquente', AR, '(cause !== null && !frequente(l, tic, cause))', 'false', [...arret, ...cede]],
+  ['F27', 'le mot suit le dernier tic, pas la cause la plus fréquente', AR, "(cause !== null && cause !== 'coupe' && !frequente(l, tic, cause))", 'false', [...arret, ...cede]],
   ['F28', 'le bras n\'est arrêté que si le compteur de la règle court', AR, ' || tic - l.t0 >= ARRET_DEBUT', '', arret],
   ['F29', 'une cellule tenue de plus n\'est pas un progrès', AR, 'if (S.tete < l.record || tenues > l.tenues)', 'if (S.tete < l.record)', arret],
   ['F30', 'les causes d\'il y a plus de huit secondes comptent encore', AR, 'if (l.quand[k] > tic - ARRET_COMPTE) ', '', arret],
