@@ -48,7 +48,7 @@ export const MESSAGES_GESTE = gele({
   mordreRien: 'Rien à mordre ici : touche une rivale. Ta Morsure reste où elle est.',
   dejaMordue: 'Ta Morsure est déjà ici : touche un autre endroit de la rivale.',
   routeRemplacee: I(`Touche les jalons de ta Route, puis ${ENVOYER} : l'ancienne reste jusque-là.`),
-  relierRemplace: I('Touche tes deux bras : l\'ancien Relier reste jusque-là.'),
+  relierRemplace: I('Touche tes deux bras : l\'ancien passage reste jusque-là.'),
   // le mot « Azur » touché avant qu'elle soit vue
   azurCachee: 'Azur est par là, pas encore vue : pousse vers elle pour la voir.',
   // (décision 161 g) la question se referme seule : un jeton s'est libéré avant la réponse
