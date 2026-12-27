@@ -83,9 +83,11 @@ function des(graine) { let h = Math.imul(graine + 1, 0x9E3779B1) | 0; return () 
 
 /** Le joueur qui suit l'écran : à donner à partieEcranJ2 (`suivre`, `voir`) ; `suit` : false, il lit et ne fait rien ; `sauf` : les propositions qu'il lit et ne suit
  * pas ; `leve` : sans Appel libre, l'épingle qu'un « joueur » lèverait (quiLever), ou la plus « vieille » (forme d'avant) ; `coeur` : il mène aussi son cœur affamé là où [Cœur] armé le marque ;
- * `aveugle` : à la coupe proposée, il coupe au même moment sans la lire (coupeSansLire, « proche » ou « hasard », tiré de `graine`). */
-export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur', coeur = false, aveugle = null, graine = 0 } = {}) {
-  const L = lireLieu(lieu), Q = creerPropositions({ notions: [...L.notions, ...(L.aides ?? [])] }), propositions = [], refus = {}, envois = [], ob = L.objectif?.type === 'relie' ? L.objectif : null, mesures = { revenu: 0, ...(ob ? { coupure: ob.prelevements.map(() => 0) } : {}) };
+ * `aveugle` : à la coupe proposée, il coupe au même moment sans la lire (coupeSansLire, « proche » ou « hasard », tiré de `graine`) ; `naif`, { coupes, repit } : le joueur naïf (décision 227), qui n'a
+ * pas la proposition : dès que son cœur est en vue, qu'une cellule d'elle est à portée et qu'un Appel est libre, il coupe au plus près de son cœur (coupeSansLire, « proche »), `coupes` fois au plus,
+ * `repit` tics au moins entre deux ; leurs tics dans `naives`. */
+export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur', coeur = false, aveugle = null, graine = 0, naif = null } = {}) {
+  const L = lireLieu(lieu), Q = creerPropositions({ notions: [...L.notions, ...(L.aides ?? [])] }), propositions = [], refus = {}, envois = [], naives = [], ob = L.objectif?.type === 'relie' ? L.objectif : null, mesures = { revenu: 0, ...(ob ? { coupure: ob.prelevements.map(() => 0) } : {}) };
   const marche = creerMarche(), hasard = des(graine); let P = null, courante = null, attente = null, marquee = null, repos = 0;
   const ctx = arme => ({ etat: { jusquici: null, ...(arme ? { arme } : {}) }, rencontre: false, carte: false });
   const donner = c => { envois.push(c.type); soumettreJoueur(P, c); };
@@ -111,8 +113,12 @@ export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur', coe
     if (vue.tic - marquee.tic < REACTION) return;
     marquee.suivi = vue.tic; marquee.fait = 'fait'; marquee.vers = [q.x, q.y]; donner({ type: 'deplacerCoeur', coeur: q.coeur, x: q.x, y: q.y }); marquee = null; repos = vue.tic + MINUTE;
   }
+  function couperNaif(vue) {
+    if (naives.length >= naif.coupes || vue.tic % PAS_PROPOSITION !== 0 || vue.tic - (naives.at(-1) ?? -Infinity) < naif.repit || jetonsLibres(vue) <= 0) return;
+    const c = coupeSansLire(vue, 'proche'); if (c !== null) { naives.push(vue.tic); donner(c); }
+  }
   return {
-    propositions, refus, mesures,
+    propositions, refus, mesures, naives,
     // (`ev` : les événements déjà lus par qui joue aussi la partie ; `evenements` ne les rend qu'une fois)
     suivre(p, ev = evenements(p)) { P = p; for (const e of ev) if (e.type === 'refus' && e.org === JOUEUR && envois.includes(e.commande)) { const k = `${e.commande} : ${e.raison}`; refus[k] = (refus[k] ?? 0) + 1; } envois.length = 0; },
     voir(vue) {
@@ -123,6 +129,7 @@ export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur', coe
       if (attente !== null) {
         if (jetonsLibres(vue) > 0) { const c = attente.faire(vue); attente.o.fait = c === null ? 'impossible' : 'fait'; if (c !== null) donner(c); attente = null; } else if (vue.tic > attente.fin) { attente.o.fait = 'jeton jamais revenu'; attente = null; }
       }
+      if (naif !== null) couperNaif(vue);
       if (coeur && suit && vue.tic >= repos && vue.tic % PAS_PROPOSITION === 0) menerCoeur(vue);
       const p = Q.proposition();
       if (p === null) { courante = null; return; }

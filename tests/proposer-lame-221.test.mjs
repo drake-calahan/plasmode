@@ -133,6 +133,19 @@ test('217-3 (218), le témoin : au même tic que qui suit l\'écran, au même pr
   v.porteeLame.fill(0); assert.equal(coupeSansLire(v, 'proche'), null, 'hors de portée');
 });
 
+test('227, le joueur naïf : dès que son cœur est en vue, qu\'une de ses cellules est à portée et qu\'un Appel est libre, il coupe au plus près de son cœur, sans rien lire de l\'écran ; `coupes` fois au plus, `repit` tics entre deux', () => {
+  const jouer = (naif, o = {}, tics = 40) => {
+    const s = scene(o), S = suivreEcran('contact', { suit: false, naif }), t0 = s.m.tic, voulue = s.lire(v => coupeSansLire(v, 'proche'));
+    for (let k = 0; k < tics; k++) { avancerPartie(s.P, 1, { auDela: true }); S.suivre(s.P, []); s.lire(v => S.voir(v)); }
+    return { S, t0, voulue, l: journal(s.P).filter(e => e.commande.type === 'couper' && e.tic >= t0).map(e => ({ ...e.commande, tic: e.tic })) };
+  };
+  const { S, t0, voulue, l } = jouer({ coupes: 1, repit: 0 }), bouts = c => [c.x0, c.y0, c.x1, c.y1]; assert.equal(l.length, 1, 'une seule'); assert.ok(l[0].tic <= t0 + PAS_PROPOSITION + 1, `dès qu'il le peut : ${l[0].tic - t0} tics`); assert.deepEqual(bouts(l[0]), bouts(voulue));
+  assert.deepEqual(S.naives.length, 1); assert.ok(S.propositions.every(p => p.suivi === null), 'il ne suit rien');
+  assert.deepEqual(jouer({ coupes: 0, repit: 0 }).l, [], 'pas plus que le lecteur');
+  assert.deepEqual(jouer({ coupes: 2, repit: 0 }, { voit: (i, coeur) => i !== coeur }).l, [], 'son cœur caché'); assert.deepEqual(jouer({ coupes: 2, repit: 0 }, { k: null }).l, [], 'rien à portée'); assert.deepEqual(jouer({ coupes: 2, repit: 0 }, { libres: 0 }).l, [], 'aucun Appel libre');
+  const deux = jouer({ coupes: 2, repit: 25 }, {}, 60).l; if (deux.length > 1) assert.ok(deux[1].tic - deux[0].tic >= 25);
+});
+
 // ---------------------------------------------------------------- ce qui se referme en une naissance n'est pas coupé (217-1 : vraie 98 fois sur 100)
 const W = 104, COEUR = [76, 60], BRAS = segment(76, 60, 90, 60), un = ([x, y]) => y * W + x;
 /** Azur mange par un bras droit, de (90, 60) à son cœur ; la Lame porte sur trois colonnes, autour de (84, 60). `plus` : d'autres cellules d'elle ; `flocon` : un flocon plein, { x, y, rayon } ; `moi`, `murs` : tes cellules, des murs. */
