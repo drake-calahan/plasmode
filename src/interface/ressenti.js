@@ -20,6 +20,7 @@ import { creerArrets } from './arret.js';
 import { creerFils } from './fil-coupe.js';
 import { DEMI_CROIX } from './noms-carte.js';
 import { morceauRompu, manqueDeRoute } from './route.js';
+import { suivreCroix } from './croix-coupe.js';
 import { conseilDe } from './conseil.js';
 import { creerBoucles, organePerdu } from './boucle.js';
 import { creerCompteDetour } from './compte-detour.js';
@@ -85,7 +86,7 @@ function estRoute(vue, numero) {
 /**
  * Le ressenti d'une partie : `trame(vue)` à chaque trame lue (les événements d'un tic déjà lu ne comptent pas deux fois),
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
- * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1, detour : les cellules où son trait tourne, à plat, ou null, décision 199 b }), `arrets` (arret.js), `ruptures` ({ x, y, texte, dit : la phrase de la souris, T2b-4 }),
+ * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1, detour : les cellules où son trait tourne, à plat, ou null, décision 199 b }), `arrets` (arret.js), `ruptures` ({ x, y, texte, dit : la phrase de la souris, T2b-4, coupe : elle dit une coupe et part avec sa part, croix-coupe.js }),
  * `tombes` ({ x, y, texte, court, soi, n, x0, y0, x1, y1 } : un combat, sa cellule la plus pressée et sa boîte, décision 155 e), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
  * `gain` (où va le gain et pourquoi il baisse : le modèle de gain.js, décision 194), `restes` ({ x, y, texte, court } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c),
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sauts` ({ x0, y0, x1, y1, texte } : le cœur passé sur le plus gros morceau après une rupture, décision 156 a), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
@@ -136,7 +137,7 @@ export function creerRessenti() {
   function rompu(vue, c, cause) {
     const W = vue.W, t = vue.tic, souche = cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, c) : 0, reste = souche > 0 && resteAutour(vue, c);   // (décisions 163 g et 172 c)
     ticRupture = t;
-    modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), dit: ligneRupture(cause, souche, reste), t0: t, soi: true });
+    modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), dit: ligneRupture(cause, souche, reste), t0: t, soi: true, coupe: true });
     if (seDit(t, cause, cause)) annonces.push({ cle: `rupture.${cause}`, texte: conseilDe(vue, ligneRupture(cause, souche, reste)), presse: cause === CAUSES_RUPTURE.coupeEtrangere });
   }
   // (décision 211-6) une boucle perdue : sa croix, qui se touche comme celle d'une rupture, et sa ligne, avec la cause que la règle donne si une cellule s'est détachée là au même tic. La rupture
@@ -166,7 +167,7 @@ export function creerRessenti() {
     const i = lieuSeparation(vue);
     if (i < 0) return;
     const org = fermeur(vue, i), souche = org > 0 ? soucheDe(vue, org) : 0, dit = lignePassage(souche);
-    modele.ruptures.push({ x: i % W, y: (i - i % W) / W, texte: passageFerme(souche), dit, t0: t, soi: true });
+    modele.ruptures.push({ x: i % W, y: (i - i % W) / W, texte: passageFerme(souche), dit, t0: t, soi: true, coupe: true });
     if (!(t - (silences.get('passage') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('passage', t); annonces.push({ cle: 'rupture.passage', texte: dit }); }
   }
 
@@ -592,7 +593,7 @@ export function creerRessenti() {
       while (modele.sorts.length > 0 && modele.sorts[0].tEffet <= vue.tic) modele.sorts.shift();
       dernierTic = vue.tic;
       vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic); vieillir(modele.parees, DUREE_PAREE, vue.tic);
-      trous(vue); bouclesRefaites(vue); brasDesRivales(vue, neuve);
+      trous(vue); bouclesRefaites(vue); suivreCroix(vue, modele.ruptures); brasDesRivales(vue, neuve);
       seconds.trame(vue); pression.trame(vue); finsMuettes(vue); services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); part(); sites(vue);
       coeursAvant = coeursDe(vue); suivreRoutes(vue);
     },

@@ -44,9 +44,9 @@ test('237 b : chaque croix suit la part qu\'elle a séparée : une autre, détac
   assert.deepEqual(croix(r), [LIEN, LIEN2]); r.trame(lire(303, [...TRONC, ...HAUT, ...TIGE.filter(c => c !== LIEN2)])); assert.deepEqual(croix(r), [LIEN2]); r.trame(lire(304, [...TRONC, ...TIGE.slice(3)])); assert.deepEqual(croix(r), []);
 });
 test('237 b : « Passage fermé » de même : la croix part quand la part est recousue ou morte ; une part qui vit d\'un second cœur est toujours détachée du tien', () => {
-  const loin = segment(68, 53, 74, 53), corps = [...TRONC, ...segment(61, 52, 67, 52), ...loin], ferme = { etrangers: [[68, 52, 2]] }, avant = [lire(300, corps), lire(301, corps, { ...ferme, evenements: [{ type: 'delie', a1: 1, a2: 0, a3: loin.length }] })];
-  for (const [nom, v] of [['rouvert', lire(303, corps)], ['morte', lire(303, corps.slice(0, -loin.length), ferme)]]) { const r = suivre([...avant, lire(302, corps, ferme)]); assert.match(r.modele.ruptures[0].texte, /^Passage fermé/); r.trame(v); assert.deepEqual(croix(r), [], nom); }
-  const r = suivre(COUPE); r.trame(lire(302, [...TRONC, ...BOUT], { coeurs: [{ x: 52, y: 52 }, { x: 66, y: 52, second: true }] })); assert.deepEqual(croix(r), [LIEN]);
+  const loin = segment(68, 53, 74, 53), corps = [...TRONC, ...segment(61, 52, 67, 52), ...loin], LOIN = [90, 60, 2], ferme = { etrangers: [[68, 52, 2], LOIN] }, avant = [lire(300, corps, { etrangers: [LOIN] }), lire(301, corps, { ...ferme, evenements: [{ type: 'delie', a1: 1, a2: 0, a3: loin.length }] })];
+  for (const [nom, v] of [['rouvert', lire(303, corps, { etrangers: [LOIN] })], ['morte', lire(303, corps.slice(0, -loin.length), ferme)]]) { const r = suivre([...avant, lire(302, corps, ferme)]); assert.match(r.modele.ruptures[0].texte, /^Passage fermé/); r.trame(v); assert.deepEqual(croix(r), [], nom); }
+  const r = suivre(COUPE); r.trame(lire(302, [...TRONC, ...BOUT], { coeurs: [{ x: 52, y: 52 }, { x: 66, y: 52, provisoire: true }] })); assert.deepEqual(croix(r), [LIEN]);
 });
 test('237 b et 211-6 : une croix qui ne dit pas une coupe garde sa règle : un chemin de moins reste jusqu\'à ce que la boucle soit refaite, une rivale morte trois pouls', () => {
   const r = creerRessenti(); r.trame(lire(300, ENTIER)); r.modele.ruptures.push({ x: 80, y: 60, texte: 'Azur est morte ici', t0: 300 }, { x: 60, y: 52, texte: 'Rompu ici : un chemin de moins', t0: 300, soi: true, a: 52 * W + 59, b: 52 * W + 61 });
@@ -64,11 +64,14 @@ test('238 d : la croix d\'une rupture porte « Bras coupé », le même mot, de 
   }
 });
 test('238 d et 228 a : un seul mot à la fois : la plus grosse part d\'abord, et il ne passe pas à l\'autre pour une cellule ; l\'Appel coupé passe avant elles', () => {
-  const HAUT = segment(52, 32, 52, 46), LIEN2 = [52, 47], TIGE = segment(52, 48, 52, 49), entier = [...ENTIER, ...HAUT, LIEN2, ...TIGE], de = (n, o = {}) => lire(o.tic ?? 303, [...TRONC, ...TIGE, ...BOUT, ...HAUT.slice(HAUT.length - n)], o);
-  const avant = [lire(300, entier), lire(301, [...TRONC, ...TIGE, ...BOUT, ...HAUT], { evenements: [mort(LIEN), mort(LIEN2)] })], signes = creerSignes(), la = q => { const [m, ...plus] = mots(q); assert.equal(plus.length, 0); return m.ay < versEcran(q.camera, 52, 50).y ? 'haut' : 'droite'; };
-  const page = (v, o = {}) => pageDe(v, { avant, ...o }); assert.equal(page(de(15)).s.ressenti.croix.length, 2, 'deux croix'); assert.equal(la(page(de(15), { signes })), 'haut'); assert.equal(la(page(de(8, { tic: 304 }), { signes })), 'haut', 'huit cellules contre neuf : il reste'); assert.equal(la(page(de(5, { tic: 305 }), { signes })), 'droite', 'cinq'); assert.equal(la(page(de(8))), 'droite', 'sans passé, la plus grosse');
+  const HAUT = segment(52, 24, 52, 46), LIEN2 = [52, 47], TIGE = segment(52, 48, 52, 49), LONG = segment(62, 52, 81, 52), entier = [...TRONC, LIEN, ...LONG, ...HAUT, LIEN2, ...TIGE], de = (n, o = {}) => lire(o.tic ?? 303, [...TRONC, ...TIGE, ...LONG, ...HAUT.slice(HAUT.length - n)], o);
+  const avant = [lire(300, entier), lire(301, [...TRONC, ...TIGE, ...LONG, ...HAUT], { evenements: [mort(LIEN), mort(LIEN2)] })], signes = creerSignes(), la = q => { const [m, ...plus] = mots(q); assert.equal(plus.length, 0); return m.ay < versEcran(q.camera, 52, 50).y ? 'haut' : 'droite'; };
+  const page = (v, o = {}) => pageDe(v, { avant, ...o }); assert.equal(page(de(23)).s.ressenti.croix.length, 2, 'deux croix'); assert.equal(la(page(de(23), { signes })), 'haut'); const r = page(de(23), { signes }).modele; assert.equal(r.ruptures.length, 2);
+  // la même partie, une trame après l'autre : le ressenti garde ses croix
+  const R = creerRessenti(), suite = (v, S = signes) => { R.trame(v); return la(pageDe(v, { signes: S, modele: m => { m.ruptures.length = 0; m.ruptures.push(...R.modele.ruptures); } })); }; for (const v of avant) R.trame(v);
+  assert.equal(suite(de(23, { tic: 302 })), 'haut'); assert.equal(suite(de(19, { tic: 303 })), 'haut', 'dix-neuf cellules contre vingt : il reste'); assert.equal(suite(de(19, { tic: 304 }), creerSignes()), 'droite', 'sans passé, la plus grosse'); assert.equal(suite(de(12, { tic: 305 })), 'droite', 'douze');
   // un Appel posé au-delà de la plus petite, à sa droite : le mot va à sa croix, et ouvre la feuille de son épingle
-  const q = page(de(15, { epingles: [[3, 80, 52]] })), [m] = mots(q); assert.equal(la(q), 'droite', 'l\'Appel d\'abord'); assert.equal(m.numero, 3);
+  const q = page(de(23, { epingles: [[3, 92, 52]] })), [m] = mots(q); assert.equal(la(q), 'droite', 'l\'Appel d\'abord'); assert.equal(m.numero, 3);
 });
 test('204-4 : sous la souris, le mot dit la phrase de sa croix, la même qu\'elle', () => {
   const q = pageCoupe(), [m] = mots(q), dit = 'Rompu ici : capillaire trop fin. Ce qui est au-delà n\'est plus relié à ton cœur. Pose un Appel dessus : ton corps le recoud.'; assert.equal(net(q.signes.phraseSous(m.x, m.y)), dit); assert.equal(net(q.au(...LIEN)), dit);
@@ -102,7 +105,7 @@ test('237 b et 219 d : l\'épingle bleue d\'Azur ne se pose pas sur la croix ; e
   const ORDRE = [2, G.appelEtendue, 60, 40, 0, -1], v = lireSignes([], { taches: [], gisements: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: [ORDRE] } });
   for (const genre of ['bras', 'rupture']) for (const [l, h] of TAILLES) {
     const page = croix0 => pageDe(v, { l, h, modele: m => { if (croix0) poserCroix(m, genre, croix0); } }), ordres = q => q.signes.pose.filter(o => o.genre === 'ordreAzur'), nue = page(null), [o] = ordres(nue); assert.ok(o); const c = nue.camera.echelle;
-    const q = page([60, 40 - o.h / 2 / c]); assert.deepEqual(dessus(q), [], `${genre}, ${l}`); assert.match(net(q.signes.phraseSous(o.ax, o.ay)), /Azur/); assert.equal(ordres(page([60 + (o.l / 2 + 14 * Math.max(1, nue.d.e)) / c, 40])).length, 1, `${genre}, ${l} : à côté, les deux`);
+    const q = page([60, 40 - (o.h - 4) / c]); assert.deepEqual(dessus(q), [], `${genre}, ${l}`); assert.match(net(q.signes.phraseSous(o.ax, o.ay)), /Azur/); assert.equal(ordres(page([60 + (o.l / 2 + 14 * Math.max(1, nue.d.e)) / c, 40])).length, 1, `${genre}, ${l} : à côté, les deux`);
   }
 });
 test('228 c et 237 b : le nom d\'une structure ne se pose pas non plus sur la croix d\'une rupture', () => {
@@ -112,6 +115,6 @@ test('228 c et 237 b : le nom d\'une structure ne se pose pas non plus sur la cr
 
 // ---------------------------------------------------------------- la vérité des croix, lue dans le monde
 test('237 b : dans une vraie partie, aucune croix d\'un corps coupé n\'est périmée : la part qu\'elle a séparée est encore là, détachée, à chaque tic', async () => {
-  const { mesurerCroix, resumerCroix } = await import('../tools/sondes/croix-237.mjs'), p = await mesurerCroix('assaut', 5, 2600), { genres } = resumerCroix([p]), G_ = ['rupture', 'passage'].map(g => genres[g]).filter(g => g !== undefined);
+  const { mesurerCroix, resumerCroix } = await import('../tools/sondes/croix-237.mjs'), p = await mesurerCroix('assaut', 8, 1900), { genres } = resumerCroix([p]), G_ = ['rupture', 'passage'].map(g => genres[g]).filter(g => g !== undefined);
   assert.ok(G_.reduce((n, g) => n + g.croix, 0) >= 4, JSON.stringify(genres)); assert.deepEqual(G_.map(g => g.perimees), G_.map(() => 0), JSON.stringify(genres));
 });

@@ -1358,6 +1358,7 @@ export function creerControle({
     // (153 e) le mot « Azur » passe avant la carte, comme toute étiquette (163 c) ; l'anneau, après une épingle ou un cœur
     if (j2 && surAzur(sx, sy, false)) return effet(choisirAzur);
     const m = nommee(sx, sy, w); if (m !== null && m.c !== null) return effet(() => ouvrirFeuille(m.c, [m.c]));   // comme toucherEtiquette
+    if (m !== null && m.e.genre === 'rupture') { const c = lireCroix(m.e.ax, m.e.ay, pointVise(camera, m.e.ax, m.e.ay)); if (c !== null) return c; }   // (238 d) toucher « Bras coupé », c'est toucher sa croix
     const k = coeurDessous(sx, sy, w, camera.echelle, tout.candidats); if (k !== null) return k;   // (220)
     const due = tout.candidats[0]?.genre === 'epingle' ? null : attendueSous(w); if (due !== null) return effet(() => ouvrirAttendue(due));   // (T2b-11) une épingle posée passe avant
     // (163 a) la rivale là où on la voit ; visée par rien, elle cède à ce qui est sous le doigt
