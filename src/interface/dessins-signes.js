@@ -14,6 +14,8 @@ export const DESSINS = Object.freeze({
   pause(c) { trait(c, -0.38, -0.7, -0.38, 0.7); trait(c, 0.38, -0.7, 0.38, 0.7); },
   // il est bloqué, qui que ce soit : une flèche contre une barre
   barre(c) { trait(c, -0.95, 0, 0.3, 0); c.moveTo(-0.15, -0.5); c.lineTo(0.3, 0); c.lineTo(-0.15, 0.5); trait(c, 0.8, -0.9, 0.8, 0.9); },
+  // il est coupé de ton cœur : la croix de son trait (228 a)
+  croix(c) { trait(c, -0.75, -0.75, 0.75, 0.75); trait(c, -0.75, 0.75, 0.75, -0.75); },
   // le cœur d'une autre
   coeur(c) { c.moveTo(0, 0.85); c.bezierCurveTo(-1.25, 0, -0.95, -0.85, -0.42, -0.8); c.bezierCurveTo(-0.15, -0.78, 0, -0.55, 0, -0.38); c.bezierCurveTo(0, -0.55, 0.15, -0.78, 0.42, -0.8); c.bezierCurveTo(0.95, -0.85, 1.25, 0, 0, 0.85); },
   // un second cœur, qui naît ou qui bat dans une part coupée : le même, creux ; et la part qui n'en aura pas : barré (T2b-5, 203 d ; forme d'avant, un cœur brisé pour tout reste)

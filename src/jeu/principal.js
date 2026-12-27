@@ -64,6 +64,7 @@ import { creerRessenti, direRessenti } from '../interface/ressenti.js';
 import { creerSignes } from '../interface/signes.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
+import { annonce, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
@@ -308,10 +309,12 @@ async function demarrer() {
   // (I8) une caméra du J2 à la page du J2 : les paliers du portrait (§ 5.7)
   const camera = creerCamera({ largeur: W, hauteur: H, j2: J2 });
   const horloge = creerHorloge({ dt: 0.1, ticsMax: 2 });
+  // (décision 226 b) une feuille prend la hauteur de son contenu, et la carte glisse pour montrer le trait qu'elle annonce (vue-feuille.js)
+  const GLISSE = J2, vueFeuille = creerVueFeuille({ camera, reduit: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
   // (S1-2c1, décision 161 a) les places de la barre d'ordres, gardées du chargement du lieu à sa fin ; [] à l'Éveil
   const barre = casesBarre(notions);
   const controle = creerControle({
-    ...(barre.length > 0 ? { hauteurFeuille: () => d.hauteur - d.places.feuille.y } : null),   // (S1-2c1) la barre sous la feuille compte avec elle
+    ...(GLISSE ? { hauteurFeuille: () => NaN } : null),   // (226 b) la carte glisse sous une feuille par vue-feuille.js, et le contrôle ne la bouge plus de lui-même (camera.js, garderAuDessus). Forme d'avant : la distance du bas de l'écran au haut de la feuille, barre comprise
     coeurFixe: lieu.coeurFixe === 1,   // (190 h) toucher un cœur que rien ne déplace le dit
     motSous: (x, y) => (signesMontres ? signes.phraseSous(x, y) : null),   // (204-4, 211 a) la souris lit un signe posé sur le sol nu, non le sol nu
     appelDroit: lieu.appelDroit === 1,   // (205 c) l'aperçu d'un Appel montre le passage que la pose tracera
@@ -327,6 +330,7 @@ async function demarrer() {
     confirmerFantome: c => { if (J2) seance.confirmerFantome(c); },
     choisirCarte: choix => { if (J2) seance.choisir(choix); },
   });
+  if (GLISSE) vueFeuille.suivre(controle.gestes);
   // (J2) le carnet d'un lieu de l'acte I après Éveil (carnet.js, creerCarnetActe1), à la forme du carnet du J1 ; (lot
   // I5-dédale) celui d'un lieu de l'acte II (creerCarnetActe2)
   // (sprint S1, lot S1-1d, § 3.3 point 6) avec les annonces du ressenti : une rupture, une épingle usée, le relais d'un cœur
@@ -404,7 +408,8 @@ async function demarrer() {
   let signesMontres = signes !== null && !(BANC && q.get('signes') === '0');
   const progressionVue = () => { const H = crochets ? crochets.pioche() : null; return H ? H.progression : 0; };
   const lentilles = creerLentilles({ toile: toile2d }), survol = creerSurvol({ racine, sous: toile2d });   // (décision 211 a) l'aperçu du clic, à la souris, a ses toiles à lui
-  let d = null;
+  const hauteurFeuille = GLISSE ? creerHauteurFeuille({ racine: hud.racine }) : null;
+  let d = null, feuilleNeuve = false;
   function disposer() {
     const w = Math.max(1, racine.clientWidth || innerWidth), h = Math.max(1, racine.clientHeight || innerHeight);
     // (lot U1a, U1-2) la disposition u1 (panneaux Objectif et Menace en haut à gauche) à l'acte I ; l'acte II garde la sienne
@@ -629,10 +634,11 @@ async function demarrer() {
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
     cleNeuve[12] = rencontres ? rencontres.version() + 65536 * (propositions.version() + 65536 * premieres.version()) : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition, (206 b 5) la phrase d'un signe
     // (corrections de S1-1f, m6) et un panneau dont la taille mesurée change sous une bulle (ecran-j2.js) : la bulle le quitte
-    let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true;
+    let pareil = !forcer && !feuilleNeuve && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true;
     for (let k = 0; pareil && k < 13; k++) pareil = cle[k] === cleNeuve[k];
     if (pareil) { survol.image(etat, camera, d.e, entreeLentilles.eviterRessenti, sceneVue); return ts; }
     cle.set(cleNeuve); ligneVue = ligne;
+    if (hauteurFeuille !== null) hauteurFeuille.avant(d, etat);   // (226 b)
     // (les entrées de la surcouche et du HUD sont reprises d'un redessin à l'autre, comme le modèle : un redessin n'alloue
     // rien, arbitrage du 08/12, J1-21)
     const actives = emergences.actives(vue, temps, ligne, etat.pause);
@@ -680,29 +686,34 @@ async function demarrer() {
       optionsEcranJ2.mot = sceneVue.motRuban;   // (227) le mot sous le doigt, que cette toile couvrirait
       optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
-      if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; entreeSignes.temps = temps; signes.image(ecranJ2.contexte(), entreeSignes); }
+      if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; entreeSignes.temps = temps; if (signes.image(ecranJ2.contexte(), entreeSignes) > 0) hud.image(m); }   // (228 c) un signe neuf a ôté le nom d'une structure
       // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve » ; (m3 de contre-l2-5.md) sans
       // allocation : l'entrée est reprise d'une image à l'autre, et pageVue() rend la page sans copie
       entreeCarnet.rang = rangJ2; entreeCarnet.page = carnet.pageVue();
       ecranJ2.carnet(entreeCarnet);
     }
+    // (226 b) la feuille écrite prend sa hauteur ; ce que l'écran annonce, à la vue de cette image
+    if (GLISSE) { feuilleNeuve = hauteurFeuille.image(d, m, etat, instantImage); vueFeuille.voir(annonce({ etat, vue, scene: sceneVue, services: ressenti.modele.services, camera, d, m })); }
     return tl;
   }
   // (lot U1d, U1-12) entre la scène et son tracé : les étiquettes de la toile que les puces évitent (les fortes en tête :
   // menace, objectif, cœur, Azur), les zones des menaces que la carte de lecture et le panneau Pouls évitent, puis le
   // modèle du HUD ; rend les puces, auxquelles les chiffres de la lentille cèdent (une fonction et des listes reprises)
-  const datees = [], AUCUNE_DATEE = Object.freeze([]);
+  const datees = [], AUCUNE_DATEE = Object.freeze([]), bulleCede = creerBulleCede();
   let mImage = null, sceneVue = null;   // sceneVue : la scène du dernier tracé, lue par le banc (__v2.dessins)
   function avantTrace(s) {
     entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
     // (décision 190 c) là où l'autre toile écrit le temps d'un geste d'Azur ou d'un scalpel : la bulle n'y va pas
     entreeHud.datees = entreeHud.bulle === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees);
+    // (226 b) ni le trait qu'une feuille ouverte annonce ; faute de place, elle attend que la feuille se ferme
+    const A = GLISSE && entreeHud.bulle !== null ? traitAnnonce({ etat: entreeHud.etat, vue, scene: s, services: ressenti.modele.services, camera }) : null;
+    entreeHud.bulle = bulleCede.avant(A, entreeHud.bulle, datees);
     // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
     // de la scène, reprise d'une image à l'autre)
     entreeHud.flocons = s.flocons ?? entreeHud.flocons;
     controle.etiquettes(s.azur ?? null, s, ecranJ2 ? ecranJ2.mots() : null);   // (S1-1d, 153 e) le mot « Azur » et son anneau : une cible du toucher ; (163 c) les autres mots aussi
-    mImage = modeleHud(entreeHud, sortieHud);
+    mImage = modeleHud(entreeHud, sortieHud); bulleCede.apres(A, mImage);
     return mImage.emergences;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], eviterFilet: [], carnet: null, sansTombe: false, muets: null }, sortieHud = {};
@@ -710,7 +721,7 @@ async function demarrer() {
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
-  let dEvitee = null;
+  let dEvitee = null, instantImage = 0;
   const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null, muets: null, premiere: false, trait: null, mot: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
@@ -760,10 +771,10 @@ async function demarrer() {
     }
     S.ticsImage.noter(joues);
     // l'écran
-    controle.image(now, rdt);
+    controle.image(now, rdt); instantImage = now; if (GLISSE) vueFeuille.image(now);
     carnet.avancer(temps);
-    // (S1-2c1, 161 i) son temps attend la fin de l'ordre, et (S1-2c3, 161 h) celle d'une proposition
-    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null || cede(rencontres.bulle())); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle()), signesMontres ? signes : null); }
+    // (S1-2c1, 161 i) son temps attend la fin de l'ordre, (S1-2c3, 161 h) celle d'une proposition, et (226 b) la fermeture d'une feuille dont elle couvrirait le trait
+    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null || cede(rencontres.bulle()) || bulleCede.cede()); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle()) || bulleCede.cede(), signesMontres ? signes : null); }
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;

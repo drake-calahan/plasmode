@@ -476,6 +476,15 @@ export function coeurQuiTraite(vue, org) {
   }
   return meilleur;
 }
+const TRESOR_LU = { t: 0, plafond: 0, jauge: 0, plein: false };
+/**
+ * (Décision 228 e, T2b-12) La seule lecture du Trésor en S pour le bandeau : la ligne du Trésor, sa jauge en millièmes, « Trésor plein : dépense-le » (hud.js) et ce que le gain en dit (gain.js), à la même
+ * trame, arrondis comme ils s'écrivent. `r` : le rang du cœur. Rend un objet réutilisé, à lire tout de suite.
+ */
+export function lireTresor(vue, r) {
+  const b = r * CO_LARGEUR, L = TRESOR_LU; L.t = Math.round(vue.coeurs[b + CO_TRESOR]) | 0; L.plafond = Math.round(vue.coeurs[b + CO_PLAFOND]) | 0; L.plein = L.plafond > 0 && L.t >= L.plafond;
+  L.jauge = L.plein ? 1000 : L.plafond > 0 ? Math.max(0, Math.min(999, Math.round(1000 * L.t / L.plafond))) | 0 : 0; return L;
+}
 /** (Lot I4) Le trésor en k du cœur de rang r (champ 11). */
 export const tresorCoeur = (vue, r, k) => (r >= 0 ? vue.coeurs[r * CO_LARGEUR + CO_TRESOR + k] : 0);
 

@@ -59,6 +59,7 @@ import {
 import { structuresAutres, observateurDe, resteMenace } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
+import { suivreFlocon } from './compte-detour.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
 import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM, CO_X, CO_TRESOR, BI_SURPLUS } from './lecteur-trame.js';
@@ -361,7 +362,10 @@ export const ANCRAGES_ACTE_I = Object.freeze({
     }
     return false;
   }),
-  'detour.gagne': evenement(E.lieuGagne),
+  // (226 c) le flocon riche depuis la première coupe (suivreFlocon) : resté relié, relié à temps, ou plus relié à la fin
+  'detour.gagne': evenement(E.lieuGagne, (a1, a2, a3, ctx) => !ctx.flocon.lache),
+  'detour.gagne.relie': evenement(E.lieuGagne, (a1, a2, a3, ctx) => ctx.flocon.lache && !ctx.flocon.perdu),
+  'detour.gagne.perdu': evenement(E.lieuGagne, (a1, a2, a3, ctx) => ctx.flocon.perdu),
   'detour.perdu': evenement(E.lieuPerdu),
   'contact.debut': Object.freeze({ debut: true }),
   'contact.noue.aparte': evenement(E.contactNoue),
@@ -468,7 +472,7 @@ const secondeVivante = def => VIVANTES[def.grandeurs.find(n => VIVANTES[n] !== u
 function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
   const declenchees = new Set(), attente = [], file = [], historique = [];
   let pageOuverte = null;
-  const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {}, vivres: creerSuiviVivres() };
+  const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {}, vivres: creerSuiviVivres(), flocon: { lache: false, perdu: false } };
   // décision 68 (a) du J3 : les successions du joueur lues dans la trame (coeurSuccede, code 59 : a1 cœur, a2 cellule, a3
   // organisme) ; leur ligne vient de ressenti.js, à chacune (S1-1d ; avant, `<lieu>.succession` à la première, décision 74 b)
   const successions = [];
@@ -504,6 +508,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
     derniereVue = vue;
     avancer(temps);
     ctx.notions = Array.isArray(ecran?.notions) ? ecran.notions : [];
+    suivreFlocon(vue, premiere, ctx.flocon);
     const V = vue.evenements;
     // les puces : les premières apparitions du joueur (événement structure), les structures des rivales (champ 32)
     for (let r = 0; r < EV_LIGNES; r++) {

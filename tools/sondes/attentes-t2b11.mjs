@@ -9,6 +9,7 @@
 //   rien    le flocon tient, la coupe annoncée ne l'emporterait pas, aucun ordre ne progresse et le Trésor est plein : rien n'est demandé.
 // Une attente : au moins ATTENTE secondes de suite en « rien » ou « gagne ». `tot` : le tic où la partie finirait si la victoire se disait dès que la dernière fenêtre a vu le flocon tenu TENUES[k] secondes
 // de suite, tenu à cette seconde ; -1 si cela n'arrive pas. `--sans` : à chaque attente en « rien », la même partie sans plus aucun ordre dès son début : [début, durée, la fenêtre qui suit est tenue].
+// (Lot T2b-12) La fin des vingt secondes est devenue la règle (décision 226 a) : la sonde joue le lieu sans elle, celle qu'elle jugeait ; attentes-t2b12.mjs joue les deux.
 import { pathToFileURL } from 'node:url';
 import { avancerPartie, creerPartie, etatPartie, mondeDe } from '../../src/jeu/partie.js';
 import { lireLieu } from '../automates/scriptes.mjs';
@@ -47,9 +48,11 @@ export function etatDe(m, lieu, stocks) {
   if (t > o.prelevements[fin]) return 'rien';
   const c = chemin(m, g, new Set()); return c === null || chemin(m, g, new Set(c.slice(PRES, -PRES))) === null ? 'faire' : 'rien';
 }
+/** Le Détour sans la fin des vingt secondes (objectif.suite) : la règle d'avant la décision 226 a. */
+export function detourSansSuite() { const l = lireLieu('detour'), { suite, ...objectif } = l.objectif; return { ...l, objectif }; }
 /** La partie de `joueur` à la graine `graine`, jusqu'à son issue. */
 export function attentes(joueur, graine, sans = false) {
-  const lieu = lireLieu('detour'), ordres = joueur === 'neuf' ? ORDRES.map(([tic, c]) => ({ tic, commande: c })) : journalDe('detour', graine, JOUEURS[joueur] ? { lieu: 'detour', decider: JOUEURS[joueur]() } : null).ordres;
+  const lieu = detourSansSuite(), ordres = joueur === 'neuf' ? ORDRES.map(([tic, c]) => ({ tic, commande: c })) : journalDe('detour', graine, JOUEURS[joueur] ? { lieu: 'detour', decider: JOUEURS[joueur]() } : null).ordres;
   const r = { joueur, graine, ...suivre(lieu, graine, ordres) }; if (sans) r.sans = r.attentes.filter(a => a[2] === 'rien').map(([t, n]) => [t, n, tenueSans(lieu, graine, ordres, 10 * t)]);
   return r;
 }

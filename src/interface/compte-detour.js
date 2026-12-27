@@ -2,7 +2,7 @@
 // À chaque coupe du scalpel, lu dans la seule trame : ce qui s'est détaché, et le second chemin déjà rompu qui l'aurait tenu (boucle.js) ; ou, rien de détaché, le passage de ton Relier qui contourne
 // la coupe, ou l'autre chemin. Puis, d'une part détachée, quand elle est recousue et par quoi. ressenti.js le nourrit ; textes/fins.js (lignesDetour) l'écrit.
 import { JOUEUR, VIDE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR,
-  CO_LIGNES, GENRES_ANNONCE, OBJECTIFS, OB_ID, OB_GISEMENT, GI_NUMERO, GI_LARGEUR, PP_N, PP_PREMIER } from './lecteur-trame.js';
+  CO_LIGNES, GENRES_ANNONCE, OBJECTIFS, OB_ID, OB_PROGRES, OB_ETAPE, OB_GISEMENT, GI_NUMERO, GI_LARGEUR, PP_N, PP_PREMIER } from './lecteur-trame.js';
 import { DETOUR_BOUCLE } from './boucle.js';
 import { cheminRelier } from './relier.js';
 import { gisementDe, observateurDe } from './vue-ecran.js';
@@ -12,17 +12,27 @@ export const PART_MIN = 5;
 /** Un Appel posé après la coupe a recousu la part s'il est à tant de cases au plus de la cellule qui la rejoint. */
 export const PRES_APPEL = 8;
 const DX = [1, -1, 0, 0, 1, -1, 1, -1], DY = [0, 0, 1, -1, 1, 1, -1, -1];
+/**
+ * (Lot T2b-12, décision 226 c) Le flocon riche depuis la première coupe, lu au progrès de l'objectif (champ 14 : un multiple de 500 millièmes quand il est délié). `S.lache` : il a été vu délié ;
+ * `S.perdu` : il l'était à la dernière trame d'avant la victoire. `premiere` : la première trame vue ; reprise d'une sauvegarde après la coupe, elle ne dit pas ce qui l'a précédée, et « resté relié »
+ * ne se dit pas. compte-detour.js le garde pour la carte de fin, carnet.js pour sa ligne.
+ */
+export function suivreFlocon(vue, premiere, S) {
+  const O = vue.objectif, p = O[OB_PROGRES]; if ((O[OB_ID] | 0) !== OBJECTIFS.relie || O[OB_ETAPE] < 1) return;
+  if (premiere) S.lache = true;
+  if (p < 1000) { S.perdu = p % 500 === 0; if (S.perdu) S.lache = true; }
+}
 /** Les ruptures d'un second chemin qu'on garde, les dernières. */
 const ROMPUS_MAX = 12;
 
 /**
  * Le suivi d'une partie : `trame(vue, perdue)` à chaque trame, dans l'ordre (`perdue` : la boucle perdue à ce tic, ou null ; `boucles` : son suivi, creerBoucles) ; `compte.coupes`, une ligne par coupe dont il
  * y a quelque chose à dire, `{ genre, t }` : 'detache' ({ n, flocon, rompu : le tic où le second chemin s'est rompu, −1 sinon, recousue : son tic, −1 sinon, reste : combien de ses cellules, par : 'poussee',
- * 'relier', 'appel' ou null }), 'contourne' ({ pose : le tic de ton ordre, entier : rien ne s'est détaché }), 'second'.
+ * 'relier', 'appel' ou null }), 'contourne' ({ pose : le tic de ton ordre, entier : rien ne s'est détaché }), 'second' ; `compte.lache` et `compte.perdu` : le flocon riche depuis la première coupe (suivreFlocon).
  */
 export function creerCompteDetour(boucles) {
-  const compte = { coupes: [] }, passages = new Map(), epingles = new Int32Array(EP_LIGNES * EP_LARGEUR), O = {}; let rompus = [], attente = [], avant = null, file = null, d = null, dernier = -1, suite = false;
-  function vider() { compte.coupes.length = 0; passages.clear(); rompus = []; attente = []; suite = false; }
+  const compte = { coupes: [], lache: false, perdu: false }, passages = new Map(), epingles = new Int32Array(EP_LIGNES * EP_LARGEUR), O = {}; let rompus = [], attente = [], avant = null, file = null, d = null, dernier = -1, suite = false;
+  function vider() { compte.coupes.length = 0; compte.lache = false; compte.perdu = false; passages.clear(); rompus = []; attente = []; suite = false; }
   function pas(vue, i, v) {
     const { W, H, proprio: P } = vue, x = i % W, y = (i - x) / W, a = x + DX[v], b = y + DY[v];
     return a < 0 || b < 0 || a >= W || b >= H || (v >= 4 && (P[y * W + a] > JOUEUR || P[b * W + x] > JOUEUR)) ? -1 : b * W + a;
@@ -96,6 +106,7 @@ export function creerCompteDetour(boucles) {
     trame(vue, perdue) {
       if (vue.tic < dernier) vider();
       if ((vue.objectif[OB_ID] | 0) !== OBJECTIFS.relie) return;
+      suivreFlocon(vue, !suite, compte);
       if (avant === null || avant.length !== vue.N) { avant = new Uint8Array(vue.N); file = new Int32Array(vue.N); d = new Int32Array(vue.N); suite = false; }
       const neuve = vue.tic !== dernier, E = vue.evenements; let coupee = false; dernier = vue.tic; if (!neuve) return;
       for (let b = 0; b < EV_LIGNES * EV_LARGEUR; b += EV_LARGEUR) {

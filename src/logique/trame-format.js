@@ -228,7 +228,7 @@ export const REPU_PROVISOIRE = 8;
 export const BI_REVENU = 0, BI_ENTRETIEN = 1, BI_PERTES = 2, BI_ECHANGES = 3, BI_SURPLUS = 4, BI_ARRONDI = 5, BI_ECART = 6, BI_LARGEUR = 7, BI_LIGNES = 3;
 /** L'ordre des nutriments des blocs (champs 11, 12 et 18). */
 export const NUTRIMENTS = Object.freeze(['S', 'P', 'M']);
-/** Champ 14 : identifiant (OBJECTIFS), progrès, cible n, fin datée en tics (−1 sans fin). */
+/** Champ 14 : identifiant (OBJECTIFS), progrès, cible n, fin datée en tics (−1 sans fin) ; (décision 226 a) au Détour, le flocon tenu après la dernière coupe, le tic où il gagnerait (objectifs.js, finObjectif). */
 export const OB_ID = 0, OB_PROGRES = 1, OB_CIBLE = 2, OB_FIN = 3;
 /** (Lot U1a du J3, décision 125 b) Champ 14 : le gisement visé (relie, tenir ; −1 sinon) et les prélèvements passés (relie ;
  * −1 sinon), le nombre de tics t_p du lieu déjà joués. */

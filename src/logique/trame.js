@@ -60,6 +60,7 @@ import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireComptes } from './comptes.js';
 import { ecrireRelations } from './troc.js';
+import { finObjectif } from './lieux/objectifs.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { cheminDuCoeur, coeurIrait, plafondCoeur, partsPromises, PROMESSES, DELAI_SECOND } from './coeur.js';
 import { plaiesVisees, solEnPlaie, porteeLame } from './coupe.js';
@@ -476,7 +477,7 @@ export function ecrireTrame(E, rang) {
   const ob = v.objectif, objectif = lieu ? lieu.objectif : null;
   ob[0] = objectif !== null && aCle(OBJECTIFS, objectif.type) ? OBJECTIFS[objectif.type] : 0;
   // cible : n des flocons ; 1 000 pour les types 2 à 5, dont le progrès est en millièmes (décision 77 d du cahier du jalon 2)
-  ob[1] = objectif !== null ? lieu.etatObjectif.progres : 0; ob[2] = objectif === null ? 0 : ob[0] === OBJECTIFS.flocons ? objectif.n : 1000; ob[3] = lieu ? lieu.fin : -1;
+  ob[1] = objectif !== null ? lieu.etatObjectif.progres : 0; ob[2] = objectif === null ? 0 : ob[0] === OBJECTIFS.flocons ? objectif.n : 1000; ob[3] = lieu ? finObjectif(lieu, monde.tic) : -1;
   // (lot U1a du J3, U1-3, décision 125 b) le gisement visé par relie et tenir (son numéro, celui des champs 7 et 8), −1
   // sinon ; les prélèvements passés de relie (les t_p déjà joués), −1 sinon
   const typeOb = objectif !== null ? objectif.type : '';

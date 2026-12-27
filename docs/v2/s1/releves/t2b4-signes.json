@@ -5,77 +5,85 @@
 "1400x966": {
 "images": 146839,
 "pres": 0,
-"sur": 5.6,
+"sur": 5.7,
 "comptes": 14792,
-"muets": 0,
+"muets": 0.4,
 "minutes": 1269,
 "tours": {
-"parMinute": 1.27,
+"parMinute": 1.24,
 "avec": {
 "mediane": 2,
-"p95": 19,
-"pire": 42
+"p95": 22,
+"pire": 49
 }
 },
 "sautent": {
-"combat": 2450,
-"coupeAzur": 75,
-"coeurAzur": 714,
-"part": 194,
-"bras": 1111,
-"ordreAzur": 30,
-"mange": 61,
+"combat": 2148,
+"perte": 480,
+"coeurAzur": 1180,
+"coupeAzur": 106,
+"bras": 1191,
+"suite": 340,
+"part": 243,
+"ordreAzur": 31,
+"mange": 86,
 "coeur": 8
 },
 "fleches": {
 "muettes": 0.1,
-"touche": 48.5,
-"trait": 51.5,
-"perdant": 0.6
+"touche": 62.8,
+"trait": 37.2,
+"perdant": 0.6,
+"motsMuets": 0.3,
+"motsLoin": 26.9
 },
 "sauts": {
 "mediane": 2,
-"p95": 15,
-"pire": 29,
-"tenu": 61
+"p95": 18,
+"pire": 35,
+"tenu": 58.5
 }
 },
 "823x707": {
 "images": 146839,
 "pres": 0,
-"sur": 5.7,
+"sur": 5.8,
 "comptes": 14792,
-"muets": 0,
+"muets": 0.4,
 "minutes": 1267,
 "tours": {
-"parMinute": 1.27,
+"parMinute": 1.24,
 "avec": {
 "mediane": 2,
-"p95": 20,
-"pire": 42
+"p95": 21,
+"pire": 43
 }
 },
 "sautent": {
-"ordreAzur": 45,
-"combat": 2444,
-"coupeAzur": 74,
-"coeurAzur": 723,
-"bras": 1103,
-"part": 200,
-"coeur": 13,
-"mange": 54
+"ordreAzur": 47,
+"combat": 2122,
+"perte": 475,
+"coeurAzur": 1132,
+"coupeAzur": 111,
+"bras": 1182,
+"suite": 332,
+"part": 248,
+"coeur": 16,
+"mange": 67
 },
 "fleches": {
 "muettes": 0.1,
-"touche": 53.2,
-"trait": 46.8,
-"perdant": 0.2
+"touche": 66.9,
+"trait": 33.1,
+"perdant": 0.3,
+"motsMuets": 0.3,
+"motsLoin": 24.4
 },
 "sauts": {
-"mediane": 1,
-"p95": 15,
+"mediane": 2,
+"p95": 17,
 "pire": 33,
-"tenu": 60.3
+"tenu": 58.6
 }
 },
 "390x844": {
@@ -83,43 +91,47 @@
 "pres": 0,
 "sur": 6.1,
 "comptes": 14792,
-"muets": 0,
+"muets": 0.4,
 "minutes": 1269,
 "tours": {
-"parMinute": 1.24,
+"parMinute": 1.2,
 "avec": {
 "mediane": 2,
-"p95": 18,
+"p95": 21,
 "pire": 51
 }
 },
 "sautent": {
-"ordreAzur": 102,
-"combat": 2112,
-"coupeAzur": 38,
-"coeurAzur": 751,
-"bras": 934,
-"part": 241,
-"mange": 69,
+"ordreAzur": 99,
+"combat": 1839,
+"suite": 266,
+"perte": 412,
+"coupeAzur": 54,
+"coeurAzur": 1262,
+"bras": 1051,
+"part": 345,
 "morsureAzur": 1,
-"coeur": 17
+"mange": 127,
+"coeur": 20
 },
 "fleches": {
-"muettes": 1.2,
-"touche": 65.9,
-"trait": 34.1,
-"perdant": 0.6
+"muettes": 1.3,
+"touche": 77.9,
+"trait": 22.1,
+"perdant": 0.4,
+"motsMuets": 1.4,
+"motsLoin": 27.2
 },
 "sauts": {
 "mediane": 2,
-"p95": 13,
-"pire": 33,
-"tenu": 60.8
+"p95": 16,
+"pire": 39,
+"tenu": 58.6
 }
 }
 },
 "bras": {
-"arretes": 30556.5,
+"arretes": 30567,
 "sans": 166.5,
 "part": 0.5,
 "cas": 39,
@@ -132,25 +144,25 @@
 },
 "premieres": {
 "avance": {
-"parties": 159,
-"dites": 159,
-"attente": 2,
-"attenteP95": 43,
-"redites": 64
+"parties": 160,
+"dites": 153,
+"attente": 1,
+"attenteP95": 66,
+"redites": 96
 },
 "recule": {
 "parties": 145,
-"dites": 145,
-"attente": 2,
-"attenteP95": 47,
-"redites": 70
+"dites": 142,
+"attente": 1,
+"attenteP95": 118,
+"redites": 88
 },
 "attend": {
 "parties": 125,
 "dites": 113,
 "attente": 2,
-"attenteP95": 77,
-"redites": 70
+"attenteP95": 66,
+"redites": 72
 },
 "passe": {
 "parties": 160,
@@ -162,23 +174,23 @@
 "bloque": {
 "parties": 135,
 "dites": 135,
-"attente": 6,
-"attenteP95": 68,
-"redites": 38
+"attente": 5,
+"attenteP95": 39,
+"redites": 42
 },
 "coupe": {
 "parties": 115,
 "dites": 108,
 "attente": 2,
 "attenteP95": 41,
-"redites": 15
+"redites": 14
 },
 "ciseaux": {
 "parties": 129,
-"dites": 123,
+"dites": 125,
 "attente": 1,
-"attenteP95": 43,
-"redites": 31
+"attenteP95": 45,
+"redites": 26
 },
 "mord": {
 "parties": 1,
@@ -198,7 +210,7 @@
 "parties": 120,
 "dites": 119,
 "attente": 2,
-"attenteP95": 24,
+"attenteP95": 22,
 "redites": 3
 },
 "mange": {
@@ -213,14 +225,14 @@
 "dites": 68,
 "attente": 2,
 "attenteP95": 69,
-"redites": 15
+"redites": 16
 },
 "second": {
 "parties": 26,
 "dites": 26,
 "attente": 2,
-"attenteP95": 14,
-"redites": 0
+"attenteP95": 17,
+"redites": 2
 },
 "secondAzur": {
 "parties": 7,

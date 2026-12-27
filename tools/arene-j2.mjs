@@ -141,10 +141,15 @@ function ligneDe({ critere, lieu, automate, variante, graine, duree }, { P, ticG
 const struct = (type, classe = null) => e => e.type === 'structure' && e.org === 1 && e.structure === type
   && (e.genre === 'premier' || e.genre === 'naissance') && (classe === null || e.classe === classe);
 /**
+ * (J2-38, J2-41) Une victoire du Détour aux tics que la règle permet : de 5 600, vingt secondes tenues après la dernière coupe (décision 226 a), à 6 290, la fin de la dernière fenêtre (décision 87 c ;
+ * avant 226 a, seul instant possible).
+ */
+export const gagneDetour = l => l.ticGagne >= 5600 && l.ticGagne <= 6290;
+/**
  * Les « Événements mesurés » de chaque chronique (§ 4.3, § 4.4, § 4.5) : instant de la chronique (tics), filtre, rang
  * d'occurrence (la 2e annonce du prélèvement à 6:00, la 2e intervention à 9:00). Une structure « genre 2, type X » est lue
  * comme l'apparition d'une structure de ce type (genre premier ou naissance : la première d'un type est publiée « premier »).
- * La victoire du Détour est datée au tic 6 290, seul instant possible depuis la décision 87 c (la chronique écrit 5 510).
+ * La victoire du Détour est datée au tic 5 600, le plus tôt possible depuis la décision 226 a (6 290, seul instant possible, à la décision 87 c ; la chronique écrit 5 510).
  */
 export const CHRONIQUES = Object.freeze({
   detour: [
@@ -162,7 +167,7 @@ export const CHRONIQUES = Object.freeze({
     { nom: 'gisementEpuise F1', t: 4800, f: e => e.type === 'gisementEpuise' && e.gisement === 1 },
     { nom: 'structure Veine en declin', t: 4800, f: struct('declin') },
     { nom: 'intervention prelevement 2', t: 5400, f: e => e.type === 'intervention' && e.genre === 1, rang: 2 },
-    { nom: 'lieuGagne', t: 6290, f: e => e.type === 'lieuGagne' },
+    { nom: 'lieuGagne', t: 5600, f: e => e.type === 'lieuGagne' },
   ],
   contact: [
     { nom: 'gisementAtteint F1', t: 300, f: e => e.type === 'gisementAtteint' && e.gisement === 1 && e.org === 1 },
@@ -435,12 +440,12 @@ export function agregerJ2(toutes) {
     const n = Object.values(lieux).reduce((a, x) => a + x.parties, 0);
     r['J2-39'] = { lieux, passe: n > 0 && Object.values(lieux).every(x => x.parties > 0 && x.gagnees.length === 0), heures: heures(de(L, 'J2-39')) };
   }
-  // J2-38 : victoire sur chaque graine de 1 à 10 (Le détour : au tic 6 290, seul instant possible, décision 87 c ; ailleurs
-  // avant 6 000 tics) ; publication des 100 graines
+  // J2-38 : victoire sur chaque graine de 1 à 10 (Le détour : du tic 5 600 au tic 6 290, gagneDetour ; ailleurs avant 6 000
+  // tics) ; publication des 100 graines
   {
     const lieux = {};
     for (const lieu of CRITERES_J2['J2-38'].lieux) {
-      const v = de(L, 'J2-38', lieu), ok = l => l.gagne && (lieu === 'detour' ? l.ticGagne === 6290 : l.ticGagne < 6000);
+      const v = de(L, 'J2-38', lieu), ok = l => l.gagne && (lieu === 'detour' ? gagneDetour(l) : l.ticGagne < 6000);
       const dix = v.filter(l => l.graine <= 10);
       lieux[lieu] = { parties: v.length, victoires: v.filter(l => l.gagne).length, dansLeSeuil: v.filter(ok).length, intervalle: v.length ? wilson(v.filter(ok).length, v.length) : null,
         dix: { parties: dix.length, tenues: dix.filter(ok).length, manquees: dix.filter(l => !ok(l)).map(l => [l.graine, l.ticGagne ?? l.issue.cause]) },
@@ -485,8 +490,8 @@ export function agregerJ2(toutes) {
     // tenu au moins une fois dans [3 600, 4 499] » et « sans Poussee, F3 jamais tenu dans [3 600, 4 499] »), « detour cran :
     // Calme, F3 non tenu dans [5 400, 5 519] (18/20 ; partie perdue avant comptee non tenue) » et « detour cran, lecture de
     // la decision 87 : Calme, perd (publie) » ; la Poussée se mesure à Carmin, L3, le cran à Trois cœurs, L6, sous J3-71)
-    const vic = part(det, l => l.ticGagne === 6290);
-    lignes['detour cran : complet, victoire au tic 6 290 (decision 87 c ; 5 510 avant) (18/20)'] = { ...vic, passe: vic.n === 20 && vic.k >= 18 };
+    const vic = part(det, gagneDetour);
+    lignes['detour cran : complet, victoire du tic 5 600 au tic 6 290 (decision 226 a ; 6 290 avant) (18/20)'] = { ...vic, passe: vic.n === 20 && vic.k >= 18 };
     const con = de(L, 'J2-38', 'contact').filter(l => l.graine <= 20);
     // (décision 64 e du J3 : la ligne « contact Trancher : pont d'Azur dans la brèche, D ≥ 0,5·Dmax à 4:00 (16/20) » est
     // retirée : les données d'Azur n'ont pas de Pont ; la mesure pontBreche2400 reste dans les lignes de J2-38)

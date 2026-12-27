@@ -56,7 +56,8 @@ test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grand
   assert.equal(jouer([pouls()])[0].texte, '', 'au premier pouls, l\'écran n\'a rien à comparer');
   assert.equal(dit({ corps: n(44) }).texte, 'Ton corps grandit : + 4 cellules'); assert.equal(dit({ corps: n(41) }).texte, 'Ton corps grandit : + 1 cellule');
   assert.equal(dit({}).texte, 'Ton corps garde du sucre', 'gain + 10, ni cellule ni tissu de plus : le sucre reste en lui');
-  assert.equal(dit({ m: 1.2 }).texte, 'Ton corps épaissit', 'ses quarante cellules prennent 8 S sur 10');
+  // (T2b-12, 5 : le tissu se compte en S, 1,5 par unité ; forme d'avant : m à 1,2, « ses quarante cellules prennent 8 S sur 10 », qui en prennent 12)
+  assert.equal(dit({ m: 1.1 }).texte, 'Ton corps épaissit', 'ses quarante cellules prennent 6 S sur 10, le sucre 4'); assert.equal(dit({ m: 1.2 }).texte, 'Ton corps épaissit', 'elles prennent tout le gain');
   assert.equal(dit({ flocons: { 0: 4 }, m: 1 }, { flocons: { 0: 4 } }).texte, 'Ton corps tient');
   const faim = { flocons: { 0: 0 } };
   assert.equal(dit({ ...faim, corps: n(37) }, faim).texte, 'Ton corps maigrit : − 3 cellules'); assert.equal(dit({ ...faim, m: 0.9 }, faim).texte, 'Ton corps maigrit');
@@ -67,7 +68,8 @@ test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grand
   assert.equal(dit({ corps: n(38) }).texte, 'Ton corps garde du sucre');
   // un second cœur a son Trésor : ce qu'il prend n'est pas du sucre que le corps garde
   const coeurs = t => [{ x: 52, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0] }, { x: 54, y: 52, tresor: [t, 0, 0], plafond: [15, 0, 0] }], lui = o => ({ coeurs: coeurs(0), ...o });
-  const pris = dit(lui({ coeurs: coeurs(12), corps: n(38) }), lui()); assert.equal(pris.texte, 'Ton corps maigrit : − 2 cellules', 'gain + 10, et 12 S au second cœur'); assert.ok(pris.vu.includes('Tes 10 S gagnés vont à tes deux Trésors.'));
+  // (T2b-12, 5 : deux cellules font 3 S, pas 2 ; forme d'avant : 12 S au second cœur, qui en laissent 1 au corps)
+  const pris = dit(lui({ coeurs: coeurs(13), corps: n(38) }), lui()); assert.equal(pris.texte, 'Ton corps maigrit : − 2 cellules', 'gain + 10, et 13 S au second cœur'); assert.ok(pris.vu.includes('Tes 10 S gagnés vont à tes deux Trésors.'));
   assert.equal(dit(lui({ coeurs: coeurs(12), corps: n(38), m: 1.045 }), lui()).texte, 'Ton corps maigrit : − 2 cellules', 'deux cellules de moins, presque le même tissu : il ne « tient » pas (Le détour 10, huit cellules)');
   const un = dit(lui({ coeurs: coeurs(4) }), lui()); assert.equal(un.texte, 'Ton corps garde du sucre'); assert.ok(un.vu.includes('Sur 10 S gagnés, tes deux Trésors en prennent 4, ton corps garde le reste.')); for (const t of [...pris.vu, ...un.vu]) conforme(t);
   assert.equal(dit(lui({ coeurs: coeurs(12) }), lui()).texte, 'Ton corps tient');
@@ -90,16 +92,19 @@ test('194 (a) : au pouls où le scalpel prend, ou celui où une carte est exprim
   const carte = a1 => dits({ tresor: 2, evenements: [{ type: 'expression', a1, a2: 0, a3: 1 }] }).at(-1).texte; assert.equal(carte(F.JOUEUR), 'Ton corps tient', 'son prix sort du Trésor, il n\'est pas resté dans le corps'); assert.equal(carte(AZUR), 'Ton corps garde du sucre');
 });
 
-test('194 (a) : la ligne du Trésor dit s\'il monte, baisse ou reste ; quand le gain est positif et que le cœur n\'a pas de quoi le remplir, que rien n\'y arrive', () => {
+// (décision 228 e, T2b-12 : « rien n'y arrive », le sens 4, se lisait contre « + 3 S par pouls » ; la ligne dit où va le gain, que le cœur ait eu de quoi ou non ; forme d'avant : 4 quand le cœur n'avait jamais eu
+// de quoi, 3 sinon ; ici le corps garde le sucre, sens 5 ; la feuille, elle, dit toujours « Rien n'arrive » dans le même cas qu'avant)
+test('194 (a) : la ligne du Trésor dit s\'il monte, baisse ou reste ; quand le gain est positif et que le Trésor ne bouge pas, où va le gain', () => {
   const dit = (tresor, o = {}, avant = 6) => jouer([pouls({ tresor: avant, phi: 0.4 }), pouls({ tresor, phi: 0.4, ...o })]).at(-1);
-  assert.equal(dit(9).tresor, 1); assert.equal(dit(4).tresor, 2); assert.equal(dit(6).tresor, 4); assert.equal(dit(6, { flocons: { 0: 0 } }).tresor, 3, 'le gain est négatif : il reste, sans plus');
-  assert.equal(dit(6, { phi: 0.7 }).tresor, 3, 'le cœur a de quoi : ce qui y entre en sort'); assert.equal(dit(15, {}, 15).tresor, 0, 'plein : rien à dire de plus');
+  assert.equal(dit(9).tresor, 1); assert.equal(dit(4).tresor, 2); assert.equal(dit(6).tresor, 5); assert.equal(dit(6, { flocons: { 0: 0 } }).tresor, 3, 'le gain est négatif : il reste, sans plus');
+  assert.ok(!dit(6, { flocons: { 0: 0 } }).vu.some(t => t.startsWith('Rien n\'arrive')), 'la feuille non plus n\'y cherche pas un gain');
+  assert.equal(dit(6, { phi: 0.7 }).tresor, 5); assert.ok(!dit(6, { phi: 0.7 }).vu.some(t => t.startsWith('Rien n\'arrive')), 'le cœur a de quoi : ce qui y entre en sort'); assert.equal(dit(15, {}, 15).tresor, 0, 'plein : rien à dire de plus');
   assert.equal(jouer([pouls({ tresor: 6 })])[0].tresor, 0, 'au premier pouls, rien à comparer');
   // le cœur a eu de quoi au milieu du pouls : quelque chose est arrivé au Trésor, et reparti
-  assert.equal(jouer([pouls({ tresor: 6, phi: 0.4 }), pouls({ tresor: 6, phi: 0.4 })], { entre: k => (k === 1 ? [{ decalage: 30, phi: 0.8 }] : []) }).at(-1).tresor, 3);
+  assert.equal(jouer([pouls({ tresor: 6, phi: 0.4 }), pouls({ tresor: 6, phi: 0.4 })], { entre: k => (k === 1 ? [{ decalage: 30, phi: 0.8 }] : []) }).at(-1).vu.some(t => t.startsWith('Rien n\'arrive')), false);
   assert.ok(dit(6).vu.includes('Rien n\'arrive à ton Trésor : ton corps boit le sucre avant ton cœur.')); assert.ok(!dit(9).vu.some(t => t.startsWith('Rien n\'arrive')));
   // entre deux pouls, la ligne suit le Trésor : il monte, elle le dit à la trame même
-  const r = creerRessenti(), lecteur = F.creerLecteur(); jouer([pouls({ tresor: 6 }), pouls({ tresor: 6 })], { r, lecteur }); assert.equal(r.modele.gain.tresor, 3);
+  const r = creerRessenti(), lecteur = F.creerLecteur(); jouer([pouls({ tresor: 6 }), pouls({ tresor: 6 })], { r, lecteur }); assert.equal(r.modele.gain.tresor, 5);
   r.trame(vueDe(lecteur, pouls({ tresor: 7 }), 130)); assert.equal(r.modele.gain.tresor, 1);
 });
 
@@ -352,10 +357,10 @@ test('194 (a, b, c) : en paysage, le panneau porte la rangée du gain, le Tréso
     r('economie').declencher('click'); assert.deepEqual(clics, [['bilan']]);
     image(GAIN({ texte: 'Flocon riche te nourrit : + 8 S', ton: 'hausse', tresor: 1 })); assert.equal(r('economie-cause').getAttribute('data-ton'), 'hausse'); assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor monte à 7 / 15 S');
     image(GAIN({ texte: 'Ton corps tient', tresor: 3 })); assert.equal(r('economie-cause').getAttribute('data-ton'), 'etat'); assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor reste à 7 / 15 S');
-    image(GAIN({ texte: 'Ton corps tient', tresor: 4 })); assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor 7 / 15 S : rien n\'y arrive'); assert.equal(r('economie-jauge').hidden, true, 'ses mots prennent la place de la jauge');
+    image(GAIN({ texte: 'Ton corps tient', tresor: 4 })); assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor 7 / 15 S : le gain va au corps'); assert.equal(r('economie-jauge').hidden, true, 'ses mots prennent la place de la jauge');
     image(GAIN({})); assert.equal(r('economie-cause').hidden, true); assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor 7 / 15 S'); image(null); assert.equal(r('economie-cause').hidden, true);
   }
-  for (const t of ['Trésor baisse à 7 / 15 S', 'Trésor monte à 7 / 15 S', 'Trésor reste à 7 / 15 S', 'Trésor 7 / 15 S : rien n\'y arrive']) conforme(t);
+  for (const t of ['Trésor baisse à 7 / 15 S', 'Trésor monte à 7 / 15 S', 'Trésor reste à 7 / 15 S', 'Trésor 7 / 15 S : le gain va au corps', 'Trésor 7 / 15 S : le corps garde le sucre']) conforme(t);
   // la rangée ne va jamais à la ligne, le signe se touche sur 44 px, une chute ne porte pas la couleur d'une hausse
   assert.match(STYLE, /\.economie\.u1 \{[^}]*white-space: nowrap/); assert.doesNotMatch(/\.hud \.economie \.cause \{([^}]*)\}/.exec(STYLE)[1], /white-space: normal|max-width/); assert.match(/\.economie \.ouvrir::after \{([^}]*)\}/.exec(STYLE)[1], /height: calc\(44px/);
   assert.notEqual(/\.cause\[data-ton="perte"\][^{]*\{ color: (#\w+)/.exec(STYLE)[1], /\.cause\[data-ton="hausse"\][^{]*\{ color: (#\w+)/.exec(STYLE)[1]);
@@ -378,7 +383,8 @@ test('194 (a, b, c) : au portrait, la rangée est sous l\'addition, et l\'ouvre 
   const A = d.places.addition, P = m.gain.place, O = d.places.objectif; assert.deepEqual([P.x, P.y, P.l], [A.x, A.y + A.h, A.l]); assert.ok(P.x + P.l <= O.x && P.y + P.h <= d.disque.cy - d.disque.rayon, 'dans le bandeau : ni sur l\'Objectif, ni sur le disque');
   r('gain').declencher('click'); assert.deepEqual(clics, [['bilan']]);
   image(GAIN({ texte: 'Ton corps tient', tresor: 4 })); assert.equal(net(r('gain').textContent), 'Ton corps tient'); assert.equal(net(r('tresor-texte').textContent), 'reste à 7 / 15 S'); image(GAIN({})); assert.equal(r('gain').hidden, true); assert.equal(net(r('tresor-texte').textContent), '7 / 15 S');
-  const repu = ecranA(TAILLES[2], { coeurs: [{ x: 52, y: 52, tresor: [7, 0, 0], plafond: [15, 0, 0], repu: 1 }] });
+  // (T2b-12, 4 : « Cœur repu » ne se dit plus sous neuf dixièmes du plafond ; forme d'avant : un Trésor à 7 sur 15, que la règle n'écrit repu qu'à la trame où une Poussée se paie)
+  const repu = ecranA(TAILLES[2], { coeurs: [{ x: 52, y: 52, tresor: [14, 0, 0], plafond: [15, 0, 0], repu: 1 }] });
   repu.image(GAIN({ texte: 'Ton corps tient' })); assert.equal(repu.r('gain').hidden, true); assert.equal(repu.r('alterne').hidden, false); repu.image(CAUSE); assert.equal(repu.r('gain').hidden, false); assert.equal(repu.r('alterne').hidden, true);
   // une menace tient cet étage : la cause prend la place de l'addition, le temps d'être lue ; l'état du corps se tait
   const menace = ecranA(TAILLES[2], { j2: { ...codeAzur(40, 12), mercisCicatrices: [[2, 0, 480, 1]] } }); m = menace.image(CAUSE); assert.ok(m.menace, 'l\'essai veut une menace');
