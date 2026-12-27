@@ -140,7 +140,7 @@ test('254 b 1 : ni une bulle ni un refus ne s\'écrivent sur une fiche ouverte :
   }
   const p = page([360, 740], BARRES.dedale), ligne = () => { const r = p.un('refus'); return { x: parseFloat(r.style.left), y: parseFloat(r.style.top), l: parseFloat(r.style.width), h: parseFloat(r.style.height) }; }; p.refus = { texte: 'Aucun Appel libre : lève une épingle.' };
   p.image({ feuille: null }, []); p.image(ETATS.feuille, FICHES.epingle); p.image(ETATS.feuille, FICHES.epingle); assert.ok(p.d.places.feuille.y < p.d.places.lentille.y, 'la fiche haute'); assert.ok(!croise(ligne(), p.d.places.puces) && !croise(ligne(), p.d.places.feuille), `${JSON.stringify(ligne())} sur ${JSON.stringify(p.d.places.puces)}`);
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /bulleCede\.apres\(A, mImage, d === null \? null : d\.places\.feuille\);/);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /bulleCede\.apres\(A, mImage, d === null \? null : d\.places\.feuille, gardeSortie\);/);
 });
 
 test('254 b 1 : la hauteur ne se cherche qu\'une fois : une image où rien ne change lit la fiche et n\'écrit rien, et une ligne de plus ne la fait pas sauter de part et d\'autre de la rangée', () => {

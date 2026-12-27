@@ -211,12 +211,16 @@ const surFiche = (q, b) => q.x < b.x + b.l && b.x < q.x + q.l && q.y < b.y + b.h
 /**
  * La bulle et le trait qu'une feuille annonce (`A` : traitAnnonce, null si rien n'est ouvert). `avant(A, bulle, datees)`, avant le modèle du HUD : la bulle à montrer, et dans `datees` ce qu'elle évite.
  * `apres(A, m, fiche)`, après lui : si elle n'a trouvé de place que sur le trait, ou sur la fiche ouverte elle-même (`fiche`, sa place ; 254 b 1), elle attend que la feuille se ferme ; `cede()` : vrai pendant ce temps, qui ne compte pas pour elle (rencontres.js).
+ * (Tâche T2b-20, 254 b 6) `garde` : l'ouverture du dédale et sa flèche (reperes.js), null sans elles ; la bulle s'en écarte, feuille ou non ; sans autre place, elle attend, et revient quand il y en a une.
  */
 export function creerBulleCede() {
   let cede = false;
   return {
-    avant(A, bulle, datees) { if (A === null) cede = false; else if (!cede && bulle !== null) eviterTrait(A.trait, datees); return cede ? null : bulle; },
-    apres(A, m, fiche = null) { if (A !== null && m.bulle !== null && (surTrait(A.trait, m.bulle) || (fiche !== null && surFiche(fiche, m.bulle)))) { m.bulle = null; cede = true; } },
+    avant(A, bulle, datees, garde = null) { if (A === null) cede = false; else if (!cede && bulle !== null) eviterTrait(A.trait, datees); if (garde !== null && bulle !== null) datees.push(garde); return cede ? null : bulle; },
+    apres(A, m, fiche = null, garde = null) {
+      if (m.bulle === null) return;
+      if ((A !== null && (surTrait(A.trait, m.bulle) || (fiche !== null && surFiche(fiche, m.bulle)))) || (garde !== null && surFiche(garde, m.bulle))) { m.bulle = null; cede = true; }
+    },
     cede: () => cede,
   };
 }
