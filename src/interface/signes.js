@@ -32,6 +32,7 @@ import { filetDit } from './filet-coeur.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
 import { creerNoms, DEMI_CROIX } from './noms-carte.js';
+import { creerChair } from './chair-vue.js';
 import { ETATS_BRAS, COMBAT_PARLE, MOT_LU, RETOUR } from './etat-bras.js';
 import { NUMEROS } from './numeros.js';
 import { motDuBras as motEtat, ligneDuBras } from './textes/mots-bras.js';
@@ -741,8 +742,9 @@ export function creerSignes() {
     for (let k = 0; k < enceinte.length; k++) { const i = enceinte[k], x = i % W, y = (i - x) / W, d = (x - cx) ** 2 + (y - cy) ** 2; if (d < mieux && ici(murVu, x, y) !== null) { mieux = d; la = i; } }
     return la < 0 ? null : ici(murVu, la % W, (la - la % W) / W);
   }
-  // la chair sombre d'une rivale, coupée de son cœur : celle que l'écran nomme (ressenti.js, restes), quand elle se voit, six cellules d'un seul tenant : une miette usait la phrase pour rien ; une part à qui un second cœur est promis a son signe et sa phrase
-  function laGrise() { const o = modele.restes.length > 0 ? modele.restes[0] : null; return o === null || o.compte === true || o.taille < CHAIR_VUE ? null : ici(griseVue, o.x, o.y); }
+  // la chair sombre d'une rivale, coupée de son cœur : celle que l'écran nomme (ressenti.js, restes), quand elle se voit, six cellules d'un seul tenant : une miette usait la phrase pour rien ; une part à qui un second cœur est promis a son signe et sa phrase. Montrée dans le gros de la part (chair-vue.js)
+  const gros = creerChair();
+  function laGrise() { const o = modele.restes.length > 0 ? modele.restes[0] : null; if (o === null || o.compte === true || o.taille < CHAIR_VUE) return null; const i = gros(vue, o.x, o.y), x = i % vue.W; return i < 0 ? null : ici(griseVue, x, (i - x) / vue.W); }
   let gardee = false;
   const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), lieu = () => ({ cle: -1, wx: 0.5, wy: 0.5, x: 0.5, y: 0.5, l: 0.5, h: 0.5, classe: 0 }), coupee = lieu(), odeur = lieu(), repasVu = lieu(), murVu = lieu(), griseVue = lieu();
   function lirePremiers() {

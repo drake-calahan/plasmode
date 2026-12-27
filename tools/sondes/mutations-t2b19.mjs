@@ -15,7 +15,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const A1 = 'src/interface/textes/acte1.js', GA = 'src/interface/textes/gain.js', GI = 'src/interface/gain.js', EV = 'src/interface/textes/eveil.js', OR = 'src/interface/textes/ordres.js', RE = 'src/interface/textes/ressenti.js', TS = 'src/interface/textes/signes.js',
   HU = 'src/interface/hud.js', BA = 'src/interface/barre.js', E2 = 'src/interface/ecran-j2.js', SI = 'src/interface/signes.js', PR = 'src/interface/premieres.js', VU = 'src/interface/vue-ecran.js', lot = ['tests/panneaux-249.test.mjs'],
-  PN = 'src/interface/pression.js', VA = 'src/interface/vivres-azur.js', LU = 'src/interface/lieu-usure.js', CO = 'src/interface/controle.js', JP = 'src/jeu/principal.js', mots = ['tests/mots-251.test.mjs'], presse = ['tests/pression-203.test.mjs'];
+  CH = 'src/interface/chair-vue.js', PN = 'src/interface/pression.js', VA = 'src/interface/vivres-azur.js', LU = 'src/interface/lieu-usure.js', CO = 'src/interface/controle.js', JP = 'src/jeu/principal.js', mots = ['tests/mots-251.test.mjs'], presse = ['tests/pression-203.test.mjs'];
 
 const MUTATIONS = [
   ['B1', 'au téléphone, la ligne perd le mot Trésor', GA, '? 0 : sens](nombre));', '? 0 : sens](nombre)).slice(etroit ? 7 : 0);', lot],
@@ -59,6 +59,10 @@ const MUTATIONS = [
   ['F13', 'deux cellules de mur suffisent de chaque côté', SI, 'PAN = 6;', 'PAN = 2;', lot],
   ['F14', 'un mur trop court n\'a pas de phrase', SI, 'if (m > 0) enceinte.length = m;', 'enceinte.length = m;', lot],
   ['F15', 'un seul côté suffit', SI, 'if ((bouts & (1 << k)) !== 0 && (bouts & ((1 << ((k + 3) % 8)) | (1 << ((k + 4) % 8)) | (1 << ((k + 5) % 8)))) !== 0) return true;', 'if ((bouts & (1 << k)) !== 0) return true;', lot],
+  ['F16', 'les coins restent au bout qui te touche', SI, 'const i = gros(vue, o.x, o.y), x', 'const i = o.y * vue.W + o.x, x', lot],
+  ['F17', 'ils changent de cellule à chaque tic', CH, '    if (la >= 0 && la < vue.N && passes[la] === passe) return la;\n', '', lot],
+  ['F18', 'ils gardent une cellule morte', CH, 'la < vue.N && passes[la] === passe) return la;', 'la < vue.N) return la;', lot],
+  ['F19', 'une cellule de chaque côté suffit', CH, 'const AUTOUR = 3;', 'const AUTOUR = 1;', lot],
   ['G1', '« dépense-le » revient', RE, 'I(`Trésor plein : ${DEPENSER[gestes[0]]()}`)', '`Trésor plein : dépense-le (${gestes.join(\', \')})`', lot],
   ['G2', 'le dernier geste, non le premier', RE, 'DEPENSER[gestes[0]]()', 'DEPENSER[gestes.at(-1)]()', lot],
   ['H1', 'un flocon vide garde sa part, et ne dit pas quoi faire', GA, 'I(c.famille === FAMILLES.flocon && c.etat === ETATS_FLOCON.vide && !c.hausse', 'I(c.famille === FAMILLES.flocon && c.etat === ETATS_FLOCON.vide && c.hausse', lot],
