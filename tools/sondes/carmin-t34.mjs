@@ -6,7 +6,7 @@
 //
 // Une ligne par partie : etat, cause, tic ; stock (le P que l'Objectif compte, au dernier pouls), haut (le plus haut) et hautA (son pouls) ; nees, seules, pas, faim (compter, regles-t30.mjs) ;
 //   avant : aux trente derniers pouls, ce que la phrase lit, [pouls avant l'examen, stock, n1, n2, demande1, demande2, cran1, cran2] ;
-//   dit : (`phrase`) quand il a pressé [Piller], en pouls avant l'examen, et le stock que la phrase disait ;
+//   dit : (`phrase`) quand il a pressé [Piller], en pouls avant l'examen, et le stock que la phrase disait ; paies : (`paie`) [tic, stock, payé] ;
 //   livre : le livre du P, en tout ; plateau : le livre moyen des dix pouls qui finissent au plus haut ; avec --pouls, `pouls` : le livre de chaque pouls.
 //
 // Le livre du P (nutriment 1), par pouls. Il ferme : stock(fin) − stock(début) = c1 + c2 + sol + pris − pourri − chair − entretien − achats − perdu − mange − coupe, à `ecart` près.
@@ -117,6 +117,18 @@ function lirePhrase(m) {
  * jamais ; puis [Cueillir] sur une colonie qui descend à PLANCHER.
  */
 export const VISE = 102, DERNIER = 3, PLANCHER = 64;
+/**
+ * La règle essayée en mémoire par `paie` (proposition B du rapport) : à la fin des rondes 2, 3 et 4, `[tic, P]`, le lieu prend ce P au stock ; s'il n'y est pas, la partie est perdue là. Les colonies ne
+ * sont plus jugées. Le joueur qui suit la phrase vise alors le paiement qui vient : il laisse repousser, pille, ne descend pas une colonie sous PLANCHER_PAIE, sauf au dernier.
+ */
+export const PAIEMENTS = Object.freeze([[3600, 40], [5400, 80], [7200, 120]]), PLANCHER_PAIE = 40, REPOS_PAIE = 24;
+/** Ôte `q` P au stock de `org`, à parts égales de tout ce que l'Objectif compte ; au livre, c'est un achat. */
+function payer(m, org, q) {
+  const f = 1 - q / stockCompte(m, org, P_), cap = org.P.capacite[P_], capV = org.P.capaciteVeine[P_]; let pris = 0;
+  for (const H of org.etat.coeurs) { pris += (1 - f) * H.tresor[P_]; H.tresor[P_] *= f; }
+  for (let a = 0; a < org.n; a++) { const i = org.liste[a]; pris += (1 - f) * ((cap * m.m[i] + capV * m.vol[i]) * m.facteurC[i] * m.phi[P_][i] + m.provision[P_][i] + m.chantier[P_][i]); m.phi[P_][i] *= f; m.provision[P_][i] *= f; m.chantier[P_][i] *= f; }
+  org.etat.cumul.depense[P_] += pris; m.brule[P_] += pris;
+}
 
 const notion = (...N) => d => { d.notions.push(...N); }, aide = (...N) => d => { d.aides.push(...N); }, ordre = (...N) => d => { d.ordres = ['prendre', 'explorer', 'tenir', 'route', 'relier'].filter(n => ['prendre', 'explorer', ...(d.ordres ?? []), ...N].includes(n)); };
 const service = d => { d.service = 'relatif'; }, usure = d => { service(d); d.usure = 300; }, usureMorsure = d => { service(d); d.usureMorsure = 300; }, appelDroit = d => { service(d); d.appelDroit = 1; };
@@ -150,12 +162,12 @@ export const JEUX = Object.freeze({
 /**
  * Une variante par son nom : celles de JEUX, ou un plan, `x<ordre>b<bras>` et ses suites : `x12783b1-g5-c2-po` prend les gisements 1, 2, 7, 8 puis 3, un Appel à la fois, pille les cinq derniers pouls
  * sans passer sous la garde (`p5` : sans garde), voue une seconde Citerne (`sc` : aucune), et dépense son Trésor en Poussées. `phrase` : il suit la phrase de l'examen (prevoirExamen) ; `r24` : il laisse d'abord repousser
- * ses colonies, à [Cueillir], depuis le 24e pouls avant l'examen.
+ * ses colonies, à [Cueillir], depuis le 24e pouls avant l'examen ; `paie` : trois paiements au lieu de l'examen.
  */
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase') J[f] = true; else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie') J[f] = true; else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else return null; }
   return J;
 }
 const FIN = 7200, FAIM = 3, AVANT = 30, CARMIN_COLONIES = [C1, C2];
@@ -209,14 +221,17 @@ function politique(vue, distances, sortie, m) {
       if (vue.retenue[g * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
     }
   }
-  const L = J.phrase === true && m.yeux.monde !== null && vue.tic >= FIN - 60 * AVANT - 1 && vue.tic < FIN ? lirePhrase(m.yeux.monde) : null;
+  const but = J.paie !== true ? [FIN, VISE - 2] : PAIEMENTS.find(q => q[0] > vue.tic) ?? [0, 0], Y = m.yeux, L = J.phrase === true && Y.monde !== null && vue.tic >= but[0] - 60 * AVANT - 1 && vue.tic < but[0] ? lirePhrase(Y.monde) : null;
   if (L !== null) {
-    const pouls = (FIN - vue.tic) / 60, tiens = CARMIN_COLONIES.map(c => { const g = ligneGisement(vue, c); return g >= 0 && tenu(vue, g) && !m.antibiotique.has(c); });
-    const dit = prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? 2 : x)), garde: PLANCHER }).stock;
-    if (m.yeux.dit === null && (dit >= VISE || pouls <= DERNIER)) m.yeux.dit = [arrondi(pouls), arrondi(dit)];
+    if (Y.but !== but[0]) { Y.but = but[0]; Y.dit = null; m.pille.clear(); }
+    const pouls = (but[0] - vue.tic) / 60, tiens = CARMIN_COLONIES.map(c => { const g = ligneGisement(vue, c); return g >= 0 && tenu(vue, g) && !m.antibiotique.has(c); }), vise = but[1] + 2;
+    const plancher = J.paie !== true ? PLANCHER : but[0] === FIN ? 0 : PLANCHER_PAIE, repos = J.repos ?? (J.paie === true ? REPOS_PAIE : 0);
+    const dire = cran => prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? cran : x)), garde: plancher }).stock, dit = dire(2);
+    if (Y.dit === null && (dit >= vise || pouls <= DERNIER)) { Y.dit = [arrondi(pouls), arrondi(dit)]; Y.dits.push(Y.dit); }
+    const assez = J.paie === true && but[0] !== FIN && Y.dit !== null && dire(0) >= vise;
     CARMIN_COLONIES.forEach((c, k) => {
-      if (m.yeux.dit !== null && L[1 + k] <= PLANCHER) m.pille.add(c);
-      const voulu = !tiens[k] ? null : m.pille.has(c) ? 0 : m.yeux.dit !== null ? 2 : pouls <= (J.repos ?? 0) ? 0 : null; if (voulu === null) return;
+      if (Y.dit !== null && (assez || L[1 + k] <= plancher)) m.pille.add(c);
+      const voulu = !tiens[k] ? null : m.pille.has(c) ? 0 : Y.dit !== null ? 2 : pouls <= repos ? 0 : null; if (voulu === null) return;
       for (let q = sortie.length - 1; q >= 0; q--) if (sortie[q].type === 'retenue' && sortie[q].gisement === c) sortie.splice(q, 1);
       if (vue.retenue[ligneGisement(vue, c) * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
     });
@@ -225,7 +240,7 @@ function politique(vue, distances, sortie, m) {
   return sortie.length;
 }
 // (le monde de la partie en cours, pour ce que la phrase lit et que la trame ne porte pas encore : la demande)
-const YEUX = { monde: null, dit: null };
+const YEUX = { monde: null, dit: null, dits: [], but: 0 };
 const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), vers: -1, yeux: YEUX, pille: new Set() });
 // (les deux bras de tools/automates/scriptes.mjs et de politiques-ecran.js, pour une politique qui n'est pas la leur)
 function scripteDe(jeu, lieu) {
@@ -249,11 +264,11 @@ function ecranDe(jeu, lieu) {
 
 /** Une partie de Carmin : sa ligne. */
 export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
-  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], avant = []; YEUX.monde = null; YEUX.dit = null;
+  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], avant = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0 });
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
   if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; }
   const suivre = (P, ev) => {
-    partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]);
+    partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); if (J.paie) { const M = mondeDe(P), d = PAIEMENTS.find(q => q[0] === M.tic), o = M.organismes[1]; if (d !== undefined) { const s = o ? stockCompte(M, o, P_) : 0; paies.push([d[0], arrondi(s), s >= d[1] ? 1 : 0]); if (s > 0) payer(M, o, Math.min(s, d[1])); } } livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]);
     const m = mondeDe(P); YEUX.monde = m; if (m.tic >= FIN - 60 * AVANT && m.tic < FIN && m.tic % 60 === 0) avant.push([(FIN - m.tic) / 60, ...(lirePhrase(m) ?? []).map(arrondi)]); if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
   };
   if (joueur === 'ecran') {
@@ -265,11 +280,12 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu 
     for (let t = 0; t < (duree ?? lieu.fin + 10); t++) {
       if (avancerPartie(P, 1) === 0) break;
       const ev = evenements(P); suivre(P, ev); if (A.apres) A.apres(P, ev);
-      prendrePiochePassable(P); if (etatPartie(P).etat !== 'enCours') break;
+      prendrePiochePassable(P); if (etatPartie(P).etat !== 'enCours' || paies.some(q => q[2] === 0)) break;
     }
     etat = etatPartie(P).etat; cause = etatPartie(P).cause ?? null; tic = mondeDe(P).etat.lieu.issue.tic ?? null;
   }
-  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, dit: YEUX.dit, raids, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
+  if (J.paie) { const k = paies.findIndex(q => q[2] === 0); if (k >= 0) { etat = 'perdu'; cause = `paiement ${k + 1}`; tic = paies[k][0]; } else if (paies.length === PAIEMENTS.length) { etat = 'gagne'; cause = 'paiements'; } }
+  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, dit: YEUX.dit, ...(J.paie ? { paies, dits: YEUX.dits } : {}), raids, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
   // (les pouls où deux colonies ont donné ; le premier)
   const deux = livre.pouls.map((q, k) => q.c1 > 0.5 && q.c2 > 0.5 ? k + 1 : 0).filter(k => k > 0); r.deux = [deux.length, deux[0] ?? 0]; r.corps = livre.pouls.filter((q, k) => k % 10 === 9).map(q => [q.cellules, q.flocons]); if (deux.length > 0) { const q = livre.pouls[deux[0] - 1]; r.deux.push(q.cellules, q.flocons); } r.une = livre.pouls.findIndex(q => q.c1 + q.c2 > 0.5) + 1;
   if (pouls) r.pouls = livre.pouls.map(q => COLONNES.map(c => arrondi(q[c])));
