@@ -1,7 +1,7 @@
 // Lot T2b-4 du J3 : la sonde des signes (tools/sondes/signes-204.mjs) compte bien ce qu'elle dit : les sauts par minute, les bras que rien n'explique, les premières fois ; et elle tourne.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mesurerSignes, resumerSignes } from '../tools/sondes/signes-204.mjs';
+import { mesurerSignes, resumerSignes, placeDe, parole } from '../tools/sondes/signes-204.mjs';
 import { chargerEcran204 } from '../tools/sondes/carte-204.mjs';
 
 const FL = { vives: 50, montrees: 45, touche: 30, trait: 15, perdant: 0, mots: 8, dits: 6, loin: 3 }, partie = (minutes, bras, premieres = {}, tours = minutes.map(() => 1)) => ({ plan: 'attendre3', graine: 1, orphelines: 1, tailles: [{ taille: '1400x966', images: 100, pres: 1, sur: 0, comptes: 20, muets: 1, minutes, tours, sautent: { bras: 2 }, fleches: { ...FL } }], bras, passages: { tous: 2, dits: 1 }, premieres });
@@ -25,4 +25,9 @@ test('219 b : la sonde lit où est la pointe de chaque flèche : elle touche le 
   // plus souvent qu'un trait ne l'y relie sur deux parties ensemble, 15 et 2 ; le reste se lit à la graine 15. Forme d'avant : la seule graine 15)
   const E = await chargerEcran204(), jouee = g => mesurerSignes(E, 'assaut', g, { tailles: [[1400, 966]], fin: 2500 }).tailles[0], t = jouee(15), F = t.fleches, D = jouee(2).fleches; assert.equal(D.touche + D.trait, D.montrees);
   assert.ok(F.vives > 100 && F.montrees <= F.vives && F.montrees > 0.8 * F.vives, JSON.stringify(F)); assert.equal(F.touche + F.trait, F.montrees, 'l\'un ou l\'autre'); assert.ok(F.touche + D.touche > F.trait + D.trait); assert.ok(F.perdant < 0.05 * F.montrees, `${F.perdant} couvrent le perdant`); assert.ok(t.tours.reduce((a, b) => a + b, 0) > 3); assert.equal(t.tours.length, t.minutes.length);
+});
+// (249 a) « Vu il y a N s » vient et s'en va à côté du losange de son cœur, qui ne bouge pas : la sonde y comptait un saut
+test('249 a, la sonde des sauts : un mot qui paraît à côté d\'une pastille immobile n\'est pas un saut ; la pastille bougée, si', () => {
+  const seul = { x: 100, y: 50, l: 24, ax: 100, ay: 50, large: 12, azur: true }, droite = { ...seul, x: 176, l: 176 }, gauche = { ...seul, x: 24, l: 176 }, bas = { ...droite, y: 95 }, loin = { ...seul, x: 134 }, mot = { ...droite, large: 0 };
+  for (const [a, b] of [[seul, droite], [droite, seul], [droite, gauche], [droite, { ...droite, x: 181, l: 186 }]]) assert.equal(parole(placeDe(a), b), true); for (const [a, b] of [[seul, bas], [droite, bas], [seul, loin], [mot, { ...mot, x: 24 }]]) assert.equal(parole(placeDe(a), b), false);
 });

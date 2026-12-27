@@ -532,12 +532,18 @@ export function creerSignes() {
   }
   // un flocon senti : au milieu de son cercle, puis plus haut ou plus bas ; un flocon vu, que rien ne couvre : au-dessous de lui, au-dessus, puis à côté. Son cercle ne se montre qu'une fois ce mot dit (lentilles.js, à l'image suivante)
   const aTable = o => { for (let k = 0; k < 5; k++) souhaiter(0, (k % 2 === 0 ? 0.5 : -0.5) * Math.ceil(k / 2) * o.vide / 1.5); const v = o.vide + 3 * e + o.h / 2, g = o.vide + 5 * e + o.l / 2; souhaiter(0, v); souhaiter(0, -v); souhaiter(g, 0); souhaiter(-g, 0); };
+  // (206 f) un mot qui dure tient en place : gêné, il se tait et garde la sienne une seconde ; après, il en prend une autre
+  function enPlace(o, texte, long, places) {
+    const tenait = o.posee && o.echelle === camera.echelle, dx = o.dx, dy = o.dy, recule = o.recule, depuis = o.depuis; ecrireLa(o, texte, long, places); if (!tenait || (o.montree && o.dx === dx && o.dy === dy)) return;
+    const des = depuis < 0 || depuis > tic ? tic : depuis; if (tic - des >= PATIENCE) return;
+    if (o.montree) { textes--; if (o.proche) textesPres--; } o.montree = false; o.posee = true; o.dx = dx; o.dy = dy; o.recule = recule; o.depuis = des;
+  }
   // (247) `neufs` : le plus proche de son cœur, la première fois ; les autres, et lui ensuite, au rang de ce qui dure
   function mange(neufs) {
     for (let k = 0; k < nTables; k++) {
       const q = tables[k]; if ((k === 0 && premiere(CLE_MANGE + q.numero)) !== neufs) continue;
       const o = demander('mange', CLE_MANGE + q.numero, 'mot', q.x, q.y), texte = motMange(soucheMange()); if (o === null) return;
-      o.numero = q.numero; o.azur = true; o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r; ecrireLa(o, texte, longueur(texte), aTable);
+      o.numero = q.numero; o.azur = true; o.fidele = true; o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r; enPlace(o, texte, longueur(texte), aTable);
       if (o.montree && mangeDit < 0) { mangeDit = tic; muets.delete('cercle'); }
     }
   }

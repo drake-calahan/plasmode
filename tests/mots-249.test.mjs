@@ -117,6 +117,21 @@ test('249 a, 3 et 4 : le mot d\'un bras arrêté passe devant tous les deux, où
   let n = 0; for (let x = 66; x <= 82; x += 2) for (const y of [76, 78, 80, 82]) { const L = [bras(3, x, y, 'rivale')], seul = signe(image({ L }), 'bras')[0], signes = creerSignes(); if (seul === undefined) continue; joue(signes, 300, 310, { mange: [3] }); const q = image({ signes, tic: 315, mange: [3], L }), [b] = signe(q, 'bras'), [m] = signe(q, 'mange'); assert.ok(b, `${x}, ${y}`); assert.deepEqual([b.x, b.y], [seul.x, seul.y], `${x}, ${y}`); n++;
     if (m !== undefined) assert.ok(Math.abs(m.x - b.x) >= (m.l + b.l) / 2 || Math.abs(m.y - b.y) >= (m.h + b.h) / 2, `${x}, ${y} : l'un sur l'autre`); } assert.ok(n > 20, `${n}`);
 });
+// (206 f) mesuré sur 80 parties, avec ce mot : les sauts passaient de 2 à 3 par minute en médiane. Il sautait à chaque gêne, puis revenait à sa place d'avant
+test('249 a, 3 et 206 f : « Azur mange ici » tient en place : gêné, il se tait une seconde avant d\'aller ailleurs ; la place rendue plus tôt, il y est encore ; ailleurs, il y reste', () => {
+  for (const numero of [3, 5]) {
+    const o = { mange: [numero] }, vue = image(o), [chez] = signe(vue, 'mange'), sur = { mots: [{ genre: 'gain', texte: 'un mot', x: chez.x, y: chez.y, l: 20, h: 10 }] }, ou = q => signe(q, 'mange').map(m => [Math.round(m.x), Math.round(m.y)]), ici = [[Math.round(chez.x), Math.round(chez.y)]];
+    // moins d'une seconde
+    { const signes = creerSignes(); joue(signes, 300, 310, o); assert.deepEqual(ou(image({ signes, tic: 315, ...o, ...sur })), [], `${numero} : gêné, il se tait ; forme d'avant : il sautait`); assert.deepEqual(ou(image({ signes, tic: 320, ...o, ...sur })), []); assert.deepEqual(ou(image({ signes, tic: 322, ...o })), ici, `${numero} : sa place lui est rendue`); }
+    // une seconde
+    const signes = creerSignes(); joue(signes, 300, 310, o); joue(signes, 315, 320, { ...o, ...sur }); const la = ou(image({ signes, tic: 325, ...o, ...sur })); assert.equal(la.length, 1, `${numero} : après une seconde, il va ailleurs`); assert.notDeepEqual(la, ici);
+    for (const q of joue(signes, 330, 400, o)) assert.deepEqual(ou(q), la, `${numero}, ${q.vue.tic} : il n'en revient pas`);
+    // tu, il ne tient pas de place : le compte du combat la prend ; à une autre échelle, il se replace aussitôt
+    { const signes = creerSignes(), un = { ...o, combat: true, mots: [...pris(1), ...sur.mots] }; joue(signes, 300, 310, { ...o, combat: true, libres: 1 }); assert.deepEqual(dits(image({ signes, tic: 315, ...un })), [PERD], `${numero}`); assert.equal(ou(image({ signes, tic: 316, ...o, l: 823, h: 707 })).length, 1, `${numero} : à une autre échelle`); }
+    // une partie reprise plus tôt n'attend pas une date à venir
+    const autre = creerSignes(); joue(autre, 300, 310, o); image({ signes: autre, tic: 315, ...o, ...sur }); image({ signes: autre, tic: 100, ...o, ...sur }); assert.equal(ou(image({ signes: autre, tic: 110, ...o, ...sur })).length, 1);
+  }
+});
 test('249 a, 3 et 4 : un mot de bras lu, qui revient après dix secondes, passe aussi devant eux', () => {
   for (const o of [{ mange: [5] }, { perdu: true }]) {
     const signes = creerSignes(), E = [bras(1, 30, 30, 'sucre'), bras(2, 30, 70, 'sucre'), bras(3, 60, 20, 'sucre'), bras(4, 45, 85, 'sucre')], va = (de, a, qui) => joue(signes, de, a, { ...o, L: E.filter(b => qui.includes(b.numero)) }).at(-1), ici = q => signe(q, 'bras').map(s => s.numero).sort();

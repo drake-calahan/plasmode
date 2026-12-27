@@ -354,13 +354,10 @@
 {"plan": "vivres", "graine": 564, "taille": "390x844", "tic": 3850, "epingle": 12, "secondes": 10, "cause": "usure", "raison": "combat", "fin": "dit"}
 {"plan": "vivres", "graine": 564, "taille": "390x844", "tic": 3970, "epingle": 12, "secondes": 7, "cause": "usure", "raison": "combat", "fin": "avance"}
 {"plan": "vivres", "graine": 564, "taille": "390x844", "tic": 4060, "epingle": 12, "secondes": 7, "cause": "usure", "raison": "combat", "fin": "avance"}
-{"plan": "vivres", "graine": 565, "taille": "1400x966", "tic": 3135, "epingle": 2, "secondes": 8.5, "cause": "usure", "raison": "combat", "fin": "dit"}
 {"plan": "vivres", "graine": 565, "taille": "1400x966", "tic": 3310, "epingle": 2, "secondes": 10, "cause": "rivale", "raison": "combat", "fin": "dit"}
 {"plan": "vivres", "graine": 565, "taille": "1400x966", "tic": 3420, "epingle": 2, "secondes": 10, "cause": "rivale", "raison": "combat", "fin": "dit"}
-{"plan": "vivres", "graine": 565, "taille": "823x707", "tic": 3135, "epingle": 2, "secondes": 8.5, "cause": "usure", "raison": "combat", "fin": "dit"}
 {"plan": "vivres", "graine": 565, "taille": "823x707", "tic": 3310, "epingle": 2, "secondes": 10, "cause": "rivale", "raison": "combat", "fin": "dit"}
 {"plan": "vivres", "graine": 565, "taille": "823x707", "tic": 3420, "epingle": 2, "secondes": 10, "cause": "rivale", "raison": "combat", "fin": "dit"}
-{"plan": "vivres", "graine": 565, "taille": "390x844", "tic": 3135, "epingle": 2, "secondes": 8.5, "cause": "usure", "raison": "combat", "fin": "dit"}
 {"plan": "vivres", "graine": 565, "taille": "390x844", "tic": 3310, "epingle": 2, "secondes": 10, "cause": "rivale", "raison": "combat", "fin": "dit"}
 {"plan": "vivres", "graine": 565, "taille": "390x844", "tic": 3420, "epingle": 2, "secondes": 10, "cause": "rivale", "raison": "combat", "fin": "dit"}
 {"plan": "vivres", "graine": 566, "taille": "1400x966", "tic": 2110, "epingle": 6, "secondes": 10, "cause": "usure", "raison": "combat", "fin": "dit"}
