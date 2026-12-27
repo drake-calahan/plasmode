@@ -99,14 +99,15 @@ test('245 (c) : la fin du verrou est écrite là où l\'écran l\'annonce : dans
   for (let k = 0; k < 40; k++) b.trame(tableau({ cran: 4, verrou: fin }));
   assert.equal(cran(b, 2), false); const reste = Math.ceil((fin - b.vue.tic) / 10); assert.equal(net(b.ligne()), `Réglage verrouillé : encore ${reste} s.`); assert.equal(net(panneau(b).rangees[0].verrou), `verrouillé · ${reste} s`);
   for (let k = 0; k < 20; k++) b.trame(tableau({ cran: 4, verrou: fin })); assert.equal(net(b.ligne()), `Réglage verrouillé : encore ${reste - 2} s.`);
-  for (let k = 0; b.vue.tic < fin && k < 400; k++) b.trame(tableau({ cran: 4, verrou: fin })); assert.equal(b.ligne(), null, 'le verrou fini, il n\'y a plus rien à attendre');
+  // refusé tout près de la fin, le mot s'en va avec le verrou, pas après lui
+  while (b.vue.tic < fin - 30) b.trame(tableau({ cran: 4, verrou: fin })); assert.equal(cran(b, 1), false); assert.equal(net(b.ligne()), 'Réglage verrouillé : encore 3 s.'); while (b.vue.tic < fin) b.trame(tableau({ cran: 4, verrou: fin })); assert.equal(b.ligne(), null, 'le verrou fini, il n\'y a plus rien à attendre');
 });
 
 // ---------------------------------------------------------------- la Lame et Relier
 
 const P = [66, 52], MOI = [...goutte(52, 52), ...segment(55, 52, 64, 52)], BRAS = [[66, 50], [66, 54], ...segment(66, 52, 84, 52)].map(([x, y]) => [x, y, AZUR]), SEUL = { budget: [0, 0, 0, 0, 0, 0, 0, 3] };   // (un lieu à `pousseChoisie` : la zone de la trame porte PL_TRAIT)
 const EN_TRAVERS = (x, y) => (x === 66 && y >= 49 && y <= 55 ? F.PL_TRAIT | F.PL_BOUT : 0);   // la Lame porte tout au long de cette colonne
-const ciseaux = (s1 = {}) => { const b = doigt({ monde: { corps: MOI, etrangers: BRAS, epingles: [], structures: [], jetons: { libres: 2 }, j2: { ...codeAzur(MOI.length, BRAS.length), intentionsAutres: [[AZUR, F.GENRES_INTENTION.coupeEtrangere, ...P, -F.JOUEUR, 460]] }, s1: { ...SEUL, ...s1 } } }); b.vue.revele.fill(1); b.ordre('lame'); return b; };
+const ciseaux = (s1 = {}, elle = BRAS) => { const b = doigt({ monde: { corps: MOI, etrangers: elle, epingles: [], structures: [], jetons: { libres: 2 }, j2: { ...codeAzur(MOI.length, elle.length), intentionsAutres: [[AZUR, F.GENRES_INTENTION.coupeEtrangere, ...P, -F.JOUEUR, 460]] }, s1: { ...SEUL, ...s1 } } }); b.vue.revele.fill(1); b.ordre('lame'); return b; };
 test('240 (c) : à la Lame, un trait tracé à travers les ciseaux pare, dans un sens comme dans l\'autre : si son cœur l\'arrête d\'un bout, la coupe part de l\'autre, et le trait sous le doigt le montre', () => {
   const b0 = ciseaux(), p = parade(b0.vue, AZUR, ...P); assert.equal(p.raison, 0);
   for (const s1 of [{}, { porteeLame: EN_TRAVERS, vivres: [66, 54, 200, 3, 0, 0] }, { porteeLame: EN_TRAVERS, vivres: [66, 50, 200, 3, 0, 0] }]) for (const [de, a] of [[[66, 48], [66, 56]], [[66, 56], [66, 48]]]) {
@@ -117,8 +118,8 @@ test('240 (c) : à la Lame, un trait tracé à travers les ciseaux pare, dans un
     const q = ciseaux(s1), p0 = q.ecran(de), p1 = q.ecran(a); q.p('bas', p0); for (let k = 1; k <= 6; k++) q.p('bouge', { x: p0.x + (p1.x - p0.x) * k / 6, y: p0.y + (p1.y - p0.y) * k / 6 }); const r = q.etat().ruban, t = traitALaPortee(q.vue, c), D = t.de ?? 0, B = t.a ?? 1;
     assert.equal(r.valide, true); for (const [vu, veut] of [[r.de, envers ? 1 - B : D], [r.a, envers ? 1 - D : B]]) assert.ok(Math.abs(vu - veut) < 1e-9, JSON.stringify([r, t]));
   }
-  // un trait à côté des ciseaux n'est pas une parade : la Lame part du doigt
-  const loin = ciseaux(); loin.glisser([74, 48], [74, 56]); const c = loin.etat().fantome ?? loin.soumis[0] ?? null; assert.ok(c === null || !surLaLame(c, ...P));
+  // un trait à côté des ciseaux n'est pas une parade : la Lame part du doigt, et son cœur l'arrête, l'écran le dit
+  const la = (x, y) => (x === 74 && y >= 49 && y <= 55 ? F.PL_TRAIT | F.PL_BOUT : 0), loin = ciseaux({ porteeLame: la, vivres: [74, 50, 200, 3, 0, 0] }, [...BRAS, [74, 50, AZUR]]); loin.glisser([74, 48], [74, 56]); assert.deepEqual([loin.etat().fantome, loin.soumis.length, loin.etat().refus?.raison], [null, 0, R.coeur]);
 });
 
 const toile = b => scene(b.vue, b.etat(), b.camera, { mesurer: t => 7 * t.length, sortie: {} });

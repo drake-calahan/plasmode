@@ -76,7 +76,7 @@ const MUTATIONS = [
   // C : son cœur sous un bouton flottant (245 c)
   ['C1', 'la carte ne bouge pas', VF, 'if (C !== null) sortir(C); else jugeX = NaN; return;', 'return;', boutons],
   ['C2', 'à moitié couvert, il y reste', VF, 'sous = b !== undefined && p.x > b.x - r && p.x < b.x + b.l + r && p.y > b.y - r && p.y < b.y + b.h + r;', 'sous = b !== undefined && p.x > b.x && p.x < b.x + b.l && p.y > b.y && p.y < b.y + b.h;', boutons],
-  ['C3', 'la carte glisse sous le doigt', VF, 'if (va.reste || doigts.size > 0 || camera.cible !== null || (trait', 'if (va.reste || camera.cible !== null || (trait', boutons],
+  ['C3', 'la carte glisse sous le doigt', VF, '      if (doigts.size > 0) { va.t0 += t - avant; return false; }\n', '', boutons],
   ['C4', 'elle glisse pendant qu\'un ordre est armé', VF, ' || ordreEnCours(etat) || !(vue.coeurs', ' || !(vue.coeurs', boutons],
   ['C5', 'elle glisse pendant que la loupe est ouverte', VF, ' || etat.loupe || etat.ruban', ' || etat.ruban', boutons],
   ['C6', 'elle glisse derrière le panneau Pouls', VF, '  if (etat.feuille || etat.question || etat.fantome', '  if (etat.question || etat.fantome', boutons],

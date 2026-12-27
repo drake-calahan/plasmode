@@ -89,6 +89,7 @@ test('245 (c) : au téléphone du dédale, le panneau du revenu prend la hauteur
       assert.ok(r.m.carnet !== null && !coupe(r.m.carnet.place, F), `${ou} : la phrase se lit à côté`); assert.deepEqual({ ...r.m.carnet.place }, { ...p.d.places.carnet }, `${ou} : à sa place`); assert.equal(r.m.objectifPlie, true, `${ou} : l'Objectif se plie`);
     }
     image({ feuille: BILAN }, 5000); assert.ok(p.d.places.feuille.y >= p.d.disque.cy - p.d.disque.rayon, `${ou} : trop long, il défile`);
+    image({ feuille: BILAN }, NaN); assert.ok(p.d.places.feuille.y >= p.d.disque.cy - p.d.disque.rayon && p.d.places.feuille.h > 0, `${ou} : pas encore mesuré, il tient dans le disque`);
     image({ feuille: COEUR }, 80); assert.equal(p.d.places.feuille.y, avant.y, `${ou} : une autre feuille, à sa place`); hauteur.avant(p.d, { feuille: null }); assert.deepEqual({ ...p.d.places.feuille }, avant, ou);
   }
   // l'acte I et le paysage : sa place d'avant
@@ -104,7 +105,7 @@ function scene(t, [x, y], { reduit = false, palier = 2 } = {}) {
   const d = place(t), camera = cam(d, palier), M = V.creerVueFeuille({ camera, reduit: () => reduit }), G = { pointeur() {}, annuler() {} }; M.suivre(G);
   const s = { d, camera, M, G, t: 1000, coeur: { x: 52, y: 52 }, etat: {}, ou: () => { const p = versEcran(camera, s.coeur.x + 0.5, s.coeur.y + 0.5); return p; },
     amener(X, Y) { const p = s.ou(); deplacer(camera, X - p.x, Y - p.y); return s; }, pose: () => [camera.cx, camera.cy, camera.echelle].join(),
-    image(n = 1) { for (let k = 0; k < n; k++) { s.t += 16; animer(camera, 0.016); M.image(s.t); const vue = lire({ coeurs: [{ x: s.coeur.x, y: s.coeur.y }] }), etat = { jalons: [], ...s.etat }, ouvert = !!s.etat.feuille || !!s.etat.question || !!s.etat.fantome; M.voir(ouvert ? { cle: 'x', trait: V.semer([], []), rects: [], zone: V.zoneCarte(d) } : null, V.coeurCouvert(d, vue, camera, etat)); } return s; },
+    image(n = 1) { for (let k = 0; k < n; k++) { s.t += 16; animer(camera, 0.016); M.image(s.t); const vue = lire({ coeurs: [{ x: s.coeur.x, y: s.coeur.y }] }), etat = { jalons: [], ...s.etat }, ouvert = (!!s.etat.feuille && s.etat.feuille.genre !== 'pouls') || !!s.etat.question || !!s.etat.fantome; M.voir(ouvert ? { cle: 'x', trait: V.semer([], []), rects: [], zone: V.zoneCarte(d) } : null, V.coeurCouvert(d, vue, camera, etat)); } return s; },
     libre: () => { const p = s.ou(), b = { x: p.x - RAYON, y: p.y - RAYON, l: 2 * RAYON, h: 2 * RAYON }; return FLOTTANTS.every(n => !coupe(b, d.places[n])); } };
   s.image(3); return s.amener(x, y);
 }

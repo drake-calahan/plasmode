@@ -221,9 +221,9 @@ export function creerVueFeuille({ camera, reduit = () => false }) {
   const noter = () => { pose.cx = camera.cx; pose.cy = camera.cy; pose.echelle = camera.echelle; };
   const bougee = () => camera.cible !== null || camera.cx !== pose.cx || camera.cy !== pose.cy || camera.echelle !== pose.echelle;
   function partir(cx, cy) { if (cx === camera.cx && cy === camera.cy) { va.reste = false; return; } va.cx = cx; va.cy = cy; va.x0 = camera.cx; va.y0 = camera.cy; va.t0 = instant; va.duree = reduit() ? 0 : DUREE_GLISSE; va.reste = true; }
-  // son cœur sous un bouton : jugé une fois à chaque place, la carte arrêtée et aucun doigt posé
+  // son cœur sous un bouton : jugé une fois à chaque place, la carte arrêtée ; un doigt posé retient le mouvement (image)
   function sortir({ trait, rects, zone }) {
-    if (va.reste || doigts.size > 0 || camera.cible !== null || (trait.cx[0] === jugeX && trait.cy[0] === jugeY)) return;
+    if (va.reste || camera.cible !== null || (trait.cx[0] === jugeX && trait.cy[0] === jugeY)) return;
     jugeX = trait.cx[0]; jugeY = trait.cy[0]; const e = camera.echelle, q = glissePour(trait, rects, zone, { x0: (camera.cx - camera.largeur) * e, x1: camera.cx * e, y0: (camera.cy - camera.hauteur) * e, y1: camera.cy * e });
     if (q.dx !== 0 || q.dy !== 0) partir(camera.cx - q.dx / e, camera.cy - q.dy / e);
   }
