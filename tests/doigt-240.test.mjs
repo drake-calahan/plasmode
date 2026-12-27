@@ -6,12 +6,15 @@ import * as F from '../src/interface/lecteur-trame.js';
 import { VERROU_REGLAGE } from '../src/interface/controle.js';
 import { VERROU_REGLAGE as REGLE_VERROU } from '../src/logique/parametres.js';
 import { scene } from '../src/interface/lentilles.js';
-import { panneauPouls } from '../src/interface/hud.js';
+import { creerHud, modeleHud, panneauPouls } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { casesBarre } from '../src/interface/ordres.js';
 import { surLaLame, traitALaPortee } from '../src/interface/offre.js';
 import { parade } from '../src/interface/parer.js';
-import { banc, TOUT, CORPS, AZUR as ELLE } from './aides/ordres-s2c1.mjs';
+import { banc, resume, TOUT, CORPS, AZUR as ELLE } from './aides/ordres-s2c1.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { bancBras, HAUT } from './aides/relier-s2c3.mjs';
+import { creerDocument, chercher, visible } from './aides/dom.mjs';
 import { goutte, segment } from './aides/eveil-trame.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
@@ -92,3 +95,30 @@ test('240 (c) : un Relier refusé montre les deux bras touchés, « 1 » et « 2
   }
 });
 test('245 (c) : la durée du verrou que l\'écran compte est celle de la règle', () => { assert.equal(VERROU_REGLAGE, REGLE_VERROU); });
+
+// ---------------------------------------------------------------- l'appui long sur un bouton
+
+// une page réduite, son vrai contrôle : `presse(b, ms)` pose un doigt sur le bouton, le lève après `ms`, et le navigateur envoie le clic
+function page(notions = TOUT, [l, h] = [390, 844]) {
+  const b = doigt({ notions, monde: tableau() }), document = creerDocument(), hud = creerHud({ document, racine: document.body, controle: b.ctl }), ecran = creerEcranJ2({ document, hud: hud.racine, controle: b.ctl });
+  const o = { j2: true, u1: true, barre: casesBarre(notions) }; hud.disposer(l, h, o); const d = ecran.disposer(l, h, { ...o, rang: 1 }); let t = 50000;
+  const p = { b, image() { const m = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: d, notions }); hud.image(m); ecran.image(m, b.vue, b.camera, b.etat(), {}); return p; },
+    boutons: () => chercher(document.body, e => e.tagName?.toLowerCase() === 'button' && visible(e)), un: f => p.boutons().find(f),
+    presse(e, ms, pointerType = 'touch') { e.declencher('pointerdown', { pointerType, timeStamp: t }); for (let k = 0; k < ms; k += 50) b.ctl.image(t + k, 0.05); t += ms; e.declencher('pointerup', { pointerType, timeStamp: t }); e.declencher('click', { timeStamp: t, detail: 1 }); t += 300; return p; } };
+  return p.image();
+}
+test('245 (c) : l\'appui long sur un bouton lit ce qu\'il fait et ne le presse jamais ; un toucher bref, la souris, le clavier le pressent', () => {
+  const p = page(); p.b.ctl.bouton('pouls'); p.image(); const fort = () => p.un(e => e.getAttribute('data-parametre') === 'cran' && e.getAttribute('data-valeur') === '4');
+  p.presse(fort(), 700); assert.deepEqual(p.b.soumis, []); assert.equal(p.b.etat().reglages, null); assert.equal(net(p.b.ligne()), 'Fort : plus de chemins, cher. Pour choisir, un toucher bref.'); conforme(net(p.b.ligne()));
+  p.image().presse(fort(), 120); assert.deepEqual(p.b.soumis.map(c => c.valeur), [4], 'le toucher bref d\'après choisit');
+  const s = page(); s.b.ctl.bouton('pouls'); s.image().presse(s.un(e => e.getAttribute('data-valeur') === '4' && e.getAttribute('data-parametre') === 'cran'), 700, 'mouse'); assert.equal(s.b.soumis.length, 1, 'la souris n\'a pas d\'appui long');
+  const c = page(); c.b.ctl.bouton('pouls'); c.image().un(e => e.getAttribute('data-valeur') === '4' && e.getAttribute('data-parametre') === 'cran').declencher('click'); assert.equal(c.b.soumis.length, 1, 'Entrée non plus');
+  // sans image entre l'appui et le lever, il lit aussi
+  const v = page(); v.b.ctl.bouton('pouls'); v.image(); const f = v.un(e => e.getAttribute('data-valeur') === '4' && e.getAttribute('data-parametre') === 'cran'); f.declencher('pointerdown', { pointerType: 'touch', timeStamp: 90000 }); f.declencher('pointerup', { pointerType: 'touch', timeStamp: 90900 }); f.declencher('click', {}); assert.equal(v.b.soumis.length, 0); assert.match(net(v.b.ligne()), /^Fort : /);
+});
+test('245 (c) : chaque bouton de l\'écran se lit ainsi : la case d\'un ordre dit son geste sans l\'armer, les autres disent leur nom', () => {
+  const p = page(), avant = resume(p.b), cases = p.boutons().filter(e => e.getAttribute('data-ordre')); assert.ok(cases.length >= 6, String(cases.length));
+  for (const e of cases) { p.presse(e, 700); assert.equal(resume(p.b), avant, e.getAttribute('data-ordre')); const l = net(p.b.ligne()); assert.ok(l.length >= 20 && l.length <= 100, l); conforme(l); }
+  const autres = p.boutons().filter(e => !e.getAttribute('data-ordre')); assert.ok(autres.length >= 4);
+  for (const e of autres) { const v = JSON.stringify([p.b.etat().feuille, p.b.etat().vitesse, p.b.etat().lentille, p.b.etat().palier, p.b.soumis.length]); p.presse(e, 700); assert.equal(JSON.stringify([p.b.etat().feuille, p.b.etat().vitesse, p.b.etat().lentille, p.b.etat().palier, p.b.soumis.length]), v, e.textContent); assert.ok((p.b.ligne() ?? '').length > 0, e.textContent); }
+});
