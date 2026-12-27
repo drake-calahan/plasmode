@@ -65,6 +65,8 @@ test('211 (a) : si le clic ferait autre chose, aucun trait — une épingle, un 
   rien('un flocon déjà appelé', neuf({ monde: flocon }), [43, 36], 'feuille epingle');
   // son Appel vient de partir, la trame ne le montre pas encore : le clic dit qu'il y va déjà. (Refondu, T2b-11 : dans sa feuille, avec [Lever]. Forme d'avant : le message 'dejaAppele')
   const d = neuf({ monde: { jetons: { libres: 2 } } }); d.clic(FLOCON); assert.equal(d.soumis.length, 1); d.soumis.length = 0; d.survol(FLOCON); assert.equal(d.etat().visee, null); d.clic(FLOCON); assert.deepEqual([d.soumis, resume(d)], [[], 'feuille attendue']);
+  // (T2b-11) au bord du même flocon, hors de l'épingle en route : sa feuille aussi, et aucun trait
+  const e = neuf({ monde: { ...flocon, epingles: [], jetons: { libres: 2 } } }); e.clic([40, 34]); assert.equal(e.soumis.length, 1); e.soumis.length = 0; e.survol([43, 37]); assert.equal(e.etat().visee, null); e.clic([43, 37]); assert.deepEqual([e.soumis, resume(e)], [[], 'feuille attendue']);
   // le mot « Azur » de la carte, posé loin d'elle sur le sol
   const b = neuf(), p = b.ecran(NU); b.ctl.etiquettes({ x: 700, y: 600, r: 30, repere: false, etiquette: { x: p.x, y: p.y, l: 60, h: 20, cachee: false } }); rien('le mot « Azur »', b, NU, 'feuille rivale');
 });
