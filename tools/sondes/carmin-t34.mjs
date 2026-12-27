@@ -6,6 +6,7 @@
 //
 // Une ligne par partie : etat, cause, tic ; stock (le P que l'Objectif compte, au dernier pouls), haut (le plus haut) et hautA (son pouls) ; nees, seules, pas, faim (compter, regles-t30.mjs) ;
 //   avant : aux trente derniers pouls, ce que la phrase lit, [pouls avant l'examen, stock, n1, n2, demande1, demande2, cran1, cran2] ;
+//   dit : (`phrase`) quand il a pressé [Piller], en pouls avant l'examen, et le stock que la phrase disait ;
 //   livre : le livre du P, en tout ; plateau : le livre moyen des dix pouls qui finissent au plus haut ; avec --pouls, `pouls` : le livre de chaque pouls.
 //
 // Le livre du P (nutriment 1), par pouls. Il ferme : stock(fin) − stock(début) = c1 + c2 + sol + pris − pourri − chair − entretien − achats − perdu − mange − coupe, à `ecart` près.
@@ -90,18 +91,19 @@ export function lireLivre(pouls) {
 }
 
 /**
- * La phrase « [Piller] maintenant : S P à l'examen, colonie à N » : le stock et les deux colonies dans `pouls` pouls, si les crans ne bougent plus. Ce qu'elle lit est à l'écran, ou peut y être :
+ * La phrase « [Piller] maintenant : S P à l'examen, colonie à N » : le stock et les deux colonies dans `pouls` pouls, si les crans ne bougent plus ; avec `garde`, si une colonie pillée repasse à [Cueillir]
+ * dès qu'elle descend à ce P. Ce qu'elle lit est à l'écran, ou peut y être :
  * le stock, la population de chaque colonie, ce que le corps y prendrait sans plafond (la demande du dernier pouls, faite sous le cran `tenus`). Le stock perd un dixième par pouls (0,901, la perte du P ; docs/v2/s1/lot-t3-4.md) ;
  * une colonie qui baisse donne moins : 0,45 de sa demande quand elle est vide. Sous un plafond, la demande est plus haute que ce que [Piller] prendra : le corps n'emporte pas tout, 0,65 en moyenne ;
  * une fois [Piller] pressé, la demande est ce qu'il prend, et la phrase se corrige seule au pouls d'après.
  */
 export const RESTE_POULS = 0.901, PRISE_VIDE = 0.45, EMPORTE = 0.65, PAS_PHRASE = 6, COLONIE_K = 120, COLONIE_R = 0.15;
-export function prevoirExamen({ stock, n, d, crans, pouls, tenus = [1, 1] }) {
-  const garde = Math.exp(Math.log(RESTE_POULS) / PAS_PHRASE), N = [...n]; let s = stock;
+export function prevoirExamen({ stock, n, d, crans, pouls, tenus = [1, 1], garde = 0 }) {
+  const reste = Math.exp(Math.log(RESTE_POULS) / PAS_PHRASE), N = [...n], C = [...crans]; let s = stock;
   for (let t = 0; t < pouls * PAS_PHRASE; t++) {
     let pris = 0;
-    for (let k = 0; k < N.length; k++) { const veut = d[k] * (tenus[k] === 2 ? 1 : EMPORTE) * (PRISE_VIDE + (1 - PRISE_VIDE) * (n[k] > 0 ? N[k] / n[k] : 0)), q = Math.min(N[k], Math.min(CRANS_POULS[crans[k]], veut) / PAS_PHRASE); N[k] += (COLONIE_R / PAS_PHRASE) * N[k] * (1 - N[k] / COLONIE_K) - q; pris += q; }
-    s = s * garde + pris;
+    for (let k = 0; k < N.length; k++) { if (C[k] === 2 && N[k] <= garde) C[k] = 0; const veut = d[k] * (tenus[k] === 2 ? 1 : EMPORTE) * (PRISE_VIDE + (1 - PRISE_VIDE) * (n[k] > 0 ? N[k] / n[k] : 0)), q = Math.min(N[k], Math.min(CRANS_POULS[C[k]], veut) / PAS_PHRASE); N[k] += (COLONIE_R / PAS_PHRASE) * N[k] * (1 - N[k] / COLONIE_K) - q; pris += q; }
+    s = s * reste + pris;
   }
   return { stock: s, n: N };
 }
@@ -110,8 +112,11 @@ function lirePhrase(m) {
   const o = m.organismes[1]; if (!o) return null; const d = c => o.retenueSuivi[c * SUIVI_LARGEUR + SU_DEMANDE_DER];
   return [stockCompte(m, o, P_), populationColonie(m, C1 + 1), populationColonie(m, C2 + 1), d(C1), d(C2), o.retenue[C1], o.retenue[C2]];
 }
-/** Le joueur qui la suit presse [Piller] sur une colonie quand la phrase la finit à MARGE P au moins, et [Cueillir] quand elle la finirait sous PLANCHER. */
-export const MARGE = 60, PLANCHER = 60.5;
+/**
+ * Le joueur qui la suit la lit à la ronde 4 (les trente derniers pouls) : il presse [Piller] sur ses colonies la première fois qu'elle dit VISE P au moins, ou au DERNIER pouls utile si elle ne le dit
+ * jamais ; puis [Cueillir] sur une colonie qui descend à PLANCHER.
+ */
+export const VISE = 102, DERNIER = 3, PLANCHER = 64;
 
 const notion = (...N) => d => { d.notions.push(...N); }, aide = (...N) => d => { d.aides.push(...N); }, ordre = (...N) => d => { d.ordres = ['prendre', 'explorer', 'tenir', 'route', 'relier'].filter(n => ['prendre', 'explorer', ...(d.ordres ?? []), ...N].includes(n)); };
 const service = d => { d.service = 'relatif'; }, usure = d => { service(d); d.usure = 300; }, usureMorsure = d => { service(d); d.usureMorsure = 300; }, appelDroit = d => { service(d); d.appelDroit = 1; };
@@ -204,22 +209,23 @@ function politique(vue, distances, sortie, m) {
       if (vue.retenue[g * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
     }
   }
-  const L = J.phrase === true && m.yeux.monde !== null && vue.tic < FIN ? lirePhrase(m.yeux.monde) : null;
+  const L = J.phrase === true && m.yeux.monde !== null && vue.tic >= FIN - 60 * AVANT - 1 && vue.tic < FIN ? lirePhrase(m.yeux.monde) : null;
   if (L !== null) {
-    const pouls = (FIN - vue.tic) / 60, crans = [L[5], L[6]], avec = (k, c) => prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: crans, pouls, crans: crans.map((x, i) => (i === k ? c : x)) }).n[k];
-    for (let k = 0; k < 2; k++) {
-      const c = CARMIN_COLONIES[k], g = ligneGisement(vue, c); if (g < 0 || !tenu(vue, g) || m.antibiotique.has(c)) continue;
-      const fin = avec(k, 2), voulu = fin >= MARGE || (crans[k] === 2 && m.pille.has(c) && fin >= PLANCHER) ? 2 : m.pille.has(c) || pouls <= (J.repos ?? 0) ? 0 : null;
-      if (voulu === null) continue; if (voulu === 2) m.pille.add(c);
+    const pouls = (FIN - vue.tic) / 60, tiens = CARMIN_COLONIES.map(c => { const g = ligneGisement(vue, c); return g >= 0 && tenu(vue, g) && !m.antibiotique.has(c); });
+    const dit = prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? 2 : x)), garde: PLANCHER }).stock;
+    if (m.yeux.dit === null && (dit >= VISE || pouls <= DERNIER)) m.yeux.dit = [arrondi(pouls), arrondi(dit)];
+    CARMIN_COLONIES.forEach((c, k) => {
+      if (m.yeux.dit !== null && L[1 + k] <= PLANCHER) m.pille.add(c);
+      const voulu = !tiens[k] ? null : m.pille.has(c) ? 0 : m.yeux.dit !== null ? 2 : pouls <= (J.repos ?? 0) ? 0 : null; if (voulu === null) return;
       for (let q = sortie.length - 1; q >= 0; q--) if (sortie[q].type === 'retenue' && sortie[q].gisement === c) sortie.splice(q, 1);
-      if (vue.retenue[g * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
-    }
+      if (vue.retenue[ligneGisement(vue, c) * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
+    });
   }
   if (m.coeur) envoyerCoeur(vue, sortie, m);
   return sortie.length;
 }
 // (le monde de la partie en cours, pour ce que la phrase lit et que la trame ne porte pas encore : la demande)
-const YEUX = { monde: null };
+const YEUX = { monde: null, dit: null };
 const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), vers: -1, yeux: YEUX, pille: new Set() });
 // (les deux bras de tools/automates/scriptes.mjs et de politiques-ecran.js, pour une politique qui n'est pas la leur)
 function scripteDe(jeu, lieu) {
@@ -243,7 +249,7 @@ function ecranDe(jeu, lieu) {
 
 /** Une partie de Carmin : sa ligne. */
 export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
-  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], avant = []; YEUX.monde = null;
+  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], avant = []; YEUX.monde = null; YEUX.dit = null;
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
   if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; }
   const suivre = (P, ev) => {
@@ -263,7 +269,7 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu 
     }
     etat = etatPartie(P).etat; cause = etatPartie(P).cause ?? null; tic = mondeDe(P).etat.lieu.issue.tic ?? null;
   }
-  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, raids, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
+  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, dit: YEUX.dit, raids, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
   // (les pouls où deux colonies ont donné ; le premier)
   const deux = livre.pouls.map((q, k) => q.c1 > 0.5 && q.c2 > 0.5 ? k + 1 : 0).filter(k => k > 0); r.deux = [deux.length, deux[0] ?? 0]; r.corps = livre.pouls.filter((q, k) => k % 10 === 9).map(q => [q.cellules, q.flocons]); if (deux.length > 0) { const q = livre.pouls[deux[0] - 1]; r.deux.push(q.cellules, q.flocons); } r.une = livre.pouls.findIndex(q => q.c1 + q.c2 > 0.5) + 1;
   if (pouls) r.pouls = livre.pouls.map(q => COLONNES.map(c => arrondi(q[c])));
