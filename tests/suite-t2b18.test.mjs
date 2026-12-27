@@ -59,6 +59,8 @@ test('T2b-18, 2 : seul « Peu de sucre » attend : l\'autre épingle levée, un 
   // l'autre passait d'abord avant que ce bras ait à parler : rien n'a été écrit, « Peu de sucre » n'attend pas (80 parties : quinze silences de plus sinon)
   const muet = etatNeuf(); for (let t = 300; t < 360; t++) assert.equal(suivreEtat(muet, t, rang('dabord'), false, 5, () => true), null); assert.equal(dit(muet, 360, 'sucre', true), 'sucre');
   const bloque = etatNeuf(); for (let t = 300; t < 320; t++) assert.equal(dit(bloque, t, t === 300 ? 'bloque' : t < 306 ? 'dabord' : 'sucre', true), 'bloque'); assert.equal(dit(bloque, 320, 'sucre', true), 'sucre', 'le dernier mot écrit était un autre');
+  // le bras repart, l'autre passe toujours d'abord ; il s'arrête de nouveau, le sucre manque : c'est un autre arrêt, il n'attend pas (sept silences de plus sinon)
+  const reparti = etatNeuf(); for (let t = 300; t < 400; t++) suivreEtat(reparti, t, rang('dabord'), t < 340, 5, () => true); assert.equal(dit(reparti, 400, 'sucre', true), 'sucre');
   const plusTot = apres('sucre').m; suivreEtat(plusTot, 200, RIEN, false, -1, () => false); assert.equal(dit(plusTot, 260, 'sucre', false), 'sucre');
 });
 
