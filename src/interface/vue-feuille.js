@@ -143,7 +143,10 @@ export function traitAnnonce({ etat, vue, scene, services, camera }) {
   if (q !== null) { for (const c of O?.chemins ?? []) if (c.genre === 'esquisse') cles.push(chemin(c).at(-1)); if (!Array.isArray(q.jalons)) autour(q.x, q.y); }
   if (a?.type === 'pousser') { epingle(a.epingle); for (const c of O?.poussees ?? []) if (c.genre === 'apercu') chemin(c); }
   else if (a?.type === 'couper') { const l = [cellule(camera, a.x0, a.y0), cellule(camera, a.x1, a.y1)]; lignes.push(l); cles.push(...l); }
-  else if (a?.type === 'deplacerCoeur') { const b = a.coeur * CO_LARGEUR; lignes.push([cellule(camera, vue.coeurs[b + CO_X], vue.coeurs[b + CO_Y]), cellule(camera, a.x, a.y)]); autour(a.x, a.y); }
+  else if (a?.type === 'deplacerCoeur') {   // (230 h) son trajet entier, dans ton corps et au-delà ; pas encore connu, la ligne droite. Forme d'avant : elle seule
+    let vus = 0; for (const g of ['coeur', 'coeurLoin']) for (const c of O?.chemins ?? []) if (c.genre === g) { chemin(c); vus++; }
+    if (vus === 0) { const b = a.coeur * CO_LARGEUR; lignes.push([cellule(camera, vue.coeurs[b + CO_X], vue.coeurs[b + CO_Y]), cellule(camera, a.x, a.y)]); } autour(a.x, a.y);
+  }
   else if (f?.genre === 'epingle') epingle(f.numero);
   else if (f?.genre === 'attendue') { for (const c of O?.chemins ?? []) if (c.genre === 'attendue') cles.push(chemin(c).at(-1)); tete(f.x, f.y); }
   else if (f?.genre === 'traiter') { let bas = -1; for (let i = vue.N - 1; i >= 0 && bas < 0; i--) if (vue.proprio[i] === f.org && vue.revele[i] !== 0) bas = i; if (bas >= 0) autour(bas % vue.W, Math.floor(bas / vue.W)); }

@@ -75,7 +75,9 @@ export function compter(P) {
 }
 
 /** Le lieu sous la règle `regle`. */
-export function lieuDe(regle) { const d = structuredClone(lieuDedale()); d.aides ??= []; REGLES[regle](d); return d; }
+export function lieuDe(regle) { const d = structuredClone(lieuDedale()); d.aides ??= []; sansF(d); REGLES[regle](d); return d; }
+/** (Lot T3-1) Les données du lieu, sans ce que la décision 230 f y a mis depuis : la base de ces mesures reste celle d'avant. */
+export function sansF(d) { delete d.service; delete d.usure; delete d.appelDroit; d.curiositeDepart = 1; for (const c of ['notions', 'aides', 'ordres']) d[c] = (d[c] ?? []).filter(n => n !== 'priorite' && n !== 'tenir'); }
 
 /** Une partie du Dédale : sa ligne. */
 export function jouer(joueur, regle, graine, { duree = null } = {}) {

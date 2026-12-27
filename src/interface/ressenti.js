@@ -581,7 +581,7 @@ export function creerRessenti() {
       const s = siteDe(vue, r, site);
       if (s === null || (s.etat !== ETATS_SITE.germe && s.etat !== ETATS_SITE.mur)) continue;
       const mur = s.etat === ETATS_SITE.mur;
-      L.push({ x: s.x, y: s.y, mur, texte: siteMaturite(mur ? 10 : Math.min(9, s.maturite)), k: mur ? 10 : s.maturite });
+      const texte = siteMaturite(mur ? 10 : Math.min(9, s.maturite)); L.push({ numero: r, x: s.x, y: s.y, mur, texte, mot: texte, k: mur ? 10 : s.maturite });
     }
     // deux sites presque au même endroit : deux glyphes, une seule étiquette, celle du plus mûr
     for (const a of L) for (const b of L) if (a !== b && b.texte !== null && a.k < b.k && Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= SITES_JOINTS) a.texte = null;
@@ -642,10 +642,12 @@ const RAYON_COUTURE = 9;
  * (Décision 203 d) `options.azur` : l'anneau du cœur d'Azur que l'autre toile a tracé (`{ r }`), ou null quand elle n'en trace pas (au téléphone).
  * (T2b-1b) `coutures: [{ x, y, px, py, r }]` : les croix d'une rupture de ton corps et les trous devant un bras, leur cellule, leur centre et leur rayon à l'écran (couture.js).
  * (T2b-4, 206) `muets` : les genres de mots que les signes disent (signes.js, MUETS) ; ils ne se posent pas.
+ * (Décision 230 e, lot T3-1) `site` : le numéro du site dont la feuille est ouverte (− 1 : aucun) ; `organe` : l'écran conseille un organe. Une maturité ne s'écrit que sur le site touché, et « mûr » sous ce
+ * conseil ; leurs ronds restent. Forme d'avant : sur chaque site, jusqu'à neuf « 0 sur 10 » sur ton corps, et sur ton cœur.
  * (Décision 172 c) Les `nTrajet` premières des `evites` sont les segments de la flèche du cœur en marche : sans place libre, un mot couvre un flocon ou
  * une épingle avant de la couvrir.
  */
-export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = RIEN, nFortes = fortes.length, bandeau = RIEN, sansTombe = false, anneau = null, azur = null, evites = RIEN, nTrajet = 0, annonces = RIEN, question = false, muets = null } = {}) {
+export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = RIEN, nFortes = fortes.length, bandeau = RIEN, sansTombe = false, anneau = null, azur = null, evites = RIEN, nTrajet = 0, annonces = RIEN, question = false, muets = null, site = -1, organe = false } = {}) {
   const e = echelle > 1 ? echelle : 1, ech = camera.echelle, S = m.services;
   const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], restes: [], parts: [], nes: [], butes: [], pression: null, etiquettes: [], coutures: [], cachees: 0 };
   K.s = s; K.services = S; K.versEcran = versEcran; K.mesurer = mesurer; K.e = e; K.h = Math.round(18 * e); K.L = camera.largeurEcran; K.H = camera.hauteurEcran;
@@ -711,7 +713,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     for (let k = 0; k < m.restes.length; k++) { const o = m.restes[k], p = versEcran(o.x, o.y, PA); if (o.compte !== true) s.restes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech) }); }
     for (let k = 0; k < m.restes.length; k++) { const o = m.restes[k]; if (!ditReste || o.compte === true) etiquette('reste', o.texte, versEcran(o.x, o.y, PA), o.compte === true ? rayonMarque(13, e, ech) : large, false, false, null, o.court); }
   }
-  for (let k = 0; k < m.sites.length; k++) etiquette('site', m.sites[k].texte, s.glyphes[k], s.glyphes[k].r);
+  for (let k = 0; k < m.sites.length; k++) { const q = m.sites[k], t = q.numero === site ? q.mot : organe && q.mur ? q.texte : null; if (t !== null) etiquette('site', t, s.glyphes[k], s.glyphes[k].r); }
   for (let k = 0; k < S.length; k++) { const o = S[k], t = question ? o.nu ?? o.texte : o.texte; if (t && !o.mots) epingle('service', t, o, false); }
   return s;
 }

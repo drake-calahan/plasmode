@@ -55,14 +55,14 @@ const RETENUE = [[1, 4, 80.5, 79.6, -1, 3.94], [2, -1, 33.3, -1, 17, 6.46]];
 
 // le banc : une trame fabriquée à une fin de pouls, le contrôle (soumettre et le fantôme comptés), l'automate qui joue par
 // gestes la politique `decider`
-function banc({ notions = ['appel', 'retenue', 'deplacerCoeur'], decider, graine = 1, bruit = 12 } = {}) {
+function banc({ notions = ['appel', 'retenue', 'deplacerCoeur'], decider, graine = 1, bruit = 12, carte = CARTE } = {}) {
   const camera = creerCamera({ largeur: W, hauteur: H });
   redimensionner(camera, 823, 707);
   poserBoite(camera, { cx: 6, cy: 4, rayon: 5 });
   const soumis = [], lances = [];
   const controle = creerControle({ camera, notions, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c) });
   const automate = creerAutomateEcran({ controle, camera, graine, bruit, notions, decider, parGestes: true });
-  const vue = creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 659, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 2 }, j3: { retenue: RETENUE } }));
+  const vue = creerLecteur().lire(fabriquerTrame({ carte, tic: 659, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 2 }, j3: { retenue: RETENUE } }));
   controle.trame(vue);
   return { camera, controle, automate, soumis, lances, vue, jouer() { automate.trame(vue); return this; } };
 }
@@ -101,10 +101,11 @@ test('J3-100 (I2) : Déplacer le cœur décidé se joue en quatre touchers — l
     assert.deepEqual(g.map(e => e.genre === 'bouton' ? e.nom : e.genre), ['toucher', 'deplacerCoeur', 'toucher', 'confirmer'], 'les quatre touchers');
     assert.equal(b.controle.etat().fantome, null);
   }
-  // sans la notion, rien ; une cible hors du corps (décision fausse) : refus « hors du corps », 3 essais, rien de soumis
+  // sans la notion, rien ; une cible où aucun passage ne mène (décision fausse) : le refus écrit, 3 essais, rien de soumis
+  // (refondu au lot T3-1, décision 230 a : le sol nu (8, 5) est une cible maintenant. Forme d'avant : (8, 5) sans mur autour)
   const sans = banc({ notions: ['appel', 'retenue'], decider: une({ type: 'deplacerCoeur', coeur: 0, x: 3, y: 2 }) }).jouer();
   assert.deepEqual([sans.soumis, sans.lances, sans.automate.decisions()], [[], [], []]);
-  const hors = banc({ decider: une({ type: 'deplacerCoeur', coeur: 0, x: 8, y: 5 }) }).jouer();
+  const hors = banc({ carte: CARTE.map((l, y) => y === 0 || y === H - 1 ? l : `${l.slice(0, 6)}#${l.slice(7)}`), decider: une({ type: 'deplacerCoeur', coeur: 0, x: 9, y: 5 }) }).jouer();
   assert.deepEqual([hors.soumis, hors.lances], [[], []]);
   assert.equal(hors.automate.bilan().manques.length, 1, 'la décision manquée au bilan');
   assert.equal(hors.automate.gestes().filter(e => e.genre === 'bouton' && e.nom === 'deplacerCoeur').length, 3, '3 essais');
