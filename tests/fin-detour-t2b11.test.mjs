@@ -16,7 +16,7 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 const net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
 /** Les lignes de la carte de fin du Détour, sans l'en-tête, après ce que le ressenti a lu. */
 const carte = (R, o = {}) => carteFinLieuModele({ rang: rangLieu('detour'), cause: 'objectif', tic: 6290, pic: 239, detour: R.modele.detour, ...o }).lignes.slice(3).map(net);
-const GAGNE = 'Le flocon riche est resté relié après les 2 prélèvements.', D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const GAGNE = 'Le flocon riche est resté relié après les 2 prélèvements.', REPRIS = 'Détaché par le scalpel, le flocon riche a été relié de nouveau à temps.', D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 /** Les cases de `corps` (Uint8Array, 1 : à lui) qu'on atteint depuis `de`, sans passer par `sans` ; avec leurs pas. */
 function atteint(corps, L, de, sans = []) {
   const d = new Int32Array(corps.length).fill(-1), f = [de]; d[de] = 0; const non = new Set(sans);
@@ -74,8 +74,11 @@ function lire(tic, corps, { coupe = null, relier = null, t0 = 100, appel = null,
     s1: { ordres: [...(relier ? [ligneRelier(relier)] : []), ...(appel ? [[F.TYPES_EPINGLE.etendue]] : [])], ...(chemin ? { cheminsPoussee: [[9, chemin.length, chemin.length, 0, 0, tic + 20, 0, 0, ...chemin.map(c => i(...c))]] } : {}) },
     j2: { ...codeAzur(corps.length, 0), ...(ligne.length > 0 ? { annonces: ligne } : {}) } }));
 }
-/** Le ressenti après ces trames `[tic, corps, options]`, puis les lignes de la carte sans la première, « resté relié ». */
-function lignes(etats, o = {}) { const R = creerRessenti(); for (const [t, c, x] of etats) R.trame(lire(t, c, x)); const l = carte(R, o); assert.equal(l[0], GAGNE); return l.slice(1); }
+/** Le ressenti après ces trames `[tic, corps, options]`, puis les lignes de la carte sans la première : « resté relié », sauf si une coupe a détaché le flocon riche (sa ligne le dit), qui s'est relié depuis. */
+function lignes(etats, o = {}) {
+  const R = creerRessenti(); for (const [t, c, x] of etats) R.trame(lire(t, c, x)); const l = carte(R, o);
+  assert.equal(l[0], l.some(s => s.includes('et le flocon riche avec')) ? REPRIS : GAGNE); return l.slice(1);
+}
 const HAUT = [[61, 44], [62, 44], [63, 44]], BOUT = [[78, 48], [79, 48], [80, 48]], A = t => `À ${duree(t + 1)}, le scalpel a`, SECOND = `${A(3599)} coupé un de tes deux chemins : l'autre a tenu.`;
 
 test('T2b-11 : le tour coupé d\'un côté, l\'autre chemin a tenu ; le Relier qui contourne la coupe est nommé par l\'heure de son ordre ; un pore ou un petit bout ne disent rien', () => {
@@ -132,7 +135,7 @@ test('T2b-11 : une part détachée se compte, le flocon riche avec elle ; recous
   // les deux prélèvements, dans l'ordre ; une partie recommencée oublie tout ; perdue, le but reste la dernière ligne
   const deux = [...debut, [3701, CORPS], [5399, sans(CORPS, HAUT), { coupe: HAUT }]], dites = [`${base}. À ${duree(3702)}, elles se sont recousues.`, SECOND.replace(duree(3600), duree(5400))];
   assert.deepEqual(lignes(deux), dites); assert.deepEqual(lignes([...deux, [10, CORPS]]), []);
-  const R = creerRessenti(); for (const [t, c, x] of debut) R.trame(lire(t, c, x)); const perdu = carte(R, { cause: 'objectifManque' });
+  conforme(REPRIS); const R = creerRessenti(); for (const [t, c, x] of debut) R.trame(lire(t, c, x)); const perdu = carte(R, { cause: 'objectifManque' });
   assert.equal(perdu.length, 3); assert.equal(perdu[1], `${base}.`); assert.ok(perdu[2].startsWith('Pour gagner : ')); for (const l of [...dites, ...perdu]) conforme(l);
 });
 /** Les cellules de `corps` qui tiennent au cœur (52, 52). */
