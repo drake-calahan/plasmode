@@ -19,6 +19,8 @@ import { avecAttente, ligneDuBas } from '../src/interface/ligne-bas.js';
 import { glissePour, traitAnnonce } from '../src/interface/vue-feuille.js';
 import { lireLieu } from './aides/s1.mjs';
 import { decrireManques, relever } from './aides/lexique.mjs';
+import { AZUR, CORPS, lire, pageDe } from './aides/signes-206.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\''), conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], ZONE = { cx: 62, cy: 62, rayon: 42 };
@@ -126,6 +128,14 @@ test('230 (e) : ton cœur porte son signe, celui de la case [Cœur], tracé en d
   // la page : ses places aux mots avant la scène, son tracé après les signes
   const page = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), ici = t => { const k = page.indexOf(t); assert.ok(k > 0, t); return k; };
   assert.ok(ici('reperes.poser(') < ici('sceneVue = lentilles.dessiner(') && ici('signes.image(ecranJ2.contexte()') < ici('reperes.tracer(ecranJ2.contexte())'));
+});
+
+test('230 (e) : aucun signe ne se pose sur celui de ton cœur, aux trois tailles : les ciseaux d\'Azur, à toute case autour de lui, passent à côté', () => {
+  const vue = (x, y) => lire([], { tic: 300, gisements: [], taches: [], jetons: { libres: 1 }, s1: { vivres: [-1, -1, 60, 32, 0, 0] }, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: [[2, F.GENRES_INTENTION.coupeEtrangere, x, y, 1, 350]] } });
+  for (const [l, h] of [[1400, 966], [823, 707], [390, 844]]) { let vus = 0;
+    for (let y = 46; y <= 59; y++) for (let x = 46; x <= 59; x++) { const q = pageDe(vue(x, y), { l, h }), c = versEcran(q.camera, 52.5, 52.5), d = R.demiCoeur(Math.max(1, q.d.e));
+      for (const o of q.signes.pose) { if (o.genre === 'coeur') continue; vus++; assert.ok(Math.abs(o.x - c.x) >= o.l / 2 + d - 0.01 || Math.abs(o.y - c.y) >= o.h / 2 + d - 0.01, `${l} × ${h}, ${o.genre} de ${x}, ${y} : ${o.x}, ${o.y}, le cœur à ${c.x}, ${c.y}`); } }
+    assert.ok(vus > 100, `${l} : ${vus}`); }
 });
 
 test('230 (h) : au dédale, une phrase ne s\'écrit jamais sur la carte : sous une feuille ouverte la ligne attend, entière ; celle d\'une coupe annoncée ne vieillit pas moins', () => {

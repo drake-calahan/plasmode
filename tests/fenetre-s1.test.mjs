@@ -19,6 +19,7 @@ import { ecranDuLieu } from '../src/jeu/page.js';
 import { BULLES_ACTE_II } from '../src/interface/textes/acte2.js';
 import { redite } from '../src/interface/rencontres.js';
 import { ligneDuBas } from '../src/interface/ligne-bas.js';
+import { EFFETS_CRANS, EFFETS_CURIOSITE, EFFETS_GARDE } from '../src/interface/textes/acte1.js';
 import { blocages, placeExiste } from './aides/bulles-208.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -192,7 +193,9 @@ const tableau = ({ cran = 1, curiosite = 1, garde = 0.6, verrou = -1 } = {}) => 
 const lignesDe = (t, l, signe) => { let n = 1, x = 0; for (const mot of t.split(' ')) { const w = mot.length * signe; if (x > 0 && x + signe + w > l) { n++; x = w; } else x += (x > 0 ? signe : 0) + w; } return n; };
 // la hauteur que demande un cran, ses enfants l'un sous l'autre (« en cours », posé dans le coin, à part ; .effet ne se coupe pas,
 // white-space: nowrap de la feuille de style : une ligne ; premier jet : coupé comme les autres, deux lignes pour 1 px)
-const demande = (b, e) => b.children.filter(c => c.className !== 'etat').reduce((h, c) => h + (c.className === 'effet' || c.style.whiteSpace === 'nowrap' ? 15 : c.className === 'nom' ? 18 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 18, 8.5) : 15 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 18, 6.65)), 6) * e;
+// (245 a) au portrait l'effet se coupe, style.whiteSpace « normal » : ses lignes se comptent ; forme d'avant : une ligne, il n'y était pas. Les bords d'un cran : 18 px, 10 au portrait
+const bords = b => (b.style.padding === '3px 4px' ? 10 : 18);
+const demande = (b, e) => b.children.filter(c => c.className !== 'etat').reduce((h, c) => h + ((c.className === 'effet' && c.style.whiteSpace !== 'normal') || c.style.whiteSpace === 'nowrap' ? 15 : c.className === 'nom' ? 18 * lignesDe(c.textContent, parseFloat(b.style.width) / e - bords(b), 8.5) : 15 * lignesDe(c.textContent, parseFloat(b.style.width) / e - bords(b), 6.65)), 6) * e;
 // la page d'un lieu, son panneau Pouls ouvert, reprise au tableau de bord `debut` (un verrou déjà là : les trois rangées le disent) ; image(o) : une trame (tableau de bord `o`), puis l'image qui suit
 function panneauOuvert(l, h, portraitU1, debut = {}, notions = REGLAGES) {
   const document = creerDocument(), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }), soumis = [];
@@ -203,7 +206,7 @@ function panneauOuvert(l, h, portraitU1, debut = {}, notions = REGLAGES) {
   const p = { document, controle, soumis, d, tic: 299, vue: null,
     image(o, { menaces = [], ligne = null, evenements } = {}) {
       p.tic += o === undefined ? 0 : 1;
-      if (o !== undefined) { p.vue = monde({ tic: p.tic, j2: tableau(o), ...(evenements ? { evenements } : {}) }); controle.trame(p.vue); }
+      if (o !== undefined) { p.vue = monde({ tic: p.tic, j2: tableau(o), ...(o.seul === undefined ? {} : { s1: { budget: [0, 0, 0, 0, 0, 0, 0, o.seul] } }), ...(evenements ? { evenements } : {}) }); controle.trame(p.vue); }
       p.m = modeleHud({ vue: p.vue, etat: controle.etat(), camera, disposition: d, notions, menaces, ligne, lieuEcran: ecranDuLieu(lieu('detour')) });
       hud.image(p.m); ecran.image(p.m, p.vue, camera, controle.etat(), {});
       return p;
@@ -230,6 +233,22 @@ test('contre-s1-1d D1 : le panneau Pouls ouvert, ses neuf crans sont dans la fen
     });
     for (const k of COINS) if (p.d.places[k]) assert.ok(!coupent(P, p.d.places[k]), `${ou} : le panneau ${JSON.stringify(P)} sur ${k} ${JSON.stringify(p.d.places[k])}`);
   }
+});
+
+// (décision 245 a, un joueur neuf au doigt, à 390 × 844) le panneau donnait le prix de chaque réglage, jamais ce qu'il fait : `d.u1` y est toujours faux. Il a payé « Fort » pour rien, et pris [Garde Forte] trois minutes après
+// l'avoir lue ailleurs. L'effet se dit à toutes les tailles, des trois réglages, celui du cran tenu aussi : au portrait la ligne au-dessus de la rangée dit déjà « en cours » et son verrou.
+test('245 (a) 1 : aux tailles du téléphone, actes I et II, chaque cran dit ce qu\'il fait, des trois réglages, avec et sans verrou ; son prix tient sur une ligne, et la rangée dit « par pouls »', () => {
+  const EFFETS = [...EFFETS_CRANS, ...EFFETS_CURIOSITE, ...EFFETS_GARDE];
+  for (const [l, h] of [[390, 844], [369, 905], [360, 780]]) for (const portraitU1 of [false, true]) for (const verrou of [-1, 540]) {
+    const p = panneauOuvert(l, h, portraitU1, { verrou, seul: 2 }), ou = `${l} × ${h}, acte ${portraitU1 ? 'II' : 'I'}, verrou ${verrou}`, C = p.crans(), P = p.panneau();
+    assert.deepEqual(C.map(b => b.children.find(c => c.className === 'effet')?.textContent.replaceAll('\u00a0', ' ') ?? null), EFFETS, ou);
+    for (const b of C) { const c = boite(b); assert.ok(demande(b, 1) <= c.h, `${ou} : « ${b.textContent} » demande ${demande(b, 1)} px, ${c.h}`); assert.ok(c.y + c.h <= P.y + P.h && c.y + c.h <= h, ou); const t = b.children.find(c => c.className === 'detail').textContent; assert.match(t, /S$/, ou); assert.ok(6.9 * t.length <= c.l - 2, `${ou} : « ${t} » dans ${c.l} px`); }
+    const T = role(p.document.body, 'crans').children.filter(b => b.className === 'etatRangee'); assert.equal(T.length, 3); for (const t of T) assert.match(t.textContent, /en cours.*par.pouls$/, ou);
+    // il ne prend pas plus haut qu'avant, à un pixel près : au-dessus de lui, l'Objectif
+    if (portraitU1) assert.ok(P.h <= 269, `${ou} : ${P.h} px`);
+  }
+  // là où la Curiosité n'a pas d'effet à dire (BP_SEUL à zéro : Carmin), elle garde ses deux chiffres
+  const p = panneauOuvert(390, 844, true, { seul: 0 }), C = p.crans().slice(3, 6); assert.deepEqual(C.map(b => b.children.some(c => c.className === 'effet')), [false, false, false]); for (const b of C) { assert.match(b.textContent, /cellules en quête/); assert.ok(demande(b, 1) <= boite(b).h, b.textContent); }
 });
 
 test('contre-s1-1d D1 : au portrait de l\'acte II, le refus et la ligne du carnet ne passent pas sous le panneau Pouls ; le panneau prend le bord du disque qui couvre le moins une menace', () => {

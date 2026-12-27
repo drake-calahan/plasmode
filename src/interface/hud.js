@@ -210,14 +210,15 @@ export function cartesPioche(d, nombre, defilement = 0) {
 
 /**
  * (Contre-s1-1d.md, D1 et D2) Au portrait, une rangée du panneau Pouls a une ligne au-dessus de ses crans, qui dit le cran tenu
- * et son verrou (ENTETE_RANGEE px), et ses crans, larges de 112 px, prennent au moins la hauteur de leur texte : le nom, puis
- * deux lignes de chiffres (quatre à la Curiosité).
+ * et son verrou (ENTETE_RANGEE px), et ses crans, larges de 112 px, prennent au moins la hauteur de leur texte : le nom, son prix sur une
+ * ligne, et ce qu'il fait sur deux (décision 245 a ; trois lignes de chiffres à la Curiosité qui n'a rien à en dire). Forme d'avant : le prix sur deux
+ * lignes, quatre à la Curiosité, et aucun effet ; 18 px, puis 56, 86 et 56, 4 px entre les rangées, 268 px en tout, 269 à présent.
  */
-export const ENTETE_RANGEE = 18;
-const CRANS_PORTRAIT = Object.freeze({ cran: 56, curiosite: 86, garde: 56 });
+export const ENTETE_RANGEE = 16;
+const CRANS_PORTRAIT = Object.freeze({ cran: 71, curiosite: 71, garde: 71 }), MARGE_PORTRAIT = 2;
 const nombreRangees = rangees => rangees.reduce((n, p) => n + (CRANS_PORTRAIT[p] ? 1 : 0), 0);
 // la hauteur du panneau du portrait, ses crans au plus bas
-const hauteurPortrait = rangees => rangees.reduce((h, p) => h + (CRANS_PORTRAIT[p] ? ENTETE_RANGEE + CRANS_PORTRAIT[p] + ECART / 2 : 0), ECART / 2);
+const hauteurPortrait = rangees => rangees.reduce((h, p) => h + (CRANS_PORTRAIT[p] ? ENTETE_RANGEE + CRANS_PORTRAIT[p] + MARGE_PORTRAIT : 0), MARGE_PORTRAIT);
 
 /**
  * (J2, § 5.3) Les crans du panneau Pouls, dans la feuille du bas : une rangée de trois crans de 56 px par réglage ouvert
@@ -229,13 +230,13 @@ export function cransPouls(d, rangees, place = d.places.feuille) {
   const n = nombreRangees(rangees);
   if (d.portrait) {
     const reste = Math.max(0, Math.floor((f.h - hauteurPortrait(rangees)) / Math.max(1, n)));
-    let y = f.y + marge;
+    let y = f.y + MARGE_PORTRAIT;
     for (const parametre of ['cran', 'curiosite', 'garde']) {
       if (!rangees.includes(parametre)) continue;
       const h = Math.max(CRANS_PORTRAIT[parametre], Math.min(2 * HAUTEUR_CRAN, CRANS_PORTRAIT[parametre] + reste));
       y += ENTETE_RANGEE;
       RANGEES[parametre].forEach((valeur, c) => crans.push({ parametre, valeur, x: f.x + ECART + c * (l + ECART), y, l, h }));
-      y += h + marge;
+      y += h + MARGE_PORTRAIT;
     }
     return crans;
   }
@@ -811,7 +812,7 @@ export function boutonsCoin(notions) {
  * trame n'a pas encore pris (controle.etat().reglages, { paramètre: valeur }) : le cran choisi est « en cours » à l'image
  * qui suit le clic, « au prochain pouls » ; puis, sous le verrou, « verrouillé · 24 s ». `etat` d'une rangée : les mêmes
  * mots sur une ligne, pour le portrait (contre-s1-1d.md, D2). `court` d'un cran : ses chiffres sur une ligne, quand le mot du
- * réglage prend la dernière. `verrous` : la fin du verrou de chaque réglage, que le contrôle suit (controle.etat().verrous) ; sans
+ * réglage prend la dernière. `fait` d'un cran : ce qu'il fait, sous le verrou aussi ('' : rien à en dire), pour le portrait (245 a). `verrous` : la fin du verrou de chaque réglage, que le contrôle suit (controle.etat().verrous) ; sans
  * lui, la fin la plus lointaine des trois, la seule que la trame porte (contre-s1-1d.md, m2).
  */
 export function panneauPouls(vue, notions, reglages = null, verrous = null) {
@@ -825,15 +826,15 @@ export function panneauPouls(vue, notions, reglages = null, verrous = null) {
   const effetDe = (p, k, c, defaut) => (k !== c ? defaut : mot(p) ?? defaut);
   if (n.includes('cran')) {
     const c = tenu('cran', T[TB_CRAN]), courant = T[TB_APERCU_CRAN + c];
-    rangees.push({ parametre: 'cran', verrou: verrouDe('cran'), etat: etatReglage(nomCran(c), mot('cran')), crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), nom: nomCran(k), detail: detailCran(T[TB_APERCU_CRAN + k], courant), effet: effetDe('cran', k, c, EFFETS_CRANS[k]), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    rangees.push({ parametre: 'cran', verrou: verrouDe('cran'), etat: etatReglage(nomCran(c), mot('cran')), crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), nom: nomCran(k), detail: detailCran(T[TB_APERCU_CRAN + k], courant), effet: effetDe('cran', k, c, EFFETS_CRANS[k]), fait: EFFETS_CRANS[k], etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('curiosite')) {
-    const c = tenu('curiosite', T[TB_CURIOSITE]);
-    rangees.push({ parametre: 'curiosite', verrou: verrouDe('curiosite'), etat: etatReglage(nomCuriosite(c), mot('curiosite')), crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), court: detailTissu(T[TB_APERCU_CURIOSITE + k]), effet: effetDe('curiosite', k, c, vue.budget !== undefined && vue.budget[BP_SEUL] > 0 ? EFFETS_CURIOSITE[k] : ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    const c = tenu('curiosite', T[TB_CURIOSITE]), seul = vue.budget !== undefined && vue.budget[BP_SEUL] > 0;
+    rangees.push({ parametre: 'curiosite', verrou: verrouDe('curiosite'), etat: etatReglage(nomCuriosite(c), mot('curiosite')), crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), court: detailTissu(T[TB_APERCU_CURIOSITE + k]), effet: effetDe('curiosite', k, c, seul ? EFFETS_CURIOSITE[k] : ''), fait: seul ? EFFETS_CURIOSITE[k] : '', etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('garde')) {
     const c = tenu('garde', T[TB_PHI_COEUR]);
-    rangees.push({ parametre: 'garde', verrou: verrouDe('garde'), etat: etatReglage(nomGarde(c), mot('garde')), crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), bref: nomGardeBref(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), effet: effetDe('garde', k, c, EFFETS_GARDE[k]), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    rangees.push({ parametre: 'garde', verrou: verrouDe('garde'), etat: etatReglage(nomGarde(c), mot('garde')), crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), bref: nomGardeBref(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), effet: effetDe('garde', k, c, EFFETS_GARDE[k]), fait: EFFETS_GARDE[k], etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   return { rangees };
 }
@@ -3006,7 +3007,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.temps.vitesse = d.u1 ? VITESSE_U1(vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0)
     : VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
   // (décision 230) au téléphone, l'Objectif du dédale se plie : sa ligne (null : il ne se plie pas), et s'il l'est
-  m.objectifCourt = d.portrait && d.panneaux && (vue.objectifActe?.[OA_TYPE] | 0) === 11 && m.bandeau.panneau !== null ? courtSortie(vue, m.bandeau.panneau, versSortie) : null; m.objectifPlie = e.objectifPlie === true;
+  m.objectifCourt = d.portrait && d.panneaux && (vue.objectifActe?.[OA_TYPE] | 0) === 11 && m.bandeau.panneau !== null ? courtSortie(vue, m.bandeau.panneau, versSortie) : null; m.objectifPlie = e.objectifPlie === true || e.feuille?.genre === 'pouls';   // (245 a) le panneau Pouls prend le disque jusque sous lui
   m.lentille.active = (e.lentille | 0) > 0;
   m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille, gain) : feuilleDe(vue, e.feuille, { gain });
   m.question = garder ? questionGardee(t.question, vue, e.question, e.attendus) : questionDe(vue, e.question, e.attendus);
@@ -3231,8 +3232,7 @@ export const STYLE = `
 .hud .objectif[data-vif="1"] .barre > div { width: 0; height: 100%; background: #ffd27a; }
 .hud .objectif.u1 { height: auto !important; overflow: visible; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-left: calc(4px * var(--e, 1)) solid #ffd27a; border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: left; }
 .hud .objectif.u1 .kicker { font-size: var(--t, 14px); letter-spacing: 0.12em; text-transform: uppercase; color: #ffd27a; font-weight: 600; }
-.hud .objectif.u1[data-plie="1"] { width: auto !important; }
-.hud .objectif.u1[data-plie="1"] .court { margin-top: 2px; white-space: pre; }
+.hud .objectif.u1[data-plie="1"] .court { margin-top: 2px; white-space: pre-line; }
 .hud .objectif.u1:is([data-plie="0"], [data-plie="1"]) .kicker { display: flex; justify-content: space-between; gap: 12px; }
 .hud .objectif.u1:is([data-plie="0"], [data-plie="1"]) .kicker::after { content: '\\203a'; transform: rotate(90deg); }
 .hud .objectif.u1[data-plie="0"] .kicker::after { transform: rotate(-90deg); }
@@ -3327,7 +3327,8 @@ export const STYLE = `
 .hud .cran .detail { display: block; font-size: var(--t, 14px); line-height: calc(15px * var(--e, 1)); }
 .hud .cran .effet { display: block; font-size: var(--t, 14px); line-height: calc(15px * var(--e, 1)); color: #c9c1ab; white-space: nowrap; }
 .hud .cran .etat { position: absolute; right: calc(8px * var(--e, 1)); top: calc(3px * var(--e, 1)); font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); color: #ffd27a; }
-.hud .etatRangee { position: absolute; pointer-events: none; overflow: hidden; white-space: nowrap; font-size: 14px; line-height: 18px; color: #ffd27a; }
+.hud .etatRangee { position: absolute; pointer-events: none; overflow: hidden; white-space: nowrap; display: flex; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 16px; color: #ffd27a; }
+.hud .etatRangee .parPouls { color: #c9c1ab; }
 .hud .pioche { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(12, 10, 8, 0.94); font-size: 14px; }
 .hud .pioche .cartePioche { position: absolute; box-sizing: border-box; padding: 12px; font-size: 14px; line-height: 18px; }
 .hud .coin[aria-pressed="true"] { ${ENFONCE} }

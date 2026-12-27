@@ -463,6 +463,9 @@ export const nomGarde = k => NOMS_CRANS.garde[k];
 /** Au portrait, sous une ligne qui dit déjà « Garde Moyenne en cours » : le seul mot du cran (112 px de large). */
 export const nomGardeBref = k => NOMS_CRANS.garde[k].replace(/^Garde /, '');
 export const detailGarde = coeur => `cœur ${virgule(coeur)} S par pouls`;
+/** (Décision 245 a) Au téléphone, le prix d'un cran sur une ligne, « veines + 3,0 S » : la ligne au-dessus de la rangée dit PAR_POULS, et la place rendue dit ce que fait le cran. */
+export const PAR_POULS = 'par pouls';
+export const prixBref = detail => detail.replace(` ${PAR_POULS}`, '');
 export const verrouReglage = tics => `réglage libre dans ${duree(tics)}`;
 
 // ---------------------------------------------------------------- la pioche (§ 5.6) et la fin de l'acte (§ 4.6)
