@@ -48,7 +48,7 @@ test('208 b, 1 : une coupe sans place pour sa phrase dit encore son nom', () => 
   // des bulles ne laissent libre qu'un couloir autour de l'endroit visé, dix pixels trop étroit pour la phrase
   const v = vue([], [[2, G.coupeEtrangere, 40, 80, 1, 330]]), libre = pageDe(v), p = versEcran(libre.camera, 40.5, 80.5), [l] = libre.signes.pose, demi = l.l / 2 - 5; assert.deepEqual(mots(libre), ['Azur te coupe dans 3 s']);
   const boites = [{ x: 0, y: 0, l: p.x - demi, h: 966 }, { x: p.x + demi, y: 0, l: 1400, h: 966 }], q = pageDe(v, { boites });
-  assert.deepEqual(mots(q), ['Te coupe dans 3 s']); const [o] = q.signes.pose; assert.ok(Math.abs(o.x - p.x) + o.l / 2 <= demi, 'dans le couloir'); assert.equal(net(q.signes.phraseSous(o.x, o.y)).slice(0, 24), 'Azur te coupe dans 3 s. P');
+  assert.deepEqual(mots(q), ['Te coupe dans 3 s']); const [o] = q.signes.pose; assert.ok(Math.abs(o.x - p.x) + o.l / 2 <= demi, 'dans le couloir'); assert.equal(net(q.signes.phraseSous(o.x, o.y)).slice(0, 25), 'Azur te coupe dans 3 s. P');
 });
 test('204-1 et 208 b, 1 : trois textes au plus sur la carte ; un seul à moins de six cases du contact, le plus pressé ; les autres gardent leur anneau, et leur temps à la souris', () => {
   assert.equal(TEXTES_MAX, 3); const contact = (x, y) => (x === 66 && y === 52 ? 255 : 0);

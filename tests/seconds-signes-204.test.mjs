@@ -121,7 +121,7 @@ test('204-4, réunion, et 241 c : son cœur pressé dit où il en est à la sour
   // (241 e) formes d'avant de « il en faut 17 », ici et au carnet : « sa tenue 16 »
   assert.equal(P({ voies: [3, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }).dit, 'Cœur d\'Azur pressé : 3/6. À 6, il est à ta merci.'); assert.equal(P({ voies: [0, 6, 40, 0], presse: [84, 60, 3, 12, 16, 0] }).dit, 'Cœur d\'Azur. Entoure son cœur : ta force 12, il en faut 17.', '(241 e) forme d\'avant : « Cœur d\'Azur : ta force 12, sa tenue 16. Pour le presser, il faut plus de force que sa tenue. »');
   assert.equal(P({ tic: 320, voies: [3, 6, 40, F.VO_REDESCEND], presse: [84, 60, 3, 12, 16, 0] }, [{ tic: 310, voies: [4, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }]).dit, 'Cœur d\'Azur : 3/6. Il redescend : ta force 12, il en faut 17.');
-  assert.equal(P({ voies: [6, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }).dit, 'Cœur d\'Azur à ta merci.'); assert.match(P({ voies: [0, 6, 40, 0] }).dit, /^Cœur d'Azur\. Humeur/);
+  assert.equal(P({ voies: [6, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }).dit, 'Cœur d\'Azur à ta merci.'); assert.equal(P({ voies: [0, 6, 40, 0] }).dit, 'Cœur d\'Azur.', '(décision 244) forme d\'avant : son Humeur à la suite, un chiffre que personne ne comprend');
   // formes d'avant : un anneau doré tracé à part (ressenti.pression), et le losange juste au-dessus de lui, sans mot. En (80, 40), le mot a sa place aux trois tailles ; en (84, 60), à 823, ni le bord ni le contact ne la
   // lui laissent, et le signe se met à côté, tenu par un fil (signes-parlants-241)
   for (const [l, h] of TAILLES) {

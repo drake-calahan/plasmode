@@ -150,9 +150,9 @@ export function creerSignes() {
   }
   const proche = (x, y, l, h) => { const r = (PRES_SIGNE * camera.echelle) ** 2; return auContact(x, y, l, h, r) < r; };
   const dehors = (x, y, l, h) => x < l / 2 + 2 || y < h / 2 + 2 || x > camera.largeurEcran - l / 2 - 2 || y > camera.hauteurEcran - h / 2 - 2;
-  // la boîte de la marque, en (x, y), touche-t-elle une des `n` premières réserves ?
-  function touche(o, x, y, n) {
-    const R = reserves.t; for (let k = 0; k < n; k++) if (!(o.chezElle && k >= rond0 && k < rond1 && nomme(o, k)) && Math.abs(x - R[4 * k]) < (o.l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (o.h + R[4 * k + 3]) / 2 + 2) return true;
+  // la boîte de la marque, en (x, y), touche-t-elle une réserve, de la `de`-ième à la `n`-ième ?
+  function touche(o, x, y, n, de = 0) {
+    const R = reserves.t; for (let k = de; k < n; k++) if (!(o.chezElle && k >= rond0 && k < rond1 && nomme(o, k)) && Math.abs(x - R[4 * k]) < (o.l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (o.h + R[4 * k + 3]) / 2 + 2) return true;
     return false;
   }
   // ce rond est ce que la marque nomme : un cœur, à son endroit, ou un flocon plus grand qu'elle qui le tient, et qui se voit autour
@@ -200,7 +200,7 @@ export function creerSignes() {
     else {
       const tient = libre(o, o.ax + o.dx, o.ay + o.dy); let mieux = !tient;
       for (let k = 0; tient && !mieux && !o.fidele && k < nSouhaits && k < o.souhait; k++) mieux = vaut(o, k);
-      if (!mieux) o.depuis = -1; else if (!tient && (o.cede || touche(o, o.ax + o.dx, o.ay + o.dy, panneaux))) ou = chercher(o);   // un panneau la cache : elle n'attend pas sa seconde
+      if (!mieux) o.depuis = -1; else if (!tient && (o.cede || touche(o, o.ax + o.dx, o.ay + o.dy, panneaux) || touche(o, o.ax + o.dx, o.ay + o.dy, reserves.n, fermes))) ou = chercher(o);   // un panneau la cache, ou elle couvre une place gardée (croix, bout d'un filet, 244) : elle n'attend pas sa seconde
       else if (o.depuis < 0 || o.depuis > tic) o.depuis = tic; else if (tic - o.depuis >= PATIENCE) ou = chercher(o);
     }
     if (ou >= 0) { o.dx = essai.x; o.dy = essai.y; o.souhait = ou; o.posee = true; o.depuis = -1; o.echelle = camera.echelle; }
