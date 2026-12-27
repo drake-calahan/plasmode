@@ -7,6 +7,7 @@ import * as F from '../src/interface/lecteur-trame.js';
 import { creerSignes, PATIENCE } from '../src/interface/signes.js';
 import { REGLAGE_CONTACT } from '../src/logique/contact.js';
 import { versMonde } from '../src/interface/camera.js';
+import { creerLentilles } from '../src/interface/lentilles.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { lire as lireSignes, pageDe } from './aides/signes-206.mjs';
 import { mesurerApercus, partCouverte } from '../tools/sondes/ecran-t2b14.mjs';
@@ -57,6 +58,9 @@ test('T2b-14 (1) : le mot d\'une visée suit la souris : les signes ne sautent p
   for (const [l, h] of TAILLES) for (const [texte, faire] of SCENES) {
     const signes = creerSignes(), { i, place } = dessus(faire, texte, l, h, signes), W = 104, visee = { nom: 'appel', x: i % W, y: Math.floor(i / W), mot: 'Ton corps pousse ici', refus: false, chemin: null };
     const q = pageDe(faire(302), { l, h, signes, etat: { visee } }), m = motDe(q, texte); assert.ok(q.s.ordres.bulle, 'le mot de la visée'); assert.ok(m, texte); assert.deepEqual([m.x, m.y], [place.x, place.y], `${l}, ${texte}`);
+    // la même toile, un aperçu juste avant : rien n'en reste
+    const lentilles = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }); assert.deepEqual(dessous(pageDe(apercu(faire(301), i), { l, h, lentilles })), []);
+    const n = motDe(pageDe(faire(301), { l, h, lentilles, etat: { visee } }), texte); assert.deepEqual([n?.x, n?.y], [place.x, place.y], `${l}, ${texte}, après un aperçu`);
   }
 });
 

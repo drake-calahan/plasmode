@@ -16,15 +16,15 @@ import { CORPS, AZUR, lire } from './aides/signes-206.mjs';
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), W = 104, PORTEE = [67, 52], ELLE = [...AZUR, ...segment(68, 52, 80, 52).map(([x, y]) => [x, y, 2])];
 const coupe = (n, qui = 2) => ({ type: 'coupe', a1: 1, a2: n, a3: 2 * qui }), tombee = (genre = G.coupeEtrangere, qui = 2) => ({ type: 'annonceTombee', a1: qui, a2: PORTEE[1] * W + PORTEE[0], a3: genre });
 /** Une trame ; `etat` : ce que montre la carte à la fin de son annonce : elle a perdu la cellule qui la portait, elle n'est plus assez près, ou rien de tout cela. */
-function vue(tic, { evenements = [], etat = '', annonce = false } = {}) {
+function vue(tic, { evenements = [], etat = '', annonce = false, coups = 0 } = {}) {
   const elle = etat === 'loin' ? ELLE.filter(([x, y]) => x > 67 && !(y === 52 && x < 76) && !(x === 68)) : ELLE;
-  const v = lire([], { tic, etrangers: elle, evenements, s1: { coups: [0, 0, 0, 0] }, j2: { ...codeAzur(CORPS.length, elle.length), contact: () => 0, intentionsAutres: annonce ? [[2, G.coupeEtrangere, ...PORTEE, -1, tic + 60]] : [] } });
-  if (etat === 'perdue') v.proprio[PORTEE[1] * W + PORTEE[0]] = 0; return v;
+  const v = lire([], { tic, etrangers: elle, evenements, s1: { coups: [coups, 3 * coups, 0, 0] }, j2: { ...codeAzur(CORPS.length, elle.length), contact: () => 0, intentionsAutres: annonce ? [[2, G.coupeEtrangere, ...PORTEE, -1, tic + 60]] : [] } });
+  if (etat === 'perdue' || etat === 'paree') v.proprio[PORTEE[1] * W + PORTEE[0]] = 0; return v;
 }
 /** Ce que dit la ligne du bas d'une coupe tombée au tic `t`, après ces événements `avant` : `[tic, événements]`. */
 function dite(t, etat, avant = [], { r = creerRessenti(), evenements = [tombee()], souches = null } = {}) {
   const jouer = (tic, o) => { const v = vue(tic, o); if (souches !== null) { v.souches.fill(-1); souches.forEach(([n, code], k) => { v.souches[k * SO_LARGEUR + SO_NUMERO] = n; v.souches[k * SO_LARGEUR + SO_SOUCHE] = code; }); } r.trame(v); };
-  for (const [tic, e] of avant) jouer(tic, { evenements: e }); jouer(t - 1, { annonce: true }); jouer(t, { etat, evenements });
+  for (const [tic, e] of avant) jouer(tic, { evenements: e }); jouer(t - 1, { annonce: true }); jouer(t, { etat, evenements, coups: etat === 'paree' ? 1 : 0 });
   return r.annonces().filter(a => /coup/i.test(a.texte)).map(a => { assert.equal(a.presse, true); return net(a.texte); });
 }
 const PERDUE = 'Pas d\'autre coupe : Azur a perdu ce bout de bras.', LOIN = 'Pas d\'autre coupe : Azur n\'est plus assez près.', SANS = 'Pas d\'autre coupe.';
@@ -45,10 +45,11 @@ test('T2b-14 (2) : dix secondes après, sans coupe avant, ou après une annonce 
   const r = creerRessenti(); r.trame(vue(900, { evenements: [coupe(8)] })); assert.deepEqual(dite(500, 'perdue', [], { r }), [AVANT.perdue]);
 });
 
-test('T2b-14 (2) : la coupe d\'une rivale ne change pas la fin de celle d\'une autre ; une coupe jouée sans rien prendre, si c\'est la même ; une Morsure et une Poussée gardent la leur', () => {
+test('T2b-14 (2) : la coupe d\'une rivale ne change pas la fin de celle d\'une autre ; une coupe jouée sans rien prendre, si c\'est la même ; une Morsure et une coupe parée gardent la leur', () => {
   const souches = [[2, 2], [3, 3]]; assert.deepEqual(dite(500, 'perdue', [[460, [coupe(8, 3)]]], { souches }), [AVANT.perdue]);
   assert.deepEqual(dite(500, '', [[460, [coupe(8, 3)]]], { souches, evenements: [tombee(G.coupeEtrangere, 3)] }), ['Pas d\'autre coupe : Carmin n\'est plus assez près.']);
   assert.deepEqual(dite(500, '', [[460, [coupe(8)]]], { evenements: [coupe(0)] }), [SANS]); assert.deepEqual(dite(500, '', [], { evenements: [coupe(0)] }), [AVANT['']]);
+  assert.deepEqual(dite(500, 'paree', [[460, [coupe(8)]]]), ['Coupe d\'Azur parée : elle n\'a rien tranché.'], 'elle répond à ton geste');
   const r = creerRessenti(); r.trame(vue(460, { evenements: [coupe(8)] })); r.trame(vue(500, { evenements: [tombee(G.morsure)] })); assert.deepEqual(r.annonces().map(a => net(a.texte)).filter(t => /mord/.test(t)), ['Azur n\'a pas mordu : elle n\'a rien mordu.']);
 });
 
