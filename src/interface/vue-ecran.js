@@ -767,6 +767,15 @@ export function celluleDeliee(vue) {
   return meilleure;
 }
 
+/** (T2b-14) encoreDeliee : ton corps est d'un seul tenant. */
+export const RELIEES = -2;
+/** (T2b-14) Une cellule d'une part encore déliée du joueur : `i` si elle l'est, sinon celluleDeliee ; RELIEES s'il n'y en a plus ; −1 sans veines ni cœur. */
+export function encoreDeliee(vue, i) {
+  const g0 = marquerRelies(vue); if (g0 === 0) return -1;
+  if (i >= 0 && vue.proprio[i] === JOUEUR && marques[i] < g0) return i;
+  const j = celluleDeliee(vue); return j < 0 ? RELIEES : j;
+}
+
 /** (Décisions 210-3 et 212 c) Touches-tu la part grise de la rivale `org` qui porte la cellule (x, y) ? Rien de neuf après le premier appel pour une maille. */
 export function partTouchee(vue, org, x, y) {
   preparer(vue.N);
