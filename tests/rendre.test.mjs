@@ -250,7 +250,9 @@ test('J2-06 : scène de référence à 300 s — Rétracter une structure sans c
   assert.ok(ev, 'retracte publié');
   const branche = rendues(m);
   assert.equal(ev.cellules, branche.length);
-  for (const i of empreinte) assert.equal(m.rendue[i], 1, 'l\'empreinte est rendue');
+  // (T3-2, décision 242 b) son rang depuis la fourche, le même jusqu'à sa mort : le bras meurt par le bout. Forme d'avant : 1 partout, ici et plus bas
+  const rang = new Map(branche.map(i => [i, m.rendue[i]])); assert.ok(new Set(rang.values()).size > 1, 'plus d\'un rang');
+  for (const i of empreinte) assert.ok(m.rendue[i] > 0, 'l\'empreinte est rendue');
   for (const i of branche) { assert.equal(m.proprio[i], org.id); assert.ok(!coeurs.includes(i), 'aucune cellule de cœur'); }
   const m0 = new Map(branche.map(i => [i, m.m[i]])), M0 = matiere(m, 0);
   for (let t = 1; t <= 180; t++) {
@@ -258,7 +260,7 @@ test('J2-06 : scène de référence à 300 s — Rétracter une structure sans c
     assert.ok(Math.abs(matiere(m, 0) - M0) <= 1e-12 * M0, `tic ${t} : matière`);
     for (const [i, v] of m0) {
       if (m.proprio[i] !== org.id) continue;
-      assert.equal(m.rendue[i], 1); assert.equal(m.cible[i], 0, 'mC = 0'); assert.equal(m.front[i], 0, 'aucune pointe');
+      assert.equal(m.rendue[i], rang.get(i)); assert.equal(m.cible[i], 0, 'mC = 0'); assert.equal(m.front[i], 0, 'aucune pointe');
       assert.ok(m.m[i] <= v * DECROIT ** t + 1e-12, `tic ${t} : m ${m.m[i]} > ${v * DECROIT ** t}`);
     }
   }

@@ -102,7 +102,7 @@ import { apercuAppel, apercuDuClic, encadrer, traitDePassage } from './passage-a
 import { BULLES } from './textes/ordres.js';
 import { ETIQUETTES } from './textes/eveil.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
-import { brancheMorte } from './branche.js';
+import { brancheMorte, partTouchee } from './branche.js';
 import { coupeAnnoncee, parade, paradeTracee, seTranche } from './parer.js';
 import { nomDuBouton } from './appui-bouton.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, autreCorps, coupeDuTrait, segmentCoupe, traitALaPortee } from './offre.js';
@@ -247,6 +247,7 @@ export function creerControle({
   // qui attend le jeton d'une épingle levée ({ cible, x, y, tic }), l'anneau et le mot « Azur » de la toile, et le tic de la
   // dernière commande soumise de chaque type (un refus sans organisme n'est annoncé que s'il répond à elle)
   let message = null, epingleChoisie = 0, survole = null, dernierToucher = null, solTouche = null, morsureDue = null, azurToile = null;
+  let doigt = null;   // (T3-2) le point du monde touché sous la feuille ouverte (poserPart)
   let coupeOfferte = null;                   // (236 b) la même coupe sur l'autre corps que croise le trait, que l'aperçu en attente offre à côté de [Confirmer] ({ acte, autre, sansAppel }), ou null
   let proposee = null, suivie = null;        // (236 d) le trait de la Lame que l'écran propose (principal.js), et celui qu'il proposait quand le tracé en cours a commencé
   let appelOffert = null;                    // (S1-2c3, 172 b, 1) l'Appel que l'aperçu en attente offre à côté de son acte ({ acte, cible }), ou null
@@ -682,7 +683,15 @@ export function creerControle({
   function ouvrirFeuille(c, puces) {
     solTouche = null;
     feuille = { genre: c.genre, ...identite(c), rang: c.rang, x: c.x, y: c.y, puces: puces.map(puceDe) };
+    doigt = null; poserPart();
     garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hFeuille());
+  }
+  // (T3-2) La cellule touchée de la forme ouverte, `feuille.part` (branche.js, partTouchee) : [Rétracter] part avec elle. `doigt` : le point du monde touché, gardé d'une puce à l'autre ; null, la forme s'est
+  // ouverte par son nom : sa puce
+  function poserPart() {
+    if (feuille === null || feuille.genre !== 'structure' || !j2 || !ouverte('rendre')) return;
+    const r = ligneStructure(vue, feuille.numero, feuille.t);
+    feuille.part = r < 0 ? null : partTouchee(vue, r, doigt === null ? feuille.x + 0.5 : doigt.x, doigt === null ? feuille.y + 0.5 : doigt.y);
   }
 
   // (lot V1, décision 148 b) la cellule révélée la plus basse de l'organisme `org` (champs 3 et 6), gardée au-dessus de la
@@ -1389,6 +1398,7 @@ export function creerControle({
   // qu'aurait eue un Appel touché là (le flocon à l'aimant près, sinon la cellule) : [Appel] l'envoie, offert (hud.js) et joué
   // tant que la cellule touchée est libre
   function garderSol(w, echelle) {
+    doigt = { x: w.x, y: w.y }; poserPart();
     solTouche = { x: Math.floor(w.x), y: Math.floor(w.y), cible: cibleAppel(vue, w.x, w.y, echelle, aimant(), w), flocon: floconCouvert(vue, w) };
     poserSol();
     const b = feuille.genre === 'structure' ? brasMort(w) : null; if (b !== null) feuille.branche = b;   // (T2b-1b, 5) son [Rétracter] rentre tout le bras mort
@@ -1800,7 +1810,8 @@ export function creerControle({
       else if (feuille.genre === 'rupture') { const c = v.proprio[feuille.y * v.W + feuille.x] === JOUEUR ? null : coutureMemo(feuille); if (c === null || c.refus !== null) feuille = null; else if (c !== feuille.couture) feuille = { ...feuille, couture: c }; }
       // (T2b-1b, 5) le bras est parti, ou il mène de nouveau quelque part : sa feuille se ferme ; celle d'une forme garde la forme
       else if (feuille.genre === 'branche') { const n = longueurMorte(v, feuille.x, feuille.y); if (n === 0) feuille = null; else if (n !== feuille.n) feuille = { ...feuille, n }; }
-      else if (feuille.genre === 'structure' && (feuille.branche ?? null) !== null) { const b = feuille.branche, n = longueurMorte(v, b.x, b.y); if (n !== b.n) feuille = { ...feuille, branche: n === 0 ? null : { ...b, n } }; }
+      else if (feuille.genre === 'structure' && (feuille.branche ?? null) === null) poserPart();   // (T3-2) ton cœur a marché
+      else if (feuille.genre === 'structure') { const b = feuille.branche, n = longueurMorte(v, b.x, b.y); if (n !== b.n) feuille = { ...feuille, branche: n === 0 ? null : { ...b, n } }; }
       // (lot I3) le site disparu, ou une autre piste sur sa ligne : la feuille se ferme ; voué, il passe à la feuille de l'organe
       else if (feuille.genre === 'site' || feuille.genre === 'organe') {
         const l = siteDe(v, feuille.numero, ligneSite);
@@ -2064,7 +2075,7 @@ export function creerControle({
         const c = trouver(p);
         if (!c) return false;
         feuille = { genre: c.genre, ...identite(c), rang: c.rang, x: c.x, y: c.y, puces };
-        poserSol();
+        poserPart(); poserSol();
         return true;
       }
       case 'remplacer': {
@@ -2128,8 +2139,9 @@ export function creerControle({
         const b = feuille.genre === 'branche' ? feuille : feuille.branche ?? null;
         if (b !== null) { lancer({ type: 'rendre', x: b.x, y: b.y }); return true; }   // (T2b-1b, 5) le bras mort, par sa cellule touchée
         const r = ligneStructure(vue, feuille.numero, feuille.t);
-        if (r < 0 || coeurDans(r)) return false;
-        lancer({ type: 'rendre', structure: nomDeStructure(vue, feuille.numero, feuille.t) });   // (155 d) forme d'avant : feuille.numero
+        const part = feuille.part ?? null;
+        if (r < 0 || (coeurDans(r) && part?.loin !== true)) return false;
+        lancer({ type: 'rendre', structure: nomDeStructure(vue, feuille.numero, feuille.t), ...(part === null ? {} : { x: part.x, y: part.y }) });   // (155 d) forme d'avant : feuille.numero ; (T3-2) sa cellule touchée
         return true;
       }
       case 'trancher': {
