@@ -18,7 +18,7 @@ const SI = 'src/interface/signes.js', LE = 'src/interface/lentilles.js', RE = 's
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // C : son cœur, un losange sur sa cellule
-  ['C1', 'le grand anneau bleu reste, sous le losange (la forme d\'avant)', LE, 'if (!a.signe) { if (a.perdu)', '{ if (a.perdu)', azu],
+  ['C1', 'le grand anneau bleu reste, sous le losange (la forme d\'avant)', LE, 'if (a.repere) cercleAzur(a);', 'if (a.repere || a.signe) cercleAzur(a);', [...azu, 'tests/azur-u1.test.mjs']],
   ['C2', 'l\'anneau de la pression et ses parts vides restent', RE, 'if (p && muets === null && p.x >= 0', 'if (p && p.x >= 0', pre],
   ['C3', 'trois signes au contact le font taire', SI, 'if (o.proche && !gardee) pres++;', 'if (o.proche && pres >= SIGNES_MAX) { o.montree = false; return; } if (o.proche) pres++;', par],
   ['C4', 'sa place n\'est pas gardée : ils sont quatre au contact', SI, 'if (gardee) pres = 1;', '', par],

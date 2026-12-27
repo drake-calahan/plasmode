@@ -175,7 +175,7 @@ const MUTATIONS = [
   ['T1', 'un contact sans perte se tait', SI, 'return frontCalme(soucheDe(vue, org));', 'return null;', front],
   // A : ce qui est à Azur (206 b et c, 204 c)
   ['A1', 'son cœur n\'a pas de signe', SI, 'if (i >= 0) { const o = demander(\'coeurAzur\'', 'if (false) { const o = demander(\'coeurAzur\'', azur],
-  ['A2', 'son Humeur revient sur son signe', TS, ': cache ? ` ${COEUR_PAS_EN_VUE}` : \'\'}`;', ': cache ? ` ${COEUR_PAS_EN_VUE}` : \'\'} Humeur envers toi.`;', azur],   // (décision 244 ; avant : dite, même nulle)
+  ['A2', 'son Humeur est dite, même nulle', TS, '${humeur === 0 ? \'\' :', '${false ? \'\' :', azur],   // (motif refondu, T3-1 : l'Humeur vient en dernier ; décision 244 : celle d'Azur ne se dit plus)
   ['A4', 'là où elle vient manger, rien', SI, 'if (faim === (quoi === 0) && (faim || (force(l) < 0 && muet(l)))) epingler(l);', 'if (!faim && quoi === 1 && force(l) < 0 && muet(l)) epingler(l);', azur],
   ['A5', 'toutes ses épingles sont dites « elle vient manger »', SI, 'faim: vientMangerLa(vue, q, souche)', 'faim: true', azur],
   ['A6', 'sa Morsure annoncée n\'a pas de signe', SI, 'l.genre === G.morsure && l.cible === JOUEUR ? 1 : -1', '-1', azur],

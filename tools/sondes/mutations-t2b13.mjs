@@ -41,9 +41,9 @@ const MUTATIONS = [
   ['C3', 'son vrai cœur mort, celui qui compte se dit second', SI, 'q.compte ? 1 : 0, q.org); }', '0, q.org); }', [...coeur, 'tests/seconds-signes-204.test.mjs']],
   ['C4', 'il se dit second sans l\'être, à la première fois', SI, 'o.genre === \'secondAzur\' && o.rang === 0 ? SECOND_AZUR', 'o.genre === \'secondAzur\' ? SECOND_AZUR', [...coeur, 'tests/seconds-signes-204.test.mjs']],
   ['C5', 'né hors de ta vue, il n\'a pas de signe', SI, 'if (q.fin === \'ne\') secondIci(CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, 0, q.org);', '', [...coeur, 'tests/seconds-signes-204.test.mjs']],
-  ['C6', 'son cœur vu plus tôt est plein', LE, 'tracerPastille(ctx, \'creux\', a.x, a.y, RAYON_COEUR_VU', 'tracerPastille(ctx, \'coeur\', a.x, a.y, RAYON_COEUR_VU', coeur],
-  ['C7', 'il garde son cercle', LE, 'a.y, RAYON_COEUR_VU * echelleToile, COULEURS_SIGNES.bleu, true, -1, echelleToile); else cercleAzur(a);', 'a.y, RAYON_COEUR_VU * echelleToile, COULEURS_SIGNES.bleu, true, -1, echelleToile); cercleAzur(a);', coeur],
-  ['C8', 'il est gris, comme une part coupée', LE, 'RAYON_COEUR_VU * echelleToile, COULEURS_SIGNES.bleu', 'RAYON_COEUR_VU * echelleToile, COULEURS_SIGNES.gris', coeur],
+  ['C6', 'son cœur vu plus tôt est plein', SI, 'demander(\'coeurPerdu\', 4000, \'creux\'', 'demander(\'coeurPerdu\', 4000, \'coeur\'', coeur],   // (motif refondu, décision 241 c : sa marque est un signe, signes.js ; avant : tracée par lentilles.js)
+  ['C7', 'il garde son cercle', LE, 'if (a.repere) cercleAzur(a);', 'cercleAzur(a);', [...coeur, 'tests/azur-u1.test.mjs']],   // (motif refondu, 241 c)
+  ['C8', 'il est gris, comme une part coupée', SI, 'o.couleur = C.bleu; o.r = 8.5 * e; o.pres = 1;', 'o.couleur = C.gris; o.r = 8.5 * e; o.pres = 1;', [...coeur, 'tests/signes-parlants-241.test.mjs']],   // (motif refondu, 241 c)
   ['C9', 'vu plus tôt, il est dans un rond, comme un des tiens', 'src/interface/signes.js', 'o.azur = o.cede = o.chezElle = true;', 'o.cede = o.chezElle = true;', coeur],
   ['C10', 'il se touche plus loin que son losange', LE, 'a.perdu || a.signe ? demiPastille(RAYON_COEUR_VU * e, true, -1, e)', 'a.perdu || a.signe ? 4 * demiPastille(RAYON_COEUR_VU * e, true, -1, e)', ['tests/signes-parlants-241.test.mjs']],
   ['C11', 'son âge part du premier instant où tu l\'as vu', CP, 'quand[r] = tic; }', 'if (quand[r] < 0) quand[r] = tic; }', coeur],
@@ -54,8 +54,8 @@ const MUTATIONS = [
   ['C16', 'au toucher, il ne dit pas son âge', TS, 'perdu > 0 ? ` Vu ici il y a ${perdu} s.` : cache', 'cache', coeur],
   ['R1', 'une part d\'elle vue, le cercle revient quand elle se cache', VU, 'if (s && (s.org >= 0 || s.choix', 'if (s && (s.choix', coeur],
   ['R2', 'le cercle est au milieu de ce que tu vois d\'elle', LE, 'a.corps ? 0 : a.perdu', 'a.perdu', coeur],
-  ['R3', 'il s\'y trace encore', LE, '    if (a.corps) return;\n', '', coeur],
-  ['R4', 'son départ est un cercle plein', LE, 'ctx.setLineDash(a.repere ? POINTILLE_REPERE : PLEIN);', 'ctx.setLineDash(PLEIN);', coeur],
+  // (R3 « il s'y trace encore » : retirée, 241 c ; aucun anneau ne se trace plus, ni sur son corps ni sur son cœur, C7)
+  ['R4', 'son départ est un cercle plein', LE, 'ctx.setLineDash(POINTILLE_REPERE);', 'ctx.setLineDash(PLEIN);', [...coeur, 'tests/azur-u1.test.mjs']],
   ['R6', 'sans lentille, son nom s\'écrit près de son corps', LE, 'if (sortie.azur !== null && sortie.azur.corps && (sortie.azur.muette || u1 !== true)) sortie.azur = null;', '', coeur],
   ['R7', 'une lentille ouverte ne rend pas son nom', LE, 'sortie.azur.corps && (sortie.azur.muette || u1 !== true)) sortie.azur = null;', 'sortie.azur.corps) sortie.azur = null;', coeur],
   ['P1', 'son corps ne le dit pas', SI, ' ?? corpsAzur(x, y) ?? mur(x, y);', ' ?? mur(x, y);', coeur],
