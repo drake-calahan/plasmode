@@ -222,21 +222,10 @@ export function creerSignes() {
   }
   const serre = o => o.proche && textesPres >= TEXTES_PRES;     // près d'un contact, un autre texte a pris la place (204-1)
   function poserCompte(o, texte, long, places, ecart) { o.texte = texte; o.l = 2 * o.large + (texte === null ? 0 : long); o.ecart = ecart; nSouhaits = 0; places(o); placer(o); o.avant = o.l; return o.montree && !(texte !== null && serre(o)); }
-  // le même, à plus de six cases d'un contact : il y va d'un coup, et son fil le tient à ce qu'il nomme ; sans place là-bas, il reste où il était
+  // le même, à plus de six cases d'un contact : il y va d'un coup, et son fil le tient à ce qu'il nomme ; sans place là-bas, il ne se dit pas
   function reculer(o, texte, long, places) {
-    const posee = o.posee, avant = o.avant; o.posee = false; o.recule = 1; if (poserCompte(o, texte, long, places, PRES_SIGNE)) return true;
-    o.recule = -1; o.posee = posee; o.avant = avant; return false;
-  }
-  // une marque et son compte `texte` (null : elle n'en a pas) ; sans place pour lui, ou quand trois autres textes ont pris les leurs, elle garde son anneau
-  function dater(o, texte, long, places) {
-    let dite = false;
-    if (texte !== null && textes < TEXTES_MAX) {
-      if (!o.courte && o.recule < 1 && !serre(o)) { dite = poserCompte(o, texte, long, places, ECART_CONTACT); if (!o.montree) o.courte = true; }
-      else if (o.recule === 1) dite = poserCompte(o, texte, long, places, PRES_SIGNE);
-      if (!dite && !o.courte && o.recule >= 0) dite = reculer(o, texte, long, places);
-    }
-    if (!dite) poserCompte(o, null, 0, places, ECART_CONTACT);
-    retenir(o);
+    o.posee = false; o.recule = 1; if (poserCompte(o, texte, long, places, PRES_SIGNE)) return true;
+    o.recule = -1; return false;
   }
 
   // ---------------------------------------------------------------- les combats : une flèche chacun (208 b, 2)
@@ -353,9 +342,8 @@ export function creerSignes() {
   }
   // un mot court et sa place, d'abord celles de `places` ; il cède aussitôt, sans attendre sa seconde, à une flèche, à la croix d'un bras, et, celui du combat, à « Bras coupé » ; celui d'un autre bras, à tous deux (241 a)
   function ecrireLa(m, texte, long, places) {
-    const R = reserves.t, sous = (x, y, l, h) => Math.abs(x - m.ax - m.dx) < (l + m.avant) / 2 && Math.abs(y - m.ay - m.dy) < (h + m.h) / 2; let la = false;
+    const sous = (x, y, l, h) => Math.abs(x - m.ax - m.dx) < (l + m.avant) / 2 && Math.abs(y - m.ay - m.dy) < (h + m.h) / 2; let la = false;
     for (let k = 0; k < marques.length; k++) { const q = marques[k]; if ((q.genre === 'combat' || (q.genre === 'brasCoupe' && m.genre === 'perte') || (m.genre === 'bras' && passeDevant(q))) && q.demandee && q.montree && sous(q.x, q.y, q.l, q.h)) m.posee = false; }
-    for (let k = fermes; k < reserves.n; k++) if (sous(R[4 * k], R[4 * k + 1], R[4 * k + 2], R[4 * k + 3])) m.posee = false;
     if (textes < TEXTES_MAX) {
       if (m.recule < 1) la = poserCompte(m, texte, long, places, ECART_CONTACT);
       if (!la) la = m.recule === 1 ? poserCompte(m, texte, long, places, PRES_SIGNE) : m.recule === 0 && reculer(m, texte, long, places);
@@ -368,7 +356,7 @@ export function creerSignes() {
     let la = false;
     if (textes < TEXTES_MAX) {
       if (o.recule < 1 && !serre(o)) la = poserCompte(o, texte, long, places, ECART_CONTACT);
-      if (!la) la = o.recule === 1 ? poserCompte(o, texte, long, places, PRES_SIGNE) : reculer(o, texte, long, places);
+      if (!la) la = (o.recule === 1 && poserCompte(o, texte, long, places, PRES_SIGNE)) || reculer(o, texte, long, places);   // déjà loin, et un contact naît là : il en repart à la même image
     }
     if (!la) { o.recule = 0; o.posee = false; o.montree = false; o.texte = null; } return la;
   }
@@ -555,8 +543,8 @@ export function creerSignes() {
   }
   // ta Morsure qui s'éteint : sa gueule dans son anneau, et son mot ; sans place pour lui, rien (241 a)
   function mordre(o, q) {
-    o.r = 8.5 * e; o.part = q.dans / DERNIERES; o.demi = o.large = demiPastille(o.r, false, o.part, e); o.h = 2 * o.demi; o.pres = tete + 3 + o.large + 5 * e; const avant = pres;
-    dater(o, motMorsure(secondesDe(q.dans)), largeur(motMorsure(10), 15) + 8 * e, cotes); if (o.texte === null) { o.montree = false; pres = avant; }
+    o.r = 8.5 * e; o.part = q.dans / DERNIERES; o.demi = o.large = demiPastille(o.r, false, o.part, e); o.h = 2 * o.demi; o.pres = tete + 3 + o.large + 5 * e;
+    if (dire(o, motMorsure(secondesDe(q.dans)), largeur(motMorsure(10), 15) + 8 * e, cotes)) retenir(o);
   }
 
   // ---------------------------------------------------------------- ton cœur : le sucre lui manque

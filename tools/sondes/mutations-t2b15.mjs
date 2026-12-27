@@ -95,7 +95,7 @@ const MUTATIONS = [
   ['S5', 'le sucre passe avant « s\'use »', SI, 'for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', 'for (let rang = ETATS.length - 1; rang > 0; rang--) bras(rang, tour);', bras],
   ['S6', 'son état passe devant ses dix dernières secondes', SI, ' : finit(o) ? \'finit\' : causeDe(o)?.mot ?? null);', ' : causeDe(o)?.mot ?? (finit(o) ? \'finit\' : null));', bras],
   ['S7', 'coupé, son épingle dit un second mot', SI, '(o.coupe ?? null) !== null && o.rompu === true ? null : ', '', [...bras, 'tests/croix-225.test.mjs']],
-  ['S8', 'une Morsure sans place pour son mot garde sa gueule', SI, 'if (o.texte === null) { o.montree = false; pres = avant; }', '', bras],
+  ['S8', 'une Morsure sans place pour son mot garde sa gueule', SI, 'if (dire(o, motMorsure(secondesDe(q.dans)), largeur(motMorsure(10), 15) + 8 * e, cotes)) retenir(o);', 'if (!dire(o, motMorsure(secondesDe(q.dans)), largeur(motMorsure(10), 15) + 8 * e, cotes)) placer(o); retenir(o);', bras],
   ['S9', 'ce qui s\'éteint est en or', SI, 'o.couleur = rang === 0 ? C.orange : C.or; o.vide', 'o.couleur = C.or; o.vide', [...bras, 'tests/bras-206.test.mjs']],
   ['S10', 'un contact naît près d\'un mot écarté : il se tait une image', SI, 'if (!la && m.recule === 1 && m.posee) {', 'if (false) {', ['tests/nombres-208.test.mjs']],
   ['S11', 'le dernier posé s\'écrit, non le plus pressé', SI, 'while (rang === 0 && k > 0 &&', 'while (false && k > 0 &&', ['tests/nombres-208.test.mjs']],

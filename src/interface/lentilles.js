@@ -30,7 +30,7 @@ import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban } from './trace-ordres.js';
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
-import { COULEURS_SIGNES, demiPastille, tracerPastille } from './dessins-signes.js';
+import { demiPastille } from './dessins-signes.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
 export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
@@ -1717,7 +1717,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // avec le trait qui le relie à son étiquette quand elle est loin (décision 155 e) : ils barraient « la première tombe »
   function anneauAzur(a) {
     if (a.corps) return;
-    if (!a.signe) { if (a.perdu) tracerPastille(ctx, 'creux', a.x, a.y, RAYON_COEUR_VU * echelleToile, COULEURS_SIGNES.bleu, true, -1, echelleToile); else cercleAzur(a); }   // (238 a, 241 c) son losange est un signe, au-dessus de la carte
+    if (!a.signe && !a.perdu) cercleAzur(a);   // (238 a, 241 c) son losange, en vue ou vu plus tôt, est un signe, au-dessus de la carte
     const E = a.etiquette;
     if (E.cachee || !(a.place > COTES_AZUR)) return;
     const c = Math.atan2(E.y - a.y, E.x - a.x), x = a.x + (a.r + 3) * Math.cos(c), y = a.y + (a.r + 3) * Math.sin(c);
