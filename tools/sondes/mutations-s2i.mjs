@@ -33,7 +33,7 @@ const MUTATIONS = [
   ['B4', 'elle passe avant l\'usure', AR, "S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'", "apres !== 0 ? 'dabord' : S.org !== 0 ? 'usure' : 'sucre'", neuf],
   ['B5', 'son numéro reste celui d\'avant quand une épingle est levée', AR, "if (d.cause === 'dabord' && S.rang !== 0) { d.rang = S.rang; d.place = S.place; }", '', neuf],
   ['B6', 'le remède ne dit pas de retirer [D\'abord]', TE, "dabord: 'Retire-lui [D\\'abord], ou attends qu\\'elle arrive.'", "dabord: 'Attends qu\\'elle arrive.'", neuf],
-  ['B7', 'la feuille le redit deux fois', HU, "cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined)", 'sansService(vue, feuille.numero)', neuf],
+  ['B7', 'la feuille le redit deux fois', HU, "cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined || mot !== null)", 'sansService(vue, feuille.numero)', neuf],
   ['B8', 'derrière [D\'abord], l\'écran annonce que l\'épingle s\'éteint', RE, 'court = premiere < 0 || premiere === r', 'court = true', neuf],
   // C : aucune bulle sur un compte à rebours de l'adversaire (190 c)
   ['C1', 'la bulle ne sait rien des étiquettes datées', HU, 'for (let k = 0; k < datees.length; k++) z.liste[ZONES_FIXES + k] = datees[k];\n  return tronquer(z.liste, ZONES_FIXES + datees.length);', 'return tronquer(z.liste, ZONES_FIXES);', neuf],

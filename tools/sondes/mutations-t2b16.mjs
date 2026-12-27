@@ -47,8 +47,8 @@ const MUTATIONS = [
   ['V9', 'le toucher n\'ouvre pas sa feuille', ET, 'coeurPerdu: \'rivale\', ', '', par],
   // O : l'épingle bleue
   ['O1', 'là où elle vient manger, rien', SI, 'if (faim === (quoi === 0) && (faim || (force(l) < 0 && muet(l)))) epingler(l);', 'if (!faim && quoi === 1 && force(l) < 0 && muet(l)) epingler(l);', par],
-  ['O2', 'elle se pose sur la tienne', SI, 'if (la === null) mis = planter(o, -o.demi);', 'mis = planter(o, -o.demi);', par],
-  ['O3', 'elle pend sous la case (la forme d\'avant)', SI, 'if (la === null) mis = planter(o, -o.demi);', 'mis = planter(o, la === null ? -o.demi : o.demi);', par],
+  ['O2', 'elle se pose sur la tienne', SI, 'if (la === null) mis = planterLa(o, 0);', 'mis = planterLa(o, 0);', par],
+  ['O3', 'elle pend sous la case (la forme d\'avant)', SI, 'if (planter(o, -o.demi, dx) &&', 'if (planter(o, dx === 0 ? -o.demi : o.demi, dx) &&', par],
   ['O4', 'elle change de côté quand la tienne bouge', SI, '(o.dx !== 0 ? o.dx > 0 : o.ax >= la.x)', '(o.ax >= la.x)', par],
   ['O5', 'aucun fil ne la tient à sa case', SI, 'if (Math.abs(o.dx) > 1) relierA(ctx, o.ax, o.ay, o.x, o.ay, 1.5, o.couleur, false);', '', par],
   ['O6', 'à côté de la tienne, elle en couvre une autre', SI, 'mis = mienne(x, o.ay) === null && planter', 'mis = planter', par],
@@ -102,7 +102,7 @@ const MUTATIONS = [
   ['L23', 'le téléphone écrit la phrase entière, sur trois lignes', EV, 'deliePortrait = (n, x) => `${entier(n)} coupé${', 'deliePortrait = (n, x) => `${entier(n)} bras coupé${', ['tests/ecran-s2c3.test.mjs']],
   ['L24', 'la bulle garde « Délié »', TA, 'texte: c => `Bras coupé : ${c < 0', 'texte: c => `Délié : ${c < 0', mot],
   ['L25', 'son nom à la lentille porte encore son Humeur', LE, 'coeurAzur(vue) >= 0 ? COEUR_AZUR : ETIQUETTE_AZUR;', 'coeurAzur(vue) >= 0 ? `${COEUR_AZUR} · Humeur` : ETIQUETTE_AZUR;', ['tests/azur-206.test.mjs']],
-  ['L26', 'un mot attend sa seconde sur la croix qui naît sous lui', SI, ' || touche(o, o.ax + o.dx, o.ay + o.dy, reserves.n, fermes)', '', ['tests/signes-parlants-241.test.mjs']],
+  ['L26', 'un mot attend sa seconde sur la croix qui naît sous lui', SI, ' || surCroix(o.ax + o.dx, o.ay + o.dy, o.l, o.h)', '', ['tests/signes-parlants-241.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

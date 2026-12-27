@@ -13,14 +13,6 @@ const DEMI_EPINGLE = SOMMET_EPINGLE / 2, TETE = 1 - TETE_EPINGLE / DEMI_EPINGLE,
 const trait = (c, x0, y0, x1, y1) => { c.moveTo(x0, y0); c.lineTo(x1, y1); };
 /** Chaque signe, à tracer d'un trait. */
 export const DESSINS = Object.freeze({
-  // un bras attend du sucre : une goutte vide
-  goutte(c) { c.moveTo(0, -1); c.bezierCurveTo(0.35, -0.35, 0.7, 0, 0.7, 0.32); c.arc(0, 0.32, 0.7, 0, Math.PI); c.bezierCurveTo(-0.7, 0, -0.35, -0.35, 0, -1); },
-  // un autre passe d'abord : une pause
-  pause(c) { trait(c, -0.38, -0.7, -0.38, 0.7); trait(c, 0.38, -0.7, 0.38, 0.7); },
-  // il est bloqué, qui que ce soit : une flèche contre une barre
-  barre(c) { trait(c, -0.95, 0, 0.3, 0); c.moveTo(-0.15, -0.5); c.lineTo(0.3, 0); c.lineTo(-0.15, 0.5); trait(c, 0.8, -0.9, 0.8, 0.9); },
-  // il est coupé de ton cœur : la croix de son trait (228 a)
-  croix(c) { trait(c, -0.75, -0.75, 0.75, 0.75); trait(c, -0.75, 0.75, 0.75, -0.75); },
   // le cœur d'une autre
   coeur(c) { c.moveTo(0, 0.85); c.bezierCurveTo(-1.25, 0, -0.95, -0.85, -0.42, -0.8); c.bezierCurveTo(-0.15, -0.78, 0, -0.55, 0, -0.38); c.bezierCurveTo(0, -0.55, 0.15, -0.78, 0.42, -0.8); c.bezierCurveTo(0.95, -0.85, 1.25, 0, 0, 0.85); },
   // un second cœur, qui naît ou qui bat dans une part coupée, et le cœur d'une rivale vu plus tôt : le même, creux (241 : ce qui a fini se tait ; forme d'avant : barré, trois secondes)

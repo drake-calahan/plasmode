@@ -310,7 +310,7 @@ test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui me
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton pris tant qu'elle mord », et « jeton bloqué » plus bas)
   // (refondu à la décision 172 (c), point 1 : les nombres sont ce que l'acte change, et la ligne le dit ; forme d'avant : « Morsure · Revenu + 23 · … », le pouls entier)
   // (refondu à la décision 181 (c), cahier du J3, § 0.63 : les dépenses en mots ; forme d'avant : « Entretien − 8 · Pertes − 1 »)
-  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · effet : Revenu + 23 · Entretien : 8 S de plus · Pertes : 1 S de plus · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
+  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · effet : Revenu + 23 · Entretien : 8 S de plus · Pertes : 1 S de plus · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Appel pris tant qu\'elle mord', '(T2b-16, décision 244) forme d\'avant : « · Humeur − 3 », à toute Humeur ; ici elle part de 0, et − 3 ne passe aucun seuil');
   // (première écriture : « jeton bloqué 3 pouls », le texte du § 3.3, sur la Morsure aussi ; son jeton est tenu sans fin, tant qu'elle
   // mord (intention.js, poserMorsure) ; 3 pouls est le jeton d'une coupe chez une autre souche (coupe.js), 1 pouls celui d'une Poussée)
   // (refondu à la tâche S1-2i, décision 190 h : une coupe qui tue dit sa plaie à la dernière ligne ; forme d'avant : « / · Appel bloqué 3 pouls$/ » pour elle aussi)

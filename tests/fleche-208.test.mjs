@@ -10,6 +10,7 @@ import { demiPastille } from '../src/interface/dessins-signes.js';
 import { SUJETS } from '../src/interface/etiquettes.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
+import { retenu } from './aides/mots-bras.mjs';
 import { doigt } from './aides/viser-163.mjs';
 import { CORPS, AZUR, lire, pageDe as pageAlors } from './aides/signes-206.mjs';
 import { duCote, montree, sousElle } from './aides/fleche-208.mjs';
@@ -116,8 +117,8 @@ test('204 c et 163 c : la flèche dit le combat à la souris et au doigt, en sec
 test('206 b, 3 : la flèche ne compte pas parmi les trois signes, et la coupe garde sa phrase à côté d\'elle', () => {
   // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »
   const v = lire([[66, 52, 1]], { gisements: [], taches: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } }), q = pageDe(v); assert.equal(fleches(q).length, 1); assert.deepEqual(q.N.mots.map(net).filter(t => !/ici : /.test(t)), ['Azur te coupe dans 6 s'], 'son mot à elle est au bout de la flèche (225)');
-  // deux bras arrêtés près du contact, une coupe et une flèche : les quatre sont là
+  // deux bras arrêtés près du contact, une coupe et une flèche. (Décision 241 a ; forme d'avant : quatre signes, deux d'entre eux des pastilles sans mot) Un bras écrit son mot, et la carte en porte trois : la coupe, le combat, et un bras ; l'autre se tait
   const L = [[1, 63, 47], [2, 63, 58]], w = lire([[66, 52, 1]], { gisements: [], taches: [], epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })), j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } });
-  const modele = m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 0, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); } };
-  const p = pageDe(w, { modele }).signes.pose; const signes = p.filter(o => o.genre !== 'perte'); assert.deepEqual(signes.map(o => o.genre).sort(), ['bras', 'bras', 'combat', 'coupeAzur'], '(225 : le mot de la flèche ne compte pas non plus)'); assert.equal(signes.filter(o => o.proche).length, 4, 'tous près du contact');
+  const modele = m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 0, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.causes.push(retenu(numero, 'mur')); } };
+  const p = pageDe(w, { modele }).signes.pose; const signes = p.filter(o => o.genre !== 'perte'); assert.deepEqual(signes.map(o => o.genre).sort(), ['bras', 'combat', 'coupeAzur'], '(225 : le mot de la flèche ne compte pas non plus)'); assert.equal(p.filter(o => o.texte !== null).length, 3); assert.deepEqual(signes.filter(o => o.proche).map(o => o.genre).sort(), ['combat', 'coupeAzur'], 'le mot du bras n\'est pas au contact (204-1)');
 });

@@ -307,6 +307,8 @@ export function ligneRelais(dx, dy, faim) {
 }
 /** Une séparation sans mort : une cellule d'une rivale a fermé le dernier passage (constat 1 du lot S1-1c) ; `souche`, la sienne (208 b, 5 : par quoi) ; 0, l'écran ne le voit pas. */
 export const passageFerme = souche => `Passage fermé ${souche > 0 ? `par ${nomSouche(souche)}` : 'ici'}`, lignePassage = souche => `${passageFerme(souche)} : une part de ton corps n'est plus reliée à ton cœur.`;
+/** (Lot T2b-15) La croix que montre « 1 bras coupé » au panneau, quand celle de sa rupture est partie : la part, et le geste. */
+export const PART_COUPEE = 'Bras coupé ici', LIGNE_PART = 'Cette part de ton corps n\'est plus reliée à ton cœur. Touche-la pour la recoudre.';
 /** Une rivale sans plus une cellule : l'étiquette au lieu de sa dernière cellule vue, et la ligne du carnet. */
 const SOUCHE_LICHEN = 4;
 export const rivaleMorte = souche => `${nomSouche(souche)} est ${souche === SOUCHE_LICHEN ? 'mort' : 'morte'} ici`;
@@ -376,6 +378,8 @@ export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(m
  * `causes`, arret.js) ; « en attente », la forme d'avant, ne disait pas de quoi.
  */
 export const phraseAttente = (cause, tic, souche, temps = duree) => (cause.cause === 'sucre' ? `${majuscule(motArret(cause))} : rien n'y pousse pour l'instant.` : phraseArret(cause, tic, souche, temps));
+/** (Décision 237 a, lot T2b-15) Un bras à qui le sucre manque, passé un pouls sans avancer : à la souris, à la ligne du bas et dans sa feuille. Elle reste vraie s'il gagne une cellule ; « il attend du sucre », non. */
+export const PHRASE_LENT = 'Peu de sucre arrive : ce bras pousse lentement.';
 /**
  * (Décision 182 b, lot T2b-1a) Une Poussée dont le chemin est bouché ne part pas, et ne coûte rien : ce qui le bouche, dans les mots de 190 (d), puis quoi faire. `quoi` : le tic où
  * la plaie se referme, ou la souche de la rivale. Forme d'avant, à l'aperçu d'une Poussée qui partait quand même : « Elle n'y poussera rien » d'une plaie, « sans doute rien » du reste.

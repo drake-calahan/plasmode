@@ -12,19 +12,22 @@ import { creerLecteur, GENRES_INTENTION as G, TYPES_EPINGLE, TYPE_MORSURE } from
 import { trameEveil } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
+import { retenu } from './aides/mots-bras.mjs';
 
 const { creerSignes, COULEURS_SIGNES, PRES_SIGNE, TEXTES_MAX } = SIGNES;
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), { or: OR, orange: ORANGE } = COULEURS_SIGNES, TAILLES = [[1400, 966], [823, 707], [390, 844]];
 const service = ([numero, x, y, dans, o = {}]) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans, type: TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false, ...o });
 const vue = (L, annonces = [], contact = () => 0, tic = 300) => lire([], { tic, epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })), j2: { ...codeAzur(CORPS.length, AZUR.length), contact, intentionsAutres: annonces } });
-/** Chaque épingle `[numero, x, y, dans, service]` s'éteint dans `dans` tics (null : elle avance). */
-const page = (L, o = {}, annonces = [], contact) => pageDe(vue(L, annonces, contact), { ...o, modele: m => { for (const e of L) m.services.push(service(e)); } });
+/** Chaque épingle `[numero, x, y, dans, service]` s'éteint dans `dans` tics (null : elle avance). (241 a) `cause` : ce qui la retient, dite d'un mot tant que son temps ne s'écrit pas. */
+const page = (L, o = {}, annonces = [], contact) => pageDe(vue(L, annonces, contact), { ...o, modele: m => { for (const e of L) { m.services.push(service(e)); if (e[4]?.cause) m.causes.push(retenu(e[0], e[4].cause)); } } });
 const mots = q => q.N.mots.map(net), bras = q => q.signes.pose.filter(o => o.genre === 'bras'), anneau = q => q.N.traits.filter(t => t.couleur === ORANGE && t.tirets.length === 2 && t.tirets[1] > 40).map(t => Math.round(100 * t.tirets[0] / t.tirets[1]));
 
 test('208 b, 1 : ce qui s\'éteint le dit avec son mot, dans les dix dernières secondes seulement ; avant, un bras bloqué comme un autre, et son temps à la souris', () => {
-  const lu = dans => { const q = page([[1, 60, 40, dans]]), [o] = bras(q); return [o.nom, o.couleur, mots(q), anneau(q)]; };
-  for (const dans of [280, 145, 101]) assert.deepEqual(lu(dans), ['barre', OR, [], []], `${dans}`);
-  assert.deepEqual([100, 85, 45, 4].map(lu), [['barre', ORANGE, ['Appel s\'éteint : 10 s'], [100]], ['barre', ORANGE, ['Appel s\'éteint : 8 s'], [85]], ['barre', ORANGE, ['Appel s\'éteint : 4 s'], [45]], ['barre', ORANGE, ['Appel s\'éteint : 1 s'], [4]]]);
+  // (241 a) son état d'un mot, puis son temps, seul : un seul mot par épingle. Formes d'avant : `barre` en or sans texte, puis en orange avec son compte et un anneau qui se vidait
+  const lu = dans => { const q = page([[1, 60, 40, dans, { cause: 'rivale' }]]), [o] = bras(q); return [o.nom, o.couleur, mots(q), anneau(q)]; };
+  for (const dans of [280, 145, 101]) assert.deepEqual(lu(dans), ['mot', OR, ['Bras bloqué'], []], `${dans}`);
+  assert.deepEqual([100, 85, 45, 4].map(lu), ['10 s', '8 s', '4 s', '1 s'].map(t => ['mot', ORANGE, [`Appel s'éteint : ${t}`], []]));
+  assert.deepEqual(bras(page([[1, 60, 40, 145]])), [], '(241 a) sans état connu, pas d\'image seule ; forme d\'avant : `barre`');
   const q = page([[1, 60, 40, 145]]); assert.equal(net(q.au(60, 40)), 'Ton Appel s\'éteint dans 14 s : il n\'avance plus.', 'avant, à la souris');
 });
 test('208 b, 1 : ta Morsure qui ne prend rien n\'a de signe que dans ses dix dernières secondes', () => {
@@ -50,20 +53,21 @@ test('208 b, 1 : une coupe sans place pour sa phrase dit encore son nom', () => 
   const boites = [{ x: 0, y: 0, l: p.x - demi, h: 966 }, { x: p.x + demi, y: 0, l: 1400, h: 966 }], q = pageDe(v, { boites });
   assert.deepEqual(mots(q), ['Te coupe dans 3 s']); const [o] = q.signes.pose; assert.ok(Math.abs(o.x - p.x) + o.l / 2 <= demi, 'dans le couloir'); assert.equal(net(q.signes.phraseSous(o.x, o.y)).slice(0, 25), 'Azur te coupe dans 3 s. P');
 });
-test('204-1 et 208 b, 1 : trois textes au plus sur la carte ; un seul à moins de six cases du contact, le plus pressé ; les autres gardent leur anneau, et leur temps à la souris', () => {
+test('204-1 et 208 b, 1 : trois textes au plus sur la carte ; un seul à moins de six cases du contact, le plus pressé ; les autres n\'ont pas de signe (241 a), et leur temps à la souris', () => {
   assert.equal(TEXTES_MAX, 3); const contact = (x, y) => (x === 66 && y === 52 ? 255 : 0);
   // quatre bras loin du contact : les trois plus pressés s'écrivent
   const loin = page([[1, 30, 30, 90], [2, 30, 70, 20], [3, 60, 20, 60], [4, 45, 85, 40]]); assert.deepEqual(mots(loin).sort(), ['Appel s\'éteint : 2 s', 'Appel s\'éteint : 4 s', 'Appel s\'éteint : 6 s']);
   // ceux que l'écran écrit encore comptent aussi
   const ecrit = (x, y) => ({ genre: 'gain', texte: 'un mot', x, y, l: 80, h: 20 }); assert.deepEqual(mots(page([[1, 30, 30, 90], [2, 30, 70, 20], [3, 60, 20, 60]], { mots: [ecrit(900, 700), ecrit(950, 800)] })), ['Appel s\'éteint : 2 s']);
-  assert.deepEqual(bras(loin).map(o => o.numero).sort(), [1, 2, 3, 4]); assert.equal(anneau(loin).length, 4); assert.match(net(loin.au(30, 30)), /s'éteint dans 9 s/);
+  // (241 a) sans place pour le mot, pas de signe ; formes d'avant : les quatre, chacun dans son anneau
+  assert.deepEqual(bras(loin).map(o => o.numero).sort(), [2, 3, 4]); assert.equal(anneau(loin).length, 0); assert.match(net(loin.au(30, 30)), /s'éteint dans 9 s/);
   // deux bras au contact, et des bulles qui ne laissent qu'un couloir autour de lui : un seul texte, le plus pressé, dans l'ordre où ils viennent ou dans l'autre (sans ces bulles, l'autre s'écrit plus loin : essai suivant)
   const v0 = vue([[1, 63, 47, 30]], [], contact), p0 = versEcran(pageDe(v0).camera, 66.5, 52.5), c0 = pageDe(v0).camera.echelle;
   const couloir = (g, d) => [{ x: 0, y: 0, l: p0.x - g * c0, h: 966 }, { x: p0.x + d * c0, y: 0, l: 1400, h: 966 }, { x: 0, y: 0, l: 1400, h: p0.y - 12.5 * c0 }, { x: 0, y: p0.y + 12.5 * c0, l: 1400, h: 966 }], boites = couloir(22, 22);
-  for (const [a, b] of [[85, 30], [30, 85]]) { const q = page([[1, 63, 47, a], [2, 63, 58, b]], { boites }, [], contact); assert.deepEqual(mots(q), ['Appel s\'éteint : 3 s']); assert.equal(bras(q).length, 2); assert.equal(anneau(q).length, 2); }
-  // et sans place plus loin, il garde la sienne : son anneau ne bouge pas quand son texte se tait
-  const signes = creerSignes(), S = [[], [ecrit(900, 700), ecrit(950, 800), ecrit(200, 800)], [ecrit(p0.x + 8 * c0, p0.y)]].map((mots, k) => { const [o] = bras(pageDe(vue([[1, 64, 45]], [], contact, 300 + 5 * k), { signes, boites: couloir(33.5, 11.5), mots, modele: m => m.services.push(service([1, 64, 45, 90 - 5 * k])) })); return [Math.round(o.x + (o.dx >= 0 ? -1 : 1) * (o.l / 2 - o.large)), Math.round(o.y), net(o.texte)]; });
-  assert.deepEqual(S.map(q => q[2]), ['Appel s\'éteint : 9 s', '', '']); for (const q of S) assert.deepEqual(q.slice(0, 2), S[0].slice(0, 2));
+  for (const [a, b] of [[85, 30], [30, 85]]) { const q = page([[1, 63, 47, a], [2, 63, 58, b]], { boites }, [], contact); assert.deepEqual(mots(q), ['Appel s\'éteint : 3 s']); assert.equal(bras(q).length, 1, '(241 a) forme d\'avant : deux anneaux'); assert.match(net(q.au(63, a === 85 ? 47 : 58)), /s'éteint dans 8 s/); }
+  // et sans place, il n'a plus de signe (241 a : jamais une image seule) ; la place revenue, il s'écrit où il était. Forme d'avant : son anneau restait, sans bouger, quand son texte se taisait
+  const signes = creerSignes(), S = [[], [ecrit(900, 700), ecrit(950, 800), ecrit(200, 800)], [ecrit(p0.x + 8 * c0, p0.y)], []].map((mots, k) => { const [o] = bras(pageDe(vue([[1, 64, 45]], [], contact, 300 + 5 * k), { signes, boites: couloir(27, 11.5), mots, modele: m => m.services.push(service([1, 64, 45, 90 - 5 * k])) })); return o === undefined ? null : [Math.round(o.x), Math.round(o.y), net(o.texte)]; });
+  assert.deepEqual(S.map(q => q?.[2]), ['Appel s\'éteint : 9 s', undefined, undefined, 'Appel s\'éteint : 7 s']); assert.deepEqual(S[3].slice(0, 2), S[0].slice(0, 2));
   // une coupe y est déjà : elle garde la place près du contact
   const q = page([[1, 63, 47, 30]], {}, [[2, G.coupeEtrangere, 66, 53, 1, 360]], contact); assert.deepEqual(q.signes.pose.filter(m => m.texte !== null && m.proche).map(m => net(m.texte)), ['Azur te coupe dans 6 s']); assert.equal(bras(q).length, 1);
   const c = q.camera.echelle, o = q.signes.pose.find(m => m.texte !== null), loins = Array.from({ length: 10 }, (_, k) => versEcran(q.camera, 67.5, 48.5 + k)).map(p => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2))); assert.ok(Math.min(...loins) < PRES_SIGNE * c, 'le texte de la coupe est bien près du contact');
@@ -89,7 +93,8 @@ test('208 a : les chiffres du front sont sortis, réglage compris', () => {
   assert.equal(creerSignes().chiffres, undefined); assert.doesNotMatch(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /chiffres=1|signes\.chiffres/);
   assert.deepEqual(mots(pageDe(lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]]), { chiffres: true })), ['Tu perds ici : 5 s'], '(225 a ; forme d\'avant : rien) un seul nombre, avec son mot');
 });
-test('206 f et 208 : un bras garde son signe en place quand ses dix dernières secondes commencent, et quand son compte s\'écrit', () => {
+test('206 f et 208 : un bras garde son signe en place quand ses dix dernières secondes commencent : son mot change, et non sa place', () => {
+  // (241 a) « Bras bloqué », puis « Appel s'éteint : 10 s » ; forme d'avant : `barre`, puis son compte et son anneau
   const signes = creerSignes(); let P = null;
-  for (let dans = 130; dans > 0; dans -= 5) { const q = pageDe(vue([[1, 60, 40]], [], undefined, 430 - dans), { signes, modele: m => m.services.push(service([1, 60, 40, dans])) }), [o] = bras(q), g = o.x - o.l / 2; P ??= [g, o.y]; assert.ok(Math.abs(g - P[0]) <= 5 && Math.abs(o.y - P[1]) < 1, `${dans} : ${g}, ${o.y} pour ${P}`); }
+  for (let dans = 130; dans > 0; dans -= 5) { const q = pageDe(vue([[1, 60, 40]], [], undefined, 430 - dans), { signes, modele: m => { m.services.push(service([1, 60, 40, dans])); m.causes.push(retenu(1, 'rivale')); } }), [o] = bras(q), g = o.x - o.l / 2; P ??= [g, o.y]; assert.ok(Math.abs(g - P[0]) <= 5 && Math.abs(o.y - P[1]) < 1, `${dans} : ${g}, ${o.y} pour ${P}`); }
 });

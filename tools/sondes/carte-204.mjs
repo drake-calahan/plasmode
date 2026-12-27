@@ -91,7 +91,7 @@ export function ecranSansPage(M, { lieu = 'contact', tailles = TAILLES, pas = 10
       };
       const s = e.toile.dessiner(vue, REPOS, e.camera, { largeur: e.camera.largeurEcran, hauteur: e.camera.hauteurEcran, emergences: actives, echelle: e.d.e, u1: e.d.u1 === true, azur: lieuEcran !== null ? M.repereAzur(vue, azur, lieuEcran.azur) : null, ressenti: ressenti.modele, eviter: e.eviter, eviterRessenti, carnet: place, avantTrace, muets: signes ? e.signes.muets : null });
       if (signes) { e.signes.image(null, { vue, camera: e.camera, d: e.d, m: e.m, s, modele: ressenti.modele, mots: motsJ2(M, vue, e) }); suivre?.({ k, vue, signes: e.signes, ressenti: ressenti.modele, premieres, camera: e.camera, d: e.d, ligne, bulle, noms: e.m.emergences, actives, contacts, scene: s }); if (!image) return; }
-      rendre({ k, vue, textes: textesDeCarte(M, vue, s, e), panneaux: chaines([e.m.bandeau, e.m.menace, e.m.etatCorps, e.m.refus]), zone, contacts, camera: e.camera, d: e.d, m: e.m, s, ressenti: ressenti.modele });
+      rendre({ k, vue, pose: e.signes === null ? null : e.signes.pose, textes: textesDeCarte(M, vue, s, e), panneaux: chaines([e.m.bandeau, e.m.menace, e.m.etatCorps, e.m.refus]), zone, contacts, camera: e.camera, d: e.d, m: e.m, s, ressenti: ressenti.modele });
     });
   };
 }
@@ -142,14 +142,16 @@ export function presDuContact(vue, contacts, camera, q, versEcranDans, n = PRES)
 const quantile = (H, n, q) => { let k = 0; for (const [v, c] of [...H].sort((a, b) => a[0] - b[0])) { k += c; if (k >= q * n) return v; } return 0; };
 const plus = (o, k, n = 1) => { o[k] = (o[k] ?? 0) + n; };
 /** Une partie du plan `plan` : par taille, les comptes ; et ses instants les plus chargés, à la première taille. */
-export function mesurerCarte(M, plan, graine, { tailles = TAILLES, fin = null, pas = 10, signes: enSignes = false, suivre = null } = {}) {
-  const bilans = tailles.map(t => ({ plan, graine, taille: t.join('x'), images: 0, contact: 0, n: {}, pres: {}, nSansVide: {}, presSansVide: {}, signes: {}, couvert: {}, carnet: 0, genres: {} })), suites = tailles.map(() => ({})), instants = []; let P = null;
+export function mesurerCarte(M, plan, graine, { tailles = TAILLES, fin = null, pas = 10, signes: enSignes = false, suivre = null, chaque = null } = {}) {
+  const bilans = tailles.map(t => ({ plan, graine, taille: t.join('x'), images: 0, contact: 0, n: {}, pres: {}, nSansVide: {}, presSansVide: {}, signes: {}, couvert: {}, carnet: 0, genres: {}, melee: { images: 0, textes: {}, marques: {}, bras: {}, genres: {} } })), suites = tailles.map(() => ({})), instants = []; let P = null;
   const fermer = (g, n) => { plus(g.suites, n); };
-  const voir = ecranSansPage(M, { tailles, pas, signes: enSignes, suivre: suivre === null ? null : o => suivre({ ...o, monde: () => mondeDe(P) }), rendre({ k, vue, textes, panneaux, zone, contacts, camera }) {
+  const voir = ecranSansPage(M, { tailles, pas, signes: enSignes, suivre: suivre === null ? null : o => suivre({ ...o, monde: () => mondeDe(P) }), rendre({ k, vue, pose, textes, panneaux, zone, contacts, camera }) {
     const B = bilans[k], T = textes.filter(q => !q.horsCarte && q.genre !== 'chiffre'), ligne = textes.find(q => q.horsCarte) ?? null; B.images++; if (ligne) B.carnet++;
     const C = partCouverte(vue, zone, camera, T, M.versEcranDans), pres = T.map(q => contacts.length > 0 && presDuContact(vue, contacts, camera, q, M.versEcranDans)), nPres = pres.filter(Boolean).length, signes = T.reduce((a, q) => a + q.texte.length, 0);
     // (228 b) « vide » est revenu : le compte des trois textes se lit aussi sans lui
     plus(B.n, T.length); plus(B.nSansVide, T.filter(q => q.genre !== 'vide').length); plus(B.signes, signes); if (contacts.length > 0) { B.contact++; plus(B.pres, nPres); plus(B.presSansVide, T.filter((q, r) => q.genre !== 'vide' && pres[r]).length); plus(B.couvert, Math.round(100 * C.part)); }
+    // (241 a) en mêlée, une flèche de combat à l'écran : les textes de la carte, les marques sans mot (les flèches à part), et ce qui parle de tes bras, mot ou image
+    if (pose !== null && pose.some(o => o.genre === 'combat')) { const m = B.melee, I = pose.filter(o => o.genre !== 'combat' && o.texte === null); m.images++; plus(m.textes, T.length); plus(m.marques, I.length); plus(m.bras, pose.filter(o => o.genre === 'bras').length); for (const q of T) plus(m.genres, q.genre); for (const o of I) plus(m.genres, `image.${o.genre}`); }
     const vus = new Set();
     T.forEach((q, r) => {
       const g = B.genres[q.genre] ??= { images: 0, textes: 0, signes: 0, pres: 0, part: 0, pire: 0, redit: 0, reditOu: {}, suites: {}, mots: {} }; g.textes++; g.signes += q.texte.length; g.part += C.seules[r]; g.pire = Math.max(g.pire, Math.round(100 * C.seules[r])); if (pres[r]) g.pres++;
@@ -166,7 +168,7 @@ export function mesurerCarte(M, plan, graine, { tailles = TAILLES, fin = null, p
       instants.push({ tic: vue.tic, n: T.length, pres: nPres, signes, part: Math.round(100 * C.part), contacts: contacts.length, boite: contacts.length ? [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] : null, coupe, morsures, genres: T.map(q => q.genre).sort().join(' ') });
     }
   } });
-  const p = partieEcranJ2('contact', graine, { duree: fin, decider: joueurDePlan(plan), suivre: q => { P = q; }, voir });
+  const p = partieEcranJ2('contact', graine, { duree: fin, decider: joueurDePlan(plan), suivre: q => { P = q; }, voir: chaque === null ? voir : v => { chaque(v); voir(v); } });
   bilans.forEach((B, k) => { for (const g of Object.keys(suites[k])) fermer(B.genres[g], suites[k][g]); });
   return { bilans, instants, issue: p.issue, ordres: () => journal(P) };
 }

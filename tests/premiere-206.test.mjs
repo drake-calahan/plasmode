@@ -14,11 +14,13 @@ import { creerDocument, role, chercher as tous, visible } from './aides/dom.mjs'
 import { creerHud } from '../src/interface/hud.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
+import { retenu } from './aides/mots-bras.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), CREME = '#f1ead6', rang = cle => SIGNES_DITS.indexOf(cle);
-/** Des signes montrés : `m` : { clé: { texte, wx, wy } } ; premieres.js n'en lit que cela. */
-const signes = m => ({ premiers: SIGNES_DITS.map(cle => m[cle] ?? null), phraseDuSigne: o => o.texte });
-const GOUTTE = { texte: 'Il attend du sucre.', wx: 60, wy: 40 }, BARRE = { texte: 'Un mur l\'arrête.', wx: 40, wy: 30 };
+/** Des signes montrés : `m` : { clé: { texte, wx, wy } } ; premieres.js n'en lit que cela, et, d'un bras, son mot (241 a) : `phrase` est alors ce qu'en dit la souris. */
+const signes = m => ({ premiers: SIGNES_DITS.map(cle => m[cle] ?? null), phraseDuSigne: o => o.phrase ?? o.texte });
+// (T2b-16, réunion avec T2b-15) `attend` : « Peu de sucre », le mot de la carte, à un bras ou à ton cœur ; forme d'avant : une goutte, et le titre « Goutte »
+const SUCRE = { genre: 'coeur', nom: 'mot', texte: 'Peu de sucre', phrase: 'Il attend du sucre.', wx: 60, wy: 40 }, BARRE = { genre: 'bras', nom: 'mot', texte: 'Bras bloqué', phrase: 'Un mur l\'arrête.', wx: 40, wy: 30 };
 /** Joue de `t0` à `t1` (s) : une trame par dixième de seconde ; `f(t)` : ce que l'écran montre, { signes, cachee }. Rend [t, titre] à chaque changement. */
 function jouer(P, t0, t1, f) {
   const L = []; let avant;
@@ -30,21 +32,21 @@ function jouer(P, t0, t1, f) {
 }
 
 test('206 b, 5 : un signe montré depuis une seconde a sa phrase, avec son nom, et la garde dix secondes ; une seule fois dans la campagne', () => {
-  const P = creerPremieres(), vu = signes({ attend: GOUTTE }); assert.equal(P.bulle(), null);
-  assert.deepEqual(jouer(P, 0, 30, () => ({ signes: vu })), [[0, null], [VU / 10, 'Goutte'], [VU / 10 + DUREE_PREMIERE, null]]); assert.equal(P.vus(), 1 << rang('attend'));
+  const P = creerPremieres(), vu = signes({ attend: SUCRE }); assert.equal(P.bulle(), null);
+  assert.deepEqual(jouer(P, 0, 30, () => ({ signes: vu })), [[0, null], [VU / 10, 'Peu de sucre'], [VU / 10 + DUREE_PREMIERE, null]]); assert.equal(P.vus(), 1 << rang('attend'));
   const Q = creerPremieres({ vus: P.vus() }); assert.deepEqual(jouer(Q, 0, 30, () => ({ signes: vu })), [[0, null]], 'relu de la campagne');
-  const R = creerPremieres(); jouer(R, 0, 2, () => ({ signes: vu })); const b = R.bulle(); assert.deepEqual([b.id, b.titre, b.texte, b.signe], ['signe-attend', 'Goutte', 'Il attend du sucre.', rang('attend')]); assert.deepEqual([b.ancre.genre, b.ancre.x, b.ancre.y], ['monde', 60, 40]);
+  const R = creerPremieres(); jouer(R, 0, 2, () => ({ signes: vu })); const b = R.bulle(); assert.deepEqual([b.id, b.titre, b.texte, b.signe], ['signe-attend', 'Peu de sucre', 'Il attend du sucre.', rang('attend')]); assert.deepEqual([b.ancre.genre, b.ancre.x, b.ancre.y], ['monde', 60, 40]);
 });
 test('206 b, 5 : un signe qui passe sans rester n\'a pas de phrase ; une phrase partie avant qu\'on l\'ait lue revient à la prochaine fois', () => {
-  const P = creerPremieres(); assert.deepEqual(jouer(P, 0, 8, t => ({ signes: signes(t * 10 % 10 < 8 ? { attend: GOUTTE } : {}) })), [[0, null]], 'il n\'est jamais resté une seconde');
-  const Q = creerPremieres(), L = jouer(Q, 0, 40, t => ({ signes: signes(t < 3 || t >= 20 ? { attend: GOUTTE } : {}) }));
-  assert.deepEqual(L.map(q => q[1]), [null, 'Goutte', null, 'Goutte', null]); assert.ok(L[2][0] >= 3 && L[2][0] <= 3.11, `partie avec son signe : ${L[2][0]}`);   // (219 c ; forme d'avant : une seconde après lui) assert.ok(L[4][0] - L[3][0] >= DUREE_PREMIERE - 0.01, 'entière cette fois');
-  const R = creerPremieres(); jouer(R, 0, 20, t => ({ signes: signes(t < VU / 10 + LUE + 0.5 ? { attend: GOUTTE } : {}) })); assert.equal(R.vus(), 1 << rang('attend'), 'lue : elle ne revient pas');
+  const P = creerPremieres(); assert.deepEqual(jouer(P, 0, 8, t => ({ signes: signes(t * 10 % 10 < 8 ? { attend: SUCRE } : {}) })), [[0, null]], 'il n\'est jamais resté une seconde');
+  const Q = creerPremieres(), L = jouer(Q, 0, 40, t => ({ signes: signes(t < 3 || t >= 20 ? { attend: SUCRE } : {}) }));
+  assert.deepEqual(L.map(q => q[1]), [null, 'Peu de sucre', null, 'Peu de sucre', null]); assert.ok(L[2][0] >= 3 && L[2][0] <= 3.11, `partie avec son signe : ${L[2][0]}`);   // (219 c ; forme d'avant : une seconde après lui) assert.ok(L[4][0] - L[3][0] >= DUREE_PREMIERE - 0.01, 'entière cette fois');
+  const R = creerPremieres(); jouer(R, 0, 20, t => ({ signes: signes(t < VU / 10 + LUE + 0.5 ? { attend: SUCRE } : {}) })); assert.equal(R.vus(), 1 << rang('attend'), 'lue : elle ne revient pas');
 });
 test('219 c : la phrase et son signe meurent ensemble : ni une seconde de plus, ni un fondu ; la partie en pause aussi ; lue ou non, elle ne parle jamais d\'un signe absent', () => {
   // au second passage, à L13 : « Flèche bleue, queue fendue » en bas, et pas de flèche à l'image ; quatre lecteurs sur quatre l'ont cherchée (forme d'avant : dix tics sans lui, puis 0,6 s de fondu)
   for (const duree of [1.5, 3, LUE + 2]) {
-    const P = creerPremieres(), la = signes({ recule: GOUTTE }), rien = signes({}); jouer(P, 0, VU / 10 + duree, () => ({ signes: la })); assert.notEqual(P.bulle(), null); const v = P.version(), t = VU / 10 + duree + 0.1;
+    const P = creerPremieres(), la = signes({ recule: SUCRE }), rien = signes({}); jouer(P, 0, VU / 10 + duree, () => ({ signes: la })); assert.notEqual(P.bulle(), null); const v = P.version(), t = VU / 10 + duree + 0.1;
     P.trame(Math.round(10 * t), t, rien); assert.equal(P.bulle(), null, `${duree} s : la trame d'après`); assert.ok(P.version() > v, 'l\'image se refait'); assert.equal(P.vus(), duree >= LUE ? 1 << rang('recule') : 0, `${duree} s : ${duree >= LUE ? 'lue' : 'elle reviendra'}`);
     // l'image suivante ne montre plus le signe, et la partie est en pause : pas de trame
     const Q = creerPremieres(); jouer(Q, 0, VU / 10 + duree, () => ({ signes: la })); Q.avancer(t, true, rien); assert.equal(Q.bulle(), null, `${duree} s : en pause`); assert.equal(Q.vus(), P.vus());
@@ -52,12 +54,12 @@ test('219 c : la phrase et son signe meurent ensemble : ni une seconde de plus, 
     const R = creerPremieres(); jouer(R, 0, VU / 10 + duree, () => ({ signes: la })); R.avancer(t, false, signes({ attend: BARRE })); assert.equal(R.bulle(), null);
   }
   // son temps fini, le signe encore là : elle s'efface en 0,6 s ; le signe s'en va pendant ce fondu : elle aussi
-  const S = creerPremieres(), la = signes({ recule: GOUTTE }); jouer(S, 0, VU / 10 + DUREE_PREMIERE, () => ({ signes: la })); assert.equal(S.bulle().partante, true); S.avancer(VU / 10 + DUREE_PREMIERE + 0.1, false, signes({})); assert.equal(S.bulle(), null);
+  const S = creerPremieres(), la = signes({ recule: SUCRE }); jouer(S, 0, VU / 10 + DUREE_PREMIERE, () => ({ signes: la })); assert.equal(S.bulle().partante, true); S.avancer(VU / 10 + DUREE_PREMIERE + 0.1, false, signes({})); assert.equal(S.bulle(), null);
 });
 test('206 b, 5 et 206 d : une phrase à la fois, ce qui menace ton corps d\'abord ; ce qui passe devant elle arrête son temps', () => {
-  const P = creerPremieres(), deux = signes({ attend: GOUTTE, bloque: BARRE }), L = jouer(P, 0, 40, () => ({ signes: deux })); assert.deepEqual(L.map(q => q[1]).filter(q => q !== null), ['Flèche contre une barre', 'Goutte']);
-  const Q = creerPremieres(), tous = signes(Object.fromEntries(SIGNES_DITS.map(cle => [cle, { texte: cle, wx: 1, wy: 1 }]))), ordre = jouer(Q, 0, 11 * SIGNES_DITS.length + 5, () => ({ signes: tous })).map(q => q[1]).filter(q => q !== null); assert.equal(ordre.length, SIGNES_DITS.length); assert.equal(new Set(ordre).size, SIGNES_DITS.length - 1, '(232 d) un second cœur d\'Azur a le nom du premier ; forme d\'avant : un nom à lui'); assert.deepEqual(ordre.slice(0, 4), ['Ciseaux', 'Gueule dans un losange', 'Croix orange', 'Flèche bleue, queue fendue'], '(232 d) forme d\'avant : « Croix au bout d\'un trait »');
-  const R = creerPremieres(); assert.deepEqual(jouer(R, 0, 40, t => ({ signes: signes({ attend: GOUTTE }), cachee: t >= 3 && t < 9 })).slice(1), [[1, 'Goutte'], [17, null]], 'six secondes cachée, six de plus');
+  const P = creerPremieres(), deux = signes({ attend: SUCRE, bloque: BARRE }), L = jouer(P, 0, 40, () => ({ signes: deux })); assert.deepEqual(L.map(q => q[1]).filter(q => q !== null), ['Bras bloqué', 'Peu de sucre'], '(241 a) le mot de la carte est le titre ; forme d\'avant : « Flèche contre une barre »');
+  const Q = creerPremieres(), tous = signes(Object.fromEntries(SIGNES_DITS.map(cle => [cle, { texte: cle, wx: 1, wy: 1, ...(cle === 'passe' || cle === 'bloque' || cle === 'attend' ? { genre: 'bras', nom: 'mot' } : {}) }]))), ordre = jouer(Q, 0, 11 * SIGNES_DITS.length + 5, () => ({ signes: tous })).map(q => q[1]).filter(q => q !== null); assert.equal(ordre.length, SIGNES_DITS.length); assert.equal(new Set(ordre).size, SIGNES_DITS.length - 1, '(232 d) un second cœur d\'Azur a le nom du premier ; forme d\'avant : un nom à lui'); assert.deepEqual(ordre.slice(0, 4), ['Ciseaux', 'Gueule dans un losange', 'Croix orange', 'Flèche bleue, queue fendue'], '(232 d) forme d\'avant : « Croix au bout d\'un trait »');
+  const R = creerPremieres(); assert.deepEqual(jouer(R, 0, 40, t => ({ signes: signes({ attend: SUCRE }), cachee: t >= 3 && t < 9 })).slice(1), [[1, 'Peu de sucre'], [17, null]], 'six secondes cachée, six de plus');
   const S = creerPremieres(); jouer(S, 0, 2, () => ({ signes: deux })); S.fermer(); assert.equal(S.bulle(), null); assert.equal(S.vus(), 1 << rang('bloque'), 'la croix : elle est dite');
 });
 test('206 b, 5 : sa phrase est celle que dit la souris, et elle suit son temps ; ses coins sont autour du signe, non de ce qu\'il nomme', () => {
@@ -71,29 +73,30 @@ test('206 b, 5 : sa phrase est celle que dit la souris, et elle suit son temps ;
 test('206 b, 5 : le temps de la phrase est celui du signe, seconde après seconde ; et le signe qu\'elle désigne reste le même quand un autre pareil se montre', () => {
   const P = creerPremieres(), o = { texte: 'dans 9 s', wx: 60, wy: 40 }; jouer(P, 0, 2, () => ({ signes: signes({ ciseaux: o }) })); const v = P.version(); assert.equal(P.bulle().texte, 'dans 9 s');
   jouer(P, 2.1, 3, () => ({ signes: signes({ ciseaux: { texte: 'dans 8 s', wx: 61, wy: 41 } }) })); assert.deepEqual([P.bulle().texte, P.bulle().ancre.x, P.bulle().ancre.y], ['dans 8 s', 61, 41]); assert.ok(P.version() > v, 'l\'image se refait');
-  const S = creerSignes(), page = L => pageDe(lire([], { epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { signes: S, modele: m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); } } });
+  const S = creerSignes(), page = L => pageDe(lire([], { epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { signes: S, modele: m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); m.causes.push(retenu(numero, 'mur')); } } });
   page([[2, 40, 30]]); assert.equal(S.premiers[rang('bloque')].numero, 2); page([[1, 60, 40], [2, 40, 30]]); assert.equal(S.premiers[rang('bloque')].numero, 2, 'pas l\'autre'); page([[1, 60, 40]]); assert.equal(S.premiers[rang('bloque')].numero, 1);
 });
 test('206 b, 5, vu sur la vraie page : une phrase ne passe pas sous le titre d\'un autre signe : ce que le signe montrait a changé depuis l\'image, elle se tait, et la sienne reste jusqu\'à ce qu\'il parte', () => {
   // forme d'avant : « Goutte : L'épingle 3 passe d'abord », une seconde et demie ; la trame suivante avait déjà changé la cause, et l'image non
   const bras = { numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null }, arret = cause => ({ numero: 1, cause, t0: 250, fin: 0, org: 2, rang: 3, reste: false, route: false, neuf: false });
-  const page = cause => pageDe(lire([], { epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { modele: m => { m.services.push({ ...bras, coupe: cause === 'coupe' ? { x: 50, y: 40, ax: 55, ay: 40 } : null }); if (cause !== null) m.arrets.push(arret(cause)); } });
+  const page = cause => pageDe(lire([], { epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { modele: m => { m.services.push({ ...bras, coupe: cause === 'coupe' ? { x: 50, y: 40, ax: 55, ay: 40 } : null }); if (cause !== null) { m.arrets.push(arret(cause)); m.causes.push(retenu(1, cause, { rang: 3 })); } } });
   for (const [cle, cause, apres] of [['attend', 'sucre', 'dabord'], ['passe', 'dabord', 'sucre'], ['bloque', 'mur', 'sucre'], ['coupe', 'coupe', 'dabord']]) {
     const q = page(cause), o = q.signes.premiers[rang(cle)]; assert.ok(o !== null, cle); assert.notEqual(q.signes.phraseDuSigne(o), null, `${cle} : à l'image`);
-    q.modele.arrets[0] = arret(apres); q.modele.services[0] = { ...bras }; assert.equal(q.signes.phraseDuSigne(o), null, `${cle} : la cause est « ${apres} »`);
+    q.modele.arrets[0] = arret(apres); q.modele.causes[0] = retenu(1, apres, { rang: 3 }); q.modele.services[0] = { ...bras }; assert.equal(q.signes.phraseDuSigne(o), null, `${cle} : la cause est « ${apres} »`);
     q.modele.services.length = 0; assert.equal(q.signes.phraseDuSigne(o), null, `${cle} : son épingle est partie`);
   }
   // elle garde sa phrase vraie d'avant, puis s'en va avec son signe
-  const P = creerPremieres(); let dit = 'Il attend du sucre.'; const S = { premiers: signes({ attend: GOUTTE }).premiers, phraseDuSigne: () => dit }; jouer(P, 0, 3, () => ({ signes: S })); dit = null; jouer(P, 3.1, 3.2, () => ({ signes: S })); assert.equal(P.bulle().texte, 'Il attend du sucre.');
+  const P = creerPremieres(); let dit = 'Il attend du sucre.'; const S = { premiers: signes({ attend: SUCRE }).premiers, phraseDuSigne: () => dit }; jouer(P, 0, 3, () => ({ signes: S })); dit = null; jouer(P, 3.1, 3.2, () => ({ signes: S })); assert.equal(P.bulle().texte, 'Il attend du sucre.');
   jouer(P, 3.3, 5.5, () => ({ signes: signes({}) })); assert.equal(P.bulle(), null);
 });
 test('206 b, 5 : chaque signe de la carte a sa première fois : la flèche de qui avance, tes bras, ta coupe, ce qu\'une rivale annonce', () => {
   assert.deepEqual([...SIGNES_DITS], ['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur', 'coeurPerdu'], '(228 d : le cercle en tirets ; réunion avec T2b-5, 219 d ; forme d\'avant : douze, le dernier « reste », un cœur brisé)');
-  assert.deepEqual(LEGENDE_SIGNES.map(s => s.cle).filter(c => c !== 'forme' && c !== 'anneau'), SIGNES_DITS.filter(c => c !== 'secondAzur' && c !== 'mange'), '(T2b-16, décision 241 c) la goutte pleine d\'Azur affamée est partie, sa place reste dans la sauvegarde ; (232 d) un cœur d\'Azur, premier ou second, n\'a qu\'une ligne ; forme d\'avant : une ligne par signe');
+  // (T2b-16, réunion avec T2b-15) `attend`, `passe` et `bloque` n'ont plus de ligne : « Peu de sucre », « L'Appel 2 d'abord » et « Bras bloqué » se lisent seuls ; `mange` : la goutte pleine d'Azur est partie. Leur place reste dans la sauvegarde. Forme d'avant : une ligne par signe
+  assert.deepEqual(LEGENDE_SIGNES.map(s => s.cle).filter(c => c !== 'forme' && c !== 'anneau'), SIGNES_DITS.filter(c => !['secondAzur', 'mange', 'attend', 'passe', 'bloque'].includes(c)), '(232 d) un cœur d\'Azur, premier ou second, n\'a qu\'une ligne');
   const service = o => ({ numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null, ...o });
   const quoi = f => { const q = pageDe(lire([], { taches: [], epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { modele: f }); return SIGNES_DITS.filter((_, k) => q.signes.premiers[k] !== null); };
-  const arret = cause => m => { m.services.push(service()); m.arrets.push({ numero: 1, cause, t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); };
-  assert.deepEqual(['sucre', 'dabord', 'mur', 'rivale'].map(c => quoi(arret(c)).join()), ['attend', 'passe', 'bloque', 'bloque']);
+  const arret = cause => m => { m.services.push(service()); m.arrets.push({ numero: 1, cause, t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); m.causes.push(retenu(1, cause)); };
+  assert.deepEqual(['sucre', 'dabord', 'mur', 'rivale', 'usure'].map(c => quoi(arret(c)).join()), ['attend', 'passe', 'bloque', 'bloque', 'bloque']);
   assert.deepEqual(quoi(m => { m.services.push(service({ coupe: { ax: 58, ay: 42, x: 56, y: 44 } })); m.arrets.push({ numero: 1, cause: 'coupe', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); }), ['coupe']);
 });
 test('206 b, 5 : ce que la campagne a vu se garde à côté de sa sauvegarde, et s\'efface avec elle', () => {
@@ -121,10 +124,10 @@ test('206 b, 5 : la page des gestes a « Les signes » : chacun son dessin, celu
   assert.deepEqual(p.lignes.map(l => l.cle), LEGENDE_SIGNES.map(s => s.cle)); for (const l of p.lignes) { const s = LEGENDE_SIGNES.find(q => q.cle === l.cle); assert.equal(l.texte, `${s.nom} : ${s.dit}`); assert.ok(l.texte.length <= 90, l.texte); }
   for (const l of p.lignes) for (const t of l.toiles) assert.ok(t.contexte !== null && t.contexte.appels.some(a => a[0] === (l.cle === 'odeur' ? 'fill' : 'stroke')), `${l.cle} : dessiné`);   // (219 d) une odeur est une tache, sans trait
   const couleurs = cle => p.lignes.find(l => l.cle === cle).toiles[0].contexte.appels.filter(a => a[0] === '=fillStyle' || a[0] === '=strokeStyle').map(a => a[1]);
-  assert.ok(couleurs('avance').includes(COULEURS_SIGNES.or)); assert.ok(couleurs('recule').includes(COULEURS_SIGNES.bleu)); assert.ok(couleurs('ciseaux').includes(COULEURS_SIGNES.rouge)); assert.ok(couleurs('coupe').includes(COULEURS_SIGNES.orange)); assert.ok(Object.keys(DESSINS).length >= 8);
+  assert.ok(couleurs('avance').includes(COULEURS_SIGNES.or)); assert.ok(couleurs('recule').includes(COULEURS_SIGNES.bleu)); assert.ok(couleurs('ciseaux').includes(COULEURS_SIGNES.rouge)); assert.ok(couleurs('coupe').includes(COULEURS_SIGNES.orange)); assert.deepEqual(Object.keys(DESSINS).sort(), ['ciseaux', 'coeur', 'creux', 'epingle', 'machoires', 'oeil'], 'forme d\'avant : huit au moins, dont la goutte, la pause, la barre et la croix, que leurs mots remplacent (241 a, b)');
   const L = tous(p.aide, e => e.getAttribute('data-role') !== null).map(e => e.getAttribute('data-role')); assert.ok(L.lastIndexOf('geste') < L.indexOf('signes-titre'), 'les gestes d\'abord');
 });
 test('206 b, 5 et 91 a : un lieu sans rivale ne parle pas d\'elle ; sans Morsure, pas de Morsure', () => {
-  const eveil = pageGestes(['appel', 'priorite']); assert.deepEqual(eveil.lignes.map(l => l.cle), ['anneau', 'attend', 'passe', 'bloque', 'coupe', 'odeur']); assert.doesNotMatch(eveil.aide.textContent, /rivale va|losange/);
+  const eveil = pageGestes(['appel', 'priorite']); assert.deepEqual(eveil.lignes.map(l => l.cle), ['coupe', 'odeur'], '(241 a, b) les mots des bras et du cœur n\'ont plus de ligne, et aucun anneau ne se vide encore ici ; formes d\'avant : `anneau`, `attend`, `passe` et `bloque` aussi'); assert.doesNotMatch(eveil.aide.textContent, /rivale va|losange/);
   assert.ok(!legendeSignes(['appel', 'poussee']).some(s => s.cle === 'finit')); assert.ok(legendeSignes(['appel', 'poussee']).some(s => s.cle === 'ciseaux'));
 });
