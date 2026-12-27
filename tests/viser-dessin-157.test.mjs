@@ -11,6 +11,7 @@ import { floconDessine, cibleAppel, RAYON_COEUR, TETE_EPINGLE, RAYON_TETE } from
 import { Peau } from '../src/v2/peau.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
+import { modeleHud, disposition } from '../src/interface/hud.js';
 
 const { creerCamera, redimensionner, poserBoite, versEcran, pointVise } = C;
 const CELL = 8, ACTE_I = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir'];
@@ -80,7 +81,9 @@ test('157 a : le cœur se touche dans son disque dessiné ; un point à plus de 
         b.fermer(); p = b.ou(x, y);
         const e = b.toucher(p.x + (r + 6) * c, p.y + (r + 6) * s);
         if (e.feuille?.genre === 'coeur' || e.loupe !== null) rates.push(['dehors', x, y, k]);
-        b.fermer();
+        // (Refondu, T2b-11 : une trame neuve entre deux touchers. Forme d'avant : une seule par cœur ; l'Appel du toucher d'à côté, encore en pointillés, se touche désormais, et sa goutte couvre
+        // le cœur comme celle d'une épingle posée)
+        b.fermer(); b.trame({ corps: goutte(x, y, 9), coeurs: [{ x, y }], gisements: [], taches: [], epingles: [] });
       }
     }
     assert.equal(rates.length, 0, `graine ${graine} : ${rates.length} ratés ; ${JSON.stringify(rates.slice(0, 6))}`);
@@ -160,16 +163,32 @@ test('157 b : toucher un flocon qui porte déjà ton épingle ouvre la feuille d
     }
     q = b.ou(40, 80); b.toucher(q.x, q.y);
     assert.deepEqual([b.soumis[0]?.type, b.soumis[0]?.typeAppel], ['appeler', 'gisement'], `${ecran} : l'autre flocon`);
-    // à la pause, la trame ne montre pas encore l'ordre : le second toucher ne le double pas, et le dit ; un jeton qui attend de même
+    // à la pause, la trame ne montre pas encore l'ordre : le second toucher ne le double pas, et le dit ; un jeton qui attend de même. (Refondu, T2b-11 : dans la feuille de
+    // l'épingle en route, qui propose de la lever. Forme d'avant, 157 b : la même phrase, en message, `e.message?.cle === 'dejaAppele'`, sans rien à toucher)
+    const enRoute = q => { const f = modeleHud({ vue: b.vue, etat: q, camera: b.camera, disposition: disposition(823, 707) }).feuille; assert.equal(f?.vu[0], 'Un Appel part déjà vers ce flocon.'); assert.equal(f.decision?.nom, 'lever'); return q.feuille?.genre; };
     e = b.toucher(q.x, q.y);
-    assert.deepEqual([b.soumis, e.message?.cle], [[], 'dejaAppele'], `${ecran} : deux touchers à la pause`);
+    assert.deepEqual([b.soumis, enRoute(e)], [[], 'attendue'], `${ecran} : deux touchers à la pause`); b.fermer();
     b.trame({ ...monde, jetons: { libres: 1, verrous: [{ fin: 9999, x: 40, y: 80, type: 'gisement' }] } });
-    e = b.toucher(q.x, q.y);
-    assert.deepEqual([b.soumis, e.message?.cle], [[], 'dejaAppele'], `${ecran} : un jeton qui attend`);
+    q = b.ou(40, 80); e = b.toucher(q.x, q.y);   // (sa feuille a pu déplacer la vue)
+    assert.deepEqual([b.soumis, enRoute(e)], [[], 'attendue'], `${ecran} : un jeton qui attend`); b.fermer();
     // une Morsure plantée sur le flocon n'est pas un Appel : l'Appel part
     b.trame({ ...monde, epingles: [{ numero: 13, x: 40, y: 81, t0: 100, type: 5 }] });
     const h = b.ou(38.7, 78.4);
     b.toucher(h.x, h.y);
     assert.deepEqual([b.soumis[0]?.type, b.soumis[0]?.typeAppel], ['appeler', 'gisement'], `${ecran} : la Morsure`);
   }
+});
+
+test('T2b-11 : l\'épingle encore en pointillés se touche comme l\'épingle posée au même point ; tout contre le cœur, le même toucher ouvre la même feuille', () => {
+  const b = banc(1, ECRANS[0]), n = { coeur: 0, epingle: 0 };
+  for (const [x, y] of SOLS.filter((_, k) => k % 4 === 0)) {
+    const r = RAYON_COEUR * b.camera.echelle, monde = { corps: goutte(x, y, 9), coeurs: [{ x, y }], gisements: [], taches: [], epingles: [] };
+    for (let k = 0; k < 8; k++) for (let j = 0; j < 8; j++) {
+      const c = [k, j].map(v => [Math.cos(v * Math.PI / 4), Math.sin(v * Math.PI / 4)]), dans = () => { const p = b.ou(x, y), e = b.toucher(p.x + 0.9 * r * c[1][0], p.y + 0.9 * r * c[1][1]); b.fermer(); return e.loupe ? 'loupe' : e.feuille?.genre; };
+      b.trame(monde); b.fermer(); const p = b.ou(x, y); b.toucher(p.x + (r + 6) * c[0][0], p.y + (r + 6) * c[0][1]); const a = b.soumis[0]; b.fermer(); if (a?.type !== 'appeler') continue;
+      const enRoute = dans(); b.trame({ ...monde, epingles: [{ numero: 3, x: a.x, y: a.y, t0: 100 }] }); const posee = dans();
+      assert.equal(enRoute, posee === 'epingle' ? 'attendue' : posee, `cœur (${x}, ${y}), Appel (${a.x}, ${a.y}), toucher ${j}`); n[posee]++;
+    }
+  }
+  assert.ok(n.coeur > 200 && n.epingle > 50, JSON.stringify(n));
 });

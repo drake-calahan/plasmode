@@ -122,7 +122,7 @@ export function toucherCible(camera, vue, cible, bx, by, lx, ly, boite = BOITE_E
     // verrouillé l'attend), au lieu d'en poser un second (forme d'avant : le second Appel était compté comme le bon résultat)
     const la = q => gisementDe(vue, q.y * vue.W + q.x) === cible.rang;
     if (cible.genre === 'flocon' && e.feuille?.genre === 'epingle') ouvre = la(e.feuille);
-    if (cible.genre === 'flocon' && e.message?.cle === 'dejaAppele') ouvre = jetonsVus(vue).attentes.some(la);
+    if (cible.genre === 'flocon' && e.feuille?.genre === 'attendue') ouvre = jetonsVus(vue).attentes.some(la);   // (T2b-11) sa feuille ; forme d'avant : le message 'dejaAppele'
     atteint = ouvre;
   } else {
     ouvre = !!e.feuille && memeCible(e.feuille, cible);

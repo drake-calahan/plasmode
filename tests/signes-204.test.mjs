@@ -21,6 +21,8 @@ test('la sonde des signes joue une partie à l\'écran : des signes, leur bilan 
   assert.ok(Object.keys(b.genres).every(g => !/^bras\.|^combat\./.test(g)), 'plus un mot d\'un bras ni d\'un combat sur la carte');
 });
 test('219 b : la sonde lit où est la pointe de chaque flèche : elle touche le contact, ou un trait l\'y relie ; un retournement se compte à part', async () => {
-  const q = mesurerSignes(await chargerEcran204(), 'assaut', 15, { tailles: [[1400, 966]], fin: 2500 }), [t] = q.tailles, F = t.fleches;
-  assert.ok(F.vives > 100 && F.montrees <= F.vives && F.montrees > 0.8 * F.vives, JSON.stringify(F)); assert.equal(F.touche + F.trait, F.montrees, 'l\'un ou l\'autre'); assert.ok(F.touche > F.trait); assert.ok(F.perdant < 0.05 * F.montrees, `${F.perdant} couvrent le perdant`); assert.ok(t.tours.reduce((a, b) => a + b, 0) > 3); assert.equal(t.tours.length, t.minutes.length);
+  // (T2b-9, 215 d : une coupe parée coûte son Appel à Azur, la partie 15 n'est plus la même ; et les ciseaux, au contact depuis, y prennent des places : là, un trait relie la flèche. Elle touche le contact
+  // plus souvent qu'un trait ne l'y relie sur deux parties ensemble, 15 et 2 ; le reste se lit à la graine 15. Forme d'avant : la seule graine 15)
+  const E = await chargerEcran204(), jouee = g => mesurerSignes(E, 'assaut', g, { tailles: [[1400, 966]], fin: 2500 }).tailles[0], t = jouee(15), F = t.fleches, D = jouee(2).fleches; assert.equal(D.touche + D.trait, D.montrees);
+  assert.ok(F.vives > 100 && F.montrees <= F.vives && F.montrees > 0.8 * F.vives, JSON.stringify(F)); assert.equal(F.touche + F.trait, F.montrees, 'l\'un ou l\'autre'); assert.ok(F.touche + D.touche > F.trait + D.trait); assert.ok(F.perdant < 0.05 * F.montrees, `${F.perdant} couvrent le perdant`); assert.ok(t.tours.reduce((a, b) => a + b, 0) > 3); assert.equal(t.tours.length, t.minutes.length);
 });

@@ -7,10 +7,10 @@
 import {
   JOUEUR, VIDE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE,
   EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES,
-  OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
+  OR_SEUIL, OR_RESTE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
-  IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE,
+  IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, coupeurDe,
   BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
@@ -18,22 +18,24 @@ import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur,
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
 import { creerFils } from './fil-coupe.js';
-import { morceauRompu } from './route.js';
+import { morceauRompu, manqueDeRoute } from './route.js';
 import { conseilDe } from './conseil.js';
 import { creerBoucles, organePerdu } from './boucle.js';
-import { teteAppel, detourAppel, creerSuiviBras } from './passage-appel.js';
+import { creerCompteDetour } from './compte-detour.js';
+import { teteAppel, detourAppel, traitPousse, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
 import {
   etiquetteRupture, ligneRupture, BOUCLE_PERDUE, ligneBoucle, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, passageFerme, lignePassage, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, lignePart, ligneMorsureFinie, ligneChute, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ligneParee, ODEUR_SUIVIE, LIGNE_ODEUR, COEUR_HORS_DE_VUE, LIGNE_HORS_DE_VUE, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ligneParee, ligneCoupee, ODEUR_SUIVIE, LIGNE_ODEUR, COEUR_HORS_DE_VUE, LIGNE_HORS_DE_VUE, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS, routeCourte, ligneRouteFinie,
 } from './textes/ressenti.js';
 import { creerGain } from './gain.js';
 import { creerSeconds, DUREE_NOMME } from './seconds.js';
 import { creerIssues } from './issues.js';
 import { creerPression } from './pression.js';
+import { creerParades } from './parer.js';
 
 /** (Décision 162 f) L'annonce d'une rivale qui n'a pas lieu se dit « parée » à sa place, 3 s (tics) ; (161 k) l'odeur suivie, au flocon, aussi. */
 export const DUREE_PAREE = 30;
@@ -92,12 +94,15 @@ export function creerRessenti() {
   const seconds = creerSeconds();   // (décision 203 d) les parts détachées, leur compte à rebours et leurs seconds cœurs
   const issues = creerIssues();   // (décision 203 d) pourquoi une annonce d'une rivale est tombée, et comment une Morsure du joueur a fini
   const pression = creerPression();   // (décision 203 d) le cœur d'Azur pressé : le compte, ta force, et pourquoi il retombe
-  const modele = { gain: gain.modele, pression: pression.etat, parts: seconds.parts, nes: seconds.nes, butes: seconds.butes, services: [], arrets: arrets.dits, causes: arrets.causes, ruptures: [], tombes: [], combats: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
+  const parades = creerParades();   // (décision 215 d) ce que l'écran dit d'une coupe annoncée, aux ciseaux et en bas
+  const modele = { gain: gain.modele, pression: pression.etat, parades: parades.dits, parts: seconds.parts, nes: seconds.nes, butes: seconds.butes, services: [], arrets: arrets.dits, causes: arrets.causes, ruptures: [], tombes: [], combats: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [], detour: null };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
   const boucles = creerBoucles();   // (décision 211-6) deux chemins de ton corps qui n'en font plus qu'un
+  const detour = creerCompteDetour(boucles); modele.detour = detour.compte;   // (T2b-11, nº 9) ce que la carte de fin du Détour dira
   const perdus = new Set();   // (212 a) les ordres dont l'écran a déjà dit que leur cœur est sorti de vue
   const tues = [];   // les ruptures tues (190 e) des dix derniers tics : { c : la cellule morte, cause, t }
+  let finCoupe = -Infinity;   // (215 d) le tic où la fin d'une coupe annoncée s'est dite : une seule par coupe
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], enPlace = null, ticSecond = -Infinity;   // ticSecond : la dernière naissance d'un second cœur du joueur ; enPlace : la phrase vraie d'un cœur affamé qui reste en place, à cette trame
 
   // les cœurs du joueur de la trame, dans l'ordre du champ 11
@@ -118,12 +123,15 @@ export function creerRessenti() {
     return cx < 0 ? null : { x: cx, y: cy };
   }
 
-  // la croix d'une rupture, à la cellule morte `c`, et sa ligne de carnet
+  // (215 d) la coupe d'une rivale s'annonce : sa fin se dit chaque fois, une phrase par coup, la part qui tombe juste après comprise ; une autre cause, une fois en trente secondes
+  function finDite(t) { if (t - finCoupe <= APPARIEMENT) return false; finCoupe = t; return true; }
+  function seDit(t, cle, cause) { if (cause === CAUSES_RUPTURE.coupeEtrangere) return finDite(t); if (t - (silences.get(cle) ?? -Infinity) < SILENCE_RUPTURE) return false; silences.set(cle, t); return true; }
+  // la croix d'une rupture, à la cellule morte `c`, et sa ligne de carnet ; (215 d) celle d'une coupe annoncée ne fait pas la queue
   function rompu(vue, c, cause) {
     const W = vue.W, t = vue.tic, souche = cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, c) : 0, reste = souche > 0 && resteAutour(vue, c);   // (décisions 163 g et 172 c)
     ticRupture = t;
     modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), dit: ligneRupture(cause, souche, reste), t0: t, soi: true });
-    if (!(t - (silences.get(cause) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(cause, t); annonces.push({ cle: `rupture.${cause}`, texte: conseilDe(vue, ligneRupture(cause, souche, reste)) }); }
+    if (seDit(t, cause, cause)) annonces.push({ cle: `rupture.${cause}`, texte: conseilDe(vue, ligneRupture(cause, souche, reste)), presse: cause === CAUSES_RUPTURE.coupeEtrangere });
   }
   // (décision 211-6) une boucle perdue : sa croix, qui se touche comme celle d'une rupture, et sa ligne, avec la cause que la règle donne si une cellule s'est détachée là au même tic. La rupture
   // qui se dit déjà dans cette brèche garde sa croix, seule
@@ -133,8 +141,7 @@ export function creerRessenti() {
     const q = tues.find(r => r.t === t && boucles.la(r.c)), souche = q?.cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, q.c) : 0;
     const dit = ligneBoucle(q?.cause ?? 0, souche, souche > 0 && resteAutour(vue, q.c), (vue.porteeLame[o.c] & PL_SOL_EN_PLAIE) !== 0);
     modele.ruptures.push({ x, y: (o.c - x) / W, texte: BOUCLE_PERDUE, dit, t0: t, soi: true, a: o.a, b: o.b });
-    if (t - (silences.get('boucle') ?? -Infinity) < SILENCE_RUPTURE) return;
-    silences.set('boucle', t); annonces.push({ cle: 'rupture.boucle', texte: dit });
+    if (seDit(t, 'boucle', q?.cause)) annonces.push({ cle: 'rupture.boucle', texte: dit, presse: q?.cause === CAUSES_RUPTURE.coupeEtrangere });
   }
   // les croix des boucles refaites partent, une fois par seconde
   function bouclesRefaites(vue) {
@@ -159,10 +166,11 @@ export function creerRessenti() {
 
   function evenements(vue) {
     const E = vue.evenements, W = vue.W, t = vue.tic;
-    let delie = -1;   // les cellules de la plus grande part séparée dite à ce pas ; −1 sans annonce
+    let delie = -1, coupeur = 0, pris = 0;   // les cellules de la plus grande part séparée dite à ce pas ; −1 sans annonce ; (215 d) la rivale qui t'a coupé à ce tic, et ce qu'elle t'a pris
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
-      if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
+      if (type === EVENEMENTS.coupe && a1 === JOUEUR && coupeurDe(a3) > JOUEUR) { coupeur = coupeurDe(a3); pris += a2; }
+      else if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
         // (décision 190 e) une cellule du bord qui tombe ne coupe rien : ni croix, ni phrase, ni silence ; elle se retient dix tics, la part qu'elle tient peut grandir
         // (décision 211-6) sauf si ce morceau porte un organe
         if (morceauRompu(vue, a2) < ROMPU_MIN && !organePerdu(vue, a2)) tues.push({ c: a2, cause: a3, t }); else rompu(vue, a2, a3);
@@ -177,8 +185,10 @@ export function creerRessenti() {
       } else if (type === EVENEMENTS.annonceTombee && a2 >= 0 && vue.revele[a2] === 1) {
         // (décision 162 f) avant, l'étiquette « Coupe d'Azur dans 0 s » disparaissait, et rien ne disait si elle avait coupé
         // (décision 203 d) « parée » seulement si le joueur l'a parée ; sinon ce que la trame montre
-        const texte = annonceTombee(a3, rivales.get(a1)?.souche ?? soucheDe(vue, a1), issues.tombee(vue, a1, a3, a2));
-        if (texte !== null) { modele.parees.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte, age: 0, t0: t }); annonces.push({ cle: 'paree', texte: ligneParee(a3, texte) }); }   // (206) la carte ne l'écrit plus : le carnet le dit
+        const issue = issues.tombee(vue, a1, a3, a2), texte = annonceTombee(a3, rivales.get(a1)?.souche ?? soucheDe(vue, a1), issue);
+        if (issue === 'paree') parades.paree();
+        // (206) la carte ne l'écrit plus : le carnet le dit ; (215 d) la fin d'une coupe annoncée, tout de suite : elle répond au geste, ou à l'annonce qui vient de se dire
+        if (texte !== null) { modele.parees.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte, age: 0, t0: t }); annonces.push({ cle: 'paree', texte: ligneParee(a3, texte, issue), presse: a3 === GENRES_INTENTION.coupeEtrangere }); if (a3 === GENRES_INTENTION.coupeEtrangere) finCoupe = t; }
       } else if (type === EVENEMENTS.odeurSuivie && a3 >= 0) {
         // (161 k) l'épingle a changé de place toute seule : l'écran dit pourquoi, au flocon où elle est, comme une annonce parée
         // (T2b-1b, 199 f) deux ordres vont au même flocon au même tic : une étiquette, une ligne
@@ -205,7 +215,7 @@ export function creerRessenti() {
         // (165) sa chute dit sa cause ; son Appel est rendu
         modele.ruptures.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: PASSAGE_PERDU, dit: texteChuteRelier(a2), t0: t, soi: true });
         annonces.push({ cle: 'relierTombe', texte: texteChuteRelier(a2) });
-      } else if (type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);
+      } else if (type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) { if (!routeFinie(vue, a1)) trou(vue, a3); }
       else if (type === EVENEMENTS.poussee && a1 === JOUEUR) onde(vue, a2);
       else if (type === EVENEMENTS.marque && a3 === JOUEUR) modele.marques.push({ categorie: a1, fait: a2 });
       else if (type === EVENEMENTS.coeurSuccede && a3 === JOUEUR) relais(vue, a2 % W, (a2 - a2 % W) / W);
@@ -221,8 +231,30 @@ export function creerRessenti() {
     }
     while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();
     if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) separe(vue, delie);   // (190 e, 205 e) une part de moins de cinq cellules ne coupe rien. Forme d'avant : une croix pour une cellule
-    const perdue = boucles.suivre(vue); if (perdue !== null) boucle(vue, perdue);
+    const perdue = boucles.suivre(vue); if (perdue !== null) boucle(vue, perdue); detour.trame(vue, perdue);
+    // (215 d) une coupe annoncée a toujours une fin dite : ce qu'elle t'a pris, si rien d'autre ne l'a dite
+    if (coupeur > 0 && finDite(t)) { const souche = rivales.get(coupeur)?.souche ?? soucheDe(vue, coupeur), G = GENRES_INTENTION.coupeEtrangere; annonces.push({ cle: 'coupee', texte: pris > 0 ? ligneCoupee(souche, pris) : ligneParee(G, annonceTombee(G, souche, '')), presse: true }); }
     while (modele.ruptures.length > RUPTURES_MAX) modele.ruptures.shift();
+  }
+  // (T2b-11, nº 6) les Routes du joueur à leur dernier jalon, à la trame d'avant : numéro, cellule du jalon d'avant, cellule du dernier. Celle qu'un autre bras vient de finir le dit, au bout du sien
+  const finales = new Int32Array(3 * EP_LIGNES).fill(VIDE);
+  function suivreRoutes(vue) {
+    const E = vue.epingles, O = vue.ordres, W = vue.W;
+    for (let r = 0; r < EP_LIGNES; r++) {
+      const b = r * OR_LARGEUR, n = O === undefined || E[r * EP_LARGEUR + EP_TYPE] !== TYPES_EPINGLE.route ? 0 : O[b + OR_NB_JALONS], p = b + OR_X1 + 2 * n;
+      finales[3 * r] = n > 1 && O[b + OR_JALON] === n ? E[r * EP_LARGEUR + EP_NUMERO] : VIDE;
+      if (finales[3 * r] !== VIDE) { finales[3 * r + 1] = O[p - 3] * W + O[p - 4]; finales[3 * r + 2] = O[p - 1] * W + O[p - 2]; }
+    }
+  }
+  function routeFinie(vue, numero) {
+    for (let k = 0; k < finales.length; k += 3) if (finales[k] === numero) {
+      const m = manqueDeRoute(vue, finales[k + 1], finales[k + 2]);
+      if (m.n === 0) return false;   // son bras y est
+      if (m.n > 0) modele.parees.push({ x: m.c % vue.W, y: (m.c - m.c % vue.W) / vue.W, texte: routeCourte(m.n), age: 0, t0: vue.tic });
+      annonces.push({ cle: 'route', texte: ligneRouteFinie(m.n) });
+      return true;
+    }
+    return false;
   }
   // (décision 155 f) un bras est arrivé sur son épingle, qui s'efface : le trou qui reste devant l'autre bras, et quoi faire
   function trou(vue, i) {
@@ -241,20 +273,21 @@ export function creerRessenti() {
     }
   }
   // le sort Dévorer de la rivale org, s'il vise un cœur du joueur (l'épingle du sort, champ 24)
-  function sort(vue, org, tEffet) {
+  function sort(vue, org, tEffet, repris = false) {
     const T = vue.intentionsAutres;
     for (let r = 0; r < IA_LIGNES; r++) {
       const b = r * IA_LARGEUR, x = T[b + 2], y = T[b + 3];
-      if (T[b] !== org || T[b + 1] !== GENRES_INTENTION.sort || !coeursDe(vue).some(c => c.x === x && c.y === y)) continue;
+      if (T[b] !== org || T[b + 1] !== GENRES_INTENTION.sort || !(repris || coeursDe(vue).some(c => c.x === x && c.y === y))) continue;
       modele.sorts.push({ org, souche: rivales.get(org)?.souche ?? soucheDe(vue, org), x, y, tEffet });
       return;
     }
   }
   // (décision 194 f) à la première trame d'une partie reprise, l'annonce est déjà passée : les sorts qui dévorent un cœur du joueur (cible positive : trame.md,
-  // champ 24) se relisent à leur épingle. Forme d'avant : la plaque Menace manquait, alors que son cœur allait être dévoré
+  // champ 24) se relisent à leur épingle. Forme d'avant : la plaque Menace manquait, alors que son cœur allait être dévoré ; et (lot T2b-9) elle manquait encore quand ce cœur, en route,
+  // avait quitté depuis l'annonce la case de l'épingle : la cible dit déjà que c'est le sien
   function reprendreSorts(vue) {
     const T = vue.intentionsAutres;
-    for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) if (T[b + IA_GENRE] === GENRES_INTENTION.sort && T[b + IA_CIBLE] > 0 && T[b + IA_T_EFFET] > vue.tic && !modele.sorts.some(s => s.org === T[b])) sort(vue, T[b], T[b + IA_T_EFFET]);
+    for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) if (T[b + IA_GENRE] === GENRES_INTENTION.sort && T[b + IA_CIBLE] === JOUEUR && T[b + IA_T_EFFET] > vue.tic && !modele.sorts.some(s => s.org === T[b])) sort(vue, T[b], T[b + IA_T_EFFET], true);
   }
   // garde les sorts que `tient` retient, et rend si l'un d'eux est parti
   function sansSorts(tient) { const L = modele.sorts, n = L.length; for (let k = n - 1; k >= 0; k--) if (!tient(L[k])) L.splice(k, 1); return L.length < n; }
@@ -366,11 +399,12 @@ export function creerRessenti() {
       const suit = teteAppel(vue, r, tete), p = suit ? { x: tete.x, y: tete.y } : plusProche(vue, x, y);
       if (p === null) continue;
       if (suit && suiviBras.repart(vue, r, numero, p.x, p.y)) annonces.push({ cle: 'autreBras', texte: LIGNE_AUTRE_BRAS });
+      const pousse = traitPousse(vue, r);   // (211 d) sous une Poussée, le trait est son chemin
       const servie = O[b + OR_SERVIE] > 0, dabord = O[b + OR_DABORD] === 1, arret = modele.arrets.find(a => a.numero === numero) ?? null, mot = arret === null ? null : motArret(arret, vue.tic, soucheDe(vue, arret.org));
       const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       // (décision 157 l) mise d'abord, une épingle ne se dit plus « en attente », servie ou non
       const garde = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : prend || null, texte = garde ?? (servie ? null : SERVICE_ATTENTE);
-      L.push({ numero, rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, reste: arret !== null && arret.cause === 'usure' && arret.reste, route: o === TYPES_EPINGLE.route, coupe: arret !== null && arret.cause === 'coupe' ? fils.de(vue, numero, x, y, modele.ruptures) : null, detour: suit ? detourAppel(vue, r, p.x, p.y) : null });
+      L.push({ numero, rang: r + 1, x0: pousse?.x ?? p.x, y0: pousse?.y ?? p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, reste: arret !== null && arret.cause === 'usure' && arret.reste, route: o === TYPES_EPINGLE.route, coupe: arret !== null && arret.cause === 'coupe' ? fils.de(vue, numero, x, y, modele.ruptures) : null, detour: pousse !== null ? pousse.detour : suit ? detourAppel(vue, r, p.x, p.y) : null });
       if (arret !== null && arret.neuf) direArret(vue, arret, x, y);
     }
     // (157 l) dès qu'une épingle attend à côté d'une autre, chacune porte le numéro que disent les feuilles ; `nu`, son mot sans lui, pendant
@@ -544,9 +578,9 @@ export function creerRessenti() {
   return {
     trame(vue) {
       annonces = [];
-      if (vue.tic < dernierTic) { suiviBras.oublier(); tues.length = 0; perdus.clear(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); ticRupture = ticSecond = -Infinity; coeursAvant = []; }
+      if (vue.tic < dernierTic) { finales.fill(VIDE); suiviBras.oublier(); tues.length = 0; perdus.clear(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); parades.oublier(); ticRupture = ticSecond = finCoupe = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic, reprise = dernierTic < 0 || vue.tic < dernierTic;
-      if (neuve) { issues.trame(vue); for (const o of issues.finies) modele.parees.push({ x: o.x, y: o.y, texte: (o.prise ? morsurePrise : morsureSansCible)(o.n), age: 0, t0: vue.tic, prise: o.prise }); evenements(vue); for (const o of issues.finies) annonces.push({ cle: 'morsureFinie', texte: ligneMorsureFinie(o.prise, o.n) }); }
+      if (neuve) { issues.trame(vue); for (const o of issues.finies) modele.parees.push({ x: o.x, y: o.y, texte: (o.prise ? morsurePrise : morsureSansCible)(o.n), age: 0, t0: vue.tic, prise: o.prise }); evenements(vue); for (const o of issues.finies) annonces.push({ cle: 'morsureFinie', texte: ligneMorsureFinie(o.prise, o.n) }); parades.trame(vue, soucheDe); annonces.push(...parades.lignes); }
       if (reprise) { reprendreSorts(vue); if (ticSecond < 0) ticSecond = vue.tic; }   // (203 d) une partie reprise nomme d'abord ses seconds cœurs
       finsRivales(vue, neuve);
       while (modele.sorts.length > 0 && modele.sorts[0].tEffet <= vue.tic) modele.sorts.shift();
@@ -554,7 +588,7 @@ export function creerRessenti() {
       vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic); vieillir(modele.parees, DUREE_PAREE, vue.tic);
       trous(vue); bouclesRefaites(vue); brasDesRivales(vue, neuve);
       seconds.trame(vue); pression.trame(vue); finsMuettes(vue); services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); part(); sites(vue);
-      coeursAvant = coeursDe(vue);
+      coeursAvant = coeursDe(vue); suivreRoutes(vue);
     },
     annonces: () => annonces,
     modele,
@@ -631,8 +665,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   // le cœur d'Azur : le compte de sa merci en parts, autour de son anneau ; au téléphone, qui n'a pas cet anneau, un cercle à lui, dès qu'un compte ou un second cœur est là, ou qu'il a faim : la carte dit alors de le presser
   const p = m.pression;
   if (p && p.x >= 0 && (p.pas > 0 || (azur === null && (m.nes.length > 0 || p.faim)))) { const r = azur !== null ? azur.r : rayonMarque(13, e, ech), q = rond(p, r + 7 * e, null); s.pression = { x: q.x, y: q.y, r, tour: q.r, seul: azur === null, compte: p.compte, pas: p.pas }; }
-  // l'ordre de pose est l'ordre de force : la rupture, le saut du cœur, la faim, le trou, l'annonce parée, le combat, l'usure, le reste gris, le site, le service
+  // l'ordre de pose est l'ordre de force : (215 d) la parade d'une coupe annoncée, qui n'a que six secondes, la rupture, le saut du cœur, la faim, le trou, l'annonce parée, le combat, l'usure, le reste gris, le site, le service
   const large = Math.max(8, ech);
+  if (m.parades) for (let k = 0; k < m.parades.length; k++) { const o = m.parades[k]; etiquette('parade', o.texte, versEcran(o.x, o.y, PA), large, o.alerte, false, null, o.court); }
   for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = versEcran(o.x, o.y, PA); s.croix.push({ x: p.x, y: p.y }); if (o.soi === true) s.coutures.push({ x: o.x, y: o.y, px: p.x, py: p.y, r: RAYON_COUTURE * e, boucle: o.a !== undefined }); etiquette('rupture', o.texte, p, 8 * e, true); }
   for (let k = 0; k < S.length; k++) { const f = S[k].coupe ?? null; if (f === null) continue; const x = Math.round(f.x), y = Math.round(f.y); let la = false; for (let j = 0; j < s.coutures.length; j++) la = la || (s.coutures[j].x === x && s.coutures[j].y === y); if (la) continue; const p = versEcran(f.x, f.y, PA); s.coutures.push({ x, y, px: p.x, py: p.y, r: RAYON_COUTURE * e }); }
   if (m.sauts) for (let k = 0; k < m.sauts.length; k++) {

@@ -14,7 +14,7 @@ Le lot T2b-1c disait « le trait se montre avant de cliquer ». C'était vrai du
 - **211-7, déjà vrai** depuis la décision 172 (b) : la croix d'une bulle partie ne pose rien pendant une seconde. Les deux clics du joueur neuf étaient d'une autre sorte (§ 10).
 - **Le mot du ruban au doigt**, le troisième défaut du point 1 : corrigé (§ 11).
 
-Reste à faire dans ce lot : 211 (d), la Poussée qui contourne Azur, sur sa branche à part.
+**Verdict de 211 (d), tenu** : la Poussée contourne Azur comme l'Appel, et le trait affiché est celui qu'elle suit. Aucune borne manquée, aucun plan ne perd, sur les graines 2601 à 2800 jouées une fois. Elle fait le tour, elle ne fait pas gagner ; l'avance dure quelques secondes (§ 13).
 
 ## 1. La règle à l'écran
 
@@ -163,8 +163,11 @@ Ceux qui agissent : `breche` (il coupe un bras d'Azur devant le sien et appelle 
 | Le détour, l'automate | 20 | 20 sur 25 | 15 sur 15 | 21 | 20 | 1 | 0 |
 | Le détour, il relie ses bras | 20 | 29 sur 34 | 21 sur 21 | 29 | 29 | 0 | 0 |
 | Premier contact, quatre plans | 40 | 2 sur 2 | 2 sur 2 | 2 | 1 | 1 | 0 |
-| **ceux qui agissent** | 80 | 51 sur 61 | 38 sur 38 | 52 | 50 | 2 | **0** |
-| **ceux qui attendent** (Le détour, sans ordre après 3:00 ; `attendre3`) | 30 | 30 sur 50 | 20 sur 20 | 31 | 30 | 1 | **0** |
+| Le détour, il refait sans fin un Appel manqué | 20 | 30 sur 50 | 20 sur 20 | 31 | 30 | 1 | 0 |
+| **ceux qui agissent** | 100 | 81 sur 111 | 58 sur 58 | 83 | 80 | 3 | **0** |
+| **ceux qui attendent** (Le détour, sans aucun ordre après 3:00 ; `attendre3`) | 30 | aucune perdue | | 0 | | 0 | **0** |
+
+**Corrigé après la réception de ce point** : la ligne « il refait sans fin un Appel manqué » était écrite « ceux qui attendent ». Le lot T2b-11 a trouvé que l'automate à l'écran refait tout seul un geste qu'il a manqué, jusqu'à 74 fois. Ce joueur-là agit. Rejouées sans ces ordres, sur les mêmes graines, ses vingt parties ne perdent aucune boucle : la phrase ne s'affiche jamais chez ceux qui attendent. Le critère reste tenu, et il ne se juge que chez ceux qui agissent.
 
 « Dites » : par cette croix, ou par celle d'une rupture au même endroit et au même tic.
 
@@ -207,3 +210,107 @@ Lignes touchées dans les fichiers où travaille T2b-4 :
 | textes/acte2.js | après `LIGNE_REMPLACER` | `LIGNES_REMPLACER` |
 | textes/ordres.js | `BULLES` | trois mots de la Morsure déplacée |
 | textes/ressenti.js | les messages ; après `ligneRupture` | cinq phrases de [Remplacer], `morsureRestee` ; `BOUCLE_PERDUE`, `ligneBoucle` |
+
+## 13. 211 (d) : la Poussée contourne Azur
+
+**Verdict.** Le trait disait un tour, la Poussée allait tout droit et se refusait. Elle fait maintenant le tour, et le trait affiché est celui qu'elle suit. **Elle fait le tour, elle ne fait pas gagner ; l'avance dure quelques secondes.** Aucune borne n'est manquée, aucun plan ne perd : la condition de la décision est tenue.
+
+### La règle
+
+- Quand Azur seule bouche le chemin d'une Poussée du joueur, le chemin se cherche encore, vers l'épingle par le passage ouvert, sans la toucher. Il part s'il rapproche d'au moins trois cellules par ce passage.
+- Un chemin accepté avant reste le même, à la cellule près. Un mur, une plaie, un bras qui se rétracte se refusent comme avant.
+- Azur bouge pendant la Poussée : le chemin se refait et continue le tour.
+- Le trait de l'épingle, à l'aperçu et pendant la Poussée, est le chemin de la Poussée, cellule par cellule. Il finit par la suite du passage, jusqu'à l'épingle.
+- **Une différence entre les camps** (décision 215 b) : la Poussée du joueur contourne, celle d'une rivale non. Une rivale garde la règle d'avant, au bit près.
+
+### La condition, écrite avant de lire les graines qui jugent
+
+Graines du jugement : 2601 à 2800, jouées une fois. Le tri s'est arrêté à la graine 40. « Aucun plan ne perd » veut dire, ici :
+
+1. toutes les bornes de 191 (d) tiennent, et `ordres` ne gagne pas moins que `vivres` ;
+2. trois joueurs qui poussent, `vivres+`, `trancher+` et `assaut`, 200 parties chacun, la règle neuve contre celle d'avant, graine par graine. Un plan perd si ses parties perdues par la règle dépassent celles qu'elle gagne de plus que la racine de leur somme. Les trois plans réunis se jugent de même ;
+3. les deux témoins expliquent le résultat, ils ne le rachètent pas : la même Poussée un tic plus tard dit la taille du hasard ; la même Poussée vers un point sans intérêt dit ce que coûte une Poussée de plus.
+
+### Les bornes : graines 2601 à 2800, une fois
+
+Avant : v2 à la sortie 21 (f1d0b5ea). Neuve : la même, avec 211 (d).
+
+| joueur | borne | avant | neuve | |
+|---|---|---|---|---|
+| vivres | ≥ 120 sur 200 | 159 | 159 | tenue |
+| ordres | pas moins que `vivres` | 159 | 159 | tenue |
+| trancher | ≥ 100 | 119 | 119 | tenue |
+| assaut | ≥ 100 | 144 | 146 | tenue |
+| attendre3 | ≤ 50 | 25 | 25 | tenue |
+| attendre | ≤ 20 | 4 | 4 | tenue |
+| écran, graines 1 à 20 | ≥ 19 sur 20 | 19 | 19 | tenue |
+| écran, graines 1 à 80 | ≥ 68 sur 80 | 71 | 71 | tenue, aucune partie ne change |
+| J2-38 | 10 sur 10 | 10 | 10 | tenue, mêmes empreintes |
+| tic en mêlée, en médiane | ≤ 1,10 | | 1,024 ; 1,034 ; 1,027 | tenue |
+
+### Les joueurs qui poussent
+
+| plan | avant | neuve | gagnées, perdues par la règle | la racine | parties où elle fait le tour | |
+|---|---|---|---|---|---|---|
+| vivres+ | 156 | 158 | + 3, − 1 | 2,0 | 38 | ne perd pas |
+| trancher+ | 122 | 122 | + 18, − 18 | 6,0 | 86 | ne perd pas |
+| assaut | 144 | 146 | + 6, − 4 | 3,2 | 32 | ne perd pas |
+| les trois | 422 | 426 | + 27, − 23 | 7,1 | 156 | ne perd pas |
+
+**Les deux témoins**, sur les 156 parties où elle fait le tour, contre la règle d'avant :
+
+| la Poussée | gagnées | perdues |
+|---|---|---|
+| la règle | 26 | 22 |
+| la même, un tic plus tard | 27 | 21 |
+| la même, vers un point sans intérêt | 19 | 14 |
+
+Un tic de retard change autant de parties que la règle. Une Poussée vers nulle part en gagne presque autant. **La règle ne fait donc pas gagner** ; elle ne fait pas perdre non plus.
+
+### Ce qu'elle donne sur le moment
+
+101 fois, dans 120 parties (`trancher` et `vivres`, graines 2601 à 2660), la Poussée d'avant se refusait et la neuve part. La partie se copie là, sans plus aucun ordre :
+
+| après | 6 s | 12 s | 24 s | 48 s |
+|---|---|---|---|---|
+| cases gagnées vers l'épingle, contre aucune Poussée | 10,2 | 8 | 4 | 0,5 |
+| la même, un tic plus tard | 10,2 | 8,8 | 4 | 0 |
+| la même, vers un point sans intérêt | 0 | 0 | 0 | 0 |
+| cellules de plus | 11 | 10 | 8 | 6 |
+
+Le témoin du point sans intérêt porte sur les 62 cas où un tel point existe. Au bout de 48 s, le bras est à l'épingle 15 fois sur 101, contre 11 sans Poussée. **L'avance dure quelques secondes** : Azur coupe, ou arrive aussi.
+
+### Le tic
+
+La mêlée donnait une moyenne plus haute de 7 à 10 % avec la règle neuve, quand la médiane montait de 3 %. Réponse : **ce n'est pas la règle, c'est la mesure.**
+
+- La scène de la mêlée ne donne aucun ordre au joueur. La recherche neuve n'y tourne jamais : comptée, zéro fois en 600 tics.
+- La sonde joue les deux copies dans le même programme, l'une après l'autre. La règle d'avant contre elle-même : la seconde copie a une moyenne plus haute de 12 % (médiane 1,03). Les deux copies échangées, la règle neuve la première : c'est celle d'avant qui paraît plus lente, de 10 %. La seconde copie paraît toujours plus lente.
+- **Ni un tic long, ni tous les tics.** Huit parties du plan `assaut` rejouées tic par tic dans les deux règles, cinq fois chacune, le plus court des cinq passages gardé, car la machine est partagée :
+
+| le tic, en ms | avant : moyenne | avant : le pire | neuve : moyenne | neuve : le pire |
+|---|---|---|---|---|
+| où la Poussée part (7 avant, 16 après) | 1,9 | 2,6 | 1,8 | 2,4 |
+| où elle court (406 avant, 928 après) | 1,1 | 6,4 | 1,0 | 8,8 |
+| tous les autres | 0,9 | 23 | 0,9 | 28 |
+
+- Le pire de tous est au tout début de la partie, dans ses trois premiers tics, une seule fois, avec les deux règles. Il n'a rien à voir avec la Poussée.
+- **Le téléphone** : le banc du PC et le substitut du téléphone ne sont plus joignables (décision 67), donc rien n'est mesuré là. Le substitut ralentissait le PC quatre fois. En comptant quatre fois ces temps, le pire tic d'une Poussée ferait 35 ms, loin des 100 ms. Le tic long du début, lui, en serait proche (90 à 110 ms, une fois, avant comme après) : ce n'est pas de ce lot, et il est à regarder le jour où un téléphone se mesure.
+
+### Ce qu'il faut savoir
+
+- **Jugée une fois, au banc distant.** Deux passages commencés ici ont été arrêtés sans être lus : le premier sur l'arbre d'avant la réunion de v2, le second pour laisser la machine aux autres lots. La réunion de v2 avait changé la partie `assaut`, graine 5 (décision 220) : rejouer était nécessaire.
+- Les joueurs qui poussent poussent plus souvent (1 008 Poussées avant, 1 155 après) : un refus est gratuit, une Poussée acceptée coûte jusqu'à 40 S.
+- Un tour peut s'arrêter devant une plaie ouverte en route. Une rivale qu'on ne voit pas encore ferme aussi le passage.
+- Vu sur la vraie page, Premier contact, graines 3 et 15 : le trait et les ronds de la Poussée suivent le même tour, et le bras le fait. Graine 3, Azur a coupé le bras cinq secondes après.
+- Le tri (graines 1 à 40) donnait une petite perte : `vivres+` 31 parties gagnées au lieu de 33, `assaut` 32 au lieu de 33. Le jugement, sur 200 graines neuves, ne la retrouve pas.
+
+### Les essais et les mutations
+
+- `tests/poussee-211.test.mjs`, 12 essais : huit vus échouer avant leur code, quatre de garde (ce qui ne doit pas changer).
+- Essai changé, forme d'avant citée : `tests/reunion-t2b1c.test.mjs`, « l'Appel contourne Azur, sa Poussée bute sur elle ». C'est le défaut que 211 (d) corrige : elle en fait le tour. Le refus et sa phrase restent jugés là où l'Appel ne va pas droit. Trouvé par la suite complète, à la CI de la réunion ; il manquait à ma liste d'essais liés.
+- `tools/sondes/poussee-211.mjs` : les copies et les parties, avec leurs deux témoins.
+- `mutations-t2b1d.mjs`, groupe K : 22 sur 22 prises, rejouées sur la réunion de la sortie 22 avec les 118 d'avant. K9 et K12 ont d'abord survécu : deux essais de garde les prennent. P16 et P20 de T2b-1a ont perdu leur motif ; refondues, prises.
+- Relevés : [parties](releves/t2b1d-poussee.jsonl), [copies](releves/t2b1d-poussee-copies.jsonl), [tic](releves/t2b1d-tic.jsonl).
+
+Lignes touchées dans les fichiers où travaille T2b-4 : `ressenti.js`, l'import de passage-appel.js et deux lignes de `services` (le trait de l'épingle prend le chemin de la Poussée).

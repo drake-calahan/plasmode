@@ -19,10 +19,12 @@ const douteux = ['tests/douteux-164.test.mjs'], portee = ['tests/portee-164.test
 const gardesB = ['tests/gardes-164b.test.mjs'], glisser = ['tests/glisser-165.test.mjs'], compte163 = ['tests/compte-163.test.mjs'], delais = ['tests/delais-168.test.mjs'];
 // (F1 à F3) deux lignes dont l'ordre compte
 const SUIVRE = '  suivreCoupes(monde);   // (décision 164 c, à chaque tic : une coupe se voit au tic où elle prend, sous `conduite: 1`)\n';
+const ANNONCES = '  suivreAnnonces(monde);   // (décision 215 d, avant ses échéances : une coupe se pare jusqu\'au tic où elle partirait)\n';
 const DECIDER = '  // (dès l\'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivales ne joue que les rivales)\n  if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);\n';
 // (S1-2c2, réunies à la barre : la question que l'un ou l'autre recouvre revient ; forme d'avant : `return` seul)
 const MOT_QUESTION = '      if (m !== null && m.c !== null) { questionGardee = q; toucherEtiquette(x, y, w); return; }\n', DOUTE_QUESTION = '      if (toucherDouteux(w, camera.echelle, choisir(vue, w, camera.echelle, aimant()).candidats, dansAnneau(x, y))) { questionGardee = q; return; }   // (164 a)\n';
-const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) return;\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }\n', DOUTE_FEUILLE = '    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)\n';
+const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) return;\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }\n',
+  DUE_FEUILLE = '    const due = attendueSous(w); if (due !== null) { ouvrirAttendue(due); return; }   // (T2b-11)\n', DOUTE_FEUILLE = '    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)\n';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'le toucher douteux pose l\'Appel, comme avant', CT, 'if (d !== null) return effet(() => ouvrirDouteuse(d, w, camera.echelle, tout.candidats));   // (164 a)', '', douteux],   // (motif refondu, décision 211 a : lireRien)
@@ -46,12 +48,12 @@ const MUTATIONS = [
   ['C2', 'une petite perte l\'affame', RI, 'perte >= CONDUITE.perte && ', '', faim],
   ['C3', 'elle ne s\'en remet jamais', RI, 'f.bas = v >= f.bas + CONDUITE.regain ? -1 : Math.min(f.bas, v);', 'f.bas = Math.min(f.bas, v);', faim],
   ['C4', 'son plus bas ne la suit pas', RI, '-1 : Math.min(f.bas, v);', '-1 : f.bas;', faim],
-  ['C5', 'partout, pas seulement sous conduite', RI, '  if (!conduite(monde)) return;\n  const O = monde.organismes;', '  const O = monde.organismes;', faim],
+  ['C5', 'partout, pas seulement sous conduite', RI, 'export function suivreCoupes(monde) {\n  if (!conduite(monde)) return;', 'export function suivreCoupes(monde) {', faim],
   ['C6', 'la coupe ne l\'affame pas', RI, 'return v <= CONDUITE.faim || org.etatJ2.faimCoupe.bas >= 0;', 'return v <= CONDUITE.faim;', neuf],
   ['C7', 'l\'écran ne le dit pas', TR, 'affamee(az, vivres(monde, az)) ? 1 : 0', 'vivres(monde, az) <= 200 ? 1 : 0', neuf],
   ['C8', 'sa conduite n\'en sait rien', RI, 'faim = reglee && affamee(org, vivresDe(monde, org, corps));', 'faim = reglee && vivresDe(monde, org, corps) <= CONDUITE.faim;', conduites],
   ['C9', 'ses vivres ne se notent pas à chaque tic', RE, '  suivreCoupes(monde);   // (décision 164 c', '  if (monde.tic % 60 === 0) suivreCoupes(monde);   // (décision 164 c', faim],
-  ['D1', '« Pourquoi » vide', A1, 'pourquoi: [...paradeAnnonce(genre, libres, faim)],', 'pourquoi: [],', mots],
+  ['D1', '« Pourquoi » vide', A1, 'pourquoi: [...paradeAnnonce(genre, libres, faim, coupe)],', 'pourquoi: [],', mots],
   ['D2', 'la parade sans regarder les Appels libres', PA, 'p[libres > 0 || p.length === 1 ? 0 : 1]', 'p[0]', mots],
   ['D3', '« affamé » toujours', A2, "g.faim === 0 ? 'Peu de sucre arrive à ton cœur' : 'Ton cœur a faim'", "'Ton cœur a faim'", mots],
   ['D4', 'le combat s\'écrit sur l\'annonce', RS, ' || coupeUne(o, ANNONCES)) return false;', ') return false;', mots],
@@ -70,9 +72,9 @@ const MUTATIONS = [
   ['E10', 'la carte de lecture du survol prend le doigt', HU, '.hud .refus > span { pointer-events: auto; touch-action: none; }', '.hud .refus > span, .hud .carte { pointer-events: auto; touch-action: none; }', gardes],
   ['E11', 'l\'automate n\'essaie plus [Appel au flocon] (Z15)', EC, "&& !bouton('appel') && !bouton('appelFlocon'))", "&& !bouton('appel'))", gardes],
   ['E12', 'dans l\'anneau, le mot d\'une épingle nomme l\'anneau (Z18)', RS, 'a.r, alerte, true, null, court, p);', 'a.r, alerte, true, null, court);', gardes],
-  ['F1', 'm1 : ses vivres notés après sa décision', RE, SUIVRE + DECIDER, DECIDER + SUIVRE, gardesB],
+  ['F1', 'm1 : ses vivres notés après sa décision', RE, SUIVRE + ANNONCES + DECIDER, ANNONCES + DECIDER + SUIVRE, gardesB],
   ['F2', 'm1 : pendant la question, le doute lu avant le mot', CT, MOT_QUESTION + DOUTE_QUESTION, DOUTE_QUESTION + MOT_QUESTION, gardesB],
-  ['F3', 'm1 : à la fermeture d\'une feuille, le doute lu avant le mot', CT, MOT_FEUILLE + DOUTE_FEUILLE, DOUTE_FEUILLE + MOT_FEUILLE, gardesB],
+  ['F3', 'm1 : à la fermeture d\'une feuille, le doute lu avant le mot', CT, MOT_FEUILLE + DUE_FEUILLE + DOUTE_FEUILLE, DOUTE_FEUILLE + MOT_FEUILLE + DUE_FEUILLE, gardesB],   // (motif refondu, T2b-11 : l'épingle encore en pointillés se lit entre les deux)
   ['F4', 'm1 : le second cœur du joueur ne mord pas', PM, 'for (let c = 0; c < CO_LIGNES * CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR)', 'for (let c = 0; c < CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR)', gardesB],
   ['F5', 'm1 : les boîtes des annonces d\'avant restent', AN, 'return tronquer(sortie, n);', 'return sortie;', gardesB],
   ['F6', 'm1 : l\'Appel du doute part à l\'étendue', VI, "cible = appel !== null && appel.typeAppel === 'gisement' ? appel :", 'cible = appel !== null ? appel :', gardesB],

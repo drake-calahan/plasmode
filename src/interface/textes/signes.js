@@ -2,7 +2,7 @@
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
 import { combat, phraseArret, phraseAttente, suse, secondDans, secondSansFlocon, secondTropPetit, SECOND_FEUILLE, SECOND_RECOUSU } from './ressenti.js';
 import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS } from './acte1.js';
-import { paradeAnnonce } from './parades.js';
+import { motParade, paradeAnnonce } from './parades.js';
 import { etiquetteOrdre, phraseTache, phraseFaim } from './eveil.js';
 import { insecable } from './typographie.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
@@ -29,16 +29,20 @@ export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('
 const PERTES = new Map();
 /** (225 a) Le mot d'un combat, au bout de sa flèche : `soi`, c'est toi qui y perds une cellule ; sinon la rivale de cette souche. Dans `secondes`, dès l'annonce : dix-huit au plus. */
 export function motCombat(soi, souche, secondes) { const cle = soi ? 0 : souche; let t = PERTES.get(cle); if (t === undefined) PERTES.set(cle, t = comptes(soi ? 'Tu perds ici' : `${nomSouche(souche)} perd ici`)); return t(secondes); }
-/** Sa coupe, dans `tics`, et la parade du moment (textes/parades.js en dit plus, dans la feuille) ; `libre` : un Appel libre pour trancher. */
-export const phraseCoupe = (souche, tics, libre) => `${epingleDans(G.coupeEtrangere, souche, tics)}. ${libre ? 'Pour la parer, tranche son bras près d\'ici.' : 'Aucun Appel libre pour trancher son bras : ton corps se refermera seul.'}`;
+/**
+ * Sa coupe, dans `tics`, et la parade du moment (textes/parades.js en dit plus, dans la feuille) ; `libre` : un Appel libre pour trancher. (Décision 215 d) `raison` : la réponse de la parade
+ * (parer.js) quand une de ses cellules la porte et que tu la vois, ce que dit aussi la ligne du bas ; null sinon, et la parade d'avant.
+ */
+export const phraseCoupe = (souche, tics, libre, raison = null) => `${epingleDans(G.coupeEtrangere, souche, tics)}. ${raison === 0 ? `${motParade(0).texte}.` : raison !== null ? `${motParade(raison).texte} : ton corps se refermera seul.`
+  : libre ? 'Pour la parer, tranche son bras près d\'ici.' : 'Aucun Appel libre pour trancher son bras : ton corps se refermera seul.'}`;
 /** Le sort de ton cœur, dans `tics`. */
 export const phraseSort = (souche, tics) => `${epingleDans(G.sort, souche, tics)}. Écarte-la de lui avant la fin du compte.`;
 
 /**
- * Son épingle (une ligne d'epinglesRivales) : son geste, dans `tics` (− 1 : posé), ce qu'il fait et la parade du moment, les phrases de sa feuille ; `faim` : elle vient manger là.
+ * Son épingle (une ligne d'epinglesRivales) : son geste, dans `tics` (− 1 : posé), ce qu'il fait et la parade du moment, les phrases de sa feuille ; `faim` : elle vient manger là ; `raison` : celle de phraseCoupe.
  */
-export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0, faim = false }) {
-  if (genre === G.coupeEtrangere) return phraseCoupe(souche, tics, libres > 0);
+export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0, faim = false, raison = null }) {
+  if (genre === G.coupeEtrangere) return phraseCoupe(souche, tics, libres > 0, raison);
   if (genre === G.sort) return cible === 1 ? phraseSort(souche, tics) : `${epingleDans(genre, souche, tics, cible)}.`;
   const [premiere, ...suite] = paradeAnnonce(genre, libres, faim);
   return [faim ? `${vientManger(souche)}.` : `${tics < 0 ? `${genre === G.morsure ? ACTIONS[genre] : 'Appel'} ${deSouche(nomSouche(souche))}` : epingleDans(genre, souche, tics)}. ${premiere}`, ...suite].join(' ');
@@ -110,7 +114,7 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'passe', nom: 'Pause', dit: 'ce bras attend, un autre passe d\'abord.' },
   { cle: 'bloque', nom: 'Flèche contre une barre', dit: 'ce bras est bloqué. Touche-le : il dit par quoi.' },
   { cle: 'coupe', nom: 'Croix au bout d\'un trait', dit: 'ce bras est coupé de ton cœur, là.' },
-  { cle: 'ciseaux', nom: 'Ciseaux', dit: 'une rivale va couper ton corps ici.', notion: 'poussee' },
+  { cle: 'ciseaux', nom: 'Ciseaux', dit: 'une rivale va couper ton corps près d\'ici.', notion: 'poussee' },
   { cle: 'mord', nom: 'Gueule dans un losange', dit: 'une rivale va mordre ici.', notion: 'poussee' },
   { cle: 'finit', nom: 'Gueule dans un rond', dit: 'ta Morsure ne prend rien, et va s\'éteindre.', notion: 'morsure' },
   { cle: 'coeurAzur', nom: 'Cœur dans un losange', dit: 'le cœur d\'une rivale.', notion: 'poussee' },

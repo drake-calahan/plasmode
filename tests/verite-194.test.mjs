@@ -12,6 +12,7 @@ import { POUR_GAGNER } from '../src/interface/textes/fins.js';
 // 640 aux graines 201 à 360 et 200 aux graines 401 à 440. Formes d'avant : trancher 236, 251 ; vivres 245 ; attendre3 233, 230 ; assaut 227, 228)
 // (refait à la troisième réunion, décisions 199 b et 205 : un Appel va droit, du bras le plus près, et un Appel que rien ne sert attend ; les parties ne sont plus les mêmes, chaque sorte de phrase a une
 // autre partie, prise parmi 480 aux graines 201 à 320. Formes d'avant : trancher 339, 258, 426 ; vivres 286 ; assaut 284, 264, 402, 220 (celle-ci gagnée « ou le cœur pressé ») ; attendre3 421, 420)
+// (refait en partie, lot T2b-9, décision 215 d : une coupe d'Azur a une porteuse et se paie, des parties changent. Formes d'avant, citées sur place : trancher 280 et 209 ; vivres 294 ; assaut 306)
 const POUR = /^Pour gagner : (?:trois façons\.|mets Azur à ta merci, 6 s de suite sans flocon, )/, FAIM = 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.';
 /** Joue la partie, lit sa carte sans la ligne « Pour gagner », et la juge. */
 function lire(plan, graine) { const p = jouer(plan, graine); assert.deepEqual(juger(p), [], `${plan} ${graine} : une phrase fausse`); return { p, carte: p.carte.filter(l => !POUR.test(l)) }; }
@@ -19,21 +20,24 @@ function lire(plan, graine) { const p = jouer(plan, graine); assert.deepEqual(ju
 // (T2b-4, décision 199 d) la carte date au temps qui restait, celui du compteur, et le juge relit la fin datée dans le monde. Formes d'avant : « de 3:24 », « depuis 1:20 », « jusqu'à 4:29 »
 test('194, point 4 : gagnée par la faim, son dernier flocon vidé au tic même où la règle compte — « 6 s sans flocon », rien d\'autre (forme d\'avant : « ou le cœur pressé », lu à la trame d\'avant)', () => {
   const { p, carte } = lire('trancher', 280);
-  assert.deepEqual(carte, [FAIM, 'Ce qui a compté : tu tenais un flocon qu\'elle visait.', 'Ta coupe, quand il restait 7:12, a tué 5 cellules d\'Azur et lui a ôté de quoi manger (− 608 S).']);
+  // (refondu, lot T2b-9 : la même graine, une autre partie ; la règle y compte trois tics après son dernier S, comme avant. Forme d'avant : « tu tenais un flocon qu'elle visait », coupe quand il restait 7:12, − 608 S)
+  assert.deepEqual(carte, [FAIM, 'Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun.', 'Ta coupe, quand il restait 5:48, a tué 5 cellules d\'Azur et lui a ôté de quoi manger (− 1135 S).']);
   // le juge n'est pas complaisant : chaque phrase changée d'un mot ou d'un nombre est fausse, et une phrase qu'il ne connaît pas aussi
   const faux = l => juger({ ...p, carte: [l] }).length > 0;
-  for (const l of [FAIM.replace('épargnée', 'dévorée'), 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.', 'Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.', 'Ce qui a compté : ta coupe, quand il restait 7:12 (− 608 S pour Azur).',
-    carte[2].replace('5 cellules', '6 cellules'), carte[2].replace('7:12', '7:02'), carte[2].replace('608', '508'), 'Tes 2 coupes ont tué 5 cellules d\'Azur.', 'Ce qui a compté : tu tenais 9 flocons qu\'elle visait.', 'Azur mangeait encore sur un flocon, depuis le début.', 'Azur a bien joué.']) assert.ok(faux(l), `jugée vraie : ${l}`);
+  for (const l of [FAIM.replace('épargnée', 'dévorée'), 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.', 'Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.', 'Ce qui a compté : ta coupe, quand il restait 5:48 (− 1135 S pour Azur).',
+    carte[2].replace('5 cellules', '6 cellules'), carte[2].replace('5:48', '5:38'), carte[2].replace('1135', '1035'), 'Tes 2 coupes ont tué 5 cellules d\'Azur.', 'Ce qui a compté : tu tenais 9 flocons qu\'elle visait.', 'Azur mangeait encore sur un flocon, depuis le début.', 'Azur a bien joué.']) assert.ok(faux(l), `jugée vraie : ${l}`);
   // (163 j) un flocon pris une fois sa faim comptée n'a rien arrêté : un seul comptait (forme d'avant : « 2 flocons qu'elle visait »). Depuis 199 (b), aucune des 65 parties des graines 201 à 320
   // qui disent un flocon visé n'en prend un si tard : tests/compte-163.test.mjs tient ce cas-là, celle-ci est une partie de cette sorte, sans lui
-  assert.deepEqual(lire('vivres', 294).carte, [FAIM, 'Ce qui a compté : tu tenais un flocon qu\'elle visait.']);
+  // (refondu, lot T2b-9. Forme d'avant : vivres 294, qui dit maintenant deux flocons)
+  assert.deepEqual(lire('vivres', 202).carte, [FAIM, 'Ce qui a compté : tu tenais un flocon qu\'elle visait.']);
 });
 test('194, point 4 : gagnée par la faim après une coupe — la carte nomme celle qui a pris ses derniers S', () => {
   // (refondu, lot T2b-7, décision 210 : à la graine 253, le dernier cœur d'Azur meurt pendant sa merci. Forme d'avant : trancher 253, 3:24, − 278 S, « Tes 2 coupes ont tué 9 cellules d'Azur. Toutes lui ont ôté de quoi manger. »)
   assert.deepEqual(lire('trancher', 257).carte, [FAIM, 'Ce qui a compté : ta coupe, quand il restait 4:36 (− 165 S pour Azur).', 'Tes 2 coupes ont tué 12 cellules d\'Azur. Une seule lui a ôté de quoi manger.']);
 });
 test('194, point 4 : gagnée par la faim et par la pression à la suite — la carte dit les deux (forme d\'avant : « 6 s sans flocon »)', () => {
-  assert.deepEqual(lire('assaut', 306).carte, ['Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.']);
+  // (refondu, lot T2b-9. Forme d'avant : assaut 306, gagnée maintenant par la faim seule)
+  assert.deepEqual(lire('assaut', 214).carte, ['Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.']);
 });
 test('194, point 4 : déjà affamée quand ta Morsure tue une de ses cellules — la carte ne crédite pas ta Morsure (forme d\'avant : « ta Morsure de 5:18 (− 2 S pour Azur) », le S que la blessure venait de verser au sol)', () => {
   // (refondu, lot T2b-7, décisions 210, 212 a et 215 b : à la graine 245, ta Morsure de 6:31 prend maintenant 104 S avant la faim. Forme d'avant : assaut 245, la même carte.) Que la partie soit
@@ -59,12 +63,16 @@ test('194 (e), point 4 : perdue au temps — depuis quand elle mangeait, et le g
   for (const l of [JUSQUA.replace('4 s', '5 s'), JUSQUA.replace('4 s', '3 s'), 'Sans flocon ou le cœur pressé, le compte d\'Azur n\'est monté qu\'à 4 s : il en faut 6.', 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.', 'Tu as pressé le cœur d\'Azur 4 s : il en faut 6 de suite.']) assert.ok(juger({ ...q.p, carte: [l] }).length > 0, `jugée vraie : ${l}`);
 });
 test('210-1, la faim et la pression dans un compte trop court — « le compte d\'Azur n\'est monté qu\'à » ; à la fin, il peut redescendre : où il en est, non depuis quand', () => {
-  const { p, carte } = lire('trancher', 209), HAUT = 'Sans flocon ou le cœur pressé, le compte d\'Azur n\'est monté qu\'à 5 s : il en faut 6.', juge = (l, faits = p.faits) => juger({ ...p, carte: [l], faits }).filter(f => f[1] !== 'perdue au temps, sans ce qui a manqué');
-  assert.equal(carte[0], `${HAUT} À la fin, elle mangeait sur un flocon. Tranche à la Lame le bras qui la nourrit.`); assert.deepEqual(juge(HAUT), []);
-  for (const l of [HAUT.replace('5 s', '4 s'), 'Tu as pressé le cœur d\'Azur jusqu\'à 5 s : il en faut 6.', 'Azur n\'a été privée de flocons que 5 s : il en faut 6 de suite.']) assert.ok(juge(l).length > 0, `jugée vraie : ${l}`);
+  // (refondu, lot T2b-9, décision 215 d : aucune des 1 680 parties lues, graines 201 à 440 et 1601 à 1960, ne finit plus ainsi. Le compte mêlé se pose donc à la main dans une vraie partie perdue ; la
+  // phrase, elle, se lit à l'écran dans tests/temps-194.test.mjs et tests/ecran-t2b7.test.mjs. Forme d'avant : trancher 209, « … n'est monté qu'à 5 s : il en faut 6. À la fin, elle mangeait sur un
+  // flocon. Tranche à la Lame le bras qui la nourrit. »)
+  const { p } = lire('assaut', 252), HAUT = 'Sans flocon ou le cœur pressé, le compte d\'Azur n\'est monté qu\'à 5 s : il en faut 6.', juge = (l, faits = p.faits) => juger({ ...p, carte: [l], faits }).filter(f => f[1] !== 'perdue au temps, sans ce qui a manqué');
   // aucune des 600 parties des graines 201 à 320 ne finit pendant un compte pressé : la fin de celle-ci est changée à la main. Pressé quatre fois, un pas perdu : 3 s ; un pas de siège de plus, puis un
   // pas nourri : ce pas et un autre s'en vont, 2 s
   const F = p.faits, n = F.suite.length - 6, fin = (suite, faim) => ({ ...F, mercis: [], suite: [...F.suite.slice(0, n).map(() => 0), ...suite], faim: [...F.faim.slice(0, n), ...faim] }), DIT = k => `Au temps écoulé, le compte de son cœur était à ${k} s : il en faut 6. Presse-le plus tôt.`;
+  const mele = fin([1, 2, 3, 4, 5, 0], [0, 1, 0, 1, 0, 0]); assert.deepEqual(juge(HAUT, mele), []);
+  for (const l of [HAUT.replace('5 s', '4 s'), 'Tu as pressé le cœur d\'Azur jusqu\'à 5 s : il en faut 6.', 'Azur n\'a été privée de flocons que 5 s : il en faut 6 de suite.']) assert.ok(juge(l, mele).length > 0, `jugée vraie : ${l}`);
+  for (const faim of [[0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 0]]) assert.ok(juge(HAUT, fin([1, 2, 3, 4, 5, 0], faim)).length > 0, 'un compte tout de faim, ou tout de pression, n\'est pas mêlé');
   assert.deepEqual(juge(DIT(3), fin([0, 1, 2, 3, 4, 3], [0, 0, 0, 0, 0, 0])), []); assert.ok(juge(DIT(4), fin([0, 1, 2, 3, 4, 3], [0, 0, 0, 0, 0, 0])).length > 0);
   assert.deepEqual(juge(DIT(2), fin([1, 2, 3, 4, 2, 2], [0, 0, 0, 1, 0, 0])), []); assert.ok(juge('Au temps écoulé, Azur n\'avait plus de flocon depuis 2 s : il en faut 6.', fin([1, 2, 3, 4, 2, 2], [0, 0, 0, 1, 0, 0])).length > 0);
 });

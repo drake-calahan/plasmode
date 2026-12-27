@@ -4,6 +4,7 @@
 //   nice -n 19 node tools/sondes/boucles-211.mjs <plan | lieu>[,…] <a-b> [--json] [--tri] [--recoudre]
 //
 //   <plan> : vivres, assaut… à Premier contact (plans-contact.mjs), ou `breche` (plaie-211.mjs) ; <lieu> : detour, lampe, dedale, contact, joué par l'automate à l'écran.
+//   Au Détour encore : detour-relie, qui relie ses bras ; detour-repete, qui refait sans fin un geste manqué ; detour-regarde, sans aucun ordre après 3:00.
 // La vérité est lue dans le monde, par les trous du corps, sans le code de l'écran : un trou est une part du sol, des rivales et des murs que le corps du joueur entoure (le corps se touche par
 // ses coins, sauf si une rivale ou un mur en tient un ; le reste, par ses côtés). Une boucle se perd au tic où des cellules mortes ouvrent un trou sur le dehors, ou sur un trou plus grand : deux
 // chemins n'en font plus qu'un. Une ligne par perte : `t` ; `x`, `y`, la cellule morte ; `trou`, ses cellules au tic d'avant ; `detour`, le plus court chemin dans le corps entre les deux bords
@@ -102,9 +103,9 @@ function deuxBras(v) {
   }
   return mieux;
 }
-/** Au Détour, un joueur qui agit au début, puis regarde : aucun ordre après FIN_ORDRES. */
+/** Au Détour, un joueur qui agit au début, puis regarde : il ne décide plus rien après FIN_ORDRES (bouclesDe ôte les gestes manqués que l'automate refait). */
 export function joueurQuiRegarde() { const base = creerPolitiqueEcran('detour'); return (o, sortie) => (o.tic >= FIN_ORDRES ? 0 : base.decider(o, sortie)); }
-const JOUEURS = { 'detour-relie': joueurQuiRelie, 'detour-regarde': joueurQuiRegarde };
+const JOUEURS = { 'detour-relie': joueurQuiRelie, 'detour-regarde': joueurQuiRegarde, 'detour-repete': joueurQuiRegarde };
 /** Ceux qui attendent, à part de ceux qui agissent (décision 213 a). */
 export const ATTENDENT = Object.freeze(['attendre', 'attendre3', 'detour-regarde']);
 /**
@@ -112,7 +113,10 @@ export const ATTENDENT = Object.freeze(['attendre', 'attendre3', 'detour-regarde
  * détours lus par boucle.js dès quatre pas, pour choisir le seuil sur les graines de tri.
  */
 export function bouclesDe(quoi, graine, { fin = Infinity, tri = false } = {}) {
-  const { lieu, ordres } = journalDe(quoi, graine, JOUEURS[quoi] ? { lieu: 'detour', decider: JOUEURS[quoi]() } : null, fin), P = creerPartie(lireLieu(lieu), { graine, journal: ordres }), m = mondeDe(P), S = suivreBoucles(), lecteur = creerLecteur(), R = creerRessenti(), B = tri ? creerBoucles(4) : null, E = [], D = [], vues = new Map();
+  const { lieu, ordres: tous } = journalDe(quoi, graine, JOUEURS[quoi] ? { lieu: 'detour', decider: JOUEURS[quoi]() } : null, fin);
+  // `detour-regarde` ne donne aucun ordre après FIN_ORDRES. L'automate à l'écran, lui, refait sans fin un geste qu'il a manqué : `detour-repete` garde ces ordres-là (forme d'avant de
+  // `detour-regarde`, qui passait pour un joueur qui attend ; trouvé au lot T2b-11)
+  const ordres = quoi === 'detour-regarde' ? tous.filter(o => o.tic < FIN_ORDRES) : tous, P = creerPartie(lireLieu(lieu), { graine, journal: ordres }), m = mondeDe(P), S = suivreBoucles(), lecteur = creerLecteur(), R = creerRessenti(), B = tri ? creerBoucles(4) : null, E = [], D = [], vues = new Map();
   while (m.tic < fin && avancerPartie(P, 1) !== 0 && m.organismes[1]) {
     S.voir(P); const t = prendreTrame(P); if (!t) break;
     const v = lecteur.lire(t.buffer); R.trame(v);

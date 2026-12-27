@@ -28,7 +28,7 @@ const JALONS_VIDES = Object.freeze([]);
 const centreDans = (camera, x, y, p) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, p, 0.5);   // en entiers doublés, comme lentilles.js : rien n'est mis en boîte
 
 const TRAVAUX = new WeakMap();
-const memoChemin = () => ({ jalons: null, dizaine: -1, chemin: [] }), bulleNeuve = () => ({ x: 0, y: 0, l: 0, h: 0, texte: '', refus: false });
+const memoChemin = () => ({ jalons: null, dizaine: -1, chemin: [], avant: -1 }), bulleNeuve = () => ({ x: 0, y: 0, l: 0, h: 0, texte: '', refus: false });
 function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
@@ -47,7 +47,7 @@ function travail(sortie) {
 function cheminDe(vue, memo, jalons, k) {
   const dizaine = Math.floor(vue.tic / 10);
   if (memo.jalons === jalons && memo.dizaine === dizaine) return memo.chemin;
-  if (memo.jalons !== jalons || k.vaut === null || memo.chemin.length === 0 || !k.vaut(vue, memo.chemin)) k.chemin(vue, jalons, memo.chemin);
+  if (memo.jalons !== jalons || k.vaut === null || memo.chemin.length === 0 || !k.vaut(vue, memo.chemin)) k.chemin(vue, jalons, memo.chemin, memo.avant);
   memo.jalons = jalons; memo.dizaine = dizaine;
   return memo.chemin;
 }
@@ -240,6 +240,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     if (change) {
       m.cle[0] = courant; m.cle[1] = n; for (let k = 0; k < 8; k++) m.cle[2 + k] = R[b + OR_X1 + k];
       m.jalons = []; for (let k = Math.max(1, courant); k <= n; k++) m.jalons.push([R[b + OR_X1 + 2 * k - 2], R[b + OR_X1 + 2 * k - 1]]);
+      m.avant = courant > 1 ? R[b + OR_X1 + 2 * courant - 3] * W + R[b + OR_X1 + 2 * courant - 4] : -1;   // (T2b-11) son trait part du bras qui a passé le jalon d'avant
       m.dizaine = -1;
     }
     poserChemin(t, camera, W, cheminDe(vue, m, m.jalons, ROUTE), R[b + OR_SERVIE] === 0 ? 'attente' : 'route');

@@ -321,7 +321,7 @@ export default async (a) => {
       const o = await lire('(() => { const o = window.__v2.observer(); return o && o.contact ? o.contact.cellules.length : 0; })()');
       if (o > 0) {
         // la lentille Solidité (la troisième) : deux touchers sur Lentille, puis retour à aucune
-        await appuyer('[data-role=lentille]'); await appuyer('[data-role=lentille]');
+        for (let k = 0; k < 3; k++) await appuyer('[data-role=lentille]');   // (T2b-11) Flux, éteinte, Solidité
         await capture(4, lieu, 'contact noué, Solidité complète (territoires, « tombe dans N pouls »)'); pris.add(4);
         await appuyer('[data-role=lentille]');
         // capture 6 : la feuille Traiter, ouverte par son bouton quand le contact est noué (le Scripté ne la joue pas toujours)
