@@ -306,6 +306,14 @@ function phrase(suite, quel = 'tout', simple = false) {
     suite?.(t);
   };
 }
+// (décision 252 b) L'état et sa cause, « Il ne lui reste qu'un flocon », sans le geste : qui prend les flocons prend aussi celui-là, REACTION tics après l'avoir lu ; un Appel, comme aux autres
+function etat(suite) {
+  return t => {
+    const { v, m } = t, oui = v.tic > 1200 && v.vivres !== undefined && unSeul(v.vivres[VI_FLOCONS]);
+    if (!oui) m.dite = undefined; else { m.dite ??= v.tic; if (v.tic - m.dite >= REACTION) { m.versCoeur ??= v.tic; const n = 31 - Math.clz32(v.vivres[VI_FLOCONS]), p = t.aPrendre(n) ?? (n === 3 ? GOUTTE_BLEUE : undefined); if (p) t.appel(p, REPIT.vivres); } }
+    suite?.(t);
+  };
+}
 // (décision 202) ordresLame : `ordres`, et la Lame quand elle peut trancher dix cellules : ce que vaudrait l'écran s'il proposait la coupe
 function ordresLame(t) {
   const { v, m } = t;
@@ -363,6 +371,11 @@ export const PLANS = Object.freeze({
   ordresAppel: { ouverture: [RICHE, 5, 4], suite: phrase(vivres, 'tout', true), tout: true, pare: true },
   vivresPhrase: { ouverture: [RICHE, 5, 4], suite: phrase(vivres) }, trancherPhrase: { ouverture: [RICHE, PROCHE], suite: phrase(trancher) }, assautPhrase: { ouverture: [RICHE, PROCHE], suite: phrase(assaut) }, attendre3Phrase: { ouverture: [RICHE, 5, 4], suite: phrase(null) },
   vivresAppel: { ouverture: [RICHE, 5, 4], suite: phrase(vivres, 'tout', true) }, attendre3Appel: { ouverture: [RICHE, 5, 4], suite: phrase(null, 'tout', true) },
+  // (décision 252) chaque plan à un geste qui suit tout l'écran (vivres : c'est ordres4Pare) : sans la phrase (Suit), avec elle, le geste et l'instant dits (SuitGeste), ou l'état et sa cause seulement (Etat : le plan fait
+  // son geste à lui sur ce que l'état nomme, un Appel au dernier flocon pour qui prend ; qui tranche, qui attaque, qui attend n'a rien de plus à faire, et joue Suit)
+  trancherSuit: { ouverture: [RICHE, PROCHE], suite: trancher, tout: true, pare: true }, assautSuit: { ouverture: [RICHE, PROCHE], suite: assaut, tout: true, pare: true }, attendreSuit: { ouverture: [RICHE, PROCHE], suite: null, tout: true, pare: true }, attendre3Suit: { ouverture: [RICHE, 5, 4], suite: null, tout: true, pare: true },
+  trancherSuitGeste: { ouverture: [RICHE, PROCHE], suite: phrase(trancher), tout: true, pare: true }, assautSuitGeste: { ouverture: [RICHE, PROCHE], suite: phrase(assaut), tout: true, pare: true }, attendreSuitGeste: { ouverture: [RICHE, PROCHE], suite: phrase(null), tout: true, pare: true }, attendre3SuitGeste: { ouverture: [RICHE, 5, 4], suite: phrase(null), tout: true, pare: true },
+  ordresEtat: { ouverture: [RICHE, 5, 4], suite: etat(vivres), tout: true, pare: true },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
