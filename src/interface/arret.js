@@ -14,7 +14,7 @@
 import {
   EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, PL_SOL_EN_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
 } from './lecteur-trame.js';
-import { corpsMarque, corpsQuiTient, distancesVers, casesVers, partDe, INATTEIGNABLE } from './route.js';
+import { corpsMarque, corpsQuiTient, distancesVers, casesVers, INATTEIGNABLE } from './route.js';
 import { estReste } from './vue-ecran.js';
 
 /** Les sept causes, dans l'ordre où l'écran les cherche. */
@@ -36,8 +36,6 @@ export const ARRET_DEBUT = 50, ARRET_SUCRE = 100, ARRET_SERVIE = 180, ARRET_TENU
  * secondes sans progrès, et un tiers du temps rien ne le disait. À une seconde, le mot survit trop souvent à un bras aussitôt recousu (187-1 : 4 % au lieu de 2,9 sur deux parties).
  */
 export const ARRET_COUPE = 20;
-/** (Décision 228 a) « Bras coupé » se dit d'une part de tant de cellules au moins : moins, ce n'est pas un bras (190 e, ROMPU_MIN de ressenti.js). */
-export const BRAS_MIN = 5;
 /**
  * (Décision 187 a) Tics : un mot cède à une cause d'un autre remède vraie depuis une demi-seconde sans interruption, s'il est écrit depuis deux secondes, le temps d'être
  * lu. La décision écrivait une seconde entière : 2,82 % des tics disaient alors un autre remède sur les graines 101 à 110 (1,87 % sur 111 à 120), pour 2 % au plus ; à
@@ -132,13 +130,13 @@ export function creerArrets() {
     }
     S.cause = S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'; S.reste = (vues > 0 ? ici : n) > 0;
   }
-  // (228 a) le bras de la ligne l est-il coupé sans discussion : la cellule à toi la plus proche de son épingle l'est aussi en cases, elle n'est reliée à rien, et sa part est un
-  // bras. La règle compte une diagonale 7/5 : elle trouvait une miette à 22 cases plus proche qu'un corps à 21 (attendre3, graine 4), et le mot y mentait
+  // (228 a) le bras de la ligne l est-il coupé sans discussion : la cellule à toi la plus proche de son épingle l'est aussi en cases, et rien ne la relie. La règle compte une diagonale
+  // 7/5 : elle trouvait une miette à 22 cases plus proche qu'un corps à 21 (vivres, graine 4), et le mot y mentait
   function brasRompu(vue, l, relie) {
-    const { N, W, proprio: P } = vue; let a = -1, tete = Infinity;
+    const { N, W, proprio: P } = vue; let detache = Infinity, tete = Infinity;
     if (!l.compte) { l.compte = true; if (l.cases === null || l.cases.length !== N) l.cases = new Int32Array(N); casesVers(vue, l.y * W + l.x, l.cases); }
-    const D = l.cases; for (let i = 0; i < N; i++) if (P[i] === JOUEUR && D[i] >= 0) { if (relie[i] !== 0) { if (D[i] < tete) tete = D[i]; } else if (a < 0 || D[i] < D[a]) a = i; }
-    return a >= 0 && D[a] < tete && partDe(vue, a).n >= BRAS_MIN;
+    const D = l.cases; for (let i = 0; i < N; i++) if (P[i] === JOUEUR && D[i] >= 0) { if (relie[i] === 0) { if (D[i] < detache) detache = D[i]; } else if (D[i] < tete) tete = D[i]; }
+    return detache < tete;
   }
   // le progrès de la ligne l, celui de la règle (intention.js, progresser) sans ses attentes sous une Poussée ou derrière une épingle « d'abord » : un record de la
   // tête, ou une cellule tenue de plus. Une épingle vue pour la première fois (une partie reprise) garde le compte de la règle. Puis la cause de ce tic

@@ -10,8 +10,10 @@ export const PRES_AZUR = 6;
 /** La demi-largeur de la croix d'un bras coupé, son bord sombre compris, et celle d'un cœur, en px à l'échelle 1. */
 export const DEMI_CROIX = 10;
 const DEMI_COEUR = 9;
+// (204-1) trois textes sur la carte, noms compris (signes.js, TEXTES_MAX)
+const TEXTES = 3;
 
-/** `lire(vue, camera, etat, etiquettes)` : une image, sans rien allouer. `etat` : ce que les signes savent (`scene`, `marques`, `contacts`, `mots` : ceux de l'autre toile, `e`). `libre(b, x, y)` : la boîte `b` (coin haut gauche, px) du nom d'une structure dont la pointe est à la cellule (x, y) y vaut-elle ? */
+/** `lire(vue, camera, etat, etiquettes)` : une image, sans rien allouer. `etat` : ce que les signes savent (`scene`, `marques`, `contacts`, `mots` : ceux de l'autre toile, `textes` : combien elles en portent, `e`). `libre(b, x, y)` : la boîte `b` (coin haut gauche, px) du nom d'une structure dont la pointe est à la cellule (x, y) y vaut-elle ? */
 export function creerNoms() {
   const p = { x: 0.5, y: 0.5 }, noms = { lire, libre, oter }; let vue = null, camera = null, etat = null, mots = null, c = 1;
   function lire(v, cam, tout, etiquettes) { vue = v; camera = cam; etat = tout; mots = etiquettes; c = cam.echelle; return noms; }
@@ -26,7 +28,7 @@ export function creerNoms() {
     return false;
   }
   function libre(b, x, y) {
-    if (azurLa(b, x, y)) return false; const { scene: s, marques, contacts: T, e } = etat, C = vue.coeurs;
+    if (etat.textes >= TEXTES || azurLa(b, x, y)) return false; const { scene: s, marques, contacts: T, e } = etat, C = vue.coeurs;
     for (let k = 0; k < T.n; k++) { const i = T.t[k], u = i % vue.W; versEcranDans(camera, 2 * u + 1, 2 * ((i - u) / vue.W) + 1, p, 0.5); if (touche(b, p.x, p.y, c, c)) return false; }
     for (let r = 0; r < CO_LIGNES; r++) { const q = r * CO_LARGEUR; if (C[q + CO_X] < 0) continue; versEcranDans(camera, 2 * C[q + CO_X] + 1, 2 * C[q + CO_Y] + 1, p, 0.5); if (touche(b, p.x, p.y, 2 * DEMI_COEUR * e, 2 * DEMI_COEUR * e)) return false; }
     if (s !== null) {

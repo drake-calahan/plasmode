@@ -112,12 +112,10 @@ export function corpsRelie(vue) {
 export function corpsMarque(vue) { const t = tamponsDe(vue.N); corpsRelieDans(vue, t); return t.vu; }
 /** (Décision 208, lot T2b-4) De même, celles qui tiennent un flocon (tenue.js) : reliées à un cœur qui n'est pas provisoire. Un autre tableau que corpsMarque. */
 export function corpsQuiTient(vue) { const t = tamponsDe(vue.N).tient; corpsRelieDans(vue, t, false); return t.vu; }
-/** (Décision 228 a) La part détachée de ton corps dont la cellule `c` fait partie : `n` ses cellules, `m` sa matière (champ 2) ; zéro si `c` est reliée à un cœur, ou n'est pas à toi. */
-export function partDe(vue, c) {
-  const t = tamponsDe(vue.N), debut = corpsRelieDans(vue, t); let n = debut, m = 0; if (vue.proprio[c] !== JOUEUR || t.vu[c] !== 0) return { n: 0, m };
-  t.vu[c] = 1; t.corps[n++] = c; n = repandre(vue, t, debut, n);
-  for (let k = debut; k < n; k++) { const i = t.corps[k]; m += vue.cellules[CE_LARGEUR * i + CE_M]; t.vu[i] = 0; }   // (corpsMarque lit le même tableau)
-  return { n: n - debut, m };
+/** (Décision 228 a) La matière (champ 2) de la part détachée de ton corps dont la cellule `c` fait partie ; 0 si `c` est reliée à un cœur, ou n'est pas à toi. */
+export function matiereDe(vue, c) {
+  const t = tamponsDe(vue.N), debut = corpsRelieDans(vue, t); let n = debut, m = 0; if (vue.proprio[c] !== JOUEUR || t.vu[c] !== 0) return 0;
+  t.vu[c] = 1; t.corps[n++] = c; n = repandre(vue, t, debut, n); for (let k = debut; k < n; k++) m += vue.cellules[CE_LARGEUR * t.corps[k] + CE_M]; return m;
 }
 /**
  * (Décision 190 e) Où ton corps vient de se rompre : combien de cellules a le plus gros morceau, encore vivant et relié à aucun de tes cœurs, qui touche la cellule

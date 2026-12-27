@@ -56,10 +56,10 @@ test('228 a : le mot est vrai ou n\'est pas là : le bras se recoud, il s\'en va
   // et un bras relié, ou une part sans épingle, n'en ont pas
   assert.deepEqual(mots(pageDe(lire({ parts: [LIEN, BOUT] }))), []); assert.deepEqual(mots(pageDe(lire({ epingles: [[3, 52, 40]] }))), []);
 });
-test('228 a et 190 e : une miette n\'est pas un bras : le mot vaut pour une part de cinq cellules au moins, plus près de l\'épingle que ton corps par le chemin et en cases', () => {
-  // vu dans une vraie partie (attendre3, graine 4) : une seule cellule détachée, à 22 cases de l'épingle ; le corps relié, à 21 ; l'écran compte une diagonale 7/5 et la trouvait plus proche
-  const n = k => mots(pageDe(lire({ parts: [segment(63, 52, 62 + k, 52)] }))).length; assert.deepEqual([1, 4, 5, 8].map(n), [0, 0, 1, 1], 'forme d\'avant : une cellule suffisait');
-  assert.equal(croixDe(pageDe(lire({ parts: [segment(63, 52, 64, 52)] })))?.coupe, true, 'sa croix reste');
+test('228 a : le mot vaut pour toute part détachée, même petite, plus près de l\'épingle que ton corps par le chemin et en cases', () => {
+  // vu dans une vraie partie (vivres, graine 4) : une cellule détachée, à 22 cases de l'épingle ; le corps relié, à 21 ; l'écran compte une diagonale 7/5 et la trouvait plus proche. (L31 du quatrième
+  // passage : une part de trois cellules ; forme écrite d'abord ici : cinq cellules au moins, et L31 n'aurait pas eu son mot)
+  const n = k => mots(pageDe(lire({ parts: [segment(63, 52, 62 + k, 52)] }))).length; assert.deepEqual([1, 3, 5, 8].map(n), [1, 1, 1, 1]);
   // le bout de ton corps est à 12 cases, toutes en diagonale (84 pour la règle) ; la part, droite, à 13 (65), puis à 11 : seule la seconde est plus près de l'épingle aussi en cases
   const loin = d => mots(pageDe(lire({ parts: [segment(72, 64 + d, 72, 71 + d)], epingles: [[3, 72, 64]] }))).length; assert.deepEqual([loin(13), loin(11)], [0, 1]);
   // le jalon suivant d'une Route garde le numéro de l'épingle : ses cases se comptent de nouveau. Et deux épingles au bout du même bras ont chacune leur croix

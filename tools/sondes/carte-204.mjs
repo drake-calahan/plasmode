@@ -76,7 +76,7 @@ export function ecranSansPage(M, { lieu = 'contact', tailles = TAILLES, pas = 10
   const premieres = signes ? M.creerPremieres() : null, cede = b => b !== null && bulleQuiReste(carnet, b) === null;   // (215 d) comme la page
   return vue => {
     const t = vue.tic / 10; if (!commence) { commence = true; carnet.commencer?.(t); }
-    M.suivreAzur(vue, azur); carnet.trame(vue, t, REPOS); ressenti.trame(vue); for (const a of ressenti.annonces()) carnet.annoncer(a, t); carnet.avancer(t);
+    M.suivreAzur(vue, azur); carnet.trame(vue, t, REPOS); emergences.trame(vue, t); ressenti.trame(vue); for (const a of ressenti.annonces()) carnet.annoncer(a, t); carnet.avancer(t);
     rencontres.trame(vue, t, REPOS, ressenti.modele.arrets); ctx.rencontre = rencontres.montree(); propositions.trame(vue, t, ctx); propositions.avancer(t, ctx); rencontres.avancer(t, propositions.proposition() !== null || cede(rencontres.bulle()));
     if (premieres !== null) { if (E[0].m !== null) premieres.trame(vue.tic, t, E[0].signes); premieres.avancer(t, rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle())); }
     const bulle = propositions.proposition() ?? bulleQuiReste(carnet, rencontres.bulle() ?? (premieres === null ? null : premieres.bulle())), ligne = ligneDuBas(carnet, bulle, t), actives = emergences.actives(vue, t, ligne, false);
