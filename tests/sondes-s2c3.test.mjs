@@ -11,9 +11,10 @@ import { propositionsDe, resumer } from '../tools/sondes/propositions-s2c3.mjs';
 // Refait à la décision 191 (a) : le cœur de Premier contact ne marche que sur ordre, le plan « vivres » n'y arrive plus de 1 à 14 ; avant, s1-2f-coeur-merci-g10.json, tic 3 893.
 // Refait aux décisions 197 (a) et (b), même plan : un ordre gratuit le reste jusqu'au bout ; avant, t2b1a-coeur-merci-g12.json, tic 3 623.
 // Refait à la décision 199 (b), même plan : l'Appel va droit ; avant, t2b1a-coeur-merci-g13.json, tic 4 233.
-// Refait au lot T2b-7, décision 210, même graine et même plan : un compte pressé redescend, il ne repart plus de zéro, et la merci tombe deux secondes plus tôt ; avant, t2b1c-coeur-merci-g6.json, tic 2 123)
-test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/t2b7-coeur-merci-g6.json ; arrêtée avant, elle dit « jamais »', () => {
-  const garde = JSON.parse(readFileSync(new URL('./donnees/t2b7-coeur-merci-g6.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine, { plan: 'assaut' });
+// Refait au lot T2b-7, décision 210, même graine et même plan : un compte pressé redescend, il ne repart plus de zéro, et la merci tombe deux secondes plus tôt ; avant, t2b1c-coeur-merci-g6.json, tic 2 123.
+// Refait au lot T2b-9, décision 215 (d), même graine et même plan : une coupe d'Azur tombe avec la cellule qui la portait ; avant, t2b7-coeur-merci-g6.json, tic 2 103)
+test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/t2b9-coeur-merci-g6.json ; arrêtée avant, elle dit « jamais »', () => {
+  const garde = JSON.parse(readFileSync(new URL('./donnees/t2b9-coeur-merci-g6.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine, { plan: 'assaut' });
   assert.deepEqual([r.graine, r.ticMerci, r.journal], [garde.graine, garde.ticMerci, garde.journal]);
   assert.deepEqual(mesurerCoeurMerci(5, { fin: 60 }), { graine: 5, ticMerci: null, journal: [] });
 });

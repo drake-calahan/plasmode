@@ -65,7 +65,7 @@ import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
 import { voiesRivale, DIRES_LAME, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, SENS_TRESOR } from './textes/gain.js';
-import { DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { SANS_PROGRES } from './ressenti.js';
 import { deliesDits } from './delies.js';
@@ -76,6 +76,7 @@ import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, O
 import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe, surSonCoeur } from './visee.js';
+import { parade, seTranche } from './parer.js';
 import { vientMangerLa } from './annonces.js';
 import { defautPortee } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
@@ -1704,7 +1705,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
         if (r) return enU1(avec(feuilleProposition(r, propose), propose !== null && ouverte('troc') ? [decision('accepter'), ...ici] : ici));
       }
       const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;   // (164 d) la parade du moment, selon tes Appels libres
-      return avec(feuilleEpingleRivale({ souche, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, l, souche) }), ici);
+      const coupe = ouverte('coupe') && seTranche(l.genre, l.cible) ? parade(vue, l.org, l.x, l.y).raison : null, decisions = [];   // (215 d) [Trancher] : le geste même des ciseaux
+      if (coupe !== null) offrir(decisions, 'trancher', COMMANDES.couper, refusParade(coupe));
+      return avec(feuilleEpingleRivale({ souche, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, l, souche), coupe }), [...decisions, ...ici]);
     }
     case 'traiter': {
       const r = feuilleRivale(vue, feuille.org), m = merciDeToi(vue, feuille.org);

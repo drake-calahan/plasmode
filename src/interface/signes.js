@@ -14,6 +14,7 @@ import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ord
 import { pourquoiIci } from './feuille-azur.js';
 import { largeurTexte, humeurAzur } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
+import { parade, seTranche } from './parer.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
 import { phraseCombat, frontCalme, COMBAT_FINI, motCoupe, motCoupeCourt, motExtinction, motMorsure, motDepart, motNait, phraseEpingle, phraseAzur, phraseBras, phrasePart, phraseOdeur, secondesDe, phraseCoeur, PHRASE_SECOND, PHRASE_REPAS } from './textes/signes.js';
@@ -323,7 +324,7 @@ export function creerSignes() {
     o.vx = o.wx + (o.tx - o.ax) / camera.echelle; o.vy = o.wy + (o.ty - o.ay) / camera.echelle;
   }
 
-  // ---------------------------------------------------------------- Azur : ce qu'elle annonce, là où ça tombera
+  // ---------------------------------------------------------------- Azur : ce qu'elle annonce, là où ça tombera ; sa coupe, sur la cellule d'elle qui la porte (215 d)
   // la largeur d'un texte à `taille` px, mesurée une fois sur la toile (à 15 px) ; sans toile, celle des autres mots de la carte
   function largeur(texte, taille) {
     let l = largeurs.get(texte);
@@ -603,7 +604,7 @@ export function creerSignes() {
     epinglesRivales(vue, annonces); let q = null;
     for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; if (l.x === x && l.y === y && l.genre !== G.raid && l.genre !== G.trocPropose && (q === null || (l.decompte >= 0 && (q.decompte < 0 || l.decompte < q.decompte)))) q = l; }
     if (q === null) return null;
-    const souche = soucheDe(vue, q.org); return phraseEpingle({ genre: q.genre, souche, tics: q.decompte, cible: q.cible, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, q, souche) });
+    const souche = soucheDe(vue, q.org); return phraseEpingle({ genre: q.genre, souche, tics: q.decompte, cible: q.cible, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, q, souche), raison: seTranche(q.genre, q.cible) ? parade(vue, q.org, q.x, q.y).raison : null });
   }
   const perdu = () => scene.azur !== null && scene.azur.perdu;   // son cœur est sorti de ta vue : son anneau est là où tu l'as vu en dernier (216 b)
   const azurIci = () => (modele.pression.texte !== '' && !perdu() ? phrasePression(SOUCHE_AZUR, modele.pression) : phraseAzur(SOUCHE_AZUR, humeurAzur(vue), coeurAzur(vue) >= 0, perdu()));
@@ -654,4 +655,4 @@ export function creerSignes() {
   };
 }
 /** Ce que les signes disent à la place d'un mot de la carte, par genre d'étiquette (etiquettes.js, SUJETS). */
-export const MUETS = Object.freeze(new Set(['tombe', 'usure', 'service', 'poussee', 'coupeEtrangere', 'sort', 'rupture', 'saut', 'trou', 'paree', 'faim', 'fleche', 'vide', 'azur', 'reste', 'appel', 'morsure', 'second']));
+export const MUETS = Object.freeze(new Set(['tombe', 'usure', 'service', 'poussee', 'coupeEtrangere', 'sort', 'rupture', 'saut', 'trou', 'paree', 'faim', 'fleche', 'vide', 'azur', 'reste', 'appel', 'morsure', 'second', 'parade']));

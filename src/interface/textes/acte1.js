@@ -346,11 +346,11 @@ export function feuilleStructureAutre({ souche = 2, t = 0, c = 0, longueur = 0, 
     pourquoi: [`Elle relie ${gisements} gisement${gisements > 1 ? 's' : ''} ; la couper délierait ${cellules} cellule${cellules > 1 ? 's' : ''}`],
   };
 }
-/** (Décision 164 d) `libres` : tes Appels libres ; `faim` : elle a faim et y vient manger. Avant, « Pourquoi » suivi de rien. */
-export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1, libres = 0, faim = false } = {}) {
+/** (Décision 164 d) `libres` : tes Appels libres ; `faim` : elle a faim et y vient manger ; `coupe` (215 d) : ce que répond la parade (parer.js). Avant, « Pourquoi » suivi de rien. */
+export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1, libres = 0, faim = false, coupe = null } = {}) {
   return {
     vu: [`${nomAction(genre)} ${deSouche(nomSouche(souche))} · cible (${x}, ${y})`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
-    pourquoi: [...paradeAnnonce(genre, libres, faim)],
+    pourquoi: [...paradeAnnonce(genre, libres, faim, coupe)],
   };
 }
 /** (Décision 190 h) L'Humeur après [Épargner] (traiter.js : H + 3, 3 au moins ; humeur.js : 10 au plus), et « de − 10 à + 3 », que disent le bouton et l'aperçu. */

@@ -652,6 +652,7 @@ export function creerCarnetActe2({ lieu, grandeurs = grandeursTrame } = {}) {
  * événement (une rupture, une épingle usée, le relais du cœur) : `annoncer({ cle, texte }, temps)` prend la ligne tout de
  * suite, DUREE_LIGNE secondes, puis l'annonce suivante, puis la ligne d'avant reprend. Le temps que voit le carnet d'en
  * dessous s'arrête pendant une annonce : aucune de ses lignes ne perd ses secondes. (Un aparté : aucun conseil n'en meurt.)
+ * (Décision 215 d) Une annonce qui porte `presse` n'attend pas la file : elle prend la ligne à l'instant, et l'annonce qu'elle coupe revient après elle, entière ; une autre qui presse et n'est vraie qu'un moment (`tient`) ne revient pas.
  * (Décision 199 a, 3) Une annonce qui porte `tient()` ne se montre, et ne reste, que tant qu'il dit vrai : la file la gardait jusqu'à deux pouls, et elle parlait d'un gain d'avant.
  */
 export function avecAnnonces(c) {
@@ -671,14 +672,17 @@ export function avecAnnonces(c) {
   }
   function montrer(t) {
     const a = file.shift();
-    courante = { cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, tient: a.tient ?? TOUJOURS };
+    courante = { source: a, cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, tient: a.tient ?? TOUJOURS };
   }
   return Object.assign(Object.create(c), {
     commencer: t => (typeof c.commencer === 'function' ? c.commencer(dessous(t)) : undefined),
     trame(v, t, ...reste) { avancer(t); return c.trame(v, dessous(t), ...reste); },
     evenement: (e, t) => (typeof c.evenement === 'function' ? c.evenement(e, dessous(t)) : false),
     avancer,
-    annoncer(a, t) { avancer(t); if (courante !== null && courante.cle === a.cle && courante.texte === a.texte) return; file.push(a); if (courante === null) montrer(t); },
+    annoncer(a, t) { avancer(t); if (courante !== null && courante.cle === a.cle && courante.texte === a.texte) return; if (a.presse !== true) { file.push(a); if (courante === null) montrer(t); return; }
+      if (courante !== null) { avance += t - courante.debut; if (courante.source.presse !== true || courante.source.tient === undefined) file.unshift(courante.source); courante = null; }
+      file.unshift(a); montrer(t);
+    },
     ligne: () => courante ?? c.ligne(),
   });
 }

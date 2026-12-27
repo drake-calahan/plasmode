@@ -1,9 +1,10 @@
-// PLASMODE v2 — le front (lot T2b-4, décisions 204, 206 et 208 du cahier du J3, § 0.86, 0.88 et 0.90) : où deux corps se touchent, et une flèche par combat. Elle dit sans un
+// PLASMODE v2 — le front (lot T2b-4, décisions 204, 206, 208, 216 et 219 du cahier du J3, § 0.86, 0.88, 0.90, 0.98 et 0.101) : où deux corps se touchent, et une flèche par combat. Elle dit sans un
 // mot qui gagne ici : elle a la couleur de celui qui avance, et va vers celui qui perd sa première cellule le premier. Avant elle, jusqu'à quatre phrases posées sur le contact,
 // puis des dents, qui se mêlaient. Lu dans la seule trame : à qui est chaque cellule (champ 20), ce que l'écran voit, et dans combien de pouls au plus chacune tombe (champ 21).
-//   Mesuré (docs/v2/s1/lot-t2b-4.md : tools/sondes/fleche-208.mjs ; quatre façons de jouer, vingt parties chacune, 18 852 lectures d'un combat) : la flèche montre celui qui y perd
-//   une cellule le premier, dans les dix secondes, 86 fois sur 100, l'autre 9 fois, et 5 fois personne n'en perd ; 16 combats sur 100 n'en ont pas. Elle vit 5 secondes (médiane).
-//   Une flèche qui naît d'un pouls et s'en va aussitôt se trompait 5 fois, mais manquait 23 combats et vivait 2 secondes : elle clignotait (retouche du 26/12).
+//   Mesuré (docs/v2/s1/lot-t2b-4.md, § 4 : tools/sondes/fleche-208.mjs ; quatre façons de jouer, quarante parties neuves chacune, 41 255 lectures d'un combat) : la flèche montre
+//   celui qui y perd une cellule le premier, dans les dix secondes, 86 fois sur 100, l'autre 6,6 fois, et 7,4 fois personne n'en perd ; 14,4 combats sur 100 n'en ont pas.
+//   Elle vit 5 secondes (médiane), 3 dans le même sens : elle se retourne sans attendre (216 a). Une flèche qui naît d'un pouls et s'en va aussitôt manquait 23 combats et vivait
+//   2 secondes : elle clignotait (retouche du 26/12).
 // Un modèle par trame, dans des tableaux gardés ; un redessin n'alloue rien.
 import { JOUEUR, SO_LIGNES, CONTACT_SANS_PERTE, CE_M, CE_LARGEUR } from './lecteur-trame.js';
 
@@ -32,7 +33,7 @@ class Liste {
 }
 /**
  * La flèche d'un combat, gardée d'une trame à l'autre : `x`, `y`, la première cellule à tomber ; `toi`, tu avances (sinon, c'est elle) ; `forte`, la grande. Elle est d'abord
- * guettée (`guet`), puis `vive`, depuis `nee`. `cle` change quand elle paraît, et non quand elle se retourne : c'est la même, à sa place (216 a). `compte` : tant de tics de cause,
+ * guettée (`guet`), puis `vive`, depuis `nee`. `cle` change quand elle paraît, et non quand elle se retourne : c'est la même (216 a), qui tourne autour du contact (219 b). `compte` : tant de tics de cause,
  * pour paraître ; `lue` : le dernier tic de la sienne, et `suivi`, celui où son combat a été lu ; `grandit` : depuis quand elle devrait changer de taille.
  */
 class Fleche {

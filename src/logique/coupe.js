@@ -396,10 +396,17 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1, bornee = !regleDuLieu)
   // zone, le rectangle du segment élargi du rayon de coupe
   const rc = Math.ceil(cib.P.rayonCoupe);
   chocSubi(monde, q, CHOCS.coupe, Math.floor(x0 < x1 ? x0 : x1) - rc, Math.floor(y0 < y1 ? y0 : y1) - rc, Math.ceil(x0 > x1 ? x0 : x1) + rc, Math.ceil(y0 > y1 ? y0 : y1) + rc);
-  // point 2 : le jeton immobilisé 180 tics, cause coupe
-  const jeton = org.etat.jetons[j], fin = monde.tic + COUPE.immobilisation;
-  jeton.etat = IMMOBILISE; jeton.fin = fin;
-  E2.jetons[j].cause = 2; E2.jetons[j].fin = fin;
-  if (!org.joueur) E2.derniereCoupe = pouls;
+  payerCoupe(monde, org);
   if (aEntailler === 0 && partiel === 1) refuser(monde, c, o, 'cœur', arretant);
+}
+
+/**
+ * Point 2 de couperEtranger : ce que coûte une coupe étrangère à `org`, un jeton libre immobilisé 180 tics (cause 2), et, pour une rivale, la coupe de son pouls. Rend le tic où ce délai finit.
+ * (Décision 215 d) Une coupe annoncée puis parée coûte la même chose (rivales/rivale.js, suivreAnnonces).
+ */
+export function payerCoupe(monde, org) {
+  const E2 = org.etatJ2, j = jetonDans(org, LIBRE), fin = monde.tic + COUPE.immobilisation;
+  if (j >= 0) { const jeton = org.etat.jetons[j]; jeton.etat = IMMOBILISE; jeton.fin = fin; E2.jetons[j].cause = 2; E2.jetons[j].fin = fin; }
+  if (!org.joueur) E2.derniereCoupe = Math.floor(monde.tic / COUPE.pouls);
+  return fin;
 }

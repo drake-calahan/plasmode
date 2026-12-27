@@ -261,7 +261,8 @@ export const SO_GREFFES = 12;
 /** Champ 23, état : bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci ; bit 4 fusionnée dans le joueur
  * (lot R8 du J3, partie 2 § 5.4) ; bit 5 sous Pacte avec le joueur (lot R7). */
 export const SO_VIVANT = 1, SO_EPARGNEE = 2, SO_DEVOREE = 4, SO_A_MERCI = 8, SO_FUSIONNEE = 16, SO_PACTE = 32;
-/** Champ 24, 24 lignes : org, genre (GENRES_INTENTION), x, y, cible, tEffet (−1 pour une épingle d'Appel posée). */
+/** Champ 24, 24 lignes : org, genre (GENRES_INTENTION), x, y, cible, tEffet (−1 pour une épingle d'Appel posée). La cible est négative pour un sort qui épargne (décision 194 f), et pour une
+ * coupe que porte la cellule (x, y) de la rivale : tranchée, la coupe tombe (décision 215 d). */
 export const IA_ORG = 0, IA_GENRE = 1, IA_X = 2, IA_Y = 3, IA_CIBLE = 4, IA_T_EFFET = 5, IA_LARGEUR = 6, IA_LIGNES = 24;
 /** Champ 25, 3 lignes (organismes 2 à 4) : les cinq g_p (S sur 10 pouls), genre de l'action préparée, x, y, U, prix. */
 export const FE_VORACITE = 0, FE_EXPANSION = 1, FE_PRUDENCE = 2, FE_RANCUNE = 3, FE_FLAIR = 4, FE_GENRE = 5, FE_X = 6, FE_Y = 7, FE_U = 8,
