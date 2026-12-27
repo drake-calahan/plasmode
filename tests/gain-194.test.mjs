@@ -56,7 +56,8 @@ test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grand
   assert.equal(jouer([pouls()])[0].texte, '', 'au premier pouls, l\'écran n\'a rien à comparer');
   assert.equal(dit({ corps: n(44) }).texte, 'Ton corps grandit : + 4 cellules'); assert.equal(dit({ corps: n(41) }).texte, 'Ton corps grandit : + 1 cellule');
   assert.equal(dit({}).texte, 'Ton corps garde du sucre', 'gain + 10, ni cellule ni tissu de plus : le sucre reste en lui');
-  assert.equal(dit({ m: 1.2 }).texte, 'Ton corps épaissit', 'ses quarante cellules prennent tout le gain');
+  // (T2b-12, 5 : le tissu se compte en S, 1,5 par unité ; forme d'avant : m à 1,2, « ses quarante cellules prennent 8 S sur 10 », qui en prennent 12)
+  assert.equal(dit({ m: 1.1 }).texte, 'Ton corps épaissit', 'ses quarante cellules prennent 6 S sur 10, le sucre 4'); assert.equal(dit({ m: 1.2 }).texte, 'Ton corps épaissit', 'elles prennent tout le gain');
   assert.equal(dit({ flocons: { 0: 4 }, m: 1 }, { flocons: { 0: 4 } }).texte, 'Ton corps tient');
   const faim = { flocons: { 0: 0 } };
   assert.equal(dit({ ...faim, corps: n(37) }, faim).texte, 'Ton corps maigrit : − 3 cellules'); assert.equal(dit({ ...faim, m: 0.9 }, faim).texte, 'Ton corps maigrit');
@@ -96,6 +97,7 @@ test('194 (a) : au pouls où le scalpel prend, ou celui où une carte est exprim
 test('194 (a) : la ligne du Trésor dit s\'il monte, baisse ou reste ; quand le gain est positif et que le Trésor ne bouge pas, où va le gain', () => {
   const dit = (tresor, o = {}, avant = 6) => jouer([pouls({ tresor: avant, phi: 0.4 }), pouls({ tresor, phi: 0.4, ...o })]).at(-1);
   assert.equal(dit(9).tresor, 1); assert.equal(dit(4).tresor, 2); assert.equal(dit(6).tresor, 5); assert.equal(dit(6, { flocons: { 0: 0 } }).tresor, 3, 'le gain est négatif : il reste, sans plus');
+  assert.ok(!dit(6, { flocons: { 0: 0 } }).vu.some(t => t.startsWith('Rien n\'arrive')), 'la feuille non plus n\'y cherche pas un gain');
   assert.equal(dit(6, { phi: 0.7 }).tresor, 5); assert.ok(!dit(6, { phi: 0.7 }).vu.some(t => t.startsWith('Rien n\'arrive')), 'le cœur a de quoi : ce qui y entre en sort'); assert.equal(dit(15, {}, 15).tresor, 0, 'plein : rien à dire de plus');
   assert.equal(jouer([pouls({ tresor: 6 })])[0].tresor, 0, 'au premier pouls, rien à comparer');
   // le cœur a eu de quoi au milieu du pouls : quelque chose est arrivé au Trésor, et reparti
