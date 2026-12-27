@@ -28,8 +28,8 @@ test('fleche-208 joue une partie : des combats, des flèches, et chaque combat a
 });
 
 test('204-3, verites-204 : le monde d\'un instant, et les questions qu\'il tranche ; la même partie rend les mêmes réponses', () => {
-  const v = verites('assaut', 49, 1640, 160), Q = reponses(v), q = n => Q.find(o => o.q === n); assert.deepEqual(reponses(verites('assaut', 49, 1640, 160)), Q);
-  assert.equal(v.tic, 1640); assert.ok(v.contact[0] > 0 && v.combats.length === 1); assert.deepEqual(q(1).dit, 'Azur'); assert.equal(q(1).dans, v.premiere.azur);
+  const v = verites('assaut', 51, 2160, 160), Q = reponses(v), q = n => Q.find(o => o.q === n); assert.deepEqual(reponses(verites('assaut', 51, 2160, 160)), Q);
+  assert.equal(v.tic, 2160); assert.ok(v.contact[0] > 0 && v.combats.length === 1); assert.deepEqual(q(1).dit, 'Azur'); assert.equal(q(1).dans, v.premiere.azur);
   // la coupe annoncée : la même au 2 et au 3, à une seconde près de son arrivée
   assert.ok(v.coupe !== null && q(2).coupe === Math.ceil(v.coupe.dans / 10)); assert.deepEqual([q(3).dit, q(3).ou], ['oui', [v.coupe.x, v.coupe.y]]);
   assert.ok(Q.every((o, k) => k === 0 || o.q > Q[k - 1].q)); assert.deepEqual([q(8).ou, q(8).dit, q(8).reperes], [v.azur[0], 'cette place', undefined], 'le cœur d\'Azur se montre du doigt, sans lettre'); assert.equal(q(9).dit, null);
