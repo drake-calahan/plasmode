@@ -28,7 +28,7 @@ import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteF
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
-import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban } from './trace-ordres.js';
+import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban, sousPanneau } from './trace-ordres.js';
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { rangCoeurAzur } from './coeur-perdu.js';
@@ -1549,7 +1549,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   }
   // `haut` : de combien l'étiquette se tient au-dessus du doigt ; plus haut quand un jalon s'y trace (161 d : la goutte « 2 » du second bras)
   const MOT_RUBAN = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 };
-  function tracerRuban(r, largeur, hauteur, haut, eviter) {
+  function tracerRuban(r, largeur, hauteur, haut, eviter, filet) {
     // (S1-1d, § 3.3 point 5) un trait de coupe : fin, sur un liseré noir, de la couleur des ruptures ; avant, le ruban « Appel » ; (224 a) il s'arrête où la Lame s'arrête
     if (r.texte === TEXTE_COUPE) tracerTraitLame(ctx, r);
     else {
@@ -1561,12 +1561,14 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)
     MOT_RUBAN.l = mesurer(r.texte); MOT_RUBAN.h = hauteurEtiquette;
+    // (227) hors du filet de son repas aussi, s'il reste une place
+    if (filet.length > 0) { poserRuban(MOT_RUBAN, r, haut, largeur, hauteur, filet); if (!sousPanneau(MOT_RUBAN, filet)) eviter = filet; }
     texte(r.texte, poserRuban(MOT_RUBAN, r, haut, largeur, hauteur, eviter));   // (décision 211) hors des panneaux et de la ligne écrite sur la carte
   }
 
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
   // (modeleHud, m.emergences), auxquelles les chiffres de la lentille cèdent (cederAuxPuces)
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, coeurPerdu = -1, avantTrace = null, ressenti = null, eviterRessenti = eviter, eviterRuban = eviterRessenti, carnet = null, sansTombe = false, muets = null } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, coeurPerdu = -1, avantTrace = null, ressenti = null, eviterRessenti = eviter, eviterRuban = eviterRessenti, eviterFilet = AUCUNE_PLACE, carnet = null, sansTombe = false, muets = null } = {}) {
     d = densite() || 1;
     echelleA(echelle);
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
@@ -1684,7 +1686,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       if (f.texte !== '') texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d, U1-12) cachée par une plus forte
     }
     // le ruban « Appel »
-    if (s.ruban) tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRuban);
+    if (s.ruban) tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRuban, eviterFilet);
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
     // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
     // mettrait chacun en boîte à l'appel de la toile)

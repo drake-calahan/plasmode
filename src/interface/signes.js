@@ -101,7 +101,7 @@ export function creerSignes() {
   const coin = b => { if (b !== null && b !== undefined && b.l > 0 && b.h > 0) reserves.ajouter(b.x + b.l / 2, b.y + b.h / 2, b.l, b.h); };
   const centre = b => { if (b !== null && b !== undefined && b.l > 0) reserves.ajouter(b.x, b.y, b.l, b.h); };
   // un mot que la carte écrit encore : il compte parmi les trois (204-1)
-  const mot = b => { if (b === null || b === undefined || !(b.l > 0)) return; centre(b); ecrits.ajouter(b.x, b.y, b.l, b.h); textes++; if (proche(b.x, b.y, b.l, b.h)) textesPres++; };
+  const mot = b => { if (b === null || b === undefined || !(b.l > 0)) return; centre(b); textes++; ecrits.ajouter(b.x, b.y, b.l, b.h); if (proche(b.x, b.y, b.l, b.h)) textesPres++; };
   const PLACES = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage', 'aide'], VRAIES = ['objectif', 'menace', 'economie'];
   function reserver(s, m, d, mots) {
     reserves.n = ecrits.n = 0;

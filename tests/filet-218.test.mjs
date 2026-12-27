@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
-import { COULEURS_FILET, filetDit, filetUtile, tracerFilet } from '../src/interface/filet-coeur.js';
+import { COULEURS_FILET, filetDit, filetUtile, prisesDuFilet, tracerFilet } from '../src/interface/filet-coeur.js';
 import { creerPremieres, DUREE_PREMIERE, SIGNES_DITS } from '../src/interface/premieres.js';
 import { creerSignes } from '../src/interface/signes.js';
 import { LEGENDE_SIGNES } from '../src/interface/textes/signes.js';
@@ -19,6 +19,7 @@ import { doigt, ondesDe, vueDe } from './aides/viser-163.mjs';
 import { cameraDe, pageDe, toileQuiNote } from './aides/signes-206.mjs';
 import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
+import { creerLentilles } from '../src/interface/lentilles.js';
 
 const AZUR = 2, COEUR = [76, 60], W = 104, net = t => (t ?? '').replaceAll('\u00a0', ' '), { rien, plus, encore, pasVu, dejaPlus } = F.PHRASES_LAME, { couper } = F.COMMANDES;
 const CORPS = [...goutte(40, 52), ...segment(43, 52, 60, 52)], ELLE = [...goutte(76, 60, 20), ...segment(76, 60, 88, 60), ...segment(76, 60, 76, 74)].map(([x, y]) => [x, y, AZUR]);
@@ -122,4 +123,27 @@ test('218 (b) : la première fois que son cœur est vu, sa ligne : « Voilà d\'
   // cachée, elle attend : le filet et elle reviennent ensemble
   const R = creerPremieres({ vus: (1 << k) - 1 }); let vues = 0; for (let t = 0; t <= 200; t++) { const cachee = t > 15 && t < 60; R.trame(t, t / 10, q.signes); R.avancer(t / 10, cachee); const b = R.bulle(); if (!cachee && b !== null && !b.partante) vues++; } assert.ok(vues >= 29 && vues <= 32, `${vues}`);
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(src, /optionsEcranJ2\.premiere = filetAvecBulle\(bulleVue\)/);
+});
+
+// (décision 227, vu sur la vraie page à 823 px : le filet passait sur le « e » du mot « Coupe » du trait que tu traces) un mot ne se fait jamais barrer par un signe
+test('227 : le mot du trait que tu traces se met hors du filet, quand il reste une place ; sinon hors des signes, comme avant', () => {
+  const v = vue(), camera = cameraDe(v, 823, 707), dans = (l, x, y) => l.some(r => Math.abs(x - r.x - r.l / 2) <= r.l / 2 && Math.abs(y - r.y - r.h / 2) <= r.h / 2);
+  for (const zoom of [3, 1]) {   // de près, un pas du filet fait plus de vingt pixels ; à la fin, l'image d'ici
+    const pres = { ...camera, echelle: zoom * camera.echelle }; tracer(v, pres); const tout = prisesDuFilet([]);
+    for (const l of [DROITE, BAS]) for (let k = 1; k < l.length; k++) for (const p of [0, 0.25, 0.5, 0.75, 1]) { const [a, b] = [centre(pres, l[k - 1]), centre(pres, l[k])]; assert.ok(dans(tout, a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p), 'toute sa longueur'); }
+  }
+  const F1 = prisesDuFilet([]).map(r => ({ ...r }));
+  const ecrit = (x, y, eviterRuban, eviterFilet) => {
+    const mots = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? q => ({ width: 7 * q.length }) : (...q) => { if (k === 'fillText') mots.push(q); return { addColorStop() {} }; }), set: () => true });
+    creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0, ruban: { x0: x - 60, y0: y + 30, x, y, genre: 'lame', valide: true, de: 0, a: 1 } }, camera, { largeur: 823, hauteur: 707, u1: true, eviter: [], eviterRessenti: [], eviterRuban, eviterFilet });
+    const m = mots.find(q => q[0] === 'Coupe'); return [m[1], m[2]];
+  };
+  const barre = ([x, y]) => F1.some(r => Math.abs(x - r.x - r.l / 2) < (r.l + 35) / 2 && Math.abs(y - r.y - r.h / 2) < (r.h + 12) / 2); let changes = 0, n = 0;
+  for (const c of [DROITE[3], DROITE[6], BAS[3], BAS[6], BAS[9]]) for (const [a, b] of [[0, 20], [0, 34], [20, 30], [-20, 30], [30, 10]]) {
+    const [x, y] = centre(camera, c), sans = ecrit(x + a, y + b, [], []), m = ecrit(x + a, y + b, [], F1); n++; assert.ok(!barre(m), `${c}, ${a}, ${b}`); if (barre(sans)) changes++;
+  }
+  assert.ok(changes >= 5, `${changes} sur ${n}`);
+  // aucune place hors du filet : il se met où les signes ne passent pas
+  const partout = [{ x: 0, y: 0, l: 823, h: 707 }], signe = [{ x: 390, y: 200, l: 20, h: 125 }]; assert.deepEqual(ecrit(400, 340, signe, [...signe, ...partout]), ecrit(400, 340, signe, [])); assert.notDeepEqual(ecrit(400, 340, signe, []), ecrit(400, 340, [], []));
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(etat\.ruban && filetUtile\(vue, etat\)\) \{ for \(const p of entreeLentilles\.eviterRuban\) entreeLentilles\.eviterFilet\.push\(p\); prisesDuFilet\(entreeLentilles\.eviterFilet, d\.e\); \}/);
 });

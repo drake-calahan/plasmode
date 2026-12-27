@@ -91,6 +91,17 @@ export function tracerFilet(ctx, vue, camera, echelle = 1) {
   ctx.setLineDash(PLEIN); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 }
 
+/** (Décision 227) Les places que tient le filet de la dernière image, ajoutées à `liste` en boîtes { x, y, l, h } (x, y : un coin), pour le mot du trait que tu traces, écrit sous lui. */
+const PRISES = [];
+export function prisesDuFilet(liste, e = 1) {
+  const c = 9 * e; let n = 0;
+  for (let k = 0; k < M.n; k++) {
+    const b = 4 * k, x0 = M.segments[b], y0 = M.segments[b + 1], dx = M.segments[b + 2] - x0, dy = M.segments[b + 3] - y0, pas = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / c));
+    for (let q = 0; q <= pas; q++) { if (n === PRISES.length) PRISES.push({ x: 0.5, y: 0.5, l: 0.5, h: 0.5 }); const r = PRISES[n++]; r.x = x0 + dx * q / pas - c / 2; r.y = y0 + dy * q / pas - c / 2; r.l = r.h = c; liste.push(r); }
+  }
+  return liste;
+}
+
 /** Celui de la page des gestes (legende-signes.js), sur une image de `l` sur `h` px : le même trait, le même point. */
 export function tracerVignette(ctx, l, h) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash(PLEIN); ctx.beginPath(); ctx.moveTo(8, h - 10); ctx.lineTo(l / 2 - 6, h - 10); ctx.lineTo(l / 2 + 8, 12); ctx.lineTo(l - 8, 12);

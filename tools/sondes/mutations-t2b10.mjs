@@ -87,7 +87,9 @@ const MUTATIONS = [
   ['A15', 'il ne voit pas le trait d\'Azur', SI, "if (o.genre === 'coupeAzur' && barree(o)) long(liste, barre.x0, barre.y0, barre.x1, barre.y1, 10 * e);", '', azur],
   ['A16', 'la tige barre un mot de la carte', SI, 'R[4 * k + 3] / 2 + 4 * e)) return false;', 'R[4 * k + 3] / 2 + 4 * e)) break;', azur],
   ['A17', 'le mot ne va ni de côté en haut, ni de côté en bas', TO, 'for (let k = 0; k < 6; k++) { B.x = x1 + (k % 2', 'for (let k = 6; k < 6; k++) { B.x = x1 + (k % 2', azur],
-  ['A18', 'la toile n\'a pas les places du ruban', LE, ': 28, eviterRuban);', ': 28, eviterRessenti);', azur],
+  ['A18', 'la toile n\'a pas les places du ruban', LE, ': 28, eviterRuban, eviterFilet);', ': 28, eviterRessenti, eviterFilet);', azur],
+  ['A19', 'le mot du trait tracé reste sous le filet', LE, 'if (!sousPanneau(MOT_RUBAN, filet)) eviter = filet;', '', filet],
+  ['A20', 'le filet ne tient que le bout de ses pas', FI, 'for (let q = 0; q <= pas; q++) { if (n === PRISES.length)', 'for (let q = 0; q <= pas; q += pas) { if (n === PRISES.length)', filet],
   // C : la parade se cale sur la portée (224 c)
   ['C1', 'la parade ne regarde pas où la Lame s\'arrête', PA, 'const r = refusCoupe(vue, q, x, y);', 'const r = refusCoupe(vue, q);', parer],
   ['C2', 'un cœur dans l\'ombre arrête la parade', PA, 'arretee(vue, traitALaPortee(vue, q), org, x, y)', 'arretee(vue, q, org, x, y)', parer],

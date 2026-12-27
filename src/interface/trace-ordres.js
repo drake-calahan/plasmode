@@ -192,7 +192,7 @@ export function cederMenaces(o, M, E, camera, eviter = JALONS_VIDES) {
   }
 }
 const libre = (B, E, camera, eviter) => B.y - B.h / 2 >= BORD_BULLE && B.y + B.h / 2 <= camera.hauteurEcran - BORD_BULLE && (E === null || E.cachee || !coupent(B, E)) && !sousPanneau(B, eviter);
-function sousPanneau(B, Q) {
+export function sousPanneau(B, Q) {
   for (let k = 0; k < Q.length; k++) { const q = Q[k]; if (Math.abs(2 * (B.x - q.x) - q.l) < B.l + q.l && Math.abs(2 * (B.y - q.y) - q.h) < B.h + q.h) return true; }
   return false;
 }
@@ -211,7 +211,8 @@ export function poserRuban(B, { x0, x1, y1 }, haut, largeur, hauteur, eviter = J
   B.x = borner(x1); B.y = y1 + RAYON_DOIGT + m + B.h / 2; if (B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B;
   // (227) un signe passe là : de côté, au-dessus puis au-dessous du doigt, puis deux fois plus haut
   for (let k = 0; k < 6; k++) { B.x = x1 + (k % 2 === 0 ? sens : -sens) * (k < 4 ? cote : 0); B.y = k < 2 ? y : k < 4 ? y1 + RAYON_DOIGT + m + B.h / 2 : y - (k - 3) * (B.h + m); if (B.x === borner(B.x) && B.y - B.h / 2 >= m && B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B; }
-  B.x = borner(x1); B.y = y; return B;
+  B.x = borner(x1);
+  B.y = y; return B;
 }
 
 /**

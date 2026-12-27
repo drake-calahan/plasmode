@@ -44,7 +44,7 @@ import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vites
 import { creerEnregistrement } from './enregistrement.js';
 import { creerRencontres } from '../interface/rencontres.js';
 import { creerPremieres } from '../interface/premieres.js';
-import { filetAvecBulle } from '../interface/filet-coeur.js';
+import { filetAvecBulle, filetUtile, prisesDuFilet } from '../interface/filet-coeur.js';
 import { avecAttente, ligneDuBas, bulleQuiReste } from '../interface/ligne-bas.js';
 import { creerPropositions } from '../interface/propositions.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
@@ -663,6 +663,8 @@ async function demarrer() {
     placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
     // (décision 227) le mot sous le doigt évite aussi les signes de l'image d'avant et leurs tiges, tracés par-dessus
     entreeLentilles.eviterRuban.length = 0; if (etat.ruban) { for (const p of entreeLentilles.eviterRessenti) entreeLentilles.eviterRuban.push(p); if (signesMontres) signes.prises(entreeLentilles.eviterRuban); }
+    // et, s'il reste une place, le filet de ce qui nourrit son cœur, tracé par-dessus aussi
+    entreeLentilles.eviterFilet.length = 0; if (etat.ruban && filetUtile(vue, etat)) { for (const p of entreeLentilles.eviterRuban) entreeLentilles.eviterFilet.push(p); prisesDuFilet(entreeLentilles.eviterFilet, d.e); }
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
     entreeHud.bulle = bulleVue; entreeHud.signes = signesMontres ? signes : null; entreeLentilles.muets = signesMontres ? signes.muets : null;
     // (lot U1d, U1-12) le modèle du HUD est fait entre la scène et son tracé (avantTrace) : les puces évitent les étiquettes
@@ -702,7 +704,7 @@ async function demarrer() {
     mImage = modeleHud(entreeHud, sortieHud);
     return mImage.emergences;
   }
-  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], carnet: null, sansTombe: false, muets: null }, sortieHud = {};
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], eviterFilet: [], carnet: null, sansTombe: false, muets: null }, sortieHud = {};
   const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null };   // reprise d'une image à l'autre
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
