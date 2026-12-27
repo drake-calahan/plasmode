@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { traitQuiAffame } from '../src/interface/coupe-proposee.js';
 import { PROPOSITIONS, PAS_PROPOSITION, DUREE_PROPOSITION, REVIENT_LAME, creerPropositions, proposer } from '../src/interface/propositions.js';
-import { refusCoupe } from '../src/interface/offre.js';
+import { refusCoupe, traitALaPortee } from '../src/interface/offre.js';
 import { TEXTES_PROPOSITIONS } from '../src/interface/textes/ordres.js';
 import { filetAvecBulle } from '../src/interface/filet-coeur.js';
 import { SIGNE_REPAS } from '../src/interface/premieres.js';
@@ -20,6 +20,9 @@ import { lancerFantome, ecrireFantome, annulerFantome } from '../src/jeu/fantome
 import { naitre } from '../src/logique/corps.js';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
+import { vueDe } from './aides/viser-163.mjs';
+import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
 import { suivreEcran, REACTION } from '../tools/sondes/suivre-ecran.mjs';
 
 const AZUR = 2, NOTIONS = ['appel', 'coupe', 'morsure'], net = t => (t ?? '').replaceAll('\u00a0', ' ');
@@ -119,4 +122,28 @@ test('221 (b) : qui suit l\'écran la joue, REACTION tics après l\'avoir vue : 
   const s = scene(), S = suivreEcran('contact', { suit: true }), mange = () => s.lire(v => v.repasFlocons[F.RF_NUMERO] >= 0); let avant = null;
   for (let k = 0; k < 60; k++) { if (avancerPartie(s.P, 1, { auDela: true }) !== 1) break; S.suivre(s.P); s.lire(v => S.voir(v)); const q = S.propositions[0]; if (q?.fait === 'fait' && avant === null) avant = k; if (avant !== null && k > avant + 2) break; }
   assert.deepEqual([S.propositions[0]?.id, S.propositions[0]?.fait], ['lame', 'fait']); assert.ok(S.propositions[0].suivi - S.propositions[0].tic >= REACTION); assert.equal(mange(), false); assert.deepEqual(S.refus, {});
+});
+
+// ---------------------------------------------------------------- ce qui se referme en une naissance n'est pas coupé (217-1 : vraie 98 fois sur 100)
+const W = 104, COEUR = [76, 60], BRAS = segment(76, 60, 90, 60), un = ([x, y]) => y * W + x;
+/** Azur mange par un bras droit, de (90, 60) à son cœur ; la Lame porte sur trois colonnes, autour de (84, 60). `plus` : d'autres cellules d'elle ; `flocon` : un flocon plein, { x, y, rayon } ; `moi`, `murs` : tes cellules, des murs. */
+function fabrique({ plus = [], flocon = null, moi = [], murs = [] } = {}) {
+  const l = [...BRAS].reverse(), repas = {}; l.forEach((q, k) => { repas[un(q)] = k === l.length - 1 ? F.RP_COEUR : 2; });   // (le pas vers l'ouest : PAS_X[1], plus un)
+  const elle = [...BRAS, ...plus].map(([x, y]) => [x, y, AZUR]), corps = [...goutte(40, 52), ...moi];
+  const v = vueDe(descriptionEveil({ corps, etrangers: elle, gisements: flocon === null ? [] : [{ numero: 5, reste: 200, resteInitial: 400, ...flocon }], taches: [], epingles: [], coeurs: [{ x: 40, y: 52 }], jetons: { libres: 1 }, tic: 300,
+    j2: codeAzur(corps.length, elle.length), s1: { vivres: [...COEUR, 200, 1, 0, 0], repas, repasPhrase: F.PHRASES_LAME.rien, repasFlocons: [[4, un(l[0]), -1]] } }));
+  v.revele.fill(1); for (const q of murs) v.proprio[un(q)] = F.PROPRIO_MUR; v.porteeLame.fill(0); for (let y = 54; y <= 66; y++) for (let x = 83; x <= 85; x++) v.porteeLame[un([x, y])] |= F.PL_TRAIT; return v;
+}
+test('221 (b), 217-1 : un flocon à une case de ce qui reste, un bout d\'elle à une case libre, une diagonale que tient une cellule à toi : une naissance les rejoint, l\'écran ne promet rien ; à deux cases de plus, ou fermé par un mur, il promet', () => {
+  const dit = o => traitQuiAffame(fabrique(o)) !== null; assert.equal(dit({}), true, 'le témoin');
+  const rayon = 2, ras = COEUR[1] - 1 - rayon; assert.deepEqual([dit({ flocon: { x: 78, y: ras, rayon } }), dit({ flocon: { x: 78, y: ras - 2, rayon } })], [false, true], 'un flocon');
+  // un second bras contourne la coupe par le haut, jusqu'au bout qui mange ; son pied est à `trou` cases du corps qui reste
+  const detour = trou => [...segment(78, 60 - 1 - trou, 78, 50), ...segment(78, 50, 90, 50), ...segment(90, 50, 90, 60)]; assert.deepEqual([dit({ plus: detour(0) }), dit({ plus: detour(1) }), dit({ plus: detour(2) })], [false, false, true], 'un bout d\'elle');
+  // un bras part du cœur en diagonale : la règle le dit coupé de lui tant que ses deux coins sont pris ; tes cellules peuvent mourir, un mur non
+  const biais = [...segment(75, 59, 75, 50), ...segment(75, 50, 90, 50), ...segment(90, 50, 90, 60)]; assert.deepEqual([dit({ plus: biais, moi: [[76, 59], [75, 60]] }), dit({ plus: biais, murs: [[76, 59], [75, 60]] })], [false, true], 'une diagonale');
+});
+test('221 (b) : le trait proposé coupe d\'un bout à l\'autre : ses cases, lues par demi-pas comme la règle les lit, sont toutes à portée', () => {
+  for (const k of [6, 10, 14, 18, 22, 26, 30]) { const s = scene({ k }), t = trait(s); if (t !== null) assert.equal(s.lire(v => traitALaPortee(v, t.coupe) === t.coupe), true, `case ${k}`); }
+  // un escalier de lumière : ses cases se touchent par les coins, le demi-pas entre deux tombe dans l'ombre
+  const v = fabrique(); v.porteeLame.fill(0); for (const q of [[83, 61], [84, 60], [85, 59]]) v.porteeLame[un(q)] = F.PL_TRAIT; const t = traitQuiAffame(v); if (t !== null) assert.equal(traitALaPortee(v, t.coupe), t.coupe);
 });

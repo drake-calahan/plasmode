@@ -2,15 +2,15 @@
 // cherche un trait de la Lame après lequel il ne mangera plus : le long de son repas, du cœur vers le flocon, un trait éclairé d'un bout à l'autre, aussi long que la lumière le permet.
 // Il ne lit que ce que l'écran montre (217-2) : les cellules vues d'Azur, les chemins montrés, les flocons, la portée (champ 53). Ce qu'il ne sait pas, il ne
 // l'annonce pas : un flocon entamé compte en entier, et ce qu'une naissance referme n'est pas coupé. Rien ne part seul : la proposition montre, le joueur trace.
-import { PL_BOUT, PL_TRAIT, JE_LIBRES, PAS_X, PAS_Y, RF_CELLULE, RF_NUMERO, RF_LARGEUR, RF_LIGNES, RP_COEUR, RP_MASQUE, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, PROPRIO_MUR, rayonDe } from './lecteur-trame.js';
+import { PL_BOUT, PL_TRAIT, JE_LIBRES, PAS_X, PAS_Y, RF_CELLULE, RF_NUMERO, RF_LARGEUR, RF_LIGNES, RP_COEUR, RP_MASQUE, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, PROPRIO_LIBRE, PROPRIO_MUR, rayonDe } from './lecteur-trame.js';
 import { coeurAzur } from './vue-ecran.js';
 import { filetDit } from './filet-coeur.js';
 import { refusCoupe, surLaLame, traitALaPortee } from './offre.js';
 
 /** Les cases du trait de chaque côté de son départ, au plus ; ses inclinaisons ; à combien de cases du chemin il part. */
 export const BRAS_TRAIT = 12, INCLINAISONS_TRAIT = 8, DEPART = 2;
-/** Ce qu'une naissance referme : un flocon à une case de son corps, deux de ses bouts à deux cases l'un de l'autre. Sans cela, l'annonce était fausse 6 fois sur 228, et 3 fois sur 196 avec (graines 501 à 600). */
-const TOUT_PRES = 1, SAUT = 2;
+/** À combien de cases d'un flocon ce qui reste de son corps y mangera bientôt. */
+const TOUT_PRES = 1;
 
 let N = 0, vu = null, file = null, sol = null, tour = 0;
 function preparer(vue) {
@@ -25,18 +25,18 @@ function preparer(vue) {
 }
 
 /**
- * Son cœur mangerait-il encore, dans les trois secondes, après ce trait ? Le parcours de l'annonce (src/logique/repas.js), sur les cellules vues et celles des chemins montrés, et ce qui se referme en
- * une naissance compte pour fermé : un flocon tout près, une case libre entre deux de ses bouts, une diagonale que tient une cellule à toi (un mur, lui, reste).
+ * Son cœur mangerait-il encore, dans les trois secondes, après ce trait ? Le parcours de l'annonce (src/logique/repas.js), sur les cellules vues et celles des chemins montrés ; mais ce qu'une naissance
+ * referme compte pour fermé : un flocon à TOUT_PRES case de ce qui reste, une case libre entre deux de ses bouts, une diagonale que tient une cellule à toi. Un mur, lui, reste ; la plaie de la Lame aussi.
  */
 function mangeEncore(vue, coeur, c) {
   const { W, H, proprio: P, repas } = vue, org = c.cible, t = ++tour; let n = 0;
   file[n++] = coeur; vu[coeur] = t;
   for (let k = 0; k < n; k++) {
-    const i = file[k], x = i % W, y = (i - x) / W; if (sol[i] === 1) return true;
-    for (let v = -SAUT; v <= SAUT; v++) for (let u = -SAUT; u <= SAUT; u++) {
-      const a = x + u, b = y + v, j = b * W + a;
-      if (a < 0 || b < 0 || a >= W || b >= H || vu[j] === t || (P[j] !== org && (repas[j] & RP_MASQUE) === 0) || surLaLame(c, a, b)) continue;
-      if (Math.abs(u) === 1 && Math.abs(v) === 1 && (P[y * W + a] === PROPRIO_MUR || P[b * W + x] === PROPRIO_MUR)) continue;
+    const i = file[k], x = i % W, y = (i - x) / W, sienne = P[i] === org || (repas[i] & RP_MASQUE) !== 0; if (sienne && sol[i] === 1) return true;
+    for (let d = 0; d < 8; d++) {
+      const a = x + PAS_X[d], b = y + PAS_Y[d], j = b * W + a; if (a < 0 || b < 0 || a >= W || b >= H || vu[j] === t || surLaLame(c, a, b)) continue;
+      if (P[j] !== org && (repas[j] & RP_MASQUE) === 0 && !(sienne && P[j] === PROPRIO_LIBRE)) continue;   // (d'une case libre, on ne passe qu'à une cellule à elle)
+      if (PAS_X[d] !== 0 && PAS_Y[d] !== 0 && (P[y * W + a] === PROPRIO_MUR || P[b * W + x] === PROPRIO_MUR)) continue;
       vu[j] = t; file[n++] = j;
     }
   }

@@ -62,6 +62,7 @@ import {
 import { LOIN, coeurAzur } from '../vue-ecran.js';
 import { LOIN_DU_FLOCON } from '../propositions.js';
 import { coupeQuiAffame, coupeQuiPrive } from './coupe-affame.js';
+import { traitQuiAffame } from '../coupe-proposee.js';
 import {
   decide, jetonsLibres, tacheProche, creerSuivi, suivreAtteintes, finDecision, centreTache, centreGisement, ligneGisement, tenu,
   distanceBloquee, MOYENNE, RICHE, gisementLePlusRiche, lever,
@@ -214,6 +215,7 @@ function presser(vue, distances, sortie, memoire, coeur, libres) {
   const i = libres > 0 ? bordDuCoeur(vue, distances, coeur) : -1;
   if (i >= 0) demander(vue, sortie, memoire, etendue(i, W), DELAI_BRAS);
 }
+const propose = vue => { const t = traitQuiAffame(vue); return t === null ? {} : { coupe: t.coupe, lieu: -1 }; };
 // l'étape 0, avec `libres` jetons ; le cœur perdu de vue reste au dernier endroit où il l'a vu
 function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   if (libres <= 0) return;
@@ -221,6 +223,8 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   if (vu >= 0) memoire.coeurAzur = { x: vu % W, y: (vu - (vu % W)) / W };
   const coeur = memoire.coeurAzur;
   let bras = coupeQuiAffame(vue, vu, distances);
+  // (décision 224 a : la Lame s'arrête où s'arrête sa portée) un trait de quatre cases n'atteint plus le bras de loin ; celui que l'écran propose (221 b) est éclairé d'un bout à l'autre, aussi long qu'il le faut
+  if (bras.etat === 'nourri' && bras.coupe === null) bras = { ...bras, ...propose(vue) };
   if (bras.etat === 'nourri' && bras.coupe === null && bras.lieu < 0 && libres > 0) bras = { etat: 'nourri', ...coupeQuiPrive(vue, vu, distances) };
   if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }
   if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) libres--;
