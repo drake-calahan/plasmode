@@ -68,6 +68,9 @@ test('257 : tout contre un bras vivant, un doigt ouvre sa feuille avec [Appel ic
   // la carte d'un grand lieu, une cellule n'y fait que 2,4 px : à 4 px près, l'erreur d'un doigt, c'est encore le bras (relevé du 27/12 : 51 touchers sur 2 790 y posaient un Appel)
   const loin = px => { const g = banc({ largeur: 360, hauteur: 740, genre: 'doigt' }); g.camera.echelle = 2.4; const p = g.ecran([64, 60]); g.clicEn({ ...p, x: p.x + px }); return g; };
   for (const px of [-4, 4]) { const g = loin(px); assert.equal(resume(g), 'feuille branche', `${px} px`); assert.deepEqual(g.soumis, []); } assert.deepEqual(loin(7).soumis.map(c => c.type), ['appeler']);
+  // un flocon vide à côté : l'aimant du doigt y mènerait un Appel qui ne prendrait rien ; c'est le bras (relevé du 27/12 : 13 touchers sur 2 790, La lampe)
+  const pres = reste => { const g = banc({ largeur: 390, hauteur: 844, genre: 'doigt', monde: monde({ gisements: [F0, F1, { numero: 2, x: 69, y: 58, rayon: 3, reste, resteInitial: 200 }] }) }), p = g.ecran([65, 60]); g.clicEn(p); return g; };
+  assert.equal(resume(pres(0)), 'feuille branche'); assert.deepEqual(pres(0).soumis, []); assert.deepEqual(pres(90).soumis.map(c => c.typeAppel), ['gisement'], 'il reste à manger : l\'Appel');
   // le toucher qui ferme une feuille tout contre le bras ne promet pas un Appel que le suivant ne poserait pas
   const f = banc({ largeur: 390, hauteur: 844, genre: 'doigt', monde: monde({ epingles: [{ numero: 3, x: 40, y: 30, t0: 100 }] }) }); f.clic([40, 30]); assert.equal(resume(f), 'feuille epingle'); f.attendre(600); f.clic([65, 60]); assert.deepEqual([resume(f), f.soumis, f.etat().message], ['repos', [], null]);
 });

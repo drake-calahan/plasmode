@@ -110,6 +110,8 @@ export const RACCOURCIS = gele({
 });
 export const AIDE_GESTES = gele({
   appel: 'Glisse depuis ton corps et relâche ailleurs que sur une rivale : un Appel. Toucher le sol libre ou une tache appelle aussi. Tab va d\'une épingle à l\'autre. F la met d\'abord. Suppr la lève.',
+  // (décision 260 e, tâche T2b-20) forme d'avant : « Le bouton du milieu ou les flèches déplacent la vue », à la fin de `lire` ; rien n'en disait le geste au doigt
+  vue: 'Déplacer la vue : au doigt, glisse depuis le sol vide ; à la souris, glisse avec le bouton du milieu ; au clavier, les flèches. La grossir : deux doigts, la molette, ou les boutons Zoom.',
   appelFlocon: 'Un flocon que tu sens, sous ton corps ou à son bord : touche-le, c\'est un Appel, même sur un de tes chemins.',
   feuille: 'Appui long sur une de tes structures : sa feuille, même sur un flocon. Hors des flocons, un toucher l\'ouvre aussi.',
   morsure: 'Le même glisser, relâché sur une rivale : une Morsure.',
@@ -120,7 +122,7 @@ export const AIDE_GESTES = gele({
   pouls: 'Le bouton Pouls ouvre les crans ; chacun montre son effet chiffré avant le choix.',
   // (le bouton de la pioche garde son nom provisoire tant que la décision 49 n'est pas appliquée : rapport du lot d92)
   pioche: 'Touche une carte pour l\'ouvrir en grand, puis son bouton pour la choisir.',
-  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V ou le bouton Lentille l\'allume et l\'éteint ; éteinte à l\'instant, un appui de plus ouvre la suivante, s\'il y en a une. B tenue ralentit le temps. Le bouton du milieu ou les flèches déplacent la vue.',
+  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V ou le bouton Lentille l\'allume et l\'éteint ; éteinte à l\'instant, un appui de plus ouvre la suivante, s\'il y en a une. B tenue ralentit le temps.',
   croix: 'C pose une croix sur ton cœur, les flèches la mènent. Entrée donne l\'ordre, comme un toucher. Deux fois sur ton cœur : [Déplacer le cœur], là où il s\'ouvre. Échap range la croix.',
 });
 

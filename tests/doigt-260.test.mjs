@@ -30,7 +30,7 @@ test('260 (e) : le sol à côté d\'une épingle à lui : la loupe, qui dit comm
     const neuf = () => banc(L, H, { epingles: [{ numero: 3, x: 60, y: 60, t0: 100 }] });
     for (const [dx, dy] of [[0, -TETE_EPINGLE], [8, -TETE_EPINGLE], [-8, -TETE_EPINGLE], [0, -TETE_EPINGLE - 8]]) { const b = neuf(); autour(b, [60, 60], dx, dy); assert.equal(resume(b), 'feuille epingle', `${L}, à (${dx}, ${dy})`); }
     let loupes = 0;
-    for (const [dx, dy] of [[22, -TETE_EPINGLE], [-22, -TETE_EPINGLE], [0, 14], [17, 0]]) {
+    for (const [dx, dy] of [[16, -TETE_EPINGLE], [-16, -TETE_EPINGLE], [0, 14], [17, 0]]) {
       const b = neuf(); autour(b, [60, 60], dx, dy); assert.deepEqual(b.soumis, [], `${L}, à (${dx}, ${dy})`); assert.ok(b.etat().loupe, `${L}, à (${dx}, ${dy}) : ${resume(b)}`); loupes++; const l = net(b.ligne()); assert.match(l, /loupe.*sol.*appeler.*épingle/i); conforme(l);
       dansLaLoupe(b, [60, 60], dx, dy); assert.equal(b.soumis.length, 1, `${L}, à (${dx}, ${dy}) : ${resume(b)}`); const c = b.soumis[0]; assert.equal(c.type, 'appeler'); const e = b.camera.echelle; assert.ok(Math.hypot(c.x + 0.5 - 60.5 - dx / e, c.y + 0.5 - 60.5 - dy / e) <= 1.5, `là où il touche : ${JSON.stringify(c)}`);
       const g = neuf(); autour(g, [60, 60], dx, dy); dansLaLoupe(g, [60, 60], 0, -TETE_EPINGLE / 3); assert.equal(resume(g), 'feuille epingle', `${L}, l'épingle dans la loupe`); assert.deepEqual(g.soumis, []);

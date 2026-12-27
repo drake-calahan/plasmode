@@ -87,6 +87,7 @@ export const texteGeste = message => (!message ? null : message.cle === 'jalon' 
   : message.cle === 'morsureRestee' ? `${DEFAUTS_QUESTION[message.defaut].replace(/\.?$/, '.')} Ta Morsure reste où elle est.`
   : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.`
     : message.cle === 'mordent' ? `${appelsMordent(message.n)}.`   // (249 b)
+    : message.cle === 'loupe' ? `Loupe : touche le sol pour appeler, ou ${message.souche > 0 ? nomSouche(message.souche) : 'l\'épingle'}.`   // (260 e)
     : message.cle === 'couture' ? texteCoutureRefusee(message.cause, message.cellules, message.part) : MESSAGES_GESTE[message.cle] ?? null);
 
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)

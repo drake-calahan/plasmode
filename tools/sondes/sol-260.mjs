@@ -1,6 +1,7 @@
 // PLASMODE v2 : tâche T2b-20, décision 260 (e) du cahier du J3 (§ 0.142) : près d'Azur, le doigt est pris par son fil ou par une épingle voisine alors qu'on vise le sol (un joueur neuf, 390 × 844, quatre
 // ordres de suite à côté). À des instants de vraies parties, un doigt touche une case de sol libre, la carte entière à l'écran, à `ecart` px près. Rien n'est joué : chaque toucher se fait sur la trame, par le
-// contrôle de la page (main, doigt-236.mjs). `pres` : ce qui dispute le sol, à 24 px au plus de la case visée : « rivale » (une case d'Azur), « epingle » (la goutte d'une épingle à lui), « epingleRivale ».
+// contrôle de la page (main, doigt-236.mjs). `pres` : ce qui dispute le sol, à 24 px au plus de la case visée : « rivale » (une case d'Azur), « epingle » (la goutte d'une épingle à lui), « epingleRivale ». « sur … » : à 4 px au plus de son dessin
+// (d'une case d'Azur : à la portée de sa peau), où toucher ouvre sa feuille du premier coup, comme voulu.
 //   dit : ce qui répond au premier toucher : « appel » (un Appel, ou la question « Remplacer quelle épingle ? » qui l'attend, à PRES cases au plus de la case visée), « ailleurs » (un Appel plus loin), « loupe », « feuille … », un message ;
 //   coups : les touchers qu'il faut pour cet Appel : 1 ; 2, dans la loupe, ou par [Appel ici] de la feuille ouverte ; 0 : perdu.
 //   node tools/sondes/sol-260.mjs [--lieu contact] [--plans assaut,trancher,vivres] [--graines 4461-4470] [--ecarts 0,8] [--tailles 390x844] [--pas 200] [--fin 4000]     une ligne JSON par partie
@@ -11,24 +12,26 @@ import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
 import { main } from './doigt-236.mjs';
 import { versEcran } from '../../src/interface/camera.js';
-import { floconDessine } from '../../src/interface/selection.js';
+import { RAYON_EPINGLE, RAYON_TETE, TETE_EPINGLE, floconDessine } from '../../src/interface/selection.js';
+import { PORTEE_PEAU } from '../../src/interface/visee.js';
 import { gisementDe } from '../../src/interface/vue-ecran.js';
 import { epinglesRivales, placeEpingleRivale } from '../../src/interface/vue-ecran.js';
 import { EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, VIDE } from '../../src/interface/lecteur-trame.js';
 
-const PORTEE = 24, PRES = 3, TETE = 14, intentions = { n: 0, lignes: [] };
+const PORTEE = 24, PRES = 3, SUR = 4, intentions = { n: 0, lignes: [] };
 /** Les cases de sol libre et vues à moins de PORTEE px de ce qui les dispute, une par genre et par tranche de 4 px : [{ x, y, pres, a }], `a` : à combien de px. */
 export function sols(vue, camera, k = 0) {
   const W = vue.W, e = camera.echelle, R = Math.ceil(PORTEE / e), S = [], dispute = [];
-  for (let i = 0; i < vue.N; i++) if (vue.proprio[i] >= 2 && vue.proprio[i] <= 4 && vue.revele[i] === 1) dispute.push(['rivale', i % W, Math.floor(i / W), 0]);
-  for (let b = 0; b < EP_LIGNES * EP_LARGEUR; b += EP_LARGEUR) if (vue.epingles[b + EP_NUMERO] !== VIDE) dispute.push(['epingle', vue.epingles[b + EP_X], vue.epingles[b + EP_Y], TETE]);
-  epinglesRivales(vue, intentions); for (let r = 0; r < intentions.n; r++) { const xy = placeEpingleRivale(vue, intentions.lignes[r], e, [0, 0]); dispute.push(['epingleRivale', xy[0] - 0.5, xy[1] - 0.5, 0]); }
-  const ecart = (d, x, y) => Math.hypot((x - d[1]) * e, (y - d[2]) * e + d[3]), par = {};
+  for (let i = 0; i < vue.N; i++) if (vue.proprio[i] >= 2 && vue.proprio[i] <= 4 && vue.revele[i] === 1) dispute.push(['rivale', i % W, Math.floor(i / W), PORTEE_PEAU * e - SUR]);
+  for (let b = 0; b < EP_LIGNES * EP_LARGEUR; b += EP_LARGEUR) if (vue.epingles[b + EP_NUMERO] !== VIDE) dispute.push(['epingle', vue.epingles[b + EP_X], vue.epingles[b + EP_Y], RAYON_EPINGLE]);
+  epinglesRivales(vue, intentions); for (let r = 0; r < intentions.n; r++) { const xy = placeEpingleRivale(vue, intentions.lignes[r], e, [0, 0]); dispute.push(['epingleRivale', xy[0] - 0.5, xy[1] - 0.5, RAYON_EPINGLE]); }
+  // à combien de px de son dessin : la goutte d'une épingle à lui (sa pointe ou sa tête), le rond de celle d'une rivale, la peau d'une rivale
+  const ecart = (d, x, y) => { const u = (x - d[1]) * e, v = (y - d[2]) * e, l = Math.hypot(u, v) - d[3]; return Math.max(0, d[0] === 'epingle' ? Math.min(l, Math.hypot(u, v + TETE_EPINGLE) - RAYON_TETE) : l); }, par = {};
   for (let y = 1; y < vue.H - 1; y++) for (let x = 1; x < W - 1; x++) {
     const i = y * W + x; if (vue.proprio[i] !== 0 || vue.revele[i] !== 1 || gisementDe(vue, i) >= 0 || floconDessine(vue, x + 0.5, y + 0.5, null) !== null) continue;
     let sien = false; for (let v = -R; v <= R && !sien; v++) for (let u = -R; u <= R; u++) { const j = (y + v) * W + x + u; if (j >= 0 && j < vue.N && vue.proprio[j] === 1 && Math.hypot(u, v) * e < 12) { sien = true; break; } } if (sien) continue;   // tout contre son propre bras, c'est son bras qu'il touche (257)
     let d0 = null, dm = PORTEE; for (const d of dispute) { const l = ecart(d, x, y); if (l < dm) { dm = l; d0 = d; } } if (d0 === null) continue;
-    (par[`${d0[0]} ${Math.floor(dm / 4)}`] ??= []).push({ x, y, pres: d0[0], a: Math.round(dm) });
+    (par[`${d0[0]} ${Math.floor(dm / 4)}`] ??= []).push({ x, y, pres: dm <= SUR ? `sur ${d0[0]}` : d0[0], a: Math.round(dm) });
   }
   for (const l of Object.values(par)) S.push(l[(7919 * (k + 1)) % l.length]);
   return S;

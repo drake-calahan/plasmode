@@ -290,8 +290,9 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   //     assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), Object.entries(AIDE_GESTES));
   //     const a = aideGestes(ouvertes);)
   const de = (...cles) => cles.map(c => [c, AIDE_GESTES[c]]);
-  assert.deepEqual(aideGestes([]), de('feuille', 'lire'), 'sans notion : la feuille et la lecture, toujours ouvertes');
-  assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), de('appel', 'appelFlocon', 'feuille', 'pouls', 'lire', 'croix'));   // (S1-2c1, 161 e : la croix du clavier ; forme d'avant : sans elle)
+  // (refondu à la tâche T2b-20, décision 260 e : déplacer la vue a sa ligne, toujours ouverte ; formes d'avant : les trois listes sans 'vue')
+  assert.deepEqual(aideGestes([]), de('vue', 'feuille', 'lire'), 'sans notion : la vue, la feuille et la lecture, toujours ouvertes');
+  assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), de('appel', 'vue', 'appelFlocon', 'feuille', 'pouls', 'lire', 'croix'));   // (S1-2c1, 161 e : la croix du clavier ; forme d'avant : sans elle)
   const ouvertes = [...dedale.notions, ...dedale.aides];
   const a = aideGestes(ouvertes, { pioche: dedale.pioche });
   // (refondu au lot L2-5, décision 119 g : les aides de vouer, par la notion citerne, et de [Nourrir d'abord], par la
@@ -303,7 +304,7 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   // (refondu à la tâche S1-2c3 : Relier, ouvert au Dédale, a sa ligne après Déplacer le cœur ; forme d'avant : sans elle)
   // (refondu à la tâche S1-2i, décision 190 g : les ordres de la barre d'abord, Relier compris ; forme d'avant : « assert.deepEqual(a,
   //     [...Object.entries(AIDE_GESTES), ['deplacerCoeur', …], ['relier', …], ['citerne', … », la suite inchangée)
-  assert.deepEqual(a, [...de('barre', 'appel', 'route'), ['relier', AIDE_GESTES_ACTE_II.relier], ...de('lame', 'appelFlocon', 'feuille', 'morsure', 'pouls', 'pioche', 'lire', 'croix'),
+  assert.deepEqual(a, [...de('barre', 'appel', 'route'), ['relier', AIDE_GESTES_ACTE_II.relier], ...de('lame', 'vue', 'appelFlocon', 'feuille', 'morsure', 'pouls', 'pioche', 'lire', 'croix'),
     ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur], ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin], ['retenue', AIDE_GESTES_ACTE_II.retenue]]);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Déplacer le cœur\]/);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Confirmer\]/);

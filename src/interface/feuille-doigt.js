@@ -86,3 +86,20 @@ ${HAUTE} > .temps { z-index: 2; }
 /* la garde d'un second toucher (vue-feuille.js) ne prend pas la pause */
 .hud[data-garde="1"] > .temps { z-index: 6; }
 `;
+
+const MARGE = 4, FICHES = new Set(['feuille', 'question', 'fantome']);   // px autour d'un bouton où le doigt le prend encore ; les fiches qui la gardent
+/**
+ * (Décision 260 e) La zone neutre d'une fiche. Le navigateur donne un toucher au bouton le plus proche : jusqu'à 8 px de lui, 14 pour un gros doigt (tools/banc/marge-260.mjs). Un joueur neuf a touché le vide d'une
+ * fiche et [Remplacer] a pris son ordre. Sur la `racine` du HUD, avant tout bouton : le clic donné à un bouton d'une fiche, le doigt posé à plus de MARGE px de lui, n'agit pas. La souris, le clavier et les
+ * boutons hors d'une fiche ne changent pas.
+ */
+export function zoneNeutre(racine) {
+  let x = 0, y = 0, doigt = false;
+  racine.addEventListener('pointerdown', e => { doigt = e.pointerType === 'touch'; x = e.clientX; y = e.clientY; }, true);
+  racine.addEventListener('click', e => {
+    if (!doigt || !(e.detail > 0)) return; let b = e.target; while (b && b !== racine && b.tagName !== 'BUTTON') b = b.parentNode;
+    if (!b || b === racine) return; let f = b.parentNode; while (f && f !== racine && !FICHES.has(f.getAttribute('data-role'))) f = f.parentNode;
+    if (!f || f === racine) return; const r = b.getBoundingClientRect();
+    if (Math.max(r.left - x, x - r.right, r.top - y, y - r.bottom) > MARGE) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+}

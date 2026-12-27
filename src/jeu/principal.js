@@ -67,6 +67,7 @@ import { lieuUsure } from '../interface/lieu-usure.js';
 import { creerReperes, creerSortie } from '../interface/reperes.js';
 import { creerCompteDedale } from '../interface/compte-dedale.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
+import { zoneNeutre } from '../interface/feuille-doigt.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
 import { annonce, coeurCouvert, couvrants, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
@@ -420,6 +421,7 @@ async function demarrer() {
       raccourcis: creerRaccourcis({ controle }),   // (S1-2c2, 164 h) les raccourcis d'une lettre, coupés ou non, à la page des gestes
     },
   }) : null;
+  zoneNeutre(hud.racine);   // (260 e) au doigt, le vide d'une fiche n'appuie sur aucun bouton
   // (T2b-4, décision 206) les signes de la carte ; au banc, `&signes=0` rend les mots d'avant
   const signes = J2 ? creerSignes() : null, reperes = J2 ? creerReperes() : null;   // (230 e, lot T3-1) ton cœur et la sortie, par-dessus tout
   let signesMontres = signes !== null && !(BANC && q.get('signes') === '0');

@@ -95,6 +95,7 @@ import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleDuCoeur, 
 import { DUREE_MESSAGE, DEFAUTS_QUESTION, REFUS_ECRAN, lireBouton, morsurePasPrise, refusParade } from './textes/ressenti.js';
 import { ligneForme } from './formes.js';
 import { tropLoin, defautPortee, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
+import { solDispute } from './dispute.js';
 import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous, coeurTouche, PORTEE_COEUR } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps, reponseCouture } from './ordres.js';
@@ -1051,8 +1052,8 @@ export function creerControle({
     let m = x >= 0 && y >= 0 && x < W && y < H && vue.proprio[y * W + x] === JOUEUR ? y * W + x : -1;
     if (m < 0) {
       const c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
-      // (la réunion) le sol d'un flocon vide aussi : le bras mort mène d'ordinaire au sien, et un Appel n'y prendrait rien
-      const g = gisementDe(vue, y * W + x), vide = g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] <= 0 && c !== null && gisementDe(vue, c.y * W + c.x) === g;
+      // (la réunion) un flocon vide aussi, sous le doigt ou à son aimant (T2b-20) : le bras mort mène d'ordinaire au sien, et un Appel n'y prendrait rien
+      const g = c !== null ? gisementDe(vue, c.y * W + c.x) : -1, vide = g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] <= 0;
       if (c === null || (!vide && (c.typeAppel !== 'etendue' || c.x !== x || c.y !== y)) || tacheDe(vue, y * W + x) >= 0) return -1;
       let dm = r * r;
       for (let v = Math.max(0, Math.floor(w.y - r)); v <= Math.min(H - 1, Math.floor(w.y + r)); v++) for (let u = Math.max(0, Math.floor(w.x - r)); u <= Math.min(W - 1, Math.floor(w.x + r)); u++) {
@@ -1452,6 +1453,7 @@ export function creerControle({
     const due = tout.candidats[0]?.genre === 'epingle' ? null : attendueSous(w); if (due !== null) return effet(() => ouvrirAttendue(due));   // (T2b-11) une épingle posée passe avant
     // (163 a) la rivale là où on la voit ; visée par rien, elle cède à ce qui est sous le doigt
     const r = rivaleSous(sx, sy, w, tout.candidats), sel = sansRivale(tout), g = tout.candidats.length > 0 ? tout.candidats[0].genre : '';
+    const e = lireDispute(sx, sy, w, r !== null ? tout : sel, r); if (e !== null) return e;   // (260 e)
     if (r !== null) return effet(() => ouvrirRivale(r, w, camera.echelle, tout.candidats));
     const d = douteuse(w, camera.echelle, tout.candidats, dansAnneau(sx, sy)); if (d !== null) return effet(() => ouvrirDouteuse(d, w, camera.echelle, tout.candidats));   // (164 a)
     const formes = sel.candidats.every(c => c.genre === 'structure'), croisee = formes ? lireCroix(sx, sy, w) : null;   // (T2b-1b, 4)
@@ -1485,16 +1487,20 @@ export function creerControle({
     for (let k = C.length - 1; k > 0 && C.length > PUCES; k--) if (C[k].genre === 'structure') C.splice(k, 1);
     return C.slice(0, PUCES);
   }
+  function ouvrirLoupe(sx, sy, candidats) {
+    const r = LOUPE_RAYON;
+    loupe = { x: sx, y: sy, cx: Math.min(Math.max(sx, r), Math.max(r, camera.largeurEcran - r)), cy: Math.min(Math.max(sy, r), Math.max(r, camera.hauteurEcran - r)), rayon: r, facteur: facteurLoupe(camera, j2), candidats: candidats.map(puceDe) };
+  }
+  // (T2b-20, 260 e) le sol libre sous le doigt et une épingle ou une rivale à côté : la loupe, et ses mots ; dans l'anneau de son cœur, c'est elle
+  function lireDispute(sx, sy, w, sel, r) {
+    const C = j2 && genre !== 'croix' && !dansAnneau(sx, sy) ? solDispute(vue, w, camera.echelle, sel, r, cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w)) : null;
+    return C === null ? null : effet(() => { ouvrirLoupe(sx, sy, C); dire('loupe', { souche: C[0].genre === 'epingle' ? 0 : soucheDe(vue, C[0].org) }); });
+  }
   // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat. (163 a) `tout` : la
   // sélection avant sansRivale, dont la rivale à l'aimant garde sa puce sur la feuille de ton corps, plus près du doigt.
   function ouvrirSous(sx, sy, w, sel, tout = sel, sansLoupe = false) {
     // (S1-2c3, 161 e) la croix vise une cellule, sans aimant : rien à grossir ; sous elle, la loupe se rouvrait à chaque Entrée, sans issue
-    if (!sansLoupe && genre !== 'croix' && loupeOuverte(sel, camera.echelle)) {
-      const r = LOUPE_RAYON;
-      loupe = { x: sx, y: sy, cx: Math.min(Math.max(sx, r), Math.max(r, camera.largeurEcran - r)), cy: Math.min(Math.max(sy, r), Math.max(r, camera.hauteurEcran - r)),
-        rayon: r, facteur: facteurLoupe(camera, j2), candidats: sel.candidats.map(puceDe) };
-      direCoeurTenu(sel.candidats[0]); return true;
-    }
+    if (!sansLoupe && genre !== 'croix' && loupeOuverte(sel, camera.echelle)) { ouvrirLoupe(sx, sy, sel.candidats); direCoeurTenu(sel.candidats[0]); return true; }
     if (sel.candidats.length > 0) {
       const c = sel.candidats[0];
       ouvrirFeuille(c, tenirEnPuces([...sel.candidats, ...tout.candidats.filter(q => !sel.candidats.includes(q)), ...cedees(w, camera.echelle, tout.candidats)])); garderSol(w, camera.echelle);
