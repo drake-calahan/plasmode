@@ -60,6 +60,7 @@ import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireL
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
+import { annonce, creerHauteurFeuille, creerVueFeuille } from '../interface/vue-feuille.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
@@ -304,10 +305,12 @@ async function demarrer() {
   // (I8) une caméra du J2 à la page du J2 : les paliers du portrait (§ 5.7)
   const camera = creerCamera({ largeur: W, hauteur: H, j2: J2 });
   const horloge = creerHorloge({ dt: 0.1, ticsMax: 2 });
+  // (décision 226 b) une feuille prend la hauteur de son contenu, et la carte glisse pour montrer le trait qu'elle annonce (vue-feuille.js)
+  const GLISSE = J2, vueFeuille = creerVueFeuille({ camera, reduit: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
   // (S1-2c1, décision 161 a) les places de la barre d'ordres, gardées du chargement du lieu à sa fin ; [] à l'Éveil
   const barre = casesBarre(notions);
   const controle = creerControle({
-    ...(barre.length > 0 ? { hauteurFeuille: () => d.hauteur - d.places.feuille.y } : null),   // (S1-2c1) la barre sous la feuille compte avec elle
+    ...(GLISSE ? { hauteurFeuille: () => NaN } : null),   // (226 b) la carte glisse sous une feuille par vue-feuille.js, et le contrôle ne la bouge plus de lui-même (camera.js, garderAuDessus). Forme d'avant : la distance du bas de l'écran au haut de la feuille, barre comprise
     coeurFixe: lieu.coeurFixe === 1,   // (190 h) toucher un cœur que rien ne déplace le dit
     appelDroit: lieu.appelDroit === 1,   // (205 c) l'aperçu d'un Appel montre le passage que la pose tracera
     seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande
@@ -322,6 +325,7 @@ async function demarrer() {
     confirmerFantome: c => { if (J2) seance.confirmerFantome(c); },
     choisirCarte: choix => { if (J2) seance.choisir(choix); },
   });
+  if (GLISSE) vueFeuille.suivre(controle.gestes);
   // (J2) le carnet d'un lieu de l'acte I après Éveil (carnet.js, creerCarnetActe1), à la forme du carnet du J1 ; (lot
   // I5-dédale) celui d'un lieu de l'acte II (creerCarnetActe2)
   // (sprint S1, lot S1-1d, § 3.3 point 6) avec les annonces du ressenti : une rupture, une épingle usée, le relais d'un cœur
@@ -389,7 +393,8 @@ async function demarrer() {
   }) : null;
   const progressionVue = () => { const H = crochets ? crochets.pioche() : null; return H ? H.progression : 0; };
   const lentilles = creerLentilles({ toile: toile2d }), survol = creerSurvol({ racine, sous: toile2d });   // (décision 211 a) l'aperçu du clic, à la souris, a ses toiles à lui
-  let d = null;
+  const hauteurFeuille = GLISSE ? creerHauteurFeuille({ racine: hud.racine }) : null;
+  let d = null, feuilleNeuve = false;
   function disposer() {
     const w = Math.max(1, racine.clientWidth || innerWidth), h = Math.max(1, racine.clientHeight || innerHeight);
     // (lot U1a, U1-2) la disposition u1 (panneaux Objectif et Menace en haut à gauche) à l'acte I ; l'acte II garde la sienne
@@ -614,10 +619,11 @@ async function demarrer() {
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
     cleNeuve[12] = rencontres ? rencontres.version() + 65536 * propositions.version() : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition
     // (corrections de S1-1f, m6) et un panneau dont la taille mesurée change sous une bulle (ecran-j2.js) : la bulle le quitte
-    let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true;
+    let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true && !feuilleNeuve;
     for (let k = 0; pareil && k < 13; k++) pareil = cle[k] === cleNeuve[k];
     if (pareil) { survol.image(etat, camera, d.e, entreeLentilles.eviterRessenti, sceneVue); return ts; }
     cle.set(cleNeuve); ligneVue = ligne;
+    if (hauteurFeuille !== null) hauteurFeuille.avant(d, etat);   // (226 b)
     // (les entrées de la surcouche et du HUD sont reprises d'un redessin à l'autre, comme le modèle : un redessin n'alloue
     // rien, arbitrage du 08/12, J1-21)
     const actives = emergences.actives(vue, temps, ligne, etat.pause);
@@ -662,6 +668,8 @@ async function demarrer() {
       entreeCarnet.rang = rangJ2; entreeCarnet.page = carnet.pageVue();
       ecranJ2.carnet(entreeCarnet);
     }
+    // (226 b) la feuille écrite prend sa hauteur ; ce que l'écran annonce, à la vue de cette image
+    if (GLISSE) { feuilleNeuve = hauteurFeuille.image(d, m, etat, instantImage); vueFeuille.voir(annonce({ etat, vue, scene: sceneVue, services: ressenti.modele.services, camera, d, m })); }
     return tl;
   }
   // (lot U1d, U1-12) entre la scène et son tracé : les étiquettes de la toile que les puces évitent (les fortes en tête :
@@ -685,7 +693,7 @@ async function demarrer() {
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
-  let dEvitee = null;
+  let dEvitee = null, instantImage = 0;
   const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
@@ -735,7 +743,7 @@ async function demarrer() {
     }
     S.ticsImage.noter(joues);
     // l'écran
-    controle.image(now, rdt);
+    controle.image(now, rdt); instantImage = now; if (GLISSE) vueFeuille.image(now);
     carnet.avancer(temps);
     // (S1-2c1, 161 i) son temps attend la fin de l'ordre, et (S1-2c3, 161 h) celle d'une proposition
     if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null); }

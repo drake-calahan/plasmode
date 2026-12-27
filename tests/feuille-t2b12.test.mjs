@@ -9,6 +9,7 @@ import { creerHud, modeleHud, disposition } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran, deplacer, allerAuPalier, animer } from '../src/interface/camera.js';
+import { casesBarre } from '../src/interface/ordres.js';
 import { TETE_EPINGLE } from '../src/interface/selection.js';
 import { descriptionEveil } from './aides/eveil-trame.mjs';
 import { vueDe } from './aides/viser-163.mjs';
@@ -16,8 +17,7 @@ import { CORPS, AZUR } from './aides/ordres-s2c1.mjs';
 import { mesurer, TAILLES } from '../tools/sondes/feuille-t2b12.mjs';
 
 const V = await import('../src/interface/vue-feuille.js').catch(() => ({})), pas = nom => (typeof V[nom] === 'function' ? V[nom] : () => assert.fail(`${nom} : pas encore`));
-const BARRE = ['appel', 'poussee', 'morsure', 'route', 'coeur', 'lame'].map(nom => ({ nom }));
-const mesure = (e, nom, value) => Object.defineProperty(e, nom, { value, configurable: true });
+const BARRE = casesBarre(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir', 'route', 'relier']);
 const place = e => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: e.offsetHeight ?? 0 });
 
 // ---------------------------------------------------------------- la hauteur
@@ -28,8 +28,8 @@ function page([L, H]) {
   const c = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
   const vue = vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300 }));
   const hauteur = pas('creerHauteurFeuille')({ racine: hud.racine, document }); let t = 1000;
-  return { d, un, document, hauteur, image(etat, haut, fantome = null, ms = 16) {
-    t += ms; hauteur.avant(d, etat); const e = un('feuille'); mesure(e, 'offsetHeight', Math.min(haut, d.feuillePleine?.h ?? Infinity));
+  return { d, un, document, hauteur, image(ouvert, haut, fantome = null, ms = 16) {
+    const etat = { jalons: [], ...ouvert }; t += ms; hauteur.avant(d, etat); const e = un('feuille'); Object.defineProperty(e, 'offsetHeight', { get: () => Math.min(haut, parseFloat(e.style.maxHeight) || Infinity), configurable: true });   // comme un navigateur : la hauteur du contenu, bornée
     const m = modeleHud({ vue, etat, camera: c, disposition: d, notions: ['morsure', 'poussee'] }); hud.image(m); if (fantome !== null) m.fantome = { nom: 'Poussée', texte: fantome, confirmer: 'Confirmer', inactif: false }; ecran.image(m, vue, c, etat, {});
     return hauteur.image(d, m, etat, t);
   } };
@@ -46,7 +46,7 @@ test('226 b : une feuille prend la hauteur de son contenu, pas plus ; au paysage
       else { assert.equal(F.y + F.h, bas, `${ou} : son bas`); assert.equal(F.y - p.d.places.puces.y, avant.y - puces.y, `${ou} : les puces, au-dessus`); assert.equal(parseFloat(p.un('puces').style.top), p.d.places.puces.y, `${ou} : leur rangée`); }
     }
     p.image(POUSSER, 100, 'Pousser · 12 cellules'); const F = p.d.places.feuille, b = p.un('fantome'), hb = parseFloat(b.style.top) + parseFloat(b.style.height);
-    if (p.d.portrait) assert.ok(place(p.un('feuille')).y >= hb && F.y + F.h === place(p.un('feuille')).y + 100, `${ou} : la bande, puis la feuille`); else assert.ok(hb <= F.y && F.y - hb <= F.y - p.d.places.puces.y - p.d.places.puces.h, `${ou} : la bande de l'aperçu touche la feuille`);
+    if (p.d.portrait) assert.ok(place(p.un('feuille')).y >= hb && F.y + F.h === place(p.un('feuille')).y + place(p.un('feuille')).h && F.y + F.h <= avant.y + avant.h, `${ou} : la bande, puis la feuille`); else assert.ok(hb <= F.y && F.y - hb <= F.y - p.d.places.puces.y - p.d.places.puces.h, `${ou} : la bande de l'aperçu touche la feuille`);
     p.image(EPINGLE, 2000); assert.equal(p.d.places.feuille.h, avant.h, `${ou} : jamais plus haute qu'avant, elle défile`);
   }
 });
@@ -88,7 +88,7 @@ test('226 b : la carte glisse au plus court vers la place libre : ni sous la feu
 });
 
 test('226 b : un trait plus grand que la place libre montre d\'abord l\'épingle et la fin du trait', () => {
-  const T = droite(500, -300, 500, 620), q = glisse(T, [[500, 620], [500, 600]], [FEUILLE]);
+  const T = droite(500, -300, 500, 620), q = glisse(T, [[500, 620], [500, 600]], [{ ...FEUILLE, x: 0, l: 1000 }]);
   assert.ok(620 + q.dy < 440 && 620 + q.dy > 380, `l'épingle au-dessus de la feuille, le plus de trait possible derrière elle : ${JSON.stringify(q)}`);
 });
 
@@ -137,18 +137,18 @@ test('226 b, garde-fou, « ça part ailleurs » : un toucher posé pendant le mo
   for (const [L, H, genre] of [[1400, 966, 'souris'], [823, 707, 'souris'], [823, 707, 'doigt']]) {
     const ou = `${L} × ${H}, ${genre}`, d = disposition(L, H, { j2: true, u1: true, barre: BARRE }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
     const E = [{ numero: 3, x: 60, y: 96, t0: 100 }, { numero: 9, x: 44, y: 30, t0: 200 }], vue = vueDe(descriptionEveil({ corps: CORPS, etrangers: [], epingles: E, jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300 }));
-    const c = creerControle({ camera, notions: ['appel', 'poussee'], priorite: true, hauteurFeuille: () => NaN }), M = pas('creerVueFeuille')({ camera, reduit: () => false }); c.trame(vue);
+    const c = creerControle({ camera, notions: ['appel', 'poussee'], priorite: true, hauteurFeuille: () => NaN }), M = pas('creerVueFeuille')({ camera, reduit: () => false }); M.suivre(c.gestes); c.trame(vue);
     let t = 1000; const image = () => { t += 16; c.image(t, 0.016); M.image(t); const f = c.etat().feuille; const px = n => { const e = E.find(q => q.numero === n), q = versEcran(camera, e.x + 0.5, e.y + 0.5); return [q.x, q.y]; };
       M.voir(f === null ? null : { cle: `epingle ${f.numero}`, trait: pas('semer')([], [px(f.numero)]), rects: [d.places.feuille], zone: { x0: 0, y0: 0, x1: L, y1: H - d.marges.bas } }); };
-    const doigt = (phase, q) => { const e = { phase, id: 1, x: q.x, y: q.y, t, genre, bouton: 0 }; M.pointeur(e); c.gestes.pointeur(e); }, tete = e => { const q = versEcran(camera, e.x + 0.5, e.y + 0.5); return { x: q.x, y: q.y - TETE_EPINGLE }; };
+    const doigt = (phase, q) => { c.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre, bouton: 0 }); }, tete = e => { const q = versEcran(camera, e.x + 0.5, e.y + 0.5); return { x: q.x, y: q.y - TETE_EPINGLE }; };
     image(); { const q = tete(E[0]); doigt('bas', q); image(); doigt('haut', q); } image(); assert.equal(c.etat().feuille?.numero, 3, `${ou} : la feuille de la première épingle`);
     for (let k = 0; k < 3; k++) image(); const vu = tete(E[1]), cy = camera.cy; doigt('bas', vu); for (let k = 0; k < 6; k++) image(); assert.equal(camera.cy, cy, `${ou} : le doigt posé, la carte s'arrête`);
     doigt('haut', vu); image(); assert.equal(c.etat().feuille?.numero, 9, `${ou} : le toucher ouvre l'épingle que le joueur voyait sous son doigt`);
   }
   // un toucher sans effet (sur la feuille d'à côté, un survol) : le mouvement finit
-  const s = scene().jouer(4), q = s.pose(); s.M.pointeur({ phase: 'bas', id: 4 }); s.jouer(20); assert.deepEqual(s.pose(), q); s.M.pointeur({ phase: 'haut', id: 4 }); s.jouer(14); assert.ok(s.au()[1] < FEUILLE.y, 'le doigt levé, la carte finit son chemin');
+  const s = scene().jouer(4), q = s.pose(), G = { pointeur() {}, annuler() {} }; s.M.suivre(G); G.pointeur({ phase: 'bas', id: 4 }); s.jouer(20); assert.deepEqual(s.pose(), q); G.pointeur({ phase: 'haut', id: 4 }); s.jouer(14); assert.ok(s.au()[1] < FEUILLE.y, 'le doigt levé, la carte finit son chemin');
   // la fenêtre perd la main pendant l'appui : aucun doigt ne reste noté
-  const r = scene().jouer(4); r.M.pointeur({ phase: 'bas', id: 4 }); r.M.annuler(); r.jouer(20); assert.ok(r.au()[1] < FEUILLE.y);
+  const r = scene().jouer(4); r.M.suivre(G); G.pointeur({ phase: 'bas', id: 4 }); G.annuler(); r.jouer(20); assert.ok(r.au()[1] < FEUILLE.y);
 });
 
 // ---------------------------------------------------------------- sur de vraies parties
@@ -162,5 +162,5 @@ test('226 b : les six ordres d\'une vraie partie, à trois tailles et à deux gr
 
 test('226 b : la page joue ce glissement : le contrôle ne bouge plus la carte de lui-même, un doigt posé et « moins de mouvement » lui arrivent', () => {
   const p = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
-  for (const m of [/creerVueFeuille\(\{[^\n]*prefers-reduced-motion: reduce/, /creerHauteurFeuille\(/, /hauteurFeuille: \(\) => NaN/, /vueFeuille\.image\(now\)/, /vueFeuille\.pointeur\(/, /vueFeuille\.annuler\(/]) assert.match(p, m);
+  for (const m of [/creerVueFeuille\(\{[^\n]*prefers-reduced-motion: reduce/, /creerHauteurFeuille\(/, /hauteurFeuille: \(\) => NaN/, /vueFeuille\.image\(now\)/, /vueFeuille\.suivre\(controle\.gestes\)/, /vueFeuille\.voir\(annonce\(/]) assert.match(p, m);
 });

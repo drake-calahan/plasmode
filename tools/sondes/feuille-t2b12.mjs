@@ -1,10 +1,12 @@
 // Lot T2b-12, point 3 (docs/v2/s1/lot-t2b-12.md) : la part du trait qu'une feuille annonce et que cette feuille couvre, à Premier contact, aux trois tailles de la vraie page.
-//   nice -n 19 node tools/sondes/feuille-t2b12.mjs <a-b> [--json]
+//   nice -n 19 node tools/sondes/feuille-t2b12.mjs <a-b> [--json] [--palier=2] [--glisse]
+// --palier=2 : la carte à deux fois la taille, centrée sur ce que l'ordre vise ; --glisse : la règle de la décision 226 b (src/interface/vue-feuille.js) ; sans elle, celle d'avant (garderAuDessus).
 // Une partie de l'automate à l'écran jusqu'à 1:00, 2:00, 3:00 ou 4:00 selon la graine ; puis des ordres tirés au sort, chacun à deux secondes de l'autre : deux Appels et leur Poussée, une Route, un Relier,
 // le cœur envoyé ailleurs, la Lame en travers d'un bras. À chacun, à chaque taille, un contrôle neuf ouvre la feuille par le même toucher qu'un joueur, la vue finit de glisser, et le trait se lit à l'écran.
 // Une ligne par feuille : { graine, tic, taille, quoi, long : le trait en px, couvert : sa part sous la feuille et sa bande, panneau : sa part sous un panneau ou un bouton, hors : sa part hors de la fenêtre,
 //   epingle : la pointe ou la tête de l'épingle est couverte, glisse : de combien la vue a bougé, en px, feuille : la hauteur de la feuille, contenu : celle que ses lignes demandent }.
-//   cadre : le rectangle du trait et de son épingle, tête comprise, en px (gauche, haut, droite, bas).
+//   cadre : le rectangle du trait et de son épingle, tête comprise, en px (gauche, haut, droite, bas) ; grand : aucune place de la carte ne montrerait tout le trait hors de la feuille et des panneaux ;
+//   retour : la feuille fermée, de combien la vue est loin de son départ, en px.
 // Les hauteurs du texte sont estimées (JEU, LETTRE), sans navigateur ; la vraie page les vérifie.
 import { pathToFileURL } from 'node:url';
 import { avancerPartie, creerPartie, evenements, mondeDe, prendreTrame, rendreTrame, soumettreJoueur } from '../../src/jeu/partie.js';
@@ -18,6 +20,7 @@ import { ordresDans } from '../../src/interface/trace-ordres.js';
 import { TETE_EPINGLE } from '../../src/interface/selection.js';
 import { disposition, modeleHud, zoneFantome } from '../../src/interface/hud.js';
 import { casesBarre } from '../../src/interface/ordres.js';
+import { annonce, couvrants, creerVueFeuille, resserrer, zoneCarte } from '../../src/interface/vue-feuille.js';
 import { lireLieu } from '../automates/scriptes.mjs';
 import { journalDe } from './plaie-211.mjs';
 
@@ -46,7 +49,7 @@ function semer(T) {
 }
 
 /** Une partie, ses ordres tirés au sort, et chaque feuille mesurée. */
-export function mesurer(graine, palier = 1) {
+export function mesurer(graine, palier = 1, { glisse = false } = {}) {
   const source = lireLieu('contact'), fin = INSTANTS[graine % 4], { ordres } = journalDe('contact', graine, null, fin), P = creerPartie(source, { graine, journal: ordres }), m = mondeDe(P), o1 = m.organismes[1], alea = creerAlea(12000 + graine), lecteur = F.creerLecteur(), R = creerRessenti(), S = [];
   const notions = [...source.notions, ...(source.aides ?? [])], barre = casesBarre(notions); let vue = null, derniere = null;
   const tic = n => { for (let k = 0; k < n; k++) { if (avancerPartie(P, 1, { auDela: true }) === 0) return; evenements(P); const t = prendreTrame(P); if (t === null) continue; R.trame(vue = lecteur.lire(t.buffer)); derniere = t.buffer.slice(0); rendreTrame(P, t.buffer); } };
@@ -57,20 +60,27 @@ export function mesurer(graine, palier = 1) {
   const voir = (quoi, geste, lire, ou) => {
     for (const [l, H] of TAILLES) {
       const d = disposition(l, H, { j2: true, u1: true, barre }), camera = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }); redimensionner(camera, l, H, d.marges); poserBoite(camera, boite(vue)); if (palier > 1) { const q = centre(camera, ...xy(ou)); allerAuPalier(camera, palier, q.x, q.y); camera.cible = null; camera.echelle = echellePalier(camera, palier); camera.cx = xy(ou)[0] + 0.5; camera.cy = xy(ou)[1] + 0.5; } let fantome = null, t = 1000;
-      const c = creerControle({ camera, notions, actes: source.actes, priorite: true, appelDroit: source.appelDroit === 1, hauteurFeuille: () => d.hauteur - d.places.feuille.y, lancerFantome: k => { fantome = lancerFantome(P, { ...k }, { mode: 'complet' }); ecrireFantome(P, fantome); } });
-      const suite = () => { c.trame(vue); for (let k = 0; k < 90; k++) { t += 16; c.image(t, 0.016); } };
+      const c = creerControle({ camera, notions, actes: source.actes, priorite: true, appelDroit: source.appelDroit === 1, hauteurFeuille: () => (glisse ? NaN : d.hauteur - d.places.feuille.y), lancerFantome: k => { fantome = lancerFantome(P, { ...k }, { mode: 'complet' }); ecrireFantome(P, fantome); } });
+      const M = creerVueFeuille({ camera }); M.suivre(c.gestes);
+      // ce que la page fait à chaque image (principal.js, ecran) : la feuille prend la hauteur de son contenu, puis la carte glisse
+      const poser = () => { const e = c.etat(); if (glisse) resserrer(d, Infinity); const h = modeleHud({ vue, etat: e, camera, disposition: d, notions, actes: source.actes, priorite: true }), E = d.e ?? 1; if (h.fantome) d.bandeFantome = lignes(h.fantome.texte, (d.portrait ? d.places.feuille.l : d.places.puces.l) - 130 * E, E) * INTERLIGNE * E + 12;
+        if (glisse) { if (h.feuille !== null && !h.question) resserrer(d, hauteurContenu(h.feuille, d, !!h.fantome), !!h.fantome); M.voir(annonce({ etat: e, vue, scene: { ordres: ordresDans({}, vue, e, camera, x => 8 * x.length, E) }, services: R.modele.services, camera, d, m: h })); } return h; };
+      const suite = () => { c.trame(vue); for (let k = 0; k < 90; k++) { t += 16; c.image(t, 0.016); M.image(t); if (glisse && k % 15 === 0) poser(); } };
       const p = { d, genre: d.portrait ? 'doigt' : 'souris', a: (x, y) => centre(camera, x, y),
         clic: q => { for (const phase of ['bas', 'haut']) { t += 40; c.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: p.genre, bouton: 0 }); } suite(); }, glisse: (a, b) => { const g = (phase, q) => { t += 30; c.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: p.genre, bouton: 0 }); }; g('bas', a); for (let k = 1; k <= 6; k++) g('bouge', { x: a.x + (b.x - a.x) * k / 6, y: a.y + (b.y - a.y) * k / 6 }); g('haut', b); suite(); } };
       suite(); const depart = { cx: camera.cx, cy: camera.cy };
       if (geste(c, p) === false) { S.push({ graine, tic: m.tic, taille: l, quoi, rate: c.etat().refus !== null && c.etat().refus !== undefined ? 'refusée' : c.etat().feuille?.genre ?? (c.etat().loupe ? 'loupe' : 'rien') }); continue; }
       if (fantome !== null) relire(); suite();
-      const e = c.etat(), h = modeleHud({ vue, etat: e, camera, disposition: d, notions, actes: source.actes, priorite: true }), f = d.places.feuille, z = lire(camera, ordresDans({}, vue, e, camera, x => 8 * x.length, d.e ?? 1), e);
+      const e = c.etat(), h = poser(), f = d.places.feuille, z = lire(camera, ordresDans({}, vue, e, camera, x => 8 * x.length, d.e ?? 1), e);
       if (fantome !== null && !h.fantome) S.push({ graine, tic: m.tic, taille: l, quoi, rate: 'refusée' });
       else if (z !== null) {
         const E = d.e ?? 1; let bande = null, feuille = h.feuille !== null ? { ...f } : null;
-        if (h.fantome) { const q = d.places.puces; d.bandeFantome = lignes(h.fantome.texte, (d.portrait ? f.l : q.l) - 130 * E, E) * INTERLIGNE * E + 12; bande = zoneFantome(d, {}); if (d.portrait && feuille !== null) { feuille.y = Math.max(f.y, bande.y + bande.h); feuille.h = Math.max(0, f.y + f.h - feuille.y); } }
-        const T = semer(z.trait), B = [...z.trait, ...z.epingle], cadre = [Math.min(...B.map(q => q.x)), Math.min(...B.map(q => q.y)), Math.max(...B.map(q => q.x)), Math.max(...B.map(q => q.y))].map(Math.round), part = g => (T.length === 0 ? 0 : Math.round(1000 * T.filter(g).length / T.length) / 1000), sous = q => dans(q, feuille) || dans(q, bande), Q = d.places, coins = ['objectif', 'menace', 'economie', 'addition', 'tresor', 'pouls', 'lentille', 'moins', 'plus', 'pause', 'vitesse', 'barre'].map(n => Q[n]).filter(Boolean);
+        if (h.fantome) { bande = zoneFantome(d, {}); if (d.portrait && feuille !== null) { feuille.y = Math.max(f.y, bande.y + bande.h); feuille.h = Math.max(0, f.y + f.h - feuille.y); } }
+        const T = semer(z.trait), B = [...z.trait, ...z.epingle], cadre = [Math.min(...B.map(q => q.x)), Math.min(...B.map(q => q.y)), Math.max(...B.map(q => q.x)), Math.max(...B.map(q => q.y))].map(Math.round), part = g => (T.length === 0 ? 0 : Math.round(1000 * T.filter(g).length / T.length) / 1000), sous = q => dans(q, feuille) || dans(q, bande), Q = d.places, coins = ['objectif', ...(h.menace || !glisse ? ['menace'] : []), 'economie', ...(d.panneaux ? [] : ['addition', 'tresor']), 'pouls', 'lentille', 'moins', 'plus', 'pause', 'vitesse', 'barre'].map(n => Q[n]).filter(Boolean);
         S.push({ graine, tic: m.tic, taille: l, quoi, long: T.length, couvert: part(sous), panneau: part(q => !sous(q) && coins.some(r => dans(q, r))), hors: part(q => q.x < 0 || q.y < 0 || q.x >= l || q.y >= H), epingle: z.epingle.some(sous), glisse: Math.round(Math.hypot(camera.cx - depart.cx, camera.cy - depart.cy) * camera.echelle), feuille: feuille === null ? 0 : feuille.h, bande: bande === null ? 0 : Math.round(bande.h), cadre, contenu: h.feuille === null ? 0 : hauteurContenu(h.feuille, d, !!h.fantome) });
+        const r = S.at(-1), Z = zoneCarte(d), caches = [...couvrants(d, h), ...coins], loge = (dx, dy) => [...z.epingle, ...T].every(q => { const p = { x: q.x + dx, y: q.y + dy }; return p.x >= Z.x0 && p.y >= Z.y0 && p.x < Z.x1 && p.y < Z.y1 && !caches.some(o => dans(p, o)); });
+        r.grand = true; for (let dx = -l; dx <= l && r.grand; dx += 10) for (let dy = -H; dy <= H && r.grand; dy += 10) if (loge(dx, dy)) r.grand = false;
+        if (glisse) { r.glisse226 = true; for (let k = 0; k < 6 && (c.etat().feuille || c.etat().fantome); k++) c.bouton('fermer'); suite(); r.retour = Math.round(Math.hypot(camera.cx - depart.cx, camera.cy - depart.cy) * camera.echelle); }
       }
       if (fantome !== null) { annulerFantome(fantome); ecrireFantome(P, fantome); relire(); }
     }
@@ -110,6 +120,6 @@ export function resumer(L) {
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const q = /^(\d+)-(\d+)$/.exec(process.argv[2] ?? ''); if (q === null) { console.error('usage : node tools/sondes/feuille-t2b12.mjs <a-b> [--json]'); process.exit(2); }
-  const L = [], palier = Number(/--palier=(\d)/.exec(process.argv.join(' '))?.[1] ?? 1); for (let g = +q[1]; g <= +q[2]; g++) for (const r of mesurer(g, palier)) { L.push(r); if (process.argv.includes('--json')) console.log(JSON.stringify(r)); }
+  const L = [], glisse = process.argv.includes('--glisse'), palier = Number(/--palier=(\d)/.exec(process.argv.join(' '))?.[1] ?? 1); for (let g = +q[1]; g <= +q[2]; g++) for (const r of mesurer(g, palier, { glisse })) { L.push(r); if (process.argv.includes('--json')) console.log(JSON.stringify(r)); }
   if (!process.argv.includes('--json')) { console.table(resumer(L)); console.log(`${L.filter(r => r.rate).length} feuilles qui ne s'ouvrent pas par ce toucher`); }
 }

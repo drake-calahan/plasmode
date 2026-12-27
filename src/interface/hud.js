@@ -3378,6 +3378,8 @@ export const STYLE = `
 .hud .feuille .action { min-width: 96px; min-height: 48px; padding: 0 14px; }
 .hud .feuille-j2 section.pourquoi { flex: 2 1 0; }
 .hud .feuille-j2 section.decision > div { display: flex; flex-direction: column; gap: 6px; }
+/* (226 b) la feuille a la hauteur de son contenu, et son bas ne bouge pas : ses boutons tiennent à ce bas, une ligne de plus ne les déplace pas sous le doigt */
+.hud .feuille-j2[data-forme="paysage"] section.decision { align-self: flex-end; }
 .hud .feuille .action .apercu { display: block; font-size: var(--t, 14px); font-weight: 400; opacity: 0.8; }
 .hud .action[data-inactif="1"] { color: rgba(236, 229, 208, 0.5); border-style: dashed; border-color: rgba(236, 229, 208, 0.3); background: transparent; }
 .hud .feuille .action[data-tenu="1"] { box-shadow: inset 0 0 0 2px rgba(244, 234, 208, 0.9); }
