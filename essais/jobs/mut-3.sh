@@ -1,0 +1,1 @@
+mkdir /tmp/copie && git ls-files | tar -c -T - | tar -x -C /tmp/copie && node tools/sondes/mutations-t2b4.mjs /tmp/copie --json --seules=F3,F32,F38,F28,F12,C8,B4,B15,X7,K8,P4,A12,N7,D7,L10,M8,G5,G15,R8,U1,W2,W12,W22,W32,W46,W56,F52,F62,G31,A21,S10,S20,O2,O12,Q7 > out/c-mut-3.jsonl
