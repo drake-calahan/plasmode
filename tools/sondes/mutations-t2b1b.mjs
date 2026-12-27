@@ -99,7 +99,8 @@ const MUTATIONS = [
   ['E15', 'l\'écran coupe sans les voisines', BE, 'if (j >= 0) boule[j] = 1; }', 'if (j >= 0) boule[j] = 0; }', branche],
   ['E16', 'l\'écran laisse la coupe au corps', BE, 'if (boule[i] === 0 || !tient(vue, vu, i)) aval.push(i); }', 'if (boule[i] === 0) aval.push(i); }', branche],
   ['E17', 'la règle coupe sans les voisines', BR, 'if (proprio[j] === id && ouvert(monde, id, p, d)) boule[j] = 1; }', 'if (proprio[j] === id && ouvert(monde, id, p, d)) boule[j] = 0; }', branche],
-  ['E18', 'le bras meurt par son milieu', RN, 'cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : 1;', '1;', branche],
+  // (refondu au lot T3-2, décision 242 b : une structure porte les mêmes rangs. Forme d'avant : « cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : 1; »)
+  ['E18', 'le bras meurt par son milieu', RN, 'rendue[i] = pas[i] < 0 ? 1 : Math.min(RANG_MAX, pas[i] - fourche + 1);', 'rendue[i] = 1;', branche],
   ['E19', 'le bras meurt par la fourche', RN, 'pas[i] - fourche + 1)', 'RANG_MAX - pas[i] + fourche)', branche],
   ['E20', 'sous le seuil, une cellule n\'attend pas', CR, '(r > 0) & (rendue[j] > r)', '0', branche],
   ['E21', 'elle fond de tout son rang', RN, 'ri = rendue[i] === 0 ? 0 : 1;', 'ri = rendue[i];', branche],
