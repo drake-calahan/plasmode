@@ -1,6 +1,6 @@
 // PLASMODE v2 — ce qui arrête un Appel (décision 183 du J3, cahier § 0.65) : un bras qui n'avance plus dit pourquoi. Lu dans la seule trame, sans rien demander à
 // la logique : les épingles (champ 9), leur compteur sans progrès et leurs cellules tenues (champ 50), les cœurs (champ 11) qui disent quel corps est relié, les
-// pointes qui butent sur une plaie (champ 53, PL_PLAIE) et quand elle se ferme (champ 28), et à qui est chaque cellule (champ 20). La distance est celle de la règle (les murs se contournent : route.js), qui compte le progrès du bras.
+// pointes qui butent sur une plaie et le sol qu'elle ferme (champ 53, PL_PLAIE et, décision 211-5, PL_SOL_EN_PLAIE) et quand elle se ferme (champ 28), et à qui est chaque cellule (champ 20). La distance est celle de la règle (les murs se contournent : route.js), qui compte le progrès du bras.
 // Une cause à la fois, la première vraie dans l'ordre d'ARRETS : bras coupé, plaie, rivale, mur, usure, une autre épingle d'abord, sucre. Au contact, deux causes se relaient d'un tic à
 // l'autre (la tête meurt, repousse, est barrée) : le premier mot ne s'écrit que s'il est vrai à ce tic et le plus fréquent des huit dernières secondes, et de même
 // entre deux causes qui ont le même remède. (Décision 187 a, § 0.69) Dès que la cause vraie demande autre chose au joueur, elle n'attend plus qu'une demi-seconde.
@@ -10,9 +10,9 @@
 // ses pointes sont mieux placées (`place`). Dans le monde, 9 de ces bras sur 10 ont du sucre à leur pointe : « il attend du sucre » y était faux (tools/sondes/causes-208.mjs).
 // (Décision 208, lot T2b-4) `causes` : ce qui retient chaque bras à cet instant, avant que ces délais courent : la souris, le doigt et la feuille répondent tout de suite, la carte attend.
 // Un bras arrivé par une part qui vit d'un second cœur (`seule`) ne tient pas son flocon : il ne manque de rien, et ne finit jamais.
-// Mesure contre le monde : tools/sondes/arret-183.mjs, arret-187.mjs et sucre-190.mjs.
+// Mesure contre le monde : tools/sondes/arret-183.mjs, arret-187.mjs et sucre-190.mjs ; la plaie, plaie-211.mjs.
 import {
-  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
+  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, PL_SOL_EN_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
 } from './lecteur-trame.js';
 import { corpsMarque, corpsQuiTient, distancesVers, INATTEIGNABLE } from './route.js';
 import { estReste } from './vue-ecran.js';
@@ -89,8 +89,8 @@ export function creerArrets() {
     }
     return fin;
   }
-  // dans S : ce qui arrête à cet instant le bras de la ligne l ; null s'il est arrivé, ou sans corps relié. `bute`, `fin` : une pointe de sa tête bute sur une plaie, et
-  // le tic où la plus longue se ferme ; `apres` : le numéro de l'épingle qui passe d'abord, devant celle-ci, 0 sinon
+  // dans S : ce qui arrête à cet instant le bras de la ligne l ; null s'il est arrivé, ou sans corps relié. `bute`, `fin` : une plaie ferme sa tête, et le tic où elle s'ouvre : celle qu'une de ses
+  // pointes vise (la plus longue) ; ou, sans pointe (décision 211-5), celle qui ferme toutes les cellules libres où il pousserait (la première à se fermer) ; `apres` : le numéro de l'épingle qui passe d'abord, devant celle-ci, 0 sinon
   function juger(vue, l, relie, apres) {
     const { N, W, proprio: P, tic } = vue, D = l.dist;
     S.cause = null; S.bute = false; S.fin = 0; S.org = 0; S.rang = apres; S.reste = false;
@@ -103,7 +103,7 @@ export function creerArrets() {
     if (!coupe && tete >= INATTEIGNABLE) { S.cause = 'mur'; return; }
     // une pointe de sa tête bute sur une plaie : rien n'y pousse, même quand une cellule voisine est libre. Sinon, les cellules plus proches de l'Appel que sa tête :
     // à une rivale, ou libres ; en diagonale, un coin tenu ferme le pas (croissance.js, demander)
-    let libres = 0, barrees = 0;
+    let libres = 0, barrees = 0, plaies = 0, ouvre = 0;
     voisines.fill(0);
     for (let i = 0; i < N; i++) {
       if (P[i] !== JOUEUR || D[i] !== tete || relie[i] === 0) continue;
@@ -114,15 +114,21 @@ export function creerArrets() {
         if (!(D[j] < tete)) continue;
         const a = P[y * W + x + VX[v]], b = P[(y + VY[v]) * W + x], coin = v < 4 ? 0 : rivale(a) ? a : rivale(b) ? b : 0;
         if (rivale(P[j]) || coin !== 0) { barrees++; voisines[rivale(P[j]) ? P[j] : coin]++; } else if (P[j] !== 0 || (v >= 4 && (a === PROPRIO_MUR || b === PROPRIO_MUR))) continue;
+        else if ((vue.porteeLame[j] & PL_SOL_EN_PLAIE) !== 0) { const f = finPlaie(vue, x + VX[v], y + VY[v]); plaies++; if (f > 0 && (ouvre === 0 || f < ouvre)) ouvre = f; }
         else libres++;
       }
     }
+    if (!S.bute && plaies > 0 && libres === 0) { S.bute = true; S.fin = ouvre; }
     if (coupe) { S.cause = 'coupe'; return; }
     if (S.bute) { S.cause = 'plaie'; return; }
     if (libres === 0 && barrees > 0) { S.cause = 'rivale'; for (let o = 1; o < voisines.length; o++) if (voisines[o] > voisines[S.org]) S.org = o; return; }
-    let n = 0;
-    for (let i = 0; i < N; i++) if (tic - mort[i] < ARRET_USURE && D[i] <= tete + PRES_TETE) { n += grises[i]; S.org = tueuse[i]; }
-    S.cause = S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'; S.reste = n > 0;
+    // (décision 203 d) un reste reprend vie avec un second cœur, ou recousu : ce qui touche maintenant la place des mortes compte d'abord, puis ce qui les touchait
+    let n = 0, ici = 0, vues = 0;
+    for (let i = 0; i < N; i++) if (tic - mort[i] < ARRET_USURE && D[i] <= tete + PRES_TETE) {
+      n += grises[i]; S.org = tueuse[i];
+      for (let v = 0; v < 8; v++) { const j = i + VY[v] * W + VX[v]; if (P[j] === S.org) { vues++; ici += estReste(vue, j) ? 1 : -1; } }
+    }
+    S.cause = S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'; S.reste = (vues > 0 ? ici : n) > 0;
   }
   // le progrès de la ligne l, celui de la règle (intention.js, progresser) sans ses attentes sous une Poussée ou derrière une épingle « d'abord » : un record de la
   // tête, ou une cellule tenue de plus. Une épingle vue pour la première fois (une partie reprise) garde le compte de la règle. Puis la cause de ce tic
@@ -158,6 +164,7 @@ export function creerArrets() {
     if (cause !== l.vraie) { l.vraie = cause; l.depuis = tic; }
     if (d.cause === 'plaie' && S.bute) d.fin = S.fin;   // relu à chaque tic : une plaie neuve a pu s'ouvrir sur l'ancienne
     if (d.cause === 'dabord' && S.rang !== 0) { d.rang = S.rang; d.place = S.place; }   // de même : une épingle levée change le numéro des suivantes
+    if (d.cause === 'usure' && S.cause === 'usure' && S.org === d.org) d.reste = S.reste;   // (203 d) de même : le reste a repris vie, ou l'inverse
     if (d.cause !== null && remede(cause, S.place) !== remede(d.cause, d.place)) {
       if (tic - d.t0 < ARRET_LU || (tic - l.depuis < ARRET_SURE && !(d.cause === 'plaie' && d.fin <= tic))) return;   // une plaie fermée ne se dit plus
     } else if ((d.cause !== null && tic - d.t0 < ARRET_TENUE) || (cause !== null && cause !== 'coupe' && !frequente(l, tic, cause))) return;

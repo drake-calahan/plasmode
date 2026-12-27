@@ -16,6 +16,7 @@ import { auDeces } from '../../src/logique/monde.js';
 import { matiereOrganisme } from '../../src/logique/bilan.js';
 import { plafondCoeur } from '../../src/logique/coeur.js';
 import { prixExpression } from '../../src/logique/evolution/expression.js';
+import { TERRITOIRE } from '../../src/logique/territoire.js';
 import { CAUSES_RUPTURE as C } from '../../src/logique/trame-format.js';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan, PLANS } from './plans-contact.mjs';
@@ -77,10 +78,13 @@ export function creerLivre({ sur = null } = {}) {
     if (ev.some(e => e.type === 'coeurDeplace' && e.org === J && e.cause === 'commande') && per >= 2 && tresorAvant - (org.etat.coeurs[0]?.tresor[0] ?? 0) > 1) { ajouter('coeur', -2); per -= 2; }
     const famille = i => (rAvant[i] === 1 ? 'rendue' : dAvant[i] >= 0 ? 'delie' : 'maigre'), kM = m.dt / K.tauTissu, comp = K.composition[0], perdu = 1 - K.recyclage;
     const W = [], F = []; let sW = 0, sF = 0; const mort = new Map(morts);
+    // (T2b-1c, troisième réunion) un tissu qui fond dans le territoire d'une autre fond une fois et demie plus vite (l'attrition, territoire.js), et sous la lampe selon elle : son poids aussi. Avant,
+    // le livre l'oubliait ; depuis que l'Appel va droit chez Azur, un morceau coupé y pesait un cinquième de trop peu
+    const ailleurs = i => { const q = m.territoire[i]; return (q !== 0 && q !== 255 && q !== J ? TERRITOIRE.attrition : 1) * (m.lampe[i] === 0 ? 1 : m.lampe[i] / 10); };
     for (let i = 0; i < m.N; i++) {
       if (pAvant[i] !== J) continue;
       const mi = mAvant[i], cause = mort.get(i);
-      let w = cause === undefined || cause === C.atrophie || cause === C.usure || cause === C.morsure ? (rAvant[i] === 1 ? mi * 0.2 : Math.max(0, mi - (cause === undefined ? m.cible[i] : 0)) * perdu) * kM * comp : 0;
+      let w = cause === undefined || cause === C.atrophie || cause === C.usure || cause === C.morsure ? (rAvant[i] === 1 ? mi * 0.2 : Math.max(0, mi - (cause === undefined ? m.cible[i] : 0)) * perdu * ailleurs(i)) * kM * comp : 0;
       if (cause === C.atrophie || cause === C.usure || cause === C.morsure) w += perdu * comp * Math.min(mi, K.mMort);
       if (w > 0) { W.push([i, w]); sW += w; }
       const f = cause === undefined ? Math.max(0, 1 - m.sat[i] / K.sFaim) * mi : 0; if (f > 0) { F.push([i, f]); sF += f; }

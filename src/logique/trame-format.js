@@ -39,15 +39,18 @@
 // Float32 × 44) le suit, à 79·N + 18 284.
 // Décision 182 (c) (cahier du J3, § 0.64 ; lot T2b-1a) : le champ 56 (Chemins de la Poussée, Int32 2 × 30) suit le champ 55, à 79·N + 18 460 ; la trame
 // fait 79·N + 18 700 octets.
-// Décision 218 (cahier du J3, § 0.100 ; lot T2b-10) : le champ 57 (Ce qui nourrit son cœur, Uint8 × N, Int32 8 × 3, Int32 × 1) suit le champ 56, à 79·N + 18 700 ; la trame fait
-// 80·N + 18 800 octets.
+// Décision 203 (d) (cahier du J3, § 0.85 ; lot T2b-5) : le champ 58 (Seconds cœurs et cœur pressé, Int32 8 × 8 puis Int32 × 6) suit le champ 56, à 79·N + 18 700.
+// Décision 199 (b) (cahier du J3, § 0.81 ; lot T2b-1c) : le champ 59 (Passages des Appels, Int32 6 × 18 ; 57, à un autre lot) suit le champ 58, à 79·N + 18 980 ;
+// la trame fait 79·N + 19 412 octets.
+// Décision 218 (cahier du J3, § 0.100 ; lot T2b-10) : le champ 57 (Ce qui nourrit son cœur, Uint8 × N, Int32 8 × 3, Int32 × 1) suit le champ 59, à 79·N + 19 412 ; la trame fait
+// 80·N + 19 512 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 57 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49 et 51 à 57 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 59 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49, 51 à 56, 58, 59 et 57 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -122,6 +125,10 @@ const CHAMPS = [
   [55, 'comptes', 'Comptes du gain', [['comptes', 'Float32', 1, 44]]],
   // champ 56 (décision 182 c) : le chemin de la Poussée du joueur en cours, et celui de l'aperçu
   [56, 'cheminsPoussee', 'Chemins de la Poussée', [['cheminsPoussee', 'Int32', 2, 30]]],
+  // champ 58 (décision 203 d) : les parts coupées de leur cœur à qui la règle promet un second cœur, les seconds cœurs nés des rivales, et ta force contre le cœur visé
+  [58, 'seconds', 'Seconds cœurs et cœur pressé', [['seconds', 'Int32', 8, 8], ['presse', 'Int32', 1, 6]]],
+  // champ 59 (décision 199 b) : par épingle du joueur, dans l'ordre du champ 9, le bout du bras qui la sert et le passage qu'il suit
+  [59, 'passages', 'Passages des Appels', [['passages', 'Int32', 6, 18]]],
   // champ 57 (décision 218) : tant que le cœur de la rivale visée est en vue, les flocons qui le nourrissent et le chemin du sucre jusqu'à lui ; et ce qu'en laisserait la coupe de l'aperçu
   [57, 'repas', 'Ce qui nourrit son cœur', [['repas', 'Uint8', 0, 1], ['repasFlocons', 'Int32', 8, 3], ['repasPhrase', 'Int32', 1, 1]]],
 ];
@@ -131,8 +138,8 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 80·N + 18 800 (décision 218, champ 57 ; avant :
- * 79·N + 18 700, décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 80·N + 19 512 (décision 218, champ 57 ; avant :
+ * 79·N + 19 412, décisions 203 d et 199 b, champs 58 et 59 ; avant : 79·N + 18 700, décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
  * 79·N + 18 248, décision 172 c, champs 52 et 53 ; avant :
  * 78·N + 18 104, décision 162 e, champ 51 ; avant :
  * 78·N + 18 080, sprint S1, champs 48 et 49 ;
@@ -144,16 +151,16 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 80 * W * H + 18800;
+  return 80 * W * H + 19512;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 57 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 59 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49 et 51 à 57), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49, 51 à 56, 58, 59 et 57), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -371,10 +378,10 @@ export const RE_POULS = Object.freeze([2, 4, -1]);
  * (VO_SIEGE : VO_BRECHE la brèche de l'objectif coupée, etatJ2.brecheC ; VO_ASSIEGEE la souche assiégée, assiegee de
  * traiter.js, la règle même du siège, décision 86 a). (Décision 194, point 4) À partir du bit VO_FAIMS : un de plus que les pas de ce compte où ce cœur n'avait rien
  * à manger, comptés par la règle au pas même (coups.js, noterFaims) ; 0, inconnu : un lieu sans la donnée `conduite: 1`, ou un compte qui courait dans une sauvegarde
- * d'avant. −1 partout hors de l'objectif rivale. */
-export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2, VO_FAIMS = 2;
-/** Les pas de faim du compte, lus dans la case VO_SIEGE ; négatif : inconnu. */
-export const faimsDe = siege => (siege >> VO_FAIMS) - 1;
+ * d'avant. (Décision 210-1, lot T2b-7) VO_REDESCEND : le dernier pas de ce compte n'a rien compté, il redescend. −1 partout hors de l'objectif rivale. */
+export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2, VO_FAIMS = 2, VO_REDESCEND = 256;
+/** Les pas de faim du compte, lus dans la case VO_SIEGE, entre VO_ASSIEGEE et VO_REDESCEND ; négatif : inconnu. */
+export const faimsDe = siege => (siege < 0 ? -1 : ((siege & (VO_REDESCEND - 1)) >> VO_FAIMS) - 1);
 /** Champ 50, ordres et routes (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; écrit par trame.js) : une ligne par épingle du joueur,
  * dans l'ordre du champ 9 (0 partout sans épingle, sauf les jalons et OR_RESTE à −1). OR_ORDRE le type de l'épingle (1
  * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure, 6 Tenir, 7 Relier) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
@@ -389,9 +396,10 @@ export const faimsDe = siege => (siege >> VO_FAIMS) - 1;
  * OR_NB_JALONS et OR_SEUIL ses cellules, OR_X1 à OR_X1 + 3 les deux bouts (x, y, x2, y2), OR_X1 + 4 à + 6 ses pas depuis le premier bout
  * (PAS_X ; OR_NB_JALONS + 1 pas, 21 au plus), OR_TENUES à 0, et OR_TENU, la case du dernier jalon (décision 164 f, tâche S1-2a3 ; −1 avant) : 1, le passage
  * est ouvert et cet Appel le tient (OR_RESTE −1 : il ne s'use plus ; OR_JALON sous OR_NB_JALONS : des cellules meurent et se repoussent) ; 0, il se
- * pousse encore, ou de nouveau. */
+ * pousse encore, ou de nouveau. (Décision 212 a, lot T2b-7) Un Appel (Explorer) ou une Morsure écrit à OR_SUIT, la case du x du quatrième jalon, le cœur de rivale qu'il vise
+ * (viser-coeur.js) : 1, l'épingle le suit ; 0, il est sorti de la vue du joueur, elle reste où il l'a vu ; −1, elle ne vise aucun cœur. Le type (OR_ORDRE) se lit d'abord. */
 export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_PROGRES = 4, OR_JALON = 5, OR_NB_JALONS = 6,
-  OR_X1 = 7, OR_TENU = 14, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
+  OR_X1 = 7, OR_SUIT = 13, OR_TENU = 14, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
 /** Champ 48, échéances (sprint S1, docs/v2/s1/SPEC.md § 2.11 et § 2.16 ; écrit par trame.js) : ce qui est daté, le plus tôt
  * d'abord (puis genre, puis x) ; une ligne vide a le genre 0, et 0 partout. EC_GENRE (GENRES_ECHEANCE), EC_DEBUT et EC_EFFET
  * des tics, EC_X et EC_Y la cellule, EC_ETAT selon le genre. Faim (4, le seul écrit au lot S1-1c) : une ligne par cœur
@@ -424,8 +432,11 @@ export const CM_PAS = 0, CM_PREMIER = 1, CM_LARGEUR = 9, CM_LIGNES = 4, CM_ORDON
  * qui passe ici est accepté chez une rivale ; PL_BOUT, un trait qui commence ou finit ici l'est ; PL_BRAS, la cellule est dans le couloir d'une de ses
  * Morsures qui a pris. Ces trois-là, 0 partout tant que la coupe n'est pas ouverte. PL_PLAIE (décision 185 ; coupe.js, plaiesVisees) : cette pointe du joueur vise
  * une cellule où une plaie refuse une naissance ; seulement sur ses cellules, et pour dire ce qui arrête un Appel : aucune conduite ne le lit. PL_RENDUE (décision
- * 204 a ; rendre.js, cellulesRendues) : cette cellule du joueur est d'un bras qui se rétracte ; aucune Poussée n'en part, et ce bras-là n'est pas « déjà là ». */
-export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8, PL_RENDUE = 16;
+ * 204 a ; rendre.js, cellulesRendues) : cette cellule du joueur est d'un bras qui se rétracte ; aucune Poussée n'en part, et ce bras-là n'est pas « déjà là ». PL_SANS_APPEL (décision
+ * 205 c ; intention.js, cellulesSansAppel) : aucun nouvel Appel du joueur ne part de cette cellule à lui, déliée ou d'un bras qui se rétracte ; seulement dans un lieu où
+ * l'Appel va droit, et pour que l'aperçu montre le bras qui servira : aucune conduite ne le lit. PL_SOL_EN_PLAIE (décision 211-5 ; coupe.js, solEnPlaie) : une plaie refuse ici toute
+ * naissance ; sur les cellules libres, visées ou non, et pour dire ce qui arrête un Appel, ou qu'un Appel ne recoud pas encore : aucune conduite ne le lit. */
+export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8, PL_SANS_APPEL = 16, PL_SOL_EN_PLAIE = 32, PL_RENDUE = 64;   // (221 e : PL_RENDUE valait 16 dans T2b-4 seul)
 /** Champ 54, coups du joueur sur la rivale visée (décision 194 d ; mesuré par coups.js, écrit par trame.js), depuis le début de la partie : CJ_COUPES ses
  * coupes acceptées chez elle, −1 si leur nombre est inconnu (une partie reprise d'une sauvegarde d'avant ce champ) ; CJ_TUEES les cellules qu'elles ont tuées ;
  * CJ_UTILES celles qui ont pris du S à l'un de ses cœurs. Puis deux coups, chacun son genre (GENRES_COUP ; 0 aucun), son tic (−1) et le S qu'il a pris, en
@@ -463,6 +474,28 @@ export const PP_EPINGLE = 0, PP_N = 1, PP_FAITES = 2, PP_PRIX = 3, PP_PAYE = 4, 
 export const RP_COEUR = 9, RP_MASQUE = 15, RP_RESTE = 4;
 export const RF_NUMERO = 0, RF_CELLULE = 1, RF_APRES = 2, RF_LARGEUR = 3, RF_LIGNES = 8;
 export const PHRASES_LAME = Object.freeze({ rien: 0, plus: 1, encore: 2, pasVu: 3, dejaPlus: 4 });
+/**
+ * Champ 58, `seconds` (décision 203 d du J3), 8 lignes : les parts d'un corps coupées de leur cœur à qui la règle promet un second cœur (coeur.js, `partsPromises`), puis les cœurs
+ * nés des parts des rivales (ceux du joueur sont au champ 11). Organisme (SC_ORG, 0 : ligne vide), état (SC_ETAT, ETATS_SECOND), place (SC_X, SC_Y : où il naîtra, ou bat), tic où il naîtra
+ * si rien ne change (SC_TIC), cellules de la part (SC_CELLULES), 1 si le joueur les voit toutes (SC_ENTIERE), 1 si une coupe l'a détachée (SC_COUPEE ; 0 : elle s'est usée ou rompue).
+ * D'une rivale, rien que le joueur ne voie : une part sans une cellule révélée n'a pas de ligne, SC_CELLULES ne compte que les révélées, et la place est la révélée la plus proche.
+ */
+export const SC_ORG = 0, SC_ETAT = 1, SC_X = 2, SC_Y = 3, SC_TIC = 4, SC_CELLULES = 5, SC_ENTIERE = 6, SC_COUPEE = 7, SC_LARGEUR = 8, SC_LIGNES = 8;
+/** attend : il naîtra à SC_TIC ; sansFlocon : aucun flocon sous la part, il ne naîtra pas tant que c'est vrai ; plein : quatre cœurs déjà ; ne : il bat, et son vrai cœur aussi ; compte : il bat, son
+ * vrai cœur est mort, et celui-ci compte pour la merci (traiter.js, coeurCompte). */
+export const ETATS_SECOND = Object.freeze({ attend: 1, sansFlocon: 2, plein: 3, ne: 4, compte: 5 });
+/**
+ * Champ 58, `presse` (décision 203 d) : contre le cœur du champ 51, une fois vu, la cellule de la rivale (PR_X, PR_Y) qui le touche et que tes cellules sont le plus près de faire céder ;
+ * combien de tes cellules la touchent (PR_CELLULES), leur force et sa tenue au dernier pas de contact, en centièmes de S par seconde (PR_FORCE, 0 au moins ; PR_TENUE), et 1 si la force
+ * passe la tenue (PR_PRESSE) : ce pas compte pour la merci (traiter.js). −1 partout sinon.
+ */
+export const PR_X = 0, PR_Y = 1, PR_CELLULES = 2, PR_FORCE = 3, PR_TENUE = 4, PR_PRESSE = 5, PR_LARGEUR = 6;
+
+/** Champ 59, passages des Appels (décision 199 b ; passage.js) : une ligne par épingle du joueur, dans l'ordre du champ 9. PS_TETE_X, PS_TETE_Y, le bout du bras qui la sert : la cellule du
+ * corps d'où il la rejoint au plus court, le long de son passage ; PS_PREMIER et la suite, les sommets de ce passage (x, y), de son départ à l'épingle, PS_SOMMETS au plus : une ligne
+ * brisée, droite entre deux sommets. −1 au-delà, et partout pour une épingle sans passage : une Route, un Relier (le champ 50 les porte), une Morsure, un lieu où un Appel ne va pas
+ * droit (`appelDroit`). Ceux des rivales n'y sont pas : le joueur ne voit pas où elles vont. */
+export const PS_TETE_X = 0, PS_TETE_Y = 1, PS_PREMIER = 2, PS_SOMMETS = 8, PS_LARGEUR = 18, PS_LIGNES = 6;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
@@ -541,6 +574,9 @@ export const EVENEMENTS = Object.freeze({
   // décision 161 (k) du J3 (tâche S1-2c3) : l'Appel du joueur posé sur une odeur suit le flocon révélé ; a1 l'épingle (0 : une cible qui attend
   // la fin de son verrou), a2 le numéro du gisement dans le lieu, a3 sa nouvelle cible (y·L + x)
   odeurSuivie: 66,
+  // décision 212 (a) du J3 (lot T2b-7) : le cœur d'une rivale que visait un ordre du joueur sort de sa vue ; a1 l'épingle (0 : une cible qui attend la fin de son verrou), a3 la
+  // case où elle reste, la dernière où il l'a vu (y·L + x)
+  coeurHorsDeVue: 67,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -662,7 +698,7 @@ const CODES = Object.freeze({
   causesDeplacement: CAUSES_DEPLACEMENT, objectifs: OBJECTIFS, typesStructure: TYPES_STRUCTURE,
   genresIntention: GENRES_INTENTION, categoriesMarque: CATEGORIES_MARQUE, causesJeton: CAUSES_JETON, actesSort: ACTES_SORT,
   causesRupture: CAUSES_RUPTURE, genresEcheance: GENRES_ECHEANCE, causesRelier: CAUSES_RELIER,
-  genresAnnonce: GENRES_ANNONCE, causesHumeur: CAUSES_HUMEUR,
+  genresAnnonce: GENRES_ANNONCE, causesHumeur: CAUSES_HUMEUR, etatsSecond: ETATS_SECOND,
 });
 
 // ---- Codages en bits (tailles de la révision 3) ----

@@ -66,6 +66,8 @@ export const ligneAutodigestion = a => `· autodigestion du sel ${dixieme(a)} S`
 export const BOUTON_DEPLACER = 'Déplacer le cœur';
 // (Lot I5-carmin-b, décision 145 h, voie P2) la feuille de l'épingle qui attend la nouvelle cible de [Remplacer]
 export const LIGNE_REMPLACER = 'Touche la nouvelle cible de l\'épingle.';
+/** (Décision 211-4) La même ligne pour l'épingle qui garde un ordre à elle, par son type (TYPES_EPINGLE) : une Morsure (5) vise la rivale, un Tenir (6) ton corps. */
+export const LIGNES_REMPLACER = gele({ 5: 'Touche la rivale là où ta Morsure doit mordre.', 6: 'Touche ton corps, ou un flocon que tu tiens : ton Tenir y va.' });
 /** (Lot I2b) Les lignes de l'état transitoire de [Déplacer le cœur] (§ 3.3, Choix) : la cible attendue, et le refus écrit
  * d'un toucher hors du corps (« hors du corps »), qui annule. */
 export const LIGNES_DEPLACER = gele({

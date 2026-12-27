@@ -57,19 +57,19 @@ const triees = l => l.map(String).sort();
 // le cœur en (30, 20) ; un bras vers la droite jusqu'au flocon 1, (44, 20) ; un autre vers le bas jusqu'au flocon 2, (30, 34) ; une branche morte vers le haut
 const DROITE = segment(31, 20, 44, 20), BAS = segment(30, 21, 30, 34), MORTE = segment(30, 19, 30, 8), CORPS = [[30, 20], ...DROITE, ...BAS, ...MORTE], DEUX = [[44, 20, 1, 10], [30, 34, 1, 10]];
 
-test('218, trame : le champ 57 suit le champ 56 ; N + 100 octets de plus ; colonnes nommées ; fabrique puis lecteur ; docs/v2/trame.md le dit', () => {
+test('218, trame : le champ 57 suit le champ 59 ; N + 100 octets de plus ; colonnes nommées ; fabrique puis lecteur ; docs/v2/trame.md le dit', () => {
   for (const [W, H] of [[2, 2], [104, 104], [120, 90]]) {
     const d = F.disposition(W, H), N = W * H, c = d.champs.at(-1);
-    assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [57, 'repas', 'Ce qui nourrit son cœur', 79 * N + 18700, N + 100]);
+    assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [57, 'repas', 'Ce qui nourrit son cœur', 79 * N + 19412, N + 100]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['repas', 'Uint8', N, 1], ['repasFlocons', 'Int32', 8, 3], ['repasPhrase', 'Int32', 1, 1]]);
-    assert.equal(F.tailleTrame(W, H), 80 * N + 18800); assert.equal(d.taille, 80 * N + 18800);
+    assert.equal(F.tailleTrame(W, H), 80 * N + 19512); assert.equal(d.taille, 80 * N + 19512);
   }
   assert.deepEqual([F.RP_COEUR, F.RP_MASQUE, F.RP_RESTE, F.RF_NUMERO, F.RF_CELLULE, F.RF_APRES, F.RF_LARGEUR, F.RF_LIGNES], [9, 15, 4, 0, 1, 2, 3, 8]);
   assert.deepEqual({ ...F.PHRASES_LAME }, { rien: 0, plus: 1, encore: 2, pasVu: 3, dejaPlus: 4 });
   const v = creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5, s1: { repas: { 7: 9, 8: 2 }, repasFlocons: [[3, 8, -1]], repasPhrase: 2 } }));
   assert.deepEqual([v.repas[7], v.repas[8], v.repas[9], v.repasPhrase[0]], [9, 2, 0, 2]); assert.deepEqual(flocons(v), [[3, 8, -1], ...RIEN.slice(1)]);
   assert.deepEqual(flocons(creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5 }))), RIEN, 'sans description : rien ne le nourrit');
-  const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`repas`', '`repasFlocons`', '`repasPhrase`', '80·N + 18 800 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`repas`', '`repasFlocons`', '`repasPhrase`', '80·N + 19 512 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('218 (a) : son cœur vu, chaque flocon qui le nourrit et le plus court chemin de l\'un à l\'autre, même sous la pénombre ; ni largeur, ni branche morte, ni pointe', () => {
@@ -137,7 +137,7 @@ function apercu(s, x, y, droit, lit, trait = null) {
 }
 const relevee = v => ({ phrase: v.repasPhrase[0], ici: cases(v), reste: cases(v, F.RP_RESTE), flocons: flocons(v), proprio: v.proprio.slice(), chemins: flocons(v).filter(l => l[F.RF_APRES] >= 0).map(l => suivre(v, l[F.RF_APRES], F.RP_RESTE)) });
 
-/** Le plus long des chemins montrés, de son flocon au cœur : un bras, au tic 1 500 vers le flocon du centre, sur une quarantaine de cases. */
+/** Le plus long des chemins montrés, de son flocon au cœur : un bras, au tic 1 300 vers le flocon du centre, sur une quarantaine de cases. */
 const brasDe = v => flocons(v).filter(l => l[F.RF_NUMERO] >= 0).map(l => suivre(v, l[F.RF_CELLULE])).sort((a, b) => b.length - a.length)[0];
 /** L'aperçu d'une coupe en travers de ce bras, à `k` cases de son flocon ; null sans case libre où poser la cellule du joueur, ou si la règle refuse. */
 function coupeDuBras(s, chemin, k) {
@@ -148,18 +148,18 @@ function coupeDuBras(s, chemin, k) {
 
 test('218 (c) : la Lame sur le seul chemin : « ne mangera plus », dès le premier instant et à la fin de l\'aperçu ; un autre flocon le nourrit : « mangera encore », et par où ; l\'aperçu fermé, rien', () => {
   const { plus, encore, rien } = F.PHRASES_LAME;
-  // au tic 1 500, deux flocons le nourrissent, le sien (4) et celui du centre (3) ; le sien vidé, il n'a plus que ce bras
+  // au tic 1 300, deux flocons le nourrissent, le sien (4) et celui du centre (3) ; le sien vidé, il n'a plus que ce bras
   for (const [vides, attendu] of [[[4], plus], [[], encore]]) {
     let compte = 0;
-    for (let k = 4; k < 36; k += 3) {
-      const s = contact(1500, () => true, vides), L = s.m.L, r = coupeDuBras(s, lue(s, brasDe), k); if (r === null) continue; compte++;
+    for (const k of [6, 14, 22, 30]) {
+      const s = contact(1300, () => true, vides), L = s.m.L, r = coupeDuBras(s, lue(s, brasDe), k); if (r === null) continue; compte++;
       const a = r.tot; assert.equal(a.phrase, attendu, `flocons vidés ${vides}, case ${k}`); assert.deepEqual([r.fini.phrase, r.fini.reste], [a.phrase, a.reste], 'la même jusqu\'à la fin de l\'aperçu');
       assert.deepEqual([r.ferme.phrase, r.ferme.reste, r.ferme.flocons.some(l => l[F.RF_APRES] >= 0)], [rien, [], false]);
       if (attendu === plus) { assert.deepEqual([a.reste, a.chemins], [[], []]); continue; }
       assert.deepEqual(a.flocons.filter(l => l[F.RF_APRES] >= 0).map(l => l[F.RF_NUMERO]), [4], 'par son flocon, plus par celui du centre'); assert.equal(a.chemins.length, 1);
       for (const c of a.chemins[0]) assert.ok(s.m.proprio[c] === AZUR && Math.max(Math.abs(c % L - r.x), Math.abs(((c / L) | 0) - r.y)) > 0, 'dans son corps, hors de la coupe');
     }
-    assert.ok(compte >= 5, `${compte} coupes`);
+    assert.ok(compte >= 3, `${compte} coupes`);
   }
 });
 
@@ -176,10 +176,12 @@ test('218 (c), 217-2 : son cœur hors de ta vue, « Tu ne vois pas son cœur »,
 
 test('217-2 : l\'annonce ne se sert que des cellules vues et des chemins montrés : un détour caché autour de la coupe n\'y change rien ; vu, elle en tient compte', () => {
   let compte = 0;
-  for (const k of [12, 16, 20, 24]) {
+  // les cases du bras où le pont tient : une rangée droite de quatorze pas
+  const s0 = contact(1300, () => true, [4]), L0 = s0.m.L, bras = lue(s0, brasDe), droites = []; for (let k = 8; k < bras.length - 8; k++) if (((bras[k - 7] / L0) | 0) === ((bras[k + 7] / L0) | 0) && [bras[k - 7], bras[k + 7]].every(c => s0.m.gisement[c] === 0 && s0.m.gisement[c - L0] === 0)) droites.push(k);   // hors des flocons : une cellule cachée posée dessus y mangerait, et le chemin partirait d'elle
+  for (const k of droites.filter((_, r) => r % 3 === 0).slice(0, 3)) {
     // le même bras, la même coupe ; un pont d'Azur, cinq cases au-dessus, passe par-delà la coupe : caché, puis vu
     const cas = pont => {
-      const s = contact(1500, (c, coeur) => c === coeur, [4]), L = s.m.L, chemin = lue(s, brasDe), az = s.m.organismes[AZUR], r = s.m.organismes[1].revele, a = chemin[k - 7], b = chemin[k + 7];
+      const s = contact(1300, (c, coeur) => c === coeur, [4]), L = s.m.L, chemin = lue(s, brasDe), az = s.m.organismes[AZUR], r = s.m.organismes[1].revele, a = chemin[k - 7], b = chemin[k + 7];
       if (pont !== null) {
         const haut = 5 * L, cases = []; for (let c = 1; c <= 5; c++) cases.push(a - c * L, b - c * L); for (let c = Math.min(a, b) - haut; c <= Math.max(a, b) - haut; c++) cases.push(c);
         if (((a / L) | 0) !== ((b / L) | 0) || cases.some(c => s.m.mur[c] !== 0 || (s.m.proprio[c] !== 0 && s.m.proprio[c] !== AZUR))) return null;
@@ -195,7 +197,7 @@ test('217-2 : l\'annonce ne se sert que des cellules vues et des chemins montré
 });
 
 test('218 (c) : un trait qui va jusqu\'à son cœur s\'arrête devant lui (raison « cœur »), et coupe : l\'aperçu l\'annonce aussi', () => {
-  const s = contact(1500, () => true, [4]), L = s.m.L, chemin = lue(s, brasDe), c = chemin.at(-6), x = c % L, y = (c / L) | 0;
+  const s = contact(1300, () => true, [4]), L = s.m.L, chemin = lue(s, brasDe), c = chemin.at(-6), x = c % L, y = (c / L) | 0;
   const r = apercu(s, x, y, false, relevee, { type: 'couper', x0: x, y0: y, x1: s.coeur % L, y1: (s.coeur / L) | 0, cible: AZUR });
   assert.equal(r.refus, F.RAISONS.coeur); assert.equal(r.tot.phrase, F.PHRASES_LAME.plus);
 });

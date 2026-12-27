@@ -36,9 +36,9 @@ const MUTATIONS = [
   ['R7', 'à égalité, la voisine du plus grand indice', RO, 'if (suivant < 0 || j < suivant) suivant = j;', 'if (suivant < 0 || j > suivant) suivant = j;', vite],
   ['R8', 'le couloir de rayon 3', RO, 'export const RAYON_ROUTE = 6;', 'export const RAYON_ROUTE = 3;', vite],
   ['R12', 'le couloir mesuré avec le bruit de longueur (K12, m4)', RO, 'calc.calculer(monde.mur, chemin, n, T.rayonRoute * PAS);', 'calc.calculer(monde.mur, chemin, n, T.rayonRoute * PAS, T.facteurRoute);', vite],
-  ['R13', 'la distance au jalon mesurée sans le bruit de longueur (m4)', RO, 'calc.calculer(hors, c, 1, bornes[1], T.facteurRoute);', 'calc.calculer(hors, c, 1, bornes[1]);', vite],
+  ['R13', 'la distance au jalon mesurée sans le bruit de longueur (m4)', RO, 'calc.calculer(hors, c, 1, bornes[1], droit !== null ? droit(monde, chemin, 0, n) : T.facteurRoute);', 'calc.calculer(hors, c, 1, bornes[1]);', vite],
   ['R9', 'sous « max », une Route attire comme un Appel', IN, 'if (liste[a].type === TYPE_ROUTE) routes++; else c[n++]', 'if (false) routes++; else c[n++]', vite],
-  ['R10', 'deux Routes partagent un champ par leur seule cible', IN, '(cle >= 0 || memeChemin(E.jalons, s * CASE_ROUTE, t))', 'true', vite],
+  ['R10', 'deux Routes partagent un champ par leur seule cible', IN, 'E.cible[s] === cle && memeChemin(E.jalons, s * CASE_ROUTE, t)', 'E.cible[s] === cle', vite],
   // la pose, les refus 33 et 34
   ['P1', 'le rang du jalon refusé perdu', CO, 'epingle: 0, rang: v.rang });', 'epingle: 0, rang: 0 });', vite],
   ['P2', 'la portée jugée du corps pour tous les jalons', RO, 'if (k > 0) o = jalons[2 * k + 1] * L + jalons[2 * k];\n    else for', 'for', vite],
@@ -87,8 +87,8 @@ const MUTATIONS = [
   ['D3', 'une seule Route qui tient suffit au lieu', SO, 'routes.every(o => paires[o].tient)', 'routes.some(o => paires[o].tient)', fourche],
   // S1-13, l'allocation
   ['L1', 'le champ d\'une Route alloue à chaque passage', RO, 'const T = monde.travail, calc = T.distances, hors = T.horsRoute,', 'const T = monde.travail, calc = T.distances, hors = new Uint8Array(monde.N),', alloc],
-  ['L2', 'la portée relue au passage (un nombre à virgule mis en boîte)', IN, 'if (E.bornes[1] === 0) noterBornes(E, org.P);\n    champDeRoute(monde, t, E.bornes);', 'champDeRoute(monde, t, [Math.ceil(org.P.porteeIntention * PAS), Math.ceil(2 * org.P.porteeIntention * PAS)]);', alloc],
-  ['R11', 'le jalon passé sans que l\'attrait se recalcule sous le service relatif', IN, 'if (releverDistances(monde, org) > 0) { user(monde, org, usure); retirees = 1; }', 'const passees = retirees; if (releverDistances(monde, org) > 0) { user(monde, org, usure); retirees = 1; } else if (passees > 0) retirees = 0;', vite],
+  ['L2', 'la portée relue au passage (un nombre à virgule mis en boîte)', IN, 'champDeRoute(monde, t, E.bornes, ', 'champDeRoute(monde, t, [Math.ceil(org.P.porteeIntention * PAS), Math.ceil(2 * org.P.porteeIntention * PAS)], ', alloc],
+  ['R11', 'le jalon passé sans que l\'attrait se recalcule sous le service relatif', IN, 'refairePassages(monde, org); retirees = 1; }', 'refairePassages(monde, org); retirees = 1; } else if (retirees > 0) retirees = 0;', vite],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

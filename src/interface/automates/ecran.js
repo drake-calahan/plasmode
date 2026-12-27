@@ -422,7 +422,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           if (controle.etat().fantome?.type !== 'mordre' && controle.etat().question?.type !== 'mordre') continue;
           fermer(); toucher(b); dansLaLoupe(d.x, d.y);
           if (controle.etat().appels > avant) return true;
-          if (controle.etat().feuille?.genre === 'rivale' && !bouton('appel')) bouton('appelFlocon');
+          if (controle.etat().feuille?.genre === 'rivale' && !bouton('appel') && !bouton('appelFlocon')) bouton('appelCoeur');   // (212 a) contre son cœur, le doigt vise son cœur
           if (controle.etat().appels > avant) return true;
         }
         return false;
