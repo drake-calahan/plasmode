@@ -100,8 +100,8 @@ test('241 a : « L\'Appel 2 d\'abord » nomme l\'épingle, et non son rang : une
 // ---------------------------------------------------------------- la place : trois textes sur la carte, un seul près d'un contact
 const service = (numero, x, y, o = {}) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: F.TYPES_EPINGLE.etendue, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null, rompu: false, ...o });
 const cause = (numero, mot, o = {}) => ({ numero, cause: { usure: 'usure', bloque: 'rivale', dabord: 'dabord', sucre: 'sucre' }[mot], fin: 0, org: 2, rang: 2, reste: false, place: true, route: false, lent: mot === 'sucre' || mot === 'dabord', mot, motif: { cause: { usure: 'usure', bloque: 'rivale', dabord: 'dabord', sucre: 'sucre' }[mot], fin: 0, org: 2, rang: 2, reste: false, place: true, route: false, appel: true }, ...o });
-/** La page où chaque épingle `[numero, x, y, état, service]` a cet état ; `K` : les contacts. */
-const poser = (L, o = {}, K = []) => pageDe(lireContacts(K, { gisements: [], taches: [], epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { ...o, modele: m => { for (const [n, x, y, mot, s] of L) { m.services.push(service(n, x, y, s)); if (mot) m.causes.push(cause(n, mot)); } } });
+/** La page où chaque épingle `[numero, x, y, état, service]` a cet état, et n'avance plus depuis `service.arret` tics (70) ; `K` : les contacts. */
+const poser = (L, o = {}, K = []) => pageDe(lireContacts(K, { gisements: [], taches: [], epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { ...o, modele: m => { for (const [n, x, y, mot, s] of L) { m.services.push(service(n, x, y, s)); if (mot) m.causes.push(cause(n, mot, { depuis: 300 - (s?.arret ?? 70) })); } } });
 test('241 a : sans place pour le mot, pas de signe : trois textes au plus sur la carte, dans l\'ordre de la table ; ta Morsure aussi se tait plutôt que de n\'être qu\'une image', () => {
   const L = [[1, 30, 30, 'sucre'], [2, 30, 70, 'dabord'], [3, 60, 20, 'bloque'], [4, 45, 85, 'usure'], [5, 85, 85, null, { dans: 60 }]], q = poser(L); assert.deepEqual(marques(q).map(s => s.numero).sort(), [3, 4, 5]); assert.ok(marques(q).every(s => s.texte !== null));
   const ecrit = (x, y) => ({ genre: 'gain', texte: 'un mot', x, y, l: 80, h: 20 }), plein = { mots: [ecrit(900, 700), ecrit(950, 800), ecrit(300, 700)] }; assert.deepEqual(marques(poser(L, plein)), []); assert.match(net(poser(L, plein).au(30, 30)), /Peu de sucre/, 'il reste à la souris');
@@ -111,6 +111,14 @@ test('241 a : « S\'use contre Azur » se tait quand le mot d\'un combat est à 
   const K = [[66, 52, 1]], pres = poser([[1, 63, 50, 'usure']], {}, K), loin = poser([[1, 30, 30, 'usure']], {}, K), bout = poser([[1, 30, 30, 'usure', { x0: 65, y0: 52 }]], {}, K);
   for (const q of [pres, loin, bout]) assert.equal(q.signes.pose.filter(s => s.genre === 'perte').length, 1, 'le mot du combat est là'); assert.deepEqual([pres, loin, bout].map(q => mots(q).map(m => m[0])), [[], ['S\'use contre Azur'], []]);
   assert.deepEqual(mots(poser([[1, 63, 50, 'bloque']], {}, K)).map(m => m[0]).filter(m => /use/.test(m)), []); assert.equal(marques(poser([[1, 63, 50, 'usure']])).length, 1, 'sans combat, il se dit');
+});
+test('241 a, la suite : ce silence dure dix secondes d\'arrêt, pas plus : le combat vient de s\'ouvrir et parle pour le bras ; après, le joueur regarde son épingle, et son mot s\'y pose', () => {
+  const K = [[66, 52, 1]], de = arret => poser([[1, 63, 50, 'usure', { arret }]], {}, K), tot = de(99), tard = de(100); assert.deepEqual([tot, tard].map(q => mots(q).map(m => m[0])), [[], ['S\'use contre Azur']]);
+  // le mot du combat garde sa place, et celui du bras se pose à plus de six cases du contact : un seul texte y est (204-1)
+  const [a, b] = [tot, tard].map(q => q.signes.pose.find(s => s.genre === 'perte')); assert.deepEqual([b.x, b.y], [a.x, a.y]); assert.equal(marques(tard)[0].proche, false); assert.equal(tard.signes.pose.filter(s => s.texte !== null && s.proche).length <= 1, true);
+  assert.deepEqual(mots(poser([[1, 30, 30, 'usure', { x0: 65, y0: 52, arret: 100 }]], {}, K)).map(m => m[0]), ['S\'use contre Azur'], 'par son bout aussi');
+  // l'arrêt se compte de sa dernière avance, et non de la dernière cellule morte
+  const r = creerRessenti(), avance = t => ({ corps: bras(t < 340 ? 0 : Math.floor((t - 340) / 6) % 2 === 0 ? 2 : 1), etrangers: barre(63) }); for (let tic = 300; tic <= 420; tic++) r.trame(lire({ tic, ...avance(tic) })); const c = r.modele.causes.find(q => q.numero === 3); assert.equal(c.mot, 'usure'); assert.equal(c.depuis, 340);
 });
 test('241 a et 225 : le mot d\'un bras ne déplace ni « Tu perds ici » ni « Bras coupé » : il leur laisse la place à la même image', () => {
   for (const [l, h] of TAILLES) {
