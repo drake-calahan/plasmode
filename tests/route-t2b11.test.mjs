@@ -1,5 +1,5 @@
 // Lot T2b-11 (docs/v2/s1/lot-t2b-11.md), le huitième joueur neuf, nº 6 : « Une Route disparaît sans un mot. Mes deux Routes visaient le même flocon. La droite arrive, les deux épingles s'effacent. La gauche reste
-// 4 cellules trop courte, et rien ne le dit. Depuis 1:50 environ, son second trait partait déjà du bras droit, sans explication. » Le cas est rejoué ici : Le détour, graine 45, ses ordres à leurs tics.
+// 4 cellules trop courte, et rien ne le dit. Depuis 1:50 environ, son second trait partait déjà du bras droit, sans explication. » Le cas est rejoué ici : Le détour, graine 45, ses ordres à leurs tics (son corps rejoué est celui de son relevé, case pour case, de 0:01 à la fin).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -14,8 +14,8 @@ import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
 const net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
-const ORDRES = [[1, { type: 'appeler', x: 37, y: 36, typeAppel: 'etendue' }], [40, { type: 'appeler', x: 84, y: 37, typeAppel: 'etendue' }], [330, { type: 'appeler', ordre: 'route', jalons: [[35, 55], [57, 73]] }],
-  [770, { type: 'appeler', ordre: 'route', jalons: [[78, 56], [59, 76]] }], [1290, { type: 'appeler', x: 93, y: 62, typeAppel: 'etendue' }]];
+const ORDRES = [[1, { type: 'appeler', x: 37, y: 36, typeAppel: 'etendue' }], [41, { type: 'appeler', x: 84, y: 37, typeAppel: 'etendue' }], [331, { type: 'appeler', ordre: 'route', jalons: [[35, 55], [57, 73]] }],
+  [771, { type: 'appeler', ordre: 'route', jalons: [[78, 56], [59, 76]] }], [1291, { type: 'appeler', x: 93, y: 62, typeAppel: 'etendue' }], [1491, { type: 'regler', parametre: 'cran', valeur: 2 }]];
 /** Sa partie, jusqu'au tic `fin` : `lire(vue, monde)` à chaque tic. */
 function rejouer(fin, lire) {
   const P = creerPartie(lireLieu('detour'), { graine: 45 }), L = F.creerLecteur(), m = mondeDe(P), O = [...ORDRES];
@@ -29,13 +29,13 @@ function departs(vue) {
 
 test('T2b-11 (nº 6) : son cas rejoué — le second trait de sa Route de gauche part du bras gauche, qui a passé le premier jalon, même quand le droit est plus près ; elle s\'efface quand le droit arrive, et l\'écran dit ce qui lui manque', () => {
   const R = creerRessenti(), vus = [], dits = []; let fin = null;
-  rejouer(1900, vue => {
+  rejouer(1840, vue => {
     R.trame(vue); if ([1150, 1400, 1600].includes(vue.tic)) vus.push(departs(vue));
     for (const a of R.annonces()) if (a.cle === 'route') dits.push([vue.tic, net(a.texte)]);
     if (dits.length > 0 && fin === null) fin = { proprio: Uint8Array.from(vue.proprio), W: vue.W, mots: R.modele.parees.filter(p => p.t0 === vue.tic).map(p => [p.x, p.y, net(p.texte)]) };
   });
   for (const [gauche, droite] of vus) { assert.ok(gauche[0] <= 53, `le trait de gauche part en ${gauche}`); assert.ok(droite[0] >= 60, `celui de droite en ${droite}`); }
-  assert.equal(vus.length, 3); assert.equal(dits.length, 1, JSON.stringify(dits)); assert.equal(dits[0][0], 1879);
+  assert.equal(vus.length, 3); assert.equal(dits.length, 1, JSON.stringify(dits)); assert.equal(dits[0][0], 1829);
   // la vérité, refaite sans le module, à la trame où elle s'efface : les cases vides entre le bras gauche (ton corps à gauche de la case 56, sous le rocher) et ce qui est déjà au flocon (à 3 cases de la cible)
   const P = fin.proprio, moi = (x, y) => P[y * fin.W + x] === F.JOUEUR; let mieux = Infinity, ou = null;
   for (let y = 62; y < 70; y++) for (let x = 44; x < 55; x++) if (moi(x, y)) for (let v = 69; v < 78; v++) for (let u = 53; u < 62; u++) if ((u - 57) ** 2 + (v - 73) ** 2 <= 9 && moi(u, v)) { const d = Math.max(Math.abs(u - x), Math.abs(v - y)) - 1; if (d < mieux) { mieux = d; ou = [x, y]; } }
