@@ -127,6 +127,7 @@ La coupe s'annonce six secondes avant. Que gagne le joueur à chaque parade qu'i
 Neufs : `viser-coeur-212`, `viser-ecran-212`, `merci-210`, `second-210`, `ecran-t2b7`. Ils ont été vus rouges avant leur code. Quelques-uns ont été ajoutés après, pour prendre huit mutations qui survivaient ; chacun a été vu rouge sous sa mutation.
 Changés, leur forme d'avant et la décision citées sur place : ceux qui lisaient « Retour à 0 », « de suite », « un Appel contre lui », le compte remis à zéro, l'attente d'une part touchée, les journaux de Premier contact et de la campagne. Aucun sauté ni affaibli.
 Un essai de T2b-3b (une Morsure qui tue pendant la faim et ne prend rien) passait encore sans plus en jouer une : il a une autre partie, et vérifie maintenant qu'elle est bien de cette sorte.
+Trois essais refaits pendant le lot, quand 210-3 valait pour les deux camps, ont retrouvé leur forme d'avant (`reunion-t2b1b`, `automate-ecran-lieux-j2`, `ecran-s1`).
 Mutations : 80 sur 80 prises, plus les 109 de T2b-5 rejouées, toutes prises (`releves/t2b7-mutations.jsonl`).
 Suite entière au banc : 4 298 essais ; restent les six échecs connus, et ceux que le clone sans historique du banc ne peut pas passer, verts en local.
 Sondes neuves : `suivre-212` (le geste sur son cœur), `garder-212` (la part tenue au contact), `parades-212` (les parades pendant l'annonce). Corrigées : `verite-presser-203`, `verite-feuille-203` et `presser-203`, qui jugeaient pressée une cellule dont la règle ferme la diagonale, et lisaient la tenue du cœur au tic où il meurt.
