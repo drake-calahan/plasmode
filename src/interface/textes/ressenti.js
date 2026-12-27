@@ -242,6 +242,8 @@ export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps
 export const SECOND_MIN = 15;
 const second = souche => `second cœur${souche > 0 ? ` ${deSouche(nomSouche(souche))}` : ''}`, unSecond = souche => second(souche).replace('s', 'S');
 export const secondDans = (souche, s, n = 0) => `Un ${second(souche)} naît ici dans ${s} s${n > 0 ? ` : ${n} cellules, il en faut ${SECOND_MIN}` : ''}`;
+/** (T3-3, décision 242 b) Le même, avant la coupe : ce que l'aperçu de la Lame annonce de la part qu'elle détache ; `touche` : ton corps la touche, et l'attente d'une rivale recommence tant qu'il y est. */
+export const secondPromis = (souche, s, touche = false) => (touche ? `Part coupée : tant que tu la touches, aucun ${second(0)} n'y naît` : `Dans ${s} s, ${souche > 0 ? 'un' : 'ton'} ${second(souche)} naît dans la part coupée`);
 export const secondDansCourt = (souche, s) => `${unSecond(souche)} : ${s} s`;
 /** (Décisions 210-3, 212 c et 215 b) La part d'une rivale que tu touches recommence son attente à chaque seconde : tant que le contact tient, aucun second cœur n'y naît. La tienne garde son heure. */
 export const SECOND_TOUCHE = `Garde le contact : pas de ${second(0)}`;
