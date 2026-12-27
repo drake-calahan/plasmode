@@ -23,7 +23,7 @@
 // - azur : la première trame où une cellule d'Azur est révélée (champ 3, l'organisme de souche Azur au champ 23) ; ancrée
 //   sur la cellule que désigne son anneau (celluleAzur de vue-ecran.js).
 // (Lot T2b-14) Une bulle se ferme quand ce qu'elle décrit n'est plus vrai : `lire` relit à chaque trame ce que dit chacune (le masque `vrai`), montrée ou en attente. Une bulle neuve y met son
-// bit, sinon elle ne se montre pas. Partie avant qu'on ait pu la lire (LUE), elle n'est pas comptée vue, et revient à la prochaine fois (la règle des phrases de signe, 219 c). Avant, seules
+// bit, sinon elle ne se montre pas. Partie avant qu'on ait pu la lire (LUE, toutes ses venues ajoutées), elle n'est pas comptée vue, et revient à la prochaine fois (la règle des phrases de signe, 219 c). Avant, seules
 // « Ton Appel », celle d'un Relier et « Cœur repu » se fermaient : « Délié : cette part n'est plus reliée au cœur » restait jusqu'à sept secondes après la couture, à × 2.
 // Rien n'est alloué à une trame : la bulle rendue est un objet repris.
 import {
@@ -132,7 +132,11 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
   // (T2b-14) les bulles dont ce qu'elles décrivent est vrai à cette trame. Forme d'avant (186 f et 190 h) : `ouvert` pour un Relier, `pousse` pour un Appel, et rien pour les autres
   let vrai = 0;
   const tient = k => { vrai |= 1 << k; };
+  // les secondes où chacune a été montrée sans être encore lue, ses venues ajoutées : ce qu'elle décrit va et vient, elle ne revient pas sans fin (« Cœur repu », à × 4 : treize fois en une partie)
+  const montrees = new Float64Array(BULLES.length);
   const libre = k => ((vu | attente) & (1 << k)) === 0 && courante !== k;
+  // pas encore vue, ou montrée : sa place et sa valeur se lisent à chaque trame, même quand elle attend son tour (forme d'avant pour le scalpel, Azur et Carmin : celles du tic où elle s'est mise à attendre)
+  const suivie = k => (vu & (1 << k)) === 0 || courante === k;
   function declencher(k) { attente |= 1 << k; }
 
   // les déclencheurs lus dans la trame, et la place de chaque chose (gardée tant qu'elle se lit)
@@ -165,7 +169,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
     const ra = annonceScalpel(vue);
     if (ra >= 0) {
       const a = ancres[K.menace], A = vue.annonces, b = ra * AN_LARGEUR, i = A[b + AN_C0] | 0;
-      if (libre(K.menace) || courante === K.menace) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; a.valeur = Math.max(0, A[b + AN_T_EFFET] - vue.tic); }
+      if (suivie(K.menace)) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; a.valeur = Math.max(0, A[b + AN_T_EFFET] - vue.tic); }
       if (libre(K.menace)) declencher(K.menace);
       tient(K.menace);
     }
@@ -181,7 +185,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         // (S1-2c1, décision 158 c) elle suit son épingle, montrée ou en attente : une Route change de place à chaque jalon, et la
         // bulle dit « cette épingle » (forme d'avant : l'ancre se fixait à la naissance, sur un jalon passé)
         // (décision 190 d) jamais une épingle que quelque chose arrête : la Poussée n'y ferait rien
-        if (poussee && ((vu & (1 << K.repu)) === 0 || courante === K.repu)) {
+        if (poussee && suivie(K.repu)) {
           const E = vue.epingles;
           let p = -1;
           for (let r = 0; r < EP_LIGNES; r++) {
@@ -197,7 +201,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
     }
     // le Délié qui coûte
     const cout = Math.round(Math.abs(vue.delieX || 0));
-    if (vue.delieN >= 1 && cout > 0 && ((vu & (1 << K.delie)) === 0 || courante === K.delie)) {
+    if (vue.delieN >= 1 && cout > 0 && suivie(K.delie)) {
       // (lot U1e, décision 138 c) la part séparée : la bulle s'y pose (valeur négative : le coût, la part trouvée) ; sans veines, sous l'Économie
       // (T2b-14) recousue ou morte, la bulle va sur une autre ; toutes recousues, elle n'est plus vraie, même si le compte du pouls dit encore Délié
       const a = ancres[K.delie], neuve = libre(K.delie), i = encoreDeliee(vue, neuve ? -1 : a.numero);
@@ -220,7 +224,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
       if (p >= 0) { if (libre(K.pont)) declencher(K.pont); a.numero = S[p + ST_NUMERO]; a.x = S[p + ST_X]; a.y = S[p + ST_Y]; tient(K.pont); }
     }
     // Azur : sa première cellule révélée ; la bulle désigne la même cellule que son anneau (celluleAzur, U1-10)
-    if (libre(K.azur) || courante === K.azur) {
+    if (suivie(K.azur)) {
       const a = ancres[K.azur], i = celluleAzur(vue);
       if (i >= 0) {
         a.numero = i; a.x = i % vue.W; a.y = (i - a.x) / vue.W;
@@ -240,7 +244,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
       }
     }
     // Carmin vue (une cellule de sa souche) : sur elle
-    if (libre(K.carmin) || courante === K.carmin) {
+    if (suivie(K.carmin)) {
       const a = ancres[K.carmin], i = celluleSouche(vue, SOUCHE_CARMIN);
       if (i >= 0) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; if (libre(K.carmin)) declencher(K.carmin); }
     }
@@ -297,7 +301,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         let fin = echue(maintenant) || (f !== null && FEUILLE_QUI_FERME[id] === f);
         if (id === 'objectif' && premiereEpingle(vue) >= 0) fin = true;   // le premier Appel
         // (T2b-14) ce qu'elle décrit n'est plus vrai ; pas encore lue, elle reviendra
-        if (!fin && (vrai & (1 << courante)) === 0) { if (efface < 0 && maintenant - depuis < LUE) vu &= ~(1 << courante); fin = true; }
+        if (!fin && (vrai & (1 << courante)) === 0) { if (efface < 0 && (montrees[courante] += maintenant - depuis) < LUE) vu &= ~(1 << courante); fin = true; }
         if (fin) suivante();
       }
       if (courante < 0 && attente !== 0) suivante();

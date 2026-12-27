@@ -93,7 +93,7 @@ test('T2b-14 (3) : une bulle qui attend son tour suit ce qu\'elle désigne : à 
   for (const [id, chose, ici] of [['menace', (v, k) => { scalpel(v); v.annonces[F.AN_C0] = 5 + k; return v; }, k => 5 + k], ['azur', (v, k) => souche(v, 2, 9 + k), k => 9 + k], ['carmin', (v, k) => souche(v, 3, 9 + k), k => 9 + k]]) {
     const R = creerRencontres({ lieu: 'contact', notions: NOTIONS }); R.trame(devant(chose(vue(300), 0)), 0, {}); assert.equal(R.bulle()?.id, 'epingle', id);
     R.trame(devant(chose(vue(350), 6)), 5, {}); R.fermer(); assert.equal(R.bulle()?.id, id); assert.equal(R.bulle().ancre.x, ici(6), `${id} : sa place`);
-    if (id === 'menace') assert.match(R.bulle().texte, /\b5\ss\b/, R.bulle().texte);   // coupe au tic 400, on est au tic 350
+    if (id === 'menace') assert.match(R.bulle().texte, /dans 0:05\./, R.bulle().texte);   // coupe au tic 400, on est au tic 350
   }
 });
 

@@ -38,9 +38,9 @@ const MUTATIONS = [
   // B : les bulles
   ['B1', 'une bulle fausse reste', RC, 'if (!fin && (vrai & (1 << courante)) === 0) {', 'if (false) {', bul],
   ['B2', 'une bulle qui attend et n\'est plus vraie vient quand même', RC, '    attente &= vrai;\n', '', bul],
-  ['B3', 'partie avant d\'être lue, elle ne revient pas', RC, 'if (efface < 0 && maintenant - depuis < LUE) vu &= ~(1 << courante); fin = true;', 'fin = true;', bul],
-  ['B4', 'lue, elle revient', RC, 'if (efface < 0 && maintenant - depuis < LUE) vu &=', 'if (efface < 0) vu &=', bul],
-  ['B5', 'effacée au bout de ses dix secondes, elle revient', RC, 'if (efface < 0 && maintenant - depuis < LUE) vu &=', 'if (maintenant - depuis < LUE || efface >= 0) vu &=', bul],
+  ['B3', 'partie avant d\'être lue, elle ne revient pas', RC, 'if (efface < 0 && (montrees[courante] += maintenant - depuis) < LUE) vu &= ~(1 << courante); fin = true;', 'fin = true;', bul],
+  ['B4', 'lue, elle revient', RC, 'if (efface < 0 && (montrees[courante] += maintenant - depuis) < LUE) vu &=', 'if (efface < 0) vu &=', bul],
+  ['B5', 'effacée au bout de ses dix secondes, elle revient', RC, 'if (efface < 0 && (montrees[courante] += maintenant - depuis) < LUE) vu &=', 'if (maintenant - depuis < LUE || efface >= 0) vu &=', bul],
   ['B6', 'fermée par son geste, elle revient si la chose part au même tic', RC, 'if (!fin && (vrai & (1 << courante)) === 0) {', 'if ((vrai & (1 << courante)) === 0) {', bul],
   ['B7', 'une part recousue reste « déliée » tant que le compte du pouls le dit', VE, 'const j = celluleDeliee(vue); return j < 0 ? RELIEES : j;', 'const j = celluleDeliee(vue); return j < 0 ? i : j;', bul],
   ['B8', '« Délié » saute d\'une part à l\'autre', VE, 'if (i >= 0 && vue.proprio[i] === JOUEUR && marques[i] < g0) return i;', '', bul],
@@ -57,6 +57,11 @@ const MUTATIONS = [
   ['B19', 'le site a choisi sa carte, la bulle la propose encore', RC, 'vue.sitesOrgane[a.numero * SG_LARGEUR + SG_ETAT] === ETATS_SITE.mur) tient', 'vue.sitesOrgane) tient', bul],
   ['B20', 'le raid a eu lieu, la bulle l\'annonce encore', RC, 'if (a.valeur > 0) tient(K.raid);', 'if (a.numero > 0) tient(K.raid);', bul],
   ['B21', 'lue au bout de trois secondes', RC, 'export const LUE = 4;', 'export const LUE = 3;', bul],
+  ['B22', 'ses venues ne s\'ajoutent pas : elle clignote sans fin', RC, '(montrees[courante] += maintenant - depuis) < LUE', '(montrees[courante] = maintenant - depuis) < LUE', bul],
+  ['B23', 'le scalpel attend son tour avec le temps d\'avant', RC, 'if (suivie(K.menace)) {', 'if (libre(K.menace) || courante === K.menace) {', bul],
+  ['B24', 'Azur attend son tour à sa place d\'avant', RC, 'if (suivie(K.azur)) {', 'if (libre(K.azur) || courante === K.azur) {', bul],
+  ['B25', 'Carmin attend son tour à sa place d\'avant', RC, 'if (suivie(K.carmin)) {', 'if (libre(K.carmin) || courante === K.carmin) {', bul],
+  ['B26', 'montrée, elle ne suit plus', RC, '(vu & (1 << k)) === 0 || courante === k;', '(vu & (1 << k)) === 0;', bul],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
