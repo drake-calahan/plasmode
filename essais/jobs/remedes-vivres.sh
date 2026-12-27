@@ -1,0 +1,1 @@
+mkdir -p out; seq 1 10 | xargs -P 4 -I{} bash -c "node tools/sondes/remedes-237.mjs --plans vivres --graines {}-{} --json > out/r-{}.txt"; cat out/r-*.txt | grep '^{"plan"' > out/c-remedes-vivres.jsonl
