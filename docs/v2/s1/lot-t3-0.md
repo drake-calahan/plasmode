@@ -88,4 +88,28 @@ Déjà là aux deux : `pousseChoisie: 1` (154 a), trois jetons (par l'acte), le 
 
 ## 3. Chaque règle de Premier contact au dédale, par paires (229 b, bornée par 230)
 
-`tools/sondes/regles-t30.mjs` change les données en mémoire, jamais les fichiers du jeu. En cours au banc distant (`essais/t30-regles`), graines 3301 à 3420, quatre joueurs : le Scripté, le même par une Route, l'Expert, et la politique à l'écran par gestes.
+`tools/sondes/regles-t30.mjs` change les données en mémoire, jamais les fichiers du jeu. Banc distant (run 52075500306), graines 3301 à 3420, quatre joueurs : le Scripté, le même par une Route, la politique à l'écran par gestes, et l'Expert. 4 800 parties, sur le jeu d'avant T3-1. `usure`, `appelDroit` et `priorite` portent le service relatif, sans lequel ils ne valent pas. Relevé : `docs/v2/s1/releves/t30-regles.jsonl` (une ligne par joueur et par règle, les parties perdues nommées).
+
+Gagnées sur 120, contre la base par paires (rien : aucune paire ne change) ; puis le tic médian de la victoire et les cellules nées sans ordre, dans l'ordre des trois joueurs ; l'Expert n'en gagne aucune, son avancement médian est donné.
+
+| règle | Scripté | par une Route | à l'écran | tic | nées seules | Expert |
+|---|---|---|---|---|---|---|
+| base | 118 | 119 | 120 | 5220, 5190, 5350 | 143, 162, 146 | 0,516 |
+| service | 120 (+ 2 − 0, p = 0,5) | 120 (+ 1 − 0, p = 1) | 120 | 5050, 5140, 5210 | 116, 125, 124 | 0,529 |
+| usure | 120 (+ 2 − 0, p = 0,5) | 120 (+ 1 − 0, p = 1) | 120 | 5050, 5140, 5210 | 116, 125, 124 | 0,536 |
+| appelDroit | 119 (+ 2 − 1, p = 1) | 112 (+ 1 − 8, p = 0,039) | 117 (+ 0 − 3, p = 0,25) | 5090, 5090, 5350 | 165, 190, 173 | 0,562 |
+| curiosite | 119 (+ 1 − 0, p = 1) | 119 | 120 | 5130, 5100, 5290 | 0, 0, 0 | 0,49 |
+| fermee | 119 (+ 1 − 0, p = 1) | 119 | 120 | 5080, 5070, 5250 | 11, 10, 11 | 0,503 |
+| tresor | 118 | 119 | 120 | 5220, 5190, 5350 | 143, 162, 146 | 0,516 |
+| priorite | 120 (+ 2 − 0, p = 0,5) | 120 (+ 1 − 0, p = 1) | 120 | 5050, 5140, 5210 | 116, 125, 124 | 0,529 |
+| tenir | 118 | 119 | 120 | 5220, 5190, 5350 | 143, 162, 146 | 0,516 |
+| toutes | 111 (+ 2 − 9, p = 0,065) | 115 (+ 1 − 5, p = 0,219) | 110 (+ 0 − 10, p = 0,002) | 4940, 4870, 5230 | 0, 0, 0 | 0,397 |
+
+**Ce qu'on en lit.**
+- `service` et `usure` ne perdent aucune partie, en rendent deux au Scripté et une à la Route, et font gagner 5 à 17 s. Entre les deux, rien ne se distingue : aucun Appel de ces joueurs ne reste sans progrès assez longtemps pour s'user.
+- `curiosite` (0 au départ) ôte toutes les cellules nées sans ordre, de 143 à 162 par partie, un tiers du corps, et ne perd rien.
+- **`appelDroit` perd** : par une Route, 112 pour 119 (p = 0,039). Sept des huit perdues ont un cœur arrêté au même endroit (avancement 0,67 à 0,69), un Appel immobile pendant quatre minutes, et un ordre du cœur tombé sans un mot.
+- **Toutes ensemble perdent** : à l'écran, 110 pour 120 (p = 0,002) ; au Scripté, 111 pour 118. Les dix-neuf parties finissent faute de cœur (`plusDeCoeur`), affamé quatre fois sur cinq, le plus souvent avec de quoi payer un pas. Aucune des règles, seule, ne fait cela.
+- `tresor`, `tenir` et `priorite` : ces quatre joueurs n'emploient ni [Tenir], ni [D'abord], ni la Poussée au Dédale. Leurs zéros ne disent rien d'un joueur qui s'en sert.
+
+La suite se mesure sur le jeu de T3-1 : le cœur y court et ses ordres ne tombent plus, ce qui était la fin de presque toutes les parties perdues (lot T3-1, point f).
