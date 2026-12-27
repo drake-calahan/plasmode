@@ -2,8 +2,8 @@
 // du front, même touchée sur son cœur ou sur une part coupée (défaut 13 du joueur neuf). Trois endroits ont maintenant leurs lignes, à la place des autres : son cœur (tes cellules
 // contre lui, leur force et sa tenue, le compte, puis le geste qui presse), une part grise à qui la règle promet un cœur (son compte à rebours), un second cœur (ce qu'il nourrit).
 // Partout ailleurs, null : la feuille d'avant. Tout vient de la trame, qui tait ce que le joueur ne voit pas.
-import { SOUCHE_AZUR, VI_X, VI_Y, VI_RESTE, VI_FAIM, VI_COEUR, RF_NUMERO, RF_CELLULE, RF_LARGEUR, RF_LIGNES, VO_PRESSION, VO_PAS, VO_SIEGE, VO_REDESCEND, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe } from './lecteur-trame.js';
-import { estReste, partTouchee } from './vue-ecran.js';
+import { VI_X, VI_Y, VI_RESTE, VI_FAIM, VI_COEUR, RF_NUMERO, RF_CELLULE, RF_LARGEUR, RF_LIGNES, VO_PRESSION, VO_PAS, VO_SIEGE, VO_REDESCEND, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe } from './lecteur-trame.js';
+import { estReste, partTouchee, soucheMontree } from './vue-ecran.js';
 import { attenteEntiere } from './seconds.js';
 import { filetDit } from './filet-coeur.js';
 import { ligneFaimRivale, ligneRepasRivale, nomSouche } from './textes/acte1.js';
@@ -18,7 +18,7 @@ const pres = (x, y, u, v) => u >= 0 && Math.max(Math.abs(x - u), Math.abs(y - v)
  * quand elle a faim et qu'aucun ne le nourrit ; null, rien à en dire (son cœur hors de vue mange encore : le panneau le dit). « Ici » : son cœur est là où tu l'as touchée, sur son flocon ; sinon, le filet.
  */
 export function repasDeLaRivale(vue, souche, x, y) {
-  const M = vue.vivres, F = vue.repasFlocons, W = vue.W; if (souche !== SOUCHE_AZUR || M === undefined || M[VI_COEUR] < 0) return null;
+  const M = vue.vivres, F = vue.repasFlocons, W = vue.W; if (souche !== soucheMontree(vue) || M === undefined || M[VI_COEUR] < 0) return null;
   if (!filetDit(vue)) return M[VI_FAIM] === 1 && !(M[VI_RESTE] > 0) ? ligneFaimRivale(nomSouche(souche)) : null;
   let n = 0, ici = pres(x, y, M[VI_X], M[VI_Y]);
   for (let r = 0; r < RF_LIGNES; r++) { const b = r * RF_LARGEUR; if (F[b + RF_NUMERO] < 0) continue; const c = F[b + RF_CELLULE]; n++; ici = ici && pres(c % W, (c - c % W) / W, M[VI_X], M[VI_Y]); }

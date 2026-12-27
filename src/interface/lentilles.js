@@ -12,7 +12,7 @@
 import { COULEURS_LAME, tracerTraitLame } from './trace-lame.js';
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurCoupe, suitCoeur } from './vue-ecran.js';
+import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, soucheMontree, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurCoupe, suitCoeur } from './vue-ecran.js';
 import { insecable } from './textes/typographie.js';
 import { partFrontCommun } from './textes/acte2.js';
 import { motEpingleRivale, motPoussee, aPoussee, boitesAnnonces } from './annonces.js';
@@ -25,7 +25,7 @@ import {
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, COEUR_ATTEND, COEUR_ATTEND_COURT, COEUR_COUPE, COEUR_COUPE_COURT, aFaim, COEUR_SANS_SUCRE, COEUR_PEU, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
-import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, COEUR_AZUR, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
+import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, etiquetteRivale, coeurDe, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban, poserMotTrait, sousPanneau } from './trace-ordres.js';
@@ -432,7 +432,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier
     if (etat >= 0 && (etat & SO_VIVANT) === 0) return null;
     repere = true;
   }
-  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, corps: false, perdu: false, muette: false, signe: false, wx: 0, wy: 0, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
+  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: '', repere: false, corps: false, perdu: false, muette: false, signe: false, wx: 0, wy: 0, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: '', x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
   if (repere) centreDans(camera, depart.x, depart.y, p);
   else { const x = i % vue.W; a.wx = x; a.wy = (i - x) / vue.W; centreDans(camera, x, a.wy, p); }
   const e = echelle > 1 ? echelle : 1;
@@ -441,7 +441,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier
   const E = a.etiquette;
   // (décision 162 e) l'anneau est sur son cœur dès qu'il est vu, et le dit
   const montre = !repere && pression !== null && pression.texte !== '' && coeurAzur(vue) >= 0;
-  a.texte = repere ? ETIQUETTE_AZUR : montre ? pression.texte : coeurAzur(vue) >= 0 ? COEUR_AZUR : ETIQUETTE_AZUR; E.texte = a.texte;
+  const s = soucheMontree(vue); a.texte = repere ? etiquetteRivale(s) : montre ? pression.texte : coeurAzur(vue) >= 0 ? coeurDe(s) : etiquetteRivale(s); E.texte = a.texte;
   // (`mesurer` rend déjà la largeur à la police de l'écran, comme pour l'objectif ; 1,08 : le gras)
   E.l = Math.round(mesurer(a.texte) * 1.08 + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
   const L = camera.largeurEcran, H = camera.hauteurEcran, m = MARGE_REPERE * e;

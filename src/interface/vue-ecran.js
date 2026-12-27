@@ -23,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_LARGEUR, TJ_APERCU, ETATS_TRAJET, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, OBJECTIFS, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_LARGEUR, TJ_APERCU, ETATS_TRAJET, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, RI_SOUCHE, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, OBJECTIFS, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerCoeurPerdu } from './coeur-perdu.js';
@@ -529,7 +529,12 @@ export function greffesPortees(vue, org) {
  * centre de toutes (la première dans l'ordre de lecture à égalité) ; elle ne saute pas d'un bout du corps à l'autre quand
  * Azur pousse. −1 sans Azur au champ 23 ou sans cellule révélée. Deux passes sur la maille, sans objet neuf.
  */
-export function celluleAzur(vue) { const i = coeurAzur(vue); return i >= 0 ? i : celluleSouche(vue, SOUCHE_AZUR); }
+export function celluleAzur(vue) { const i = coeurAzur(vue); return i >= 0 ? i : celluleSouche(vue, soucheMontree(vue)); }
+/**
+ * (Décision 258 a) La souche de la rivale dont parle l'écran (champ 62) : ses signes, son cœur, ce qu'elle mange et où la couper sont ceux qu'Azur a depuis Premier contact, sous son nom à elle ; Azur sans ce
+ * champ. Forme d'avant : Azur partout ; à Carmin, l'écran se taisait. Les noms des fonctions d'ici gardent « Azur ».
+ */
+export const soucheMontree = vue => (vue.rivale !== undefined && vue.rivale[RI_SOUCHE] > 0 ? vue.rivale[RI_SOUCHE] : SOUCHE_AZUR);
 /**
  * (Décision 162 e) La cellule du cœur d'Azur, dès qu'il est vu (champ 51), ou −1 : l'anneau, la bulle et le toucher d'Azur vont à lui,
  * et plus au milieu de son corps, qui ne disait ni où trancher ni quoi presser.
@@ -590,9 +595,9 @@ function milieuDe(vue, org, vives) {
  * ou −1 tant que sa ligne est vide (une souche jamais vue). Sans objet neuf.
  */
 export function etatAzur(vue) {
-  const S = vue.souches;
+  const S = vue.souches, s = soucheMontree(vue);
   if (!S) return -1;
-  for (let r = 0; r < SO_LIGNES; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) return S[b + SO_ETAT] | 0; }
+  for (let r = 0; r < SO_LIGNES; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === s) return S[b + SO_ETAT] | 0; }
   return -1;
 }
 
@@ -642,8 +647,8 @@ function suivreVoies(V, s) {
 
 /** (Lot S1-1b, décision 153 c) Les cellules d'Azur que le joueur voit (champ 23, SO_CELLULES), 0 sans ligne. */
 export function cellulesAzurVues(vue) {
-  const S = vue.souches;
-  if (S) for (let r = 0; r < SO_LIGNES; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) return S[b + SO_CELLULES] | 0; }
+  const S = vue.souches, s = soucheMontree(vue);
+  if (S) for (let r = 0; r < SO_LIGNES; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === s) return S[b + SO_CELLULES] | 0; }
   return 0;
 }
 

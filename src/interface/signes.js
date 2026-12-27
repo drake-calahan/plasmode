@@ -15,7 +15,7 @@ import { creerFront, PRES_COMBAT, PRES_FRONT, SENS_X, SENS_Y } from './front.js'
 import { duCoteGagnant, couvertes, parOu, ECARTS_X, ECARTS_Y, TOUCHE, TOUCHER, TENIR, PRENDRE, GARDER } from './cote-gagnant.js';
 import { COULEURS_SIGNES, tracerPastille, tracerFleche, tracerEpingle, tracerCoins, demiPastille, FLECHES } from './dessins-signes.js';
 import { demiCoeur } from './reperes.js';
-import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurCoupe, coeurAzur, coeurCache, estReste, resteUse, suitCoeur } from './vue-ecran.js';
+import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurCoupe, coeurAzur, coeurCache, estReste, resteUse, suitCoeur, soucheMontree } from './vue-ecran.js';
 import { pourquoiIci } from './feuille-azur.js';
 import { largeurTexte, humeurSouche } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
@@ -36,7 +36,7 @@ import { creerChair } from './chair-vue.js';
 import { ETATS_BRAS, COMBAT_PARLE, MOT_LU, RETOUR } from './etat-bras.js';
 import { NUMEROS } from './numeros.js';
 import { motDuBras as motEtat, ligneDuBras } from './textes/mots-bras.js';
-import { JOUEUR, VIDE, PROPRIO_MUR, COMMANDES, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS, TC_ORG, TC_X0, TC_Y0, TC_X1, TC_Y1, TC_LARGEUR, TC_LIGNES, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y, RF_LIGNES, RF_LARGEUR, RF_NUMERO } from './lecteur-trame.js';
+import { JOUEUR, SOUCHE_AZUR, VIDE, PROPRIO_MUR, COMMANDES, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS, TC_ORG, TC_X0, TC_Y0, TC_X1, TC_Y1, TC_LARGEUR, TC_LIGNES, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y, RF_LIGNES, RF_LARGEUR, RF_NUMERO } from './lecteur-trame.js';
 
 export { COULEURS_SIGNES };
 
@@ -50,7 +50,7 @@ const TAU = 2 * Math.PI, PLEIN = [], ARRETEE = texteRefus(COMMANDES.couper, RAIS
 /** (216 a) Les secondes que met une flèche à tourner. */
 const PIVOT = 0.25;
 /** Une coupe et un sort sont annoncés 60 tics d'avance : leur anneau est plein à ce moment-là. */
-const ANNONCE = 60, SOUCHE_AZUR = 2;
+const ANNONCE = 60;
 /** (247) Un état durable se dit une première fois tant de tics ; puis après le compte d'un combat. */
 const DURABLE = 100;
 /** (241 b) Un manque de sucre se dit au second pouls : la moitié ne dure qu'un pouls, et personne ne les lit. */
@@ -917,7 +917,7 @@ export function creerSignes() {
     if (o.genre === 'secondCoeur') return PHRASE_SECOND;
     if (o.genre === 'mange') return phraseMange(soucheMange());
     // (décision 230 g) celui de Carmin porte son nom et son humeur ; avant : « Second cœur d'Azur » dans tous les lieux. (244) Azur, à l'acte I, ne dit plus la sienne
-    if (o.genre === 'secondAzur') { const s = soucheDe(vue, o.org) || SOUCHE_AZUR; return o.rang === 1 ? phraseAzur(s, true, 0, false, s === SOUCHE_AZUR ? 0 : humeurSouche(vue, s)) : SECOND_FEUILLE(s); }
+    if (o.genre === 'secondAzur') { const s = soucheDe(vue, o.org) || soucheMontree(vue); return o.rang === 1 ? phraseAzur(s, true, 0, false, s === SOUCHE_AZUR ? 0 : humeurSouche(vue, s)) : SECOND_FEUILLE(s); }
     return epingleLa(o.wx, o.wy);
   }
   // entre l'image et la trame suivante, la cause d'un bras a pu changer : son dessin n'est plus le bon, et son nom non plus
@@ -931,7 +931,7 @@ export function creerSignes() {
     const souche = soucheDe(vue, q.org); return phraseEpingle({ genre: q.genre, souche, tics: q.decompte, cible: q.cible, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, q, souche), raison: seTranche(q.genre, q.cible) ? parade(vue, q.org, q.x, q.y).raison : null, trait: barree(q) });
   }
   const perdu = () => scene.azur !== null && scene.azur.perdu;   // son cœur est sorti de ta vue : son losange, évidé, est là où tu l'as vu en dernier (216 b, 232 d)
-  const azurIci = () => (modele.pression.texte !== '' && !perdu() ? phrasePression(SOUCHE_AZUR, modele.pression) : phraseAzur(SOUCHE_AZUR, coeurAzur(vue) >= 0, perdu() ? age() : 0, coeurCache(vue)));
+  const azurIci = () => (modele.pression.texte !== '' && !perdu() ? phrasePression(soucheMontree(vue), modele.pression) : phraseAzur(soucheMontree(vue), coeurAzur(vue) >= 0, perdu() ? age() : 0, coeurCache(vue)));
   // une cellule grise : un reste, et ce que la règle lui promet (feuille-azur.js : ce qu'en dit sa feuille)
   function resteLa(x, y) {
     const i = y * vue.W + x; if (!(x >= 0 && y >= 0 && x < vue.W && i < vue.N && estReste(vue, i))) return null;
@@ -951,7 +951,7 @@ export function creerSignes() {
   // (232 d) son corps, quand son cœur n'est pas en vue : aucun endroit de la carte ne le montre plus. Une part grise a déjà dit ce qu'elle est (resteLa, avant)
   function corpsAzur(x, y) {
     if (!coeurCache(vue)) return null; const w = versMonde(camera, x, y), u = Math.floor(w.x), v = Math.floor(w.y), i = v * vue.W + u;
-    return u >= 0 && v >= 0 && u < vue.W && i < vue.N && vue.proprio[i] > JOUEUR && soucheDe(vue, vue.proprio[i]) === SOUCHE_AZUR ? phraseAzur(SOUCHE_AZUR, false, 0, true) : null;
+    return u >= 0 && v >= 0 && u < vue.W && i < vue.N && vue.proprio[i] > JOUEUR && soucheDe(vue, vue.proprio[i]) === soucheMontree(vue) ? phraseAzur(soucheMontree(vue), false, 0, true) : null;
   }
   // ce qui vient d'arriver, sur son dessin (ressenti.js) : la croix d'une rupture, la flèche du cœur qui a sauté, le pointillé d'un trou ; la plus neuve d'abord
   const aCote = (x, y, u, w, X, Y) => { const l = (X - u) ** 2 + (Y - w) ** 2, k = l === 0 ? 0 : Math.min(1, Math.max(0, ((x - u) * (X - u) + (y - w) * (Y - w)) / l)); return Math.hypot(x - u - k * (X - u), y - w - k * (Y - w)); };

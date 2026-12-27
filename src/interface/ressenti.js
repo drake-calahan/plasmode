@@ -14,7 +14,7 @@ import {
   BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE, TJ_ETAT, TJ_X, TJ_Y, TJ_LARGEUR, ETATS_TRAJET,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
-import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste, coeurCoupe } from './vue-ecran.js';
+import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste, coeurCoupe, soucheMontree } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets, ARRET_COUPE } from './arret.js';
 import { creerFils } from './fil-coupe.js';
@@ -76,7 +76,7 @@ export const DISTANCE_COMBAT = 8;
 export const APPARIEMENT = 10;
 /** (T2b-14) Tics après une coupe d'une rivale qui t'a pris des cellules où la fin de sa suivante dit que c'est la suivante. */
 export const APRES_COUPE = 100;
-const SOUCHE_AZUR = 2, SITES_JOINTS = 3;
+const SITES_JOINTS = 3;
 const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
 
 /** L'épingle de numéro `numero` est-elle une Route ? */
@@ -335,7 +335,7 @@ export function creerRessenti(lieu = null) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * vue.W + dx, o = vue.proprio[j]; if (o > JOUEUR && o <= SO_LIGNES) n += estReste(vue, j) ? 1 : -1; }
     return n > 0;
   }
-  const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return SOUCHE_AZUR; };
+  const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return soucheMontree(vue); };
   // une rivale que le joueur a vue et qui n'a plus une cellule : une croix là où était la dernière, une fois. Dévorée ou épargnée par
   // le joueur, fusionnée : la feuille, le carnet et la carte de fin le disent déjà
   function finsRivales(vue, neuve) {
@@ -354,7 +354,7 @@ export function creerRessenti(lieu = null) {
       if (v === undefined) rivales.set(org, v = { souche: S[b + SO_SOUCHE], i: -1, tue: false, morte: false });
       if ((e & (SO_DEVOREE | SO_FUSIONNEE)) !== 0) v.tue = true;
       // à Premier contact, l'issue passe avant l'événement organismeMort (décision 153 b) : le reste de la voie, à 0
-      else if ((e & SO_VIVANT) === 0 || (v.souche === SOUCHE_AZUR && vue.voies && vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0))) { v.morte = true; mortes++; }
+      else if ((e & SO_VIVANT) === 0 || (v.souche === soucheMontree(vue) && vue.voies && vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0))) { v.morte = true; mortes++; }
       const i = S[b + SO_CELLULES] > 0 ? vue.proprio.indexOf(org) : -1;
       if (i >= 0) v.i = i;
     }
@@ -584,7 +584,7 @@ export function creerRessenti(lieu = null) {
   function finsMuettes(vue) {
     for (const p of seconds.finies) { const texte = p.mien || p.coupee ? lignePart(p.mien ? 0 : soucheDe(vue, p.org), p.fin, p.cause) : null; if (texte !== null) annonces.push({ cle: 'part', texte }); }
     const e = pression.etat, debut = e.chute && !chutait; chutait = e.chute;
-    if (debut && !(vue.tic - (silences.get('presse') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('presse', vue.tic); annonces.push({ cle: 'presse', texte: ligneChute(SOUCHE_AZUR, e), tient: () => e.chute }); }
+    if (debut && !(vue.tic - (silences.get('presse') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('presse', vue.tic); annonces.push({ cle: 'presse', texte: ligneChute(soucheMontree(vue), e), tient: () => e.chute }); }
   }
   // (décision 203 d) ta part détachée : son compte à rebours, ou sa fin
   function part() { const d = seconds.ditMien(); if (d !== null) modele.coeurs.push({ ...d, second: true }); }
