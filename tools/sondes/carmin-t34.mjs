@@ -34,7 +34,7 @@ import { coupeAnnoncee, parade } from '../../src/interface/parer.js';
 import { apercuRelier } from '../../src/interface/relier.js';
 import { decide, jetonsLibres, ligneGisement, tenu } from '../../src/interface/automates/scripte.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
-import { creerLecteur, CO_CIBLE_X, CO_FAIM, CO_TRESOR, CO_X, CO_Y, GENRES_INTENTION, IA_GENRE, IA_LARGEUR, IA_LIGNES, IA_ORG, IA_T_EFFET, IA_X, IA_Y, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_TYPE, EP_X, EP_Y, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_RESTE, GI_TENU_RAYON, GI_X, GI_Y, RE_CRAN, RE_LARGEUR, TYPES_EPINGLE, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
+import { creerLecteur, CO_CIBLE_X, CO_FAIM, CO_TRESOR, CO_X, CO_Y, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_TYPE, EP_X, EP_Y, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_RESTE, GI_TENU_RAYON, GI_X, GI_Y, RE_CRAN, RE_LARGEUR, TYPES_EPINGLE, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
 import { distancesCorps } from '../../src/interface/vue-ecran.js';
 import { compter } from './regles-t30.mjs';
 
@@ -183,7 +183,7 @@ export const JEUX = Object.freeze({
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit') J[f] = true; else if (f === 'centre' || f === 'centre1') J.centre = f === 'centre' ? [1] : [1, C1]; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'lien' || f === 'juste') J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
   return J;
 }
 // (la date de l'examen : celle de l'objectif du lieu de la partie, 12:00 dans le jeu)
@@ -265,8 +265,8 @@ function course(vue) {
   for (let y = c.y - 2; y <= c.y + 2; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (vue.proprio[y * vue.W + x] === 2) return false;
   return true;
 }
-// (la course au sud : C1 et le nord d'abord ; le nord touché, un seul Appel, au sud ; ni centre ni C2 avant d'y être, ou qu'elle y soit ; `po` : une Poussée sur cet Appel dès que le Trésor a 15 S)
-function allerAuSud(vue, sortie, pousse) {
+// (la course au sud : C1 et le nord d'abord ; le nord touché, un seul Appel, au sud ; ni centre ni C2 avant d'y être, ou qu'elle y soit)
+function allerAuSud(vue, sortie) {
   const c = cibleGisement(vue, 2), n = cibleGisement(vue, 1); if (c === null || (c.ligne >= 0 && touche(vue, c))) return;
   for (let y = c.y - 2; y <= c.y + 2; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (vue.proprio[y * vue.W + x] === 2) return;
   const E = vue.epingles, pres = (x, y, o) => (x - o.x) ** 2 + (y - o.y) ** 2 <= 64, loin = [3, C2].map(k => cibleGisement(vue, k)).filter(o => o !== null), nord = n === null || (n.ligne >= 0 && touche(vue, n));
@@ -275,18 +275,6 @@ function allerAuSud(vue, sortie, pousse) {
   if (!nord) return; const libres = jetonsLibres(vue) - sortie.filter(o => o.type === 'appeler').length;
   if (la < 0) { if (libres > 0) sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: c.type }); return; }
   if (c.type === 'gisement' && E[la + EP_TYPE] !== TYPES_EPINGLE.gisement) sortie.push({ type: 'remplacer', epingle: E[la + EP_NUMERO], x: c.x, y: c.y });
-  else if (pousse && libres > 0 && vue.coeurs[CO_TRESOR] >= 15) sortie.push({ type: 'pousser', epingle: E[la + EP_NUMERO] });
-}
-// (la course au centre : dès 0:00, un Appel au centre à la place de celui du nord, jusqu'à ce que l'un des deux y soit)
-function courir(vue, sortie, apres) {
-  const c = cibleGisement(vue, 3); if (c === null || (c.ligne >= 0 && (touche(vue, c) || !(vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 0)))) return false;
-  for (let y = c.y - 2; y <= c.y + 2; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (vue.proprio[y * vue.W + x] === 2) return false;
-  const pres = (o, n, d) => (o.x - n.x) ** 2 + (o.y - n.y) ** 2 <= d * d, autres = apres.map(n => cibleGisement(vue, n)).filter(n => n !== null);
-  for (let k = sortie.length - 1; k >= 0; k--) if ((sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') && autres.some(n => pres(sortie[k], n, 8))) sortie.splice(k, 1);
-  for (let q = 0; q < EP_LIGNES; q++) { const b = q * EP_LARGEUR; if (vue.epingles[b + EP_NUMERO] === VIDE || !pres({ x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }, c, 8)) continue;
-    if (c.type === 'gisement' && vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.gisement && !sortie.some(o => o.type === 'remplacer' && pres(o, c, 8))) sortie.push({ type: 'remplacer', epingle: vue.epingles[b + EP_NUMERO], x: c.x, y: c.y }); return true; }
-  if (!sortie.some(o => o.type === 'appeler' && pres(o, c, 8)) && jetonsLibres(vue) - sortie.filter(o => o.type === 'appeler').length > 0) sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: c.type });
-  return true;
 }
 // (une cellule d'elle à CONTACT cases d'une cellule de lui : elle peut couper bientôt)
 const CONTACT = 4;
@@ -308,14 +296,6 @@ function garderUnAppel(vue, sortie) {
 function parer(vue, sortie, m) {
   const c = coupeAnnoncee(vue); if (!m.menace) m.menace = c !== null || auContact(vue); if (m.menace && c === null) garderUnAppel(vue, sortie); if (c === null) return; const r = parade(vue, c.org, c.x, c.y); YEUX.pares.push([vue.tic, r.commande === null ? -1 : r.raison]);
   if (r.commande !== null && r.raison === 0) YEUX.directs.push(r.commande);   // (toucher les ciseaux fait partir ce trait tel quel ; le banc, lui, passerait par la feuille d'un pont d'elle, ou glisserait à côté)
-}
-// (son raid : annoncé 24 s avant sa première coupe, au pont qu'il vise ; de t_A + 60 à t_A + 300, une Lame par décision sur la cellule d'elle la plus proche de l'épingle du raid)
-function parerRaid(vue, sortie) {
-  const I = vue.intentionsAutres; for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) {
-    if (I[b + IA_GENRE] !== GENRES_INTENTION.raid) continue; const tA = I[b + IA_T_EFFET] - 180, ex = I[b + IA_X], ey = I[b + IA_Y]; if (vue.tic < tA + 60 || vue.tic > tA + 300 || jetonsLibres(vue) <= 0) return;
-    let j = -1, dj = 64; for (let i = 0; i < vue.N; i++) if (vue.proprio[i] === 2) { const d = (i % vue.W - ex) ** 2 + (((i / vue.W) | 0) - ey) ** 2; if (d < dj) { dj = d; j = i; } }
-    const r = j < 0 ? null : parade(vue, 2, j % vue.W, (j / vue.W) | 0); YEUX.pares.push([vue.tic, r === null ? -9 : r.commande === null ? -8 : 8, vue.tic - tA]); if (r !== null && r.commande !== null) sortie.unshift(r.commande); return;
-  }
 }
 // (son corps est en deux, et seul compte à l'objectif le côté de son cœur : [Relier], de sa cellule la plus proche de l'autre morceau à celle d'en face ; sans Appel libre, il lève une épingle, [Tenir] en dernier)
 const MORCEAU = 10;
@@ -342,15 +322,29 @@ function tenirSesColonies(vue, sortie, m) {
     else if (libres > 0) { sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'gisement', ordre: 'tenir' }); libres--; }
   }
 }
+// (son flocon de départ est vide : le passage entre ses deux moitiés ne mène plus de sucre, maigrit et casse là ; [Tenir] sur sa cellule la plus proche de ce flocon, et de nouveau si elle meurt)
+const LIEN = 8;
+function tenirLeLien(vue, sortie) {
+  const c = cibleGisement(vue, 0), { proprio, W, epingles: E } = vue; if (c === null || c.ligne < 0 || vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 1) return;
+  const loin = (x, y) => (x - c.x) ** 2 + (y - c.y) ** 2; let j = -1, d = LIEN * LIEN + 1, leve = -1;
+  for (let y = Math.max(0, c.y - LIEN); y <= c.y + LIEN; y++) for (let x = Math.max(0, c.x - LIEN); x <= c.x + LIEN; x++) if (proprio[y * W + x] === 1 && loin(x, y) < d) { d = loin(x, y); j = y * W + x; }
+  for (let q = 0; q < EP_LIGNES; q++) { const b = q * EP_LARGEUR; if (E[b + EP_NUMERO] === VIDE) continue;
+    if (E[b + EP_TYPE] === TYPES_EPINGLE.tenir && loin(E[b + EP_X], E[b + EP_Y]) <= LIEN * LIEN) { if (proprio[E[b + EP_Y] * W + E[b + EP_X]] !== 1 && j >= 0) sortie.push({ type: 'rappeler', epingle: E[b + EP_NUMERO] }); return; }
+    if (E[b + EP_TYPE] === TYPES_EPINGLE.etendue || (E[b + EP_TYPE] === TYPES_EPINGLE.gisement && leve < 0)) leve = E[b + EP_NUMERO]; }
+  if (j < 0) return; for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' && sortie[k].ordre === undefined) sortie.splice(k, 1);
+  if (jetonsLibres(vue) - sortie.filter(o => o.type === 'appeler' || o.type === 'pousser').length > 0) sortie.push({ type: 'appeler', x: j % W, y: (j / W) | 0, typeAppel: 'etendue', ordre: 'tenir' });
+  else if (leve >= 0 && !sortie.some(o => o.type === 'rappeler')) sortie.push({ type: 'rappeler', epingle: leve });
+}
 /** La politique du Scripté de Carmin, et ce que la variante `jeu` y change. */
 function politique(vue, distances, sortie, m) {
   const n = politiqueCarmin(vue, distances, sortie, m), J = m.jeu;
   if (!decide(vue.tic) || (n > 0 && sortie[0].type === 'pioche')) return n;
   if (J.plan !== undefined) { for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') sortie.splice(k, 1); suivrePlan(vue, sortie, m); }
-  if (J.sud === true) allerAuSud(vue, sortie, J.pousse === true);
-  if (!(J.centre !== undefined && courir(vue, sortie, J.centre)) && J.relais === true) relayer(vue, distances, sortie, J.pare === true && m.menace ? 1 : 0, J.sud === true && course(vue) ? [0, 1, 2] : SUCRES);
+  if (J.sud === true) allerAuSud(vue, sortie);
+  if (J.relais === true) relayer(vue, distances, sortie, J.pare === true && m.menace ? 1 : 0, J.sud === true && course(vue) ? [0, 1, 2] : SUCRES);
   if (J.coud === true) recoudre(vue, sortie);
   if (J.tient !== undefined && m.tenir && vue.tic >= FIN - 60 * (J.des ?? 120) - 1) tenirSesColonies(vue, sortie, m);
+  if (J.lien === true) tenirLeLien(vue, sortie);
   if (J.pare === true) parer(vue, sortie, m);
   if (J.moisson !== undefined && vue.tic >= FIN - 60 * J.moisson - 1) {
     for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
@@ -367,7 +361,7 @@ function politique(vue, distances, sortie, m) {
     const plancher = J.paie !== true ? J.plancher ?? PLANCHER : but[0] === FIN ? 0 : PLANCHER_PAIE, repos = J.repos ?? (J.paie === true ? REPOS_PAIE : 0);
     const dire = cran => prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? cran : x)), garde: plancher }).stock, dit = dire(2);
     if (Y.dit === null && (dit >= vise || pouls <= DERNIER)) { Y.dit = [arrondi(pouls), arrondi(dit)]; Y.dits.push(Y.dit); }
-    const assez = J.paie === true && but[0] !== FIN && Y.dit !== null && dire(0) >= vise;
+    const assez = (J.juste === true || (J.paie === true && but[0] !== FIN)) && Y.dit !== null && dire(0) >= vise;
     CARMIN_COLONIES.forEach((c, k) => {
       if (Y.dit !== null && (assez || L[1 + k] <= plancher)) m.pille.add(c);
       const voulu = !tiens[k] ? null : m.pille.has(c) ? 0 : Y.dit !== null ? 2 : pouls <= repos ? 0 : null; if (voulu === null) return;
