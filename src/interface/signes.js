@@ -477,16 +477,20 @@ export function creerSignes() {
   // (208 b, 1) il s'éteint dans dix secondes au plus : avant, c'est un bras bloqué comme un autre, et une Morsure n'a rien à montrer
   const finit = o => o.dans !== null && o.dans <= DERNIERES;
   const enFond = c => (c === null ? 'barre' : ETATS[c.cause] ?? 'barre');   // (208) son compte court, l'écran n'a pas encore dit pourquoi : le signe est déjà celui de sa cause
-  const etatDe = (o, a) => (o.type === TYPE_MORSURE ? (finit(o) ? 'machoires' : null) : a !== null && a.cause !== 'coupe' ? ETATS[a.cause] : finit(o) || (a === null && o.dans !== null) ? enFond(a ?? causeDe(o)) : null);
+  const etatDe = (o, a) => (o.type === TYPE_MORSURE ? (finit(o) ? 'machoires' : null) : a !== null && a.cause !== 'coupe' ? ETATS[a.cause] : finit(o) || (a === null && o.dans !== null) ? enFond(a ?? causeDe(o)) : lent(o, a) ? 'goutte' : null);
+  // (237 a) le sucre lui manque depuis un pouls, et ni un mot ni son compte ne le dit encore : la goutte, déjà ; une seule, que ce soit son tour ou non : la même phrase
+  const lent = (o, a) => a === null && causeDe(o)?.lent === true;
+  // l'ordre de ce qui se montre de tes bras : ceux qui s'éteignent, ceux que quelque chose arrête, ceux qui poussent lentement ; − 1, rien
+  const rangBras = o => { const a = arretDe(o); return etatDe(o, a) === null ? -1 : finit(o) ? 0 : lent(o, a) && o.dans === null ? 2 : 1; };
   let tete = 0;
   const cotes = o => { const g = tete + 3 + o.l / 2, t = o.l / 2 - o.large; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(t, -(tete + 3 + o.demi)); souhaiter(-t, -(tete + 3 + o.demi)); };
-  // ceux qui s'éteignent, le plus pressé d'abord ; puis les autres
-  function bras(perdus) {
+  // ceux qui s'éteignent, le plus pressé d'abord ; puis les autres, dans l'ordre de rangBras
+  function bras(rang) {
     const L = modele.services; let n = 0;
-    for (let r = 0; r < L.length && n < presses.length; r++) { const a = arretDe(L[r]); if (etatDe(L[r], a) === null || finit(L[r]) !== perdus) continue; let k = n++; while (perdus && k > 0 && L[presses[k - 1]].dans > L[r].dans) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
+    for (let r = 0; r < L.length && n < presses.length; r++) { if (rangBras(L[r]) !== rang) continue; let k = n++; while (rang === 0 && k > 0 && L[presses[k - 1]].dans > L[r].dans) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
     for (let k = 0; k < n; k++) {
       const q = L[presses[k]], nom = etatDe(q, arretDe(q)), haut = q.route ? TETE_JALON * e : TETE_EPINGLE, o = demander('bras', 1000 + q.numero, nom, q.x1, q.y1, haut); if (o === null) return;
-      tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; o.couleur = perdus ? C.orange : C.or; o.r = 8.5 * e; o.part = finit(q) ? q.dans / DERNIERES : -1; o.demi = demiPastille(o.r, false, o.part, e); o.large = o.demi;
+      tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; o.couleur = rang === 0 ? C.orange : C.or; o.r = 8.5 * e; o.part = finit(q) ? q.dans / DERNIERES : -1; o.demi = demiPastille(o.r, false, o.part, e); o.large = o.demi;
       o.h = 2 * o.demi; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1; o.pres = tete + 3 + o.large + 5 * e;
       const compte = q.type === TYPE_MORSURE ? motMorsure : motExtinction; dater(o, finit(q) ? compte(secondesDe(q.dans)) : null, finit(q) ? largeur(compte(10), 15) + 8 * e : 0, cotes);
     }
@@ -559,7 +563,7 @@ export function creerSignes() {
   function aSonEpingle(numero) { for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k]; if (q.numero !== numero) continue; ecran(q.x1, q.y1, p); ancre.x = p.x; ancre.y = p.y; } }
   // dans l'ordre de leur force (206 b, 3 ; 228 a) : la coupe d'Azur, la flèche de chaque combat, « Bras coupé », le mot du combat, le bras qui se perd, ce que font tes autres bras
   // et un cœur affamé ; un second cœur, une part et son compte ; puis ce qui n'est qu'à elle
-  function demanderTout() { azurAnnonce(0); combats(); motsCourts(); bras(true); bras(false); azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); azur(); }
+  function demanderTout() { azurAnnonce(0); combats(); motsCourts(); bras(0); bras(1); bras(2); azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); azur(); }
 
   // ---------------------------------------------------------------- le tracé
   // le milieu de la pastille : du côté de ce qu'elle nomme, son texte de l'autre

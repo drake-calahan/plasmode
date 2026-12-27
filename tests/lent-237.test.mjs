@@ -26,7 +26,7 @@ function suivre(pas, fin) { const r = creerRessenti(), L = new Map(); for (let t
 const page = (pas, tic) => { const avant = []; for (let t = 300; t < tic; t++) avant.push(lire({ tic: t, ...pas(t) })); return pageDe(lire({ tic, ...pas(tic) }), { avant }); };
 const NOTIONS = ['appel', 'poussee', 'priorite', 'tenir', 'coupe', 'morsure'], feuille = (q, notions = NOTIONS, numero = 3) => feuilleDe(q.vue, { genre: 'epingle', numero }, { notions, actes: [], arrets: q.modele.arrets, causes: q.modele.causes });
 const signes = q => q.signes.pose.filter(s => s.genre === 'bras').map(s => [s.nom, s.numero]);
-const LENT = 'Peu de sucre arrive : ce bras pousse lentement.', rien = () => ({}), DEUX = { epingles: [APPEL, AUTRE], ordres: [ordre({ servie: 3 }), ordre({ servie: 40 })] };
+const LENT = 'Peu de sucre arrive : ce bras pousse lentement.', rien = () => ({}), DEUX = t => ({ epingles: [APPEL, AUTRE], ordres: [ordre({ servie: 3 }), ordre({ servie: 40, tenues: Math.floor((t - 300) / 5) })] });   // l'autre avance
 
 test('237 a : passé un pouls sans avancer, un bras servi à qui le sucre manque est lent ; une cellule de moins d\'un pouls, et il ne l\'est pas', () => {
   const de = suivre(rien, 300 + 185); assert.deepEqual([de(300), de(300 + POULS - 1), de(300 + POULS)], [[false, null], [false, null], [true, null]]);
@@ -55,7 +55,7 @@ test('237 a : le mot fort venu, la souris dit le mot fort ; sa cellule faite, la
   for (const t of [480, 489, 490, 500, 511, 520]) assert.deepEqual(signes(page(pas, t)), [['goutte', 3]], `${t}`); assert.equal(net(page(pas, 520).au(80, 52)), LENT);
 });
 test('237 a : quand une autre épingle prend le sucre, la goutte est la même, et sa feuille dit quoi faire : [D\'abord] ici, ou lever l\'autre', () => {
-  const q = page(() => DEUX, 300 + POULS); assert.deepEqual(signes(q), [['goutte', 3]]); assert.equal(net(q.au(80, 52)), `Épingle 1. ${LENT}`);
+  const q = page(DEUX, 300 + POULS); assert.deepEqual(signes(q), [['goutte', 3]]); assert.equal(net(q.au(80, 52)), `Épingle 1. ${LENT}`);
   const f = feuille(q), dit = net(f.pourquoi[0]); assert.equal(dit, `${LENT} L'épingle 2 en prend plus : donne [D'abord] à celle-ci, ou lève l'autre.`); conforme(dit);
   const b = f.decisions.find(d => d.nom === 'dabord'); assert.ok(b !== undefined && !b.inactif, 'le bouton qu\'elle nomme est là, et se presse'); assert.equal(f.pourquoi.filter(t => /Peu de sucre/.test(t)).length, 1);
   // sans [D'abord] à presser, elle ne le nomme pas
