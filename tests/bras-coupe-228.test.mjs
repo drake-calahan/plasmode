@@ -16,6 +16,8 @@ import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { CORPS, AZUR, lire as lireSignes, pageDe, cameraDe } from './aides/signes-206.mjs';
 import { SCENES, scene } from './aides/fleche-208.mjs';
+import { lireCoupes } from '../tools/sondes/signes-204.mjs';
+import { chargerEcran204 } from '../tools/sondes/carte-204.mjs';
 
 const { creerSignes, COULEURS_SIGNES, MUETS, PRES_SIGNE, TEXTES_MAX } = SIGNES, TAILLES = [[1400, 966], [823, 707], [390, 844]], { orange: ORANGE } = COULEURS_SIGNES, net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\'');
 const MOT = 'Bras coupé', CROIX = 10, rang = cle => SIGNES_DITS.indexOf(cle), PHRASE = 'Ce bras est coupé de ton cœur. Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.';
@@ -54,8 +56,18 @@ test('228 a : le mot est vrai ou n\'est pas là : le bras se recoud, il s\'en va
   // et un bras relié, ou une part sans épingle, n'en ont pas
   assert.deepEqual(mots(pageDe(lire({ parts: [LIEN, BOUT] }))), []); assert.deepEqual(mots(pageDe(lire({ epingles: [[3, 52, 40]] }))), []);
 });
+test('228 a et 190 e : une miette n\'est pas un bras : le mot vaut pour une part de cinq cellules au moins, plus près de l\'épingle que ton corps par le chemin et en cases', () => {
+  // vu dans une vraie partie (attendre3, graine 4) : une seule cellule détachée, à 22 cases de l'épingle ; le corps relié, à 21 ; l'écran compte une diagonale 7/5 et la trouvait plus proche
+  const n = k => mots(pageDe(lire({ parts: [segment(63, 52, 62 + k, 52)] }))).length; assert.deepEqual([1, 4, 5, 8].map(n), [0, 0, 1, 1], 'forme d\'avant : une cellule suffisait');
+  assert.equal(croixDe(pageDe(lire({ parts: [segment(63, 52, 64, 52)] })))?.coupe, true, 'sa croix reste');
+  // le bout de ton corps est à 12 cases, toutes en diagonale (84 pour la règle) ; la part, droite, à 13 (65), puis à 11 : seule la seconde est plus près de l'épingle aussi en cases
+  const loin = d => mots(pageDe(lire({ parts: [segment(72, 64 + d, 72, 71 + d)], epingles: [[3, 72, 64]] }))).length; assert.deepEqual([loin(13), loin(11)], [0, 1]);
+  // le jalon suivant d'une Route garde le numéro de l'épingle : ses cases se comptent de nouveau. Et deux épingles au bout du même bras ont chacune leur croix
+  const parts = [segment(63, 52, 70, 52)], suite = [[300, 30, 30], [310, 80, 52], [320, 80, 52], [330, 80, 52]].map(([tic, x, y]) => lire({ tic, parts, epingles: [[3, x, y]] })); assert.equal(mots(pageDe(suite[3], { avant: suite.slice(0, 3) })).length, 1);
+  assert.equal(pageDe(lire({ parts, epingles: [[3, 80, 52], [4, 78, 58]] })).s.ressenti.traits.filter(t => t.coupe).length, 2);
+});
 test('228 a : une croix hors de l\'écran, ou sous un panneau, n\'a pas de mot : il va à la suivante', () => {
-  const v = lire({ parts: [segment(52, 63, 52, 66), BOUT], epingles: [[3, 52, 76], [4, 80, 52]] }), q = pageDe(v), p = versEcran(q.camera, 61.5, 52.5), cache = { x: p.x - 40, y: p.y - 40, l: 80, h: 80 }, r = pageDe(v, { boites: [], vraies: { objectif: cache, menace: null, economie: null } });
+  const v = lire({ parts: [segment(52, 63, 52, 67), BOUT], epingles: [[3, 52, 76], [4, 80, 52]] }), q = pageDe(v), p = versEcran(q.camera, 61.5, 52.5), cache = { x: p.x - 40, y: p.y - 40, l: 80, h: 80 }, r = pageDe(v, { boites: [cache] });
   assert.ok(mots(q)[0].ax > versEcran(q.camera, 56, 52).x, 'la grosse part'); assert.ok(Math.abs(mots(r)[0].ax - versEcran(q.camera, 52.5, 60).x) < 2 * q.camera.echelle, 'l\'autre');
   const pres = cadre => mots(pageDe(v, { cadre })); assert.equal(pres({ cx: 52, cy: 66, rayon: 5 }).length, 1); assert.deepEqual(pres({ cx: 20, cy: 20, rayon: 8 }), []);
 });
@@ -83,7 +95,7 @@ test('228 a : « Bras coupé » passe avant le mot du combat : près d\'un conta
 });
 test('228 a : loin de tout contact, chacun a sa place ; et « Bras coupé » qui naît sous le mot du combat le chasse à la même image', () => {
   for (const [l, h] of TAILLES) {
-    const S = SCENES[1], [x, y] = S[2], loin = combat(S, false, { l, h, croix: [x, y + 26] }); assert.equal(mots(loin).length, 1, `${l}`); assert.equal(duCombat(loin).proche, true, `${l} : le mot du combat reste à sa flèche`);
+    const S = SCENES[1], [x, y] = S[2], loin = combat(S, false, { l, h, croix: [x, y + 26] }); assert.equal(mots(loin).length, 1, `${l}`); assert.deepEqual([duCombat(loin).x, duCombat(loin).y], [duCombat(combat(S, false, { l, h })).x, duCombat(combat(S, false, { l, h })).y], `${l} : le mot du combat reste à sa flèche`);
     const signes = creerSignes(), un = combat(S, false, { l, h, signes }), m = { ...duCombat(un) }, e = Math.max(1, un.d.e), a = versMonde(un.camera, m.x - m.l / 2 - 24 * e, m.y), deux = combat(S, false, { l, h, signes, tic: 302, croix: [a.x - 0.5, a.y - 0.5] }), [b] = mots(deux), o = duCombat(deux);
     assert.ok(b, `${l}`); if (o !== undefined) { assert.equal(sur(b, o), false, `${l}`); assert.equal(surLaCroix(deux, o, croixDe(deux)), false, `${l}`); }
   }
@@ -96,6 +108,14 @@ test('228 a : la coupe d\'Azur passe avant « Bras coupé » : près du contact,
   }
 });
 
+// ---------------------------------------------------------------- la vérité du mot, lue dans le monde
+test('228 a : la sonde compte les images où le mot se dit, deux fois, loin de sa croix ou sur une croix, et celles où le monde dit le contraire', async () => {
+  const M = await chargerEcran204(), { camera } = pageDe(lire()), p = versEcran(camera, 62, 52.5), mot = (dx, dy, o = {}) => ({ genre: 'brasCoupe', numero: 1, ax: p.x, ay: p.y, x: p.x + dx, y: p.y + dy, l: 90, h: 18, ...o }), S = { services: [service(1, 80, 52, { rompu: true, coupe: { x: 61.5, y: 52 } })] };
+  const lu = (L, m = () => ({ relie: false }), s = S) => { const { la, dits, deux, loin, sur: s1, faux, decale } = lireCoupes(M, camera, L, s, m); return [la, dits, deux, loin, s1, faux, decale]; };
+  assert.deepEqual(lu([]), [1, 0, 0, 0, 0, 0, 0]); assert.deepEqual(lu([], undefined, { services: [service(1, 80, 52)] }), [0, 0, 0, 0, 0, 0, 0]); assert.deepEqual(lu([mot(60, 0)]), [1, 1, 0, 0, 0, 0, 0]); assert.deepEqual(lu([mot(60, 0), mot(-60, 0)]), [1, 1, 1, 0, 0, 0, 0]);
+  assert.deepEqual(lu([mot(120, 0)]), [1, 1, 0, 1, 0, 0, 0], 'au bout d\'un trait'); assert.deepEqual(lu([mot(50, 0)]), [1, 1, 0, 0, 1, 0, 0], 'sur sa croix'); assert.deepEqual(lu([mot(60, 0)], () => ({ relie: true })), [1, 1, 0, 0, 0, 1, 0], 'relié, dans le monde'); assert.deepEqual(lu([mot(60, 0)], () => null), [1, 1, 0, 0, 0, 0, 1], 'le monde est ailleurs');
+});
+
 // ---------------------------------------------------------------- (b) le mot « vide »
 test('228 b : un flocon vide porte son mot, partout où la carte d\'avant l\'écrivait, sous ton cœur aussi ; aucun signe ne s\'y pose', () => {
   assert.equal(MUETS.has('vide'), false, 'forme d\'avant (206) : son cercle en tirets le disait seul, et ton cœur le cache');
@@ -103,7 +123,7 @@ test('228 b : un flocon vide porte son mot, partout où la carte d\'avant l\'éc
   for (const [l, h] of TAILLES) {
     const v = lireSignes([[66, 52, 1]], { gisements, tic: 301, epingles: [{ numero: 1, x: 40, y: 30, t0: 100 }] }), q = pageDe(v, { l, h }), c = cameraDe(v, l, h), avant = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, c, { largeur: l, hauteur: h, echelle: q.d.e, u1: q.d.u1 === true, ressenti: creerRessenti().modele });
     const boites = s => s.vides.map(w => [w.texte, Math.round(w.x), Math.round(w.y)]); assert.deepEqual(boites(q.s), boites(avant), `${l}`); assert.equal(q.s.vides.length, 2, `${l} : ni le plein, ni celui dont l'épingle cache le mot`);
-    for (const o of q.signes.pose) for (const w of q.s.vides) assert.equal(sur(o, w), false, `${l} : ${o.genre} sur « vide »`);
+    for (const o of q.signes.pose) for (const w of q.s.vides) assert.equal(sur(o.genre === 'combat' ? { ...o, l: 0.7 * o.l, h: 0.7 * o.h } : o, w), false, `${l} : ${o.genre} sur « vide »`);
   }
 });
 

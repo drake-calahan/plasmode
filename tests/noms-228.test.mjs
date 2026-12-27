@@ -11,6 +11,8 @@ import { creerLentilles, etiquettesScene } from '../src/interface/lentilles.js';
 import { versEcran } from '../src/interface/camera.js';
 import { CE_LARGEUR, CE_SAT, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { lire, cameraDe, AZUR } from './aides/signes-206.mjs';
+import { lireNoms } from '../tools/sondes/signes-204.mjs';
+import { chargerEcran204, cellulesDeContact } from '../tools/sondes/carte-204.mjs';
 
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], nom = (x, y, o = {}) => ({ numero: 7, t: 1, rang: 0, nom: 'Avancée', x, y, ...o });
 const service = (numero, x, y, o = {}) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false, rompu: false, ...o });
@@ -22,13 +24,13 @@ function pageDe(v, actives, { l = 1400, h = 966, signes = creerSignes(), modele 
   return { v, camera, d, m, s, signes, otes, noms: m.emergences.map(q => ({ ...q, boite: { ...q.boite } })) };
 }
 const calme = (o = {}) => lire([], { taches: [], gisements: [], ...o }), couvre = (b, x, y, r = 0) => x > b.x - r && x < b.x + b.l + r && y > b.y - r && y < b.y + b.h + r;
-/** De la boîte d'un nom à la cellule d'Azur la plus proche, en cases. */
-const loinDAzur = (q, b) => Math.min(...AZUR.map(([x, y]) => { const p = versEcran(q.camera, x + 0.5, y + 0.5); return Math.hypot(Math.max(0, b.x - p.x, p.x - b.x - b.l), Math.max(0, b.y - p.y, p.y - b.y - b.h)) / q.camera.echelle; }));
+/** De la boîte d'un nom à la cellule d'Azur que tu vois la plus proche, en cases. */
+const vues = v => AZUR.filter(([x, y]) => v.revele[y * v.W + x] === 1), loinDAzur = (q, b) => Math.min(...vues(q.v).map(([x, y]) => { const p = versEcran(q.camera, x + 0.5, y + 0.5); return Math.hypot(Math.max(0, b.x - p.x, p.x - b.x - b.l), Math.max(0, b.y - p.y, p.y - b.y - b.h)) / q.camera.echelle; }));
 
 test('228 c : Azur en vue à moins de six cases de lui, le nom d\'une structure se tait ; plus loin, il s\'écrit ; la carte d\'avant n\'en savait rien', () => {
   const v = calme(); let tus = 0, dits = 0;
   for (const [l, h] of TAILLES) for (const [x, y] of [[66, 52], [62, 50], [64, 44], [84, 56], [76, 66], [30, 30], [40, 80], [48, 74]]) {
-    const q = pageDe(v, [nom(x, y)], { l, h }), pres = Math.min(...AZUR.map(([a, b]) => Math.hypot(a - x, b - y))) < 6, ou = `${l}, ${x}, ${y}`; assert.equal(pageDe(v, [nom(x, y)], { l, h, signes: null }).noms.length, 1, `${ou} : la carte d'avant l'écrivait`);
+    const q = pageDe(v, [nom(x, y)], { l, h }), pres = Math.min(...vues(v).map(([a, b]) => Math.hypot(a - x, b - y))) < 6, ou = `${l}, ${x}, ${y}`; assert.equal(pageDe(v, [nom(x, y)], { l, h, signes: null }).noms.length, 1, `${ou} : la carte d'avant l'écrivait`);
     if (pres) { assert.deepEqual(q.noms, [], `${ou} : dans la mêlée`); tus++; } for (const p of q.noms) { assert.ok(loinDAzur(q, p.boite) >= 6, `${ou} : ${loinDAzur(q, p.boite)}`); dits++; }
   }
   assert.ok(tus >= 9 && dits >= 6, `${tus}, ${dits}`); for (const [l, h] of TAILLES) assert.equal(pageDe(v, [nom(30, 30)], { l, h }).noms.length, 1, `${l} : loin d'elle`);
@@ -62,4 +64,9 @@ test('228 c : un signe qui naît sous lui l\'ôte à la même image ; la page et
   }
   assert.ok(otes >= 1, `${otes}`);
   for (const f of ['src/jeu/principal.js', 'tools/sondes/carte-204.mjs']) assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /signes\.image\(/); assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(signes\.image\([^;]*\) > 0\) hud\.image\(m\)/);
+});
+test('228 c : la sonde compte les noms montrés, et ceux qui couvrent un contact, un cœur, une croix ou un signe, ou qu\'Azur côtoie', async () => {
+  const M = await chargerEcran204(), v = lire([[66, 52, 90]], { taches: [], gisements: [] }), camera = cameraDe(v), K = cellulesDeContact(v), au = (x, y) => { const p = versEcran(camera, x + 0.5, y + 0.5); return { boite: { x: p.x - 10, y: p.y - 10, l: 20, h: 20 } }; }, S = { services: [service(1, 30, 30, { coupe: { x: 34, y: 34 } })] };
+  const lu = (L, pose = []) => { const r = lireNoms(M, v, camera, L, [1, 2], K, pose, S); return [r.actifs, r.montres, r.contact, r.coeur, r.croix, r.signe, r.azur]; }, p = versEcran(camera, 40.5, 80.5);
+  assert.deepEqual(lu([]), [2, 0, 0, 0, 0, 0, 0]); assert.deepEqual(lu([au(40, 80)]), [2, 1, 0, 0, 0, 0, 0]); assert.deepEqual(lu([au(66, 52)]), [2, 1, 1, 0, 0, 0, 1]); assert.deepEqual(lu([au(52, 52), au(34, 34)]), [2, 2, 0, 1, 1, 0, 0]); assert.deepEqual(lu([au(40, 80)], [{ x: p.x + 15, y: p.y, l: 12, h: 12 }]), [2, 1, 0, 0, 0, 1, 0]);
 });
