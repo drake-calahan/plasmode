@@ -59,7 +59,7 @@ test('T3-2, 2 : l\'aperçu d\'une forme touchée d\'un côté dit les cellules e
   const e = dire({ structure: simple.structure, x: simple.x, y: simple.y }); assert.deepEqual([e.A[AA_X], e.A[AA_K2], e.q], [simple.n, 0, simple.n]); assert.doesNotMatch(e.l, /de ce côté|Pertes/); assert.match(e.l, /^Rétracter : .* en 18 s(\n|$)/);
   evenements(P); soumettreJoueur(P, { type: 'rendre', ...c }); avancerPartie(P, 1); assert.deepEqual(evenements(P).filter(e => e.type === 'retracte' && e.org === 1).map(e => e.cellules), [n]);
 });
-// Mesuré sur les 200 parties de la borne (docs/v2/s1/releves/t32-termes.jsonl) : de 118 bras qui mangent, 117 font baisser le Revenu un pouls après la fin de la fonte ; « ton gain baissera » n'est vrai que 109 fois
+// Mesuré sur les 200 parties de la borne (docs/v2/s1/releves/t32-termes.jsonl) : de 125 bras qui mangent, 123 font baisser le Revenu un pouls après la fin de la fonte ; « ton gain baissera » n'est vrai que 115 fois
 test('T3-2 : l\'aperçu d\'un bras qui mange prévient que ton Revenu baissera, et il baisse ; d\'un bras qui ne mange rien, il n\'en dit rien', () => {
   let P = null, mangeur = null, autre = null; jouerScripte('dedale', { graine: 3709, duree: 3600, suivre: Q => {
     const m = mondeDe(Q); if (P !== null || m.tic % 300 !== 0 || m.tic === 0) return; const org = m.organismes[1], S = [], n = lireStructures(m, org, S), mange = m.travail.absorbe; mangeur = autre = null;
