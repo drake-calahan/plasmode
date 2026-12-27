@@ -38,8 +38,21 @@ test('206 b, 5 : un signe montré depuis une seconde a sa phrase, avec son nom, 
 test('206 b, 5 : un signe qui passe sans rester n\'a pas de phrase ; une phrase partie avant qu\'on l\'ait lue revient à la prochaine fois', () => {
   const P = creerPremieres(); assert.deepEqual(jouer(P, 0, 8, t => ({ signes: signes(t * 10 % 10 < 8 ? { attend: GOUTTE } : {}) })), [[0, null]], 'il n\'est jamais resté une seconde');
   const Q = creerPremieres(), L = jouer(Q, 0, 40, t => ({ signes: signes(t < 3 || t >= 20 ? { attend: GOUTTE } : {}) }));
-  assert.deepEqual(L.map(q => q[1]), [null, 'Goutte', null, 'Goutte', null]); assert.ok(L[2][0] >= 3 && L[2][0] <= 4.2, `partie avec son signe : ${L[2][0]}`); assert.ok(L[4][0] - L[3][0] >= DUREE_PREMIERE - 0.01, 'entière cette fois');
+  assert.deepEqual(L.map(q => q[1]), [null, 'Goutte', null, 'Goutte', null]); assert.ok(L[2][0] >= 3 && L[2][0] <= 3.11, `partie avec son signe : ${L[2][0]}`);   // (219 c ; forme d'avant : une seconde après lui) assert.ok(L[4][0] - L[3][0] >= DUREE_PREMIERE - 0.01, 'entière cette fois');
   const R = creerPremieres(); jouer(R, 0, 20, t => ({ signes: signes(t < VU / 10 + LUE + 0.5 ? { attend: GOUTTE } : {}) })); assert.equal(R.vus(), 1 << rang('attend'), 'lue : elle ne revient pas');
+});
+test('219 c : la phrase et son signe meurent ensemble : ni une seconde de plus, ni un fondu ; la partie en pause aussi ; lue ou non, elle ne parle jamais d\'un signe absent', () => {
+  // au second passage, à L13 : « Flèche bleue, queue fendue » en bas, et pas de flèche à l'image ; quatre lecteurs sur quatre l'ont cherchée (forme d'avant : dix tics sans lui, puis 0,6 s de fondu)
+  for (const duree of [1.5, 3, LUE + 2]) {
+    const P = creerPremieres(), la = signes({ recule: GOUTTE }), rien = signes({}); jouer(P, 0, VU / 10 + duree, () => ({ signes: la })); assert.notEqual(P.bulle(), null); const v = P.version(), t = VU / 10 + duree + 0.1;
+    P.trame(Math.round(10 * t), t, rien); assert.equal(P.bulle(), null, `${duree} s : la trame d'après`); assert.ok(P.version() > v, 'l\'image se refait'); assert.equal(P.vus(), duree >= LUE ? 1 << rang('recule') : 0, `${duree} s : ${duree >= LUE ? 'lue' : 'elle reviendra'}`);
+    // l'image suivante ne montre plus le signe, et la partie est en pause : pas de trame
+    const Q = creerPremieres(); jouer(Q, 0, VU / 10 + duree, () => ({ signes: la })); Q.avancer(t, true, rien); assert.equal(Q.bulle(), null, `${duree} s : en pause`); assert.equal(Q.vus(), P.vus());
+    // un autre signe est là : la phrase du premier ne passe pas à lui
+    const R = creerPremieres(); jouer(R, 0, VU / 10 + duree, () => ({ signes: la })); R.avancer(t, false, signes({ attend: BARRE })); assert.equal(R.bulle(), null);
+  }
+  // son temps fini, le signe encore là : elle s'efface en 0,6 s ; le signe s'en va pendant ce fondu : elle aussi
+  const S = creerPremieres(), la = signes({ recule: GOUTTE }); jouer(S, 0, VU / 10 + DUREE_PREMIERE, () => ({ signes: la })); assert.equal(S.bulle().partante, true); S.avancer(VU / 10 + DUREE_PREMIERE + 0.1, false, signes({})); assert.equal(S.bulle(), null);
 });
 test('206 b, 5 et 206 d : une phrase à la fois, ce qui menace ton corps d\'abord ; ce qui passe devant elle arrête son temps', () => {
   const P = creerPremieres(), deux = signes({ attend: GOUTTE, bloque: BARRE }), L = jouer(P, 0, 40, () => ({ signes: deux })); assert.deepEqual(L.map(q => q[1]).filter(q => q !== null), ['Flèche contre une barre', 'Goutte']);
@@ -90,6 +103,7 @@ test('206 b, 5 : ce que la campagne a vu se garde à côté de sa sauvegarde, et
 test('206 b, 5 : la page suit les signes, et ses autres bulles passent devant', () => {
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.match(src, /propositions\.proposition\(\) \?\? rencontres\.bulle\(\) \?\? premieres\.bulle\(\)/); assert.match(src, /creerPremieres\(\{ vus: enreg\.signes\(\) \}\)/); assert.match(src, /enreg\.noterSignes\(/);
+  assert.match(src, /premieres\.avancer\(temps, [^;]*, signesMontres \? signes : null\)/, '(219 c) à chaque image, en pause aussi, elle sait si son signe est là');
 });
 
 // ---------------------------------------------------------------- la page des gestes
