@@ -1,0 +1,1 @@
+bash essais/outils/t22.sh K50t '{"hater": 50, "pousseeLibre": 1, "tresorDepart": 8}' '{"hate": "utile", "pousse": ["debut", "plein", "juste"]}' raid,complet5,complet4SansLame,assautSuit,ordresEtat 501 600 0

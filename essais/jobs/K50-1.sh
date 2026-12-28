@@ -1,0 +1,1 @@
+bash essais/outils/t22.sh K50 '{"hater": 50, "pousseeLibre": 1, "tresorDepart": 8}' '{"hate": "utile", "pousse": ["debut", "plein", "juste"]}' ordresEtat,raid,vivres,attendreSuit,complet5SansCoeur 5001 5100 1
