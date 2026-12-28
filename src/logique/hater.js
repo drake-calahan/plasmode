@@ -1,5 +1,5 @@
 // PLASMODE v2 — [Hâter] (décisions 260 b et 266 du cahier du J3, lot T2b-22) : ce qui porte un compte à rebours au joueur se paie en S pour finir plus tôt, au prix par seconde du lieu (`hater`, en
-// centièmes de S : 75 à Premier contact ; absent : la commande est fermée ; `haterPlaie`, celui d'une plaie, décision 270 a ; absent : le même). `{ type: 'hater', org, jeton, s }` : l'Appel de rang `jeton`, verrouillé ([Lever], [Remplacer], l'épingle qui se pose) ou
+// centièmes de S : 75 à Premier contact ; absent : la commande est fermée). `{ type: 'hater', org, jeton, s }` : l'Appel de rang `jeton`, verrouillé ([Lever], [Remplacer], l'épingle qui se pose) ou
 // bloqué par la Lame, la parade ou une Poussée. `{ type: 'hater', org, x, y, s }` : la plaie de la cellule (x, y), si une cellule du joueur la touche. Une rivale ne le peut pas.
 // Le prix est en S entiers, comme le Trésor s'écrit ; un Trésor qui n'en paie qu'une part en ôte une part (trame-format.js, jugerHate : la même lecture pour la règle et l'écran). `s`, facultatif : ce
 // que le bouton disait, jamais dépassé. La fin est avancée, rien d'autre : le verrou se finit au début du tic suivant (intention.js, finirVerrous), la plaie cesse de refuser une naissance à son tic.
@@ -20,12 +20,9 @@ export function coeurPayeur(org) {
   return -1;
 }
 
-/** Le prix du lieu, en centièmes de S par seconde : celui d'un Appel, ou celui d'une plaie. Lu seulement où [Hâter] est ouvert. */
-export function tauxDeHate(monde, plaie) { const L = monde.etatJ2.lieu; return plaie && L.haterPlaie !== undefined ? L.haterPlaie : L.hater; }
-
 /** Paie jusqu'à `reste` tics : rend les tics ôtés, 0 après un refus. `sorte` : ce que l'événement `hate` en dit. */
 function payer(monde, c, org, reste, sorte) {
-  const h = coeurPayeur(org), T = h < 0 ? 0 : org.etat.coeurs[h].tresor[0], j = jugerHate(JUGE, tauxDeHate(monde, sorte === HATE_PLAIE), c.s === undefined ? T : Math.min(T, c.s), reste);
+  const h = coeurPayeur(org), T = h < 0 ? 0 : org.etat.coeurs[h].tresor[0], j = jugerHate(JUGE, monde.etatJ2.lieu.hater, c.s === undefined ? T : Math.min(T, c.s), reste);
   if (j.s === 0) { refuser(monde, c, org.id, 'trésor vide'); return 0; }
   const q = Math.min(T, j.s);   // (6,6 S s'écrivent 7 : le bouton en dit 7, il en prend 6,6, et l'écran dit 0)
   // (décision 198 c, comme la Poussée) ta dépense, pas une perte : le S brûle, et le bilan du pouls n'en dit rien. Par `depenser`, elle entrait aux Échanges, que l'écran nomme « Pris par Azur », et au

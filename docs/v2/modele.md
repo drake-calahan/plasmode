@@ -1818,17 +1818,16 @@ Un relevé, pas une règle : rien ne le lit que la trame (champ 55) et le pannea
 ### 3.34 [Hâter] (`hater.js`, sprint S1, décisions 260 b et 266)
 
 Le Trésor du joueur paie du temps : ce qui lui porte un compte à rebours finit plus tôt. La commande est ouverte dans un lieu qui donne `hater`, un prix en centièmes de S par seconde (75 à Premier
-contact, absente ailleurs), et au joueur seul : aucune rivale ne hâte. `haterPlaie`, facultative, est le prix d'une plaie (décision 270 a, § 0.152) ; sans elle, une plaie se paie comme un Appel.
+contact, absente ailleurs), et au joueur seul : aucune rivale ne hâte.
 
 - **Ce qui se hâte** : un Appel dont le jeton est verrouillé ([Lever], [Remplacer], l'épingle qui se pose) ou bloqué avec une fin (la Lame et la parade 180 tics, une Poussée 60) ; une plaie (360 tics, `coupe.js`) dont
   une cellule touche une des siennes. Le jeton d'une Morsure n'a pas de fin : il se refuse.
-- **Le prix** (`trame-format.js`, `jugerHate`, la même lecture pour la règle et l'écran) : `max(1 ; arrondi(prix × tics / 1000))` S, où `prix` est `hater` ou, pour une plaie, `haterPlaie`, en S entiers comme le Trésor s'écrit. Il est brûlé, au Trésor du premier
+- **Le prix** (`trame-format.js`, `jugerHate`, la même lecture pour la règle et l'écran) : `max(1 ; arrondi(hater × tics / 1000))` S, en S entiers comme le Trésor s'écrit. Il est brûlé, au Trésor du premier
   cœur vivant. Comme le prix d'une Poussée (198 c), c'est une dépense, pas une perte : le bilan du pouls n'en porte rien, ni aux Pertes, ni aux Échanges, ni au surplus ; `bilan.matiere0` baisse d'autant,
-  et l'arrondi reste celui d'une partie qui n'a jamais eu ce S. Un Trésor qui s'écrit T moins que ce prix paie une part : T S pris, `⌊1000 × T / prix⌋` tics ôtés, et le reste court. Sous 1 S affiché, refus 17. Le champ `s` de la commande, facultatif, est
+  et l'arrondi reste celui d'une partie qui n'a jamais eu ce S. Un Trésor qui s'écrit T moins que ce prix paie une part : T S pris, `⌊1000 × T / hater⌋` tics ôtés, et le reste court. Sous 1 S affiché, refus 17. Le champ `s` de la commande, facultatif, est
   un plafond : ce que le bouton disait, jamais dépassé.
 - **Ce qu'il fait** : il avance la fin, rien d'autre. Le jeton se libère (ou l'épingle se pose) au début du tic suivant, par la règle de tous les verrous (§ 3.10) ; la plaie ne refuse plus de naissance à son
   tic. Une plaie est celle d'une coupe entière : ses cellules de même fin, dans le cercle de sa ligne (`etatJ2.cicatrices`), avancent ensemble avec lui ; une autre du même tic, ailleurs, n'est pas touchée.
-- **Le Trésor du premier tic** : `tresorDepart`, des S entiers au plus au plafond du cœur (8 à Premier contact ; absente, 0). Une rivale commence à 0.
 
 ## 4. Les commandes (`commandes.js`)
 

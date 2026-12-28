@@ -49,7 +49,6 @@ import {
   SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, PR_LARGEUR,
   PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_LARGEUR, PD_RAISON, PD_DETAIL, PD_LARGEUR, PD_LIGNES,
   CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
-  TH_APPEL, TH_PLAIE,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { cheminsDuRepas } from './repas.js';
@@ -67,7 +66,7 @@ import { cheminDuCoeur, coeurIrait, plafondCoeur, partsPromises, PROMESSES, DELA
 import { plaiesVisees, solEnPlaie, porteeLame } from './coupe.js';
 import { cellulesRendues } from './rendre.js';
 import { ecrireChemin, prixCellule, refusAvantChemin, repondreChemin } from './poussee.js';
-import { caseTouchee, tauxDeHate } from './hater.js';
+import { caseTouchee } from './hater.js';
 import { suiviDe } from './viser-coeur.js';
 import { notionOuverte, RAISONS } from './commandes.js';
 import { choisitSaPousse, porteeSeule } from './pointes.js';
@@ -512,7 +511,7 @@ export function ecrireTrame(E, rang) {
   // 23 à 35 : les champs du J2, depuis l'état déclaré
   ecrireJ2(E, v, monde, org, tic, W);
   // 63 (décision 266) : [Hâter], et ce que la règle répondrait à [Poussée] ; `plaiesTouchees` s'écrit avec le champ 28
-  const ouvert = monde.etatJ2.lieu.hater !== undefined; v.tauxHate[TH_APPEL] = ouvert ? tauxDeHate(monde, false) : 0; v.tauxHate[TH_PLAIE] = ouvert ? tauxDeHate(monde, true) : 0;
+  v.tauxHate[0] = monde.etatJ2.lieu.hater !== undefined ? monde.etatJ2.lieu.hater : 0;
   ecrireReponses(E, monde, org, v.refusPoussees);
   // 36 à 38 : les champs de l'acte II, partie 1 (J3-19)
   ecrireJ3(v, monde, org);

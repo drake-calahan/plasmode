@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-22 (docs/v2/s1/lot-t2b-22.md), sur le modèle de mutations-t35.mjs.
-// H : la règle de [Hâter] (266 a) ; A : le prix d'une plaie à part (270 a) ; L : les données du lieu (266 a, b) ; P : [Poussée] dit vrai, champ 63 (266 c) ; C : la même réponse, moins chère ; O : ce que l'écran offre (266 d) ; B : le bouton, ses mots et son appui ; D : le bouton au téléphone debout (270 d) ; G : le prix au bilan et au détail du gain.
+// H : la règle de [Hâter] (266 a) ; L : la donnée du lieu (266 a, 277) ; P : [Poussée] dit vrai, champ 63 (266 c) ; C : la même réponse, moins chère ; O : ce que l'écran offre (266 d) ; B : le bouton, ses mots et son appui ; D : le bouton au téléphone debout (270 d) ; G : le prix au bilan et au détail du gain.
 // Relevé : docs/v2/s1/releves/t2b22-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b22.mjs <copie> [--json] [--seules=H1,P2,…]
@@ -38,13 +38,9 @@ const MUTATIONS = [
   ['H18', 'au passage du compte, une part payée ferme tout', HA, '(fin & 0xffff) || 1', 'fin & 0xffff', regle],
   ['H19', 'le Trésor d\'un cœur mort paie', HA, 'if (C[h].cellule >= 0) return h;', 'return h;', regle],
   ['H20', 'une cellule sans plaie se hâte', HA, 'if (enPlaie(f, tic) === 0) { refuser(monde, c, 1, \'invalide\'); return; }', '', regle],
-  // L : les données du lieu
+  // L : la donnée du lieu
   ['L1', '0,5 S par seconde', CJ, '"hater": 75', '"hater": 50', regle],
-  ['L2', 'rien au départ', CJ, '"tresorDepart": 8', '"tresorDepart": 1', regle],
   ['L3', 'un prix de 0 se charge', CH, 'd.hater >= 1 && ', '', regle],
-  ['L4', 'un Trésor de départ au-dessus du plafond', CH, ' && d.tresorDepart <= tresorPlein(d)', '', regle],
-  ['L5', 'le Trésor de départ ne se pose pas', CH, 'if (d.tresorDepart !== undefined) monde.organismes', 'if (false) monde.organismes', regle],
-  ['L6', 'Azur part avec le même', CH, 'monde.organismes[1].etat.coeurs[0].tresor[0] = d.tresorDepart;', 'for (const o of monde.organismes) if (o) o.etat.coeurs[0].tresor[0] = d.tresorDepart;', regle],
   // P : [Poussée] dit vrai
   ['P1', 'la réponse vieille de dix tics', TR, 'PERIODE_REFUS = 5;', 'PERIODE_REFUS = 10;', vraie],
   ['P2', 'une épingle déplacée garde la réponse d\'avant', TR, ' || d.x !== e.x || d.y !== e.y', '', vraie],
@@ -56,12 +52,7 @@ const MUTATIONS = [
   ['P8', 'pressé, il ne dit pas dans combien la plaie se ferme', CT, 'refuserIci(COMMANDES.pousser, raison, detailPoussee(vue, feuille.numero))', 'refuserIci(COMMANDES.pousser, raison)', vraie],
   ['P9', 'la réponse oublie le détail du chemin', PO, 'sortie.detail = n > 0 ? n : W.cause === 0 ? 0 : W.detail;', 'sortie.detail = n > 0 ? n : 0;', vraie],
   ['P10', 'la règle juge sans Appel libre', PO, 'if (jetonDans(org, LIBRE) < 0) return \'aucun jeton\';', '', vraie],
-  ['P11', 'le taux du lieu n\'est pas dans la trame', TR, 'v.tauxHate[TH_APPEL] = ouvert ? tauxDeHate(monde, false) : 0;', 'v.tauxHate[TH_APPEL] = 0;', [...vraie, ...ecran]],
-  ['A1', 'une plaie au prix d\'un Appel', HA, 'return plaie && L.haterPlaie !== undefined ? L.haterPlaie : L.hater;', 'return L.hater;', regle],
-  ['A2', 'un Appel au prix d\'une plaie', HA, 'return plaie && L.haterPlaie !== undefined ? L.haterPlaie : L.hater;', 'return L.haterPlaie !== undefined ? L.haterPlaie : L.hater;', regle],
-  ['A3', 'la trame dit le prix d\'un Appel pour une plaie', TR, 'v.tauxHate[TH_PLAIE] = ouvert ? tauxDeHate(monde, true) : 0;', 'v.tauxHate[TH_PLAIE] = ouvert ? tauxDeHate(monde, false) : 0;', vraie],
-  ['A4', 'haterPlaie se perd au chargement', CH, 'if (d.haterPlaie !== undefined) L.haterPlaie = d.haterPlaie;', '', regle],
-  ['A5', 'haterPlaie sans hater passe', CH, 'd.haterPlaie !== undefined && !(d.hater !== undefined && ', 'd.haterPlaie !== undefined && !(', regle],
+  ['P11', 'le taux du lieu n\'est pas dans la trame', TR, 'v.tauxHate[0] = monde.etatJ2.lieu.hater !== undefined ? monde.etatJ2.lieu.hater : 0;', 'v.tauxHate[0] = 0;', [...vraie, ...ecran]],
   ['P12', 'une plaie se dit touchée là où [Hâter] est fermé', TR, 'hate = org !== null && J.lieu.hater !== undefined;', 'hate = org !== null;', vraie],
   ['P13', 'les plaies finies gardent leur case', TR, 'pt[r] = -1; mc[b] = VIDE;', 'mc[b] = VIDE;', vraie],
   // C : la même réponse, moins chère
