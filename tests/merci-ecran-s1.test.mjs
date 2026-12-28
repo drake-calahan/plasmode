@@ -61,18 +61,18 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     // (0/6) », « Elle est sans flocon : 6 s de suite (3/6) » et (0/6), « Prive-la de flocons : 6 s de suite (2/6) »)
     // (décision 232 d, lot T2b-13) son cœur n'est pas en vue, et le panneau le dit ; formes d'avant : « Son cœur mange : encore … », et (S1-2c2) une espace ordinaire avant « S »
     // (décision 253 d) l'état d'Azur, plus son sucre ; forme d'avant : « Il mange : encore 387 S. »
-    assert.equal(p.condition, 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Un seul flocon le nourrit.');
+    // refondu, décision 260 d : qu'il soit caché se dit à l'autre voie, qu'il ferme. Formes d'avant : « Son cœur est caché. Un seul flocon le nourrit. », « Son cœur est caché. Il ne mange plus : … »)
+    assert.equal(p.condition, 'Prive-la de flocons, 6 s de suite. Un seul flocon nourrit son cœur.'); assert.equal(p.etape, 'ou presse son cœur, 6 s : il est caché.');
     assert.ok(v.vivres[F.VI_RESTE] > 0);
     assert.equal(p.issue, 'À 0:00, le lieu est perdu.');
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte
-    // (238 a) qu'il n'est pas en vue se dit là aussi ; forme d'avant : « Son cœur ne mange plus : 6 s de suite (3/6) », lui caché ou non
-    assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur est caché. Il ne mange plus : 6 s de suite (3/6)');
-    assert.equal(panneau(voies(copier(v), 0, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur est caché. Il ne mange plus : 6 s de suite (0/6)');
+    assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur ne mange plus : 6 s de suite (3/6)');
+    assert.equal(panneau(voies(copier(v), 0, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur ne mange plus : 6 s de suite (0/6)');
     // (refondu, lot T2b-7, décision 210-1 : le compte pressé redescend, il ne repart plus de zéro. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
     assert.equal(panneau(voies(copier(v), 2, 47, F.VO_BRECHE), L, H).condition, 'Son cœur est pressé : 2 s sur 6');
     // une trame sans le champ : les voies sans leurs nombres
     const x = copier(v); x.voies.fill(-1); const q = panneau(x, L, H);
-    assert.deepEqual([q.but, q.condition, q.etape], ['Mets Azur à ta merci, puis choisis', 'Prive-la de flocons, 6 s de suite', 'ou tue toutes ses cellules']);
+    assert.deepEqual([q.but, q.condition, q.etape], ['Mets Azur à ta merci, puis choisis', 'Prive-la de flocons, 6 s de suite', 'ou presse son cœur, 6 s']);
   }
   for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur mange sur 2 flocons.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
 });
@@ -96,8 +96,8 @@ test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte
 
 test('153 (a) : aucun texte ne donne la Morsure, la brèche ni le contact comme voie de la merci, ni un mot interdit (S1-07)', () => {
   const textes = [ligneCarnet('contact.debut'), ligneCarnet('contact.noue.conseil'), ligneCarnet('contact.merci'), A1.OBJECTIFS_ABREGES.rivale, POUR_GAGNER.contact,
-    ...Object.values(A1.OBJECTIFS_PANNEAU.rivale), ...Object.values(A1.voiesRivale(2, 6, 47, 32, false)), ...Object.values(A1.voiesRivale(2, 6, 47, 32, true)),
-    ...[[0, false], [2, false], [3, true]].flatMap(([k, siege]) => Object.values(A1.voiesRivale(k, 6, 47, 32, siege, siege ? 0 : 2)))];
+    ...Object.values(A1.OBJECTIFS_PANNEAU.rivale), ...Object.values(A1.voiesRivale(2, 6, false)), ...Object.values(A1.voiesRivale(2, 6, true)),
+    ...[[0, false], [2, false], [3, true]].flatMap(([k, siege]) => Object.values(A1.voiesRivale(k, 6, siege, siege ? 0 : 2)))];
   for (const t of textes) {
     assert.doesNotMatch(t, /brèche|pression|contact|[Mm]ords-la|lysat|Fin datée|Voracité|ne tient plus/, t);
     // une phrase qui parle de mordre ne parle pas de merci
@@ -186,12 +186,10 @@ test('153 (b) : Premier contact gagné sans plus aucune cellule d\'Azur, joué p
 
 // ---------------------------------------------------------------- (c) un seul compte des cellules
 
-test('153 (c) : l\'Objectif dit « reste N, dont M visibles », N au champ 47 et M au champ 23', () => {
-  const v = azurVue(voies(copier(VUE), 0, 47, 0), 32);
-  assert.equal(panneau(v).etape, 'ou tue toutes ses cellules (reste 47, dont 32 visibles)');
-  assert.equal(panneau(azurVue(copier(v), 1)).etape, 'ou tue toutes ses cellules (reste 47, dont 1 visible)');
-  assert.equal(panneau(azurVue(copier(v), -1)).etape, 'ou tue toutes ses cellules (reste 47, dont 0 visible)', 'aucune révélée : sa ligne est vide');
-  conforme('ou tue toutes ses cellules (reste 47, dont 32 visibles)', 'Objectif');
+// (refondu, décision 260 d : son cœur se rend au lieu de mourir ; tuer toutes ses cellules n'est plus une voie. Forme d'avant : « ou tue toutes ses cellules (reste 47, dont 32 visibles) », N au champ 47 et M au champ 23)
+test('153 (c) et 260 (d) : l\'Objectif ne compte plus les cellules d\'Azur : la seconde voie est de presser son cœur', () => {
+  const v = azurVue(voies(copier(VUE), 0, 47, 0), 32), dits = [v, azurVue(copier(v), 1), azurVue(copier(v), -1), voies(copier(v), 0, 7, 0)].map(x => panneau(x).etape);
+  assert.deepEqual(dits, Array(4).fill('ou presse son cœur, 6 s : il est caché.')); conforme(dits[0], 'Objectif');
 });
 
 test('153 (c) : les feuilles d\'Azur disent que leur compte porte sur les cellules vues', () => {
@@ -213,7 +211,7 @@ test('153 (a) : au panneau, le moyen de la merci ressort et l\'autre voie passe 
   hud.image(modeleHud({ vue: v, etat: {}, camera: c, disposition: d }));
   const o = role(document.body, 'objectif');
   assert.equal(o.getAttribute('data-voies'), '1'); assert.equal(role(o, 'objectif-pastilles').hidden, true);
-  assert.equal(role(o, 'objectif-etape').textContent, 'ou tue toutes ses cellules (reste 47, dont 32 visibles)');
+  assert.equal(role(o, 'objectif-etape').textContent.replaceAll('\u00a0', ' '), 'ou presse son cœur, 6 s : il est caché.');   // refondu, décision 260 d)
   const P = creerPartie(lireLieu('detour'), { graine: 1 }); avancerPartie(P, 60);
   hud.image(modeleHud({ vue: lire(P), etat: {}, camera: c, disposition: d }));
   assert.equal(o.getAttribute('data-voies'), '0'); assert.equal(role(o, 'objectif-pastilles').hidden, false);

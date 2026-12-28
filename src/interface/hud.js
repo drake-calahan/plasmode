@@ -22,7 +22,7 @@ import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, resteMenace, mercis, structuresAutres, epinglesRivales, piocheDe,
-  marquesDe, cellulesAzurVues, coeurAzur,
+  marquesDe, coeurAzur,
 } from './vue-ecran.js';
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
@@ -60,9 +60,9 @@ import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, 
 import { ALLURES } from './allure.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
-import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
+import { VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
-import { vivresAuPanneau, vifAuPortrait, sensDuCompte, floconsDuCoeur } from './vivres-azur.js';
+import { autreVoie, vivresAuPanneau, vifAuPortrait, sensDuCompte, floconsDuCoeur } from './vivres-azur.js';
 import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge, termeEchanges, montrerOu, seMontre, causeAuTelephone } from './textes/gain.js';
@@ -1090,14 +1090,13 @@ function panneauDans(vue, id, p) {
     const T = id === OBJECTIFS.rivale ? OBJECTIFS_PANNEAU.rivale : OBJECTIFS_PANNEAU.tenir;
     p.but = T.but; p.condition = T.condition;
     // (lot V1, décision 148 b ; lot S1-1b, décision 153 a et c) Premier contact : le moyen de la merci et son état (le siège
-    // et le compte sur VO_PAS, champ 47), l'autre voie avec les cellules qui restent (champ 47) et celles que tu vois
-    // (champ 23) ; sans le champ, les voies sans leurs nombres
+    // et le compte sur VO_PAS, champ 47), l'autre voie et le sien (260 d : presser ; forme d'avant : les cellules qui restent) ; sans le champ, les voies sans leurs nombres
     if (id === OBJECTIFS.rivale) {
       const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1, vu = pas > 0;
       // (décision 253 d) sur combien de flocons son cœur mange (champ 51), à l'instant ; vivresAuPanneau y met le compte du suivi
       const mange = floconsDuCoeur(vue);
-      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, vu ? sensDuCompte(V) : 0, coeurCache(vue));
-      p.but = w.but; p.condition = w.condition; p.etape = w.etape;
+      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, vu ? sensDuCompte(V) : 0);
+      p.but = w.but; p.condition = w.condition; p.etape = vu ? autreVoie(vue, mange) : w.etape;
       // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
       // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait ; (décision 253 d) elle montre la victoire
       // elle-même, vide tant que son cœur mange, puis les secondes tenues sur 6, qu'il soit affamé ou pressé. Avant (163 h) : ce qu'elle avait mangé
@@ -3104,7 +3103,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   }
   // (décision 163 h) Premier contact : la barre et le flocon de plus, de ce que la page a vu des vivres d'Azur (vivres-azur.js)
   if (suiviAzur !== null && (vue.objectif[OB_ID] | 0) === OBJECTIFS.rivale && m.bandeau.panneau !== null) {
-    vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau);
+    vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau, pression);
     // (S1-2c2, 164 h) au portrait, la barre porte cette condition vivante, en bref, et sa jauge, à la place du texte fixe
     m.objectifVif = d.panneaux ? null : vifAuPortrait(vue, m.bandeau.panneau, t.vif ??= { texte: '', progres: 0, alerte: false }, pression);
   } else m.objectifVif = null;

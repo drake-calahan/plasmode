@@ -132,11 +132,11 @@ const panneau = o => { const [L, H] = [1400, 966], vue = lire({ objectif: { id: 
   return modeleHud({ vue, etat: {}, camera: c, disposition: d, }, {}).bandeau.panneau; };
 test('210-1 : le panneau et la barre du téléphone disent où en est le compte, et qu\'il redescend ; le siège garde « de suite »', () => {
   const v = (...a) => A.voiesRivale(...a).condition, b = (...a) => net(A.conditionBreve(...a));
-  // (compte, pas, reste, visibles, sansFlocon, flocons, redescend)
-  assert.equal(v(3, 6, 47, 47, false, 2, false), 'Son cœur est pressé : 3 s sur 6'); assert.equal(v(3, 6, 47, 47, false, 2, true), 'Le compte redescend : 3 s sur 6');
-  assert.equal(v(3, 6, 47, 47, true, 0, false), 'Son cœur ne mange plus : 6 s de suite (3/6)'); assert.equal(v(3, 6, 47, 47, true, 0, true), 'Son cœur ne mange plus : 6 s de suite (3/6)');
+  // (compte, pas, sansFlocon, flocons, redescend) (refondu, décision 260 d : les cellules qui restent n'y sont plus)
+  assert.equal(v(3, 6, false, 2, false), 'Son cœur est pressé : 3 s sur 6'); assert.equal(v(3, 6, false, 2, true), 'Le compte redescend : 3 s sur 6');
+  assert.equal(v(3, 6, true, 0, false), 'Son cœur ne mange plus : 6 s de suite (3/6)'); assert.equal(v(3, 6, true, 0, true), 'Son cœur ne mange plus : 6 s de suite (3/6)');
   assert.equal(b(3, 6, false, 2, false), 'Le cœur d\'Azur est pressé : 3 s sur 6'); assert.equal(b(3, 6, false, 2, true), 'Le compte redescend : 3 s sur 6');
-  for (const t of [v(3, 6, 47, 47, false, 2, false), v(3, 6, 47, 47, false, 2, true)]) conforme(t);
+  for (const t of [v(3, 6, false, 2, false), v(3, 6, false, 2, true)]) conforme(t);
   // de la trame à l'écran
   const vif = o => net(vifAuPortrait(lire(o), { progres: 0, alerte: false, condition: '' }, {}, null).texte); assert.equal(vif({ presse: FORT, compte: 2 }), 'Le cœur d\'Azur est pressé : 2 s sur 6'); assert.equal(vif({ compte: 2, baisse: true }), 'Le compte redescend : 2 s sur 6');
   // tous ses pas sont de la faim, et il vient de retrouver à manger : le compte attend le pas suivant ; rien ne le presse, l'écran ne dit que le nombre
