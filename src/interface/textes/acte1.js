@@ -220,7 +220,9 @@ export const COEUR_PAS_EN_VUE = 'Son cœur est caché.';
 // (Décision 246) tant qu'un flocon le nourrit, il mange, même quand il reste peu
 /** (Décision 253 d) L'état d'Azur au panneau : sur combien de flocons son cœur mange. (Suite de 255) Un seul : autant de lignes qu'avant 251, à 1400 comme à 823 ; forme d'avant : « Son cœur mange sur un seul flocon. » `avant` : elle en a eu plus d'un.
  * `table` : ce qu'elle a sous elle la mène à la fin du lieu, au train de la dernière minute (vivres-azur.js). (260 d) Dit à la voie que cela ferme, avec leur nombre ; forme d'avant : « Elle a de quoi manger jusqu'à 0:00. », à la place de l'autre voie, celle qui restait. */
-export const etatFlocons = (n, avant = false, table = false) => (table ? (n === 1 ? 'Un seul lui suffit jusqu\'à 0:00.' : `Elle en a ${n}, assez jusqu'à 0:00.`)
+// (suite de 265) Elle en a eu plus d'un : « Il ne lui reste qu'un flocon », les mots qui envoient à son cœur, restent à l'identique, et la suite tient dans la même ligne : quarante signes étroits, 226 px sur 233 à 823, mesurés dans
+// la vraie page. Trop longs d'une ligne : « …, assez jusqu'à 0:00. », « …, assez jusqu'au bout. ». Forme d'avant, dans ce cas aussi : « Un seul lui suffit jusqu'à 0:00. »
+export const etatFlocons = (n, avant = false, table = false) => (table ? (n === 1 ? (avant ? 'Il ne lui reste qu\'un flocon, il durera.' : 'Un seul lui suffit jusqu\'à 0:00.') : `Elle en a ${n}, assez jusqu'à 0:00.`)
   : n === 1 ? (avant ? 'Il ne lui reste qu\'un flocon.' : 'Un seul flocon nourrit son cœur.') : `Son cœur mange sur ${n}\u00a0flocons.`);
 /** (Décision 241 e) Il faut plus de force que sa tenue : une de plus, dans l'unité de l'écran ; tant que tu ne le presses pas, ta force n'est jamais plus haute que sa tenue. */
 export const ilEnFaut = (force, tenue) => `ta force ${force}, il en faut ${tenue + 1}`;
@@ -242,11 +244,12 @@ export const etatDuCoeur = (compte, pas, sansFlocon, flocons, sens = 0, avant = 
  * l'état d'Azur, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres. (Décision 253 d) `table` : elle a de quoi manger jusqu'à 0:00 ; une seule
  * phrase tient ici (quarante-quatre signes), elle dit les deux, et ne parle pas de son cœur : qu'il soit hors de vue n'y change rien. À cette taille le panneau n'a pas de titre : chaque phrase nomme Azur.
  * (Décision 260 d) `loin` : son cœur est en vue et aucune cellule à toi ne le touche ; la phrase dit les deux voies en état. Forme d'avant : « Le cœur d'Azur mange sur 2 flocons », la première seulement.
+ * (Suite de 265) Son dernier flocon, et il la mène à 0:00 : la même chose qu'au panneau. Formes d'avant : « Azur mange jusqu'à 0:00, rien ne la presse », « Azur a un flocon, assez jusqu'à 0:00 », qui taisaient que c'est le dernier.
  */
 export const conditionBreve = (compte, pas, sansFlocon, flocons, sens = 0, cache = false, avant = false, table = false, loin = false, dans = 0) => compte >= pas ? 'Le cœur d\'Azur est à ta merci : choisis'
   : sansFlocon || (flocons === 0 && compte === 0) ? `${cache ? 'Cœur d\'Azur caché, sans flocon' : 'Le cœur d\'Azur ne mange plus'} : ${compte} s sur ${pas}`
     : compte > 0 ? (cedeAvant(compte, pas, sens, dans) ? `${COMPTE_BREF[0]}, il cède dans ${dans} s` : `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}`)
-      : table ? (loin ? 'Azur mange jusqu\'à 0:00, rien ne la presse' : `Azur a ${flocons === 1 ? 'un flocon' : `${flocons}\u00a0flocons`}, assez jusqu'à 0:00`)
+      : table ? (flocons === 1 && avant ? 'Azur : plus qu\'un flocon, il durera' : loin ? 'Azur mange jusqu\'à 0:00, rien ne la presse' : `Azur a ${flocons === 1 ? 'un flocon' : `${flocons}\u00a0flocons`}, assez jusqu'à 0:00`)
         : loin ? (flocons === 1 && avant ? 'Azur : plus qu\'un flocon, rien ne la presse' : `Azur a ${flocons === 1 ? 'un flocon' : `${flocons}\u00a0flocons`}, rien ne presse son cœur`)
           : flocons === 1 ? (cache ? `Cœur d'Azur caché, ${avant ? 'plus qu\'un' : 'un seul'} flocon` : avant ? 'Azur n\'a plus qu\'un flocon' : 'Le cœur d\'Azur mange sur un seul flocon')
             : `${cache ? 'Cœur d\'Azur caché, il' : 'Le cœur d\'Azur'} mange sur ${flocons}\u00a0flocons`;
