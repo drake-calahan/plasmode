@@ -403,6 +403,8 @@ export const PLANS = Object.freeze({
   // et nourri, sans trait à portée, un Appel là d'où un trait l'affamera ; prive : le trait qui lui ôte un flocon quand elle en a deux
   reserve: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true) }, pareFlocon: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: { f: true, n: Infinity } }, pareGros: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: { f: true, n: 15 } },
   approche: { ouverture: [RICHE], suite: t => { approcher(t); complet2(t, 'garde', true); }, trait: true, pare: true }, prive: { ouverture: [RICHE], suite: t => { priver(t); complet2(t, 'garde', true); }, trait: true, pare: true },
+  // (T2b-28, décision 273 d) troisAppels : ses trois Appels toujours posés, un par flocon qu'il ne tient pas ; dès qu'un se libère, il le repose
+  troisAppels: { ouverture: [RICHE, 5, 4], suite: t => { for (const n of [RICHE, 5, 4, PROCHE]) { const p = t.aPrendre(n); if (p !== null) t.appel(p, 0); } } },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 

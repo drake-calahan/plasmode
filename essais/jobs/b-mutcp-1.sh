@@ -1,1 +1,0 @@
-bash essais/outils/mut3.sh 4850d73c1a96750c3bd25abf6fd3b0c28582622c cp1 "163b:J1,J4,J13,J17 t2b23:C1,C4,C7,C10 t2b3b:A1,A4,A7,A10,A16,D15,D21"
