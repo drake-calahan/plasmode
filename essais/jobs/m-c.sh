@@ -1,1 +1,0 @@
-bash essais/outils/mut3.sh d0d7cf81fd10f4f25acf864498b8f343ed370e78 c '260:H1,H2,H3,H4,H5,H6,H7,H8,H9,H10,H11,H12,H13,H14,H15,H16,H17,H18'
