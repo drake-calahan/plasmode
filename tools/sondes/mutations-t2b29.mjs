@@ -29,7 +29,7 @@ const MUTATIONS = [
   ['G1', 'le grand écran change aussi', HU, 'd.e === 1 ? t.cote : null', 't.cote', cote],
   ['G2', 'le téléphone garde la place d\'avant', HU, 'd.e === 1 ? t.cote : null', 'null', cote],
   ['G3', 'deux noms l\'un sur l\'autre', HU, ' && !coupePosees(b, q.liste, q.n) && recouvrement(b, q.etiquettes, q.places, q.liste, q.n) === 0', '', cote],
-  ['G4', 'le bouton n\'est pas à sa boîte', HU, 'const o = p.place === \'cote\' ? p.boite : p, l', 'const o = p, l', cote],
+  ['G4', 'le bouton n\'est pas à sa boîte', HU, 'if (p.place === \'cote\') l = aSaBoite(c, p.boite); else { gauche(c, p); haut(c, p); }', 'if (p.place === \'cote\') l = Math.round(p.boite.l) | 0; gauche(c, p); haut(c, p);', cote],
   ['G5', 'rendu à un grand écran, il garde sa largeur', HU, 'c.style.width = l > 0 ? px(l) : \'\';', 'if (l > 0) c.style.width = px(l);', cote],
   ['G6', 'la boîte du bouton n\'est pas la sienne', HU, 'if (p.place === \'cote\') { const b = p.boite;', 'if (false) { const b = p.boite;', cote],
   ['G7', 'il se pose sur un signe, sur ton cœur ou sur un mot de la carte', HU, '(q.garde === null || q.garde.libre(b, q.actives[q.k].x, q.actives[q.k].y, q.n))', 'true', ['tests/noms-228.test.mjs']],
