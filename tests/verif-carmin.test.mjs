@@ -456,7 +456,9 @@ test('verif-carmin (9) : décision 145 (c) — graine 3 : C2 survit à la ronde 
   // juge sur les données de son temps. Forme d'avant : sans `lieu`)
   // (refondu, lot T2b-1a, décision 182 a : ses Poussées aussi sont celles de son temps, versées au cœur en 60 tics (poussee.js, `quantiteRaid`). Sous la Poussée qui fait son chemin,
   // aucune graine de 1 à 26 n'a deux preneurs sur C2 à la ronde 4, et l'essai ne jugerait rien. Forme d'avant : la commande `pousser` telle que la règle la joue)
-  const { pousseChoisie, usureMorsure, ...lieu } = VC.lieuCarmin();
+  // (refondu, lot T3-6, décision 279 a : les règles de commande de Premier contact, écrites dans Carmin, sont ôtées ici comme la pousse choisie, puisque ces deux preneurs sont un relevé d'avant elles. Forme d'avant :
+  // seules `pousseChoisie` et `usureMorsure` l'étaient)
+  const { pousseChoisie, usureMorsure, usure, service, appelDroit, tresorMinJoueur, ...lieu } = VC.lieuCarmin();
   jouerCarmin({ graine: 3, variante: 'complet', politique, lieu });
   assert.equal(sterile, 0, 'C2 n\'est pas un lysat au tic 7 200');
   assert.ok(C2fin > 0, `C2 au tic 7 200 : ${C2fin}`);
