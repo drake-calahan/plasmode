@@ -425,7 +425,7 @@ test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en 
   // (refondu à la tâche T2b-20, décision 260 e : déplacer la vue vient après les ordres de la barre ; forme d'avant : « 'lame', 'appelFlocon' »)
   assert.deepEqual(gestes(ouvrir('dedale')).slice(0, 7), ['barre', 'appel', 'route', 'relier', 'lame', 'vue', 'appelFlocon']);
   assert.deepEqual(gestes(ouvrir('detour')).slice(0, 4), ['barre', 'appel', 'route', 'relier']);
-  assert.deepEqual(gestes(ouvrir('eveil')), ['appel', 'appelFlocon', 'feuille', 'lire', 'croix']);
+  assert.deepEqual(gestes(ouvrir('eveil')), ['appel', 'vue', 'appelFlocon', 'feuille', 'lire', 'croix']);   // (T2b-20, décision 260 e ; forme d'avant : sans « vue »)
   // la tête : le titre et [Fermer], le seul ; elle vient la première, les lignes ensuite, le choix des raccourcis à la fin
   const carte = ouvrir('dedale'), tete = carte.children[0], fermer = chercher(carte, e => e.getAttribute && e.getAttribute('data-nom') === 'fermer');
   assert.equal(tete.getAttribute('data-role'), 'aide-tete'); assert.equal(fermer.length, 1); const dans = (e, x) => e === x || chercher(e, y => y === x).length === 1; assert.ok(dans(tete, fermer[0]) && dans(tete, role(carte, 'aide-titre')));
