@@ -65,7 +65,7 @@ const MUTATIONS = [
   ['B10', 'à côté d\'un bras, l\'aimant mène à un flocon vide', CT, 'const g = c !== null ? gisementDe(vue, c.y * W + c.x) : -1, vide', 'const g = c !== null && gisementDe(vue, y * W + x) >= 0 ? gisementDe(vue, c.y * W + c.x) : -1, vide', bras],
   ['B11', 'une souris, à côté d\'un bras, l\'ouvre au lieu d\'appeler', CT, "genre === 'doigt' ? Math.max(PORTEE_BRAS", "true ? Math.max(PORTEE_BRAS", bras],
   ['B12', 'un flocon vide sous ton bras appelle', CT, 'if (c !== null && montre(c)) return lireAppel(c);', 'if (c !== null) return lireAppel(c);', bras],
-  ['B13', 'à côté d\'un bras, [Appel ici] n\'est plus offert', CT, "...(c === null ? null : { sol: { x: u, y: v, cible: c, flocon: -1, proche: true } }) };", '};', bras],
+  ['B13', 'à côté d\'un bras, [Appel ici] n\'est plus offert', CT, "...(c === null ? null : { sol: { x: u, y: v, cible: c, flocon: -1, proche: true, premier } }) };", '};', bras],
   ['B14', 'une boucle offre [Rétracter] sans le faire', HU, "...(feuille.refus === null && ouverte('rendre') ? [decision('retracter')] : [])", "...(ouverte('rendre') ? [decision('retracter')] : [])", bras],
   ['B15', 'le bras qui rentre déjà s\'offre encore', RT, "if (P !== undefined && cellules.every(i => (P[i] & PL_RENDUE) !== 0)) { r.refus = 'deja'; return r; }", '', bras],
   ['B16', 'la feuille tait ce que le bras mange', RT, 'r.mange = cellules.some(', 'r.mange = false && cellules.some(', bras],
