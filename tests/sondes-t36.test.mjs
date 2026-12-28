@@ -48,3 +48,8 @@ test('263 (b), mesure : `+approche` — une coupe utile vue hors de portée du t
   assert.ok(a.approches.length > 0, JSON.stringify(a.approches)); assert.ok(a.approches.every(q => q.length === 6 && q[4] >= 1), 'il lui reste un Appel libre'); assert.ok(a.approches.every(q => q[5] <= 2), 'l\'Appel se pose au bord du bras');
   assert.ok(a.coupes.length > 0 && a.coupes[0].t > a.approches[0][0], JSON.stringify([a.approches, a.coupes.map(c => c.t)]));
 });
+
+test('263 (d) : la place `ligne` est le lieu en ligne au bit près, son but à lui, sans rustine (graine 3818)', () => {
+  const [r] = lire('3818-3818', '--places', 'ligne', '--joueurs', 'attend'), t = spawnSync(process.execPath, ['tools/sondes/carmin-t34.mjs', '3818-3818', '--regles', 'base', '--joueurs', 'attend'], { cwd: racine, encoding: 'utf8', timeout: 600000 });
+  assert.equal(t.status, 0, t.stderr); const b = JSON.parse(t.stdout.trim().split('\n')[0]); assert.equal(r.empreinte, b.empreinte); assert.equal(typeof r.empreinte, 'string'); assert.deepEqual([placeDe('ligne').ligne, r.gagne, r.approches], [1, 0, []]);
+});
