@@ -570,6 +570,10 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.conduite === 1) L.departJoueur = { x: d.depart.x, y: d.depart.y };
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne
   if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur = d.tresorMinJoueur;
+  // (prototype T2b-22) le prix d'une seconde hâtée, en centièmes de S ; la Poussée sans Appel ; le Trésor de départ, en S
+  if (d.hater !== undefined) L.hater = d.hater;
+  if (d.pousseeLibre !== undefined) L.pousseeLibre = d.pousseeLibre;
+  if (d.tresorDepart !== undefined) monde.organismes[1].etat.coeurs[0].tresor[0] = d.tresorDepart;
   // pousser seul (décision 154 a ; pointes.js, porteeSeule) : posé seulement si le lieu le donne
   if (d.pousseChoisie !== undefined) L.pousseChoisie = d.pousseChoisie;
   // le cœur du joueur en place (décision 155 c ; coeur.js, coeurFixe) : posé seulement si le lieu le donne

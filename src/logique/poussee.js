@@ -117,7 +117,8 @@ export function pousser(monde, c, quantiteRaid = 0) {
   const r = Number.isInteger(c.epingle) ? rangEpingle(org, c.epingle) : -1;
   if (r < 0 || org.etat.intentions[r].type === TYPE_MORSURE || tientCorps(monde, org.etat.intentions[r])) { refuser(monde, c, o, 'intention inconnue'); return; }
   const j = jetonDans(org, LIBRE);
-  if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
+  const libre = o === 1 && monde.etatJ2.lieu.pousseeLibre === 1;   // (prototype T2b-22) la Poussée du joueur ne prend pas d'Appel
+  if (j < 0 && !libre) { refuser(monde, c, o, 'aucun jeton'); return; }
   if (poussee(monde, o) !== null) { refuser(monde, c, o, 'verrou'); return; }
   const e = org.etat.intentions[r], h = coeurPlusProche(monde, org, e.x, e.y);
   if (h < 0) { refuser(monde, c, o, 'invalide'); return; }
@@ -139,8 +140,7 @@ export function pousser(monde, c, quantiteRaid = 0) {
   org.etatJ2.accusFlux.depense += q0 * fluxOuvert(monde);   // J2-23 : la dépense, jusqu'à l'issue du lieu
   p.org = o; p.coeur = h; p.epingle = e.n; p.reste = q0; p.fin = fin;
   if (!raid) { p.but = e.y * monde.L + e.x; suivre(p, W); }
-  const jeton = org.etat.jetons[j]; jeton.etat = IMMOBILISE; jeton.fin = fin;
-  org.etatJ2.jetons[j].cause = CAUSE_POUSSEE; org.etatJ2.jetons[j].fin = fin;
+  if (!libre) { const jeton = org.etat.jetons[j]; jeton.etat = IMMOBILISE; jeton.fin = fin; org.etatJ2.jetons[j].cause = CAUSE_POUSSEE; org.etatJ2.jetons[j].fin = fin; }
   publier(monde, 'poussee', { org: o, coeur: h, epingle: e.n, quantite: raid ? q0 : n * prixCellule(org), cellules: n, fin });
 }
 
