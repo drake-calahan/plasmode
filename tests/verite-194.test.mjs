@@ -84,8 +84,9 @@ test('194 (e), point 4 : perdue au temps — depuis quand elle mangeait, et le g
   assert.deepEqual(lire('vivres', 341).carte, ['Au temps écoulé, le compte de son cœur était à 1 s : il en faut 6.', ...PLUS(5, PLUS_TOT)]);
   assert.deepEqual(lire('attendre3', 314).carte, ['Azur mangeait encore sur un flocon, depuis qu\'il restait 8:43.', ...DESSUS]);
   // (refondu, lot T2b-17. Forme d'avant : assaut 252, 4:01, − 121 S ; elle ne presse plus que 1 s)
+  // (refondu, lot T2b-27, décision 272 : le doigt du plan n'est plus attiré par un flocon que son corps tient, ses Appels vont où il vise, et il pare une coupe de plus. Forme d'avant : la même carte, sans sa dernière phrase)
   const q = lire('assaut', 242), JUSQUA = 'Tu as pressé le cœur d\'Azur jusqu\'à 4 s : il en faut 6.';
-  assert.deepEqual(q.carte, [JUSQUA, ...CACHE, 'Ta Morsure a tué 11 cellules d\'Azur et, quand il restait 4:20, lui a ôté de quoi manger (− 295 S).']);
+  assert.deepEqual(q.carte, [JUSQUA, ...CACHE, 'Ta Morsure a tué 11 cellules d\'Azur et, quand il restait 4:20, lui a ôté de quoi manger (− 295 S). Tu as aussi paré une coupe d\'Azur.']); assert.equal(juger({ ...q.p, carte: q.carte }).length, 0, 'et elle est juste');
   for (const l of [JUSQUA.replace('4 s', '5 s'), JUSQUA.replace('4 s', '3 s'), 'Sans flocon ou le cœur pressé, le compte d\'Azur n\'est monté qu\'à 4 s : il en faut 6.', 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.', 'Tu as pressé le cœur d\'Azur 4 s : il en faut 6 de suite.']) assert.ok(juger({ ...q.p, carte: [l, ...q.carte.slice(1)] }).length > 0, `jugée vraie : ${l}`);
 });
 test('194 (e), la date d\'un repas : un lien d\'un ou deux tics entre deux lectures du corps ne la nourrit pas, d\'après la règle de la merci ; le juge le comptait, et disait fausses deux cartes justes', () => {
