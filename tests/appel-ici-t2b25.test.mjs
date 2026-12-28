@@ -82,8 +82,8 @@ test('T2b-25 : ton cœur, un site, un organe et une colonie, touchés à côté 
   }
   // (T2b-26) un autre flocon, libre, à l'aimant lui aussi, et plus près : [Appel ici] part encore du doigt, et non vers cet autre
   { const b = jouer(DOIGTS[0], [66, 66], { ...cas[3][1], gisements: [...cas[3][1].gisements, { numero: 2, x: 67, y: 68, reste: 200, resteInitial: 200, rayon: 1 }], j3: { retenue: [null, [1, 4, 80.5, 79.6, -1, 3.94], null] } }, ACTE2); assert.equal(resume(b), 'feuille gisement'); assert.equal(b.boutons()[0], 'appel'); assert.ok(b.ctl.bouton('appel')); appele(b, [66, 66], 'entre deux flocons'); }
-  // la colonie touchée sur son disque, sur ton corps ou non, garde son [Appel] d'avant, vers son centre (82 f)
-  for (const [c, corps] of [[[66, 63], mince], [[66, 62], [...mince, ...segment(66, 53, 66, 62)]]]) { const g = jouer(DOIGTS[0], c, { ...cas[3][1], corps }, ACTE2); assert.equal(resume(g), 'feuille gisement'); assert.equal(g.boutons().at(-1), 'appel'); assert.equal(g.marque(), null); assert.ok(g.ctl.bouton('appel')); appele(g, [66, 62], 'colonie', 'gisement'); }
+  // la colonie touchée sur son disque, sur ton corps ou non, garde son [Appel] d'avant, vers son centre (82 f). (T2b-27, décision 274 c) ton corps sur ce centre, il va à la case libre de la colonie la plus proche ; forme d'avant : « [66, 62] » dans les deux cas, et la règle le refusait
+  for (const [c, corps] of [[[66, 63], mince], [[66, 62], [...mince, ...segment(66, 53, 66, 62)]]]) { const g = jouer(DOIGTS[0], c, { ...cas[3][1], corps }, ACTE2); assert.equal(resume(g), 'feuille gisement'); assert.equal(g.boutons().at(-1), 'appel'); assert.equal(g.marque(), null); assert.ok(g.ctl.bouton('appel')); appele(g, corps === mince ? [66, 62] : [65, 62], 'colonie', 'gisement'); }
 });
 
 test('T2b-26 : sur la peau d\'Azur, rien n\'est grisé, même là où la règle refuserait l\'Appel', () => {
