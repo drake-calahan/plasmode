@@ -1,0 +1,300 @@
+{"joueur":"vivres","graine":501,"etat":"gagne","cause":"objectif","tic":3120,"avis":null}
+{"joueur":"vivres","graine":502,"etat":"perdu","cause":"plusDeCoeur","tic":4048,"avis":1425,"fonte":0.13,"coeurPerdu":1}
+{"joueur":"vivres","graine":503,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1405,"fonte":0.25,"coeurPerdu":0}
+{"joueur":"vivres","graine":504,"etat":"perdu","cause":"finDatee","tic":5999,"avis":2885,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"vivres","graine":505,"etat":"gagne","cause":"objectif","tic":3360,"avis":1385,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"vivres","graine":506,"etat":"gagne","cause":"objectif","tic":3900,"avis":1450,"fonte":0.19,"coeurPerdu":0}
+{"joueur":"vivres","graine":507,"etat":"gagne","cause":"objectif","tic":3180,"avis":1395,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"vivres","graine":508,"etat":"gagne","cause":"objectif","tic":5520,"avis":1445,"fonte":0.24,"coeurPerdu":0}
+{"joueur":"vivres","graine":509,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1415,"fonte":0.39,"coeurPerdu":0}
+{"joueur":"vivres","graine":510,"etat":"gagne","cause":"objectif","tic":3360,"avis":1395,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"vivres","graine":511,"etat":"gagne","cause":"objectif","tic":4980,"avis":1405,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"vivres","graine":512,"etat":"gagne","cause":"objectif","tic":3120,"avis":3065,"fonte":0,"coeurPerdu":0}
+{"joueur":"vivres","graine":513,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"fonte":0.25,"coeurPerdu":0}
+{"joueur":"vivres","graine":514,"etat":"gagne","cause":"objectif","tic":3360,"avis":1775,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"vivres","graine":515,"etat":"gagne","cause":"objectif","tic":4020,"avis":1375,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"vivres","graine":516,"etat":"gagne","cause":"objectif","tic":3660,"avis":1395,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"vivres","graine":517,"etat":"gagne","cause":"objectif","tic":3240,"avis":1595,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"vivres","graine":518,"etat":"gagne","cause":"objectif","tic":3360,"avis":1425,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"vivres","graine":519,"etat":"gagne","cause":"objectif","tic":3600,"avis":1415,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"vivres","graine":520,"etat":"gagne","cause":"objectif","tic":5040,"avis":1745,"fonte":0.2,"coeurPerdu":0}
+{"joueur":"vivres","graine":521,"etat":"gagne","cause":"objectif","tic":2880,"avis":1435,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"vivres","graine":522,"etat":"gagne","cause":"objectif","tic":3060,"avis":1415,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"vivres","graine":523,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1415,"fonte":0.44,"coeurPerdu":0}
+{"joueur":"vivres","graine":524,"etat":"gagne","cause":"objectif","tic":3000,"avis":2465,"fonte":0.02,"coeurPerdu":0}
+{"joueur":"vivres","graine":525,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"fonte":0.23,"coeurPerdu":0}
+{"joueur":"vivres","graine":526,"etat":"gagne","cause":"objectif","tic":3060,"avis":1395,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"vivres","graine":527,"etat":"gagne","cause":"objectif","tic":2580,"avis":1505,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"vivres","graine":528,"etat":"gagne","cause":"objectif","tic":3180,"avis":1535,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"vivres","graine":529,"etat":"gagne","cause":"objectif","tic":3240,"avis":1425,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"vivres","graine":530,"etat":"gagne","cause":"objectif","tic":3480,"avis":1405,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"vivres","graine":531,"etat":"gagne","cause":"objectif","tic":2580,"avis":1425,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"vivres","graine":532,"etat":"gagne","cause":"objectif","tic":2940,"avis":1385,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"vivres","graine":533,"etat":"gagne","cause":"objectif","tic":3480,"avis":1565,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"vivres","graine":534,"etat":"gagne","cause":"objectif","tic":5510,"avis":1445,"fonte":0.28,"coeurPerdu":0}
+{"joueur":"vivres","graine":535,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1525,"fonte":0.3,"coeurPerdu":0}
+{"joueur":"vivres","graine":536,"etat":"gagne","cause":"objectif","tic":3120,"avis":1385,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"vivres","graine":537,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1395,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"vivres","graine":538,"etat":"gagne","cause":"objectif","tic":2940,"avis":1565,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"vivres","graine":539,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1405,"fonte":0.54,"coeurPerdu":0}
+{"joueur":"vivres","graine":540,"etat":"gagne","cause":"objectif","tic":5520,"avis":1405,"fonte":0.27,"coeurPerdu":0}
+{"joueur":"vivres","graine":541,"etat":"gagne","cause":"objectif","tic":2880,"avis":1415,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"vivres","graine":542,"etat":"gagne","cause":"objectif","tic":4740,"avis":1385,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"vivres","graine":543,"etat":"gagne","cause":"objectif","tic":3060,"avis":1395,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"vivres","graine":544,"etat":"gagne","cause":"objectif","tic":3240,"avis":2225,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"vivres","graine":545,"etat":"gagne","cause":"objectif","tic":5700,"avis":1405,"fonte":0.14,"coeurPerdu":1}
+{"joueur":"vivres","graine":546,"etat":"gagne","cause":"objectif","tic":3300,"avis":1925,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"vivres","graine":547,"etat":"gagne","cause":"objectif","tic":3300,"avis":1405,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"vivres","graine":548,"etat":"gagne","cause":"objectif","tic":2640,"avis":1435,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"vivres","graine":549,"etat":"gagne","cause":"objectif","tic":2760,"avis":1395,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"vivres","graine":550,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1565,"fonte":0.27,"coeurPerdu":0}
+{"joueur":"vivres","graine":551,"etat":"gagne","cause":"objectif","tic":3720,"avis":1395,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"vivres","graine":552,"etat":"gagne","cause":"objectif","tic":3120,"avis":1395,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"vivres","graine":553,"etat":"gagne","cause":"objectif","tic":3600,"avis":1385,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"vivres","graine":554,"etat":"gagne","cause":"objectif","tic":2940,"avis":1385,"fonte":0.02,"coeurPerdu":0}
+{"joueur":"vivres","graine":555,"etat":"gagne","cause":"objectif","tic":3660,"avis":1375,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"vivres","graine":556,"etat":"gagne","cause":"objectif","tic":3180,"avis":1565,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"vivres","graine":557,"etat":"gagne","cause":"objectif","tic":3420,"avis":1425,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"vivres","graine":558,"etat":"gagne","cause":"objectif","tic":4320,"avis":1395,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"vivres","graine":559,"etat":"gagne","cause":"objectif","tic":2940,"avis":1885,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"vivres","graine":560,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"fonte":0.44,"coeurPerdu":0}
+{"joueur":"vivres","graine":561,"etat":"gagne","cause":"objectif","tic":2940,"avis":2405,"fonte":0,"coeurPerdu":0}
+{"joueur":"vivres","graine":562,"etat":"gagne","cause":"objectif","tic":3000,"avis":1385,"fonte":0.02,"coeurPerdu":0}
+{"joueur":"vivres","graine":563,"etat":"gagne","cause":"objectif","tic":3360,"avis":1585,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"vivres","graine":564,"etat":"gagne","cause":"objectif","tic":3420,"avis":1495,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"vivres","graine":565,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1365,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"vivres","graine":566,"etat":"gagne","cause":"objectif","tic":2940,"avis":1415,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"vivres","graine":567,"etat":"gagne","cause":"objectif","tic":3780,"avis":1405,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"vivres","graine":568,"etat":"gagne","cause":"objectif","tic":2760,"avis":1395,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"vivres","graine":569,"etat":"gagne","cause":"objectif","tic":4320,"avis":1405,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"vivres","graine":570,"etat":"gagne","cause":"objectif","tic":2880,"avis":1415,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"vivres","graine":571,"etat":"gagne","cause":"objectif","tic":3420,"avis":1405,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"vivres","graine":572,"etat":"gagne","cause":"objectif","tic":3660,"avis":1395,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"vivres","graine":573,"etat":"gagne","cause":"objectif","tic":4260,"avis":1625,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"vivres","graine":574,"etat":"gagne","cause":"objectif","tic":3120,"avis":1405,"fonte":0.02,"coeurPerdu":0}
+{"joueur":"vivres","graine":575,"etat":"gagne","cause":"objectif","tic":3600,"avis":1405,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"vivres","graine":576,"etat":"gagne","cause":"objectif","tic":3600,"avis":1445,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"vivres","graine":577,"etat":"gagne","cause":"objectif","tic":3060,"avis":2055,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"vivres","graine":578,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"fonte":0.4,"coeurPerdu":0}
+{"joueur":"vivres","graine":579,"etat":"gagne","cause":"objectif","tic":4260,"avis":1405,"fonte":0.21,"coeurPerdu":0}
+{"joueur":"vivres","graine":580,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1465,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"vivres","graine":581,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1425,"fonte":0.23,"coeurPerdu":0}
+{"joueur":"vivres","graine":582,"etat":"gagne","cause":"objectif","tic":3000,"avis":null}
+{"joueur":"vivres","graine":583,"etat":"gagne","cause":"objectif","tic":4200,"avis":1385,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"vivres","graine":584,"etat":"gagne","cause":"objectif","tic":4380,"avis":1595,"fonte":0.23,"coeurPerdu":0}
+{"joueur":"vivres","graine":585,"etat":"gagne","cause":"objectif","tic":3180,"avis":1375,"fonte":0.02,"coeurPerdu":0}
+{"joueur":"vivres","graine":586,"etat":"gagne","cause":"objectif","tic":3300,"avis":1415,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"vivres","graine":587,"etat":"gagne","cause":"objectif","tic":3060,"avis":2885,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"vivres","graine":588,"etat":"gagne","cause":"objectif","tic":3240,"avis":1565,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"vivres","graine":589,"etat":"gagne","cause":"objectif","tic":3360,"avis":1405,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"vivres","graine":590,"etat":"gagne","cause":"objectif","tic":3960,"avis":1405,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"vivres","graine":591,"etat":"gagne","cause":"objectif","tic":3240,"avis":1685,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"vivres","graine":592,"etat":"gagne","cause":"objectif","tic":3960,"avis":1415,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"vivres","graine":593,"etat":"gagne","cause":"objectif","tic":3180,"avis":null}
+{"joueur":"vivres","graine":594,"etat":"gagne","cause":"objectif","tic":3180,"avis":1395,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"vivres","graine":595,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1395,"fonte":0.29,"coeurPerdu":0}
+{"joueur":"vivres","graine":596,"etat":"gagne","cause":"objectif","tic":4320,"avis":1375,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"vivres","graine":597,"etat":"gagne","cause":"objectif","tic":3180,"avis":1405,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"vivres","graine":598,"etat":"gagne","cause":"objectif","tic":3480,"avis":1385,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"vivres","graine":599,"etat":"gagne","cause":"objectif","tic":3960,"avis":1565,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"vivres","graine":600,"etat":"gagne","cause":"objectif","tic":5640,"avis":1385,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":501,"etat":"gagne","cause":"objectif","tic":3120,"avis":null}
+{"joueur":"coeur suivi","graine":502,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1425,"vers":[34,38],"arrive":300,"fonte":0.17,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":503,"etat":"gagne","cause":"objectif","tic":4020,"avis":1405,"vers":[35,37],"arrive":240,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":504,"etat":"gagne","cause":"objectif","tic":5160,"avis":2885,"vers":[35,36],"arrive":350,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":505,"etat":"gagne","cause":"objectif","tic":3420,"avis":1385,"vers":[34,38],"arrive":280,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":506,"etat":"gagne","cause":"objectif","tic":3480,"avis":1450,"vers":[35,37],"arrive":210,"fonte":0.16,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":507,"etat":"gagne","cause":"objectif","tic":3240,"avis":1395,"vers":[34,38],"arrive":260,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":508,"etat":"gagne","cause":"objectif","tic":5280,"avis":1445,"vers":[34,38],"arrive":310,"fonte":0.3,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":509,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1415,"vers":[34,38],"arrive":250,"fonte":0.32,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":510,"etat":"gagne","cause":"objectif","tic":3540,"avis":1395,"vers":[34,38],"arrive":250,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":511,"etat":"gagne","cause":"objectif","tic":5760,"avis":1405,"vers":[34,38],"arrive":215,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":512,"etat":"gagne","cause":"objectif","tic":3120,"avis":3065,"vers":[34,38],"arrive":null,"fonte":0,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":513,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"vers":[35,37],"arrive":275,"fonte":0.35,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":514,"etat":"gagne","cause":"objectif","tic":3540,"avis":1775,"vers":[34,38],"arrive":240,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":515,"etat":"gagne","cause":"objectif","tic":3540,"avis":1375,"vers":[47,57],"arrive":255,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":516,"etat":"gagne","cause":"objectif","tic":3840,"avis":1395,"vers":[47,57],"arrive":270,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":517,"etat":"gagne","cause":"objectif","tic":3060,"avis":1595,"vers":[34,38],"arrive":185,"fonte":0.15,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":518,"etat":"gagne","cause":"objectif","tic":3300,"avis":1425,"vers":[47,57],"arrive":180,"fonte":0.17,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":519,"etat":"gagne","cause":"objectif","tic":3600,"avis":1415,"vers":[47,57],"arrive":265,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":520,"etat":"gagne","cause":"objectif","tic":3240,"avis":1745,"vers":[47,57],"arrive":210,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":521,"etat":"gagne","cause":"objectif","tic":2880,"avis":1435,"vers":[33,37],"arrive":280,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":522,"etat":"gagne","cause":"objectif","tic":3900,"avis":1415,"vers":[34,37],"arrive":225,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":523,"etat":"gagne","cause":"objectif","tic":4920,"avis":1415,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":524,"etat":"gagne","cause":"objectif","tic":3000,"avis":2465,"vers":[34,38],"arrive":290,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":525,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"vers":[34,38],"arrive":290,"fonte":0.21,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":526,"etat":"gagne","cause":"objectif","tic":3120,"avis":1395,"vers":[34,38],"arrive":170,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":527,"etat":"gagne","cause":"objectif","tic":2580,"avis":1505,"vers":[34,38],"arrive":225,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":528,"etat":"gagne","cause":"objectif","tic":3360,"avis":1535,"vers":[47,57],"arrive":185,"fonte":0.17,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":529,"etat":"gagne","cause":"objectif","tic":4320,"avis":1425,"vers":[47,57],"arrive":265,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":530,"etat":"gagne","cause":"objectif","tic":3480,"avis":1405,"vers":[34,38],"arrive":215,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":531,"etat":"gagne","cause":"objectif","tic":2580,"avis":1425,"vers":[35,37],"arrive":null,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":532,"etat":"gagne","cause":"objectif","tic":4920,"avis":1385,"vers":[34,38],"arrive":290,"fonte":0.22,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":533,"etat":"gagne","cause":"objectif","tic":3180,"avis":1565,"vers":[47,57],"arrive":265,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":534,"etat":"gagne","cause":"objectif","tic":5280,"avis":1445,"vers":[34,38],"arrive":null,"fonte":0.33,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":535,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1525,"vers":[34,38],"arrive":200,"fonte":0.52,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":536,"etat":"gagne","cause":"objectif","tic":3180,"avis":1385,"vers":[35,37],"arrive":300,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":537,"etat":"gagne","cause":"objectif","tic":5340,"avis":1395,"vers":[47,57],"arrive":270,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":538,"etat":"gagne","cause":"objectif","tic":2940,"avis":1565,"vers":[35,37],"arrive":265,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":539,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1405,"vers":[34,38],"arrive":280,"fonte":0.16,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":540,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1405,"vers":[35,37],"arrive":295,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":541,"etat":"gagne","cause":"objectif","tic":3960,"avis":1415,"vers":[33,37],"arrive":250,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":542,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"vers":[34,38],"arrive":280,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":543,"etat":"gagne","cause":"objectif","tic":3540,"avis":1395,"vers":[47,57],"arrive":null,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":544,"etat":"gagne","cause":"objectif","tic":3180,"avis":2225,"vers":[34,38],"arrive":280,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":545,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1405,"vers":[34,38],"arrive":null,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":546,"etat":"gagne","cause":"objectif","tic":3480,"avis":1925,"vers":[34,38],"arrive":255,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":547,"etat":"gagne","cause":"objectif","tic":3060,"avis":1405,"vers":[47,57],"arrive":230,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":548,"etat":"gagne","cause":"objectif","tic":2640,"avis":1435,"vers":[34,37],"arrive":215,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":549,"etat":"gagne","cause":"objectif","tic":2700,"avis":1395,"vers":[34,38],"arrive":230,"fonte":0.02,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":550,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1565,"vers":[34,37],"arrive":315,"fonte":0.42,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":551,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1395,"vers":[34,38],"arrive":null,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":552,"etat":"gagne","cause":"objectif","tic":3300,"avis":1395,"vers":[34,38],"arrive":240,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":553,"etat":"gagne","cause":"objectif","tic":2940,"avis":1385,"vers":[47,57],"arrive":215,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":554,"etat":"gagne","cause":"objectif","tic":2940,"avis":1385,"vers":[47,57],"arrive":210,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":555,"etat":"gagne","cause":"objectif","tic":3780,"avis":1375,"vers":[48,56],"arrive":280,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":556,"etat":"gagne","cause":"objectif","tic":3360,"avis":1565,"vers":[34,38],"arrive":190,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":557,"etat":"gagne","cause":"objectif","tic":3120,"avis":1425,"vers":[35,37],"arrive":220,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":558,"etat":"gagne","cause":"objectif","tic":5280,"avis":1395,"vers":[34,38],"arrive":285,"fonte":0.16,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":559,"etat":"gagne","cause":"objectif","tic":2940,"avis":1885,"vers":[47,57],"arrive":215,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":560,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"vers":[47,57],"arrive":null,"fonte":0.4,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":561,"etat":"gagne","cause":"objectif","tic":2940,"avis":2405,"vers":[47,57],"arrive":null,"fonte":0,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":562,"etat":"gagne","cause":"objectif","tic":3180,"avis":1385,"vers":[34,38],"arrive":220,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":563,"etat":"gagne","cause":"objectif","tic":5040,"avis":1585,"vers":[34,38],"arrive":190,"fonte":0.26,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":564,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1495,"vers":[34,38],"arrive":200,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":565,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1365,"vers":[34,38],"arrive":285,"fonte":0.21,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":566,"etat":"gagne","cause":"objectif","tic":3120,"avis":1415,"vers":[47,57],"arrive":205,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":567,"etat":"gagne","cause":"objectif","tic":3120,"avis":1405,"vers":[47,57],"arrive":235,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":568,"etat":"gagne","cause":"objectif","tic":4980,"avis":1395,"vers":[34,38],"arrive":290,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":569,"etat":"gagne","cause":"objectif","tic":3720,"avis":1405,"vers":[47,57],"arrive":null,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":570,"etat":"gagne","cause":"objectif","tic":3120,"avis":1415,"vers":[47,57],"arrive":220,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":571,"etat":"gagne","cause":"objectif","tic":3480,"avis":1405,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":572,"etat":"gagne","cause":"objectif","tic":3720,"avis":1395,"vers":[48,56],"arrive":280,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":573,"etat":"gagne","cause":"objectif","tic":5760,"avis":1625,"vers":[47,57],"arrive":225,"fonte":0.15,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":574,"etat":"gagne","cause":"objectif","tic":4560,"avis":1405,"vers":[47,57],"arrive":235,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":575,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1405,"vers":[47,57],"arrive":null,"fonte":0.2,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":576,"etat":"gagne","cause":"objectif","tic":3060,"avis":1445,"vers":[47,57],"arrive":250,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":577,"etat":"gagne","cause":"objectif","tic":3000,"avis":2055,"vers":[34,38],"arrive":255,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":578,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"vers":[34,38],"arrive":280,"fonte":0.51,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":579,"etat":"gagne","cause":"objectif","tic":3240,"avis":1405,"vers":[35,36],"arrive":310,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":580,"etat":"gagne","cause":"objectif","tic":5340,"avis":1465,"vers":[35,37],"arrive":350,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":581,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1425,"vers":[34,38],"arrive":235,"fonte":0.19,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":582,"etat":"gagne","cause":"objectif","tic":3000,"avis":null}
+{"joueur":"coeur suivi","graine":583,"etat":"gagne","cause":"objectif","tic":4080,"avis":1385,"vers":[47,57],"arrive":270,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":584,"etat":"gagne","cause":"objectif","tic":4740,"avis":1595,"vers":[34,38],"arrive":205,"fonte":0.24,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":585,"etat":"gagne","cause":"objectif","tic":2940,"avis":1375,"vers":[35,37],"arrive":265,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":586,"etat":"gagne","cause":"objectif","tic":3180,"avis":1415,"vers":[47,57],"arrive":235,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":587,"etat":"gagne","cause":"objectif","tic":3060,"avis":2885,"vers":[34,37],"arrive":null,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":588,"etat":"gagne","cause":"objectif","tic":4260,"avis":1565,"vers":[47,57],"arrive":220,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":589,"etat":"gagne","cause":"objectif","tic":3900,"avis":1405,"vers":[34,37],"arrive":230,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":590,"etat":"gagne","cause":"objectif","tic":5340,"avis":1405,"vers":[47,57],"arrive":null,"fonte":0.15,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":591,"etat":"gagne","cause":"objectif","tic":3240,"avis":1685,"vers":[47,57],"arrive":195,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":592,"etat":"gagne","cause":"objectif","tic":3600,"avis":1415,"vers":[47,57],"arrive":250,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":593,"etat":"gagne","cause":"objectif","tic":3180,"avis":null}
+{"joueur":"coeur suivi","graine":594,"etat":"gagne","cause":"objectif","tic":4380,"avis":1395,"vers":[47,57],"arrive":270,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":595,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1395,"vers":[34,38],"arrive":290,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":596,"etat":"gagne","cause":"objectif","tic":4500,"avis":1375,"vers":[47,57],"arrive":270,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":597,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1405,"vers":[34,38],"arrive":245,"fonte":0.34,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":598,"etat":"gagne","cause":"objectif","tic":3480,"avis":1385,"vers":[34,38],"arrive":195,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":599,"etat":"gagne","cause":"objectif","tic":4380,"avis":1565,"vers":[47,57],"arrive":250,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"coeur suivi","graine":600,"etat":"perdu","cause":"finDatee","tic":5999,"avis":1385,"vers":[35,37],"arrive":195,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":501,"etat":"gagne","cause":"objectif","tic":3180,"avis":680,"vers":[47,57],"arrive":150,"fonte":0.17,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":502,"etat":"perdu","cause":"finDatee","tic":5999,"avis":765,"vers":[48,58],"arrive":null,"fonte":0.41,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":503,"etat":"gagne","cause":"objectif","tic":3660,"avis":675,"vers":[47,57],"arrive":200,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":504,"etat":"gagne","cause":"objectif","tic":2940,"avis":705,"vers":[47,57],"arrive":155,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":505,"etat":"gagne","cause":"objectif","tic":2880,"avis":680,"vers":[47,57],"arrive":200,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":506,"etat":"gagne","cause":"objectif","tic":3660,"avis":670,"vers":[47,57],"arrive":null,"fonte":0.24,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":507,"etat":"gagne","cause":"objectif","tic":3240,"avis":660,"vers":[47,57],"arrive":null,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":508,"etat":"gagne","cause":"objectif","tic":5400,"avis":695,"vers":[47,57],"arrive":null,"fonte":0.35,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":509,"etat":"gagne","cause":"objectif","tic":3480,"avis":725,"vers":[48,56],"arrive":null,"fonte":0.26,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":510,"etat":"gagne","cause":"objectif","tic":3240,"avis":655,"vers":[47,57],"arrive":195,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":511,"etat":"gagne","cause":"objectif","tic":3600,"avis":655,"vers":[47,57],"arrive":200,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":512,"etat":"gagne","cause":"objectif","tic":3000,"avis":710,"vers":[47,57],"arrive":145,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":513,"etat":"gagne","cause":"objectif","tic":3900,"avis":690,"vers":[47,57],"arrive":200,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":514,"etat":"perdu","cause":"plusDeCellule","tic":3622,"avis":655,"vers":[47,57],"arrive":140,"fonte":0.2,"coeurPerdu":1}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":515,"etat":"gagne","cause":"objectif","tic":3480,"avis":700,"vers":[47,57],"arrive":205,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":516,"etat":"gagne","cause":"objectif","tic":5160,"avis":645,"vers":[47,57],"arrive":200,"fonte":0.2,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":517,"etat":"perdu","cause":"finDatee","tic":5999,"avis":635,"vers":[47,57],"arrive":null,"fonte":0.35,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":518,"etat":"gagne","cause":"objectif","tic":3360,"avis":650,"vers":[47,57],"arrive":165,"fonte":0.17,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":519,"etat":"gagne","cause":"objectif","tic":3600,"avis":635,"vers":[47,57],"arrive":150,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":520,"etat":"gagne","cause":"objectif","tic":3360,"avis":675,"vers":[47,57],"arrive":185,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":521,"etat":"gagne","cause":"objectif","tic":3120,"avis":635,"vers":[47,57],"arrive":130,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":522,"etat":"gagne","cause":"objectif","tic":3060,"avis":705,"vers":[47,57],"arrive":205,"fonte":0.02,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":523,"etat":"gagne","cause":"objectif","tic":2880,"avis":640,"vers":[47,57],"arrive":200,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":524,"etat":"gagne","cause":"objectif","tic":3180,"avis":670,"vers":[47,57],"arrive":135,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":525,"etat":"gagne","cause":"objectif","tic":3120,"avis":680,"vers":[47,57],"arrive":190,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":526,"etat":"gagne","cause":"objectif","tic":4140,"avis":675,"vers":[47,57],"arrive":155,"fonte":0.26,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":527,"etat":"gagne","cause":"objectif","tic":2940,"avis":675,"vers":[47,57],"arrive":null,"fonte":0.22,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":528,"etat":"gagne","cause":"objectif","tic":3360,"avis":640,"vers":[47,57],"arrive":165,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":529,"etat":"perdu","cause":"finDatee","tic":5999,"avis":685,"vers":[47,57],"arrive":200,"fonte":0.2,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":530,"etat":"gagne","cause":"objectif","tic":3480,"avis":690,"vers":[47,57],"arrive":185,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":531,"etat":"gagne","cause":"objectif","tic":2640,"avis":710,"vers":[47,57],"arrive":135,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":532,"etat":"perdu","cause":"finDatee","tic":5999,"avis":690,"vers":[47,57],"arrive":200,"fonte":0.41,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":533,"etat":"gagne","cause":"objectif","tic":3120,"avis":675,"vers":[47,57],"arrive":150,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":534,"etat":"gagne","cause":"objectif","tic":5400,"avis":700,"vers":[47,57],"arrive":500,"fonte":0.27,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":535,"etat":"perdu","cause":"finDatee","tic":5999,"avis":695,"vers":[47,57],"arrive":135,"fonte":0.43,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":536,"etat":"perdu","cause":"finDatee","tic":5999,"avis":645,"vers":[47,57],"arrive":200,"fonte":0.2,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":537,"etat":"perdu","cause":"finDatee","tic":5999,"avis":685,"vers":[47,57],"arrive":200,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":538,"etat":"gagne","cause":"objectif","tic":3240,"avis":685,"vers":[47,57],"arrive":145,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":539,"etat":"perdu","cause":"finDatee","tic":5999,"avis":675,"vers":[47,57],"arrive":null,"fonte":0.58,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":540,"etat":"gagne","cause":"objectif","tic":4860,"avis":720,"vers":[47,57],"arrive":200,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":541,"etat":"perdu","cause":"plusDeCellule","tic":2842,"avis":605,"vers":[47,57],"arrive":null,"fonte":0.08,"coeurPerdu":1}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":542,"etat":"gagne","cause":"objectif","tic":4080,"avis":740,"vers":[47,57],"arrive":205,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":543,"etat":"gagne","cause":"objectif","tic":3060,"avis":700,"vers":[47,57],"arrive":205,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":544,"etat":"perdu","cause":"finDatee","tic":5999,"avis":655,"vers":[47,57],"arrive":145,"fonte":0.35,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":545,"etat":"perdu","cause":"finDatee","tic":5999,"avis":690,"vers":[47,57],"arrive":200,"fonte":0.2,"coeurPerdu":1}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":546,"etat":"gagne","cause":"objectif","tic":3660,"avis":710,"vers":[48,56],"arrive":150,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":547,"etat":"gagne","cause":"objectif","tic":3300,"avis":650,"vers":[47,57],"arrive":200,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":548,"etat":"gagne","cause":"objectif","tic":2880,"avis":630,"vers":[47,57],"arrive":130,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":549,"etat":"gagne","cause":"objectif","tic":2640,"avis":680,"vers":[47,57],"arrive":200,"fonte":0.02,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":550,"etat":"perdu","cause":"finDatee","tic":5999,"avis":640,"vers":[47,57],"arrive":145,"fonte":0.23,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":551,"etat":"gagne","cause":"objectif","tic":3420,"avis":665,"vers":[47,57],"arrive":200,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":552,"etat":"gagne","cause":"objectif","tic":3240,"avis":675,"vers":[47,57],"arrive":200,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":553,"etat":"gagne","cause":"objectif","tic":2640,"avis":690,"vers":[47,57],"arrive":200,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":554,"etat":"gagne","cause":"objectif","tic":3000,"avis":710,"vers":[47,57],"arrive":185,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":555,"etat":"perdu","cause":"finDatee","tic":5999,"avis":755,"vers":[48,56],"arrive":210,"fonte":0.23,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":556,"etat":"perdu","cause":"finDatee","tic":5999,"avis":650,"vers":[47,57],"arrive":150,"fonte":0.49,"coeurPerdu":1}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":557,"etat":"perdu","cause":"finDatee","tic":5999,"avis":680,"vers":[47,57],"arrive":200,"fonte":0.2,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":558,"etat":"perdu","cause":"plusDeCellule","tic":2732,"avis":680,"vers":[47,57],"arrive":200,"fonte":0.18,"coeurPerdu":1}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":559,"etat":"gagne","cause":"objectif","tic":3000,"avis":640,"vers":[47,57],"arrive":145,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":560,"etat":"perdu","cause":"plusDeCellule","tic":2972,"avis":715,"vers":[47,57],"arrive":205,"fonte":0.06,"coeurPerdu":1}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":561,"etat":"gagne","cause":"objectif","tic":3060,"avis":655,"vers":[47,57],"arrive":145,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":562,"etat":"gagne","cause":"objectif","tic":3300,"avis":725,"vers":[48,58],"arrive":195,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":563,"etat":"gagne","cause":"objectif","tic":3120,"avis":670,"vers":[47,57],"arrive":150,"fonte":0.22,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":564,"etat":"gagne","cause":"objectif","tic":4500,"avis":675,"vers":[47,57],"arrive":140,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":565,"etat":"gagne","cause":"objectif","tic":3720,"avis":715,"vers":[47,57],"arrive":205,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":566,"etat":"gagne","cause":"objectif","tic":3300,"avis":655,"vers":[47,57],"arrive":150,"fonte":0.13,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":567,"etat":"gagne","cause":"objectif","tic":3120,"avis":700,"vers":[47,57],"arrive":205,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":568,"etat":"gagne","cause":"objectif","tic":3540,"avis":690,"vers":[47,57],"arrive":null,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":569,"etat":"gagne","cause":"objectif","tic":3480,"avis":660,"vers":[47,57],"arrive":200,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":570,"etat":"gagne","cause":"objectif","tic":3600,"avis":675,"vers":[47,57],"arrive":195,"fonte":0.17,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":571,"etat":"gagne","cause":"objectif","tic":3780,"avis":725,"vers":[48,58],"arrive":210,"fonte":0.16,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":572,"etat":"gagne","cause":"objectif","tic":4380,"avis":655,"vers":[48,56],"arrive":205,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":573,"etat":"gagne","cause":"objectif","tic":5400,"avis":700,"vers":[47,57],"arrive":205,"fonte":0.15,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":574,"etat":"gagne","cause":"objectif","tic":3420,"avis":700,"vers":[47,57],"arrive":150,"fonte":0.05,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":575,"etat":"gagne","cause":"objectif","tic":4500,"avis":690,"vers":[47,57],"arrive":null,"fonte":0.09,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":576,"etat":"gagne","cause":"objectif","tic":3240,"avis":685,"vers":[47,57],"arrive":160,"fonte":0.17,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":577,"etat":"gagne","cause":"objectif","tic":3000,"avis":700,"vers":[47,57],"arrive":115,"fonte":0.2,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":578,"etat":"perdu","cause":"finDatee","tic":5999,"avis":675,"vers":[47,57],"arrive":null,"fonte":0.38,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":579,"etat":"gagne","cause":"objectif","tic":3540,"avis":690,"vers":[47,57],"arrive":155,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":580,"etat":"perdu","cause":"finDatee","tic":5999,"avis":705,"vers":[48,56],"arrive":null,"fonte":0.08,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":581,"etat":"perdu","cause":"finDatee","tic":5999,"avis":670,"vers":[47,57],"arrive":null,"fonte":0.35,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":582,"etat":"gagne","cause":"objectif","tic":2940,"avis":695,"vers":[47,57],"arrive":150,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":583,"etat":"gagne","cause":"objectif","tic":4080,"avis":680,"vers":[47,57],"arrive":200,"fonte":0.04,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":584,"etat":"gagne","cause":"objectif","tic":4500,"avis":690,"vers":[47,57],"arrive":170,"fonte":0.07,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":585,"etat":"gagne","cause":"objectif","tic":2940,"avis":715,"vers":[48,56],"arrive":210,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":586,"etat":"gagne","cause":"objectif","tic":3300,"avis":665,"vers":[47,57],"arrive":185,"fonte":0.01,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":587,"etat":"gagne","cause":"objectif","tic":3000,"avis":610,"vers":[47,57],"arrive":140,"fonte":0.12,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":588,"etat":"gagne","cause":"objectif","tic":3240,"avis":690,"vers":[47,57],"arrive":155,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":589,"etat":"perdu","cause":"finDatee","tic":5999,"avis":680,"vers":[47,57],"arrive":null,"fonte":0.17,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":590,"etat":"gagne","cause":"objectif","tic":3840,"avis":675,"vers":[47,57],"arrive":180,"fonte":0.11,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":591,"etat":"gagne","cause":"objectif","tic":3240,"avis":640,"vers":[47,57],"arrive":145,"fonte":0.18,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":592,"etat":"perdu","cause":"finDatee","tic":5999,"avis":665,"vers":[47,57],"arrive":130,"fonte":0.22,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":593,"etat":"gagne","cause":"objectif","tic":3480,"avis":605,"vers":[47,57],"arrive":150,"fonte":0.1,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":594,"etat":"gagne","cause":"objectif","tic":4440,"avis":715,"vers":[47,57],"arrive":160,"fonte":0.22,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":595,"etat":"gagne","cause":"objectif","tic":4680,"avis":635,"vers":[47,57],"arrive":195,"fonte":0.21,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":596,"etat":"gagne","cause":"objectif","tic":5220,"avis":715,"vers":[47,57],"arrive":205,"fonte":0.03,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":597,"etat":"gagne","cause":"objectif","tic":3600,"avis":655,"vers":[47,57],"arrive":null,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":598,"etat":"gagne","cause":"objectif","tic":3600,"avis":705,"vers":[47,57],"arrive":205,"fonte":0.06,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":599,"etat":"gagne","cause":"objectif","tic":3480,"avis":705,"vers":[47,57],"arrive":155,"fonte":0.14,"coeurPerdu":0}
+{"joueur":"coeur suivi, au flocon le plus riche","graine":600,"etat":"perdu","cause":"finDatee","tic":5999,"avis":690,"vers":[47,57],"arrive":null,"fonte":0.29,"coeurPerdu":0}

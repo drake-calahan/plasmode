@@ -1,0 +1,61 @@
+{
+ "scene": "scalpel",
+ "lieu": "detour",
+ "graine": 2,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "scalpel-01-possible.png",
+   "quoi": "au tic 0, le scalpel « possible »",
+   "tic": 0,
+   "texte": "LE DÉTOUR Le flocon riche est derrière la pierre. Relie-le par un côté, puis par l'autre. × Premier pouls dans 0:06 Trésor 0 / 15 S Appels libres : 3 Aucun Appel : ton corps attend. Touche un endroit pour l'y envoyer. OBJECTIF Relie le flocon riche Coupé : relie-le en 1:30. Prélèvements : 0 sur 2 Prélèvement : une coupe. ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom ✂ MENACE Scalpel possible à 6:00 S'il trouve un pont ou un tronc. Un second chemin te garde relié. ♥ Pouls",
+   "menace": "✂ MENACE Scalpel possible à 6:00 S'il trouve un pont ou un tronc. Un second chemin te garde relié.",
+   "epingles": [],
+   "croix": 0,
+   "feuille": null,
+   "carte": null
+  },
+  {
+   "fichier": "scalpel-02-date.png",
+   "quoi": "à son annonce, le scalpel daté",
+   "tic": 1810,
+   "texte": "PREMIÈRE FOIS Le scalpel coupera ici dans 2:58. Un second chemin autour de la pierre te garde relié. × + 5 S par pouls Revenu + 19 · Entretien − 13 Pertes − 1 · Échanges ± 0 Trésor 12 / 15 S Appels libres : 2 OBJECTIF Relie le flocon riche Coupé : relie-le en 1:30. Prélèvements : 0 sur 2 Prélèvement : une coupe. ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom Je note l'endroit où elle fait passer le plus. ✂ MENACE Scalpel dans 2:58 Il coupera le chemin où passe le plus. ♥ Pouls",
+   "menace": "✂ MENACE Scalpel dans 2:58 Il coupera le chemin où passe le plus.",
+   "epingles": [
+    {
+     "numero": 2,
+     "x": 57,
+     "y": 70,
+     "type": "etendue",
+     "age": 1750,
+     "cible": {
+      "genre": "flocon",
+      "numero": 3,
+      "reste": 1401.9754638671875,
+      "distance": 1
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    }
+   ],
+   "croix": 0,
+   "feuille": null,
+   "carte": null
+  },
+  {
+   "fichier": "scalpel-03-delie-croix.png",
+   "quoi": "le coup : un Délié et sa croix",
+   "tic": 2700,
+   "texte": "− 4 S par pouls Revenu + 14 · Entretien − 13 Pertes − 5 · Échanges ± 0 Trésor 15 / 15 S Appels libres : 3 Trésor plein : dépense-le (Poussée) Aucun Appel : ton corps attend. Touche un endroit pour l'y envoyer. Cœur repu 1 corps délié · ± 0 S par pouls OBJECTIF Relie le flocon riche Coupé : relie-le en 1:30. Prélèvements : 0 sur 2 Prélèvement : une coupe. ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom Rompu ici : capillaire trop fin. Ce qui est au-delà n'est plus relié à ton cœur. ✂ MENACE Scalpel dans 1:29 Il coupera le chemin où passe le plus. ♥ Pouls",
+   "menace": "✂ MENACE Scalpel dans 1:29 Il coupera le chemin où passe le plus.",
+   "epingles": [],
+   "croix": 1,
+   "feuille": null,
+   "carte": null
+  }
+ ],
+ "erreurs": []
+}

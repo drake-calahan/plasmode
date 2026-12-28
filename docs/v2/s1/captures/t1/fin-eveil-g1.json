@@ -1,0 +1,57 @@
+{
+ "scene": "fin",
+ "lieu": "eveil",
+ "graine": 1,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "fin-eveil-g1-01-carte-de-fin.png",
+   "quoi": "la carte de fin",
+   "tic": 1030,
+   "texte": "+ 16 S par pouls Revenu + 28 · Entretien − 11 Pertes − 1 · Échanges ± 0 Trésor 7 / 15 S Appels libres : 0 OBJECTIF Tiens 3 flocons à la fois hors le premier Flocons tenus : 3 sur 3 Temps restant 6:17 ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur. Objectif tenu Acte I · Jour 1 · Éveil Durée 1:43 Pic de cellules : 103 Tu as tenu 3 flocons à la fois. ContinuerRejouer",
+   "menace": "",
+   "epingles": [
+    {
+     "numero": 5,
+     "x": 31,
+     "y": 74,
+     "type": "gisement",
+     "age": 310,
+     "cible": {
+      "genre": "flocon",
+      "numero": 4,
+      "reste": 477.7934265136719,
+      "distance": 1
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    },
+    {
+     "numero": 6,
+     "x": 12,
+     "y": 48,
+     "type": "etendue",
+     "age": 190,
+     "cible": {
+      "genre": "tache",
+      "numero": 3,
+      "classe": "riche",
+      "distance": 29.4
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    }
+   ],
+   "croix": 0,
+   "feuille": null,
+   "carte": "fin"
+  }
+ ],
+ "erreurs": []
+}

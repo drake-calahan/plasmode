@@ -1,0 +1,3 @@
+{"critere":"campagne","campagne":9,"lieu":"eveil","graine":4117227682,"issue":{"etat":"gagne","tic":1640,"cause":"objectif","pic":161,"pioche":false},"ticGagne":1640,"empreinteFin":2113362083,"gagne":true}
+{"critere":"campagne","campagne":9,"lieu":"detour","graine":3432261184,"issue":{"etat":"gagne","tic":6290,"cause":"objectif","pic":323,"pioche":false},"ticGagne":6290,"empreinteFin":1790321918,"gagne":true}
+{"critere":"campagne","campagne":9,"lieu":"contact","graine":4046735353,"issue":{"etat":"perdu","tic":5999,"cause":"finDatee","pic":182,"pioche":false},"ticGagne":null,"empreinteFin":3038648714,"gagne":false}

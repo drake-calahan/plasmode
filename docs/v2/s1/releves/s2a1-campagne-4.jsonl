@@ -1,0 +1,3 @@
+{"campagne":4,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1310,"fin":4800,"commandes":{"appeler":5,"remplacer":1},"lames":[]}
+{"campagne":4,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":21,"regler":1},"lames":[]}
+{"campagne":4,"lieu":"contact","etat":"gagne","cause":"objectif","tic":6060,"fin":7200,"commandes":{"appeler":16,"couper":38,"traiter":1},"lames":[1920,1980,2040,2100,2100,2160,2220,2520,2580,2640,2700,2760,2820,2880,3060,3120,3180,3240,3300,3360,4080,4140,4320,4380,4560,4620,4800,4860,5040,5100,5280,5340,5520,5580,5760,5820,6000,6060]}

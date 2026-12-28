@@ -1,0 +1,23 @@
+# Décision 87, contre-épreuve : Scripté du dépôt (harnais jouerScripte, tools/automates/scriptes.mjs) contre la copie jetable des essais (politique-detour à drapeaux VD=BCEHPSR DIL=1 DILT=300, objectif « une » et cœur épargné en bricolage), mêmes données (detour.json du dépôt), graines 1 à 10. Lignes complètes identiques.
+# dépôt
+detour 1 gagne 6290 F3rev 1966 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":376,"pioche":false}
+detour 2 gagne 6290 F3rev 1934 boucle 1591 {"etat":"gagne","tic":6290,"cause":"objectif","pic":347,"pioche":false}
+detour 3 gagne 6290 F3rev 1660 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":334,"pioche":false}
+detour 4 gagne 6290 F3rev 2020 boucle 1671 {"etat":"gagne","tic":6290,"cause":"objectif","pic":365,"pioche":false}
+detour 5 gagne 6290 F3rev 1865 boucle 3491 {"etat":"gagne","tic":6290,"cause":"objectif","pic":383,"pioche":false}
+detour 6 gagne 6290 F3rev 2189 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":368,"pioche":false}
+detour 7 gagne 6290 F3rev 1513 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":181,"pioche":false}
+detour 8 gagne 6290 F3rev 1902 boucle 4811 {"etat":"gagne","tic":6290,"cause":"objectif","pic":392,"pioche":false}
+detour 9 gagne 6290 F3rev 1985 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":322,"pioche":false}
+detour 10 gagne 6290 F3rev 1808 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":376,"pioche":false}
+# copie
+detour 1 gagne 6290 F3rev 1966 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":376,"pioche":false}
+detour 2 gagne 6290 F3rev 1934 boucle 1591 {"etat":"gagne","tic":6290,"cause":"objectif","pic":347,"pioche":false}
+detour 3 gagne 6290 F3rev 1660 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":334,"pioche":false}
+detour 4 gagne 6290 F3rev 2020 boucle 1671 {"etat":"gagne","tic":6290,"cause":"objectif","pic":365,"pioche":false}
+detour 5 gagne 6290 F3rev 1865 boucle 3491 {"etat":"gagne","tic":6290,"cause":"objectif","pic":383,"pioche":false}
+detour 6 gagne 6290 F3rev 2189 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":368,"pioche":false}
+detour 7 gagne 6290 F3rev 1513 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":181,"pioche":false}
+detour 8 gagne 6290 F3rev 1902 boucle 4811 {"etat":"gagne","tic":6290,"cause":"objectif","pic":392,"pioche":false}
+detour 9 gagne 6290 F3rev 1985 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":322,"pioche":false}
+detour 10 gagne 6290 F3rev 1808 boucle -1 {"etat":"gagne","tic":6290,"cause":"objectif","pic":376,"pioche":false}

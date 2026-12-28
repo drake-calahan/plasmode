@@ -1,0 +1,107 @@
+{
+ "graine": 2,
+ "captures": [
+  {
+   "fichier": "carmin-369-g2-01-titre.png",
+   "quoi": "carte de titre de Carmin",
+   "tic": 0,
+   "menace": "Carmin : raids dans 6:00",
+   "objectif": "Amasser un stock · 57 %12:00",
+   "carnet": "",
+   "bulle": null,
+   "carte": "titre",
+   "etat": "titre",
+   "enJeu": false,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g2-02-debut.png",
+   "quoi": "0:00, juste après [Commencer]",
+   "tic": 0,
+   "menace": "Carmin : raids dans 6:00",
+   "objectif": "Amasser un stock · 57 %12:00",
+   "carnet": "",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g2-03-tic-1800.png",
+   "quoi": "arrêt au tic 1800 (ARRETS 1800)",
+   "tic": 1800,
+   "menace": "Carmin : raids dans 3:00",
+   "objectif": "Amasser un stock · 67 %9:00",
+   "carnet": "",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g2-04-menace.png",
+   "quoi": "le panneau Menace change : « Carmin peut lancer un raid »",
+   "tic": 3600,
+   "menace": "Carmin peut lancer un raid",
+   "objectif": "Amasser un stock · 79 %6:00",
+   "carnet": "",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g2-05-menace.png",
+   "quoi": "le panneau Menace change : « Lampe · 2:59 »",
+   "tic": 5400,
+   "menace": "Lampe · 2:59",
+   "objectif": "Amasser un stock · 88 %3:00",
+   "carnet": "",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g2-06-tic-5400.png",
+   "quoi": "arrêt au tic 5400 (ARRETS 5400)",
+   "tic": 5400,
+   "menace": "Lampe · 2:59",
+   "objectif": "Amasser un stock · 88 %3:00",
+   "carnet": "",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g2-07-fin.png",
+   "quoi": "fin du banc (carte fin, tic 7200)",
+   "tic": 7200,
+   "menace": "Lampe · 1:11",
+   "objectif": "Amasser un stock · 88 %0:00",
+   "carnet": "Ce qu'elle gardait n'a pas tenu.",
+   "bulle": null,
+   "carte": "fin",
+   "etat": "finLieu",
+   "enJeu": false,
+   "chevauchements": []
+  }
+ ],
+ "erreurs": [],
+ "finale": {
+  "tic": 7200,
+  "menace": "Lampe · 1:11",
+  "objectif": "Amasser un stock · 88 %0:00",
+  "carnet": "Ce qu'elle gardait n'a pas tenu.",
+  "bulle": null,
+  "carte": "fin",
+  "etat": "finLieu",
+  "enJeu": false
+ }
+}

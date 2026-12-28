@@ -1,0 +1,13 @@
+{"partie":"detour","graine":643,"t":4896,"x":52,"y":28,"avec":6,"sans":null,"plaie":false}
+{"partie":"detour","graine":643,"t":5378,"x":53,"y":29,"avec":8,"sans":null,"plaie":false}
+{"partie":"detour","graine":645,"t":4300,"x":55,"y":26,"avec":10,"sans":null,"plaie":false}
+{"partie":"detour","graine":645,"t":4988,"x":54,"y":28,"avec":9,"sans":null,"plaie":false}
+{"partie":"detour","graine":648,"t":4265,"x":55,"y":26,"avec":10,"sans":null,"plaie":false}
+{"partie":"detour","graine":649,"t":5399,"x":53,"y":22,"avec":null,"sans":null,"plaie":true}
+{"partie":"detour-relie","graine":642,"t":5399,"x":52,"y":22,"avec":8,"sans":null,"plaie":true}
+{"partie":"detour-relie","graine":643,"t":2459,"x":73,"y":55,"avec":9,"sans":null,"plaie":false}
+{"partie":"detour-relie","graine":643,"t":4063,"x":73,"y":54,"avec":10,"sans":null,"plaie":false}
+{"partie":"detour-relie","graine":644,"t":5619,"x":58,"y":28,"avec":8,"sans":null,"plaie":false}
+{"partie":"detour-relie","graine":647,"t":4850,"x":43,"y":41,"avec":27,"sans":null,"plaie":false}
+{"partie":"detour-relie","graine":649,"t":4549,"x":50,"y":16,"avec":10,"sans":null,"plaie":false}
+{"partie":"detour-relie","graine":649,"t":5399,"x":53,"y":22,"avec":11,"sans":null,"plaie":true}

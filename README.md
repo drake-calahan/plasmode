@@ -1,3 +1,5 @@
+> **Branche `v2`, la version 2.0 en préparation.** Elle se joue déjà [à l'essai en ligne](https://drake-calahan.github.io/plasmode/v2/) ; son état et la suite sont dans [docs/REPRISE.md](docs/REPRISE.md). La page ci-dessous présente la version 1.5, publiée.
+
 <div align="center">
 
 # P L A S M O D E
@@ -105,6 +107,8 @@ Il faut une carte graphique qui gère WebGL 2, c'est-à-dire tout PC ou téléph
 
 - [Manuel du joueur](docs/MANUEL.md)
 - [Construire, publier, livrer](docs/CONSTRUCTION.md)
+- [Reprendre le développement de la 2.0](docs/REPRISE.md)
+- [Documents de la 2.0](docs/v2/LISEZMOI.md) et [liste des outils](tools/LISEZMOI.md)
 - [LISEZMOI](LISEZMOI.md) : la présentation d'origine du jeu
 
 <div align="center">

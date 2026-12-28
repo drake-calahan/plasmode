@@ -1,0 +1,835 @@
+[
+ {
+  "scene": "rivale",
+  "fichier": "i4c-rivale-369x905.jpg",
+  "feuille": "rivale",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Lichen : en Pacte avec toi",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Lichen : en Pacte avec toi",
+    "6 cellules · Humeur + 3",
+    "Pacte : encore 8:00"
+   ],
+   "pourquoi": [
+    "Elle propose un Troc · encore 18 s",
+    "Elle prépare : Appel",
+    "Front commun : ta part 0,42 / seuil 0,50",
+    "Ses besoins : S en manque · P en prend"
+   ],
+   "boutons": [
+    {
+     "nom": "morsure",
+     "x": 14,
+     "y": 658,
+     "l": 73,
+     "h": 56,
+     "signe": "⋀",
+     "mot": "Morsure",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "troc",
+     "x": 93,
+     "y": 658,
+     "l": 56,
+     "h": 56,
+     "signe": "⇄",
+     "mot": "Troc",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "tribut",
+     "x": 155,
+     "y": 658,
+     "l": 57,
+     "h": 56,
+     "signe": "⤓",
+     "mot": "Tribut",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "pacte",
+     "x": 218,
+     "y": 658,
+     "l": 56,
+     "h": 56,
+     "signe": "∥",
+     "mot": "Pacte",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "fusionner",
+     "x": 14,
+     "y": 720,
+     "l": 83,
+     "h": 56,
+     "signe": "⋈",
+     "mot": "Fusionner",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    }
+   ]
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "troc3",
+  "fichier": "i4c-troc3-369x905.jpg",
+  "feuille": "troc",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Tu donnes 20 S : que demandes-tu ?",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Tu donnes 20 S : que demandes-tu ?",
+    "Troc avec Lichen · étape 3 sur 5"
+   ],
+   "pourquoi": [],
+   "boutons": [
+    {
+     "nom": "retour",
+     "x": 14,
+     "y": 641,
+     "l": 61,
+     "h": 56,
+     "signe": "‹",
+     "mot": "Retour",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "demande",
+     "x": 81,
+     "y": 641,
+     "l": 104,
+     "h": 56,
+     "signe": "P",
+     "mot": "elle en prend",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    }
+   ]
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "troc4",
+  "fichier": "i4c-troc4-369x905.jpg",
+  "feuille": "troc",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    657,
+    369,
+    248
+   ],
+   "tient": true,
+   "scrollHeight": 248,
+   "clientHeight": 248,
+   "premiere": {
+    "texte": "Tu donnes 20 S, tu reçois 7 P",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Tu donnes 20 S, tu reçois 7 P",
+    "Troc avec Lichen · étape 4 sur 5"
+   ],
+   "pourquoi": [
+    "Humeur ± 0"
+   ],
+   "boutons": [
+    {
+     "nom": "retour",
+     "x": 14,
+     "y": 737,
+     "l": 61,
+     "h": 56,
+     "signe": "‹",
+     "mot": "Retour",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    }
+   ]
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "epingles",
+  "fichier": "i4c-epingles-369x905.jpg",
+  "feuille": "epingleRivale",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Lichen te propose un Troc · encore 18 s",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Lichen te propose un Troc · encore 18 s",
+    "Tu reçois 40 P, tu donnes 12 S"
+   ],
+   "pourquoi": [
+    "Voracité 10,0 · Expansion 20,0 · Prudence 30,0 · Rancune 40,0 · Flair 50,0 S sur 10 pouls",
+    "Elle prépare : Appel"
+   ],
+   "boutons": [
+    {
+     "nom": "accepter",
+     "x": 14,
+     "y": 641,
+     "l": 78,
+     "h": 56,
+     "signe": "✓",
+     "mot": "Accepter",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    }
+   ]
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "besoins",
+  "fichier": "i4c-besoins-369x905.jpg",
+  "feuille": null,
+  "detail": null,
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "tribut",
+  "fichier": "i4c-tribut-369x905.jpg",
+  "feuille": "tribut",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Que donnes-tu à Lichen ?",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Que donnes-tu à Lichen ?",
+    "Tribut à Lichen"
+   ],
+   "pourquoi": [
+    "Ton trésor : 40 S · 12 P",
+    "Ses besoins : S en manque · P en prend"
+   ],
+   "boutons": [
+    {
+     "nom": "tributMontant",
+     "x": 14,
+     "y": 641,
+     "l": 56,
+     "h": 56,
+     "signe": "20",
+     "mot": "S",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "tributMontant",
+     "x": 76,
+     "y": 641,
+     "l": 56,
+     "h": 56,
+     "signe": "40",
+     "mot": "S",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "tributMontant",
+     "x": 138,
+     "y": 641,
+     "l": 56,
+     "h": 56,
+     "signe": "80",
+     "mot": "S",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "tributMontant",
+     "x": 200,
+     "y": 641,
+     "l": 56,
+     "h": 56,
+     "signe": "20",
+     "mot": "P",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "tributMontant",
+     "x": 262,
+     "y": 641,
+     "l": 56,
+     "h": 56,
+     "signe": "40",
+     "mot": "P",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "tributMontant",
+     "x": 14,
+     "y": 703,
+     "l": 56,
+     "h": 56,
+     "signe": "80",
+     "mot": "P",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    }
+   ]
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "merci",
+  "fichier": "i4c-merci-369x905.jpg",
+  "feuille": "rivale",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Lichen : son cœur est à ta merci",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Lichen : son cœur est à ta merci",
+    "6 cellules · Humeur + 3",
+    "Pacte : encore 8:00"
+   ],
+   "pourquoi": [
+    "Elle propose un Troc · encore 18 s",
+    "Elle prépare : Appel",
+    "Front commun : ta part 0,42 / seuil 0,50",
+    "Ses besoins : S en manque · P en prend"
+   ],
+   "boutons": [
+    {
+     "nom": "morsure",
+     "x": 14,
+     "y": 658,
+     "l": 73,
+     "h": 56,
+     "signe": "⋀",
+     "mot": "Morsure",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "traiter",
+     "x": 93,
+     "y": 658,
+     "l": 61,
+     "h": 56,
+     "signe": "⊙",
+     "mot": "Traiter",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "troc",
+     "x": 160,
+     "y": 658,
+     "l": 56,
+     "h": 56,
+     "signe": "⇄",
+     "mot": "Troc",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "tribut",
+     "x": 222,
+     "y": 658,
+     "l": 57,
+     "h": 56,
+     "signe": "⤓",
+     "mot": "Tribut",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "pacte",
+     "x": 284,
+     "y": 658,
+     "l": 56,
+     "h": 56,
+     "signe": "∥",
+     "mot": "Pacte",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "fusionner",
+     "x": 14,
+     "y": 720,
+     "l": 83,
+     "h": 56,
+     "signe": "⋈",
+     "mot": "Fusionner",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    }
+   ]
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "troc1",
+  "fichier": "i4c-troc1-369x905.jpg",
+  "feuille": "troc",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Quel nutriment donnes-tu ?",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Quel nutriment donnes-tu ?",
+    "Troc avec Lichen · étape 1 sur 5"
+   ],
+   "pourquoi": [
+    "Ses besoins : S en manque · P en prend"
+   ],
+   "boutons": [
+    {
+     "nom": "donne",
+     "x": 14,
+     "y": 641,
+     "l": 68,
+     "h": 56,
+     "signe": "S",
+     "mot": "à toi 40",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "donne",
+     "x": 88,
+     "y": 641,
+     "l": 64,
+     "h": 56,
+     "signe": "P",
+     "mot": "à toi 12",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    }
+   ]
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "troc2",
+  "fichier": "i4c-troc2-369x905.jpg",
+  "feuille": "troc",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Tu donnes S : combien ?",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Tu donnes S : combien ?",
+    "Troc avec Lichen · étape 2 sur 5"
+   ],
+   "pourquoi": [],
+   "boutons": [
+    {
+     "nom": "retour",
+     "x": 14,
+     "y": 641,
+     "l": 61,
+     "h": 56,
+     "signe": "‹",
+     "mot": "Retour",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "montant",
+     "x": 81,
+     "y": 641,
+     "l": 56,
+     "h": 56,
+     "signe": "20",
+     "mot": "S",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "montant",
+     "x": 143,
+     "y": 641,
+     "l": 56,
+     "h": 56,
+     "signe": "40",
+     "mot": "S",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    },
+    {
+     "nom": "montant",
+     "x": 205,
+     "y": 641,
+     "l": 56,
+     "h": 56,
+     "signe": "80",
+     "mot": "S",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    }
+   ]
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "troc5",
+  "fichier": "i4c-troc5-369x905.jpg",
+  "feuille": "troc",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Tu donnes 20 S, tu reçois 7 P",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Tu donnes 20 S, tu reçois 7 P",
+    "Troc avec Lichen · envoyé"
+   ],
+   "pourquoi": [],
+   "boutons": []
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "troc5ok",
+  "fichier": "i4c-troc5ok-369x905.jpg",
+  "feuille": "troc",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Tu as donné 20 S, tu as reçu 7 P",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Tu as donné 20 S, tu as reçu 7 P",
+    "Troc avec Lichen · fait"
+   ],
+   "pourquoi": [
+    "Humeur + 3"
+   ],
+   "boutons": []
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "troc5r",
+  "fichier": "i4c-troc5r-369x905.jpg",
+  "feuille": "troc",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    561,
+    369,
+    344
+   ],
+   "tient": true,
+   "scrollHeight": 344,
+   "clientHeight": 344,
+   "premiere": {
+    "texte": "Refus : y changé",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Refus : y changé",
+    "Troc avec Lichen · refusé"
+   ],
+   "pourquoi": [],
+   "boutons": [
+    {
+     "nom": "refaire",
+     "x": 14,
+     "y": 641,
+     "l": 64,
+     "h": 56,
+     "signe": "↻",
+     "mot": "Refaire",
+     "texte": null,
+     "px": 14,
+     "dedans": true
+    }
+   ]
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "pacte",
+  "fichier": "i4c-pacte-369x905.jpg",
+  "feuille": "rivale",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    657,
+    369,
+    248
+   ],
+   "tient": true,
+   "scrollHeight": 248,
+   "clientHeight": 248,
+   "premiere": {
+    "texte": "Lichen : en Pacte avec toi",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Lichen : en Pacte avec toi",
+    "6 cellules · Humeur + 3",
+    "Pacte : encore 8:00"
+   ],
+   "pourquoi": [
+    "Elle propose un Troc · encore 18 s",
+    "Elle prépare : Appel",
+    "Front commun : ta part 0,42 / seuil 0,50",
+    "Ses besoins : S en manque · P en prend"
+   ],
+   "boutons": []
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ },
+ {
+  "scene": "fusionner",
+  "fichier": "i4c-fusionner-369x905.jpg",
+  "feuille": "rivale",
+  "detail": {
+   "u1": "1",
+   "t": "14px",
+   "bouton": "56px",
+   "rect": [
+    0,
+    657,
+    369,
+    248
+   ],
+   "tient": true,
+   "scrollHeight": 248,
+   "clientHeight": 248,
+   "premiere": {
+    "texte": "Lichen : en Pacte avec toi",
+    "px": 16,
+    "gras": "700"
+   },
+   "vu": [
+    "Lichen : en Pacte avec toi",
+    "6 cellules · Humeur + 3",
+    "Pacte : encore 8:00"
+   ],
+   "pourquoi": [
+    "Elle propose un Troc · encore 18 s",
+    "Elle prépare : Appel",
+    "Front commun : ta part 0,42 / seuil 0,50",
+    "Ses besoins : S en manque · P en prend"
+   ],
+   "boutons": []
+  },
+  "pxMin": 14,
+  "pxMinTexte": "± 0 ± 0 = ± 0",
+  "coupes": [],
+  "chevauchements": []
+ }
+]

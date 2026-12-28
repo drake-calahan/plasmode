@@ -1,0 +1,33 @@
+{"lieu":"eveil","joueur":"scripte","graine":1,"ordres":6,"tics":1081,"ecart":[284,"organisme 1.attrait"],"neufs":[],"avant":["gagne",1080],"apres":["gagne",1080],"sans161k":null}
+{"lieu":"eveil","joueur":"scripte","graine":2,"ordres":6,"tics":1471,"ecart":[533,"organisme 1.attrait"],"neufs":[],"avant":["gagne",1440],"apres":["gagne",1470],"sans161k":null}
+{"lieu":"eveil","joueur":"scripte","graine":3,"ordres":6,"tics":1321,"ecart":[426,"organisme 1.attrait"],"neufs":[],"avant":["gagne",1320],"apres":["gagne",1140],"sans161k":null}
+{"lieu":"eveil","joueur":"ecran","graine":1,"ordres":6,"tics":1091,"ecart":[378,"organisme 1.attrait"],"neufs":[],"avant":["gagne",1090],"apres":["gagne",1090],"sans161k":null}
+{"lieu":"eveil","joueur":"ecran","graine":2,"ordres":7,"tics":1381,"ecart":[494,"organisme 1.attrait"],"neufs":[],"avant":["gagne",1380],"apres":["gagne",1280],"sans161k":null}
+{"lieu":"eveil","joueur":"ecran","graine":3,"ordres":6,"tics":1241,"ecart":[325,"organisme 1.attrait"],"neufs":[],"avant":["gagne",1240],"apres":["gagne",1240],"sans161k":null}
+{"lieu":"carmin","joueur":"scripte","graine":1,"ordres":29,"tics":7200,"ecart":[200,"organisme 1.attrait"],"neufs":[],"avant":["enCours",7199],"apres":["enCours",7199],"sans161k":null}
+{"lieu":"carmin","joueur":"scripte","graine":2,"ordres":31,"tics":7200,"ecart":[318,"organisme 1.attrait"],"neufs":[],"avant":["enCours",7199],"apres":["enCours",7199],"sans161k":null}
+{"lieu":"carmin","joueur":"scripte","graine":3,"ordres":43,"tics":7200,"ecart":[260,"organisme 1.attrait"],"neufs":[],"avant":["enCours",7199],"apres":["enCours",7199],"sans161k":null}
+{"lieu":"detour","joueur":"scripte","graine":1,"ordres":31,"tics":6291,"ecart":[194,"organisme 1.attrait"],"neufs":[],"avant":["gagne",6290],"apres":["gagne",6290],"sans161k":null}
+{"lieu":"detour","joueur":"scripte","graine":2,"ordres":59,"tics":6291,"ecart":[174,"organisme 1.attrait"],"neufs":[],"avant":["gagne",6290],"apres":["perdu",4490],"sans161k":null}
+{"lieu":"detour","joueur":"scripte","graine":3,"ordres":40,"tics":6291,"ecart":[169,"organisme 1.attrait"],"neufs":[],"avant":["gagne",6290],"apres":["gagne",6290],"sans161k":null}
+{"lieu":"detour","joueur":"ecran","graine":1,"ordres":31,"tics":6291,"ecart":[186,"organisme 1.attrait"],"neufs":[],"avant":["gagne",6290],"apres":["gagne",6290],"sans161k":null}
+{"lieu":"detour","joueur":"ecran","graine":2,"ordres":22,"tics":6291,"ecart":[174,"organisme 1.attrait"],"neufs":[],"avant":["gagne",6290],"apres":["perdu",4490],"sans161k":null}
+{"lieu":"detour","joueur":"ecran","graine":3,"ordres":39,"tics":6291,"ecart":[171,"organisme 1.attrait"],"neufs":[],"avant":["gagne",6290],"apres":["gagne",6290],"sans161k":null}
+{"lieu":"lampe","joueur":"scripte","graine":1,"ordres":12,"tics":5131,"ecart":[346,"organisme 1.attrait"],"neufs":[],"avant":["gagne",4460],"apres":["gagne",5130],"sans161k":null}
+{"lieu":"lampe","joueur":"scripte","graine":2,"ordres":13,"tics":7200,"ecart":[393,"organisme 1.attrait"],"neufs":[],"avant":["gagne",4520],"apres":["perdu",7199],"sans161k":null}
+{"lieu":"lampe","joueur":"scripte","graine":3,"ordres":12,"tics":4581,"ecart":[390,"organisme 1.attrait"],"neufs":[],"avant":["gagne",4460],"apres":["gagne",4580],"sans161k":null}
+{"lieu":"lampe","joueur":"ecran","graine":1,"ordres":16,"tics":4601,"ecart":[347,"organisme 1.attrait"],"neufs":[],"avant":["gagne",4600],"apres":["gagne",4460],"sans161k":null}
+{"lieu":"lampe","joueur":"ecran","graine":2,"ordres":12,"tics":7200,"ecart":[393,"organisme 1.attrait"],"neufs":[],"avant":["gagne",4420],"apres":["perdu",7199],"sans161k":null}
+{"lieu":"lampe","joueur":"ecran","graine":3,"ordres":12,"tics":4961,"ecart":[391,"organisme 1.attrait"],"neufs":[],"avant":["gagne",4470],"apres":["gagne",4960],"sans161k":null}
+{"lieu":"contact","joueur":"scripte","graine":1,"ordres":13,"tics":6000,"ecart":[3,"organisme 2.attrait"],"neufs":["monde.etatJ2.lieu.departJoueur"],"avant":["gagne",2640],"apres":["perdu",5999],"sans161k":[3,"organisme 2.attrait"]}
+{"lieu":"contact","joueur":"scripte","graine":2,"ordres":16,"tics":3301,"ecart":[3,"organisme 2.attrait"],"neufs":["monde.etatJ2.lieu.departJoueur"],"avant":["gagne",3300],"apres":["gagne",3300],"sans161k":[3,"organisme 2.attrait"]}
+{"lieu":"contact","joueur":"scripte","graine":3,"ordres":16,"tics":3541,"ecart":[3,"organisme 2.attrait"],"neufs":["monde.etatJ2.lieu.departJoueur"],"avant":["gagne",3540],"apres":["gagne",3540],"sans161k":[3,"organisme 2.attrait"]}
+{"lieu":"contact","joueur":"ecran","graine":1,"ordres":15,"tics":2941,"ecart":[3,"organisme 2.attrait"],"neufs":["monde.etatJ2.lieu.departJoueur"],"avant":["gagne",2940],"apres":["gagne",2940],"sans161k":[3,"organisme 2.attrait"]}
+{"lieu":"contact","joueur":"ecran","graine":2,"ordres":13,"tics":6000,"ecart":[3,"organisme 2.attrait"],"neufs":["monde.etatJ2.lieu.departJoueur"],"avant":["gagne",3060],"apres":["perdu",5999],"sans161k":[3,"organisme 2.attrait"]}
+{"lieu":"contact","joueur":"ecran","graine":3,"ordres":15,"tics":6000,"ecart":[3,"organisme 2.attrait"],"neufs":["monde.etatJ2.lieu.departJoueur"],"avant":["gagne",3480],"apres":["perdu",5999],"sans161k":[3,"organisme 2.attrait"]}
+{"lieu":"dedale","joueur":"scripte","graine":1,"ordres":24,"tics":5781,"ecart":[1810,"brule"],"neufs":[],"avant":["gagne",5780],"apres":["gagne",5780],"sans161k":[1810,"brule"]}
+{"lieu":"dedale","joueur":"scripte","graine":2,"ordres":22,"tics":5991,"ecart":[1820,"brule"],"neufs":[],"avant":["gagne",5520],"apres":["gagne",5990],"sans161k":[1820,"brule"]}
+{"lieu":"dedale","joueur":"scripte","graine":3,"ordres":19,"tics":5361,"ecart":[1765,"organisme 1.etat.intentions.0.type : 2 → 1"],"neufs":[],"avant":["gagne",5360],"apres":["gagne",5190],"sans161k":[1810,"brule"]}
+{"sansPasGratuit":true,"lieu":"dedale","joueur":"scripte","graine":1,"ordres":24,"tics":5851,"ecart":[1845,"organisme 1.etat.intentions.0.type : 2 → 1"],"neufs":[],"avant":["gagne",5780],"apres":["gagne",5850],"sans161k":null}
+{"sansPasGratuit":true,"lieu":"dedale","joueur":"scripte","graine":2,"ordres":22,"tics":5521,"ecart":[2006,"organisme 1.etat.intentions.0.type : 2 → 1"],"neufs":[],"avant":["gagne",5520],"apres":["gagne",5510],"sans161k":null}
+{"sansPasGratuit":true,"lieu":"dedale","joueur":"scripte","graine":3,"ordres":19,"tics":5361,"ecart":[1765,"organisme 1.etat.intentions.0.type : 2 → 1"],"neufs":[],"avant":["gagne",5360],"apres":["gagne",5190],"sans161k":null}

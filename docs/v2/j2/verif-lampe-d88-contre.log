@@ -1,0 +1,32 @@
+complet g1 : gagne 5210 coût 0.1031 | série 11 : gagne 5210 0.1031 identique
+complet g2 : gagne 4320 coût 0.0068 | série 11 : gagne 4320 0.0068 identique
+complet g3 : gagne 5210 coût 0.2500 | série 11 : gagne 5210 0.2500 identique
+complet g4 : gagne 4320 coût 0.0021 | série 11 : gagne 4320 0.0021 identique
+complet g5 : gagne 4320 coût 0.0446 | série 11 : gagne 4320 0.0446 identique
+complet g6 : gagne 4320 coût 0.0932 | série 11 : gagne 4320 0.0932 identique
+complet g7 : gagne 4320 coût 0.0025 | série 11 : gagne 4320 0.0025 identique
+complet g8 : gagne 4320 coût 0.0539 | série 11 : gagne 4320 0.0539 identique
+complet g9 : gagne 4320 coût 0.0694 | série 11 : gagne 4320 0.0694 identique
+complet g10 : gagne 4320 coût 0.1107 | série 11 : gagne 4320 0.1107 identique
+10/10 identiques
+sansParade g1 : gagne 4970 coût 0.2752 | série 11 : gagne 4970 0.2752 identique
+sansParade g2 : gagne 6120 coût 0.0005 | série 11 : gagne 6120 0.0005 identique
+sansParade g3 : gagne 4470 coût -0.0517 | série 11 : gagne 4470 -0.0517 identique
+sansParade g4 : gagne 4320 coût 0.0251 | série 11 : gagne 4320 0.0251 identique
+sansParade g5 : gagne 4320 coût 0.2231 | série 11 : gagne 4320 0.2231 identique
+sansParade g6 : gagne 4320 coût 0.0815 | série 11 : gagne 4320 0.0815 identique
+sansParade g7 : gagne 4320 coût -0.0281 | série 11 : gagne 4320 -0.0281 identique
+sansParade g8 : gagne 4320 coût 0.1677 | série 11 : gagne 4320 0.1677 identique
+sansParade g9 : gagne 6370 coût 0.2156 | série 11 : gagne 6370 0.2156 identique
+sansParade g10 : gagne 4320 coût 0.0956 | série 11 : gagne 4320 0.0956 identique
+10/10 identiques
+1 {"etat":"gagne","tic":5210,"cause":"objectif","pic":168,"pioche":false} 5210
+2 {"etat":"gagne","tic":4320,"cause":"objectif","pic":178,"pioche":false} 4320
+3 {"etat":"gagne","tic":5210,"cause":"objectif","pic":158,"pioche":false} 5210
+4 {"etat":"gagne","tic":4320,"cause":"objectif","pic":158,"pioche":false} 4320
+5 {"etat":"gagne","tic":4320,"cause":"objectif","pic":149,"pioche":false} 4320
+6 {"etat":"gagne","tic":4320,"cause":"objectif","pic":176,"pioche":false} 4320
+7 {"etat":"gagne","tic":4320,"cause":"objectif","pic":206,"pioche":false} 4320
+8 {"etat":"gagne","tic":4320,"cause":"objectif","pic":194,"pioche":false} 4320
+9 {"etat":"gagne","tic":4320,"cause":"objectif","pic":137,"pioche":false} 4320
+10 {"etat":"gagne","tic":4320,"cause":"objectif","pic":199,"pioche":false} 4320

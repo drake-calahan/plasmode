@@ -1,0 +1,686 @@
+{"releve": "les mutations de T2b-9, T2b-4, T2b-11 et T2b-1d rejouées sur la réunion de la sortie 23", "code": "035ec21e ; B13 et E1 à E4 de mutations-t2b9 : 03b65d1b"}
+{"sonde":"mutations-t2b11","id":"A1","nom":"toucher l'épingle en pointillés demande « Remplacer quelle épingle ? », comme avant","tests":11,"echecs":9,"prise":true}
+{"sonde":"mutations-t2b11","id":"A2","nom":"sous la question, elle ne se touche pas","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A3","nom":"[Lever] ne lève rien : elle se pose","tests":11,"echecs":5,"prise":true}
+{"sonde":"mutations-t2b11","id":"A4","nom":"son Appel n'est pas compté : un autre demande quelle épingle remplacer","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A5","nom":"elle passe avant une épingle posée au même point","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A6","nom":"une ancienne épingle au même point se lève à sa place","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A7","nom":"une Route en route ne se reconnaît pas quand elle se pose","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A8","nom":"la levée n'est pas envoyée quand elle se pose","tests":11,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b11","id":"A9","nom":"refusée, sa levée reste due : l'épingle suivante au même point se lève","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A10","nom":"notée, elle part quand même","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A11","nom":"le Tenir promis reste dû","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A12","nom":"posée, sa feuille se ferme au lieu de devenir la sienne","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A13","nom":"l'Appel refusé, sa feuille reste ouverte","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A14","nom":"seule sa pointe se touche, pas sa tête","tests":11,"echecs":10,"prise":true}
+{"sonde":"mutations-t2b11","id":"A15","nom":"levée deux fois : le bouton reste","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A16","nom":"sur un flocon, la feuille ne dit plus qu'un Appel y part déjà","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A17","nom":"levée, la feuille dit encore qu'elle attend","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"A18","nom":"la souris promet un Appel que le clic ne pose pas","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D1","nom":"la carte ne dit rien des coupes, comme avant","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D2","nom":"gagnée, elle ne dit rien des coupes","tests":4,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b11","id":"D3","nom":"la carte de fin ne reçoit pas le suivi","tests":4,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b11","id":"D4","nom":"un petit bout détaché se dit","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D5","nom":"le flocon riche emporté ne se dit pas","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D6","nom":"tout Relier d'avant la coupe passe pour son détour","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D7","nom":"un pore passe pour un second chemin","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D8","nom":"n'importe quelle boucle rompue passe pour le second chemin","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D9","nom":"recousue, elle compte aussi les cellules mortes","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b11","id":"D10","nom":"une part à moitié recousue passe pour recousue","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D11","nom":"la Poussée qui recoud n'est pas nommée","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b11","id":"D12","nom":"un Appel d'avant la coupe passe pour celui qui recoud","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D13","nom":"un cœur né dans la part coupée passe pour le tien","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D14","nom":"une partie neuve garde les coupes de l'autre","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D15","nom":"l'heure est celle d'une seconde plus tôt","tests":4,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b11","id":"D16","nom":"le Relier qui recoud n'est pas nommé","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D17","nom":"la page ne donne pas le suivi à la carte","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D18","nom":"« resté relié » quand une coupe a détaché le flocon","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"D19","nom":"détaché, même quand le flocon a tenu","tests":4,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b11","id":"E1","nom":"Échap ne ferme pas « Gestes », comme avant","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"E2","nom":"Échap presse une carte cachée","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"E3","nom":"tenue, Échap presse encore","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"E4","nom":"le jeu derrière reçoit aussi Échap","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"L1","nom":"éteindre la Lentille ouvre d'abord la suivante, comme avant","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"L2","nom":"elle rallume toujours le Flux","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"L3","nom":"aucune autre lentille ne s'ouvre plus","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"L4","nom":"rallumée plus tard, elle passe à la suivante","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"L5","nom":"elle ouvre une lentille fermée dans ce lieu","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"R1","nom":"elle s'efface sans un mot, comme avant","tests":3,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b11","id":"R2","nom":"son bras y est, elle dit qu'un autre l'a finie","tests":3,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b11","id":"R3","nom":"elle ne dit pas ce qui manque sur la carte","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"R4","nom":"elle ne le dit pas au carnet","tests":3,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b11","id":"R5","nom":"l'étiquette est au flocon, pas au bout de son bras","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"R6","nom":"il manque une cellule de trop","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"R7","nom":"rejoindre l'autre bras ne compte pas","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"R8","nom":"le bras se cherche jusqu'au cœur : un autre bras passe pour le sien","tests":3,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b11","id":"R9","nom":"le trait de la suite part de n'importe quel bras, comme avant","tests":3,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b11","id":"R10","nom":"la toile ne passe pas le jalon d'avant","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"R11","nom":"un bras maigri d'une cellule est dit mort","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b11","id":"R12","nom":"ton corps n'y passe plus, elle donne quand même un compte","tests":3,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B1","nom":"une boucle perdue ne se dit pas, comme avant","tests":13,"echecs":10,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B2","nom":"un pore dans un bras épais est une boucle","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B3","nom":"seules les grandes boucles se disent","tests":13,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B4","nom":"un pas en diagonale passe entre deux cellules d'Azur","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B5","nom":"une boucle déjà détachée du cœur se dit","tests":13,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B6","nom":"chaque cellule d'une coupe est sa propre brèche","tests":13,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B7","nom":"la croix est sur la première cellule morte","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B8","nom":"une partie reprise casse une boucle","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B9","nom":"la même trame relue la redit","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B10","nom":"deux croix pour une rupture","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B11","nom":"une rupture ailleurs la tait","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B12","nom":"refaite, sa croix reste","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B13","nom":"refaite, elle emporte la croix d'une rupture","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B14","nom":"sa phrase se répète à chaque perte","tests":13,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B15","nom":"elle prend la cause d'une rupture qui est ailleurs","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B16","nom":"sa cause se tait","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B17","nom":"l'usure ne nomme pas la rivale","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B18","nom":"sa croix ne se touche pas","tests":13,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B19","nom":"« Un seul bras ici » à la croix d'une petite boucle","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B20","nom":"un organe dans un petit morceau se perd sans un mot","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B21","nom":"un germe se dit un organe","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B22","nom":"l'organe resté du côté du cœur se dit perdu","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"B23","nom":"sur une plaie fraîche, elle conseille un Appel qui n'y recoud rien","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"C1","nom":"la carte s'ouvre encore sur le sol nu","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"C2","nom":"elle reste ouverte quand le bras n'y est plus","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"C3","nom":"une tache ne se lit plus","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"C4","nom":"un flocon ne se lit plus","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"C5","nom":"ton corps ne se lit plus","tests":19,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"C6","nom":"au doigt, la carte du sol se ferme","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"D1","nom":"le mot du ruban passe sous la ligne, comme avant","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"D2","nom":"il se met du côté d'où vient le doigt","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"D3","nom":"il se met sous le doigt","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"D4","nom":"près du bord, il sort de l'écran","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"D5","nom":"sans place à côté, il reste sous la ligne","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"D6","nom":"nulle part de libre, il finit sous le doigt","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"D7","nom":"la croix d'une bulle éteinte n'est gardée que 300 ms","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"D8","nom":"une bulle remplacée ne garde rien","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K1","nom":"elle se refuse devant Azur, comme avant","tests":12,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K2","nom":"une rivale contourne aussi le joueur","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K3","nom":"elle contourne là où l'Appel ne va pas droit","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K4","nom":"un chemin accepté devient un tour","tests":12,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K5","nom":"le tour passe par une plaie","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K6","nom":"le tour touche Azur","tests":12,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K7","nom":"le tour part pour une cellule gagnée","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K8","nom":"le tour part du coin opposé du corps, et recule","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K9","nom":"un chemin accepté se remonte autrement","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K10","nom":"refait en route, il revient buter sur Azur","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K11","nom":"refait en route, sans tour, elle s'arrête","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K12","nom":"refait en route, un chemin qui gagne devient un tour","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K13","nom":"elle part, et sa cause reste écrite","tests":7,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K14","nom":"le trait reste celui du passage, tout droit","tests":12,"echecs":5,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K15","nom":"à l'aperçu, le trait reste celui du passage","tests":12,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K16","nom":"la Poussée d'une épingle change le trait d'une autre","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K17","nom":"le chemin fini, le trait y reste","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K18","nom":"le trait saute la dernière cellule née","tests":12,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K19","nom":"le trait passe par les seuls tournants, à côté des ronds","tests":12,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K20","nom":"arrivé à l'épingle, le trait y passe deux fois","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K21","nom":"au bout du chemin, la suite du passage est perdue","tests":12,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"K22","nom":"le trait part encore du bras","tests":12,"echecs":5,"prise":true}
+{"sonde":"mutations-t2b1d","id":"M1","nom":"accepté, il porte une bulle vide","tests":19,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b1d","id":"M2","nom":"la carte ne sait pas que le passage d'une rupture est un survol","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"M3","nom":"sa bulle pousse les puces","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"M4","nom":"le passage d'une rupture pousse les mots de la carte","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"M5","nom":"le passage d'une rupture ne se dit pas un survol","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"M6","nom":"l'aperçu d'un Appel se trace encore avec la carte","tests":19,"echecs":9,"prise":true}
+{"sonde":"mutations-t2b1d","id":"P1","nom":"sans pointe qui la vise, la plaie se tait, comme avant","tests":5,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b1d","id":"P2","nom":"une plaie devant lui suffit, même si une cellule est ouverte","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"P3","nom":"le temps est celui de la dernière cellule","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"P4","nom":"la règle ne dit plus le sol fermé","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"P5","nom":"une plaie refermée ferme encore","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R1","nom":"une Morsure déplacée devient un Appel, comme avant","tests":10,"echecs":6,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R2","nom":"l'ancienne Morsure reste","tests":10,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R3","nom":"sans Appel libre, la Morsure n'est jamais reposée","tests":10,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R4","nom":"sans Appel libre, elle attend que le joueur ait tout refermé","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R5","nom":"la place ne la porte plus : elle part quand même","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R6","nom":"l'écran n'annonce pas qu'elle revient","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R7","nom":"une place hors de portée la perd","tests":10,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R8","nom":"sur le sol, le toucher annule l'attente, comme avant","tests":10,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R9","nom":"sur sa propre cellule, elle se lève et se repose","tests":10,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R10","nom":"à la souris, rien ne se dit avant le clic","tests":10,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R11","nom":"le corps pousse sous une souris immobile, le mot ne suit pas","tests":10,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R12","nom":"à la croix du clavier, le mot est celui de la souris","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R13","nom":"un Tenir déplacé devient un Appel, comme avant","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R14","nom":"un Tenir part sur le sol nu, pour être refusé","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R15","nom":"un Appel déplacé ne montre pas son trait","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R16","nom":"une Route devient un Appel, comme avant","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R17","nom":"la nouvelle Route laisse l'ancienne","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R18","nom":"sans Appel libre, l'écran demande quelle épingle remplacer","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R19","nom":"Échap oublié : la Route d'après remplace encore","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R20","nom":"l'ordre réarmé ne dit pas ce qu'il attend","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"R21","nom":"la feuille qui attend demande « la nouvelle cible » à une Morsure","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S1","nom":"à la souris, aucun trait avant le clic, comme avant","tests":19,"echecs":15,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S2","nom":"Maj tenue, il promet l'Appel que le clic ne posera pas","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S3","nom":"Maj tenue, il se tait où elle ne commence aucune Route","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S4","nom":"une feuille ouverte, il se trace encore","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S5","nom":"là où l'Appel ne va pas droit, il en promet un","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S6","nom":"sans Appel libre, il promet","tests":19,"echecs":7,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S7","nom":"un Appel qui revient dans la seconde ne compte pas","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S8","nom":"sans Appel libre, il ne dit rien","tests":19,"echecs":7,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S9","nom":"trop loin, il ne dit rien","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S10","nom":"à la limite, il ne dit rien","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S11","nom":"trop loin, son mot n'est pas un refus","tests":19,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S12","nom":"à la limite, son trait est doré","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S13","nom":"la croix d'une rupture ne montre pas son passage","tests":19,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S14","nom":"une couture refusée ne montre pas l'Appel que le clic pose","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S15","nom":"un flocon déjà appelé promet un second Appel","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S16","nom":"la part détachée se recoud sans aperçu","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S17","nom":"il ne se relit qu'une fois par seconde","tests":19,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S18","nom":"un mot de la carte passe sous la souris, il ne le voit pas","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S19","nom":"à la pause, il se retrace sans fin","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S20","nom":"la croix du clavier garde la main, la souris bouge en vain","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S21","nom":"la souris sortie de la table, il reste","tests":19,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S22","nom":"Maj relâchée ailleurs que sur la table, il ne revient pas","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"S23","nom":"la souris bouge Maj tenue, il ne le voit pas","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T1","nom":"chaque pixel de la souris refait la carte","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T2","nom":"l'aperçu qui change refait la carte","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T3","nom":"le passage d'une rupture ne la refait pas","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T4","nom":"la carte de lecture fermée reste peinte","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T5","nom":"le trait passe par-dessus les épingles et les cœurs","tests":19,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T6","nom":"ses toiles prennent la souris","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T7","nom":"elles naissent sans souris","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T8","nom":"il se retrace à chaque image","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T9","nom":"la caméra bouge, il reste","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T10","nom":"la carte refaite, il ne se replace pas","tests":19,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T11","nom":"la souris sortie, son trait reste peint","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T12","nom":"la souris sortie, son mot reste","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T13","nom":"le trait d'avant reste sous le neuf","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T14","nom":"il n'en efface que le milieu","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T15","nom":"son mot se réécrit à chaque image","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T16","nom":"accepté, le mot d'avant reste","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T17","nom":"son mot couvre l'étiquette de l'objectif","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T18","nom":"la page ne le montre que si la carte se refait","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T19","nom":"la ligne « Aucun Appel : … » couvre son mot : elle ne donne pas sa place","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T20","nom":"la ligne partie, sa place reste prise","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T21","nom":"muette à l'œil, elle garde sa place","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T22","nom":"la page ne lit pas cette place","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T23","nom":"son mot couvre une épingle","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T24","nom":"il couvre une épingle qui part","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T25","nom":"il couvre un cœur","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b1d","id":"T26","nom":"pour éviter une épingle, il passe sous un panneau","tests":19,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A1","nom":"son cœur n'a pas de signe","tests":10,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"A2","nom":"son Humeur est dite, même nulle","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A4","nom":"là où elle vient manger, rien","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A5","nom":"toutes ses épingles sont dites « elle vient manger »","tests":10,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"A6","nom":"sa Morsure annoncée n'a pas de signe","tests":10,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"A7","nom":"sa Morsure pour une autre a un signe","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A8","nom":"un reste use encore, même mort de faim","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A9","nom":"ce qui est à elle passe avant tes bras","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A10","nom":"toucher son cœur n'ouvre rien","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A11","nom":"la carte écrit encore son nom","tests":10,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"A12","nom":"d'une part à une autre, le même signe saute","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A13","nom":"un cœur que tu vois a un anneau en tirets","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A14","nom":"là où la trame ne parle pas de son cœur, l'anneau est en tirets","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A15","nom":"(forme d'avant) son anneau va au milieu de son corps","tests":8,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"A16","nom":"un cœur jamais vu prend la place d'un autre","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A17","nom":"l'anneau d'une partie passe à la suivante","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A18","nom":"au portrait, son cœur perdu n'a pas d'anneau","tests":8,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"A19","nom":"au portrait, cet anneau vient sans les signes","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A20","nom":"au portrait, cet anneau écrit son nom","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A21","nom":"l'anneau en tirets ne dit pas « Vu ici »","tests":8,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"A22","nom":"seul le milieu de l'anneau se lit","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"A23","nom":"son cœur sorti de ta vue garde un anneau plein","tests":8,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"B1","nom":"un mur a son signe à lui","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B2","nom":"un bras coupé de ton cœur est dit bloqué","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B3","nom":"un bras coupé de ton cœur, qui s'éteint, n'a plus de signe","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B4","nom":"les bras qui se perdent passent après les autres","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B5","nom":"quatre signes près du contact","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B6","nom":"le bras d'une épingle passe avant la coupe","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B7","nom":"un signe loin du contact compte parmi les trois","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B9","nom":"le temps d'un bras se dit en minutes","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B10","nom":"le compte d'un bras s'arrondit au-dessus, quand sa feuille arrondit au-dessous","tests":9,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"B11","nom":"une épingle seule a un numéro","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B12","nom":"la carte écrit encore ce qui arrête un bras","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B13","nom":"un bras qui grandit de ses secondes se pose sur son épingle","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B14","nom":"le signe d'un bras n'ouvre rien","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B15","nom":"une épingle sans signe ne dit rien à la souris","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B16","nom":"ta Morsure qui s'éteint est un bras bloqué","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"B17","nom":"l'anneau d'un bras part au milieu de son compte","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"B18","nom":"le signe couvre la tête de son épingle","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C1","nom":"l'anneau reste plein","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C2","nom":"la coupe la plus lointaine a la phrase","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C3","nom":"chaque coupe a sa phrase","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C4","nom":"le sort prend la phrase de la coupe","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C5","nom":"un cœur épargné a des mâchoires","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C6","nom":"la coupe s'écrit deux fois","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C7","nom":"aucun trait ne mène à l'endroit visé","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C8","nom":"la parade ne dépend pas des Appels libres","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C9","nom":"l'endroit visé ne dit rien à la souris","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C10","nom":"toucher la coupe n'ouvre rien","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C11","nom":"le toucher ne connaît pas les signes","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C12","nom":"la coupe se pose sur le cœur","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C13","nom":"les secondes d'un signe s'arrêtent en dessous","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"C14","nom":"la coupe cherche mieux pendant son compte","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"D1","nom":"le trait d'un bras coupé reste plein","tests":8,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"D2","nom":"le trait passe la croix","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"D3","nom":"la croix d'une autre rupture","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"D4","nom":"la rupture d'Azur est la tienne","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"D5","nom":"le trait saute quand la croix de la rupture s'efface","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"D6","nom":"un bras coupé ne dit rien le long de son trait","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"D7","nom":"le liseré orange d'un bras qui s'use vient au milieu de son compte","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"D8","nom":"le trait dépasse la croix, et y revient","tests":8,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E1","nom":"le mot naît deux pouls avant","tests":15,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"E2","nom":"la flèche et son mot restent une seconde sur un combat fini","tests":15,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"E3","nom":"un combat que rien n'annonce a sa flèche","tests":12,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"E4","nom":"celui qui perd le dernier donne le sens et le mot","tests":15,"echecs":15,"prise":true}
+{"sonde":"mutations-t2b4","id":"E5","nom":"la flèche et son mot ne changent jamais de camp","tests":15,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"E6","nom":"retournée, c'est une autre flèche","tests":9,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"E7","nom":"l'autre camp reprend le compte du premier","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E8","nom":"une flèche change de taille dans la seconde","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E9","nom":"chaque combat a son mot","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E10","nom":"le mot va au combat qui tombe le dernier","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E11","nom":"le mot change de combat sans une seconde d'avance","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E12","nom":"le mot ne quitte pas son combat","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E13","nom":"le compte ignore les forces du contact","tests":15,"echecs":7,"prise":true}
+{"sonde":"mutations-t2b4","id":"E14","nom":"le compte dépasse ce que promet le champ 21","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E15","nom":"le compte est plus court que le pouls du champ 21","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E16","nom":"la part perdue n'est pas celle de la règle","tests":15,"echecs":6,"prise":true}
+{"sonde":"mutations-t2b4","id":"E17","nom":"la cellule tombera plus tôt, et le compte ne le dit pas","tests":15,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"E18","nom":"le compte remonte pour moins d'une seconde","tests":15,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"E19","nom":"le compte ne remonte jamais","tests":15,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"E20","nom":"le mot écrit « 0 s »","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E21","nom":"le compte part de l'image, et non du contact","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E22","nom":"en pause, une trame refaite du même tic est un autre combat","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E23","nom":"le combat d'une partie finie garde son mot","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E24","nom":"le mot se tait","tests":15,"echecs":14,"prise":true}
+{"sonde":"mutations-t2b4","id":"E25","nom":"le mot est du côté de la pointe","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E26","nom":"le mot a l'encre de sa flèche","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E27","nom":"le mot n'a pas de cerne","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E28","nom":"loin de sa flèche, rien n'y tient le mot","tests":15,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"E29","nom":"le mot garde sa place sous une flèche qui vient","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E30","nom":"une flèche ne prend pas la place d'un mot","tests":15,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"E31","nom":"le mot se pose avant les autres flèches","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E32","nom":"trop près d'un autre texte, le mot ne va pas plus loin","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E33","nom":"le mot est un quatrième texte","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E34","nom":"le mot ne compte pas parmi les textes","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E35","nom":"le mot bouge avec la largeur de son compte","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E36","nom":"la souris dit l'autre camp que la flèche","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E37","nom":"la flèche et son mot ne disent rien à la souris","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E38","nom":"la flèche compte parmi les trois signes","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E39","nom":"toucher le mot n'ouvre rien","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E40","nom":"toucher la flèche n'ouvre rien","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E41","nom":"le mot est un signe de plus de la première fois","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E42","nom":"le mot nomme la mauvaise rivale","tests":15,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E43","nom":"le sucre et le tour d'une autre se comptent chacun seul","tests":37,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E44","nom":"un mot déjà écrit suit chaque bouchée d'une autre","tests":37,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E45","nom":"une cause d'un autre remède se compte avec le sucre","tests":37,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E46","nom":"seul le tour d'une autre reçoit le compte des deux","tests":37,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E47","nom":"la même copie passe la première à tous les tics lourds","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E48","nom":"la dizaine alterne, le pouls non","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E49","nom":"la copie d'avant est toujours chargée la première","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"E50","nom":"A B A B au lieu de A B B A","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"E51","nom":"à la place contraire, les deux copies échangent leur nom","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E52","nom":"des essais impairs se jouent","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E53","nom":"le bilan ne fait pas de paires","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"E54","nom":"deux essais de la même place font une paire","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F1","nom":"la flèche a la couleur de celui qui perd","tests":12,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"F2","nom":"la flèche se pose du côté de celui qui perd","tests":10,"echecs":6,"prise":true}
+{"sonde":"mutations-t2b4","id":"F4","nom":"un contact sans perte a sa flèche","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F5","nom":"une seule taille de flèche","tests":12,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"F6","nom":"la taille compte tout le combat, et non ce qui tombe ici","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F8","nom":"deux combats loin l'un de l'autre n'ont qu'une flèche","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F11","nom":"la carte écrit encore le combat","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F12","nom":"le combat se dit en pouls","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"F13","nom":"un combat lent ne se dit pas à la souris","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F14","nom":"la carte de lecture ne porte pas le mot du front","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"F16","nom":"un corps loin d'elle suffit à la flèche","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F17","nom":"posée de côté, la flèche montre le vide","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F18","nom":"la flèche suit la première cellule de case en case","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F20","nom":"sans les couleurs, la flèche d'Azur est la tienne","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F23","nom":"un signe ou une flèche se pose sur ce que l'écran tient déjà","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F24","nom":"la flèche montre ce qui est entre elle et la cellule qui tombe","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F25","nom":"sans place dégagée, la flèche se tait","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F26","nom":"un signe de ce qui n'est qu'à Azur garde sa place devant une flèche","tests":12,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"F27","nom":"un signe d'Azur reste une seconde sous la flèche","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F28","nom":"l'anneau de son cœur pressé est entre la flèche et sa cellule","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F34","nom":"la flèche passe par le corps de celui qui perd","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F35","nom":"sans aucun corps, la flèche montre le vide","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F37","nom":"la place manque pour une grande : aucune flèche","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F38","nom":"la place vient à manquer : elle ne rapetisse pas","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F39","nom":"la place revient : elle reste petite","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F40","nom":"la flèche hésite entre ses deux tailles","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F41","nom":"une petite flèche n'a pas la place de grandir","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F42","nom":"le contact bouge d'une case : la flèche change de place","tests":17,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F43","nom":"un panneau s'ouvre sur elle : elle attend une seconde","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F44","nom":"mal placée, elle bouge aussitôt","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F45","nom":"la carte change de taille : la flèche change d'endroit","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F49","nom":"retournée, elle ne change pas de côté","tests":9,"echecs":7,"prise":true}
+{"sonde":"mutations-t2b4","id":"F50","nom":"elle change de côté sans tourner sa pointe","tests":9,"echecs":5,"prise":true}
+{"sonde":"mutations-t2b4","id":"F51","nom":"elle se retourne d'un coup","tests":9,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"F52","nom":"elle met une seconde à se retourner","tests":9,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"F53","nom":"elle ne finit pas de tourner en pause","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"F54","nom":"retournée en chemin, elle saute","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F55","nom":"elle tourne par le plus long","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F56","nom":"une flèche neuve arrive en chemin","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F57","nom":"sa pointe s'arrête à trente pixels du contact","tests":17,"echecs":7,"prise":true}
+{"sonde":"mutations-t2b4","id":"F58","nom":"loin du contact, rien ne l'y relie","tests":17,"echecs":5,"prise":true}
+{"sonde":"mutations-t2b4","id":"F59","nom":"en chemin, elle traîne son trait","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F60","nom":"elle couvre ce qui se perd","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F61","nom":"un flocon tient le carré où il est, et non son rond","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F62","nom":"en travers, elle tient toute sa boîte","tests":17,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"F63","nom":"la cellule qui tombe est prise : elle ne touche rien d'autre du même contact","tests":17,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"F64","nom":"elle touche un contact à huit cases de ce qui tombe","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F65","nom":"un trait de cent pixels","tests":17,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"F66","nom":"le combat est parti loin d'elle : elle attend une seconde","tests":17,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F67","nom":"elle ne vient pas de par où est le corps de celui qui avance","tests":17,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"F68","nom":"un coin de case du gagnant suffit à sa flèche","tests":17,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"F69","nom":"elle est sur un flocon","tests":17,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"F70","nom":"le trait va à l'autre bout de la flèche","tests":17,"echecs":5,"prise":true}
+{"sonde":"mutations-t2b4","id":"G1","nom":"un signe qui passe a sa phrase","tests":12,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"G2","nom":"la phrase reste quand son signe est parti","tests":12,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"G3","nom":"une phrase partie trop tôt compte pour dite","tests":12,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"G4","nom":"une phrase lue revient","tests":12,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"G5","nom":"elles se disent dans l'ordre du masque, et non dans celui de l'urgence","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G6","nom":"cachée, elle vieillit","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G7","nom":"ses coins sont autour de ce que le signe nomme","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G8","nom":"un bras coupé n'a pas de première fois","tests":12,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"G9","nom":"fermée à la croix, elle revient","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G10","nom":"le texte ne suit pas le temps du signe","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G11","nom":"les signes dits restent quand la campagne s'efface","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G12","nom":"les signes dits se gardent avec les bulles","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G13","nom":"la page montre les signes d'une rivale là où il n'y en a pas","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G14","nom":"un signe de la page n'a pas de dessin","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G15","nom":"la page donne à la flèche d'une rivale la couleur de la tienne","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G16","nom":"la phrase passe d'un signe à un autre pareil","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G17","nom":"une bulle de première rencontre attend la phrase d'un signe","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G30","nom":"en pause, la phrase survit à son signe","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"G31","nom":"son signe parti, la phrase s'efface en une demi-seconde","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K1","nom":"un cœur en route porte encore la goutte","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K2","nom":"un cœur dont le corps gagne porte la goutte","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K3","nom":"un cœur repu porte la goutte","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K4","nom":"un cœur qui ne reçoit rien a la couleur d'un autre","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K5","nom":"le départ se compte en pouls","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K6","nom":"le mot « vide » revient","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K7","nom":"les mots de la flèche du cœur reviennent","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K8","nom":"la flèche part avec ses mots","tests":6,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"K9","nom":"un second cœur n'est pas creux","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K10","nom":"un second cœur parle de faim","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K11","nom":"la flèche du cœur ne se lit pas","tests":6,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"K12","nom":"la phrase compte en pouls","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K13","nom":"sans Appel libre, la phrase en conseille un","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"K14","nom":"le second cœur se dessine plein","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"L1","nom":"la bulle et la ligne du carnet se couvrent","tests":14,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"L2","nom":"la ligne remplacée n'attend pas","tests":14,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"L3","nom":"la ligne perd le temps passé sous la bulle","tests":14,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"L4","nom":"une ligne qui répète la bulle revient après elle","tests":14,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"L5","nom":"la bulle pend sous le bas de la ligne","tests":14,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"L6","nom":"la bulle couvre ce qu'elle désigne","tests":14,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"L7","nom":"elle couvre la légende d'une lentille","tests":14,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"L8","nom":"elle redescend à la première place libre","tests":14,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"L9","nom":"elle monte plus haut que l'écran plutôt que de se faire étroite","tests":14,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"L10","nom":"ce qu'elle désigne n'est pas entouré","tests":14,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"L11","nom":"une bulle partie entoure encore","tests":14,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"L12","nom":"les coins se ferment en cadre","tests":14,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"L13","nom":"les coins ne prennent que la pointe d'une épingle","tests":14,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"M1","nom":"la Lame sans Appel libre perd ses tirets","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"M2","nom":"la phrase de la Lame ne vient pas au survol","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"M3","nom":"la phrase de la Lame ne vient pas au clavier","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"M4","nom":"un doigt posé compte pour un survol","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"M5","nom":"avec un Appel libre, la phrase vient encore","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"M6","nom":"la phrase reste quand la souris est partie","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"M7","nom":"elle prend la place de l'ordre armé","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"M8","nom":"un lecteur d'écran ne sait pas qu'il manque un Appel","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"M9","nom":"un passage fermé ne dit pas par quoi","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"M10","nom":"une Morsure qui s'éteint est dite un Appel","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"M11","nom":"le départ du cœur s'arrondit au pouls","tests":7,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"M12","nom":"une durée des textes d'ordre se dit en pouls","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"N1","nom":"le temps d'un bras s'écrit sans son mot","tests":9,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"N2","nom":"le compte d'un bras s'écrit dès qu'il court","tests":9,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"N3","nom":"le départ du cœur s'écrit de loin","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"N4","nom":"une seconde coupe écrit son temps","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"N5","nom":"une coupe sans place pour sa phrase se tait","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"N6","nom":"quatre textes sur la carte","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"N7","nom":"deux textes près d'un contact","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"N8","nom":"les textes de l'écran ne comptent pas","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"N9","nom":"un signe dont le texte change repart ailleurs","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"O1","nom":"une coupe d'Azur a une épingle en plus de ses ciseaux","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O2","nom":"un raid a une épingle en plus de son mot","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O3","nom":"son épingle est sous la tienne","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O4","nom":"son épingle se dessine sur un panneau","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O5","nom":"le point bleu revient","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O6","nom":"sous la case, sa pointe est en bas","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O7","nom":"son épingle ne compte pas parmi les trois signes","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O8","nom":"la première odeur dite est la dernière lue, et non la plus proche","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O9","nom":"la phrase passe d'une tache à une autre","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O10","nom":"l'odeur parle par-dessus le carnet","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O11","nom":"la page ne dit pas que le carnet parle","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O12","nom":"la première phrase d'une odeur ne dit pas quoi faire","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O13","nom":"(forme d'avant) une tache est « un reste caché »","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O14","nom":"une odeur sous un panneau a sa première phrase","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"O15","nom":"son épingle couvre un signe plus fort","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"P1","nom":"un signe se pose sur le contact","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"P2","nom":"un signe change de place à la première meilleure place","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"P3","nom":"un signe sous un panneau y reste sa seconde","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"P4","nom":"aucune réserve n'est un panneau","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"P5","nom":"les panneaux ne se mesurent que sous une bulle","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"Q1","nom":"l'épingle qui suit son cœur ne le dit pas à la souris","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"Q2","nom":"la tête d'une épingle posée sur son cœur parle de lui","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"Q3","nom":"« Son cœur est sorti de ta vue » s'écrit deux fois","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"Q4","nom":"la croix d'une boucle rompue ne dit rien","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"Q5","nom":"le cœur qui a arrêté ta coupe ne dit pas pourquoi","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"Q6","nom":"une épingle ne dit pas de qui est le cœur qu'elle suit","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"Q7","nom":"perdu de vue, elle dit encore qu'elle le suit","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"R1","nom":"un bras que rien ne sert dit encore « en attente »","tests":11,"echecs":6,"prise":true}
+{"sonde":"mutations-t2b4","id":"R2","nom":"sans sucre, il dit d'abord ce qu'il faut faire, comme à dix secondes","tests":11,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"R3","nom":"une épingle mieux placée ne passe pas d'abord : « il attend du sucre »","tests":11,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b4","id":"R4","nom":"la plus servie passe avant elle-même","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R5","nom":"derrière une épingle mieux placée, son signe vient à cinq secondes","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R6","nom":"on lui dit de retirer un [D'abord] que personne ne porte","tests":11,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"R7","nom":"son compte court : bloqué, sans dire que c'est le sucre","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R8","nom":"une part qui vit seule sur le flocon n'en dit rien","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R9","nom":"un second cœur tient un flocon","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R10","nom":"la feuille n'en dit la cause que quand son compte court","tests":11,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"R11","nom":"la feuille dit deux fois que rien ne pousse","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R12","nom":"la page ne donne pas les causes au panneau","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R13","nom":"arrivé, il lui manque des cellules : il ne dit pas pourquoi","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R14","nom":"entre le sucre et une épingle mieux placée, le mot change à la seconde","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R15","nom":"ses cellules tenues cachent la cause","tests":11,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"R16","nom":"au contact, la cause change à chaque tic","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"R17","nom":"toutes ses cellules prises, il attend encore","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S1","nom":"l'anneau d'une part ne se vide pas","tests":16,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"S2","nom":"son compte s'écrit tout du long","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S4","nom":"la part d'Azur est ronde","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S5","nom":"ta part a la couleur de la sienne","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S6","nom":"trois comptes, et non les trois plus pressés","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S7","nom":"une part passe avant tes bras","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S8","nom":"une part qui n'aura pas de cœur montre encore le cœur promis","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S9","nom":"né, son cœur garde aussi le signe de la part","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S10","nom":"son vrai cœur mort, celui qui compte reste creux","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S11","nom":"ton second cœur est un losange","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S12","nom":"la promesse revenue, c'est un autre signe","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S13","nom":"une part finie se présente comme une part promise","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S14","nom":"le signe de son cœur est sous l'anneau qui le dit pressé","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S15","nom":"l'anneau de son cœur pressé ne dit que son Humeur","tests":16,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"S16","nom":"le carnet dit la fin d'une part que tu n'as pas coupée","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S17","nom":"le compte qui retombe se redit à chaque chute","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S18","nom":"le compte remonte, la ligne dit encore qu'il descend","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S19","nom":"son vrai cœur mort, le carnet parle d'un second cœur","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S20","nom":"l'anneau gris d'un reste revient","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S21","nom":"le cercle gris d'une part double son signe","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S22","nom":"le disque d'un second cœur double son signe","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S23","nom":"son compte écrit, la pastille quitte sa place","tests":16,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"S24","nom":"la fin d'une Morsure ne se dit nulle part","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S25","nom":"une cellule grise tait la promesse que sa règle lui fait","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S26","nom":"son cœur que tu presses n'a pas de première fois","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S27","nom":"un second cœur s'écrit encore sur la carte","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"S28","nom":"finie, une part ne dit plus rien à la souris","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"T1","nom":"un contact sans perte se tait","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"U1","nom":"la trame ne dit pas quel bras se rétracte","tests":2,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"U2","nom":"tout le corps passe pour un bras qui se rétracte","tests":2,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"U3","nom":"[Poussée] se grise sur un bras qui se rétracte","tests":2,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"U4","nom":"l'écran dit encore « branche »","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"V1","nom":"la croix du clavier ne lit rien","tests":5,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"V2","nom":"la croix lit par-dessus sa feuille ouverte","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"V3","nom":"la croix passe avant la souris","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"V4","nom":"la croix ouvre une carte là où aucun signe n'a de mot","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"V5","nom":"la flèche d'une rivale a la forme de la tienne","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W1","nom":"une seule épingle porte un numéro","tests":20,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"W2","nom":"les épingles gardent leurs numéros pendant qu'on pose une Route","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W3","nom":"deux numérotations pendant « Remplacer quelle épingle ? »","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W4","nom":"la tête d'une épingle ne porte plus son numéro","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W5","nom":"le numéro d'une épingle n'est pas celui des feuilles","tests":20,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"W6","nom":"une Route garde tous ses rangs à côté d'épingles numérotées","tests":20,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"W7","nom":"le jalon où va la Route ne dit pas le numéro de son épingle","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W8","nom":"les jalons qu'on pose n'ont plus de rang","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W9","nom":"numérotée, Tenir perd sa forme","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W10","nom":"« Au contact » ailleurs qu'au contact","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W11","nom":"une force négative écrite telle quelle","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W12","nom":"la zone de la Lame ne se voit plus sur le sol","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W13","nom":"la puce d'une forme n'ouvre rien","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W14","nom":"la feuille d'une forme lui survit","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W15","nom":"un Isthme n'a pas sa phrase","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W16","nom":"une miette se compte comme un corps délié","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W17","nom":"le trajet du cœur, payé au Trésor, dit « ton sucre »","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W18","nom":"sans Appel libre, « Pose un Appel » reste","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W19","nom":"une épingle à lever, et l'écran dit d'attendre","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W20","nom":"la feuille d'une épingle garde le conseil impossible","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W21","nom":"le carnet garde le conseil impossible","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W22","nom":"la feuille du gain garde le conseil impossible","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W23","nom":"la feuille du gain ne sait pas s'il reste un Appel","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W24","nom":"sous la souris, le conseil impossible reste","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W25","nom":"« ton bras y est déjà » deux cases avant","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W26","nom":"la carte de fin date par le temps écoulé","tests":20,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"W27","nom":"le suivi ne lit pas la fin du lieu","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W28","nom":"la fin d'Azur ne porte pas la fin du lieu","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W29","nom":"la vue reste montée","tests":20,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b4","id":"W30","nom":"la vue redescend même si tu l'as bougée","tests":20,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"W31","nom":"une seconde feuille oublie la place d'avant la première","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W32","nom":"au contrôle, fermer une feuille ne rend pas la vue","tests":20,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"W33","nom":"la vue redescend sous une feuille ouverte","tests":20,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"W34","nom":"« Tes 1 S gagnés »","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W35","nom":"le nom d'une forme prend le doigt du cœur","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W36","nom":"les coins ne servent pas à laisser le cœur","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W37","nom":"la vue redescend sous un geste en cours","tests":20,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"W38","nom":"la vue qui redescend glisse sous la loupe","tests":7,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W39","nom":"la vue en route continue sous le doigt","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W40","nom":"une autre visée attend aussi le doigt","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W41","nom":"la visée du joueur est prise pour la descente","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W42","nom":"le sol nu se lit derrière le mot d'un signe","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W43","nom":"ton corps ne se lit plus sous un signe","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W44","nom":"la carte gardée traîne encore le sol nu","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W45","nom":"une souris qui dort garde la lecture","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W46","nom":"la croix prend la lecture à un doigt posé","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W47","nom":"Tab mène la croix, et la souris garde la lecture","tests":5,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W48","nom":"la case P reste en petit, collée au bord","tests":20,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W49","nom":"un bras coupé attend cinq secondes sans progrès","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W50","nom":"une coupe attend d'être la cause la plus fréquente","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W51","nom":"une coupe se dit au premier tic","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W52","nom":"recousu puis recoupé, le compte ne repart pas","tests":11,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W53","nom":"deux textes près du même contact","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"W54","nom":"le second se tait au lieu de s'écrire plus loin","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W55","nom":"il revient contre son épingle dès que l'autre texte s'en va","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W56","nom":"il ne s'écarte que du contact lui-même","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b4","id":"W57","nom":"sans place plus loin, son anneau change de place","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W58","nom":"un contact naît près de lui : il attend une seconde sans texte","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W59","nom":"sans place plus loin, son texte grandit de l'autre côté","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W60","nom":"la phrase d'un bras passe sous le titre d'un autre signe","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"W61","nom":"un bras recousu garde la phrase de sa coupe","tests":12,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"X1","nom":"la croix d'une rupture s'écrit encore","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"X2","nom":"une croix ne dit pas quoi faire","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"X3","nom":"une croix se lit de trop loin","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"X4","nom":"la flèche du cœur ne se lit qu'à son bout","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"X5","nom":"un passage fermé pour une cellule","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"X6","nom":"une annonce parée se tait","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"X7","nom":"le passage perdu ne dit pas sa cause","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"X8","nom":"un passage fermé ne dit rien à la souris","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b4","id":"X9","nom":"le trou garde la phrase de sa naissance seulement","tests":6,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A1","nom":"sa mort ne la fait pas tomber","tests":16,"echecs":7,"prise":true}
+{"sonde":"mutations-t2b9","id":"A2","nom":"coupée de son cœur, elle la porte encore","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A3","nom":"un reste gris la laisse tomber aussitôt","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A4","nom":"parée, elle ne coûte rien","tests":16,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"A5","nom":"elle réannonce au même passage","tests":16,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"A6","nom":"elle ne ferme que l'endroit du trait","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A7","nom":"elle ferme tous les bras","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A8","nom":"le passage reste fermé pour toujours","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A9","nom":"partout, même sans la conduite de Premier contact","tests":16,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"A10","nom":"la coupe du gué se tranche aussi","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A11","nom":"tombée ou partie, sa cellule la porte encore","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A12","nom":"refusée à l'échéance, elle se dit au bout du trait","tests":16,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"A13","nom":"une coupe parée laisse son jeton","tests":16,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b9","id":"A14","nom":"elle recoupe au même pouls","tests":27,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b9","id":"A15","nom":"la porteuse est n'importe où","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A16","nom":"un reste gris la porte comme une autre","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A17","nom":"une cellule que tu ne vois pas la porte","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A18","nom":"son cœur la porte","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A19","nom":"la trame ne dit pas qu'elle se tranche","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A20","nom":"la trame dit une cellule cachée","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A21","nom":"l'annonce se montre au bout du trait, comme avant","tests":16,"echecs":5,"prise":true}
+{"sonde":"mutations-t2b9","id":"A22","nom":"arrêtée par ton cœur après avoir coupé, elle se dit tombée","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"A23","nom":"arrêtée par ton cœur sans rien prendre, elle se dit partie","tests":16,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B2","nom":"la coupe contre une autre souche se tranche","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B3","nom":"un seul trait essayé, droit en travers","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B4","nom":"son cœur n'arrête rien","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"B5","nom":"le trait n'est pas essayé dans l'autre sens","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B6","nom":"le trait qui part de ton corps manque","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B7","nom":"sans Appel libre, l'écran dit qu'elle part","tests":9,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b9","id":"B8","nom":"toucher les ciseaux ouvre la feuille, comme avant","tests":9,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b9","id":"B9","nom":"sous un aperçu ou la Lame armée, il faut deux touchers","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B10","nom":"l'aperçu reste ouvert","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B11","nom":"une épingle à toi plus près ne passe plus avant","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B12","nom":"deux touchers du même instant, deux Lames","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B13","nom":"le refus ne dit pas pourquoi","tests":10,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b9","id":"B14","nom":"[Trancher] ne fait rien","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B15","nom":"[Trancher] offert quand la Lame ne peut pas","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B16","nom":"[Trancher] sur une coupe que rien ne porte","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B17","nom":"le mot de la carte ne se touche pas","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B18","nom":"un second cœur d'elle n'arrête rien","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"B19","nom":"un second cœur qui n'est pas né l'arrête déjà","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"C1","nom":"le geste se dit encore après ta première parade","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"C2","nom":"après ta première parade, l'empêchement se tait","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"C3","nom":"la ligne se redit à chaque trame","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"C4","nom":"une autre annonce passe pour la même","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"C5","nom":"elle attend la fin de la phrase d'avant","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"C6","nom":"elle reste quand elle n'est plus vraie","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"C7","nom":"une partie recommencée croit le geste su","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"C8","nom":"ta parade ne s'apprend pas","tests":9,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"C9","nom":"la carte ne le dit pas","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"C10","nom":"la phrase coupée ne revient pas","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"C11","nom":"sans Appel libre, l'écran invite quand même","tests":9,"echecs":6,"prise":true}
+{"sonde":"mutations-t2b9","id":"C12","nom":"trop loin, l'écran accuse son cœur","tests":9,"echecs":4,"prise":true}
+{"sonde":"mutations-t2b9","id":"C13","nom":"la feuille garde la parade d'avant","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"D1","nom":"« parée » quoi qui l'ait tuée","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"D2","nom":"coupée de son cœur par ta Lame, « perdue »","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"D3","nom":"un reste passe pour une cellule reliée","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"D4","nom":"un cœur à toi tout près fait taire l'écran","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"D5","nom":"sans toi, « n'a pas coupé »","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"D6","nom":"un reste gris dès l'annonce passe pour perdu","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"E1","nom":"la coupe tombée, le refus reste","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"E2","nom":"un Appel revenu, le refus reste","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"E3","nom":"tout refus s'en va avec la coupe","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"E4","nom":"rien ne dit que ce refus est celui de la parade","tests":10,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U1","nom":"à la souris, les ciseaux disent la parade d'avant","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U2","nom":"la carte écrit aussi le geste","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U3","nom":"la fin d'une coupe attend son tour à la ligne du bas","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U4","nom":"la fin d'une Morsure passe devant les autres lignes","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U5","nom":"« Azur a perdu ce bout de bras : elle n'a rien tranché »","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U6","nom":"« parée » se perd si une autre coupe s'annonce","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U7","nom":"une alerte remplacée revient","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U8","nom":"la légende dit les ciseaux sur la coupe","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U9","nom":"l'empêchement ne se dit pas à la souris","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U10","nom":"la loupe ouverte, le doigt sur les ciseaux ne fait que la fermer","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U11","nom":"son cœur prend le toucher des ciseaux","tests":9,"echecs":3,"prise":true}
+{"sonde":"mutations-t2b9","id":"U12","nom":"« Azur n'est plus assez près : elle n'a rien tranché »","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"U13","nom":"dans la loupe, les ciseaux grossis ouvrent une feuille","tests":9,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"V1","nom":"une bulle passe devant une coupe annoncée, comme avant","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"V2","nom":"toute ligne passe devant une bulle","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"V3","nom":"la bulle des ciseaux cède aussi","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"V4","nom":"la ligne ne sait plus qu'elle presse","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"V5","nom":"la coupe tombée attend son tour","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"V6","nom":"toute rupture passe devant","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"V7","nom":"une seconde coupe en trente secondes tombe sans un mot","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"V8","nom":"une phrase par cellule du même coup","tests":4,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"V9","nom":"la page montre la bulle quand même","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"V10","nom":"la première rencontre vieillit cachée","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"V11","nom":"la première fois d'un signe vieillit cachée","tests":4,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"V12","nom":"la boucle que coupe une rivale attend son tour","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"V13","nom":"elle se tait trente secondes","tests":13,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"W1","nom":"une coupe qui ne sépare rien de gros tombe sans un mot","tests":2,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"W2","nom":"elle se dit aussi sous « Rompu ici »","tests":2,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"W3","nom":"la part qui tombe juste après fait une seconde fin","tests":2,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"W4","nom":"ta Lame sur ton corps passe pour la sienne","tests":2,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"W5","nom":"la trame ne dit plus qui t'a coupé","tests":2,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"W6","nom":"le bit de la coupe partielle passe pour elle","tests":2,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"W7","nom":"« tu perds 1 cellules »","tests":2,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"W8","nom":"elle attend son tour derrière les autres","tests":2,"echecs":2,"prise":true}
+{"sonde":"mutations-t2b9","id":"W9","nom":"elle ne t'a rien pris, et se tait","tests":2,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"W10","nom":"refusée par la règle, elle se dit deux fois","tests":2,"echecs":1,"prise":true}
+{"sonde":"mutations-t2b9","id":"W11","nom":"une partie recommencée tait sa première fin","tests":2,"echecs":1,"prise":true}

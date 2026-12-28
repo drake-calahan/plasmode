@@ -1,0 +1,13 @@
+{
+ "id": 48781313105,
+ "name": "Batteries J3",
+ "event": "push",
+ "head_branch": "batteries/j3-t1-2026-12-11",
+ "head_sha": "815f715a101368f8c7c5aa9ee97c9c9a2dc8a6c7",
+ "status": "completed",
+ "conclusion": "success",
+ "created_at": "2026-12-11T12:19:46Z",
+ "updated_at": "2026-12-11T12:20:31Z",
+ "run_started_at": "2026-12-11T12:19:46Z",
+ "run_attempt": 1
+}

@@ -1,0 +1,728 @@
+{
+ "options": {
+  "lieux": [
+   "eveil",
+   "detour",
+   "contact",
+   "lampe",
+   "carmin",
+   "dedale"
+  ],
+  "graine": "3",
+  "largeur": "1400",
+  "hauteur": "966",
+  "sortie": "docs/v2/s1/releves/s1e-gestes.json",
+  "captures": "",
+  "gestes": ""
+ },
+ "verdict": {
+  "joues": 53,
+  "manques": [],
+  "sansRetour": [],
+  "sansEffet": [],
+  "cinq": [
+   {
+    "famille": "morsure",
+    "n": 1,
+    "sans": 0
+   },
+   {
+    "famille": "coupe",
+    "n": 2,
+    "sans": 0
+   },
+   {
+    "famille": "poussee",
+    "n": 2,
+    "sans": 0
+   },
+   {
+    "famille": "cran",
+    "n": 3,
+    "sans": 0
+   },
+   {
+    "famille": "colonie",
+    "n": 2,
+    "sans": 0
+   }
+  ],
+  "s101": true,
+  "s102": true
+ },
+ "gestes": [
+  {
+   "lieu": "eveil",
+   "nom": "glisser au tic 0, du corps au flocon",
+   "famille": null,
+   "critere": "S1-04",
+   "tic": 0,
+   "retour": 0,
+   "par": [
+    "dessins",
+    "texte"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "eveil",
+   "nom": "glisser parti à côté du corps",
+   "famille": null,
+   "critere": "S1-04",
+   "tic": 61,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "glisser du corps hors du lieu",
+   "famille": null,
+   "critere": "S1-04",
+   "tic": 61,
+   "retour": 0,
+   "par": [
+    "texte",
+    "dessins"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "toucher le sol, un Appel",
+   "famille": null,
+   "critere": null,
+   "tic": 61,
+   "retour": 0,
+   "par": [
+    "texte",
+    "dessins"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "eveil",
+   "nom": "Tab, l'épingle suivante",
+   "famille": null,
+   "critere": null,
+   "tic": 62,
+   "retour": 0,
+   "par": [
+    "vue"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "Entrée, sa feuille",
+   "famille": null,
+   "critere": null,
+   "tic": 62,
+   "retour": 0,
+   "par": [
+    "texte",
+    "vue",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "Échap ferme la feuille",
+   "famille": null,
+   "critere": null,
+   "tic": 62,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "F, d'abord",
+   "famille": null,
+   "critere": null,
+   "tic": 62,
+   "retour": 0,
+   "par": [
+    "dessins"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "eveil",
+   "nom": "Suppr lève l'épingle",
+   "famille": null,
+   "critere": null,
+   "tic": 63,
+   "retour": 0,
+   "par": [
+    "dessins"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "eveil",
+   "nom": "V, la lentille",
+   "famille": null,
+   "critere": null,
+   "tic": 64,
+   "retour": 0,
+   "par": [
+    "texte",
+    "dessins",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "le bouton du milieu bouge la vue",
+   "famille": null,
+   "critere": null,
+   "tic": 64,
+   "retour": 0,
+   "par": [
+    "vue"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "la flèche droite bouge la vue",
+   "famille": null,
+   "critere": null,
+   "tic": 64,
+   "retour": 0,
+   "par": [
+    "vue"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "W bouge la vue",
+   "famille": null,
+   "critere": null,
+   "tic": 64,
+   "retour": 0,
+   "par": [
+    "vue"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "la molette zoome",
+   "famille": null,
+   "critere": null,
+   "tic": 64,
+   "retour": 0,
+   "par": [
+    "texte",
+    "vue"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "[−] dézoome",
+   "famille": null,
+   "critere": null,
+   "tic": 64,
+   "retour": 0,
+   "par": [
+    "texte",
+    "vue"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "toucher le cœur, sa feuille",
+   "famille": null,
+   "critere": null,
+   "tic": 64,
+   "retour": 0,
+   "par": [
+    "texte",
+    "vue",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "eveil",
+   "nom": "Espace, la pause",
+   "famille": null,
+   "critere": null,
+   "tic": 64,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "detour",
+   "nom": "un clic sur le texte de la bulle ne traverse pas",
+   "famille": null,
+   "critere": "S1-04",
+   "tic": 0,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "detour",
+   "nom": "glisser vers la pierre",
+   "famille": null,
+   "critere": "S1-04",
+   "tic": 0,
+   "retour": 0,
+   "par": [
+    "dessins",
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "detour",
+   "nom": "P, le panneau Pouls",
+   "famille": null,
+   "critere": null,
+   "tic": 0,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "detour",
+   "nom": "le cran Franc",
+   "famille": "cran",
+   "critere": null,
+   "tic": 0,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "detour",
+   "nom": "le cran Fort sous le verrou",
+   "famille": "cran",
+   "critere": "S1-04",
+   "tic": 70,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "detour",
+   "nom": "Appel vers le flocon de l'est",
+   "famille": null,
+   "critere": null,
+   "tic": 70,
+   "retour": 0,
+   "par": [
+    "dessins"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "detour",
+   "nom": "toucher l'épingle, sa feuille",
+   "famille": null,
+   "critere": null,
+   "tic": 91,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "detour",
+   "nom": "la Poussée, son aperçu",
+   "famille": null,
+   "critere": null,
+   "tic": 161,
+   "retour": 0,
+   "par": [
+    "texte",
+    "vue"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "detour",
+   "nom": "confirmer la Poussée, trésor vide",
+   "famille": "poussee",
+   "critere": null,
+   "tic": 161,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "detour",
+   "nom": "toucher une épingle du corps",
+   "famille": null,
+   "critere": null,
+   "tic": 1122,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "detour",
+   "nom": "confirmer la Poussée, trésor plein",
+   "famille": "poussee",
+   "critere": null,
+   "tic": 1122,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "detour",
+   "nom": "double clic sur une épingle, d'abord",
+   "famille": null,
+   "critere": null,
+   "tic": 1123,
+   "retour": 0,
+   "par": [
+    "dessins"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "contact",
+   "nom": "toucher l'étiquette d'Azur avant de la voir",
+   "famille": null,
+   "critere": null,
+   "tic": 0,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "contact",
+   "nom": "toucher une cellule d'Azur, sa feuille",
+   "famille": null,
+   "critere": null,
+   "tic": 1350,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "contact",
+   "nom": "glisser vers Azur, l'aperçu de la Morsure",
+   "famille": null,
+   "critere": null,
+   "tic": 1440,
+   "retour": 0,
+   "par": [
+    "dessins",
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "contact",
+   "nom": "confirmer la Morsure",
+   "famille": "morsure",
+   "critere": null,
+   "tic": 1440,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 31
+  },
+  {
+   "lieu": "contact",
+   "nom": "la Lame, touche L",
+   "famille": null,
+   "critere": null,
+   "tic": 1521,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "contact",
+   "nom": "glisser droit à travers Azur, l'aperçu de la Coupe",
+   "famille": "coupe",
+   "critere": null,
+   "tic": 1521,
+   "retour": 0,
+   "par": [
+    "dessins",
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "contact",
+   "nom": "confirmer la Coupe",
+   "famille": "coupe",
+   "critere": null,
+   "tic": 1521,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "contact",
+   "nom": "P, le panneau Pouls",
+   "famille": null,
+   "critere": null,
+   "tic": 1522,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "lampe",
+   "nom": "P, le panneau Pouls",
+   "famille": null,
+   "critere": null,
+   "tic": 20,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "lampe",
+   "nom": "la Curiosité 2",
+   "famille": "cran",
+   "critere": null,
+   "tic": 20,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "lampe",
+   "nom": "Appel vers le grain riche",
+   "famille": null,
+   "critere": null,
+   "tic": 20,
+   "retour": 0,
+   "par": [
+    "texte",
+    "dessins"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "lampe",
+   "nom": "glisser au-delà de la portée",
+   "famille": null,
+   "critere": "S1-04",
+   "tic": 31,
+   "retour": 0,
+   "par": [
+    "dessins",
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "lampe",
+   "nom": "T pendant un glisser sur le corps, Tenir",
+   "famille": null,
+   "critere": null,
+   "tic": 101,
+   "retour": 0,
+   "par": [
+    "dessins"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "carmin",
+   "nom": "toucher une colonie couverte, sa feuille",
+   "famille": "colonie",
+   "critere": null,
+   "tic": 540,
+   "retour": 0,
+   "par": [
+    "texte",
+    "dessins",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "carmin",
+   "nom": "un autre cran de la Retenue, sur la feuille de la colonie",
+   "famille": "colonie",
+   "critere": null,
+   "tic": 540,
+   "retour": 0,
+   "par": [
+    "presses"
+   ],
+   "effet": 1
+  },
+  {
+   "lieu": "carmin",
+   "nom": "la puce du P, son addition",
+   "famille": null,
+   "critere": null,
+   "tic": 541,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "carmin",
+   "nom": "toucher le glyphe d'un site, sa feuille",
+   "famille": null,
+   "critere": "S1-02",
+   "tic": 661,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "carmin",
+   "nom": "la lentille Besoins, V trois fois",
+   "famille": null,
+   "critere": null,
+   "tic": 661,
+   "retour": 0,
+   "par": [
+    "texte",
+    "dessins",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "dedale",
+   "nom": "Appel vers le flocon de l'ouest",
+   "famille": null,
+   "critere": null,
+   "tic": 20,
+   "retour": 0,
+   "par": [
+    "dessins"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "dedale",
+   "nom": "toucher le cœur, sa feuille",
+   "famille": null,
+   "critere": null,
+   "tic": 20,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "dedale",
+   "nom": "[Déplacer le cœur] attend sa cible",
+   "famille": null,
+   "critere": null,
+   "tic": 20,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "dedale",
+   "nom": "Déplacer le cœur sur une cellule hors d'atteinte",
+   "famille": null,
+   "critere": "S1-04",
+   "tic": 20,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "dedale",
+   "nom": "le carnet de l'acte II",
+   "famille": null,
+   "critere": null,
+   "tic": 20,
+   "retour": 0,
+   "par": [
+    "texte"
+   ],
+   "effet": 0
+  },
+  {
+   "lieu": "dedale",
+   "nom": "toucher le glyphe d'un site, sa feuille",
+   "famille": null,
+   "critere": "S1-02",
+   "tic": 680,
+   "retour": 0,
+   "par": [
+    "texte",
+    "presses"
+   ],
+   "effet": 0
+  }
+ ],
+ "hors": [],
+ "erreurs": []
+}

@@ -1,0 +1,20 @@
+{
+ "scene": "fin",
+ "lieu": "detour",
+ "graine": 2,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "fin-detour-g2-01-carte-de-fin.png",
+   "quoi": "la carte de fin",
+   "tic": 6290,
+   "texte": "− 3 S par pouls Revenu + 5 · Entretien − 8 Pertes ± 0 · Échanges ± 0 Trésor 15 / 15 S Appels libres : 3 Trésor plein : dépense-le (Poussée) Aucun Appel : ton corps attend. Touche un endroit pour l'y envoyer. Cœur repu 1 corps délié · −1 S par pouls OBJECTIF Relie le flocon riche Coupé : relie-le en 1:30. Prélèvements : 2 sur 2 Prélèvement : une coupe. ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom Le flocon derrière la pierre est resté relié. ♥ Pouls Objectif tenu Acte I · Jour 2 · Le détour Durée 10:29 Pic de cellules : 225 Le flocon riche est resté relié après les 2 prélèvements. Exploration + 1 : gisement trouvé en explorant Réseau + 1 : cœur remplaçable Profil : Réseau 33 % · Prédation 0 % · Alliance 0 % · Exploration 67 % · Sobriété 0 % · Apprentissage 0 % ContinuerRejouer",
+   "menace": "",
+   "epingles": [],
+   "croix": 0,
+   "feuille": null,
+   "carte": "fin"
+  }
+ ],
+ "erreurs": []
+}

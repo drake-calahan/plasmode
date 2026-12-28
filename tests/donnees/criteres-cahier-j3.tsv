@@ -1,0 +1,116 @@
+# Les critères du cahier du J3 (§ 2, titres « **J3-nn Titre** » ; numérotation définitive du § 2.7), relevés par
+# node tools/verif-j3.mjs --cahier <cahier> --liste ; une ligne par critère : identifiant, tabulation, titre.
+J3-01	Le second nutriment P et le périssable hors tissu
+J3-02	mt[k] par cellule et types de tissu
+J3-03	Changement de type payé au chantier
+J3-04	Tissus passifs : Cuirasse, Grenier, Gaine
+J3-05	Sources de P et Retenue
+J3-06	Aperçu de la Retenue
+J3-07	Niche des crans de la Retenue
+J3-08	Battement, Arythmie et test du § 4
+J3-09	Trésor de l'acte II
+J3-10	Matière exacte à 2 nutriments et 3 souches
+J3-11	Départ pré-simulé (departSimule)
+J3-12	Troncs affichés à D ≥ 100
+J3-13	Worker : tous les tests passent dans un fil
+J3-14	Tic dans le Worker à 5 000 cellules et K = 2
+J3-15	Coût du tic de l'acte II et allocations
+J3-16	Cœur repu de l'expert ≤ 30 % du temps, lieux 5 à 10
+J3-17	Niche de la Garde, lieux 4 à 8
+J3-18	Ordre du tic de l'acte II, état déclaré et instantanés
+J3-19	Trame de l'acte II : champs 36 à 38
+J3-20	Carmin : trésor sans plafond et pouls de 3 s
+J3-21	Le Lichen : lumière, ni Morsure ni Dévorer, garde du gué
+J3-22	Le Phage
+J3-23	Décision des rivales à l'acte II, et son coût
+J3-24	Front commun
+J3-25	Rivale contre rivale
+J3-26	Retour des rivales et Humeur bornée
+J3-27	Troc : formule, y au fantôme, refus « y changé », test du § 18
+J3-28	Troc proposé par une rivale, accepté depuis sa feuille
+J3-29	Tribut et Pacte
+J3-30	Fusionner : conditions et effets
+J3-31	Le Symbiote fusionne dans 30 à 70 % des graines de Trois cœurs
+J3-32	Aucune fusion moins de 5 pouls après une Morsure
+J3-33	Le Symbiote se sert du Tribut dans au moins 30 % des graines d'un lieu où il est ouvert
+J3-34	Raid de Carmin : mécanique et table de parade recalculée
+J3-35	Le raid à l'arène : parade ≥ 50 %, sans parade ≥ 80 %
+J3-36	Glouton et Jardinier
+J3-37	Bandes des rivales 3 × 3, et calibration des poids
+J3-38	Matière exacte et déterminisme des actes des rivales
+J3-39	Contrats : état déclaré, ordre du tic, trame, commandes, raisons, événements
+J3-40	Génome et lot de l'acte II
+J3-41	Expression de l'acte II
+J3-42	Exclusions vérifiées à l'expression, refus publié
+J3-43	Pioches de l'acte II
+J3-44	Au moins une pioche par lieu
+J3-45	L'expert passe moins de 30 % des pioches
+J3-46	Aucune carte choisie par l'expert dans plus de 60 % des offres
+J3-47	Paires de cartes : 25 à 75 % par archétype
+J3-48	Niche des allèles et des greffes
+J3-49	Signature, chiffres d'arène et planches
+J3-50	Distinction des locus et des greffes
+J3-51	Critère des 900 s
+J3-52	Phototrophe
+J3-53	Sites, vocations et organes : règles
+J3-54	Site mûr avant 6:00
+J3-55	Vocations : choix par profil
+J3-56	Archétypes
+J3-57	Ambitions
+J3-58	Ablation
+J3-59	Marques de l'acte II et contre-allèles
+J3-60	Données des six lieux et table des notions de l'acte II
+J3-61	Sel, habituation et laborantin de l'acte II
+J3-62	Les six objectifs neufs
+J3-63	Campagne de l'acte II
+J3-64	Carmin livré : le Scripté et sa parade gagnent les graines 1 à 10
+J3-65	Mer de sel livré
+J3-66	La fièvre livré
+J3-67	Trois cœurs livré
+J3-68	Le dédale livré
+J3-69	L'étau livré
+J3-70	Vérification sur 20 graines neuves et gradient des automates
+J3-71	Nécessité des notions et contournements, sur les données des lieux
+J3-72	La fièvre : le Scripté qui évite la colonie perd 10 fois sur 10
+J3-73	Le dédale : privés de `deplacerCoeur`, le Scripté et le novice n'en sortent jamais
+J3-74	Le dédale : le cœur prélève au moins 0,4 S/s pendant la traversée
+J3-75	Notion neuve servie avant 2:00
+J3-76	Bandes de victoire du novice à l'acte II
+J3-77	Bande de l'expert à l'acte II
+J3-78	Densité de décisions
+J3-79	Automate à l'écran
+J3-80	Chroniques
+J3-81	Test de données et frontière des Scriptés
+J3-82	Coût d'une partie de l'acte II, par lieu
+J3-83	`deplacerCoeur`
+J3-84	Registre des recalages
+J3-85	Lecture des champs neufs
+J3-86	Bandeau de l'acte II
+J3-87	Lentilles Besoins et Traces
+J3-88	Feuilles de l'acte II
+J3-89	Couverture des décisions
+J3-90	Grandeurs lues par le Scripté
+J3-91	Touchers par commande
+J3-92	Table état × geste de l'acte II
+J3-93	Touchers sur la rivale et sur la feuille de Troc
+J3-94	Corpus des gestes de l'acte II
+J3-95	Refus et annonces lisibles
+J3-96	Fantôme des actes de l'acte II
+J3-97	Carnet de l'acte II
+J3-98	Textes de l'acte II
+J3-99	Campagne de l'acte II à l'écran
+J3-100	La chaîne de l'automate à l'écran
+J3-101	Portrait de l'acte II
+J3-102	Robot tactile : Carmin et La fièvre
+J3-103	Images à × 4 avec 3 souches
+J3-104	Bandeau à K = 3
+J3-105	Substitut à 5 000 cellules et K = 3 : déclencheur des réserves
+J3-106	Écran de chargement du départ pré-simulé
+J3-107	Captures désignées de l'acte II
+J3-108	Batteries en CI : identité avec le conteneur
+J3-109	Budget des batteries tenu
+J3-110	Lieux livrés avant les batteries
+J3-111	Une tâche, une contre-épreuve
+J3-112	Critères du J1 et du J2 verts, dette datée
+J3-113	Frontière de l'interface de l'acte II
+J3-114	Contrôle final du J3

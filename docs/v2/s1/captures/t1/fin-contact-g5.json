@@ -1,0 +1,39 @@
+{
+ "scene": "fin",
+ "lieu": "contact",
+ "graine": 5,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "fin-contact-g5-01-carte-de-fin.png",
+   "quoi": "la carte de fin",
+   "tic": 3000,
+   "texte": "+ 9 S par pouls Revenu + 35 · Entretien − 20 Pertes − 3 · Échanges − 3 Trésor 15 / 15 S Appels libres : 2 Trésor plein : dépense-le (Poussée) Cœur repu OBJECTIF Mets Azur à ta merci, puis choisis Elle est sans flocon : 6 s de suite (0/6) ou tue toutes ses cellules (reste 0, dont 0 visible) Temps restant 5:00 À 0:00, le lieu est perdu. ◎ Lentille ❚❚ Pause ◷ × 1 ⊕ Zoom ⊖ Zoom La bleue est à sa merci. ♥ Pouls ⟋ Lame Objectif tenu Acte I · Jour 3 · Premier contact Durée 5:00 Pic de cellules : 216 Tu as dévoré Azur. Exploration + 1 : gisement trouvé en explorant Réseau + 1 : cœur remplaçable Prédation + 1 : Azur dévorée Sobriété + 1 : gagné sans Trancher Profil : Réseau 16 % · Prédation 32 % · Alliance 0 % · Exploration 32 % · Sobriété 21 % · Apprentissage 0 % ContinuerRejouer",
+   "menace": "",
+   "epingles": [
+    {
+     "numero": 9,
+     "x": 91,
+     "y": 56,
+     "type": "etendue",
+     "age": 300,
+     "cible": {
+      "genre": "tache",
+      "numero": 3,
+      "classe": "moyenne",
+      "distance": 21
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    }
+   ],
+   "croix": 0,
+   "feuille": null,
+   "carte": "fin"
+  }
+ ],
+ "erreurs": []
+}

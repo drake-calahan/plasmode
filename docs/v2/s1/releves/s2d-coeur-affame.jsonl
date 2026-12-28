@@ -1,0 +1,10 @@
+{"graine":1,"ordonner":false,"ordre":null,"pas":9,"commande":0,"faim":9,"autre":0,"arrive":null,"mort":null,"tresor":15,"cellules":82}
+{"graine":1,"ordonner":true,"ordre":{"tic":321,"x":26,"y":56,"faim":5,"tresor":0},"pas":17,"commande":4,"faim":13,"autre":0,"arrive":540,"mort":null,"tresor":15,"cellules":88}
+{"graine":2,"ordonner":false,"ordre":null,"pas":17,"commande":0,"faim":16,"autre":1,"arrive":null,"mort":null,"tresor":7.43,"cellules":72}
+{"graine":2,"ordonner":true,"ordre":{"tic":321,"x":26,"y":54,"faim":5,"tresor":0},"pas":27,"commande":4,"faim":23,"autre":0,"arrive":540,"mort":null,"tresor":15,"cellules":109}
+{"graine":3,"ordonner":false,"ordre":null,"pas":11,"commande":0,"faim":11,"autre":0,"arrive":null,"mort":null,"tresor":15,"cellules":81}
+{"graine":3,"ordonner":true,"ordre":{"tic":321,"x":26,"y":60,"faim":5,"tresor":0},"pas":27,"commande":4,"faim":23,"autre":0,"arrive":540,"mort":null,"tresor":15,"cellules":94}
+{"graine":4,"ordonner":false,"ordre":null,"pas":33,"commande":0,"faim":33,"autre":0,"arrive":null,"mort":null,"tresor":8.17,"cellules":86}
+{"graine":4,"ordonner":true,"ordre":{"tic":321,"x":26,"y":60,"faim":5,"tresor":0},"pas":32,"commande":4,"faim":28,"autre":0,"arrive":540,"mort":null,"tresor":6.97,"cellules":93}
+{"graine":5,"ordonner":false,"ordre":null,"pas":5,"commande":0,"faim":5,"autre":0,"arrive":null,"mort":null,"tresor":15,"cellules":81}
+{"graine":5,"ordonner":true,"ordre":{"tic":321,"x":26,"y":54,"faim":5,"tresor":0},"pas":16,"commande":4,"faim":12,"autre":0,"arrive":540,"mort":null,"tresor":15,"cellules":83}

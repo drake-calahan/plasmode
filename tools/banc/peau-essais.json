@@ -1,0 +1,724 @@
+{
+ "a": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "d10",
+   "r": {
+    "densite": 0.1
+   }
+  },
+  {
+   "nom": "d06",
+   "r": {
+    "densite": 0.06
+   }
+  },
+  {
+   "nom": "t3",
+   "r": {
+    "densite": 0.15,
+    "poids": {
+     "tronc": 3
+    }
+   }
+  },
+  {
+   "nom": "larg",
+   "r": {
+    "masque": {
+     "cellule": 0.7,
+     "lien": 0.65,
+     "tronc": 2.2
+    }
+   }
+  },
+  {
+   "nom": "larg-d10",
+   "r": {
+    "densite": 0.1,
+    "masque": {
+     "cellule": 0.7,
+     "lien": 0.65,
+     "tronc": 2.2
+    }
+   }
+  },
+  {
+   "nom": "dif02-d10",
+   "r": {
+    "densite": 0.1,
+    "diff": 0.2
+   }
+  },
+  {
+   "nom": "att0-d10",
+   "r": {
+    "densite": 0.1,
+    "attrait": {
+     "poids": 0
+    }
+   }
+  }
+ ],
+ "b": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "rail",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    }
+   }
+  },
+  {
+   "nom": "rail-larg",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    },
+    "masque": {
+     "cellule": 0.6,
+     "lien": 0.55,
+     "tronc": 2.2
+    }
+   }
+  },
+  {
+   "nom": "rail-dif02",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    },
+    "diff": 0.2
+   }
+  },
+  {
+   "nom": "rail-d14",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    },
+    "densite": 0.14
+   }
+  },
+  {
+   "nom": "rail-ag3",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    },
+    "agent": {
+     "agitation": 0.3
+    }
+   }
+  },
+  {
+   "nom": "sat09",
+   "r": {
+    "agent": {
+     "saturation": 0.9
+    }
+   }
+  },
+  {
+   "nom": "dif02",
+   "r": {
+    "diff": 0.2
+   }
+  }
+ ],
+ "c": [
+  {
+   "nom": "v1",
+   "r": {}
+  },
+  {
+   "nom": "s1",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.15
+   }
+  },
+  {
+   "nom": "s1-d25",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.25
+   }
+  },
+  {
+   "nom": "s2",
+   "r": {
+    "agent": {
+     "capteur": 6,
+     "vitesse": 34
+    },
+    "diff": 0.15
+   }
+  },
+  {
+   "nom": "s2-d14",
+   "r": {
+    "agent": {
+     "capteur": 6,
+     "vitesse": 34
+    },
+    "diff": 0.15,
+    "densite": 0.14
+   }
+  },
+  {
+   "nom": "s3",
+   "r": {
+    "agent": {
+     "capteur": 8,
+     "vitesse": 45
+    },
+    "diff": 0.25
+   }
+  },
+  {
+   "nom": "s2-rail",
+   "r": {
+    "agent": {
+     "capteur": 6,
+     "vitesse": 34
+    },
+    "diff": 0.15,
+    "attrait": {
+     "plateau": -0.7
+    }
+   }
+  }
+ ],
+ "d": [
+  {
+   "nom": "s1-d20",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.2
+   }
+  },
+  {
+   "nom": "s1-d20-dif10",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.1,
+    "densite": 0.2
+   }
+  },
+  {
+   "nom": "s1-d20-nb",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.2,
+    "biaisCap": 0,
+    "elan": 0
+   }
+  },
+  {
+   "nom": "s1-d20-att0",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.2,
+    "attrait": {
+     "poids": 0
+    }
+   }
+  },
+  {
+   "nom": "s15-d20",
+   "r": {
+    "agent": {
+     "capteur": 5,
+     "vitesse": 29
+    },
+    "diff": 0.1,
+    "densite": 0.2
+   }
+  },
+  {
+   "nom": "s15-d25",
+   "r": {
+    "agent": {
+     "capteur": 5,
+     "vitesse": 29
+    },
+    "diff": 0.1,
+    "densite": 0.25
+   }
+  },
+  {
+   "nom": "s1-d20-t9",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.2,
+    "poids": {
+     "tronc": 9
+    }
+   }
+  }
+ ],
+ "e": [
+  {
+   "nom": "t16",
+   "r": {}
+  },
+  {
+   "nom": "t12",
+   "r": {
+    "masque": {
+     "tronc": 1.2
+    },
+    "attrait": {
+     "largeur": 0.55
+    }
+   }
+  },
+  {
+   "nom": "t08",
+   "r": {
+    "masque": {
+     "tronc": 0.8
+    }
+   }
+  },
+  {
+   "nom": "t04",
+   "r": {
+    "masque": {
+     "tronc": 0.4
+    }
+   }
+  },
+  {
+   "nom": "t00",
+   "r": {
+    "masque": {
+     "tronc": 0
+    }
+   }
+  },
+  {
+   "nom": "t08-c35",
+   "r": {
+    "masque": {
+     "tronc": 0.8,
+     "cellule": 0.35,
+     "lien": 0.3
+    }
+   }
+  }
+ ],
+ "f": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "fin10",
+   "r": {
+    "poids": {
+     "fine": 1.0
+    }
+   }
+  },
+  {
+   "nom": "tr8",
+   "r": {
+    "poids": {
+     "tronc": 8
+    }
+   }
+  },
+  {
+   "nom": "fin10-tr8",
+   "r": {
+    "poids": {
+     "fine": 1.0,
+     "tronc": 8
+    }
+   }
+  },
+  {
+   "nom": "t18",
+   "r": {
+    "masque": {
+     "tronc": 1.8
+    }
+   }
+  },
+  {
+   "nom": "fin10-t18",
+   "r": {
+    "poids": {
+     "fine": 1.0
+    },
+    "masque": {
+     "tronc": 1.8
+    }
+   }
+  }
+ ],
+ "g": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "pl80",
+   "r": {
+    "attrait": {
+     "plateau": 0.8
+    }
+   }
+  },
+  {
+   "nom": "pl90",
+   "r": {
+    "attrait": {
+     "plateau": 0.9
+    }
+   }
+  },
+  {
+   "nom": "pl80-l70",
+   "r": {
+    "attrait": {
+     "plateau": 0.8,
+     "largeur": 0.7
+    }
+   }
+  },
+  {
+   "nom": "pl90-l70",
+   "r": {
+    "attrait": {
+     "plateau": 0.9,
+     "largeur": 0.7
+    }
+   }
+  },
+  {
+   "nom": "pl80-p3",
+   "r": {
+    "attrait": {
+     "plateau": 0.8,
+     "poids": 0.3
+    }
+   }
+  }
+ ],
+ "h": [
+  {
+   "nom": "fin20",
+   "r": {
+    "poids": {
+     "fine": 2.0
+    }
+   }
+  },
+  {
+   "nom": "fin25",
+   "r": {
+    "poids": {
+     "fine": 2.5
+    }
+   }
+  },
+  {
+   "nom": "tr4",
+   "r": {
+    "poids": {
+     "tronc": 4
+    }
+   }
+  },
+  {
+   "nom": "fin20-tr4",
+   "r": {
+    "poids": {
+     "fine": 2.0,
+     "tronc": 4
+    }
+   }
+  },
+  {
+   "nom": "fin20-tr5",
+   "r": {
+    "poids": {
+     "fine": 2.0,
+     "tronc": 5
+    }
+   }
+  },
+  {
+   "nom": "fin25-tr5",
+   "r": {
+    "poids": {
+     "fine": 2.5,
+     "tronc": 5
+    }
+   }
+  }
+ ],
+ "i": [
+  {
+   "nom": "tr4",
+   "r": {
+    "poids": {
+     "tronc": 4
+    }
+   }
+  },
+  {
+   "nom": "tr3",
+   "r": {
+    "poids": {
+     "tronc": 3
+    }
+   }
+  },
+  {
+   "nom": "tr4-d30",
+   "r": {
+    "poids": {
+     "tronc": 4
+    },
+    "densite": 0.3
+   }
+  },
+  {
+   "nom": "tr3-d30",
+   "r": {
+    "poids": {
+     "tronc": 3
+    },
+    "densite": 0.3
+   }
+  },
+  {
+   "nom": "tr35-d28",
+   "r": {
+    "poids": {
+     "tronc": 3.5
+    },
+    "densite": 0.28
+   }
+  }
+ ],
+ "j": [
+  {
+   "nom": "mur60",
+   "r": {}
+  },
+  {
+   "nom": "mur0",
+   "r": {
+    "agent": {
+     "mur": 0
+    }
+   }
+  },
+  {
+   "nom": "mur03",
+   "r": {
+    "agent": {
+     "mur": -0.3
+    }
+   }
+  },
+  {
+   "nom": "mur1",
+   "r": {
+    "agent": {
+     "mur": -1
+    }
+   }
+  },
+  {
+   "nom": "mur3",
+   "r": {
+    "agent": {
+     "mur": -3
+    }
+   }
+  }
+ ],
+ "k": [
+  {
+   "nom": "m03",
+   "r": {
+    "agent": {
+     "mur": -0.3
+    }
+   }
+  },
+  {
+   "nom": "m05",
+   "r": {
+    "agent": {
+     "mur": -0.5
+    }
+   }
+  },
+  {
+   "nom": "m03-c55",
+   "r": {
+    "agent": {
+     "mur": -0.3
+    },
+    "masque": {
+     "cellule": 0.55
+    }
+   }
+  },
+  {
+   "nom": "m03-l45",
+   "r": {
+    "agent": {
+     "mur": -0.3
+    },
+    "masque": {
+     "lien": 0.45
+    }
+   }
+  },
+  {
+   "nom": "m03-t26",
+   "r": {
+    "agent": {
+     "mur": -0.3
+    },
+    "poids": {
+     "tissu": 2.6
+    }
+   }
+  }
+ ],
+ "l": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "pl80",
+   "r": {
+    "attrait": {
+     "plateau": 0.8
+    }
+   }
+  },
+  {
+   "nom": "pl90",
+   "r": {
+    "attrait": {
+     "plateau": 0.9
+    }
+   }
+  },
+  {
+   "nom": "lg70",
+   "r": {
+    "attrait": {
+     "largeur": 0.7
+    }
+   }
+  },
+  {
+   "nom": "pl80-lg70",
+   "r": {
+    "attrait": {
+     "plateau": 0.8,
+     "largeur": 0.7
+    }
+   }
+  }
+ ],
+ "m": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "s08-60",
+   "r": {
+    "masque": {
+     "seuils": [
+      0.08,
+      0.6
+     ]
+    }
+   }
+  },
+  {
+   "nom": "s05-50",
+   "r": {
+    "masque": {
+     "seuils": [
+      0.05,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "nom": "s10-70",
+   "r": {
+    "masque": {
+     "seuils": [
+      0.1,
+      0.7
+     ]
+    }
+   }
+  },
+  {
+   "nom": "lg55-s08-60",
+   "r": {
+    "attrait": {
+     "largeur": 0.55
+    },
+    "masque": {
+     "seuils": [
+      0.08,
+      0.6
+     ]
+    }
+   }
+  }
+ ]
+}

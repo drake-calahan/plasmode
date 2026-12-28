@@ -1,0 +1,6 @@
+{"plan":"complet4","g":501,"cases":9171,"justes":9104,"tard":55,"tot":12,"pire":240,"plaies":13,"multi":0,"libres":9171,"vues":9171,"max":2,"issue":"gagne","tic":4560}
+{"plan":"complet4","g":502,"cases":21321,"justes":20816,"tard":353,"tot":152,"pire":240,"plaies":23,"multi":0,"libres":21321,"vues":21321,"max":4,"issue":"perdu","tic":5999}
+{"plan":"complet4","g":503,"cases":20856,"justes":20581,"tard":164,"tot":111,"pire":314,"plaies":26,"multi":0,"libres":20856,"vues":20856,"max":4,"issue":"perdu","tic":5999}
+{"plan":"assaut","g":501,"cases":8424,"justes":8424,"tard":0,"tot":0,"pire":0,"plaies":8,"multi":0,"libres":8424,"vues":8424,"max":2,"issue":"perdu","tic":5999}
+{"plan":"assaut","g":502,"cases":8032,"justes":7910,"tard":98,"tot":24,"pire":280,"plaies":7,"multi":0,"libres":8032,"vues":8032,"max":3,"issue":"perdu","tic":5999}
+{"plan":"assaut","g":503,"cases":6732,"justes":6612,"tard":120,"tot":0,"pire":60,"plaies":6,"multi":0,"libres":6732,"vues":6732,"max":2,"issue":"perdu","tic":5999}

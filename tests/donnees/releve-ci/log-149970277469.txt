@@ -1,0 +1,84 @@
+﻿2026-12-11T12:19:59.2813413Z Current runner version: '2.338.2'
+2026-12-11T12:20:03.4455761Z ##[group]Run nice -n 19 node tools/tranche-ci.mjs --dossier out
+2026-12-11T12:20:03.4456835Z [36;1mnice -n 19 node tools/tranche-ci.mjs --dossier out[0m
+2026-12-11T12:20:03.4498173Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-11T12:20:03.4498921Z env:
+2026-12-11T12:20:03.4499759Z   TRANCHE_CAS: {
+  "id": "J1-11-eveil-ecran-1-25",
+  "critere": "J1-11",
+  "lieu": "eveil",
+  "outil": "arene-ecran",
+  "graines": [
+    1,
+    25
+  ]
+}
+2026-12-11T12:20:03.4500633Z ##[endgroup]
+2026-12-11T12:20:18.7381394Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":1,"duree":4800,"issue":{"etat":"gagne","tic":1400,"cause":"objectif","pic":140,"pioche":false},"gagne":true,"ticGagne":1400,"commandes":10,"gestes":0,"cellules":140,"empreinte":2648632480}
+2026-12-11T12:20:18.7383963Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":2,"duree":4800,"issue":{"etat":"gagne","tic":1530,"cause":"objectif","pic":158,"pioche":false},"gagne":true,"ticGagne":1530,"commandes":10,"gestes":0,"cellules":158,"empreinte":2940265993}
+2026-12-11T12:20:18.7386277Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":3,"duree":4800,"issue":{"etat":"gagne","tic":1480,"cause":"objectif","pic":148,"pioche":false},"gagne":true,"ticGagne":1480,"commandes":8,"gestes":0,"cellules":147,"empreinte":178954904}
+2026-12-11T12:20:18.7387855Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":4,"duree":4800,"issue":{"etat":"gagne","tic":1550,"cause":"objectif","pic":152,"pioche":false},"gagne":true,"ticGagne":1550,"commandes":9,"gestes":0,"cellules":152,"empreinte":2725758687}
+2026-12-11T12:20:18.7389108Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":5,"duree":4800,"issue":{"etat":"gagne","tic":1420,"cause":"objectif","pic":147,"pioche":false},"gagne":true,"ticGagne":1420,"commandes":8,"gestes":0,"cellules":147,"empreinte":439408424}
+2026-12-11T12:20:18.7390341Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":6,"duree":4800,"issue":{"etat":"gagne","tic":1390,"cause":"objectif","pic":155,"pioche":false},"gagne":true,"ticGagne":1390,"commandes":7,"gestes":0,"cellules":155,"empreinte":563073140}
+2026-12-11T12:20:18.7391623Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":7,"duree":4800,"issue":{"etat":"gagne","tic":1340,"cause":"objectif","pic":137,"pioche":false},"gagne":true,"ticGagne":1340,"commandes":6,"gestes":0,"cellules":136,"empreinte":2096561810}
+2026-12-11T12:20:18.7393070Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":8,"duree":4800,"issue":{"etat":"gagne","tic":1410,"cause":"objectif","pic":146,"pioche":false},"gagne":true,"ticGagne":1410,"commandes":6,"gestes":0,"cellules":146,"empreinte":794108202}
+2026-12-11T12:20:18.7394470Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":9,"duree":4800,"issue":{"etat":"gagne","tic":1530,"cause":"objectif","pic":162,"pioche":false},"gagne":true,"ticGagne":1530,"commandes":5,"gestes":0,"cellules":161,"empreinte":2281510807}
+2026-12-11T12:20:18.7396826Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":10,"duree":4800,"issue":{"etat":"gagne","tic":1420,"cause":"objectif","pic":135,"pioche":false},"gagne":true,"ticGagne":1420,"commandes":6,"gestes":0,"cellules":135,"empreinte":2815344093}
+2026-12-11T12:20:18.7398141Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":11,"duree":4800,"issue":{"etat":"gagne","tic":1480,"cause":"objectif","pic":149,"pioche":false},"gagne":true,"ticGagne":1480,"commandes":6,"gestes":0,"cellules":149,"empreinte":1999633097}
+2026-12-11T12:20:18.7399557Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":12,"duree":4800,"issue":{"etat":"gagne","tic":1500,"cause":"objectif","pic":156,"pioche":false},"gagne":true,"ticGagne":1500,"commandes":9,"gestes":0,"cellules":156,"empreinte":2355584895}
+2026-12-11T12:20:18.7400768Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":13,"duree":4800,"issue":{"etat":"gagne","tic":1290,"cause":"objectif","pic":126,"pioche":false},"gagne":true,"ticGagne":1290,"commandes":6,"gestes":0,"cellules":126,"empreinte":3043533612}
+2026-12-11T12:20:18.7401913Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":14,"duree":4800,"issue":{"etat":"gagne","tic":1470,"cause":"objectif","pic":147,"pioche":false},"gagne":true,"ticGagne":1470,"commandes":6,"gestes":0,"cellules":147,"empreinte":2069481333}
+2026-12-11T12:20:18.7403218Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":15,"duree":4800,"issue":{"etat":"gagne","tic":1560,"cause":"objectif","pic":155,"pioche":false},"gagne":true,"ticGagne":1560,"commandes":6,"gestes":0,"cellules":155,"empreinte":1518761262}
+2026-12-11T12:20:18.7404539Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":16,"duree":4800,"issue":{"etat":"gagne","tic":1490,"cause":"objectif","pic":155,"pioche":false},"gagne":true,"ticGagne":1490,"commandes":6,"gestes":0,"cellules":155,"empreinte":602168429}
+2026-12-11T12:20:18.7406413Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":17,"duree":4800,"issue":{"etat":"gagne","tic":1480,"cause":"objectif","pic":146,"pioche":false},"gagne":true,"ticGagne":1480,"commandes":8,"gestes":0,"cellules":146,"empreinte":3175222292}
+2026-12-11T12:20:18.7408213Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":18,"duree":4800,"issue":{"etat":"gagne","tic":1820,"cause":"objectif","pic":166,"pioche":false},"gagne":true,"ticGagne":1820,"commandes":11,"gestes":0,"cellules":166,"empreinte":2614189466}
+2026-12-11T12:20:18.7410040Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":19,"duree":4800,"issue":{"etat":"gagne","tic":1510,"cause":"objectif","pic":159,"pioche":false},"gagne":true,"ticGagne":1510,"commandes":7,"gestes":0,"cellules":158,"empreinte":3159736870}
+2026-12-11T12:20:18.7411904Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":20,"duree":4800,"issue":{"etat":"gagne","tic":1460,"cause":"objectif","pic":153,"pioche":false},"gagne":true,"ticGagne":1460,"commandes":7,"gestes":0,"cellules":153,"empreinte":3497910145}
+2026-12-11T12:20:18.7413736Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":21,"duree":4800,"issue":{"etat":"gagne","tic":1940,"cause":"objectif","pic":214,"pioche":false},"gagne":true,"ticGagne":1940,"commandes":12,"gestes":0,"cellules":214,"empreinte":2174788503}
+2026-12-11T12:20:18.7416383Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":22,"duree":4800,"issue":{"etat":"gagne","tic":1440,"cause":"objectif","pic":152,"pioche":false},"gagne":true,"ticGagne":1440,"commandes":11,"gestes":0,"cellules":152,"empreinte":1228760485}
+2026-12-11T12:20:18.7418579Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":23,"duree":4800,"issue":{"etat":"gagne","tic":1320,"cause":"objectif","pic":122,"pioche":false},"gagne":true,"ticGagne":1320,"commandes":7,"gestes":0,"cellules":122,"empreinte":705919802}
+2026-12-11T12:20:18.7420424Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":24,"duree":4800,"issue":{"etat":"gagne","tic":1510,"cause":"objectif","pic":158,"pioche":false},"gagne":true,"ticGagne":1510,"commandes":12,"gestes":0,"cellules":158,"empreinte":3963264343}
+2026-12-11T12:20:18.7422406Z @@ J1-11-eveil-ecran-1-25 {"critere":11,"lieu":"eveil","automate":"ecran","forme":"carre","graine":25,"duree":4800,"issue":{"etat":"gagne","tic":1470,"cause":"objectif","pic":152,"pioche":false},"gagne":true,"ticGagne":1470,"commandes":8,"gestes":0,"cellules":152,"empreinte":4212000773}
+2026-12-11T12:20:18.7424137Z @@ tache {"id":"J1-11-eveil-ecran-1-25","outil":"arene-ecran","cas":{"critere":"J1-11","lieu":"eveil","outil":"arene-ecran","graines":[1,25]},"parties":25,"victoires":25,"code":0,"commit":"815f715a101368f8c7c5aa9ee97c9c9a2dc8a6c7","run":"48781313105"}
+2026-12-11T12:20:18.7492952Z ##[group]Run actions/upload-artifact@v4
+2026-12-11T12:20:18.7493155Z with:
+2026-12-11T12:20:18.7493306Z   name: J1-11-eveil-ecran-1-25
+2026-12-11T12:20:18.7493517Z   path: out/
+2026-12-11T12:20:18.7493677Z   retention-days: 5
+2026-12-11T12:20:18.7493827Z   if-no-files-found: warn
+2026-12-11T12:20:18.7493979Z   compression-level: 6
+2026-12-11T12:20:18.7494113Z   overwrite: false
+2026-12-11T12:20:18.7494251Z   include-hidden-files: false
+2026-12-11T12:20:18.7494401Z ##[endgroup]
+2026-12-11T12:20:18.8720905Z (node:2260) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-11T12:20:18.8722067Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-11T12:20:18.8786709Z With the provided path, there will be 5 files uploaded
+2026-12-11T12:20:18.8787305Z Artifact name is valid!
+2026-12-11T12:20:18.8787605Z Root directory input is valid!
+2026-12-11T12:20:19.1553314Z Beginning upload of artifact content to blob storage
+2026-12-11T12:20:19.1722428Z (node:2260) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-11T12:20:19.3354659Z Uploaded bytes 2443
+2026-12-11T12:20:19.3757925Z Finished uploading artifact content to blob storage!
+2026-12-11T12:20:19.3758700Z SHA256 digest of uploaded artifact zip is be463e41aafcb13ddc3fa78b75f19cb71dfb13f681bb829b16c4a0f890527bd8
+2026-12-11T12:20:19.3759239Z Finalizing artifact upload
+2026-12-11T12:20:19.7244798Z Artifact J1-11-eveil-ecran-1-25.zip successfully finalized. Artifact ID 16522100008
+2026-12-11T12:20:19.7245902Z Artifact J1-11-eveil-ecran-1-25 has been successfully uploaded! Final size is 2443 bytes. Artifact ID is 16522100008
+2026-12-11T12:20:19.7422128Z Post job cleanup.
+2026-12-11T12:20:19.8329896Z (node:2272) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-11T12:20:19.8330502Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-11T12:20:19.8499022Z Post job cleanup.
+2026-12-11T12:20:19.9177648Z [command]/usr/bin/git version
+2026-12-11T12:20:19.9214845Z git version 2.56.1
+2026-12-11T12:20:19.9271286Z Temporarily overriding HOME='/home/runner/work/_temp/fbbe3a2a-ad45-4441-b810-1d453bec061b' before making global git config changes
+2026-12-11T12:20:19.9294821Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-11T12:20:19.9296441Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/plasmode/plasmode
+2026-12-11T12:20:19.9334641Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-11T12:20:19.9377377Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-11T12:20:19.9809113Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-11T12:20:19.9847759Z http.https://github.com/.extraheader
+2026-12-11T12:20:19.9864396Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-11T12:20:19.9927571Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-11T12:20:20.0280272Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-11T12:20:20.0321473Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-11T12:20:20.0935383Z Cleaning up orphan processes
+2026-12-11T12:20:20.1605669Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

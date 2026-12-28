@@ -1,0 +1,57 @@
+{"jeu":"avant contre neuve","graine":2,"essai":1,"premier":{"mediane":0.7199,"moyenne":1.0852,"p99":6.4258},"second":{"mediane":0.7297,"moyenne":1.1949,"p99":7.5914}}
+{"jeu":"avant contre neuve","graine":2,"essai":2,"premier":{"mediane":0.7432,"moyenne":1.1048,"p99":6.6739},"second":{"mediane":0.7786,"moyenne":1.1728,"p99":7.2114}}
+{"jeu":"avant contre neuve","graine":2,"essai":3,"premier":{"mediane":0.714,"moyenne":1.0823,"p99":6.2291},"second":{"mediane":0.7461,"moyenne":1.1862,"p99":7.6991}}
+{"jeu":"avant contre neuve","graine":2,"essai":4,"premier":{"mediane":0.7073,"moyenne":1.0803,"p99":6.2145},"second":{"mediane":0.7387,"moyenne":1.183,"p99":7.3534}}
+{"jeu":"avant contre neuve","graine":2,"essai":5,"premier":{"mediane":0.7057,"moyenne":1.0593,"p99":6.073},"second":{"mediane":0.728,"moyenne":1.1767,"p99":7.6436}}
+{"jeu":"avant contre neuve","graine":2,"essai":6,"premier":{"mediane":0.7111,"moyenne":1.0621,"p99":6.3426},"second":{"mediane":0.7358,"moyenne":1.1708,"p99":7.2962}}
+{"jeu":"avant contre neuve","graine":2,"essai":7,"premier":{"mediane":0.7062,"moyenne":1.0717,"p99":6.2737},"second":{"mediane":0.703,"moyenne":1.1594,"p99":7.3065}}
+{"jeu":"avant contre neuve","graine":2,"essai":8,"premier":{"mediane":0.6918,"moyenne":1.0496,"p99":6.3992},"second":{"mediane":0.7154,"moyenne":1.161,"p99":7.5401}}
+{"jeu":"avant contre neuve","graine":2,"essai":9,"premier":{"mediane":0.7026,"moyenne":1.0898,"p99":6.1993},"second":{"mediane":0.7249,"moyenne":1.1717,"p99":7.3463}}
+{"jeu":"avant contre neuve","graine":1,"essai":1,"premier":{"mediane":0.7846,"moyenne":1.1848,"p99":7.014},"second":{"mediane":0.8158,"moyenne":1.302,"p99":9.3472}}
+{"jeu":"avant contre neuve","graine":1,"essai":2,"premier":{"mediane":0.8018,"moyenne":1.2214,"p99":6.8799},"second":{"mediane":0.8109,"moyenne":1.312,"p99":7.0328}}
+{"jeu":"avant contre neuve","graine":1,"essai":3,"premier":{"mediane":0.8093,"moyenne":1.2245,"p99":6.9715},"second":{"mediane":0.8387,"moyenne":1.3336,"p99":7.7831}}
+{"jeu":"avant contre neuve","graine":1,"essai":4,"premier":{"mediane":0.8069,"moyenne":1.2149,"p99":7.0287},"second":{"mediane":0.8411,"moyenne":1.3151,"p99":7.2024}}
+{"jeu":"avant contre neuve","graine":1,"essai":5,"premier":{"mediane":0.7916,"moyenne":1.2015,"p99":6.7997},"second":{"mediane":0.7975,"moyenne":1.3292,"p99":7.0862}}
+{"jeu":"avant contre neuve","graine":1,"essai":6,"premier":{"mediane":0.7964,"moyenne":1.2113,"p99":6.9919},"second":{"mediane":0.8373,"moyenne":1.3226,"p99":7.0548}}
+{"jeu":"avant contre neuve","graine":1,"essai":7,"premier":{"mediane":0.8383,"moyenne":1.2666,"p99":7.4035},"second":{"mediane":0.8587,"moyenne":1.3823,"p99":8.4426}}
+{"jeu":"avant contre neuve","graine":1,"essai":8,"premier":{"mediane":0.7851,"moyenne":1.1697,"p99":6.8038},"second":{"mediane":0.7916,"moyenne":1.2889,"p99":7.0757}}
+{"jeu":"avant contre neuve","graine":1,"essai":9,"premier":{"mediane":0.7741,"moyenne":1.1532,"p99":6.5255},"second":{"mediane":0.7784,"moyenne":1.2758,"p99":8.9957}}
+{"jeu":"avant contre neuve","graine":3,"essai":1,"premier":{"mediane":0.7178,"moyenne":1.0882,"p99":5.1136},"second":{"mediane":0.7369,"moyenne":1.173,"p99":6.1695}}
+{"jeu":"avant contre neuve","graine":3,"essai":2,"premier":{"mediane":0.6964,"moyenne":1.0425,"p99":5.1349},"second":{"mediane":0.6919,"moyenne":1.1249,"p99":6.3339}}
+{"jeu":"avant contre neuve","graine":3,"essai":3,"premier":{"mediane":0.7221,"moyenne":1.0629,"p99":5.2842},"second":{"mediane":0.7542,"moyenne":1.1409,"p99":5.8192}}
+{"jeu":"avant contre neuve","graine":3,"essai":4,"premier":{"mediane":0.7452,"moyenne":1.0964,"p99":5.0667},"second":{"mediane":0.756,"moyenne":1.1727,"p99":6.1377}}
+{"jeu":"avant contre neuve","graine":3,"essai":5,"premier":{"mediane":0.6928,"moyenne":1.0436,"p99":4.1601},"second":{"mediane":0.7316,"moyenne":1.1335,"p99":5.5942}}
+{"jeu":"avant contre neuve","graine":3,"essai":6,"premier":{"mediane":0.6934,"moyenne":1.0737,"p99":5.2428},"second":{"mediane":0.7119,"moyenne":1.1269,"p99":5.2868}}
+{"jeu":"avant contre neuve","graine":3,"essai":7,"premier":{"mediane":0.6635,"moyenne":1.0351,"p99":4.9035},"second":{"mediane":0.6631,"moyenne":1.1121,"p99":5.3237}}
+{"jeu":"avant contre neuve","graine":3,"essai":8,"premier":{"mediane":0.6376,"moyenne":1.0164,"p99":4.1094},"second":{"mediane":0.6484,"moyenne":1.0954,"p99":5.7159}}
+{"jeu":"avant contre neuve","graine":3,"essai":9,"premier":{"mediane":0.6382,"moyenne":1.0211,"p99":4.7864},"second":{"mediane":0.6709,"moyenne":1.0938,"p99":5.6022}}
+{"jeu":"avant contre avant","graine":2,"essai":1,"premier":{"mediane":1.2139,"moyenne":2.4168,"p99":20.5959},"second":{"mediane":1.2538,"moyenne":2.8143,"p99":19.2394}}
+{"jeu":"avant contre avant","graine":2,"essai":2,"premier":{"mediane":0.7128,"moyenne":1.5628,"p99":12.5269},"second":{"mediane":0.7559,"moyenne":1.7558,"p99":15.7926}}
+{"jeu":"avant contre avant","graine":2,"essai":3,"premier":{"mediane":0.9358,"moyenne":1.5126,"p99":10.4109},"second":{"mediane":0.9526,"moyenne":1.7596,"p99":13.1296}}
+{"jeu":"avant contre avant","graine":2,"essai":4,"premier":{"mediane":1.0056,"moyenne":1.7718,"p99":14.9111},"second":{"mediane":1.0638,"moyenne":2.1239,"p99":14.6277}}
+{"jeu":"avant contre avant","graine":2,"essai":5,"premier":{"mediane":0.7927,"moyenne":1.153,"p99":8.4561},"second":{"mediane":0.8011,"moyenne":1.2337,"p99":8.7246}}
+{"jeu":"avant contre avant","graine":2,"essai":6,"premier":{"mediane":1.1566,"moyenne":1.9432,"p99":10.8816},"second":{"mediane":1.1177,"moyenne":2.08,"p99":13.047}}
+{"jeu":"avant contre avant","graine":2,"essai":7,"premier":{"mediane":1.1157,"moyenne":2.114,"p99":15.1885},"second":{"mediane":1.1516,"moyenne":2.3654,"p99":15.5777}}
+{"jeu":"neuve contre avant","graine":2,"essai":1,"premier":{"mediane":1.0981,"moyenne":1.922,"p99":11.5555},"second":{"mediane":1.1317,"moyenne":2.0953,"p99":11.5505}}
+{"jeu":"neuve contre avant","graine":2,"essai":2,"premier":{"mediane":0.8196,"moyenne":1.147,"p99":8.1924},"second":{"mediane":0.8376,"moyenne":1.261,"p99":7.0732}}
+{"jeu":"neuve contre avant","graine":2,"essai":3,"premier":{"mediane":0.9418,"moyenne":1.4172,"p99":9.8082},"second":{"mediane":0.9563,"moyenne":1.5566,"p99":8.1616}}
+{"jeu":"neuve contre avant","graine":2,"essai":4,"premier":{"mediane":1.0261,"moyenne":1.5926,"p99":11.542},"second":{"mediane":1.048,"moyenne":1.783,"p99":12.7195}}
+{"jeu":"neuve contre avant","graine":2,"essai":5,"premier":{"mediane":1.0801,"moyenne":1.6912,"p99":10.8153},"second":{"mediane":1.0896,"moyenne":1.833,"p99":12.5553}}
+{"jeu":"neuve contre avant","graine":2,"essai":6,"premier":{"mediane":1.1647,"moyenne":2.1368,"p99":14.8545},"second":{"mediane":1.1711,"moyenne":2.3897,"p99":15.4257}}
+{"jeu":"neuve contre avant","graine":2,"essai":7,"premier":{"mediane":1.0063,"moyenne":1.6601,"p99":12.0218},"second":{"mediane":1.0067,"moyenne":1.8448,"p99":14.4366}}
+{"jeu":"parties","plan":"assaut","graine":9,"regle":"avant","autre":{"n":4782,"med":0.55,"moy":0.81,"pire":7.2,"tic":1},"debut":{"n":1,"med":1.66,"moy":1.66,"pire":1.7,"tic":3960},"cours":{"n":58,"med":0.7,"moy":1.13,"pire":5.8,"tic":3969}}
+{"jeu":"parties","plan":"assaut","graine":9,"regle":"apres","autre":{"n":4903,"med":0.53,"moy":0.78,"pire":7.9,"tic":1},"debut":{"n":2,"med":1.62,"moy":1.56,"pire":1.6,"tic":2640},"cours":{"n":116,"med":0.59,"moy":0.94,"pire":4.1,"tic":2669}}
+{"jeu":"parties","plan":"assaut","graine":13,"regle":"avant","autre":{"n":4322,"med":0.58,"moy":0.88,"pire":13.2,"tic":1},"debut":{"n":1,"med":1.59,"moy":1.59,"pire":1.6,"tic":2580},"cours":{"n":58,"med":0.75,"moy":0.98,"pire":3.5,"tic":2599}}
+{"jeu":"parties","plan":"assaut","graine":13,"regle":"apres","autre":{"n":4145,"med":0.64,"moy":0.92,"pire":23.1,"tic":1},"debut":{"n":4,"med":1.8,"moy":1.8,"pire":2,"tic":3240},"cours":{"n":232,"med":0.66,"moy":0.93,"pire":3.8,"tic":3269}}
+{"jeu":"parties","plan":"assaut","graine":17,"regle":"avant","autre":{"n":5882,"med":0.69,"moy":0.93,"pire":10.1,"tic":4532},"debut":{"n":2,"med":1.61,"moy":1.58,"pire":1.6,"tic":5280},"cours":{"n":116,"med":0.67,"moy":0.94,"pire":3.2,"tic":5292}}
+{"jeu":"parties","plan":"assaut","graine":17,"regle":"apres","autre":{"n":5882,"med":0.57,"moy":0.85,"pire":11.5,"tic":1},"debut":{"n":2,"med":1.54,"moy":1.5,"pire":1.5,"tic":1260},"cours":{"n":116,"med":0.69,"moy":0.89,"pire":2.6,"tic":5319}}
+{"jeu":"parties","plan":"assaut","graine":28,"regle":"avant","autre":{"n":6000,"med":0.59,"moy":0.88,"pire":19.7,"tic":1},"debut":{"n":0,"med":null,"moy":0,"pire":0,"tic":null},"cours":{"n":0,"med":null,"moy":0,"pire":0,"tic":null}}
+{"jeu":"parties","plan":"assaut","graine":28,"regle":"apres","autre":{"n":3182,"med":0.5,"moy":0.74,"pire":11.9,"tic":1},"debut":{"n":1,"med":1.78,"moy":1.78,"pire":1.8,"tic":2640},"cours":{"n":58,"med":0.6,"moy":0.97,"pire":6.1,"tic":2642}}
+{"jeu":"parties","plan":"assaut","graine":10,"regle":"avant","autre":{"n":5941,"med":0.84,"moy":1.08,"pire":17.4,"tic":1},"debut":{"n":1,"med":2.64,"moy":2.64,"pire":2.6,"tic":3300},"cours":{"n":58,"med":1.25,"moy":1.68,"pire":6.4,"tic":3322}}
+{"jeu":"parties","plan":"assaut","graine":10,"regle":"apres","autre":{"n":5941,"med":0.63,"moy":0.95,"pire":10,"tic":5012},"debut":{"n":1,"med":1.85,"moy":1.85,"pire":1.9,"tic":2640},"cours":{"n":58,"med":0.69,"moy":0.99,"pire":2.9,"tic":2659}}
+{"jeu":"parties","plan":"assaut","graine":25,"regle":"avant","autre":{"n":6000,"med":0.8,"moy":1.1,"pire":23.1,"tic":1},"debut":{"n":0,"med":null,"moy":0,"pire":0,"tic":null},"cours":{"n":0,"med":null,"moy":0,"pire":0,"tic":null}}
+{"jeu":"parties","plan":"assaut","graine":25,"regle":"apres","autre":{"n":5882,"med":0.64,"moy":1.01,"pire":14.8,"tic":2},"debut":{"n":2,"med":1.9,"moy":1.77,"pire":1.9,"tic":1920},"cours":{"n":116,"med":0.71,"moy":1.2,"pire":7.2,"tic":3919}}
+{"jeu":"parties","plan":"assaut","graine":27,"regle":"avant","autre":{"n":5941,"med":0.67,"moy":0.94,"pire":10.6,"tic":1},"debut":{"n":1,"med":2.48,"moy":2.48,"pire":2.5,"tic":1980},"cours":{"n":58,"med":0.99,"moy":1.5,"pire":4.6,"tic":2032}}
+{"jeu":"parties","plan":"assaut","graine":27,"regle":"apres","autre":{"n":4023,"med":0.81,"moy":1.16,"pire":10.6,"tic":1},"debut":{"n":2,"med":2.39,"moy":2.02,"pire":2.4,"tic":1980},"cours":{"n":116,"med":0.95,"moy":1.45,"pire":7,"tic":2662}}
+{"jeu":"parties","plan":"assaut","graine":32,"regle":"avant","autre":{"n":4082,"med":0.48,"moy":0.73,"pire":11.3,"tic":1},"debut":{"n":1,"med":1.58,"moy":1.58,"pire":1.6,"tic":1920},"cours":{"n":58,"med":0.54,"moy":0.71,"pire":2.2,"tic":1969}}
+{"jeu":"parties","plan":"assaut","graine":32,"regle":"apres","autre":{"n":5882,"med":0.53,"moy":0.82,"pire":28.1,"tic":1},"debut":{"n":2,"med":2.33,"moy":1.93,"pire":2.3,"tic":1260},"cours":{"n":116,"med":0.66,"moy":0.93,"pire":8.8,"tic":4622}}

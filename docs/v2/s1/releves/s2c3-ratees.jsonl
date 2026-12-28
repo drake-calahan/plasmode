@@ -1,0 +1,7 @@
+{"nom":"graine 13, 2:09","cible":[72,56],"attente":0,"loin":false,"S":3.82,"mord":true,"appel":null,"arrive":null,"mordEnsuite":null,"propose":null}
+{"nom":"graine 13, 2:10","cible":[69,59],"attente":2,"loin":false,"S":4.41,"mord":true,"appel":null,"arrive":null,"mordEnsuite":null,"propose":null}
+{"nom":"graine 13, 2:37","cible":[78,58],"attente":0,"loin":true,"S":0,"mord":false,"appel":[77,58],"arrive":360,"mordEnsuite":true,"propose":355}
+{"nom":"graine 14, 4:00","cible":[65,41],"attente":0,"loin":true,"S":0,"mord":false,"appel":[66,41],"arrive":360,"mordEnsuite":false,"propose":360}
+{"nom":"graine 14, 4:07","cible":[66,44],"attente":0,"loin":true,"S":0,"mord":false,"appel":[65,44],"arrive":null,"mordEnsuite":null,"propose":null}
+{"nom":"graine 14, 4:20","cible":[69,47],"attente":0,"loin":true,"S":0,"mord":false,"appel":[68,47],"arrive":null,"mordEnsuite":null,"propose":null}
+{"resume":true,"mode":"ratees","morsures":6,"mordent":2,"loin":4,"sansRienDire":0,"fausses":0,"arrivent":2,"proposees":2}

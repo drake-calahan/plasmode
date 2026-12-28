@@ -1,0 +1,57 @@
+eveil    retour    0  effet    1  glisser au tic 0, du corps au flocon
+eveil    retour    0  effet    0  glisser parti à côté du corps
+eveil    retour    0  effet    0  glisser du corps hors du lieu
+eveil    retour    0  effet    1  toucher le sol, un Appel
+eveil    retour    0  effet    0  Tab, l'épingle suivante
+eveil    retour    0  effet    0  Entrée, sa feuille
+eveil    retour    0  effet    0  Échap ferme la feuille
+eveil    retour    0  effet    1  F, d'abord
+eveil    retour    0  effet    1  Suppr lève l'épingle
+eveil    retour    0  effet    0  V, la lentille
+eveil    retour    0  effet    0  le bouton du milieu bouge la vue
+eveil    retour    0  effet    0  la flèche droite bouge la vue
+eveil    retour    0  effet    0  W bouge la vue
+eveil    retour    0  effet    0  la molette zoome
+eveil    retour    0  effet    0  [−] dézoome
+eveil    retour    0  effet    0  toucher le cœur, sa feuille
+eveil    retour    0  effet    0  Espace, la pause
+detour   retour    0  effet    0  un clic sur le texte de la bulle ne traverse pas
+detour   retour    0  effet    0  glisser vers la pierre
+detour   retour    0  effet    0  P, le panneau Pouls
+detour   retour    0  effet    0  le cran Franc
+detour   retour    0  effet    0  le cran Fort sous le verrou
+detour   retour    0  effet    1  Appel vers le flocon de l'est
+detour   retour    0  effet    0  toucher l'épingle, sa feuille
+detour   retour    0  effet    0  la Poussée grisée, trésor vide
+detour   retour    0  effet    0  toucher une épingle du corps
+detour   retour    0  effet    1  confirmer la Poussée, trésor plein
+detour   retour    0  effet    1  double clic sur une épingle, d'abord
+contact  retour    0  effet    0  toucher l'étiquette d'Azur avant de la voir
+contact  retour    0  effet    0  toucher une cellule d'Azur, sa feuille
+contact  retour    0  effet    0  glisser vers Azur, l'aperçu de la Morsure
+contact  retour    0  effet   31  confirmer la Morsure
+contact  retour    0  effet    0  la Lame, touche L
+contact  retour    0  effet    0  glisser droit à travers Azur, l'aperçu de la Coupe
+contact  retour    0  effet    1  confirmer la Coupe
+contact  retour    0  effet    0  P, le panneau Pouls
+lampe    retour    0  effet    0  P, le panneau Pouls
+lampe    retour    0  effet    0  la Curiosité 2
+lampe    retour    0  effet    1  Appel vers le grain riche
+lampe    retour    0  effet    0  glisser au-delà de la portée
+lampe    retour    0  effet    1  T pendant un glisser sur le corps, Tenir
+carmin   retour    0  effet    0  toucher une colonie couverte, sa feuille
+carmin   retour    0  effet    1  un autre cran de la Retenue, sur la feuille de la colonie
+carmin   retour    0  effet    0  la puce du P, son addition
+carmin   retour    0  effet    0  toucher le glyphe d'un site, sa feuille
+carmin   retour    0  effet    0  la lentille Besoins, V trois fois
+dedale   retour    0  effet    0  Appel vers le flocon de l'ouest
+dedale   retour    0  effet    0  toucher le cœur, sa feuille
+dedale   retour    0  effet    0  [Déplacer le cœur] attend sa cible
+dedale   retour    0  effet    0  Déplacer le cœur sur une cellule hors d'atteinte
+dedale   retour    0  effet    0  le carnet de l'acte II
+dedale   retour    0  effet    0  toucher le glyphe d'un site, sa feuille
+
+52 gestes joués, 0 non joués ; graine 3, 1400 × 966
+S1-01 (≥ 40 gestes, tous avec un retour à l'image qui suit) : tenu — sans retour : 0
+S1-02 (≤ 5 % sans effet voulu à 10 s, 0 parmi les cinq) : tenu — sans effet : 0 (0.0 %) ; morsure 1 sur 1, coupe 2 sur 2, poussee 2 sur 2, cran 3 sur 3, colonie 2 sur 2
+S1-05, au fil des gestes : 0 bouton(s) hors de la fenêtre

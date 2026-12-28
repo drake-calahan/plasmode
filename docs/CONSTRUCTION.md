@@ -11,10 +11,11 @@ Le jeu n'a aucune dépendance : pas de `npm install`, pas de moteur, pas d'étap
 | `node tools/docs.mjs --ecrire` | Réécrit dans le manuel le tableau des actes et des lieux à partir de `src/levels.js`. À lancer après tout ajout ou renommage de lieu. |
 | `npm run construire` | Vérifie, refait les icônes, écrit `dist/web` et `dist/plasmode-<version>`. |
 | `npm run paquet` | Fait en plus `dist/plasmode-<version>.zip`. |
+| `npm test` | Joue tous les essais de la v2 (`tests/`). Six échecs sont admis : voir `docs/REPRISE.md`. |
 
 ## Ce qui sort de la construction
 
-- `dist/web` : le site tel qu'il est publié. Il contient `sw.js`, le service worker fabriqué à partir de `tools/sw.modele.js` : la liste des fichiers à garder hors connexion et un nom de cache qui porte l'empreinte du contenu. Le moindre fichier changé donne un nouveau nom, donc une mise à jour sur les appareils où le jeu est installé (elle s'applique au lancement suivant).
+- `dist/web` : le site tel qu'il est publié. Il contient `sw.js`, le service worker fabriqué à partir de `tools/sw.modele.js` : la liste des fichiers à garder hors connexion et un nom de cache qui porte l'empreinte du contenu. Le moindre fichier changé donne un nouveau nom, donc une mise à jour sur les appareils où le jeu est installé. Dans la v2, elle s'applique dès que la page est ouverte : sur la carte de titre, la page se recharge sur la nouvelle version ; en partie, elle attend le lancement suivant (`src/jeu/mise-a-jour.js` ; preuve dans un vrai navigateur : `tools/sondes/mise-a-jour.mjs`).
 - `dist/plasmode-<version>` : le paquet à jouer sur un PC. Le jeu, `Jouer.bat`, `jouer.sh`, `server.js`, `tools/serveur.ps1` (serveur de secours quand Node.js est absent), `LISEZMOI.md`, `docs/MANUEL.md`.
 
 ## L'automatisation (GitHub Actions)
@@ -22,8 +23,11 @@ Le jeu n'a aucune dépendance : pas de `npm install`, pas de moteur, pas d'étap
 | Fichier | Déclencheur | Effet |
 |---|---|---|
 | `.github/workflows/verification.yml` | chaque envoi, chaque demande de fusion | `npm run verifier` puis `npm run construire` |
-| `.github/workflows/publication.yml` | chaque envoi sur `main` | construit `dist/web` et le publie sur GitHub Pages : https://drake-calahan.github.io/plasmode/ |
+| `.github/workflows/publication.yml` | chaque envoi sur `main`, ou à la main (Actions, « Publication du site », branche `main`) | construit `dist/web` et le publie sur GitHub Pages : https://drake-calahan.github.io/plasmode/ ; y joint la branche `v2` sous `/v2/` |
 | `.github/workflows/version.yml` | chaque étiquette de la forme `v1.2.3` | construit le paquet, crée la version GitHub et y attache `plasmode-<version>.zip` |
+| `.github/workflows/version.yml` | chaque étiquette de la forme `v2.0.0-avant.1` | la même chose, en avant-version : la « dernière version » du dépôt ne change pas |
+| `.github/workflows/batteries-j3.yml`, `essais.yml` | chaque envoi sur `batteries/**` ou `essais/**` | joue des parties en nombre dans une copie jetable, jamais fusionnée |
+| `.github/workflows/batteries.yml`, `moteurs.yml` | voir l'en-tête de chaque fichier | les batteries du jalon 2 ; le même calcul comparé d'un navigateur à l'autre |
 
 Réglage à faire une seule fois dans le dépôt : Settings, Pages, Source : « GitHub Actions ».
 
@@ -33,6 +37,8 @@ Réglage à faire une seule fois dans le dépôt : Settings, Pages, Source : « 
 2. `npm run construire` en local, puis un essai (voir plus bas).
 3. Valide, envoie sur `main` : le site se met à jour seul.
 4. Étiquette et envoie l'étiquette : `git tag v1.1.0` puis `git push origin v1.1.0`. La version et son archive se créent seules.
+
+Une version de la 2.0 à l'essai : fusionner dans `v2`, puis lancer « Publication du site » à la main sur `main`. Le site se contrôle avec `tools/banc/site.mjs`.
 
 ## Essayer avant de publier
 

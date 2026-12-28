@@ -1,0 +1,20 @@
+{
+ "scene": "fin",
+ "lieu": "contact",
+ "graine": 1,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "fin-contact-g1-01-carte-de-fin.png",
+   "quoi": "la carte de fin",
+   "tic": 5999,
+   "texte": "± 0 S par pouls Revenu + 1 · Entretien − 1 Pertes ± 0 · Échanges ± 0 Trésor 15 / 15 S Appels libres : 3 Trésor plein : dépense-le (Poussée) Aucun Appel : ton corps attend. Touche un endroit pour l'y envoyer. OBJECTIF Mets Azur à ta merci, puis choisis Prive-la de flocons : 6 s de suite (0/6) ou tue toutes ses cellules (reste 87, dont 29 visibles) Temps restant 0:00 À 0:00, le lieu est perdu. ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom La bleue tient toujours sa part de la boîte. ♥ Pouls ⟋ Lame Temps écoulé Acte I · Jour 3 · Premier contact Durée 10:00 Pic de cellules : 40 Azur n'a été ni épargnée ni dévorée. Pour gagner : prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules. Rejouer",
+   "menace": "",
+   "epingles": [],
+   "croix": 0,
+   "feuille": null,
+   "carte": "fin"
+  }
+ ],
+ "erreurs": []
+}

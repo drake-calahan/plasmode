@@ -1,0 +1,11 @@
+{"lieu":"contact","graine":1,"tics":3300,"ruptures":3,"causes":{"1":3},"delies":3,"apparies":3,"sansRupture":0,"sansDelie":0,"fermetures":[],"issue":"gagne"}
+{"lieu":"contact","graine":2,"tics":3480,"ruptures":4,"causes":{"1":3,"5":1},"delies":5,"apparies":4,"sansRupture":1,"sansDelie":0,"fermetures":[[1605,49,1]],"issue":"gagne"}
+{"lieu":"contact","graine":3,"tics":3720,"ruptures":2,"causes":{"1":1,"3":1},"delies":3,"apparies":2,"sansRupture":1,"sansDelie":0,"fermetures":[[2696,32,1]],"issue":"gagne"}
+{"lieu":"contact","graine":4,"tics":3300,"ruptures":5,"causes":{"1":5},"delies":6,"apparies":5,"sansRupture":1,"sansDelie":0,"fermetures":[[1627,94,1],[1629,57,0]],"issue":"gagne"}
+{"lieu":"contact","graine":5,"tics":2580,"ruptures":2,"causes":{"1":1,"3":1},"delies":3,"apparies":2,"sansRupture":1,"sansDelie":0,"fermetures":[[1389,41,1]],"issue":"gagne"}
+{"lieu":"contact","graine":6,"tics":3600,"ruptures":11,"causes":{"1":11},"delies":10,"apparies":10,"sansRupture":0,"sansDelie":1,"fermetures":[],"issue":"gagne"}
+{"lieu":"contact","graine":7,"tics":3180,"ruptures":9,"causes":{"1":9},"delies":9,"apparies":8,"sansRupture":1,"sansDelie":1,"fermetures":[[1639,51,1]],"issue":"gagne"}
+{"lieu":"contact","graine":8,"tics":3240,"ruptures":2,"causes":{"1":2},"delies":3,"apparies":2,"sansRupture":1,"sansDelie":0,"fermetures":[[1522,94,1],[1529,74,0]],"issue":"gagne"}
+{"lieu":"contact","graine":9,"tics":2700,"ruptures":2,"causes":{"1":1,"3":1},"delies":3,"apparies":2,"sansRupture":1,"sansDelie":0,"fermetures":[],"issue":"gagne"}
+{"lieu":"contact","graine":10,"tics":2940,"ruptures":3,"causes":{"1":3},"delies":3,"apparies":3,"sansRupture":0,"sansDelie":0,"fermetures":[],"issue":"gagne"}
+{"resume":true,"lieu":"contact","parties":10,"ruptures":43,"causes":{"1":39,"3":3,"5":1},"delies":48,"apparies":41,"sansRupture":7,"sansDelie":2}

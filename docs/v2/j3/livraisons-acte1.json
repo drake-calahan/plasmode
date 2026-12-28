@@ -1,0 +1,55 @@
+{
+ "eveil": {
+  "decision": "décision 199 b du J3 (lot T2b-1c : l'Appel va droit, donnée `appelDroit` ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "f636f5fc",
+  "run": null,
+  "releves": [
+   "docs/v2/s1/releves/t2b1c-j2-38.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée"
+ },
+ "detour": {
+  "decision": "décision 226 a du J3 (lot T2b-12 : gagné dès que le flocon riche a tenu vingt secondes de suite après la dernière coupe, donnée `suite` ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "f899f1fa",
+  "run": 52070640772,
+  "releves": [
+   "docs/v2/s1/releves/t2b12-j2-38.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée du tic 5 600 au tic 5 760"
+ },
+ "contact": {
+  "decision": "décision 264 d du J3 (lot T3-6 : la donnée `appelDeCoupe`, à 0, écrite dans le lieu ; elle n'y change aucune partie, les dix de J2-38 ont l'empreinte de celles de T2b-2 ; avant elle, décision 253 a : le flocon du centre à 24 S par cellule, celui sous le cœur d'Azur à 65 ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "07fe8f56",
+  "run": null,
+  "releves": [
+   "docs/v2/s1/releves/t36-j2-38.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée avant 6 000",
+  "reserve": "ce Scripté a été choisi sur ces dix graines ; il gagne 10 fois sur 16 ailleurs (graines 501 à 516). J2-38 est ici un témoin de non-régression, pas une mesure de difficulté"
+ },
+ "lampe": {
+  "decision": "décision 199 b du J3 (lot T2b-1c : l'Appel va droit, donnée `appelDroit` ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "f636f5fc",
+  "run": 51958634662,
+  "releves": [
+   "docs/v2/s1/releves/t2b1c-j2-38.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée avant 6 000"
+ }
+}

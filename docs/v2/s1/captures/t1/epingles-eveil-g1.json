@@ -1,0 +1,57 @@
+{
+ "scene": "epingles",
+ "lieu": "eveil",
+ "graine": 1,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "epingles-01-deux-servies.png",
+   "quoi": "deux épingles servies en même temps, leurs traits pleins",
+   "tic": 202,
+   "texte": "PREMIÈRE FOIS Ton Appel : ton corps pousse vers cette épingle. × + 9 S par pouls Revenu + 13 · Entretien − 3 Pertes − 1 · Échanges ± 0 Trésor 1 / 15 S Appels libres : 0 OBJECTIF Tiens 3 flocons à la fois hors le premier Flocons tenus : 0 sur 3 Temps restant 7:39 ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.",
+   "menace": "",
+   "epingles": [
+    {
+     "numero": 1,
+     "x": 69,
+     "y": 53,
+     "type": "gisement",
+     "age": 142,
+     "cible": {
+      "genre": "flocon",
+      "numero": 1,
+      "reste": 234,
+      "distance": 8
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    },
+    {
+     "numero": 2,
+     "x": 71,
+     "y": 34,
+     "type": "etendue",
+     "age": 82,
+     "cible": {
+      "genre": "tache",
+      "numero": 2,
+      "classe": "moyenne",
+      "distance": 18.8
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    }
+   ],
+   "croix": 0,
+   "feuille": null,
+   "carte": null
+  }
+ ],
+ "erreurs": []
+}

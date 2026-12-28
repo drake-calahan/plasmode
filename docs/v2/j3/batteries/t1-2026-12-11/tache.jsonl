@@ -1,0 +1,2 @@
+{"id":"J1-11-eveil-ecran-1-25","outil":"arene-ecran","cas":{"critere":"J1-11","lieu":"eveil","outil":"arene-ecran","graines":[1,25]},"parties":25,"victoires":25,"code":0,"commit":"815f715a101368f8c7c5aa9ee97c9c9a2dc8a6c7","run":"48781313105"}
+{"id":"J2-38-contact-scripte-1-2","outil":"arene","cas":{"critere":"J2-38","lieu":"contact","variante":"scripte","graines":[1,2]},"parties":2,"victoires":2,"code":0,"commit":"815f715a101368f8c7c5aa9ee97c9c9a2dc8a6c7","run":"48781313105"}
