@@ -95,7 +95,7 @@ const MUTATIONS = [
   ['I11', 'trop loin, l\'Appel va à côté', CO, 'const coeur = surSonCoeur(vue, fantome.cible, fantome.x, fantome.y), c = coeur', 'const coeur = false, c = coeur', geste],
   ['I12', 'la Morsure voulue reste où il était', CO, '    if (jusquici?.coeur === true) Object.assign(jusquici, coeurVu(v, jusquici.cible));\n', '', geste],
   ['I13', 'trop loin, le bouton dit « jusqu\'ici »', HU, 'texteBouton(surSonCoeur(vue, e.fantome.cible, e.fantome.x, e.fantome.y) ? \'appelCoeur\' : \'appelJusquici\')', 'texteBouton(\'appelJusquici\')', geste],
-  ['I14', 'ton Appel déjà sur lui, un second part', CO, 'else if (nom === \'appelCoeur\') lireUnique(s.cible, (x, y) => x === s.cible.x && y === s.cible.y).faire(); else', 'else', geste],
+  ['I14', 'ton Appel déjà sur lui, un second part', CO, 'nom === \'appelCoeur\' ? lireUnique(c, (x, y) => x === c.x && y === c.y) : effet(', 'effet(', geste],
   ['I15', 'la réponse à la question part où il était', CO, 'remplacement(numero, auCoeur(q))', 'remplacement(numero, q)', geste],
   ['J1', 'ton épingle cache son cœur au toucher, comme avant', CO, 'if (k !== null) return k;   // (220)', '', toucher],
   ['J2', 'la tête de ton épingle ouvre son cœur', VS, 'if (tete !== null && (dedans ? tete.tete < d : tete.tete === 0)) return tete;', '', toucher],
