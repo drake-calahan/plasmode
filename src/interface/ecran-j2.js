@@ -20,7 +20,7 @@ import { couchesJ2, couchesActe2, largeurTexte, soucheDe, tracerMenace } from '.
 import { versEcranDans } from './camera.js';
 import { filetUtile, tracerFilet } from './filet-coeur.js';
 import { tracerTraitPropose, tracerTraitsAnnonces } from './trace-lame.js';
-import { JE_LIBRES, OB_ID, OB_PROGRES, OBJECTIFS } from './lecteur-trame.js';
+import { JE_LIBRES, OB_FIN, OB_ID, OB_PROGRES, OBJECTIFS } from './lecteur-trame.js';
 import { creerBarre } from './barre.js';
 import { rivaleEclairee, tracerLumiereLame } from './lumiere-lame.js';
 import { creerMots } from './etiquettes.js';
@@ -78,7 +78,9 @@ export function carteFinLieuModele(carte) {
   }
   // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : le lieu suivant n'est pas encore livré à l'écran
   if (carte.aSuivre === true) suite.push(A_SUIVRE);
-  return { titre, lignes: [nomLieu(carte.rang), duree(carte.tic + 1), cellulesAuPlus(carte.pic), ...phrases.map(sansMarque), ...suite], blocs: [...blocsFin(phrases), ...suite.map(texte => ({ genre: 'suite', texte }))], profil };
+  // (décision 262) l'horloge s'arrête à 0:00 : retenue par ta merci, la partie n'a pas duré plus que son lieu
+  const fini = azur?.vue?.objectif?.[OB_FIN] ?? -1, tics = fini >= 0 ? Math.min(carte.tic + 1, fini) : carte.tic + 1;
+  return { titre, lignes: [nomLieu(carte.rang), duree(tics), cellulesAuPlus(carte.pic), ...phrases.map(sansMarque), ...suite], blocs: [...blocsFin(phrases), ...suite.map(texte => ({ genre: 'suite', texte }))], profil };
 }
 /**
  * (Lot L2-5, décision 119 c) Le modèle du bouton du carnet : `{ montre, marque }`. Montré dans un lieu de l'acte II qui a
@@ -163,6 +165,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   toile.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
   hud.insertBefore(toile, hud.firstChild && hud.firstChild.nextSibling ? hud.firstChild.nextSibling : null);
   const menace = creer('div', 'place menace', 'menace', hud);
+  menace.addEventListener('click', () => { if (menace.getAttribute('data-genre') === 'merci') controle.bouton('merci'); });   // (décision 262) la feuille fermée se rouvre d'ici
   // (lot U1a, U1-4) le panneau Menace de la disposition u1 : mot d'en-tête, titre, ligne (montés quand u1 est posé ; le
   // marqueur d'une ligne d'avant les remplace par son texte hors de u1)
   const menaceMot = creer('span', 'kicker', 'menace-kicker'), menaceTitre = creer('span', 'titre', 'menace-titre'), menaceLigne = creer('span', 'ligne', 'menace-ligne');

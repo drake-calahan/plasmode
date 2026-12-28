@@ -24,7 +24,7 @@ function vue({ epingles = [], flocons = [], ordres = [], attentes = [], voile = 
     s1: { vivres: voile ? [-1, -1, 200, 1, 0, 0] : [...COEUR, 200, 1, 0, 0] } }));
   v.revele.fill(1); return v;
 }
-const presse = n => m => { Object.assign(m.pression, { compte: n, pas: 6, texte: `À ta merci dans ${6 - n} s`, sens: 1 }); };
+const presse = n => m => { Object.assign(m.pression, { compte: n, pas: 6, texte: `À ta merci dans ${6 - n} s`, sens: 1, dans: 6 - n }); };
 const la = (q, x, y) => versEcran(q.camera, x + 0.5, y + 0.5), signe = (q, genre) => q.signes.pose.find(o => o.genre === genre) ?? null, lui = q => signe(q, 'coeurAzur') ?? signe(q, 'coeurPerdu');
 /** Le losange tel qu'il doit être : son milieu sur la cellule du cœur, sa taille celle du signe. */
 const place = q => { const p = la(q, ...COEUR), o = lui(q); assert.ok(o); return { x: p.x, y: p.y, demi: o.demi }; };

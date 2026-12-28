@@ -61,7 +61,14 @@ test('262 b : rien ne retient la fin là où ta réponse ne donnerait pas la vic
   const perd = (o, dit, avant = () => {}) => { const m = lieu(o); avant(m); assert.deepEqual(jusqua(m, DERNIER), PERDU(DERNIER), dit); };
   perd({ org: 1, attaquant: 2 }, 'la merci d\'Azur sur ton cœur'); perd({ notions: ['appel', 'morsure'] }, 'Traiter fermé'); perd({ nom: 'lampe' }, 'La lampe : la réponse n\'y gagne pas');
   perd({ actes: ['epargner'] }, 'déjà épargnée, et Dévorer fermé : plus de choix', m => { m.etat.lieu.objectif.souche = 3; const c = seconde(m, 3); c.etatJ2.epargnee = false; m.organismes[2].etatJ2.epargnee = true; });
+  perd({ attaquant: 3 }, 'une autre rivale a son cœur à merci', m => seconde(m, 4)); perd({}, 'un compte qui monte n\'est pas une merci', m => { Object.assign(m.etatJ2.mercis[0], { compte: 3, fin: -1 }); });
   perd({}, 'une autre rivale que celle de l\'objectif', m => { seconde(m, 2); m.organismes[2].etatJ2.souche = 3; });
+});
+
+test('262 b : ce cœur meurt autrement avant ta réponse, et elle en a un autre : plus rien à choisir, perdu au tic même', () => {
+  const m = lieu(), b = m.organismes[2], c = b.liste.slice(0, b.n).find(i => i !== b.etat.coeurs[0].cellule); b.etat.coeurs.push(nouveauCoeur(m.K, c, 0, 0)); m.tissu[c] = 1;
+  assert.deepEqual(jusqua(m, DERNIER + 10), EN_COURS); mourir(m, b, b.etat.coeurs[0].cellule);
+  assert.deepEqual(jusqua(m, DERNIER + 11), PERDU(DERNIER + 11));
 });
 
 test('262 b : tant que la fin est retenue, tu peux encore perdre ton dernier cœur', () => {

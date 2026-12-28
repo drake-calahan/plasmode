@@ -134,5 +134,6 @@ export function vifAuPortrait(vue, p, o, pression = null) {
   o.alerte = p.alerte === true; o.progres = p.progres;
   o.texte = o.alerte ? p.bref : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (sensDuCompte(V) << 2) | (coeurCache(vue) ? 16 : 0) | (p.avant === true ? 32 : 0) | (p.table === true ? 64 : 0) | (loinDeLui(vue) ? 128 : 0) | (pression !== null ? pression.dans << 8 : 0), p.flocons > 0 ? p.flocons : floconsDuCoeur(vue));
   if (pression !== null && pression.texte !== '' && (pression.chute || pression.compte === 0)) { o.texte = pression.court; o.alerte = pression.chute; }
+  if (p.retenu === true) { o.texte = p.temps; o.alerte = false; }   // (décision 262 c) à 0:00, sa merci retient la fin
   return o;
 }
