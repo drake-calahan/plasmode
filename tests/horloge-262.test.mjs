@@ -66,9 +66,11 @@ test('262 b : rien ne retient la fin là où ta réponse ne donnerait pas la vic
 });
 
 test('262 b : ce cœur meurt autrement avant ta réponse, et elle en a un autre : plus rien à choisir, perdu au tic même', () => {
-  const m = lieu(), b = m.organismes[2], c = b.liste.slice(0, b.n).find(i => i !== b.etat.coeurs[0].cellule); b.etat.coeurs.push(nouveauCoeur(m.K, c, 0, 0)); m.tissu[c] = 1;
-  assert.deepEqual(jusqua(m, DERNIER + 10), EN_COURS); mourir(m, b, b.etat.coeurs[0].cellule);
-  assert.deepEqual(jusqua(m, DERNIER + 11), PERDU(DERNIER + 11));
+  const deux = () => { const m = lieu(), b = m.organismes[2], c = b.liste.slice(0, b.n).find(i => i !== b.etat.coeurs[0].cellule); b.etat.coeurs.push(nouveauCoeur(m.K, c, 0, 0)); m.tissu[c] = 1; assert.deepEqual(jusqua(m, DERNIER + 10), EN_COURS); return [m, b]; };
+  { const [m, b] = deux(); mourir(m, b, b.etat.coeurs[0].cellule); assert.deepEqual(jusqua(m, DERNIER + 11), PERDU(DERNIER + 11), 'mort entre deux tics'); }
+  // mort dans le tic, avant la règle du lieu : la ligne de sa merci n'est levée qu'au tic suivant (finirMercis)
+  const [m, b] = deux(), e = m.etapes.find(x => x.nom === 'enterrer'), f = e.fonction; e.fonction = M => { f(M); if (M.tic === DERNIER + 11) mourir(M, b, b.etat.coeurs[0].cellule); };
+  assert.deepEqual(jusqua(m, DERNIER + 11), PERDU(DERNIER + 11), 'mort dans le tic');
 });
 
 test('262 b : tant que la fin est retenue, tu peux encore perdre ton dernier cœur', () => {
