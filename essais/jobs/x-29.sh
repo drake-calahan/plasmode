@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh j-sansparer-4801 4801 4850 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/fin-t36.mjs G-G --jeux sud-relais-t78-d30-coud-fuit-s90-relie-va-tranche --joueurs ecran
