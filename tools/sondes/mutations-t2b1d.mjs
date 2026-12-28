@@ -87,7 +87,7 @@ const MUTATIONS = [
   // R : [Remplacer] garde l'ordre de l'épingle (211-4)
   ['R1', 'une Morsure déplacée devient un Appel, comme avant', CO, 'if (type === TYPE_MORSURE) {\n      const m', 'if (false) {\n      const m', rem],
   ['R2', 'l\'ancienne Morsure reste', CO, "if (libre && droit) soumettre(m);\n    soumettre({ type: 'rappeler', epingle: numero }); compte.levees++;", "if (libre && droit) { soumettre(m); return; }\n    soumettre({ type: 'rappeler', epingle: numero }); compte.levees++;", rem],
-  ['R3', 'sans Appel libre, la Morsure n\'est jamais reposée', CO, 'else if (!libre) { morsureDue = { cible: m.cible, x: m.x, y: m.y, droit, tic: vue.tic }; message = null; }', '', rem],
+  ['R3', 'sans Appel libre, la Morsure n\'est jamais reposée', CO, 'else if (!libre) { morsureDue = { cible: m.cible, x: m.x, y: m.y, droit, tic: vue.tic, leve: partis.at(-1) }; message = null; }', '', rem],
   ['R4', 'sans Appel libre, elle attend que le joueur ait tout refermé', CO, 'const ici = morsureDue.droit === true && libres() > 0', 'const ici = morsureDue.droit === true && feuille === null && libres() > 0', rem],
   ['R5', 'la place ne la porte plus : elle part quand même', CO, 'libres() > 0 ? contactPres(v, morsureDue) : null;', 'libres() > 0 ? { x: morsureDue.x, y: morsureDue.y } : null;', rem],
   ['R6', 'l\'écran n\'annonce pas qu\'elle revient', CO, "morsureDue.droit ? 'morsureDeplacee' : 'morsureDue'", "'morsureDue'", rem],
@@ -101,7 +101,7 @@ const MUTATIONS = [
   ['R14', 'un Tenir part sur le sol nu, pour être refusé', CO, "return c === null || !tenirConvient(vue, c.x, c.y) ? non(BULLES.tenirRien, 'tenirCible') : oui(", 'return c === null ? non(BULLES.tenirRien, \'tenirCible\') : oui(', rem],
   ['R15', 'un Appel déplacé ne montre pas son trait', CO, 'compte.remplacements++; }), appel: c };', 'compte.remplacements++; }), appel: null };', rem],
   ['R16', 'une Route devient un Appel, comme avant', CO, 'if (meme !== undefined) { const { numero } = feuille;', 'if (false) { const { numero } = feuille;', rem],
-  ['R17', 'la nouvelle Route laisse l\'ancienne', CO, "poster(c); soumettre({ type: 'rappeler', epingle: remplace }); compte.levees++; return; }", 'poster(c); return; }', rem],
+  ['R17', 'la nouvelle Route laisse l\'ancienne', CO, "poster(c); const p = partis.at(-1); soumettre({ type: 'rappeler', epingle: remplace }); compte.levees++; p.leve = partis.at(-1); return; }", 'poster(c); return; }', rem],
   ['R18', 'sans Appel libre, l\'écran demande quelle épingle remplacer', CO, "if (rangEpinglePosee(remplace) >= 0) { if (sort !== 'part') { repondre(remplace, c); return; }", "if (sort === 'part' && rangEpinglePosee(remplace) >= 0) {", rem],
   ['R19', 'Échap oublié : la Route d\'après remplace encore', CO, 'function oublierOrdre() { arme = null; aLaPlace = 0;', 'function oublierOrdre() { arme = null;', rem],
   ['R20', 'l\'ordre réarmé ne dit pas ce qu\'il attend', CO, 'aLaPlace = numero; dire(pointsDe(meme).mots.remplace); return true; }', 'aLaPlace = numero; return true; }', rem],

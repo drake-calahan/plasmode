@@ -92,7 +92,8 @@ test('203-1, trame : une cellule détachée plus tard rejoint la part : le compt
 test('203-1, trame : une coupe arrêtée par un cœur dit lequel : le premier que le trait rencontre', () => {
   const s = scene(), { monde, joueur, ix } = s; joueur.etat.coeurs.push(nouveauCoeur(1, ix(8, 20), 60, 0));
   const arret = (x0, x1) => { monde.evenements.length = 0; monde.executeurs.couper(monde, { type: 'couper', org: joueur.id, x0, y0: 20, x1, y1: 20 }); const E = vue(s).evenements; for (let b = 0; b < E.length; b += EV_LARGEUR) if (E[b + EV_TYPE] === F.EVENEMENTS.refus) return [E[b + EV_A1], E[b + EV_A2], E[b + EV_A3]]; return null; };
-  assert.deepEqual(arret(12, 2), [F.COMMANDES.couper, F.RAISONS.coeur, ix(8, 20)]); assert.deepEqual(arret(1, 12), [F.COMMANDES.couper, F.RAISONS.coeur, ix(6, 20)]);
+  // (refondu, décision 260 a, 5 : une coupe qui a pris une cellule n'est pas refusée ; tracée de nouveau au même endroit, elle n'a plus rien à prendre avant lui. Forme d'avant : refusée dès la première)
+  assert.deepEqual(arret(12, 2), [F.COMMANDES.couper, F.RAISONS.coeur, ix(8, 20)]); assert.equal(arret(1, 12), null); assert.deepEqual(arret(1, 12), [F.COMMANDES.couper, F.RAISONS.coeur, ix(6, 20)]);
 });
 
 test('203-1, trame : rien n\'est dit de ce que le joueur ne voit pas ; une part vue en partie se montre à sa cellule vue la plus proche, et ne dit pas son nombre pour entier', () => {

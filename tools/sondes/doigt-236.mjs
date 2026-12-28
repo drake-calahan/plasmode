@@ -26,17 +26,19 @@ import { EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, VIDE } from '../../src/in
 
 export const TAILLES = Object.freeze([[1400, 966], [823, 707], [390, 844]]);
 const retourne = c => ({ ...c, x0: c.x1, y0: c.y1, x1: c.x0, y1: c.y0 }), pareilles = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
-/** Une main devant une trame : la carte entière à l'écran, le contrôle de la page, un doigt à `ecart` px près (sa direction change à chaque toucher, toujours la même suite). */
-export function main(vue, lieu, [l, h], ecart = 0) {
+/** Une main devant une trame : la carte entière à l'écran, le contrôle de la page, un doigt à `ecart` px près (sa direction change à chaque toucher, toujours la même suite, à partir de `depart`). */
+export function main(vue, lieu, [l, h], ecart = 0, depart = 0) {
   const camera = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }); redimensionner(camera, l, h);
-  const L = lireLieu(lieu), soumis = [], lances = []; let t = 1000, tour = 0;
+  const L = lireLieu(lieu), soumis = [], lances = []; let t = 1000, tour = depart;
   const ctl = creerControle({ camera, notions: [...L.notions, ...(L.aides ?? [])], actes: L.actes, seuilPoussee: L.seuilPoussee, appelDroit: L.appelDroit === 1, coeurFixe: L.coeurFixe === 1, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c) });
   ctl.trame(vue);
   const p = (phase, q) => { ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: 'doigt', bouton: 0 }); t += 30; ctl.image(t, 0.03); };
   const vise = (x, y, haut = 0) => { const q = versEcran(camera, x + 0.5, y + 0.5), a = 2.4 * ++tour; return { x: q.x + ecart * Math.cos(a), y: q.y - haut + ecart * Math.sin(a) }; };
   return {
     ctl, soumis, lances, camera,
-    toucher(x, y, haut) { const q = vise(x, y, haut); p('bas', q); p('haut', q); t += 700; ctl.image(t, 0.7); },
+    toucher(x, y, haut) { this.toucherEcran(vise(x, y, haut)); },
+    toucherEcran(q) { p('bas', q); p('haut', q); t += 700; ctl.image(t, 0.7); },
+    vise, erreur() { const a = 2.4 * ++tour; return [ecart * Math.cos(a), ecart * Math.sin(a)]; },
     tracer(c) { const a = vise(c.x0, c.y0), b = vise(c.x1, c.y1); p('bas', a); for (let k = 1; k <= 6; k++) p('bouge', { x: a.x + (b.x - a.x) * k / 6, y: a.y + (b.y - a.y) * k / 6 }); p('haut', b); },
     confirmer() { return ctl.etat().fantome !== null && ctl.bouton('confirmer') === true; },
   };

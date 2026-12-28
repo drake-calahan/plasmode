@@ -1,4 +1,5 @@
 // Lot T2b-12 (docs/v2/s1/lot-t2b-12.md) : la fumée de ses sondes, et ses relevés relus.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,7 +27,9 @@ test('le jugement de 226 (a), graines 3001 à 3200, chez ceux qui agissent et ch
 
 test('fumée : tools/sondes/feuille-t2b12.mjs — une graine, la même qu\'au relevé ; usage refusé', () => {
   const L = mesurer(1, 1, { glisse: true }).filter(r => !r.rate), R = releve('t2b12-trait').filter(r => r.palier === 1); assert.ok(L.length > 0);
-  for (const r of R) assert.deepEqual(L.filter(l => l.taille === r.taille && l.quoi === r.quoi).sort((a, b) => a.tic - b.tic).map(l => Math.round(100 * (l.couvert + l.panneau + l.hors))), r.apres.filter((_, k) => r.graines[k] === 1), `${r.taille} ${r.quoi}`);
+  // (lot T2b-17, décision 240 c : à 390, le Relier de cette graine, manqué au relevé, est donné du premier coup ; rien ne couvre son trait)
+  const neuf = r => (r.taille === 390 && r.quoi === 'relier' ? [0] : []);
+  for (const r of R) assert.deepEqual(L.filter(l => l.taille === r.taille && l.quoi === r.quoi).sort((a, b) => a.tic - b.tic).map(l => Math.round(100 * (l.couvert + l.panneau + l.hors))), [...neuf(r), ...r.apres.filter((_, k) => r.graines[k] === 1)], `${r.taille} ${r.quoi}`);
   assert.equal(noeud(['tools/sondes/feuille-t2b12.mjs']).status, 2);
 });
 

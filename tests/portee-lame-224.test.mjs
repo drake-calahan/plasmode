@@ -1,6 +1,7 @@
 // Décisions 223 et 224 du J3 (cahier, § 0.105 et § 0.106), lot T2b-10 : la Lame s'arrête où s'arrête ta portée. Le trait du joueur est coupé à sa dernière case éclairée de suite, depuis la
 // première ; il n'est jamais refusé pour autant ; ce que l'écran éclaire est ce qui coupe, et le trait dessiné sous le doigt s'arrête au même endroit avant qu'on relâche.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';

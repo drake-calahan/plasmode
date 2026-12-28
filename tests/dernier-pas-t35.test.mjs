@@ -62,7 +62,8 @@ test('261 (a), partout : sur cinq lieux et des endroits au hasard, il va à la c
     const mur = i => m.mur[i] !== 0, clos = i => mur(i) || (m.proprio[i] > 1 && org.revele[i] !== 0), dehors = i => z !== null && (i % L - z.cx) ** 2 + ((i - i % L) / L - z.cy) ** 2 > z.rayon ** 2;
     // un pas en diagonale demande ses deux coins ouverts
     const parcourir = (de, passe, ferme) => { const d = new Int32Array(N).fill(-1); let a = 0, b = 0; d[de] = 0; f[b++] = de; while (a < b) { const i = f[a++], x = i % L, y = (i - x) / L; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const X = x + u, Y = y + v, j = Y * L + X; if (X < 0 || Y < 0 || X >= L || j >= N || d[j] >= 0 || !passe(j) || (u !== 0 && v !== 0 && (ferme(y * L + X) || ferme(Y * L + x)))) continue; d[j] = d[i] + 1; f[b++] = j; } } return d; };
-    const corps = parcourir(c, j => m.proprio[j] === 1, mur);
+    // (la réunion avec T2b-2 : au nouveau lieu, un bras d'Azur en croise un du joueur) dans son corps aussi, une cellule rivale ferme un coin (monde.js, ouverte) ; avant, l'essai n'y comptait que les murs
+    const corps = parcourir(c, j => m.proprio[j] === 1, i => mur(i) || m.proprio[i] > 1);
     for (let k = 0; k < 40; k++) {
       // les trois quarts près de lui, où son corps s'arrête
       const t = k % 4 === 0 ? hasard(N) : c + hasard(17) - 8 + L * (hasard(17) - 8); if (t < 0 || t >= N || clos(t)) continue; const sol = parcourir(t, j => !clos(j), clos), b = COEUR.butDuCoeur(m, org, c, t); let mieux = Infinity;

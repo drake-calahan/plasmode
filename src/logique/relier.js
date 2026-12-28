@@ -84,6 +84,23 @@ function boutDe(monde, org, c, k) {
   for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (de[i] <= rayon) { liste[n] = i; rangs[n] = de[i]; n++; } }
   return { n, rayon };
 }
+/**
+ * (Décision 249 b) La part que le passage `chemin` recoud, celle d'un de ses bouts qui ne tient à aucun cœur de `org` : `passeRelier` vaut 2 sur ses cellules, 1 sur le reste du corps, et ce
+ * tableau est rendu ; null si ses deux bouts tiennent à un cœur. Lue sur le corps de ce tic, et non sur tDelie, relevé une fois par seconde : l'écran la lit de même (src/interface/recoudre.js).
+ */
+export function partRecousue(monde, org, chemin) {
+  const T = monde.travail, coeurs = org.etat.coeurs;
+  for (let k = 0; k < 2; k++) {
+    T.cibles[0] = chemin[k === 0 ? 0 : chemin.length - 1];
+    const passe = passerCorps(monde, org), de = champ(monde, org.id, passe, T.cibles, 1);
+    let tenu = 0;
+    for (let q = 0; q < coeurs.length; q++) if (de[coeurs[q].cellule] < LOIN) tenu = 1;
+    if (tenu === 1) continue;
+    for (let a = 0; a < org.n; a++) if (de[org.liste[a]] < LOIN) passe[org.liste[a]] = 2;
+    return passe;
+  }
+  return null;
+}
 // parmi les n cellules du bout k, la plus proche selon `de` ; à égalité, la plus proche de la cellule choisie, puis le plus petit indice
 function meilleur(monde, de, k, n) {
   const liste = monde.travail.boutsRelier[k], rangs = monde.travail.rangsRelier[k];

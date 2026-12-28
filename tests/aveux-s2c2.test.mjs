@@ -5,6 +5,7 @@
 // 1 et 2. Le fantôme d'une Morsure, fini à un pouls comme les autres, continue jusqu'à 15 s et dit au champ 45 le S qu'elle prendra.
 // 3 et 4. Les mots, à la place des chiffres d'abord. 5. La feuille d'Azur. 6 et 7. Le prix et la durée d'un déplacement ; le sort.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2c2.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

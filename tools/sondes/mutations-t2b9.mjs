@@ -43,7 +43,7 @@ const MUTATIONS = [
   ['B2', 'la coupe contre une autre souche se tranche', PA, '&& cible === -JOUEUR;', '&& cible < 0;', ecran],
   ['B3', 'un seul trait essayé, droit en travers', PA, 'const INCLINAISONS = Object.freeze([0, 1, -1, 2, -2, 3, -3, 4]);', 'const INCLINAISONS = Object.freeze([0]);', ecran],
   ['B4', 'son cœur n\'arrête rien', OF, '(surLaLame(c, x, y) ? Math.min(t, projection(c, x, y)) : t)', 't', ecran],
-  ['B5', 'le trait n\'est pas essayé dans l\'autre sens', PA, 'for (const q of [c, retourne(c)])', 'for (const q of [c])', ecran],
+  ['B5', 'le trait n\'est pas essayé dans l\'autre sens', PA, '    for (const q of [c, retourne(c)]) {\n', '    for (const q of [c]) {\n', ecran],
   ['B6', 'le trait qui part de ton corps manque', PA, '  if (m !== null) {\n    const x1', '  if (m === undefined) {\n    const x1', ecran],
   ['B7', 'sans Appel libre, l\'écran dit qu\'elle part', PA, 'vue.jetons[JE_LIBRES] > 0 ? 0 : RAISONS.aucunJeton', '0', ecran],
   ['B8', 'toucher les ciseaux ouvre la feuille, comme avant', CT, '    if (loupe === null && parerSous(x, y)) return;\n', '', ecran],

@@ -31,7 +31,7 @@ const MUTATIONS = [
   ['N6', 'l\'aperçu parle d\'un cœur que tu ne vois pas', FA, 'if (revele[coeur] !== 1) { t.phrase = PHRASES_LAME.pasVu; return; }', '', repas],
   ['N7', 'l\'aperçu promet une faim déjà là', FA, 'if (cheminsDuRepas(src, az.id, coeur, null, null, W.montre, 0) === 0) { t.phrase = PHRASES_LAME.dejaPlus; return; }', 'cheminsDuRepas(src, az.id, coeur, null, null, W.montre, 0);', repas],
   ['N8', 'il dit toujours « ne mangera plus »', FA, 't.phrase = t.n > 0 ? PHRASES_LAME.encore : PHRASES_LAME.plus;', 't.phrase = PHRASES_LAME.plus;', repas],
-  ['N9', 'un trait arrêté au cœur ne dit rien', FA, "(refus !== 0 && refus !== RAISONS['cœur'])", 'refus !== 0', repas],
+  ['N9', 'une coupe arrêtée au cœur avant toute cellule promet un repas', FA, "c.type !== 'couper' || refus !== 0) return;", "c.type !== 'couper' || (refus !== 0 && refus !== 3)) return;", repas],   // (refondue, 260 a, 5 ; forme d'avant : « un trait arrêté au cœur ne dit rien », quand sa coupe réussie portait cette raison)
   // F : le filet (218 b)
   ['F1', 'le filet se montre toujours', FI, 'if (!filetDit(vue)) return false;\n', 'if (!filetDit(vue)) return false;\n  if (vue !== null) return true;\n', filet],
   ['F2', 'un autre ordre que la Lame l\'appelle', FI, 'return etat.lame === true ||', "return etat.lame === true || etat.arme !== undefined ||", filet],
@@ -48,7 +48,7 @@ const MUTATIONS = [
   ['L6', 'il raccourcit dans un lieu qui ne le fait pas', OF, '  if (!suit && !Z.some(z => (z & PL_TRAIT) !== 0)) return c;\n', '', portee],
   ['L7', 'une coupe qui ne prend rien part quand même', OF, ' : court !== c && !prend(vue, court)) return REFUS_ECRAN.courte;', ' : false) return REFUS_ECRAN.courte;', portee],
   ['L8', '[Trancher] part sans prendre sa cellule', OF, 'x >= 0 ? !surLaLame(court, x, y)', 'x >= 0 ? false', portee],
-  ['L9', 'le trait sous le doigt reste plein au-delà', CT, 'de: court?.de ?? 0, a: court?.a ?? 1 };', 'de: 0, a: 1 };', portee],
+  ['L9', 'le trait sous le doigt reste plein au-delà', CT, 'de = court?.de ?? 0, a = court?.a ?? 1; return', 'de = 0, a = 1; return', portee],
   ['L10', 'une coupe trop courte range la Lame', CT, ' || raison === REFUS_ECRAN.courte || morsurePasPrise', ' || morsurePasPrise', portee],
   ['L11', 'aucune barre où elle s\'arrête', TL, "  if (a < 1) ligne(ctx, vx - bx, vy - by, vx + bx, vy + by, COULEURS_LAME.trait, PLEIN, e);\n", '', portee],
   ['L12', 'le refus ne dit pas quoi faire', RT, ' : approche ton corps.', '.', portee],
@@ -139,10 +139,10 @@ const MUTATIONS = [
   ['G11', 'l\'écran n\'a pas le bouton', EC, ' montrer(autre, corps);', '', geste],
   ['G12', 'un trait d\'une case se propose', CP, 'if (l >= cases) return c;', 'return c;', propose],
   ['G13', 'la Lame armée, le trait oublie l\'échelle de la carte', PR, 'traitQuiAffame(vue, etat, echelle)?.coupe', 'traitQuiAffame(vue)?.coupe', propose],
-  ['G14', 'le tracé garde les cases du doigt', CT, 'if (s !== null) return s.coupe;', '', page],
+  ['G14', 'le tracé garde les cases du doigt', CT, 'if (s !== null) return s;', '', page],
   ['G15', 'il ne suit que dans un sens', CT, 'if (pres(b, sx0, sy0) && pres(a, sx1, sy1)) return { coupe: c, envers: true };', '', page],
   ['G16', 'un seul bout suffit', CT, 'if (pres(a, sx0, sy0) && pres(b, sx1, sy1)) return', 'if (pres(a, sx0, sy0)) return', geste],
-  ['G17', 'à l\'envers, le ruban dit les parts de l\'endroit', CT, 'de: envers ? 1 - p.a : p.de, a: envers ? 1 - p.de : p.a };', 'de: p.de, a: p.a };', geste],
+  ['G17', 'à l\'envers, le ruban dit les parts de l\'endroit', CT, 'de: s.envers ? 1 - a : de, a: s.envers ? 1 - de : a };', 'de, a };', geste],
   ['G18', 'la proposition change sous le doigt', CT, 'for (const c of [proposee, suivie]) {', 'for (const c of [proposee]) {', geste],
   ['G19', 'la page ne la donne pas au contrôle', PP, '      controle.proposer(optionsEcranJ2.trait);', '      void controle.proposer;', page],
   ['G20', 'la croix du clavier s\'aimante', CT, "const r = genre === 'croix' ? 1 : AIMANT_DOIGT;", 'const r = AIMANT_DOIGT;', geste],
@@ -185,9 +185,9 @@ const MUTATIONS = [
   ['D21', 'deux rivales éclairées, elle en nomme une', LU, 'if (org > 0) return 0; org =', 'org =', causes],
   ['D22', 'l\'écran ne lui dit pas qui est éclairé', EC, '? soucheEclairee(vue) : 0, m.propose', '? 0 : 0, m.propose', causes],
   // 246 : une chose, une phrase
-  ['D23', 'la barre du téléphone le dit avec d\'autres mots', AC, '\'Cœur hors de vue, il\' : \'Son cœur\'} mange', '\'Cœur hors de vue, il\' : \'Le cœur d\\\'Azur\'} mange', mange],
-  ['D24', 'la barre dit qu\'elle a faim quand il reste peu', AC, ': `${cache ? \'Cœur hors de vue, il\'', ': mange < 20 ? `Azur a faim : plus que ${mange}\\u00a0S` : `${cache ? \'Cœur hors de vue, il\'', mange],
-  ['D25', 'le panneau dit qu\'elle a faim quand il reste peu', AC, '${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', '${mange < 20 ? \'Azur a faim, et son cœur\' : cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', mange],
+  ['D23', 'la barre du téléphone le dit avec d\'autres mots', AC, ': \'Le cœur d\\\'Azur mange sur un seul flocon\')', ': \'Azur mange un seul flocon\')', mange],
+  ['D24', 'la barre dit qu\'elle a faim quand il reste peu', AC, ': \'Le cœur d\\\'Azur mange sur un seul flocon\')', ': \'Azur a faim\')', mange]   /* (253 d : la barre ne reçoit plus ce qui lui reste à manger) */,
+  ['D25', 'le panneau dit qu\'elle a faim quand un seul flocon la nourrit', AC, ': \'Un seul flocon nourrit son cœur.\')', ': \'Azur a faim : un seul flocon nourrit son cœur.\')', mange],
   ['D26', 'la feuille de l\'endroit où elle va manger dit qu\'elle a faim', PX, '\'Elle vient manger ici.\'', '\'Elle a faim et vient manger ici.\'', mange],
   ['D27', 'la ligne du carnet dit qu\'elle a faim', AC, '\'Contre Azur, trois moyens. ', '\'Azur a faim. ', mange],
 ];

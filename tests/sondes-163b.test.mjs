@@ -1,5 +1,6 @@
 // Décision 163 (f) à (k) du J3 (cahier, § 0.45 ; docs/v2/s1/lot-163b.md) : les fumées des trois outils du lot, les sondes cause-163.mjs et
 // cartes-163.mjs (ajoutée après contre-163b.md) et les mutations-163b.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -53,7 +54,8 @@ test('fumée : tools/sondes/mutations-163b.mjs porte les vivres à son cœur (F)
   const r = noeud(['tools/sondes/mutations-163b.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...rangs('F', 6), ...rangs('G', 9), ...rangs('H', 11), ...rangs('I', 10), ...rangs('J', 23), ...rangs('K', 7)]);
+  // (décision 253 d : H1 et H2 ôtées, le sucre a quitté l'Objectif et la barre ne montre plus de vivres. Forme d'avant : « ...rangs('H', 11) »)
+  assert.deepEqual(l.map(m => m.id), [...rangs('F', 6), ...rangs('G', 9), ...rangs('H', 11).slice(2), ...rangs('I', 10), ...rangs('J', 23), ...rangs('K', 7)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-163b.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

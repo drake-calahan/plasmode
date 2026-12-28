@@ -135,6 +135,9 @@ test('254 (c) 2 : la feuille du cœur porte le conseil et son bouton ; un touche
   assert.equal(feuille(v, q, { verrous: { cran: v.tic + 200, curiosite: -1, garde: -1 } }).decisions[1].inactif, undefined, 'le verrou d\'un autre réglage');
   const b = banc({ notions: [...TOUT, 'garde'] }); assert.equal(b.ctl.bouton('gardeForte'), false, 'sans la feuille du cœur'); b.clic([52, 52]); assert.equal(b.etat().feuille?.genre, 'coeur'); assert.equal(b.ctl.bouton('gardeForte'), true);
   assert.deepEqual(b.soumis, [{ type: 'regler', parametre: 'garde', valeur: FORTE }]); assert.deepEqual(b.etat().reglages, { garde: FORTE }); b.ctl.bouton('gardeForte'); assert.equal(b.soumis.length, 1, 'déjà choisie');
+  // (la réunion avec T2b-2, décision 245 c) à l'arrêt, il est tenu comme au panneau : rien ne part, le conseil s'en va, et le choix part une fois à la reprise ; sous son verrou, le refus dit combien il reste
+  const p = banc({ notions: [...TOUT, 'garde'] }); p.clic([52, 52]); p.ctl.bouton('pause'); assert.equal(p.etat().pause, true); assert.equal(p.ctl.bouton('gardeForte'), true); assert.deepEqual([p.soumis, p.etat().reglages, p.etat().reglagesTenus], [[], { garde: FORTE }, { garde: FORTE }]);
+  p.ctl.bouton('pause'); assert.deepEqual(p.soumis, [{ type: 'regler', parametre: 'garde', valeur: FORTE }]); p.ctl.bouton('pouls'); assert.equal(p.ctl.bouton('cran', 'garde', 0.6), false); assert.equal(typeof p.etat().refus?.detail, 'number');
 });
 
 test('254 (c) 3 : l\'heure de sortie ne s\'écrit plus, même quand tout son chemin est tenu et qu\'il va d\'un pas égal', () => {

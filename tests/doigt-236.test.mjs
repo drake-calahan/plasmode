@@ -2,6 +2,7 @@
 // les mains de l'écran (src/interface/controle.js, la carte entière, aux trois tailles) : le trait de la Lame dans les deux sens, les ciseaux de la parade, à 12 px près, le bruit d'un doigt du
 // dépôt (tests/aides/touchers.mjs). Borne : tous. Les autres gestes (Relier, le cœur, la Poussée, une épingle) se mesurent avec tools/sondes/doigt-236.mjs ; ils n'ont pas encore de borne.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

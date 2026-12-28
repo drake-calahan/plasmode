@@ -157,11 +157,11 @@ test('249 c, 8 : un flocon vide dit où il est, et quoi faire ; sa part est au d
   const q = chute(0); dits(q.texte, 'Flocon sous ton cœur vide : vises-en un autre', 'forme d\'avant : « Flocon de départ vide : − 7 S » : lequel, et quoi faire ?'); assert.match(q.vu[0], /^Le flocon sous ton cœur est vide : 7 S de moins/);
   dits(chute(3).texte, 'Flocon du bas vide : vises-en un autre');
   // (réuni avec T3-3, décision 245 b : son nom est sa place dans la boîte, le même toute la partie ; forme d'avant : vu de ton cœur, qui marche, « Flocon de gauche » quand ton cœur l'a quitté vers la droite)
-  // ton cœur a quitté le flocon du départ : il se nomme d'où il est, comme les autres ; au milieu de la boîte, aucun côté ne le montre, et son nom d'avant lui reste
+  // ton cœur a quitté le flocon du départ : il se nomme d'où il est, comme les autres. (T2b-2) Au milieu de la boîte : « du milieu » ; forme d'avant : « Flocon de départ »
   const loin = { coeurs: [{ x: 66, y: 52, tresor: [7, 0, 0], plafond: [15, 0, 0] }] }, P = [pouls({ flocons: { 0: 7, 3: 7 } }), pouls({ flocons: { 0: 7, 3: 7 }, ...loin }), pouls({ flocons: { 0: 7, 3: 7 }, ...loin }), pouls({ flocons: { 3: 7 }, gisements: vide(0), ...loin })];
-  const place = O => P.map((p, k) => (k === 3 ? { ...p, gisements: vide(0).map(g => ({ ...g, ...O[g.numero] })) } : p)); dits(jouer(P).at(-1).texte, 'Flocon de départ vide : vises-en un autre');
+  const place = O => P.map((p, k) => (k === 3 ? { ...p, gisements: vide(0).map(g => ({ ...g, ...O[g.numero] })) } : p)); dits(jouer(P).at(-1).texte, 'Flocon du milieu vide : vises-en un autre');
   dits(jouer(place({ 0: { x: 26, y: 52 }, 2: { x: 52, y: 20 } })).at(-1).texte, 'Flocon de gauche vide : vises-en un autre');
-  // un autre à gauche aussi, aussi loin que lui : aucun côté ne le montre
+  // un autre à gauche aussi, aussi loin que lui : aucun côté ne le montre, et son nom d'avant lui reste
   dits(jouer(place({ 0: { x: 30, y: 52 }, 2: { x: 26, y: 52 } })).at(-1).texte, 'Flocon de départ vide : vises-en un autre');
   // celui qui est sous ton cœur a déjà son nom : il ne dispute pas la droite à un autre, même quand ton cœur est une cellule à sa gauche
   const droite = GISEMENTS.map(g => (g.numero === 3 ? { ...g, x: 81, y: 42 } : { ...g })), D = o => pouls({ coeurs: [{ x: 51, y: 52, tresor: [7, 0, 0], plafond: [15, 0, 0] }], gisements: droite.filter(g => g.numero !== 1), ...o });

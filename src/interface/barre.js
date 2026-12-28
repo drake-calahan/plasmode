@@ -2,8 +2,9 @@
 // table d'ordres.js, à la place que la disposition lui garde (hud.js, places.cases), et la ligne d'aide de l'ordre armé avec [Annuler]. Elle ne lit
 // que l'état du contrôle et ne décide de rien : chaque case appelle controle.bouton. Un élément n'est réécrit que s'il change.
 import { CASES, SIGNE_ENVOYER, caseDe, pointsDe } from './ordres.js';
+import { presser } from './appui-bouton.js';
 import { insecable } from './textes/typographie.js';
-import { NOM_BARRE, ENVOYER, ANNULER, lameSansAppel, aideOrdre } from './textes/ordres.js';
+import { NOM_BARRE, ENVOYER, ANNULER, lameSansAppel, aideOrdre, lireOrdre } from './textes/ordres.js';
 
 /** Les couleurs de la barre (contrastes essayés : 4,5:1 pour les mots, 3:1 pour les bords ; tests/barre-s2c1.test.mjs). */
 export const COULEURS_BARRE = Object.freeze({
@@ -71,7 +72,6 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
   const montrer = (e, oui) => { if (e.hidden === oui) e.hidden = !oui; };
   const ecrire = (e, t) => { if (e.texteBarre !== t) { e.texteBarre = t; e.textContent = insecable(t); } };
   const attribut = (e, n, v) => { const c = (e.attributsBarre ??= {}); if (c[n] !== v) { c[n] = v; e.setAttribute(n, v); } };
-  const agir = (b, action) => b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
 
   const racine = creer('div', 'barreOrdres', 'barre-ordres');
   racine.style.cssText = 'pointer-events: none';   // (161 i) les trous entre les cases laissent passer le toucher
@@ -80,7 +80,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
   aide.setAttribute('role', 'status'); aide.setAttribute('aria-live', 'polite');
   annuler.setAttribute('type', 'button'); annuler.tabIndex = -1; annuler.textContent = insecable(ANNULER);
   annuler.style.minWidth = '44px'; annuler.style.minHeight = '44px';
-  agir(annuler, () => controle.bouton('annulerOrdre'));
+  presser(annuler, controle, () => controle.bouton('annulerOrdre'));
   if (avant !== null) { parent.insertBefore(racine, avant); parent.insertBefore(ligne, avant); } else { parent.appendChild(racine); parent.appendChild(ligne); }
   racine.hidden = true; ligne.hidden = true;
 
@@ -92,7 +92,8 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
     b.className = 'place ordre'; b.textContent = ''; b.hidden = false;
     b.setAttribute('type', 'button'); b.setAttribute('data-ordre', c.nom); b.tabIndex = -1;
     if (typeof b.removeAttribute === 'function') b.removeAttribute('aria-label');   // le mot de la case est son nom
-    if (repris === null) agir(b, () => controle.bouton('ordre', c.nom));
+    b.lireHud = lireOrdre(c.nom, c.mot);   // (245 c) l'appui long la lit, sans l'armer
+    if (repris === null) presser(b, controle, () => controle.bouton('ordre', c.nom));
     const signe = creer('span', 'signe', null, b), mot = creer('span', 'mot', null, b), touche = creer('span', 'touche', null, b);
     touche.setAttribute('aria-hidden', 'true'); touche.hidden = true; ecrire(touche, c.lettre ?? ''); ecrire(mot, c.mot); dessiner(document, signe, c.signe);
     const venir = ev => { if (ev?.pointerType !== 'touch') survolee = c.nom; }, partir = () => { if (survolee === c.nom) survolee = null; };

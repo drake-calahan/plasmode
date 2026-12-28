@@ -41,10 +41,10 @@ const MUTATIONS = [
   ['C3', 'son vrai cœur mort, celui qui compte se dit second', SI, 'q.compte ? 1 : 0, q.org); }', '0, q.org); }', [...coeur, 'tests/seconds-signes-204.test.mjs']],
   ['C4', 'il se dit second sans l\'être, à la première fois', SI, 'o.genre === \'secondAzur\' && o.rang === 0 ? SECOND_AZUR', 'o.genre === \'secondAzur\' ? SECOND_AZUR', [...coeur, 'tests/seconds-signes-204.test.mjs']],
   ['C5', 'né hors de ta vue, il n\'a pas de signe', SI, 'if (q.fin === \'ne\') secondIci(CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, 0, q.org);', '', [...coeur, 'tests/seconds-signes-204.test.mjs']],
-  ['C6', 'son cœur vu plus tôt est plein', SI, 'demander(\'coeurPerdu\', CLE_PERDU, \'creux\'', 'demander(\'coeurPerdu\', CLE_PERDU, \'coeur\'', coeur],   // (motif refondu, décision 241 c : sa marque est un signe, signes.js ; avant : tracée par lentilles.js) ; (motif refondu, décision 247)
+  ['C6', 'son cœur vu plus tôt est plein', SI, 'demander(\'coeurPerdu\', CLE_LUI, \'creux\'', 'demander(\'coeurPerdu\', CLE_LUI, \'coeur\'', coeur],   // (motif refondu, décision 241 c : sa marque est un signe, signes.js ; avant : tracée par lentilles.js) ; (motif refondu, décision 247)
   ['C7', 'il garde son cercle', LE, 'if (a.repere) cercleAzur(a);', 'cercleAzur(a);', [...coeur, 'tests/azur-u1.test.mjs']],   // (motif refondu, 241 c)
   ['C8', 'il est gris, comme une part coupée', SI, 'o.couleur = C.bleu; o.r = 8.5 * e; o.pres = 1;', 'o.couleur = C.gris; o.r = 8.5 * e; o.pres = 1;', [...coeur, 'tests/signes-parlants-241.test.mjs']],   // (motif refondu, 241 c)
-  ['C9', 'vu plus tôt, il est dans un rond, comme un des tiens', 'src/interface/signes.js', 'o.azur = o.cede = o.chezElle = true;', 'o.cede = o.chezElle = true;', coeur],
+  ['C9', 'vu plus tôt, il est dans un rond, comme un des tiens', 'src/interface/signes.js', 'const o = lui; o.azur = true;', 'const o = lui;', coeur],
   ['C10', 'il se touche plus loin que son losange', LE, 'a.perdu || a.signe ? demiPastille(RAYON_COEUR_VU * e, true, -1, e)', 'a.perdu || a.signe ? 4 * demiPastille(RAYON_COEUR_VU * e, true, -1, e)', ['tests/signes-parlants-241.test.mjs']],
   ['C11', 'son âge part du premier instant où tu l\'as vu', CP, 'quand[r] = tic; }', 'if (quand[r] < 0) quand[r] = tic; }', coeur],
   ['C12', 'son âge est celui d\'un autre de ses cœurs', CP, 'm.au = quand[r];', 'm.au = Math.max(...quand);', coeur],
@@ -67,7 +67,7 @@ const MUTATIONS = [
   ['P7', 'sa feuille ne le dit pas', A1, '...(cache ? [COEUR_PAS_EN_VUE] : []), ', '', coeur],
   ['P8', 'sa feuille le dit quand elle est à merci', HU, 'cache: r.souche === SOUCHE_AZUR && !aMerci && !r.aMerci && coeurCache(vue)', 'cache: r.souche === SOUCHE_AZUR && coeurCache(vue)', coeur],
   ['P9', 'au téléphone, la ligne courte ne le dit pas', VA, ' | (coeurCache(vue) ? 16 : 0)', '', coeur],
-  ['P10', 'la ligne courte garde « Son cœur »', A1, 'cache ? \'Cœur hors de vue, il\' : \'Son cœur\'', '\'Son cœur\'', coeur],
+  ['P10', 'la ligne courte dit un cœur en vue', A1, 'flocons === 1 ? (cache ?', 'flocons === 1 ? (false ?', coeur],   // (motif refondu, décision 253 d)
   ['L1', '« Les signes » décrivent encore un losange', TS, 'nom: \'Épingle bleue\'', 'nom: \'Épingle à tête en losange\'', signes],
   ['L2', 'ils ne montrent pas l\'épingle qu\'on voit', LS, 'tracerEpingle(c, L / 2, H / 2 + 14, 28, C.bleu, 1.2)', 'tracerEpingle(c, L / 2, H / 2 + 14, 28, C.or, 1.2)', [...signes, ...coeur]],
   ['L3', 'un cœur vu plus tôt y est plein', LS, 'coeurPerdu: losange(\'creux\', C.bleu)', 'coeurPerdu: losange(\'coeur\', C.bleu)', signes],

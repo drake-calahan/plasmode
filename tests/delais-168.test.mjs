@@ -68,13 +68,14 @@ test('168 (a) : deux Morsures annoncées, le conseil dit la première qui tombe,
   }
 });
 
-test('168 (a) : le conseil sorti trop tard, ou l\'annonce tombée, ne donne plus de délai ; sans un lieu montré, il attend', () => {
+// (refondu, décision 260 a, 6 : ce qui attend plus de six secondes ne sort plus ; forme d'avant : le conseil sortait à son tour, sans son délai)
+test('168 (a), 260 (a, 6) : le conseil resté trop longtemps derrière un autre ne sort pas ; à l\'écran quand l\'annonce tombe, il ne donne plus de délai ; sans un lieu montré, il attend', () => {
   const { monde, azur, joueur } = scene(), c = creerCarnetActe1({ lieu: 'contact' });
   assert.equal(deciderRivale(monde, azur.id, new Int32Array(8)), G.morsure);
   c.trame(lire(monde), 0); monde.evenements.length = 0;                      // le conseil du tic 0 est à l'écran : le sien attend son tour
   const t = azur.etatJ2.telegraphes.find(l => l.genre === G.morsure);
-  monde.tic = t.tEffet + 1; t.genre = 0; t.tEffet = -1; c.trame(lire(monde), DUREE_LIGNE);
-  assert.equal(conseil(c), 'Azur a visé ici. Double la cellule visée, ou coupe ce qui la nourrit.');
+  monde.tic = t.tEffet + 1; t.genre = 0; t.tEffet = -1; c.trame(lire(monde), DUREE_LIGNE); assert.ok(monde.tic > 60);
+  assert.equal(conseil(c), null);
   // à l'écran quand l'annonce tombe (partie, ou parée) : le dernier délai ne reste pas
   const s = scene(), d = creerCarnetActe1({ lieu: 'contact' });
   d.trame(lire(s.monde), 0); d.avancer(DUREE_LIGNE); deciderRivale(s.monde, s.azur.id, new Int32Array(8));

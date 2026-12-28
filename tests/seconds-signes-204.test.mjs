@@ -59,7 +59,7 @@ test('204-1, réunion, et 238 b : cinq parts dans leurs dix dernières secondes 
 });
 test('206 b, 3, réunion : trois signes au plus près du contact ; la part d\'Azur passe après ce que font tes bras et sa Morsure', () => {
   const contacts = [[66, 52, 1], [67, 52, 2]], gris = bloc(70, 50, 4, 4), q = pageDe(vue({ gris, contacts, vivres: [69, 54, 60, 32, 0, 0], seconds: [elle({ x: 71, y: 51 })], j2: { ...codeAzur(CORPS.length, AZUR.length + 16), contact: (x, y) => contacts.find(c => c[0] === x && c[1] === y)?.[2] ?? 0, intentionsAutres: [[2, F.GENRES_INTENTION.coupeEtrangere, 64, 52, 1, 350], [2, F.GENRES_INTENTION.morsure, 66, 54, 1, 330]] } }));
-  const T = q.signes.pose.filter(o => o.genre !== 'combat' && o.proche).map(o => o.genre); assert.ok(T.length <= 3, T.join()); assert.deepEqual(T.slice(0, 2), ['coupeAzur', 'morsureAzur']);
+  const T = q.signes.pose.filter(o => o.genre !== 'combat' && o.genre !== 'coeurAzur' && o.proche).map(o => o.genre); assert.ok(T.length <= 3, T.join()); assert.deepEqual(T.slice(0, 2), ['coupeAzur', 'morsureAzur']);   // (260 a, 4 : son losange se pose avant tout, sur son cœur ; forme d'avant : après eux)
   // ton bras arrêté tout contre elle : les deux se lisent. (Décision 241 a ; forme d'avant : sa pastille à lui gardait sa place, et elle se rangeait) Elle porte un compte : elle se pose d'abord, et son mot à lui se range à côté de son épingle, là où elle lui laisse la place (réunion de T2b-15 et T2b-16 ; forme d'avant : « de l'autre côté »)
   const bras = m => { m.services.push({ numero: 1, rang: 1, x0: 79, y0: 34, x1: 82, y1: 34, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: F.TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.causes.push(retenu(1, 'mur')); };
   const a = { epingles: [{ numero: 1, x: 82, y: 34, t0: 100 }] }, seul = signe(pageDe(vue({ ...a, gris: [] }), { modele: bras }), 'bras')[0], tous = pageDe(vue({ ...a, seconds: [elle()] }), { modele: bras }), [b] = signe(tous, 'bras'), [o] = signe(tous, 'part');
@@ -129,8 +129,9 @@ test('204-4, réunion, et 241 c : son cœur pressé dit où il en est à la sour
   // formes d'avant : un anneau doré tracé à part (ressenti.pression), et le losange juste au-dessus de lui, sans mot. En (80, 40), le mot a sa place aux trois tailles ; en (84, 60), à 823, ni le bord ni le contact ne la
   // lui laissent, et le signe se met à côté, tenu par un fil (signes-parlants-241)
   for (const [l, h] of TAILLES) {
-    const q = pageDe(vue({ gris: [], vivres: [80, 40, 300, 1, 0, 0], voies: [3, 6, 40, 0], presse: [80, 40, 3, 17, 16, 1] }), { l, h }), [o] = signe(q, 'coeurAzur'); assert.equal(q.s.ressenti.pression, null); assert.ok(o, `${l}`);
-    assert.deepEqual([o.compte, o.pas, net(o.texte)], [3, 6, 'À ta merci dans 3 s'], `${l}`); assert.ok(Math.abs(milieu(o) - o.ax) < 0.5 && Math.abs(o.y - o.ay) < 0.5, `${l} : sur son cœur`);
+    const q = pageDe(vue({ gris: [], vivres: [80, 40, 300, 1, 0, 0], voies: [3, 6, 40, 0], presse: [80, 40, 3, 17, 16, 1] }), { l, h }), [o] = signe(q, 'coeurAzur'), [m] = signe(q, 'motCoeur'); assert.equal(q.s.ressenti.pression, null); assert.ok(o && m, `${l}`);
+    // (260 a, 4) son mot est à lui seul, à côté ; forme d'avant : le mot et le losange d'un seul tenant, qui se rangeaient ensemble
+    assert.deepEqual([o.compte, o.pas, net(m.texte)], [3, 6, 'À ta merci dans 3 s'], `${l}`); assert.ok(o.x === o.ax && o.y === o.ay, `${l} : sur son cœur`);
   }
 });
 test('204, réunion : ce que la carte n\'écrit plus se dit au carnet : la fin d\'une part que tu as tranchée ou de la tienne, le compte qui retombe ; une fois', () => {

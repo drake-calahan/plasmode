@@ -6,6 +6,7 @@
 //       passe à la merci du joueur, au tic, par quelle voie (pression ou siège), le plus long compte de pas, l'issue ;
 // Mutations qui doivent faire échouer ces essais : la sonde qui lit la merci d'un autre attaquant ; le tic de la merci
 // pris à sa fin (fin au lieu de fin − 180) ; le naïf qui importe la logique ; le naïf qui ne mord jamais.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';

@@ -17,7 +17,7 @@ import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from '../src/interface/automates/politiques-ecran.js';
 import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
 import { partieEcranJ2, agreger36 } from '../tools/arene-ecran.mjs';
-import { sansS1 } from '../tools/moteurs/lieux-s1.js';
+import { sansS1, avant253 } from '../tools/moteurs/lieux-s1.js';
 import { donneesDe } from '../tools/sondes/usure-s1.mjs';
 import { mondeDe } from '../src/jeu/partie.js';
 import { pousseeUtile } from '../src/logique/poussee.js';
@@ -120,12 +120,16 @@ test('S1 § 2, I7 : sous les règles de S1, l\'arène à l\'écran gagne la grai
     const { couper: cd = 0, ...decidees } = r.decidees, { couper: cj = 0, ...jouees } = r.jouees;
     // (refondu, lot T2b-1a, décision 182 a : la partie du Détour change, et au tic 4 559 un Appel visé contre un mur y tombe trois fois, le manque que l'essai des
     // graines 3 et 7 admet depuis la décision 163 a : un seul, essayé trois fois, l'écran disant « mur » à chacune. Forme d'avant : « assert.deepEqual(jouees, decidees) »)
-    const appels = r.manquees.filter(m => m.type === 'appeler'); assert.ok(appels.length <= (nom === 'detour' ? 1 : 0), `${nom} : ${JSON.stringify(appels)}`);
-    for (const m of appels) assert.deepEqual(m.mots, ['mur', 'mur', 'mur'], `${nom} : ${JSON.stringify(m)}`);
-    assert.deepEqual({ ...jouees, appeler: jouees.appeler + appels.length }, decidees, nom);
+    // (refondu, lot T2b-17, décision 240 c : la loupe s'ouvre moins, la main de l'automate tire d'autres nombres, et la partie de Premier contact change : elle appelle un flocon contre une cellule
+    // d'Azur. Le glisser y ouvre la feuille d'Azur, où [Appel] attend, ou l'aperçu d'une Morsure ; l'automate ne lit pas cette feuille-là. Un seul, essayé trois fois. Forme d'avant : aucun hors du Détour)
+    const appels = r.manquees.filter(m => m.type === 'appeler'), dits = nom === 'detour' ? ['mur'] : nom === 'contact' ? ['rivale', 'mordre'] : []; assert.ok(appels.length <= (dits.length > 0 ? 1 : 0), `${nom} : ${JSON.stringify(appels)}`);
+    for (const m of appels) assert.ok(m.mots.length === 3 && m.mots.every(q => dits.includes(q)), `${nom} : ${JSON.stringify(m)}`);
+    // (décision 253 a : au dernier flocon d'Azur, le Scripté mord aussi ses cellules ; à la graine 1 de Premier contact, une Morsure sur dix, visée au bord, manque sa cellule. Forme d'avant : aucune)
+    const morsures = r.manquees.filter(m => m.type === 'mordre').length, autres = appels.length + morsures; assert.ok(morsures <= (nom === 'contact' ? 1 : 0), `${nom} : ${morsures} Morsures manquées`);
+    assert.deepEqual({ ...jouees, appeler: jouees.appeler + appels.length, ...(morsures > 0 ? { mordre: jouees.mordre + morsures } : {}) }, decidees, nom);
     const manquees = (r.coupes ?? []).filter(c => !c.jouee);
-    assert.equal(r.manques - appels.length, cd - cj, nom);
-    assert.equal(r.manques - appels.length, manquees.length, nom);
+    assert.equal(r.manques - autres, cd - cj, nom);
+    assert.equal(r.manques - autres, manquees.length, nom);
     assert.ok(manquees.every(c => c.traces === 3), `${nom} : ${JSON.stringify(manquees)}`);
     assert.ok(manquees.length < Math.max(1, cd), `${nom} : ${r.manques} coupes manquées sur ${cd}`);
   }
@@ -153,14 +157,17 @@ test('I7 (90 d) : agreger36 rend, par lieu et profil, la part de victoires, la r
 // décision 154 f) : ce n'est pas une coupe. Compté à part, un par partie au plus ; sous la conduite d'Azur de 171, la graine 7 du lieu livré en a un, au tic
 // 2 940. Tout autre refus compte encore. Forme d'avant : celui-ci comptait comme « une coupe refusée ».
 function partieAuCoeur(graine, donnees) {
-  let coeur = 0, avant = 0, dejaLa = 0;
-  const r = partieEcranJ2('contact', graine, { source: donneesDe('contact', donnees), voir: vue => {
+  let coeur = 0, avant = 0, dejaLa = 0, bute = 0;
+  // (décision 253 a : les données « libre », où les graines 3 et 7 ont été choisies, gardent aussi les flocons d'avant : 108 et 40 S par cellule)
+  const source = donneesDe('contact', donnees), r = partieEcranJ2('contact', graine, { source: donnees === 'libre' ? avant253(source) : source, voir: vue => {
     let n = 0; for (let i = 0; i < vue.N; i++) if (vue.proprio[i] === 2) n++;
-    for (let l = 0; l < EV_LIGNES; l++) { const b = l * EV_LARGEUR, E = vue.evenements; if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.couper && E[b + 2] === RAISONS.coeur && n < avant) coeur++; else if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.appeler && E[b + 2] === RAISONS.dejaLa) dejaLa++; }
+    for (let l = 0; l < EV_LIGNES; l++) { const b = l * EV_LARGEUR, E = vue.evenements; if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.couper && E[b + 2] === RAISONS.coeur && n < avant) coeur++; else if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.appeler && E[b + 2] === RAISONS.dejaLa) dejaLa++; else if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.pousser && E[b + 2] === RAISONS.rivaleDevant) bute++; }
     avant = n;
   } });
   assert.ok(dejaLa <= 1, `graine ${graine} : ${dejaLa} Appels vers un flocon déjà tenu`);
-  return { ...r, coeur, dejaLa, refus: { ...r.refus, autres: r.refus.autres - coeur - dejaLa } };
+  // (décision 253 a) Au dernier flocon d'Azur, le Scripté pousse vers son cœur ; quand ses cellules barrent la route, la règle refuse la Poussée avant de rien prendre, et l'écran dit
+  // « son chemin bute sur Azur » : ce n'est pas une coupe non plus. Forme d'avant : comptée comme « une coupe refusée ».
+  return { ...r, coeur, dejaLa, bute, refus: { ...r.refus, autres: r.refus.autres - coeur - dejaLa - bute } };
 }
 
 test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manqué, et tranchent depuis le bout de la rivale (Premier contact, graines 3 et 7)', () => {
