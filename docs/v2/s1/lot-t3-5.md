@@ -124,8 +124,8 @@ Relevé des deux : [t35-pas](releves/t35-pas.jsonl).
 
 **L'arrêt (f).** Toucher la case de son propre cœur efface son ordre. Cinq parties d'automate se sont perdues ainsi, un doigt tombé à côté. L'aperçu le dit maintenant avant (« il s'arrête ici, son ordre s'efface »), une ligne le dit après (« Ton cœur s'arrête ici »), et [Repartir] rend le même ordre.
 
-![Le cœur attend, à 823 × 707](captures/t3-5/coeur-attend-823.jpg)
-![Le cœur s'arrête, à 390 × 844](captures/t3-5/coeur-arret-390.jpg)
+![Le cœur attend, à 823 × 707](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t3-5/coeur-attend-823.jpg)
+![Le cœur s'arrête, à 390 × 844](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t3-5/coeur-arret-390.jpg)
 
 **Vu en chemin, au portrait** : « Aucun Appel : ton corps attend… » s'écrivait par-dessus toute ligne, sa croix, et la première ligne d'un aperçu. Il se tait maintenant dessous. Plus large, il a sa place, et rien ne change.
 

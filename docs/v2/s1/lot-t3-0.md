@@ -41,8 +41,8 @@ Limites. Une partie par taille : ce sont des défauts vus, pas des taux. J'avan�
 
 Ce qui marche : la Route, ses jalons, son trait, [Envoyer] et ses coches.
 
-![Trésor plein, cœur affamé, à 390](captures/t3-0/dedale-tresor-plein-390.jpg)
-![L'ordre du cœur est tombé, à 823](captures/t3-0/dedale-ordre-tombe-823.jpg)
+![Trésor plein, cœur affamé, à 390](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t3-0/dedale-tresor-plein-390.jpg)
+![L'ordre du cœur est tombé, à 823](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t3-0/dedale-ordre-tombe-823.jpg)
 
 ### Carmin, dans l'ordre où ses défauts gênent
 

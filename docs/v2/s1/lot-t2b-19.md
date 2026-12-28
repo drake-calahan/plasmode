@@ -76,21 +76,21 @@ La feuille d'Azur garde « S » : le reste de l'écran attend T6.
 
 À gauche avant, à droite maintenant ; la même partie, au même instant.
 
-![À 1400 : le cercle prend le bleu de son mot ; « 274 de sucre » ; « Trésor plein : touche une épingle, puis [Poussée] » ; « Cœur repu » n'est plus là](captures/t2b-19/cercle-1400.jpg)
+![À 1400 : le cercle prend le bleu de son mot ; « 274 de sucre » ; « Trésor plein : touche une épingle, puis [Poussée] » ; « Cœur repu » n'est plus là](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-19/cercle-1400.jpg)
 
-![À 823, le même instant : l'Objectif garde ses lignes, et l'autre panneau en rend deux](captures/t2b-19/cercle-823.jpg)
+![À 823, le même instant : l'Objectif garde ses lignes, et l'autre panneau en rend deux](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-19/cercle-823.jpg)
 
-![À 390, le même instant](captures/t2b-19/cercle-390.jpg)
+![À 390, le même instant](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-19/cercle-390.jpg)
 
-![« Usé contre un bras coupé d'Azur : − 3 S › », et « Tu perds ici dans 1 s »](captures/t2b-19/usure-1400.jpg)
+![« Usé contre un bras coupé d'Azur : − 3 S › », et « Tu perds ici dans 1 s »](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-19/usure-1400.jpg)
 
-![Au téléphone : « Trésor 15 / 15 S », et « sa cellule est morte, avance » ; à droite, un flocon vide sur deux lignes](captures/t2b-19/telephone-390.jpg)
+![Au téléphone : « Trésor 15 / 15 S », et « sa cellule est morte, avance » ; à droite, un flocon vide sur deux lignes](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-19/telephone-390.jpg)
 
-![La Lame dit quand un Appel se libère](captures/t2b-19/lame-1400.jpg)
+![La Lame dit quand un Appel se libère](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-19/lame-1400.jpg)
 
-![Les deux bulles neuves, une fois par campagne](captures/t2b-19/premieres-823.jpg)
+![Les deux bulles neuves, une fois par campagne](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-19/premieres-823.jpg)
 
-![La première tache jaune : une phrase au lieu de deux lignes](captures/t2b-19/tache-823.jpg)
+![La première tache jaune : une phrase au lieu de deux lignes](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-19/tache-823.jpg)
 
 ## 3. Les bornes
 

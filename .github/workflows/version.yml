@@ -1,7 +1,8 @@
 name: Version
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    # v1.2.3 : une version ; v2.0.0-avant.1 : une avant-version, qui ne prend pas la place de la dernière version
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-*']
 permissions:
   contents: write
 jobs:
@@ -18,6 +19,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/plasmode-*.zip \
+          avant=""; case "$GITHUB_REF_NAME" in *-*) avant="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/plasmode-*.zip $avant \
             --title "PLASMODE ${GITHUB_REF_NAME#v}" \
             --notes "Décompresse l'archive, puis double-clique sur Jouer.bat (Windows) ou lance ./jouer.sh (Linux, macOS). Manuel : docs/MANUEL.md. En ligne et sur mobile : https://drake-calahan.github.io/plasmode/"
