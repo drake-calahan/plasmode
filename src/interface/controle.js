@@ -1499,9 +1499,10 @@ export function creerControle({
     if (q.candidats.length === 0) return effet(() => ouvrirBras(m, w));
     return effet(() => { if (q.loupe) ouvrirLoupe(sx, sy, q.candidats); else ouvrirSous(sx, sy, w, { ...sel, candidats: q.candidats }, tout); });
   }
-  // dans la loupe, à son échelle : le doigt est-il sur une cellule d'un bras, et sur aucune des formes de ton corps ?
+  // dans la loupe, à son échelle : le doigt est-il sur une cellule d'un bras, sans rien d'autre à l'aimant que des formes de ton corps, et sur aucune d'elles ? (une rivale à l'aimant reste en puce, à la fiche de la forme)
   function brasSous(w, echelle, sel) {
-    const m = celluleDuBras(w, 0); return m >= 0 && relireBras(vue, m % vue.W, Math.floor(m / vue.W)).refus !== 'part' && formesSousLeDoigt(vue, w, echelle, sel.candidats.filter(c => c.genre === 'structure'), m, true).candidats.length === 0;
+    if (!sel.candidats.every(c => c.genre === 'structure')) return false;
+    const m = celluleDuBras(w, 0); return m >= 0 && relireBras(vue, m % vue.W, Math.floor(m / vue.W)).refus !== 'part' && formesSousLeDoigt(vue, w, echelle, sel.candidats, m, true).candidats.length === 0;
   }
   // la cellule de brasPres, si elle tient à un de tes cœurs ; −1 sinon
   // (un flocon ou une tache à l'aimant n'y change rien : la forme passait déjà avant eux, et la fiche du bras a [Appel ici])

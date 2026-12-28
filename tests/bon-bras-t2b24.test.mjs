@@ -72,10 +72,12 @@ test('T2b-24 : tout contre un bras, sur le sol, sous un doigt : ce bras, avec [A
   }
 });
 
-test('T2b-24 : ce qui passait avant passe encore : un flocon montré sous la cellule touchée appelle ; ton cœur, une épingle à l\'aimant gardent leur fiche', () => {
+test('T2b-24 : ce qui passait avant passe encore : un flocon montré sous la cellule touchée appelle ; ton cœur, une épingle à l\'aimant gardent leur fiche ; dans la loupe, une rivale reste en puce', () => {
   for (const t of DOIGTS) {
     const g = jouer(t, [61, 52], { gisements: [F0, F1, { numero: 2, x: 61, y: 52, reste: 200, resteInitial: 200 }] }); assert.deepEqual(g.soumis.map(c => [c.type, c.typeAppel]), [['appeler', 'gisement']], t[0]);
     assert.equal(resume(jouer(t, [55, 52])), 'feuille coeur', t[0]); assert.equal(resume(jouer(t, [61, 52], { epingles: [{ numero: 3, x: 61, y: 51, t0: 100 }] })), 'feuille epingle', t[0]);
+    // dans la loupe, une rivale à l'aimant : la fiche de la forme, comme avant, où la rivale est en puce ; celle du bras n'en a pas
+    const r = jouer(t, [58, 52], { etrangers: [[57, 53, 2]] }); assert.equal(resume(r), 'loupe', t[0]); dedans(r, [58.4, 52.02]); assert.deepEqual([resume(r), r.etat().feuille.puces.map(p => p.genre)], ['feuille structure', ['structure', 'rivale']], t[0]);
   }
 });
 

@@ -34,6 +34,7 @@ const MUTATIONS = [
   ['E4', 'une forme emporte aussi une part détachée', BR, 'return pas[i] >= 0 && vu[i] === 0;', 'return vu[i] === 0;', bon],
   ['E5', 'une forme emporte tout ce qui est de son côté', BR, 'if (!reste || vu[j] === 1) boule[j] = 1;\n', 'if (!reste || vu[j] === 1) boule[j] = 1;\n  if (part.loin) return vu[i] === 1;\n', bon],
   // L : qui le demande
+  ['L11', 'dans la loupe, une rivale à l\'aimant n\'est plus en puce', CT, "    if (!sel.candidats.every(c => c.genre === 'structure')) return false;\n", '', bon],
   ['L1', 'au toucher, une forme à l\'aimant passe avant ton bras, comme avant', CT, 'return lireFormes(sx, sy, w, sel, tout) ?? (', 'return (', bon],
   ['L2', 'à l\'appui long aussi', CT, '    const e = lireFormes(sx, sy, w, sel, sel); if (e !== null) { e.faire(); return true; }   // (T2b-24)\n', '', bon],
   ['L3', 'dans la loupe, la forme d\'à côté répond pour la cellule touchée', CT, " && brasSous(w, echelle, selection)) lireSol", " && false) lireSol", bon],
@@ -41,7 +42,7 @@ const MUTATIONS = [
   ['L5', 'la croix passe par la loupe', CT, "m, genre === 'croix' ? true : undefined)", 'm)', bon],
   ['L6', 'un flocon à l\'aimant rend le doigt à une forme plus loin', CT, 'const m = brasPres(w, true);', 'const m = brasPres(w);', bon],
   ['L7', 'une part détachée compte pour un bras', CT, ".refus !== 'part' ? m : -1; }", ".refus !== 'x' ? m : -1; }", bon],
-  ['L8', 'une épingle à l\'aimant cède aussi à ton bras', CT, "!sel.candidats.every(c => c.genre === 'structure')", "!sel.candidats.some(c => c.genre === 'structure')", bon],
+  ['L8', 'une épingle à l\'aimant cède aussi à ton bras', CT, "sel.candidats.length === 0 || !sel.candidats.every(", "sel.candidats.length === 0 || !sel.candidats.some(", bon],
   ['L9', 'sans forme sous le doigt, rien ne s\'ouvre', CT, 'if (q.candidats.length === 0) return effet(() => ouvrirBras(m, w));', 'if (q.candidats.length === 0) return effet(() => {});', bon],
   ['L10', 'une forme à l\'aimant seul n\'est plus en puce', CT, 'ouvrirSous(sx, sy, w, { ...sel, candidats: q.candidats }, tout);', 'ouvrirSous(sx, sy, w, { ...sel, candidats: q.candidats }, { ...sel, candidats: q.candidats });', bon],
 ];
