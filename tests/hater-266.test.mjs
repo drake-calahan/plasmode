@@ -63,6 +63,15 @@ test('266 (a) : un Appel qui revient (la Lame, une Poussée, [Lever]) est libre 
   }
 });
 
+// (vu en écrivant l'écran) par `depenser`, le prix entrait aux Échanges, que l'écran nomme « Pris par Azur », et au surplus, qui dit qu'un cœur sans Trésor a faim
+test('266 (a) : son prix est ta dépense, comme celle d\'une Poussée (198 c) : ni une perte, ni un échange ; le gain du pouls est celui de la même partie qui ne hâte pas', () => {
+  const lire = hate => {
+    const s = scene({ tresor: 9 }), l = []; bloquer(s, 1, 600); for (let t = 0; t < 180; t++) { if (hate && t === 70) soumettre(s.monde, { type: 'hater', org: 1, jeton: 1, s: 5 }); avancer(s.monde); const B = s.a.etat.bilan; if (t % 60 === 59) l.push([Array.from(B.termes.slice(0, 4)), B.surplus[0], Math.round(1e6 * B.arrondi[0])]); }
+    return { l, T: s.T(), brule: s.monde.brule[0] };
+  }, sans = lire(false), avec = lire(true);
+  assert.deepEqual(avec.l, sans.l); assert.ok(sans.l.some(x => x[1] !== 0), 'un vrai gain'); pres(avec.T, sans.T - 5); pres(avec.brule, sans.brule + 5, 'il brûle');
+});
+
 test('266 (a) : une épingle qui se pose, hâtée, se pose au tic suivant, où elle allait', () => {
   const s = scene(); verrouiller(s, 1, 60, 30, 20);
   soumettre(s.monde, { type: 'hater', org: 1, jeton: 1 }); avancer(s.monde); assert.equal(s.a.etat.intentions.length, 0); assert.equal(hates(s)[0].sorte, 1);
