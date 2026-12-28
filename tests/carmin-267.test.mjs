@@ -73,7 +73,9 @@ test('une ouverture reste le temps de la lire : trois mots par seconde, 6 s au m
 // ---------------------------------------------------------------- (6) l'Objectif touché redit l'ouverture (vu sur la vraie page : sa fiche disait encore « À la fin : un stock d'au moins 75 dans ton corps », ce qui est faux depuis 267 b)
 test('267 (b) : l\'Objectif touché dit la règle de La moisson, celle de son ouverture, et plus « À la fin »', () => {
   const debut = LIGNES_ACTE_II.find(l => l.id === 'carmin.debut').texte, f = feuilleObjectif({ type: 7, progres: 480, seuil: 75, reste: 3000 });
-  assert.equal(f.pourquoi[0], debut); assert.doesNotMatch(f.pourquoi.join(' '), /À la fin/); assert.deepEqual([f.vu.length, f.pourquoi.length], [2, 2]);
+  assert.equal(f.pourquoi[0], debut); assert.doesNotMatch(f.pourquoi.join(' '), /À la fin/); assert.equal(f.pourquoi.length, 2);
+  // (vu sur la vraie page, à 0:26, sans une colonie prise : « Avancement 56 % », quand la barre du panneau en montrait 12. L'avancement compte pour moitié les colonies que personne n'a entamées ; le panneau dit déjà ce qui manque)
+  assert.deepEqual(f.vu, ['Amasser un stock']); assert.deepEqual(feuilleObjectif({ type: 11, progres: 480, seuil: 20 }).vu.at(-1), 'Avancement 48 %');
   // la phrase est celle de La moisson : aucun autre lieu n'a un objectif de stock
   assert.deepEqual(readdirSync(new URL('../src/logique/lieux/', import.meta.url)).filter(n => n.endsWith('.json')).filter(n => lire(n.slice(0, -5)).objectif?.type === 'stock'), ['carmin.json']);
 });
