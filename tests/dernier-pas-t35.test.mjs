@@ -11,14 +11,14 @@ import * as COEUR from '../src/logique/coeur.js';
 import { mondeDe } from '../src/jeu/partie.js';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 
-/** Un monde dessiné par ses lignes : « # » un mur, « . » le sol, « o » le corps, « C » son premier cœur, « D » une cellule de plus à lire, « r » une rivale que tu vois. Dehors : x > `bord`, si l'objectif est d'en sortir ; `bord` null, un lieu sans sortie. */
-function dessiner(lignes, bord) {
+/** Un monde dessiné par ses lignes : « # » un mur, « . » le sol, « o » le corps, « C » son premier cœur, « D » une cellule de plus à lire, « r » une rivale que tu vois. Dehors : x > `bord`, si l'objectif est d'en sortir ; `bord` null, un lieu sans sortie ; `type`, un autre objectif sur la même zone. */
+function dessiner(lignes, bord, type = 'sortie') {
   const W = lignes[0].length, H = lignes.length, monde = creerMonde({ largeur: W, hauteur: H, graine: 1, nutriments: 2, notions: ['appel', 'deplacerCoeur'] });
   installerRegles(monde, { structures: false }); monde.etat.acte = 2; const L = monde.L, org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } }); let c = -1, d = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (lignes[y][x] === '#') monde.mur[y * L + x] = 1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ('oCD'.includes(lignes[y][x])) { const i = y * L + x; naitre(monde, org, i, 1); if (lignes[y][x] === 'C') c = i; if (lignes[y][x] === 'D') d = i; }
   if (lignes.some(l => l.includes('r'))) { const rivale = creerCorps(monde, { nom: 'rivale', surcharges: { gExploratrice: 0 } }); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (lignes[y][x] === 'r') naitre(monde, rivale, y * L + x, 1); }
-  COEUR.placerCoeur(monde, org, c); org.revele.fill(1); if (bord !== null) monde.etat.lieu = { objectif: { type: 'sortie', zone: { cx: bord - 1000, cy: 2, rayon: 1000.4 } } };
+  COEUR.placerCoeur(monde, org, c); org.revele.fill(1); if (bord !== null) monde.etat.lieu = { objectif: { type, zone: { cx: bord - 1000, cy: 2, rayon: 1000.4 } } };
   return { monde, org, L, c, d, H: org.etat.coeurs[0], ou: i => [i % L, (i - i % L) / L], de: (x, y) => y * L + x };
 }
 /** La cellule où va son cœur envoyé en (x, y), depuis la cellule `c`. */
@@ -38,8 +38,11 @@ test('261 (a) : de plusieurs cellules dehors, la plus proche de lui par son corp
 });
 test('261 (a) : l\'endroit demandé dedans, un lieu sans sortie, ou un autre cœur que le premier : comme avant, la cellule la plus proche, et il attend s\'il y est', () => {
   const E = ['##########', '#........#', '#ooC.....#', '#...o....#', '##########']; assert.deepEqual(but(dessiner(E, null), 7, 1), [4, 3], 'plus proche d\'un pas'); assert.deepEqual(but(dessiner(E, null), 5, 1), [3, 2], 'aussi loin : il attend'); assert.deepEqual(but(dessiner(E, 3), 5, 1), [4, 3]);
-  assert.deepEqual(but(dessiner(E, 3), 3, 1), [3, 2], 'dedans');
+  assert.deepEqual(but(dessiner(E, 3), 3, 1), [3, 2], 'dedans'); assert.deepEqual(but(dessiner(E, 3, 'tenir'), 5, 1), [3, 2], 'un autre objectif, sur une zone');
   const m = dessiner(['##########', '#Co......#', '#..D.....#', '#...o....#', '##########'], 3); assert.deepEqual(but(m, 5, 1, m.d), [3, 2]);
+});
+test('261 (a) : déjà dehors, il ne s\'arrête pas là : il va au bout de son corps, comme avant', () => {
+  const m = dessiner(['##########', '#ooooCoo.#', '##########'], 3); assert.deepEqual(but(m, 8, 1), [7, 1]); assert.deepEqual(pas(m, 8, 1, 2), [[6, 1], [7, 1]]);
 });
 test('261 (a) : l\'endroit demandé est dans son corps : il y va, par son chemin ; fermée par une rivale, la cellule dehors ne casse pas l\'ordre ; sans passage, l\'ordre est refusé, comme avant', () => {
   const m = dessiner(['##########', '#ooCooo..#', '#...o....#', '##########'], 3); assert.deepEqual(but(m, 6, 1), [6, 1]);

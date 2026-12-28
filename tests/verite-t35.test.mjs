@@ -80,7 +80,7 @@ test('254 (c) 1 : ses mots, à l\'Objectif ouvert et plié et à la feuille du c
 test('259 (b) : « Lève-le » ne se dit que quand il gagne deux pas : un Tenir qui pousse à plein, et plus de 25 pas à faire ; dit, il reste tant que ce Tenir se nomme ; sous [Garde Forte], qui partage, aucun Tenir ne se nomme', () => {
   const S = creerSortie(ZONE), lit = (de, a, pointes) => { const q = marche(S, de, a, t => LENT(de - 600 + t), { ordres: [[TENIR, pointes]], bout: 90 }); return [q.allure, q.leve]; };
   assert.deepEqual([lit(600, 780, 299), lit(790, 810, 300), lit(820, 900, 12)], [[L.tenir, false], [L.tenir, true], [L.tenir, true]]);
-  assert.deepEqual(lit(910, 1000, 0), [L.vide, false], 'il ne pousse plus'); assert.deepEqual(lit(1010, 1100, 299), [L.tenir, false], 'nommé de nouveau, il recommence');
+  assert.deepEqual(lit(910, 950, 0), [L.vide, false], 'il ne pousse plus, et plus de 25 pas restent'); assert.deepEqual(lit(960, 1100, 299), [L.tenir, false], 'nommé de nouveau, il recommence');
   assert.deepEqual([marche(creerSortie(ZONE), 600, 780, LENT, { ordres: [[TENIR, 200], [TENIR, 150]], bout: 90 })].map(q => [q.allure, q.leve]), [[L.tenirs, true]], 'à deux, leurs pointes s\'ajoutent');
   const pres = x0 => { const q = marche(creerSortie(ZONE), 600, 780, () => 0, { ordres: [[TENIR, 600]], bout: 90, x0 }); return [q.pas, q.leve]; }; assert.deepEqual([pres(55), pres(56)], [[26, true], [25, false]]);
   assert.deepEqual([FORTE, MOYENNE, FAIBLE].map(garde => { const q = marche(creerSortie(ZONE), 600, 780, LENT, { ordres: [[TENIR, 600]], bout: 90, garde }); return [q.allure, q.leve]; }), [[L.vide, false], [L.tenir, true], [L.tenir, true]]);
