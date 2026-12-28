@@ -11,8 +11,8 @@ const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}
 // ---------------------------------------------------------------- (1) le cran de départ
 test('267 (c) : le cran de départ du joueur sur toute colonie se lit au lieu ; sans la donnée, [Piller], comme avant ; celui de la rivale n\'en dépend pas', () => {
   const crans = d => { const m = chargerLieu(d, { graine: 1 }); return [1, 2].map(o => [...new Set(m.organismes[o].retenue)]); };
-  const nu = lire('carmin'); delete nu.retenueDepart; assert.deepEqual(crans(nu), [[2], [2]]);
-  for (const v of [0, 1, 2]) assert.deepEqual(crans(avec({ retenueDepart: v })), [[v], [2]]);
+  const nu = lire('carmin'); delete nu.retenueDepart; assert.equal(nu.rivales[0].retenue, 1, 'Carmin, elle, a le sien : [Récolter]'); assert.deepEqual(crans(nu), [[2], [1]]);
+  for (const v of [0, 1, 2]) assert.deepEqual(crans(avec({ retenueDepart: v })), [[v], [1]]);
   for (const v of [3, -1, true, '1', null]) assert.throws(() => verifierLieu(avec({ retenueDepart: v })), /lieu : retenueDepart/, JSON.stringify(v));
   assert.throws(() => verifierLieu({ ...lire('detour'), retenueDepart: 1 }), /lieu : retenueDepart/, 'sans colonie, la donnée ne veut rien dire');
 });
