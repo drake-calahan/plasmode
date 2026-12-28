@@ -4,6 +4,7 @@
 // de la fiche qui ouvre un devis ou une question est pressé, et ce qui s'ouvre est lu de même. Rien n'est confirmé : la partie reste celle du Scripté.
 //   node tools/conteneur.mjs tools/banc/fiches-254.mjs --largeur 390 --hauteur 844 --images finies --requete "mute&touch&banc&campagne=1&lieu=contact&graine=4461&automate=scripte&vitesse=0&dpr=0.5"
 //   environnement : LIEU (contact), TICS (600,1500,3000), TAILLES (390x844,360x740,412x915), SORTIE (un fichier .jsonl), CELLULES (6 : cellules du corps essayées), IMAGES (un dossier : une image par fiche et par taille)
+//   SOL=1 (T2b-25) : le doigt touche aussi le sol à côté de chaque chose (« sol, … ») ; `marque` : là où [Appel ici] ira, et si la carte y est nue, à la pointe et à la tête de la goutte (la fiche, un bouton ou une plaque ne la couvrent pas)
 //   node tools/banc/fiches-254.mjs --resumer a.jsonl [b.jsonl …]     par taille : les fiches ouvertes, leurs boutons, ceux qui se voient, et ceux qui manquent, par fiche
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -46,6 +47,21 @@ const CIBLES = n => `(async () => {
   for (let r = 0; r < vue.gisements.length / T.GI_LARGEUR; r++) { const b = r * T.GI_LARGEUR; if (vue.gisements[b + T.GI_RESTE] > 0) mettre('flocon', vue.gisements[b + T.GI_X], vue.gisements[b + T.GI_Y]); }
   for (const role of ['objectif', 'economie', 'addition', 'menace', 'pouls']) { const e = document.querySelector('.hud [data-role="' + role + '"]'); if (e && !e.hidden && e.getClientRects().length) { const r = e.getBoundingClientRect(); l.push([role, Math.round(r.left + r.width / 2), Math.round(r.top + Math.min(20, r.height / 2))]); } }
   return l; })()`;
+// (T2b-25) Dans la page : le sol libre et vu à côté de chaque chose de ton corps ou du sol (forme, cœur, site, organe, colonie, cellule du corps), de 5 à 10 px de son bord, loin des épingles et des flocons ; [quoi, x, y]
+const SOLS = n => `(async () => {
+  const V = window.__v2, vue = V.vue(), W = vue.W, T = await import('/src/interface/lecteur-trame.js'), E = await import('/src/interface/vue-ecran.js'), S = await import('/src/interface/selection.js'), l = [], o0 = V.versEcran(0.5, 0.5), e = V.versEcran(1.5, 0.5).x - o0.x, EP = V.epingles();
+  const pres = (quoi, cx, cy, rayon) => { let but = null, m = Infinity; const R = Math.ceil(rayon + 14 / e); for (let y = Math.max(1, cy - R); y <= Math.min(vue.H - 2, cy + R); y++) for (let x = Math.max(1, cx - R); x <= Math.min(W - 2, cx + R); x++) {
+      if (vue.proprio[y * W + x] !== 0 || vue.revele[y * W + x] !== 1 || E.gisementDe(vue, y * W + x) >= 0 || S.floconDessine(vue, x + 0.5, y + 0.5, null) !== null || EP.some(q => Math.hypot(q.x - x, q.y - y) * e < 40)) continue;
+      const d = Math.max(0, Math.hypot(x - cx, y - cy) - rayon) * e; if (d < 5 || d > 10 || Math.abs(d - 7) >= m) continue; const p = V.versEcran(x + 0.5, y + 0.5), c = document.elementFromPoint(p.x, p.y); if (!c || c.tagName !== 'CANVAS') continue; m = Math.abs(d - 7); but = [quoi, Math.round(p.x), Math.round(p.y)]; } if (but !== null) l.push(but); };
+  for (let k = 0; k < T.CO_LIGNES; k++) { const b = k * T.CO_LARGEUR; if (vue.coeurs[b + T.CO_X] >= 0) pres('sol, cœur', vue.coeurs[b + T.CO_X], vue.coeurs[b + T.CO_Y], S.RAYON_COEUR_GONFLE); }
+  if (vue.sitesOrgane) for (let r = 0; r < T.SG_LIGNES; r++) { const q = E.siteDe(vue, r); if (q !== null) pres(q.etat <= T.ETATS_SITE.mur ? 'sol, site' : 'sol, organe', q.x, q.y, S.RAYON_SITE); }
+  if (vue.retenue) for (let r = 0; r < T.GI_LIGNES; r++) { const b = r * T.GI_LARGEUR; if (vue.gisements[b + T.GI_NUMERO] >= 0 && vue.retenue[r * T.RE_LARGEUR + T.RE_CRAN] >= 0) pres('sol, colonie', vue.gisements[b + T.GI_X], vue.gisements[b + T.GI_Y], Math.max(0.5, T.rayonDe(vue.gisements[b + T.GI_TENU_RAYON]))); }
+  for (let r = 0; r < T.ST_LIGNES; r++) { const b = r * T.ST_LARGEUR; if (vue.structures[b + T.ST_TYPE] !== 0 && vue.structures[b + T.ST_X] >= 0) pres('sol, forme ' + vue.structures[b + T.ST_TYPE], vue.structures[b + T.ST_X], vue.structures[b + T.ST_Y], 0.5); }
+  const C = []; for (let i = 0; i < vue.N; i++) if (vue.proprio[i] === 1) C.push(i); for (let k = 0; k < ${n} && C.length > 0; k++) { const i = C[Math.floor((k + 0.5) * C.length / ${n})]; pres('sol, corps', i % W, Math.floor(i / W), 0.5); }
+  return l; })()`;
+// (T2b-25) Dans la page : là où [Appel ici] de la fiche ouverte ira, et ce qui couvre sa goutte, à la pointe et à la tête ; null sans lui
+const MARQUE = `(async () => { const e = window.__v2.controle(), c = e.feuille?.sol?.cible ?? null; if (c === null || e.fantome || e.question) return null; const S = await import('/src/interface/selection.js'), p = window.__v2.versEcran(c.x + 0.5, c.y + 0.5);
+  const sur = y => { const q = document.elementFromPoint(p.x, y); return q === null ? 'hors' : q.tagName === 'CANVAS' ? null : (q.closest('[data-role]') ?? q).getAttribute('data-role') || q.className || q.tagName; }; return { x: Math.round(p.x), y: Math.round(p.y), pointe: sur(p.y), tete: sur(p.y - S.TETE_JALON) }; })()`;
 const PLUS_LOIN = Object.freeze(['remplacerEpingle', 'poussee', 'retracter', 'trancher', 'deplacerCoeur', 'morsure', 'troc', 'tribut', 'recoudre']);
 
 export default async function (a) {
@@ -59,7 +75,7 @@ export default async function (a) {
   const lire = async () => { await images(3); return a.eval(LIRE); };
   const fermer = async () => { for (let k = 0; k < 4; k++) { const e = await a.eval('(() => { const e = window.__v2.controle(); return !!(e.feuille || e.question || e.fantome || e.loupe || e.lame || e.pouls); })()'); const p = await a.eval(`(() => { const p = document.querySelector('.hud [data-role="panneau-pouls"]'); return !!p && !p.hidden && p.getClientRects().length > 0; })()`); if (!e && !p) return; await a.key('keyDown', 'Escape', 'Escape', 27); await a.key('keyUp', 'Escape', 'Escape', 27); await images(2); } };
   // IMAGES : un dossier ; la première fiche de chaque nom, à chaque taille, y est prise en image
-  const prises = new Set(), noter = async (tic, T, quoi, voie, o) => { n++; const cle = `${T.join('x')}-${LIEU}-${nomFiche(o).replace(/[^\w]+/g, '-')}`;
+  const prises = new Set(), noter = async (tic, T, quoi, voie, o) => { n++; const cle = `${T.join('x')}-${LIEU}-${`${quoi.startsWith('sol') ? 'sol ' : ''}${nomFiche(o)}`.replace(/[^\w]+/g, '-')}`;
     if (env.IMAGES && !prises.has(cle)) { prises.add(cle); mkdirSync(env.IMAGES, { recursive: true }); writeFileSync(`${env.IMAGES}/${cle}.png`, Buffer.from((await a.send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')); }
     const ligne = JSON.stringify({ lieu: LIEU, graine, tic, taille: T.join('x'), quoi, voie, ...o }); if (F) appendFileSync(F, `${ligne}\n`); else console.log(ligne); };
   for (const tic of TICS) {
@@ -68,10 +84,11 @@ export default async function (a) {
     for (const T of TAILLES) {
       await a.send('Emulation.setDeviceMetricsOverride', { width: T[0], height: T[1], deviceScaleFactor: 1, mobile: true }); await a.sleep(400); await images(4); await fermer();
       const vus = new Set();
-      for (const [quoi, x, y] of await a.eval(CIBLES(Number(env.CELLULES || 6)))) {
+      const N = Number(env.CELLULES || 6); for (const [quoi, x, y] of [...await a.eval(CIBLES(N)), ...(env.SOL ? await a.eval(SOLS(N)) : [])]) {
         await a.click(x, y); await a.sleep(60); let o = await lire();
         if (o.loupe) { await a.click(x, y); await a.sleep(60); o = await lire(); }
         if (o.genre !== null || o.question || o.devis || o.pouls) {
+          if (env.SOL) { o.marque = await a.eval(MARQUE); for (let k = 0; k < 10 && o.marque !== null && (o.marque.pointe !== null || o.marque.tete !== null); k++) { await a.sleep(100); o.marque = await a.eval(MARQUE); } }   // la carte glisse à l'ouverture
           await noter(tic, T, quoi, [], o);
           for (const b of o.boutons) if (b.dans === 'feuille' && !b.inactif && PLUS_LOIN.includes(b.nom) && !vus.has(`${o.genre} ${b.nom}`)) {
             vus.add(`${o.genre} ${b.nom}`); await fermer(); await a.click(x, y); await a.sleep(60); await images(2);
