@@ -55,6 +55,10 @@ test('T2b-24 : dans la loupe, la cellule touchée d\'un bras ouvre sa fiche, la 
     const b = jouer(t, [56, 52], { epingles: [{ numero: 1, type: 1, x: 60, y: 52 }], gisements: [F0, F1, { numero: 2, x: 58, y: 52, reste, resteInitial: 200 }] }); assert.equal(resume(b), 'loupe', ou(t, reste));
     dedans(b, [57, 52]); assert.equal(resume(b), 'feuille branche', ou(t, reste)); assert.deepEqual([b.soumis, b.lances], [[], []], ou(t, reste)); assert.ok(b.etat().feuille.puces.some(p => p.genre === 'structure' && p.numero === 7), ou(t, reste));
   }
+  // Azur en puce : sa feuille garde la cellule touchée dans la loupe, et non le flocon qui serait à l'aimant sur la carte
+  const azur = [53, 54, 55].map(y => [57, y, 2]), b = jouer(DOIGTS[0], [56, 52], { epingles: [{ numero: 1, type: 1, x: 60, y: 52 }], etrangers: azur, gisements: [F0, F1, { numero: 2, x: 60, y: 55, reste: 200, resteInitial: 200 }] });
+  assert.equal(resume(b), 'loupe'); dedans(b, [57, 52]); assert.equal(resume(b), 'feuille branche'); const k = b.etat().feuille.puces.findIndex(p => p.genre === 'rivale'); assert.ok(k >= 0, 'Azur est en puce'); b.ctl.bouton('puce', k);
+  const { x, y, cible } = b.etat().feuille.sol; assert.deepEqual([x, y, cible], [57, 52, { x: 57, y: 52, typeAppel: 'etendue' }]);
 });
 
 test('T2b-24 : une cellule que la forme emporte ouvre la fiche de la forme, comme avant : la loupe ne prend pas la place d\'une réponse juste', () => {

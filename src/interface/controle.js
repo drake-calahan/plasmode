@@ -1125,10 +1125,10 @@ export function creerControle({
   let brasLu = null, brasCle = '';
   function relireBras(v, x, y) { const cle = `${Math.floor(v.tic / 10)} ${x} ${y}`; if (cle !== brasCle) { brasCle = cle; brasLu = lireBras(v, x, y); } return brasLu; }
   // (T2b-24) `C` : ce que l'aimant tient d'autre là, en puces, comme à la fiche d'une forme : le doigt visait peut-être l'un d'eux (J2-55)
-  function ouvrirBras(m, w, C = []) {
+  function ouvrirBras(m, w, C = [], echelle = camera.echelle) {
     const x = m % vue.W, y = (m - x) / vue.W, b = relireBras(vue, x, y); if (b.refus === 'part') { dire('corps'); return; }
     const u = Math.floor(w.x), v = Math.floor(w.y), c = vue.proprio[v * vue.W + u] === JOUEUR ? recoudreIci(w, camera.echelle) : cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
-    ouvrirFeuille({ genre: 'branche', x, y }, C.slice(0, PUCES)); if (C.length > 0) garderSol(w, camera.echelle);
+    ouvrirFeuille({ genre: 'branche', x, y }, C.slice(0, PUCES)); if (C.length > 0) garderSol(w, echelle);
     feuille = { ...feuille, ...b, ...(c === null ? null : { sol: { x: u, y: v, cible: c, flocon: -1, proche: true } }) };
   }
   // (172 b, 1) la rivale d'un glisser douteux, sa peau et la tienne sous le doigt `w` ; null sans doute, ou là où la Morsure est fermée
@@ -1449,7 +1449,7 @@ export function creerControle({
   // Un toucher hors de toute forme, au point du monde w : l'Appel sur le sol, la tache ou le flocon révélé ; rien dehors, sur
   // un mur, ni sur son corps, sauf sur un flocon révélé : une cellule de son disque, ou le cercle que la lentille dessine
   // (rayon + ½, floconDessine) ; sans l'aimant, qui n'attire que depuis le dehors.
-  function lireSol(w, echelle, croix = false, C = []) {
+  function lireSol(w, echelle, croix = false) {
     const x = Math.floor(w.x), y = Math.floor(w.y);
     if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H)) return effet(() => dire('dehors'));
     const i = y * vue.W + x, p = vue.proprio[i];
@@ -1458,7 +1458,7 @@ export function creerControle({
       // (257) un flocon vide n'appelle plus rien, et tout ton corps relié ouvre la feuille de son bras. Forme d'avant : l'Appel y partait, au milieu d'un trou étroit aussi, et le reste disait « C'est ton corps »
       const c = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w);
       if (c !== null && montre(c)) return lireAppel(c);
-      return lireRecoudre(w) ?? (celluleDuBras(w, 0) < 0 ? effet(() => dire('corps')) : effet(() => ouvrirBras(i, w, C)));
+      return lireRecoudre(w) ?? (celluleDuBras(w, 0) < 0 ? effet(() => dire('corps')) : effet(() => ouvrirBras(i, w)));
     }
     const pres = croix ? -1 : brasPres(w); if (pres >= 0) return effet(() => ouvrirBras(pres, w));   // tout contre un bras, sous un doigt
     return lireAppel(cibleAppel(vue, w.x, w.y, echelle, aimant(), w));
@@ -1615,7 +1615,7 @@ export function creerControle({
       if (tranchable(choisi) && ouverte('coupe')) { parer(choisi); return; }   // (215 d)
       if (k !== null) { k.faire(); dernierToucher = null; } else if (r !== null) ouvrirRivale(r, w, echelle, selection.candidats);
       else if ((!choisi || choisi.genre === 'rivale') && toucherDouteux(w, echelle, selection.candidats, false)) return;   // (164 a)
-      else if (j2 && choisi?.genre === 'structure' && brasSous(w, echelle, selection)) lireSol(w, echelle, false, selection.candidats).faire();   // (T2b-24) la cellule touchée, et non la forme d'à côté
+      else if (j2 && choisi?.genre === 'structure' && brasSous(w, echelle, selection)) ouvrirBras(Math.floor(w.y) * vue.W + Math.floor(w.x), w, selection.candidats, echelle);   // (T2b-24) la cellule touchée, et non la forme d'à côté
       else if (choisi) { ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES)); garderSol(w, echelle); direCoeurTenu(choisi); }
       else lireSol(w, echelle).faire();
       return;
