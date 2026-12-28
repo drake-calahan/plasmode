@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh j-att 4901 5000 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t36.mjs G-G --places unmi+garde+prix0,ligne --jeux sud-phrase-relais-t78-d30-l70-pare-coud-fuit-juste-s90 --joueurs attend
