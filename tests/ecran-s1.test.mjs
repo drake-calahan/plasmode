@@ -21,10 +21,14 @@ test('S1-07 : en portrait (369 × 905), Le détour et Carmin, 1 500 tics : aucun
   for (const lieu of ['detour', 'carmin']) assert.deepEqual(jouerEcran(lieu, { largeur: 369, hauteur: 905, duree: 1500 }).interdits, [], lieu);
 });
 
-test('S1-06 : Carmin, graine 1, à chaque fin de pouls (120, plus que les 100 trames du cahier) : bandeau = panneau = champ 49, la perte affichée ; la carte de fin dit la même valeur', () => {
-  const S = de('carmin').stock;
-  assert.ok(S.pouls >= 100, String(S.pouls));
-  assert.equal(S.egaux, S.pouls); assert.ok(S.pertes > 0); assert.equal(S.pertesDites, S.pertes); assert.equal(S.carte, true);
+test('S1-06 : Carmin, graines 1 et 6, à chaque fin de pouls (90 par partie, 180 : plus que les 100 trames du cahier) : bandeau = panneau = champ 49, la perte affichée ; la carte de fin dit la même valeur', () => {
+  // (refondu, lot T3-6, décision 256 : La moisson finit à 9:00, une partie n'a plus que 90 pouls ; les 100 trames du cahier se prennent sur deux graines. Forme d'avant : la graine 1 seule, « S.pouls >= 100 »)
+  let pouls = 0;
+  for (const g of [1, 6]) {
+    const S = de('carmin', g).stock; pouls += S.pouls; assert.equal(S.pouls, 90, `graine ${g}`);
+    assert.equal(S.egaux, S.pouls); assert.ok(S.pertes > 0); assert.equal(S.pertesDites, S.pertes); assert.equal(S.carte, true);
+  }
+  assert.ok(pouls >= 100, String(pouls));
 });
 
 test('S1-06 : Carmin, graine 6, les petites pertes aussi (46 pouls sur 120 sous 0,5 P, tus avant)', () => {

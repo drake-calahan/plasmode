@@ -552,7 +552,8 @@ test('159 (c) : ton cœur dégagé (merciLeve, son sort retiré du champ 24), l\
 
 test('S1-06 : la carte de fin de Carmin dit le P stocké, la valeur du champ 49 que montrait le bandeau ; un lieu sans P n\'a pas la ligne', () => {
   const fin = o => carteFinLieuModele({ rang: LIEUX_CAMPAGNE.indexOf('carmin'), cause: 'stockInsuffisant', tic: 7200, pic: 400, ...o }).lignes;
-  assert.ok(fin({ stockP: 58.4 }).includes('P stocké 58 sur 100 à la fin.'), fin({ stockP: 58.4 }).join(' | '));
+  assert.ok(fin({ stockP: 58.4 }).includes('P stocké 58 sur 90 à la fin.'),   // (décision 263, lot T3-6 ; avant, « sur 100 »)
+    fin({ stockP: 58.4 }).join(' | '));
   assert.ok(!fin({}).some(l => /P stocké/.test(l)));
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /ecranJ2\.fin\(\{ \.\.\.carte, .*stockP: /, 'la page la passe à la carte');
 });

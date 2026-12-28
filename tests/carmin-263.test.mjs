@@ -4,7 +4,7 @@
 //   (3) le lieu livré est celui qui a été jugé : la partie 4901, gardée avec ses ordres, s'y rejoue sans rustine ;
 //   (4) le lieu d'avant reste entier (avant263) : les parties et les relevés d'avant s'y rejouent ;
 //   (5) les phrases disent 90 P et 0:00, et ce que les parties gagnées ont montré.
-// Mutations : tools/sondes/mutations-263.mjs.
+// Mutations : tools/sondes/mutations-t36.mjs (J1 à J29).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

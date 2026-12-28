@@ -2,18 +2,19 @@
 // (tests/donnees/), leurs empreintes et leurs sauvegardes ont été joués sans les données `service`, `usure`, `jetonsJoueur`
 // ni la notion `priorite` (lot S1-1a), ni `siege` à l'objectif, ni `riposte10`, ni la notion `tenir` (lot S1-1b), ni
 // `tresorMinJoueur` (lot S1-1c), ni `pousseChoisie` ni
-// `usureMorsure` (lot S1-1f, décisions 154 a et e), ni `coeurFixe` (décision 155 c), ni `coeurCourt` (décision 230 c), ni `conduite` (décision 162), ni `ordres` ni les notions `route` (tâche S1-2a1) et `relier` (tâche S1-2a2), ni, à l'acte I, `deplacerCoeur` (tâche S1-2a2), ni `suite` à l'objectif du Détour (lot T2b-12, décision 226 a), ni les deux flocons de Premier contact que change la décision 253 (a) (lot T2b-2) ; ils se rejouent au bit près sur sansS1(lieu), partout où un essai ou un harnais (Node, Chromium,
+// `usureMorsure` (lot S1-1f, décisions 154 a et e), ni `coeurFixe` (décision 155 c), ni `coeurCourt` (décision 230 c), ni `conduite` (décision 162), ni `appelDeCoupe` (décision 264 d), ni `ordres` ni les notions `route` (tâche S1-2a1) et `relier` (tâche S1-2a2), ni, à l'acte I, `deplacerCoeur` (tâche S1-2a2), ni `suite` à l'objectif du Détour (lot T2b-12, décision 226 a), ni les deux flocons de Premier contact que change la décision 253 (a) (lot T2b-2) ; ils se rejouent au bit près sur sansS1(lieu), partout où un essai ou un harnais (Node, Chromium,
 // WebKit) relit un lieu livré pour les rejouer. Sans import : ce module se charge aussi dans une page.
 // La copie passe par JSON (un lieu est fait d'entiers, de textes, de tableaux et d'objets) : une copie par structuredClone
 // change la forme cachée des objets du lieu, et le redessin de l'écran passait de 52 à 212 octets sur la même partie
 // (tests/ecran-allocations.test.mjs).
 /** Une copie de `lieu` sans les données ni la notion du sprint S1 (paire A) : la règle « max » du J1. */
 export function sansS1(lieu) {
-  const { service, usure, jetonsJoueur, riposte10, tresorMinJoueur, pousseChoisie, usureMorsure, coeurFixe, coeurCourt, appelDroit, conduite, ordres, ...reste } = lieu, d = JSON.parse(JSON.stringify(reste));
+  const { service, usure, jetonsJoueur, riposte10, tresorMinJoueur, pousseChoisie, usureMorsure, coeurFixe, coeurCourt, appelDroit, conduite, appelDeCoupe, ordres, ...reste } = lieu, d = JSON.parse(JSON.stringify(reste));
   for (const c of ['notions', 'aides']) if (Array.isArray(d[c])) d[c] = d[c].filter(n => n !== 'priorite' && n !== 'tenir' && n !== 'route' && n !== 'relier' && !(n === 'deplacerCoeur' && lieu.acte !== 2));
   if (d.objectif && d.objectif.siege !== undefined) delete d.objectif.siege;
   if (d.objectif && d.objectif.suite !== undefined) delete d.objectif.suite;   // (lot T2b-12, décision 226 a) la fin des vingt secondes au Détour
   if (lieu.nom === 'contact') return avant253(d);
+  if (lieu.nom === 'carmin') return avant263(d);   // (lot T3-6) ses journaux sont d'avant la décision 256
   if (lieu.nom === 'dedale') d.curiositeDepart = 1;   // (lot T3-1, décision 230 f) rien n'y part seul
   return d;
 }
@@ -35,10 +36,10 @@ export function avant253(lieu) {
  */
 export function avant263(lieu) {
   if (lieu.nom !== 'carmin') return lieu;
-  const d = JSON.parse(JSON.stringify(lieu)), parCellule = { 0: 23, 1: 55, 2: 55 };
-  for (const g of d.gisements) { if (parCellule[g.numero] !== undefined) g.parCellule = parCellule[g.numero]; if (g.numero === 5) { g.x = 80; g.y = 30; } }
+  const d = JSON.parse(JSON.stringify(lieu)), sucre = { 0: 23, 1: 55, 2: 55 };
+  for (const g of d.gisements) { if (sucre[g.numero] !== undefined) g.parCellule = sucre[g.numero]; if (g.numero === 5) { g.x = 80; g.y = 30; } }
   for (const c of ['ordres', 'jetonsJoueur', 'coeurFixe', 'coeurCourt', 'coupeAnnoncee', 'appelDeCoupe', 'prixCoupe']) delete d[c];
-  d.notions = d.notions.filter(n => n !== 'deplacerCoeur'); d.aides = d.aides.filter(n => n !== 'tenir' && n !== 'relier'); d.curiositeDepart = 1;
+  d.aides = d.aides.filter(n => !['tenir', 'relier', 'deplacerCoeur'].includes(n)); d.curiositeDepart = 1;
   for (const r of d.rivales) { r.jetons = 4; delete r.curiositeDepart; }
   d.fin = 7210; d.objectif = { type: 'stock', k: 1, quantite: 100, colonies: 60, a: 7200 }; d.objectifVariante = { type: 'stock', k: 1, quantite: 90, colonies: 60, a: 5400 };
   return d;

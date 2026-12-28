@@ -60,6 +60,8 @@ test('263 (d) : la place `ligne` est le lieu en ligne au bit près, son but à l
 test('263 : la place jugée, écrite en nombres, est le lieu livré, champ par champ ; `ligne` est celui d\'avant', () => {
   const avant = process.env.PLACES; process.env.PLACES = JSON.stringify(placeDe('unmi+garde+prix0'));
   let course; try { course = T34.lieuDe('course'); } finally { if (avant === undefined) delete process.env.PLACES; else process.env.PLACES = avant; }
+  // (la sonde ouvre [Cœur] parmi les notions, le lieu parmi ses aides, comme Premier contact : le chargeur les ouvre ensemble)
+  course.notions = course.notions.filter(n => n !== 'deplacerCoeur'); course.aides.push('deplacerCoeur');
   assert.deepEqual(course, T34.lieuDe('livre')); assert.deepEqual(T34.lieuDe('livre'), JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8')));
   assert.equal(T34.lieuDe('base').objectif.quantite, 100);
 });

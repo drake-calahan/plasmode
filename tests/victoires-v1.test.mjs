@@ -256,7 +256,7 @@ test('V1 (b) : la feuille Dévorer / Épargner s\'ouvre d\'elle-même à la merc
 // des données du lieu. La victoire à La lampe passe par la carte « Fin de l'acte I » (page.js : le dernier lieu de l'acte I
 // gagné), qui dit à son tour ce qui l'a donnée.
 // Mutations qui doivent faire échouer ces essais : ISSUES.finDatee rendu à « Fin datée » ; la ligne « Pour gagner » retirée
-// d'un lieu ; un chiffre écrit à la main qui ne suit plus les données (3 flocons, 1:30, 100 P, 60 P) ; la ligne de victoire
+// d'un lieu ; un chiffre écrit à la main qui ne suit plus les données (3 flocons, 1:30, 90 P, 60 P) ; la ligne de victoire
 // tue à La lampe.
 import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
 import { carteFinModele, carteFinActeModele } from '../src/interface/hud.js';
@@ -324,7 +324,8 @@ test('V1 (c) : chaque victoire dit ce qui l\'a donnée, sans « Pour gagner »',
   // (refondu au lot S1-1b, décision 153 b ; forme d'avant : « ['Azur est épargnée, ou n'a plus de cellule.'] »)
   assert.deepEqual(gagne('contact'), ['Azur n\'a plus de cellule.']);
   assert.deepEqual(gagne('dedale'), ['Ton cœur de départ est sorti.']);
-  assert.deepEqual(gagne('carmin'), ['Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.']);
+  // (décision 264 e, lot T3-6 : le but de 263, à l'heure de l'écran ; forme d'avant : « ['Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.'] »)
+  assert.deepEqual(gagne('carmin'), ['À 0:00, tu avais tes 90 P en stock, et tes 2 colonies au-dessus de 60 P.']);
   for (const l of ['eveil', 'detour', 'contact', 'dedale', 'carmin']) {
     assert.ok(!gagne(l).some(x => x.startsWith('Pour gagner')), l);
     assert.equal(carteFinLieuModele({ rang: rangLieu(l), cause: 'objectif', tic: 1, pic: 1 }).titre, 'Objectif tenu');

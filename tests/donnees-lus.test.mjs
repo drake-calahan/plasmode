@@ -153,7 +153,7 @@ test('L3-4 (J3-81 b) : Carmin a sa politique écran ; COMMANDES_CARMIN est ce qu
   assert.equal(typeof PE.creerPolitiqueEcran('carmin', { cran: 0, sansCiterne: true }).decider, 'function');
 });
 
-// J3-90 pour Carmin, graine 1, la partie entière (la fin du lieu, 7 210, + 10 tics) : comme l'essai du Dédale. La partie
+// J3-90 pour Carmin, graine 1, la partie entière (la fin du lieu, 5 410 depuis la décision 263, 7 210 avant) : comme l'essai du Dédale. La partie
 // se perd (le Scripté de Carmin ne gagne aucune graine, J3-64 0/10, lot-l3-3.md) : l'ombre est jugée sur toute la partie.
 // Mesuré au lot (prototype) : 38 décisions, 0 écart ; la partie perdue au tic 7 200 (stockInsuffisant).
 // Mutations : la vue observée sans les sites (champ 41), sans les épingles des rivales (24) ou sans le cran noté (38).
@@ -205,6 +205,9 @@ test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de 
       vusChamps.add(c);
     }
   }
+  // (refondu, lot T3-6, décision 263 : à la graine 1 du lieu livré, les conditions du second chemin et du bras à rendre ne sont pas réunies, et le champ 15 n'y est pas lu ; il l'est au lieu d'avant, que ce fichier joue
+  // aussi. Forme d'avant : la seule partie du lieu livré)
+  for (const cles of partieCarmin1('libre').lus.values()) for (const k of cles) vusChamps.add(champDe[k]);
   assert.deepEqual([...champsLU].filter(c => !vusChamps.has(c)), [], 'chaque champ de LU est lu');
   // seuil « aucun champ lu hors de l'écran » (partie 5, J3-90), hors les exceptions nommées (LU_HORS_ECRAN, au directeur)
   const nommes = new Set((PC.LU_HORS_ECRAN ?? []).map(e => e.champ));

@@ -197,12 +197,12 @@ test('157 e : une marche ne se date (champ 48, EC_EFFET) que si le cœur va marc
   assert.ok(dates - renourris > 2 * renourris, `${dates} dates, ${renourris} d'un cœur renourri avant l'heure`);
 });
 
-test('155 c : la règle écrite, lue sur la mesure (docs/v2/s1/releves/155-coeur-fixe.jsonl) : le cœur reste en place à l\'Éveil, au Détour et à La lampe ; 191 a : à Premier contact et au Dédale aussi, sur la demande du joueur, son ordre du Cœur y étant ouvert', () => {
+test('155 c : la règle écrite, lue sur la mesure (docs/v2/s1/releves/155-coeur-fixe.jsonl) : le cœur reste en place à l\'Éveil, au Détour et à La lampe ; 191 a et 256 : à Premier contact, au Dédale et à Carmin aussi, son ordre du Cœur y étant ouvert', () => {
   // (refondu, décision 191 a ; forme d'avant : Premier contact, où le Scripté perdait la graine 3, gardait la marche ; rejugé sur 200 graines, à part, sans perte ;
-  // Le dédale, sur docs/v2/s1/releves/191-coeur-acte2.jsonl. Carmin garde la marche : [Cœur] n'y est pas ouvert)
+  // Le dédale, sur docs/v2/s1/releves/191-coeur-acte2.jsonl. Carmin gardait la marche tant que [Cœur] n'y était pas ouvert ; la décision 256, lot T3-6, l'ouvre, et la mesure y est celle du jugement, t36-jugement.jsonl)
   // (première écriture, avant la reprise de l'épingle sur la part déliée, 155 f : posée aux quatre lieux)
   const releve = readFileSync(new URL('../docs/v2/s1/releves/155-coeur-fixe.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
   const verdicts = Object.fromEntries(releve.filter(l => l.verdict).map(l => [l.lieu, l.adoptee]));
   assert.deepEqual(verdicts, { eveil: true, detour: true, contact: false, lampe: true });
-  for (const nom of ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin']) assert.equal(lire(nom).coeurFixe === 1, verdicts[nom] === true || nom === 'contact' || nom === 'dedale', nom);
+  for (const nom of ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin']) assert.equal(lire(nom).coeurFixe === 1, verdicts[nom] === true || nom === 'contact' || nom === 'dedale' || nom === 'carmin', nom);
 });

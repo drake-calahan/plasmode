@@ -38,7 +38,8 @@ test('245 (b) : chaque flocon a un nom à lui dans son lieu, celui de sa place d
     // (réuni avec T2b-2, décision 253 a) celui du centre n'a plus que 312 S : il n'est plus riche. Formes d'avant : « riche », puis « de gauche », que le joueur confondait avec « tout à gauche », celui du départ
     contact: ['de gauche', 'du haut à gauche', 'du milieu', 'de droite', 'du haut', 'du bas'],
     lampe: ['du haut', 'du haut à gauche', 'de droite', 'du bas', 'de gauche', 'du haut à droite', 'du bas à gauche'],
-    carmin: ['de gauche', 'du haut à gauche', 'du bas à gauche', 'riche', 'de droite', 'du haut à droite', 'du bas à droite', 'colonie de gauche', 'colonie du bas'],
+    // (refondu, lot T3-6, décision 256 : trois autres flocons y portent 1 105 S, celui du centre n'est plus le seul riche. Forme d'avant : « riche »)
+    carmin: ['de gauche', 'du haut à gauche', 'du bas à gauche', 'du milieu', 'de droite', 'du haut à droite', 'du bas à droite', 'colonie de gauche', 'colonie du bas'],
     dedale: ['du milieu', 'de droite', 'de gauche', 'riche', 'tout en haut', 'du bas', 'tout à gauche', 'du bas à gauche', 'du haut à gauche', 'du haut'],
   });
   for (const nom of LIEUX) assert.equal(new Set(noms[nom]).size, noms[nom].length, `${nom} : deux flocons, deux noms`);
