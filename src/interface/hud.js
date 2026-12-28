@@ -545,7 +545,7 @@ function travailBandeau(b) {
   let t = TRAVAUX_BANDEAU.get(b);
   if (t === undefined) {
     t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''],
-      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', etape: '', temps: '', issue: '', pastilles: { faites: 0, total: 0 }, progres: 0 },
+      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', etape: '', temps: '', issue: '', pastilles: { faites: 0, total: 0 }, progres: 0, retenu: false },
       economie: { surplus: '', ton: 'attente', addition: '', tresor: null, jauge: 0, appels: '', puces: { delie: null }, stockP: null, pourri: null, plein: null, nutriments: false } };
     TRAVAUX_BANDEAU.set(b, t);
   }

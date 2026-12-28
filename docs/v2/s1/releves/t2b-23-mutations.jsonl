@@ -16,7 +16,7 @@
 {"table":"t2b23","id":"D2","nom":"une cellule meurt à zéro","tests":5,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"D3","nom":"la mort dite un pas trop loin","tests":5,"echecs":3,"prise":true,"invalide":false}
 {"table":"t2b23","id":"D4","nom":"la fin que dit le pouls ne compte plus","tests":5,"echecs":1,"prise":true,"invalide":false}
-{"table":"t2b23","id":"D5","nom":"un compte qui redescend a une fin","tests":5,"echecs":0,"prise":false,"invalide":false}
+{"table":"t2b23","id":"D5","nom":"un compte qui redescend a une fin","tests":5,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"D6","nom":"le mot de la carte dit les six pas","tests":5,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"D7","nom":"sa phrase dit les six pas","tests":5,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"F1","nom":"« Tes 7 coupes »","tests":10,"echecs":3,"prise":true,"invalide":false}
@@ -26,10 +26,10 @@
 {"table":"t2b23","id":"F5","nom":"ce que ta Morsure a tué ne se dit pas","tests":10,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"F6","nom":"ta Morsure est dite deux fois","tests":10,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"F7","nom":"une parade qui l'a affamée est dite une coupe","tests":10,"echecs":1,"prise":true,"invalide":false}
-{"table":"t2b23","id":"F8","nom":"l'heure de ta parade passe à une coupe","tests":10,"echecs":0,"prise":false,"invalide":false}
+{"table":"t2b23","id":"F8","nom":"l'heure de ta parade passe à une coupe","tests":10,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"F9","nom":"« 6 s » d'un cœur qui a cédé avant","tests":10,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"F10","nom":"ta Morsure absente de la première ligne","tests":10,"echecs":1,"prise":true,"invalide":false}
-{"table":"t2b23","id":"F11","nom":"il a cédé, et la carte crédite la faim","tests":10,"echecs":0,"prise":false,"invalide":false}
+{"table":"t2b23","id":"F11","nom":"il a cédé, et la carte crédite la faim","tests":10,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H1","nom":"la merci refermée, le lieu ne finit plus","tests":9,"echecs":5,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H2","nom":"à 0:00, la merci ne retient rien","tests":9,"echecs":6,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H3","nom":"répondu dans la dernière seconde, c'est perdu","tests":9,"echecs":2,"prise":true,"invalide":false}
@@ -37,7 +37,7 @@
 {"table":"t2b23","id":"H5","nom":"une merci ouverte après 0:00 prolonge le lieu","tests":9,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H6","nom":"la merci d'une autre rivale le retient aussi","tests":9,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H7","nom":"retenu sans rien à choisir","tests":9,"echecs":1,"prise":true,"invalide":false}
-{"table":"t2b23","id":"H8","nom":"son cœur mort, le lieu attend encore","tests":9,"echecs":0,"prise":false,"invalide":false}
+{"table":"t2b23","id":"H8","nom":"son cœur mort, le lieu attend encore","tests":9,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H9","nom":"un compte qui monte retient la fin","tests":9,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H10","nom":"l'écran l'annonce une seconde trop tard","tests":6,"echecs":2,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H11","nom":"à 0:00, « le lieu est perdu »","tests":6,"echecs":2,"prise":true,"invalide":false}
@@ -54,6 +54,9 @@
 {"table":"t2b23","id":"H22","nom":"toute merci passée se dit à 0:00","tests":6,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H23","nom":"la partie dure plus que son lieu","tests":6,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"H24","nom":"au téléphone, le doigt traverse la barre","tests":6,"echecs":1,"prise":true,"invalide":false}
+{"table":"t2b23","id":"H25","nom":"au téléphone couché, le panneau couvre [Dévorer]","tests":7,"echecs":1,"prise":true,"invalide":false}
+{"table":"t2b23","id":"H26","nom":"son aperçu ouvert, le panneau revient dessus","tests":7,"echecs":1,"prise":true,"invalide":false}
+{"table":"t2b23","id":"H27","nom":"la feuille de la merci cache toute menace","tests":7,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"L1","nom":"une plaie ne se voit pas","tests":9,"echecs":2,"prise":true,"invalide":false}
 {"table":"t2b23","id":"L2","nom":"le sol sous une cellule est haché","tests":9,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"L3","nom":"le sol que tu ne vois pas est haché","tests":9,"echecs":1,"prise":true,"invalide":false}
@@ -68,6 +71,7 @@
 {"table":"t2b23","id":"L12","nom":"la souris n'en dit rien","tests":9,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"L13","nom":"sa première fois ne se dit pas","tests":9,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"L14","nom":"le signe neuf décale les bits de la campagne","tests":9,"echecs":1,"prise":true,"invalide":false}
+{"table":"t2b23","id":"L15","nom":"la page « Les signes » la nomme sans la montrer","tests":5,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"R1","nom":"aucun cœur ne se rend","tests":9,"echecs":6,"prise":true,"invalide":false}
 {"table":"t2b23","id":"R2","nom":"le tien aussi se rendrait à elle","tests":9,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"R3","nom":"il se rend sans que tu puisses choisir","tests":9,"echecs":1,"prise":true,"invalide":false}
@@ -86,7 +90,7 @@
 {"table":"t2b23","id":"V8","nom":"au téléphone, presser ne se dit plus","tests":7,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"V9","nom":"au téléphone, le compte dit six","tests":7,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b23","id":"V10","nom":"ce qui la mène à 0:00 ne se dit plus","tests":7,"echecs":1,"prise":true,"invalide":false}
-{"table":"t2b23","id":"V11","nom":"« 6 » finit une ligne et « s » commence l'autre","tests":7,"echecs":0,"prise":false,"invalide":false}
+{"table":"t2b23","id":"V11","nom":"« 6 » finit une ligne et « s » commence l'autre","tests":7,"echecs":1,"prise":true,"invalide":false}
 {"table":"163b","id":"H7","nom":"le flocon de plus dit d'un cœur pressé","tests":6,"echecs":1,"prise":true,"invalide":false}
 {"table":"163b","id":"J10","nom":"la ligne dite d'une victoire en pressant son cœur (forme d'avant)","tests":14,"echecs":2,"prise":true,"invalide":false}
 {"table":"163b","id":"J11","nom":"la ligne dite d'Azur sans plus une cellule","tests":14,"echecs":1,"prise":true,"invalide":false}
@@ -104,7 +108,7 @@
 {"table":"t2b16","id":"C13","nom":"il mange de nouveau, et le compte à rebours court encore","tests":30,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b16","id":"C14","nom":"une seconde de trop","tests":30,"echecs":4,"prise":true,"invalide":false}
 {"table":"t2b16","id":"J1","nom":"il en faut autant que sa tenue","tests":36,"echecs":4,"prise":true,"invalide":false}
-{"table":"t2b16","id":"V6","nom":"son cœur hors de vue et sans flocon, le panneau ne le dit pas","tests":30,"echecs":0,"prise":false,"invalide":false}
+{"table":"t2b16","id":"V6","nom":"son cœur hors de vue et sans flocon, le panneau ne le dit pas","tests":7,"echecs":2,"prise":true,"invalide":false}
 {"table":"t2b18","id":"F18","nom":"un mot de bras cherche sa place à côté de lui","tests":15,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b19","id":"F5","nom":"l'enceinte passe devant l'épingle bleue","tests":15,"echecs":1,"prise":true,"invalide":false}
 {"table":"t2b19","id":"K1","nom":"l'Objectif redit du sucre","tests":12,"echecs":1,"prise":true,"invalide":false}

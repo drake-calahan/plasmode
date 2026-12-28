@@ -64,6 +64,7 @@ const MUTATIONS = [
   ['L12', 'la souris n\'en dit rien', SI, '?? cercleSous(x, y) ?? plaieSous(x, y) ??', '?? cercleSous(x, y) ??', plaie],
   ['L13', 'sa première fois ne se dit pas', SI, "o.genre === 'plaie' ? PLAIE : ", '', plaie],
   ['L14', 'le signe neuf décale les bits de la campagne', PR, "'mur', 'grise', 'plaie']);", "'plaie', 'mur', 'grise']);", plaie],
+  ['L15', 'la page « Les signes » la nomme sans la montrer', 'src/interface/legende-signes.js', '  plaie: c => hacherSol(c, SOL_FERME, SOL_FERME.length, 6, CADRE, 1, C.plaie),\n', '', ['tests/signes-clavier-204.test.mjs']],
   // C : le relevé
   ['C1', 'une parade se compte comme une coupe', CP, 'if (paree) { C.parades++; C.pareesTuees += cellules; }', '', carte],
   ['C2', 'toute coupe pendant son annonce est une parade', CP, 'monde.travail.portait[0] === 1 && tient(monde, cible) === 0;', 'monde.travail.portait[0] === 1;', carte],

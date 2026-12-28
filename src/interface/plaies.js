@@ -2,7 +2,7 @@
 // rien ne le montrait : un joueur neuf a attendu la sienne dix-sept secondes en regardant si « la porte était rouverte ». Le sol fermé est haché, et son mot dit dans combien il s'ouvre (signes.js).
 // Les cases sont celles de la règle, au tic même (champ 53, PL_SOL_EN_PLAIE), libres, et que le joueur voit ; le temps vient du champ 28, une ligne par coupe : sur six parties, 98 cases sur 100 s'ouvrent au
 // tic que dit leur ligne (docs/v2/s1/lot-t2b-23.md) ; les autres sont sous deux plaies à la fois.
-import { versEcranDans } from './camera.js';
+import { PointEcran, versEcranDans } from './camera.js';
 import { CI_PREMIERE, CI_LIGNES, MC_LARGEUR, PL_SOL_EN_PLAIE, VIDE } from './lecteur-trame.js';
 
 /** Une hachure toutes les deux cases en diagonale ; le rayon d'une case de la tache, en cases. */
@@ -33,9 +33,19 @@ class Cases {
 /** Une plaie : le tic où elle se ferme, ses cases que le joueur voit, et leur milieu, en cases. */
 class Plaie { constructor() { this.fin = 0; this.n = 0; this.x = 0.5; this.y = 0.5; } }
 
+const COIN = new PointEcran();
+/** Un sol fermé, les `n` premières cases de T sur une maille large de W : sa tache, puis ses hachures. La carte, et la page « Les signes » (legende-signes.js). */
+export function hacherSol(ctx, T, n, W, camera, e, couleur) {
+  const c = camera.echelle; ctx.setLineDash(PLEIN);
+  ctx.fillStyle = TACHE; ctx.beginPath(); for (let k = 0; k < n; k++) { const x = T[k] % W, y = (T[k] - x) / W; versEcranDans(camera, 2 * x + 1, 2 * y + 1, COIN, 0.5); ctx.moveTo(COIN.x + RAYON * c, COIN.y); ctx.arc(COIN.x, COIN.y, RAYON * c, 0, TAU); } ctx.fill();
+  ctx.strokeStyle = couleur; ctx.lineWidth = 1.3 * e; ctx.beginPath();
+  for (let k = 0; k < n; k++) { const x = T[k] % W, y = (T[k] - x) / W; if ((x + y) % PAS !== 0) continue; versEcranDans(camera, 2 * x + 1, 2 * y + 1, COIN, 0.5); ctx.moveTo(COIN.x - c / 2, COIN.y + c / 2); ctx.lineTo(COIN.x + c / 2, COIN.y - c / 2); }
+  ctx.stroke();
+}
+
 /** Les plaies d'une partie : `lire(vue)` à chaque image, une trame déjà lue ne se relit pas ; `n` et `lignes`, celles qui se voient ; `cases`, leur sol ; `tracer(ctx, camera, e, couleur)`. Sans allocation. */
 export function creerPlaies() {
-  const cases = new Cases(), toutes = Array.from({ length: CI_LIGNES }, () => new Plaie()), lignes = [], coin = { x: 0.5, y: 0.5 }; let lue = null, tic = -1;
+  const cases = new Cases(), toutes = Array.from({ length: CI_LIGNES }, () => new Plaie()), lignes = []; let lue = null, tic = -1;
   const S = {
     cases, lignes, n: 0,
     lire(vue) {
@@ -52,14 +62,8 @@ export function creerPlaies() {
       for (let r = 0; r < CI_LIGNES; r++) { const q = toutes[r]; if (q.n === 0) continue; q.x /= q.n; q.y /= q.n; lignes.push(q); S.n++; }
       return S;
     },
-    /** Le sol fermé : sa tache, puis ses hachures. */
-    tracer(ctx, camera, e, couleur) {
-      if (cases.n === 0) return; const W = lue.W, c = camera.echelle, T = cases.t; ctx.setLineDash(PLEIN);
-      ctx.fillStyle = TACHE; ctx.beginPath(); for (let k = 0; k < cases.n; k++) { const x = T[k] % W, y = (T[k] - x) / W; versEcranDans(camera, 2 * x + 1, 2 * y + 1, coin, 0.5); ctx.moveTo(coin.x + RAYON * c, coin.y); ctx.arc(coin.x, coin.y, RAYON * c, 0, TAU); } ctx.fill();
-      ctx.strokeStyle = couleur; ctx.lineWidth = 1.3 * e; ctx.beginPath();
-      for (let k = 0; k < cases.n; k++) { const x = T[k] % W, y = (T[k] - x) / W; if ((x + y) % PAS !== 0) continue; versEcranDans(camera, 2 * x + 1, 2 * y + 1, coin, 0.5); ctx.moveTo(coin.x - c / 2, coin.y + c / 2); ctx.lineTo(coin.x + c / 2, coin.y - c / 2); }
-      ctx.stroke();
-    },
+    /** Le sol fermé, à l'écran. */
+    tracer(ctx, camera, e, couleur) { if (cases.n > 0) hacherSol(ctx, cases.t, cases.n, lue.W, camera, e, couleur); },
   };
   return S;
 }
