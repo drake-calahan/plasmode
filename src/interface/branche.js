@@ -98,6 +98,7 @@ export function partTouchee(vue, r, wx, wy) {
  * Une cellule de deux formes n'en porte qu'une au champ 4 : l'écran en oublie parfois une, et la loupe demande.
  */
 export function formeEmporte(vue, r, part, i) {
+  if (part === null) return false;   // toutes ses cellules sont données à une autre au champ 4 (selection.js) : l'écran ne sait pas
   const { W, N, structure, proprio } = vue, pas = pasDuCoeur(vue), t = tamponsDe(N), { file, vu, boule } = t, cellules = []; let porte = false, reste = false;
   for (let j = 0; j < N; j++) if (structure[j] === r + 1 && proprio[j] === JOUEUR) { cellules.push(j); if (pas[j] === 0) porte = true; }
   if (porte && !part.loin) return false;   // elle porte ton cœur, touchée tout contre lui : elle ne se rend pas

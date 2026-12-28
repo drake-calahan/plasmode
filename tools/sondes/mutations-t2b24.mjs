@@ -34,6 +34,7 @@ const MUTATIONS = [
   ['E3', 'une forme n\'emporte que ses propres cellules', BR, 'return pas[i] >= 0 && vu[i] === 0;', 'return boule[i] === 1;', bon],
   ['E4', 'une forme emporte aussi une part détachée', BR, 'return pas[i] >= 0 && vu[i] === 0;', 'return vu[i] === 0;', bon],
   ['E5', 'une forme emporte tout ce qui est de son côté', BR, 'if (!reste || vu[j] === 1) boule[j] = 1;\n', 'if (!reste || vu[j] === 1) boule[j] = 1;\n  if (part.loin) return vu[i] === 1;\n', bon],
+  ['E6', 'une forme sans cellule à elle arrête le toucher sur une erreur', BR, "  if (part === null) return false;   // toutes ses cellules", '  // toutes ses cellules', bon],
   // L : qui le demande
   ['L11', 'la fiche d\'un bras n\'a pas de puces', CT, 'ouvrirBras(m, w, enPuces(sel, tout, w))', 'ouvrirBras(m, w)', bon],
   ['L12', 'dans la loupe non plus', CT, 'Math.floor(w.x), w, selection.candidats, echelle);', 'Math.floor(w.x), w, [], echelle);', bon],
