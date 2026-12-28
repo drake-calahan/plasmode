@@ -12,6 +12,7 @@ import { doigt, effet, vueDe } from './aides/viser-163.mjs';
 import { pageDe } from './aides/signes-206.mjs';
 import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
+import { readFileSync } from 'node:fs';
 import * as F from '../src/logique/trame-format.js';
 
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], COEUR = [76, 60], AZUR = 2, G = F.GENRES_INTENTION, CORPS = [...goutte(40, 52), ...segment(43, 52, 60, 52)], ELLE = goutte(76, 60, 20).map(([x, y]) => [x, y, 2]);
@@ -76,6 +77,8 @@ test('260 (a, 4) : son mot se pose à côté de lui, hors de lui et des épingle
   for (const [l, h] of TAILLES) for (const [nom, cas] of Object.entries(CAS)) {
     const q = pageDe(vue(cas), { l, h, modele: presse(4) }), o = lui(q), m = signe(q, 'motCoeur'), ou = `${l}, ${nom}`; assert.ok(m, ou); assert.equal(m.texte.replace(/\u00a0/g, ' '), 'À ta merci dans 2 s', ou); assert.equal(o.compte, 4, ou); assert.equal(o.texte, null, ou);
     assert.ok(Math.abs(m.x - o.x) >= (m.l + o.l) / 2 || Math.abs(m.y - o.y) >= (m.h + o.h) / 2, `${ou} : sur lui`);
+    // pressé, une part dorée par seconde l'entoure : elle est à lui, et les gouttes s'en écartent aussi
+    assert.ok(Math.abs(o.demi - lui(pageDe(vue(cas), { l, h })).demi - 7 * Math.max(1, q.d.e)) < 1e-6, ou);
     for (const e of q.s.epingles) assert.ok(Math.abs(m.x - e.x) >= m.l / 2 + RAYON_TETE || Math.abs(m.y - (e.y - SOMMET_EPINGLE / 2)) >= (m.h + SOMMET_EPINGLE) / 2, `${ou} : sur une épingle`);
   }
   const PLEINE = [20, 40, 60].map(y => ({ texte: 'a', x: 20, y, l: 10, h: 10 })), q = pageDe(vue({ epingles: [ep(1)] }), { modele: presse(4), mots: PLEINE }); assert.equal(signe(q, 'motCoeur'), null); assert.ok(lui(q)); assert.equal(lui(q).compte, 0);
@@ -97,4 +100,17 @@ test('260 (a, 4) : le toucher sur n\'importe quel point du losange ouvre la feui
     });
   }
   assert.ok(feuilles > loupes, `${feuilles} feuilles, ${loupes} loupes`);
+});
+test('260 (a, 4) : il paraît là où un mot était déjà : le mot s\'en va à la même image, sans attendre sa seconde', () => {
+  for (const [l, h] of TAILLES) {
+    // un compte de combat, posé avant que son cœur ne se voie ; puis son cœur, dans la vue au même endroit
+    const signes = creerSignes(), combat = m => { m.combats.push({ x0: 59, y0: 52, x1: 60, y1: 52, soi: false, souche: 2, secondes: 3 }); }, scene = (tic, coeur) => { const v = vueDe(descriptionEveil({ corps: CORPS, etrangers: [...segment(61, 52, 74, 52), ...segment(74, 53, 74, 62)].map(([x, y]) => [x, y, 2]), gisements: [], taches: [], epingles: [], coeurs: [{ x: 40, y: 52 }], jetons: { libres: 1 }, tic,
+      j2: { ...codeAzur(CORPS.length, 24), voies: [0, 6, 24, 0], contact: (x, y) => (x === 60 && y === 52 ? 1 : x === 61 && y === 52 ? 2 : 0) }, s1: { vivres: [...coeur, 200, 1, 0, 0] } })); v.revele.fill(1); return v; };
+    const un = pageDe(scene(300, [-1, -1]), { l, h, signes, modele: combat }), mots = un.signes.pose.filter(o => o.genre !== 'combat').map(o => ({ ...o })); assert.ok(mots.length > 0, `${l}`); const m = mots[0], pas = 1 / un.camera.echelle;
+    const c = [Math.round((m.x - la(un, 0, 0).x) * pas), Math.round((m.y - la(un, 0, 0).y) * pas)], deux = pageDe(scene(301, c), { l, h, signes, modele: combat }), o = lui(deux); assert.ok(o, `${l}`); assert.ok(Math.hypot(o.x - m.x, o.y - m.y) < 8, `${l} : il est sous le mot`);
+    for (const k of deux.signes.pose) if (k !== o) assert.ok(Math.abs(k.x - o.x) >= (k.l + o.l) / 2 || Math.abs(k.y - o.y) >= (k.h + o.h) / 2 || (k.genre === 'combat' && Math.max(0, Math.abs(k.x - o.x) - k.l / 2) + Math.max(0, Math.abs(k.y - o.y) - k.h / 2) >= o.demi), `${l} : ${k.genre} est encore sur lui`);
+  }
+});
+test('260 (a, 4) : la page écarte les gouttes avant de poser quoi que ce soit : la ligne du bas, la carte, les signes', () => {
+  const s = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), i = s.indexOf('ecarterDuCoeur(camera'); assert.ok(i > 0); for (const apres of ['placeLigneLibre(', 'lentilles.dessiner(', 'signes.image(']) { const k = s.indexOf(apres, s.indexOf('entreeLentilles.eviterRessenti.length = 0')); assert.ok(k > i, apres); }
 });
