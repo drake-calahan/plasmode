@@ -26,7 +26,7 @@ const MUTATIONS = [
   ['R9', 'toutes attendent, la mieux servie comprise', IN, 'ATTENTE_FOIS * servieDe(org, r) >= plus ? 0 : qui;', 'false ? 0 : qui;', regle],
   ['R10', 'une Morsure attend son tour', IN, 'A[r] = !attire(monde, t) || ', 'A[r] = ', regle],
   ['R11', 'l\'Appel d\'Azur attend aussi', IN, 'if (org.id === 1) releverAttentes', 'releverAttentes', regle],
-  ['R12', 'arrivé et tenu, il n\'attend plus jamais', IN, 'E.dmin[s] === 0 && org.tenuesEpingles[r] === 0', 'E.dmin[s] === 0', regle],
+  ['R12', 'arrivé et tenu, il n\'attend plus jamais', IN, 'E.tete[s] === t.y * monde.L + t.x && org.tenuesEpingles[r] === 0', 'E.tete[s] === t.y * monde.L + t.x', regle],
   ['T1', 'la trame ne dit pas qui attend', TR, '-passeAvant(org, r) | 0', '0', regle],
   ['T2', 'la marque ne nomme pas la bonne épingle', TF, '(d < 0 ? -d : 0)', '(d < 0 ? 1 : 0)', ecran],
   ['E1', 'la marque partie, la souris dit encore « passe d\'abord »', AR, 'p.rang = apres >= 0 ? rangDe(vue, l.qui) : 0;', 'p.rang = rangDe(vue, l.qui);', ecran],

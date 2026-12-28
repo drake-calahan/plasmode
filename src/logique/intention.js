@@ -1012,7 +1012,7 @@ function releverAttentes(monde, org, E) {
   const liste = org.etat.intentions, A = org.etatJ2.attentes, dabord = org.epingleDabord[0]; let plus = 0, qui = 0;
   for (let r = 0; r < liste.length; r++) { const n = servieDe(org, r); if (n > plus) { plus = n; qui = liste[r].n; } }
   for (let r = 0; r < liste.length; r++) {
-    const t = liste[r], s = t.type === TYPE_RELIER ? -1 : caseDe(E, t, monde.L), arrivee = s >= 0 && E.dmin[s] === 0 && org.tenuesEpingles[r] === 0;
+    const t = liste[r], s = t.type === TYPE_RELIER || t.type === TYPE_ROUTE ? -1 : caseDe(E, t, monde.L), arrivee = s >= 0 && E.tete[s] === t.y * monde.L + t.x && org.tenuesEpingles[r] === 0;   // (sa case, un entier : lire dmin ici mettrait un nombre en boîte, S1-13)
     A[r] = !attire(monde, t) || t.n === dabord || arrivee || ATTENTE_FOIS * servieDe(org, r) >= plus ? 0 : qui;
   }
 }
