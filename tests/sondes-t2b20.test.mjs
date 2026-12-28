@@ -13,7 +13,7 @@ import { resumer as marge } from '../tools/banc/marge-260.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
 const releve = nom => readFileSync(new URL(`../docs/v2/s1/releves/${nom}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(x => JSON.parse(x)), somme = (L, k) => L.reduce((a, l) => a + l[k], 0);
-const COMPTES = { H: 26, F: 4, B: 25, A: 13, D: 4, S: 8, T: 11, Z: 19, E: 6 }, TELEPHONES = ['390x844', '360x740', '412x915'], LIEUX = ['contact', 'dedale', 'lampe', 'detour', 'carmin'];
+const COMPTES = { H: 27, F: 4, B: 25, A: 13, D: 4, S: 8, T: 11, Z: 19, E: 6 }, TELEPHONES = ['390x844', '360x740', '412x915'], LIEUX = ['contact', 'dedale', 'lampe', 'detour', 'carmin'];
 
 test('fumée : tools/sondes/mutations-t2b20.mjs porte la fiche (H), le toucher qui ferme (F), le bras vivant (B), l\'ordre à l\'arrêt (A), le devis (D), « Sortie » (S), les titres (T), le doigt disputé et l\'aide (Z), le téléphone couché (E) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t2b20.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);

@@ -2868,11 +2868,11 @@ function refusLibre(y, h, g, D, menaces) {
 /**
  * (Décision 260 a, 2) La hauteur où un refus de `texte` ne couvre aucune menace datée (`datees`, placesDatees de lentilles.js : le mot ; MARGE_CISEAUX sous lui, les ciseaux qu'on touche), ou null : la sienne
  * (placeRefus) n'en couvre pas. Sinon, au téléphone, la place vide de la feuille, sous les boutons, quand rien ne s'y lit ; puis juste au-dessus ou au-dessous d'une menace, au plus près de la sienne. Forme
- * d'avant : seules les plaques des scalpels et des lampes, au paysage (hautRefus) ; à 390 px, « Azur te coupe dans 2 s » se lisait sous un refus.
+ * d'avant : seules les plaques des scalpels et des lampes, au paysage (hautRefus) ; à 390 px, « Azur te coupe dans 2 s » se lisait sous un refus. (T2b-20) Une fiche ouverte (`pris` 2), jamais sur ses puces.
  */
 export function refusEcarte(d, texte, haut, pris, datees) {
   if (datees.length === 0) return null;
-  const r = placeRefus(d, d.largeur, 0, false, haut, pris), h = Math.max(r.h, Math.round((20 * lignesTexte(texte, r.l - 20) + 4) * d.e)), bas = d.portrait ? d.places.lentille.y - 4 : d.hauteur - 8, sommet = d.portrait ? d.places.objectif.y + d.places.objectif.h + 4 : 8;
+  const r = placeRefus(d, d.largeur, 0, false, haut, pris), h = Math.max(r.h, Math.round((20 * lignesTexte(texte, r.l - 20) + 4) * d.e)), bas = d.portrait ? (pris === 2 ? Math.min(d.places.lentille.y, d.places.puces.y) : d.places.lentille.y) - 4 : d.hauteur - 8, sommet = d.portrait ? d.places.objectif.y + d.places.objectif.h + 4 : 8;
   const libre = y => { for (const q of datees) if (q.x < r.x + r.l && q.x + q.l > r.x && q.y - 4 < y + h && q.y + q.h + MARGE_CISEAUX > y) return false; return true; };
   if (libre(r.y)) return null;
   if (d.portrait && pris === 0) return d.places.feuille.y + 8;
