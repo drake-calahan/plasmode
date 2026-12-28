@@ -389,9 +389,10 @@ export function feuilleStructureAutre({ souche = 2, t = 0, c = 0, longueur = 0, 
   };
 }
 /** (Décision 164 d) `libres` : tes Appels libres ; `faim` : elle a faim et y vient manger ; `coupe` (215 d) : ce que répond la parade (parer.js). Avant, « Pourquoi » suivi de rien. */
+// (T3-6, défaut 14 d'un joueur neuf) sans coordonnées pour Carmin : l'épingle qu'il vient de toucher dit où ; les autres souches vont à T6
 export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1, libres = 0, faim = false, coupe = null, cible = 1 } = {}) {
   return {
-    vu: [`${(decompte >= 0 ? gesteDe(genre, souche, cible) : null) ?? `${nomAction(genre)} ${deSouche(nomSouche(souche))}`} · cible (${x}, ${y})`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
+    vu: [`${(decompte >= 0 ? gesteDe(genre, souche, cible) : null) ?? `${nomAction(genre)} ${deSouche(nomSouche(souche))}`}${souche === 3 ? '' : ` · cible (${x}, ${y})`}`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
     pourquoi: [...paradeAnnonce(genre, libres, faim, coupe)],
   };
 }

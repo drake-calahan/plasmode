@@ -110,7 +110,8 @@ test('J3-88 (Retenue) : les aperçus égalent RE_PREVU et RE_EQUILIBRE ; chaque 
     const prevu = champ38(v, r, F.RE_PREVU), equilibre = champ38(v, r, F.RE_EQUILIBRE), cran = champ38(v, r, F.RE_CRAN);
     assert.deepEqual(f.apercu, { cran, prevu, equilibre }, `gisement ${numero} : l'aperçu du champ 38`);
     const t = f.pourquoi.join('\n');
-    assert.ok(t.includes(`prévu ${virgule(prevu)} P par pouls`), `gisement ${numero} : le P prévu écrit (${t})`);
+    // (T3-6, exigence du directeur sur [Piller]) sous [Piller], sur une colonie que tu ne couvres pas entière, « environ » et des P entiers : le prévu n'y tombe à 10 % près que quatre fois sur cinq. Forme d'avant : « prévu » au dixième partout
+    assert.ok(t.includes(cran === 2 ? `environ ${Math.round(prevu)} P par pouls` : `prévu ${virgule(prevu)} P par pouls`), `gisement ${numero} : le P prévu écrit (${t})`);
     assert.deepEqual(f.decisions.map(d => d.nom), [...CRANS_RETENUE], 'Cueillir, Récolter, Piller');
     assert.deepEqual(f.decisions.map(d => d.texte), CRANS_RETENUE.map(n => BOUTONS_RETENUE[n]));
     assert.deepEqual(f.decisions.map(d => d.cran), [0, 1, 2]);

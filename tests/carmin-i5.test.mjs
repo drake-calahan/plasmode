@@ -176,7 +176,7 @@ test('I5-carmin (4) : l\'aide des gestes — la Retenue quand la notion est ouve
 // vues (lignes 1 et 2 du champ 38, alignées sur le champ 7), N 80 et 50 ; l'objectif de type stock (7) au champ 44
 const CARTE = ['############', '#1111......#', '#1111......#', '#11........#', '#..........#', '#..........#', '#..........#', '############'];
 function vueStock({ colonies = [80, 50], stock = 2, tresorP = 12, tic = 600, progres = 457 } = {}) {
-  const gis = [{ numero: 0, x: 8, y: 2, reste: 100, rayon: 2 }, { numero: 7, x: 8, y: 5, reste: 0, rayon: 2 }, { numero: 8, x: 4, y: 5, reste: 0, rayon: 2 }];
+  const gis = [{ numero: 0, x: 8, y: 2, reste: 100, rayon: 2 }, { numero: 7, x: 8, y: 5, reste: 0, rayon: 2, tenu: true }, { numero: 8, x: 4, y: 5, reste: 0, rayon: 2, tenu: true }];   // (T3-6, décision 279 d : tenues, puisqu'un rond ne se remplit plus que là ; forme d'avant : sans `tenu`)
   return creerLecteur().lire(fabriquerTrame({
     carte: CARTE, tic, revele: true, gisements: gis, coeurs: [{ x: 1, y: 1, tresor: [10, tresorP, 0], plafond: [120, 60, 0] }],
     j3: {

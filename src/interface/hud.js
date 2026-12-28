@@ -1130,6 +1130,8 @@ function panneauDans(vue, id, p) {
 // l'ordre du lieu ; la pastille k est la colonie k. Sans elles, les premières pastilles sont pleines, comme avant.
 // (décision 267 d) `fin` : celle du ressenti (fin-stock.js) ; la dernière minute ouverte, sa ligne se touche à la place du conseil (`colonie` : celle dont elle ouvre la feuille), elle porte le compte à rebours et ce
 // qui manque, et la barre suit le même stock qu'elle, celui de la seconde : le champ 49, écrit au pouls, dirait un autre nombre à côté.
+// (T3-6, décision 279 d) une pastille est pleine quand tu tiens la colonie (champ 7) et qu'elle passe le seuil. Forme d'avant : au-dessus du seuil seulement, pleines donc dès qu'on les voyait, sans rien faire
+const tienne = (vue, r) => tenuDe(vue.gisements[r * GI_LARGEUR + GI_TENU_RAYON]) === 1;
 function panneauStock(vue, ob, p, venues = null, fin = null) {
   const OA = vue.objectifActe, q = OA[OA_SEUIL], k = Math.max(0, NUTRIMENTS.indexOf(ob.lettre));
   // (sprint S1, lot S1-1d, S1-06) une seule grandeur de P : celle du champ 49, écrite par la logique au dernier pouls et lue
@@ -1145,7 +1147,7 @@ function panneauStock(vue, ob, p, venues = null, fin = null) {
   }
   let tenues = 0;
   const R = vue.retenue;
-  for (let r = 0; R && r < RE_LIGNES; r++) { const n = R[r * RE_LARGEUR + RE_COLONIE]; if (n >= 0 && n > ob.colonies) tenues++; }
+  for (let r = 0; R && r < RE_LIGNES; r++) { const n = R[r * RE_LARGEUR + RE_COLONIE]; if (n > ob.colonies && tienne(vue, r)) tenues++; }
   if (tenues > ob.nombre) tenues = ob.nombre;
   const reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
   p.but = PANNEAU_STOCK.but(q, ob.lettre); p.condition = PANNEAU_STOCK.condition(ob.nombre, ob.colonies, ob.lettre);
@@ -1159,7 +1161,7 @@ function panneauStock(vue, ob, p, venues = null, fin = null) {
     const L = venues.colonies, C = vue.gisements; let grises = 0, pleines = 0, n = 0, partie = null;
     for (let k = 0; k < L.length; k++) {
       if (L[k].partie) { grises |= 1 << k; n++; partie = L[k]; }
-      for (let r = 0; R && r < RE_LIGNES; r++) if (C[r * GI_LARGEUR + GI_NUMERO] === L[k].numero && R[r * RE_LARGEUR + RE_COLONIE] > ob.colonies) pleines |= 1 << k;
+      for (let r = 0; R && r < RE_LIGNES; r++) if (C[r * GI_LARGEUR + GI_NUMERO] === L[k].numero && R[r * RE_LARGEUR + RE_COLONIE] > ob.colonies && tienne(vue, r)) pleines |= 1 << k;
     }
     p.pastilles.grises = grises; p.pastilles.pleines = pleines; if (n > 0) p.condition = n > 1 ? motPlusieurs(n) : motPartie(partie.nom, partie.morte);
   }
@@ -1375,7 +1377,7 @@ function lectureDans(vue, x, y, s, f, t) {
   if (g >= 0) {
     f.reste = G[g * GI_LARGEUR + GI_RESTE]; f.resteInitial = G[g * GI_LARGEUR + GI_RESTE_INITIAL]; f.debit = G[g * GI_LARGEUR + GI_DEBIT];
     f.tenu = tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) === 1; f.distance = distanceA(vue, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y]);
-    f.org = autreSur(vue, g);
+    f.org = autreSur(vue, g); f.lettre = vue.retenue && vue.retenue[g * RE_LARGEUR + RE_CRAN] >= 0 ? 'P' : 'S';   // (T3-6, 279 d) une réserve à colonie se compte en P
   }
   if (ta >= 0) { t.classe = T[ta * TA_LARGEUR + TA_CLASSE]; t.distance = distanceA(vue, T[ta * TA_LARGEUR + TA_CX], T[ta * TA_LARGEUR + TA_CY]); }
   s.biomasse = vue.cellules[i * CE_LARGEUR + CE_M]; s.concentration = vue.phi[i]; s.stock = vue.cellules[i * CE_LARGEUR + CE_STOCK];
@@ -1514,6 +1516,12 @@ export function texteFantome(vue, c, appels = null) {
   // (T3-3, décision 242 b) une coupe qui fait naître un second cœur le dit avant : champ 45, le pouls joué
   const promis = c.type === 'couper' && R !== undefined && R[AA_CODE] === COMMANDES.couper && R[AA_K1] > 0 ? `\n${secondPromis(soucheCoupee(vue, c), Math.round(R[AA_K1] / 10), R[AA_X] === 1)}` : '';
   return `${tient ? `${MORSURE_TIENT}\n` : ''}${rentre || `${tete}${termes}`}${suite ? `\n${suite}` : ''}${promis}${plaie}`;
+}
+// (T3-6) le prévu de [Piller] n'est juste à 10 % près que sur une colonie que tu couvres entière, sans personne d'autre (docs/v2/s1/releves/t36-annonces.jsonl) : ailleurs, la fiche dit « environ »
+function entiereEtSeul(vue, r) {
+  const b = r * GI_LARGEUR, X = vue.gisements[b + GI_X], Y = vue.gisements[b + GI_Y], R = rayonDe(vue.gisements[b + GI_TENU_RAYON]);
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { if (dx * dx + dy * dy > R * R || !dedans(vue, X + dx, Y + dy)) continue; const q = vue.proprio[(Y + dy) * vue.W + X + dx]; if (q !== JOUEUR && q !== PROPRIO_MUR) return false; }
+  return true;
 }
 // (T3-6, décision 276 b) le P qu'une Citerne prend au stock, et ce qu'il perdra ensuite (champ 45) ; '' pour tout autre acte
 function prixDuVoeu(vue, c) { const A = vue.apercuActe; return c.type === 'vouer' && A !== undefined && A[AA_CODE] === COMMANDES.vouer && A[AA_COUT] > 0 ? prixCiterne(A[AA_COUT] / 1000, A[AA_K2] / 1000, A[AA_Y] / 1000) : ''; }
@@ -1806,7 +1814,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       }) : [];
       // (décision 82 f) [Appel] pose l'Appel sur le gisement : le geste du J2 à un toucher de plus, avec ou sans la Retenue
       // (décision 267 d) sous [Piller], la plus basse de tes colonies, et quand elle passera sous son seuil : la première ligne, la seule au-dessus des boutons au téléphone
-      const f = feuilleGisement(g); if (fin !== null && fin.feuille !== '') f.vu.unshift(fin.feuille);
+      const f = feuilleGisement({ ...g, environ: l.cran === CRANS_RETENUE.length - 1 && !entiereEtSeul(vue, r) }); if (fin !== null && fin.feuille !== '') f.vu.unshift(fin.feuille);
       return { ...avec(f, decisions), haut: fin !== null && fin.suit ? 2 : 1, gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre }, appel: { nom: 'appel', texte: BOUTON_APPEL } };
     }
     case 'coeur': {
@@ -2292,14 +2300,14 @@ const L_FLOCON_POURQUOI = memoire(d => feuilleFlocon({ distance: d }).pourquoi);
 const L_TACHE_VU = memoire(c => feuilleTache({ classe: c }).vu), L_TACHE_POURQUOI = memoire(d => feuilleTache({ distance: d }).pourquoi);
 // (lot U1d, U1-13) les lignes de la carte sous u1 : la ligne en mots d'un flocon (sa tête par classe et tenu, son reste
 // écrit d'avance jusqu'à 3 000 S), son débit, la ligne d'une tache
-const TETES_MOTS_FLOCON = [0, 1, 2].map(c => [teteMotsFlocon(c, false), teteMotsFlocon(c, true)]), RESTES_MOTS = tableEntiers(resteMots, 3000);
+const TETES_MOTS_FLOCON = [0, 1, 2].map(c => [teteMotsFlocon(c, false), teteMotsFlocon(c, true)]), RESTES_MOTS = tableEntiers(resteMots, 3000), RESTES_P = tableEntiers(r => resteMots(r, 'P'), 3000);
 // (décision 160 i) `souche` : celle de la rivale qui le tient, 0 sans
 const TETE_FLOCON_AUTRE = memoire((classe, tenu, souche) => teteMotsFlocon(classe, tenu === 1, nomSouche(souche)));
-const L_MOTS_FLOCON = memoire((classe, tenu, reste, souche) => (souche > 0 ? TETE_FLOCON_AUTRE(classe, tenu, souche) : TETES_MOTS_FLOCON[classe][tenu]) + RESTES_MOTS(reste));
-const L_DEBIT_FLOCON = tableEntiers(debitFlocon, 3000), L_MOTS_TACHE = memoire(motsTache);
+const L_MOTS_FLOCON = memoire((classe, tenu, reste, souche, enP) => (souche > 0 ? TETE_FLOCON_AUTRE(classe, tenu, souche) : TETES_MOTS_FLOCON[classe][tenu]) + (enP === 1 ? RESTES_P : RESTES_MOTS)(reste));
+const L_DEBIT_FLOCON = tableEntiers(debitFlocon, 3000), L_DEBIT_P = tableEntiers(d => debitFlocon(d, 'P'), 3000), L_MOTS_TACHE = memoire(motsTache);
 const travailLecture = () => ({
   s: { biomasse: 0.5, concentration: 0.5, stock: 0.5, calibre: 0, debit: 0.5, cache: false, flocon: null, tache: null },
-  f: { reste: 0.5, resteInitial: 0.5, debit: 0.5, tenu: false, distance: 0.5, org: 0 }, t: { classe: 0, distance: 0.5 },
+  f: { reste: 0.5, resteInitial: 0.5, debit: 0.5, tenu: false, distance: 0.5, org: 0, lettre: 'S' }, t: { classe: 0, distance: 0.5 },
   lignes: [], sortie: { lignes: null, mots: 0, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
   loupe: { cx: 0.5, cy: 0.5, rayon: 0, facteur: 0, x: 0.5, y: 0.5, pointille: true },
 });
@@ -2315,7 +2323,7 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
   if (dite !== null && solNu(vue, i, l)) { /* son mot seul */ }
   else if (u1) {
     // (lot U1d, U1-13) les lignes de carteLectureU1, gardées par la valeur qu'elles affichent
-    if (f !== null) { L[n++] = L_MOTS_FLOCON(classeDe(f.resteInitial), f.tenu ? 1 : 0, Math.round(f.reste) | 0, f.org > 0 ? soucheDe(vue, f.org) | 0 : 0); L[n++] = L_DEBIT_FLOCON(Math.round(f.debit)); L[n++] = L_FLOCON_POURQUOI(f.distance); }
+    if (f !== null) { L[n++] = L_MOTS_FLOCON(classeDe(f.resteInitial), f.tenu ? 1 : 0, Math.round(f.reste) | 0, f.org > 0 ? soucheDe(vue, f.org) | 0 : 0, f.lettre === 'P' ? 1 : 0); L[n++] = (f.lettre === 'P' ? L_DEBIT_P : L_DEBIT_FLOCON)(Math.round(f.debit)); L[n++] = L_FLOCON_POURQUOI(f.distance); }
     else if (t !== null) { L[n++] = L_MOTS_TACHE(t.classe); L[n++] = L_TACHE_POURQUOI(t.distance); }
     else {
       L[n++] = motsDeCellule(vue, x0, (i - x0) / vue.W, l);

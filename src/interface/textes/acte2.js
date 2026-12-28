@@ -44,12 +44,13 @@ export const equilibreRetenue = n => (n < 0 ? 'aucun équilibre' : `équilibre $
  * La feuille du gisement à colonie (§ 2.3) : `{ vu, pourquoi }`. Vu : le reste du gisement (champ 7) et la colonie N ;
  * Pourquoi : le cran tenu et son P prévu par pouls, l'équilibre N* au rythme prévu et l'épuisement en pouls (champ 38).
  */
-export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuisement }) {
+// (T3-6) `environ` : la colonie n'est pas couverte entière, ou une autre y mange : le prévu n'y est juste qu'à peu près, il se dit en P entiers
+export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuisement, environ = false }) {
   const nom = BOUTONS_RETENUE[CRANS_RETENUE[cran]] ?? BOUTONS_RETENUE.piller;
   return {
     vu: [`Gisement de P · reste ${entier(reste)} P`, `colonie : ${entier(colonie)} P`],
     pourquoi: [
-      `Retenue ${nom} : prévu ${virgule(prevu)} P par pouls.`,
+      `Retenue ${nom} : ${environ && prevu >= 0.5 ? `environ ${entier(prevu)}` : `prévu ${virgule(prevu)}`} P par pouls.`,
       equilibre < 0 ? 'Au rythme prévu, aucun équilibre : la colonie se vide.' : `Au rythme prévu, la colonie tient à ${entier(equilibre)} P.`,
       epuisement < 0 ? 'À ce rythme, elle ne s\'épuise pas.' : `Vide dans ${dureeDite(6 * Math.round(epuisement))}.`,
     ],
