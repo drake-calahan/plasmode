@@ -148,7 +148,7 @@ const MUTATIONS = [
   ['R8', 'une cellule du bras qui attend son tour est « sauvée »', FA, 'if (!rentre || (direct[i] & 2) === 0) b[i] |= FANTOME_SAUVEE;', 'b[i] |= FANTOME_SAUVEE;', reunion],
   ['R9', 'une Poussée part d\'un bras qui se rétracte', CH, 'monde.tDelie[i] < 0 && monde.rendue[i] === 0; }', 'monde.tDelie[i] < 0; }', poussee],
   ['R10', 'son chemin continue depuis une cellule qui se rétracte', PO, ' && tDelie[i] < 0 && rendue[i] === 0 ?', ' && tDelie[i] < 0 ?', poussee],
-  ['R11', 'ce qu\'elle gagne se compte du bras qui part', CH, 'if (reliee(monde, id, i) && (lab === 0 || monde.corps[i] === lab) && W.ouvert[i] < d)', 'if (monde.tDelie[i] < 0 && (lab === 0 || monde.corps[i] === lab) && W.ouvert[i] < d)', poussee],
+  ['R11', 'ce qu\'elle gagne se compte du bras qui part', CH, 'if (reliee(monde, id, i) && (lab === 0 || monde.corps[i] === lab)) M[i] = 1;', 'if (monde.tDelie[i] < 0 && (lab === 0 || monde.corps[i] === lab)) M[i] = 1;', poussee],   // (motif refait, lot T2b-22 : la même réponse, moins chère)
   ['R12', '« ton bras y est déjà » d\'un bras qui part', CH, 'if (reliee(monde, id, i) && (lab === 0 || corps[i] === lab) && de[i] < dCorps)', 'if (monde.tDelie[i] < 0 && (lab === 0 || corps[i] === lab) && de[i] < dCorps)', poussee],
   ['R13', 'le bras qui bouche seul se dit un mur', CH, 'if (essai(SANS_RENTRE)) W.cause = C.rentre;', 'if (essai(SANS_RENTRE)) W.cause = C.mur;', poussee],
   ['R14', 'une plaie derrière lui ne se dit plus', CH, 'essai(SANS_RENTRE | SANS_PLAIE))', 'essai(SANS_PLAIE))', poussee],

@@ -41,7 +41,7 @@ const MUTATIONS = [
   ['P17', 'elle part sans rien gagner par le passage ouvert', CP, 'if (n > 0 && n >= assez && (passage || avance(W, gain))) return n;', 'if (n > 0 && n >= assez) return n;', chemin],
   ['P18', 'un passage fermé part quand même', CP, 'return W.dOuvert < LOIN && W.dOuvert -', 'return W.dOuvert >= LOIN || W.dOuvert -', chemin],
   ['P19', 'le corps d\'une rivale ne ferme pas le passage', CP, 'F[i] = mur[i] !== 0 || (p !== 0 && p !== id) ? 1 : 0;', 'F[i] = mur[i] !== 0 ? 1 : 0;', chemin],
-  ['P20', 'la plaie se dit devant le flanc qui bouche', CP, 'chercher(monde, org, lab, max, gain, sans, monde.travail.distances.de) > 0 && ((sans & SANS_RIVALE) !== 0 || avance(W, gain)));', 'chercher(monde, org, lab, max, gain, sans, monde.travail.distances.de) > 0);', chemin],
+  ['P20', 'la plaie se dit devant le flanc qui bouche', CP, 'chercher(monde, org, lab, max, gain, sans, murs) > 0 && ((sans & SANS_RIVALE) !== 0 || avance(W, gain)));', 'chercher(monde, org, lab, max, gain, sans, murs) > 0);', chemin],   // (motif refait, lot T2b-22 : la même réponse, moins chère)
   ['P21', 'elle gagne deux cellules par ce passage, et part', CP, 'W.ouvert[W.cellules[W.n - 1]] >= gain; }', 'W.ouvert[W.cellules[W.n - 1]] >= gain - PAS; }', chemin],
   ['P22', 'la rivale au-delà du bout du chemin n\'est pas nommée', CP, 'for (let i = W.cellules[W.n - 1]; de[i] > 0;) {', 'for (let i = W.cellules[W.n - 1]; de[i] < 0;) {', chemin],
   ['P23', 'un reste coupé du même côté de la rivale que le corps passe avant elle', CP, 'W.ouvert[i] < W.dOuvert) W.cause', 'monde.travail.distances.de[i] < W.dCorps) W.cause', chemin],
