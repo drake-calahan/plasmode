@@ -41,7 +41,9 @@ export const MESSAGES_GESTE = gele({
   // (décision 157 h) l'Appel donné juste après [Lever] : il attend le jeton qui revient
   appelDu: 'Appel noté : il part dès qu\'un Appel se libère, en 6 s au plus.',
   appelAbandonne: 'Appel annulé : aucun ne s\'est libéré à temps. Rappelle.',
-  sansJeton: 'Aucun Appel libre : attends qu\'un Appel se libère, puis mords.',
+  // (T2b-26, 271 c) tous les Appels en train de partir : rien à remplacer. Forme d'avant : la phrase de la Morsure, pour un Appel aussi
+  sansJeton: 'Aucun Appel libre : attends qu\'un Appel se libère.',
+  sansMorsure: 'Aucun Appel libre : attends qu\'un Appel se libère, puis mords.',
   // l'épingle choisie est levée pour une Morsure ; son jeton est verrouillé un pouls
   morsureDue: 'Épingle levée : l\'aperçu de la Morsure s\'ouvre dès que son Appel se libère, en 6 s au plus.',
   // (contre-s1-1d.md, m4 ; contre-s1-1d-b.md, n1) autre chose s'est ouvert avant que le jeton se libère, par le joueur ou par le jeu

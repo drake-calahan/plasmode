@@ -557,7 +557,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null, muets: tus = null, premiere = false, trait = null, mot = null } = {}) {
     muets = tus;
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
-    if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
+    // (T2b-26, 271 d) à l'Éveil, une fiche qui porte [Appel ici] a tous ses boutons ici, [Lever] compris
+    if (decisionJ1 && (m.boutons || m.feuille?.decisions !== undefined)) montrer(decisionJ1, false);
     // le marqueur de menace
     montrer(menace, !!m.menace); poserAlerte(!!m.menace && m.menace.genre === 'sort' && d.portrait && !d.panneaux);
     if (m.menace && (d.panneaux || alerte)) {

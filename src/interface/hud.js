@@ -1379,7 +1379,7 @@ function lectureDans(vue, x, y, s, f, t) {
 export function feuilleDe(vue, feuille, options = null) {
   if (!feuille) return null;
   if (options && Array.isArray(options.notions)) return avecAppelIci(vue, feuille, feuilleJ2(vue, feuille, options), options);
-  const forme = f => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: f.decision ? { nom: 'lever', texte: f.decision } : null });
+  const forme = f => { const m = { genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: f.decision ? { nom: 'lever', texte: f.decision } : null }; return options === null ? m : avecAppelIci(vue, feuille, m, options); };   // (T2b-26, 271 d) à l'Éveil ; sans options, la base de feuilleJ2
   switch (feuille.genre) {
     case 'epingle': {
       const r = ligneEpingle(vue, feuille.numero);
@@ -3152,7 +3152,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (décision 230) au téléphone, l'Objectif du dédale se plie : sa ligne (null : il ne se plie pas), et s'il l'est
   m.objectifCourt = d.portrait && d.panneaux && (vue.objectifActe?.[OA_TYPE] | 0) === 11 && m.bandeau.panneau !== null ? courtSortie(vue, m.bandeau.panneau, versSortie) : null; m.objectifPlie = e.objectifPlie === true || e.feuille?.genre === 'pouls' || (e.feuille?.genre === 'bilan' && revenuMonte(d));   // (245 a) le panneau Pouls prend le disque jusque sous lui
   m.lentille.active = (e.lentille | 0) > 0;
-  m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille, gain) : feuilleDe(vue, e.feuille, { gain });
+  m.feuille = garder && e.feuille?.sol?.premier !== true ? feuilleGardee(t.feuille, vue, e.feuille, gain) : feuilleDe(vue, e.feuille, { gain, refusIci: e.refusIci ?? null });   // (T2b-26) avec [Appel ici], refaite à chaque image, comme au J2
   m.question = garder ? questionGardee(t.question, vue, e.question, e.attendus) : questionDe(vue, e.question, e.attendus);
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   // (lot I3, J3-95 ; sprint S1, lot S1-1d) la ligne sous le bandeau, à l'image qui suit : ce que dit un geste raté, sinon le
@@ -3323,7 +3323,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain };
   options.versSortie = versSortie; options.reglages = e.reglages ?? null; options.verrous = e.verrous ?? null;   // (décision 243) l'allure de ton cœur, celle de l'Objectif ; (254 c, 2) la Garde que tu as choisie, et son verrou
   options.coeurCourt = e.coeurCourt === true;   // (décision 230 c) la règle du lieu, de l'état du contrôle
-  options.sansAppelLibre = e.sansAppelLibre === true;   // (T2b-25) [Appel ici] d'une fiche est alors grisé
+  options.refusIci = e.refusIci ?? null;   // (T2b-26) [Appel ici] d'une fiche est alors grisé
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null, e.reglagesTenus ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)

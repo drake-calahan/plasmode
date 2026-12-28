@@ -3,10 +3,10 @@
 // qui rate son bras enverrait un bras. La fiche ouverte par un toucher tombé sur le sol porte donc [Appel ici], en premier, et la carte montre où il ira. Des lectures seules : le contrôle le garde et le joue.
 import { selectionnerJ2, cibleAppel, floconDessine, presDeGoutte, RAYON_EPINGLE } from './selection.js';
 import { appelDuSol, surUnePeau } from './visee.js';
-import { gisementDe } from './vue-ecran.js';
-import { PROPRIO_LIBRE, RAISONS, COMMANDES } from './lecteur-trame.js';
+import { gisementDe, retenueDe } from './vue-ecran.js';
+import { PROPRIO_LIBRE, COMMANDES } from './lecteur-trame.js';
 import { bouton as texteBouton } from './textes/acte1.js';
-import { causeBouton, texteRefus } from './textes/ressenti.js';
+import { causeBouton, texteGeste, texteRefus } from './textes/ressenti.js';
 
 /** Sur une épingle, à tant de px du bord de sa goutte ; et jusqu'où on la cherche. Les mêmes 4 px que la loupe (dispute.js, 260 e). */
 const DESSUS = 4, LOIN = 64;
@@ -27,25 +27,32 @@ export function surLeSol(vue, w, echelle, f) {
   const c = selectionnerJ2(vue, w.x, w.y, echelle, LOIN, w.echelle ?? echelle, w).candidats.find(q => q.genre === f.genre && (f.genre === 'epingle' ? q.numero === f.numero : q.rang === f.rang));
   return c === undefined || (f.genre === 'epingle' ? c.bord : c.distance - RAYON_EPINGLE) > DESSUS;
 }
+/** Le doigt en `w`, à `aimant` px près, ouvrirait-il sur le sol nu la fiche de la colonie (champ 38) que vise l'Appel `c` ? Il n'irait pas à elle, ton corps y est : sa fiche a [Appel ici], du doigt même. */
+function ouvreSaColonie(vue, w, echelle, c, aimant) {
+  if (c.typeAppel !== 'gisement') return false;
+  const r = gisementDe(vue, c.y * vue.W + c.x); return r >= 0 && retenueDe(vue, r) !== null && selectionnerJ2(vue, w.x, w.y, echelle, aimant, w.echelle ?? echelle, w).candidats.some(q => q.genre === 'gisement' && q.rang === r);
+}
 /**
  * Ce que garde du sol touché la fiche `f` d'une chose qui n'offrait pas l'Appel : `{ x, y, cible, flocon, proche, premier }`, ou null. `cible` : ce qu'aurait eu un toucher sur le sol (cibleAppel). `proche` : la case prise
  * entre-temps, le contrôle la remplace par la libre la plus proche (172 b, 1). Une épingle et son propre flocon ne se disputent rien : il est déjà appelé. À côté d'une colonie, l'Appel part du doigt même, et non de son
- * disque à l'aimant : sa fiche garde un bouton pour elle (avecAppelIci).
+ * disque à l'aimant : sa fiche garde un bouton pour elle (avecAppelIci). (T2b-26) De même quand l'aimant (`aimant` px) trouve ta colonie depuis la fiche d'une autre chose (ouvreSaColonie).
  */
-export function solDeFiche(vue, w, echelle, f, cible) {
+export function solDeFiche(vue, w, echelle, f, cible, aimant = 0) {
   if (cible === null || !PORTENT.includes(f.genre) || !surLeSol(vue, w, echelle, f)) return null;
   if ((f.genre === 'epingle' || f.genre === 'attendue') && cible.typeAppel === 'gisement' && gisementDe(vue, cible.y * vue.W + cible.x) === gisementDe(vue, f.y * vue.W + f.x)) return null;
-  return { x: Math.floor(w.x), y: Math.floor(w.y), cible: f.genre === 'gisement' ? cibleAppel(vue, w.x, w.y, echelle, 0) : cible, flocon: -1, proche: true, premier: true };
+  return { x: Math.floor(w.x), y: Math.floor(w.y), cible: f.genre === 'gisement' || ouvreSaColonie(vue, w, echelle, cible, aimant) ? cibleAppel(vue, w.x, w.y, echelle, 0) : cible, flocon: -1, proche: true, premier: true };
 }
 /** L'Appel que la fiche `f` offre (visee.js, appelDuSol) : `{ nom, cible }`, ou null ; rien pendant qu'elle attend une destination. */
 export const appelDeFiche = (vue, f) => (f.cible === 'attente' ? null : appelDuSol(vue, f.sol ?? null));
 /**
- * Le modèle `m` d'une fiche (hud.js, feuilleJ2), son bouton d'Appel devant les autres quand le toucher est tombé sur le sol. `sansAppelLibre` (l'état du contrôle) : aucun Appel n'est libre ni ne revient ; le bouton est
- * grisé, et la fiche dit pourquoi, d'abord. Le bouton d'avant d'une colonie, vers son centre (82 f), reste le dernier ; il disait « Appel » sans dire où : à côté de [Appel ici], il dit [Appel au flocon].
+ * Le modèle `m` d'une fiche (hud.js, feuilleJ2, ou feuilleDe à l'Éveil, sans `notions`), son bouton d'Appel devant les autres quand le toucher est tombé sur le sol. `refusIci` (l'état du contrôle) : ce que le sol nu
+ * refuserait au même endroit, { raison, detail } ou { cle } ; le bouton est alors grisé, et la fiche dit pourquoi, d'abord, avec les mots du sol nu (décision 271 c). Le bouton d'avant d'une colonie, vers son centre
+ * (82 f), reste le dernier ; il disait « Appel » sans dire où : à côté de [Appel ici], il dit [Appel au flocon]. `decision` : à l'Éveil, le [Lever] du J1 reste le sien.
  */
-export function avecAppelIci(vue, f, m, { notions, sansAppelLibre = false }) {
-  if (m === null || f.sol?.premier !== true || !notions.includes('appel')) return m;
+export function avecAppelIci(vue, f, m, { notions = null, refusIci = null }) {
+  if (m === null || f.sol?.premier !== true || (notions !== null && !notions.includes('appel'))) return m;
   const a = appelDeFiche(vue, f); if (a === null || a.cible === null) return m;
-  const texte = texteBouton(a.nom), b = sansAppelLibre ? { nom: a.nom, texte, inactif: true } : { nom: a.nom, texte }, { appel, ...reste } = m, elle = appel ? { appel: { ...appel, nom: 'appelFlocon', texte: texteBouton('appelFlocon') } } : null, pourquoi = [m.pourquoi].flat();
-  return { ...reste, ...elle, pourquoi: sansAppelLibre ? [causeBouton(texte, texteRefus(COMMANDES.appeler, RAISONS.aucunJeton)), ...pourquoi] : pourquoi, decision: b, decisions: [b, ...(m.decisions ?? []).filter(d => d.nom !== a.nom)] };
+  const texte = texteBouton(a.nom), b = refusIci !== null ? { nom: a.nom, texte, inactif: true } : { nom: a.nom, texte }, { appel, ...reste } = m, elle = appel ? { appel: { ...appel, nom: 'appelFlocon', texte: texteBouton('appelFlocon') } } : null, pourquoi = [m.pourquoi].flat();
+  const cause = refusIci === null ? null : causeBouton(texte, refusIci.cle !== undefined ? texteGeste(refusIci) : texteRefus(COMMANDES.appeler, refusIci.raison, refusIci.detail)), autres = m.decisions ?? (m.decision ? [m.decision] : []);
+  return { ...reste, ...elle, pourquoi: cause === null ? pourquoi : [cause, ...pourquoi], decision: notions === null ? m.decision : b, decisions: [b, ...autres.filter(d => d.nom !== a.nom)] };
 }
