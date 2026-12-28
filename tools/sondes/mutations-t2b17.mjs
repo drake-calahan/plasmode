@@ -64,7 +64,7 @@ const MUTATIONS = [
   ['B4', 'un refus s\'écrit sur la ligne du carnet', HU, 'return pris === 0 && P.barre !== undefined', 'return P.barre !== undefined', boutons],
   ['B5', 'rien en bas, un refus couvre la carte', HU, 'bas + 2 + h <= P.barre.y ? bas + 2 : b.y - h - 4;', 'false ? bas + 2 : b.y - h - 4;', boutons],
   ['B6', 'l\'état du corps s\'écrit sous une feuille ou à côté du carnet', EC, 'refusPortrait && pris === 0 ?', 'refusPortrait ?', boutons],
-  ['B7', 'la place du refus ne suit pas ce qui se lit en bas', EC, ' || refusPris !== pris) placerRefus', ') placerRefus', boutons],
+  ['B7', 'la place du refus ne suit pas ce qui se lit en bas', EC, ' || refusPris !== pris || refusEcarte', ' || refusEcarte', boutons],
   ['B8', 'le chemin tenu, l\'écran demande encore un Appel', HU, " && versSortie?.tenu !== true ? etatCorps", ' ? etatCorps', boutons],
   ['B9', 'le chemin n\'est jamais dit tenu', RE, ' o.tenu = tenu;   // sorti', '   // sorti', ['tests/boutons-245.test.mjs', 'tests/reperes-t31.test.mjs']],
   // M : le panneau du revenu, au téléphone du dédale (245 c)

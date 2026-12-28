@@ -102,7 +102,7 @@ const MUTATIONS = [
   ['F40', 'la flèche hésite entre ses deux tailles', SI, 'grande, o.petite ? (o.fil ? PRENDRE : TOUCHER) : tenir)', 'grande, tenir)', cote],
   ['F41', 'une petite flèche n\'a pas la place de grandir', SI, 'l = FLECHES[petite ? 0 : 1] * e, s0 =', 'l = FLECHES[petite || !f.forte ? 0 : 1] * e, s0 =', places],
   ['F42', 'le contact bouge d\'une case : la flèche change de place', CG, 'TENIR = Object.freeze({ trait: 24, corps: 5, bout: 3.5, contact: 0, couvre: 4 })', 'TENIR = TOUCHER', touche],
-  ['F43', 'un panneau s\'ouvre sur elle : elle attend une seconde', SI, ' && !touche(o, x, y, panneaux) && !surCroix(x, y, o.l, o.h) && Math.hypot(', ' && !surCroix(x, y, o.l, o.h) && Math.hypot(', cote],
+  ['F43', 'un panneau s\'ouvre sur elle : elle attend une seconde', SI, ' && !touche(o, x, y, panneaux) && !surCroix(x, y, o.l, o.h) && !surLui(', ' && !surCroix(x, y, o.l, o.h) && !surLui(', cote],
   ['F44', 'mal placée, elle bouge aussitôt', SI, 'tic - o.depuis < PATIENCE) && !dehors(', 'false) && !dehors(', cote],
   ['F45', 'la carte change de taille : la flèche change d\'endroit', SI, 'zoome = o.posee && o.echelle !== camera.echelle, avant', 'zoome = false, avant', places],
   ['F26', 'un signe de ce qui n\'est qu\'à Azur garde sa place devant une flèche', SI, 'q.demandee && q.montree && !q.cede && dessus(', 'q.demandee && q.montree && dessus(', fleche],
@@ -132,7 +132,7 @@ const MUTATIONS = [
   // (T2b-15, décision 241 a) B1, B2, B3 (le signe d'un bras selon sa cause, et sous une coupe) sont parties avec les pastilles : un mot par état, mutations-t2b15.mjs, E, A et S
   ['B4', 'les bras qui se perdent passent après les autres', SI, 'bras(0); parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', 'parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); bras(0);', bras],   // (motif refondu, décision 247)
   ['B5', 'quatre signes près du contact', SI, 'SIGNES_MAX = 3,', 'SIGNES_MAX = 4,', bras],
-  ['B6', 'le bras d\'une épingle passe avant la coupe', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0);', 'bras(0); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', bras],   // (motif refondu, décision 247)
+  ['B6', 'le bras d\'une épingle passe avant la coupe', SI, 'azurAnnonce(0); combats(); if (pressee()) motDeLui(); azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0);', 'bras(0); azurAnnonce(0); combats(); if (pressee()) motDeLui(); azurAnnonce(1); coeurs(2);\n    motsCourts();', bras],   // (motif refondu, décision 247)
   ['B7', 'un signe loin du contact compte parmi les trois', SI, 'if (o.montree && o.proche) { if (pres', 'if (o.montree) { if (pres', bras],
   ['B9', 'le temps d\'un bras se dit en minutes', TS, 'phraseArret(nu(ligne), tic, souche, enSecondes)', 'phraseArret(nu(ligne), tic, souche)', bras],
   ['B10', 'le compte d\'un bras s\'arrondit au-dessus, quand sa feuille arrondit au-dessous', TS, 'Math.max(1, Math.floor(tics / 10))', 'Math.max(1, Math.ceil(tics / 10))', bras],
@@ -174,7 +174,7 @@ const MUTATIONS = [
   ['P5', 'les panneaux ne se mesurent que sous une bulle', 'src/interface/ecran-j2.js', ' || muets !== null || m.feuille != null);', ' || m.feuille != null);', ['tests/fenetre-s1.test.mjs']],
   ['T1', 'un contact sans perte se tait', SI, 'return frontCalme(soucheDe(vue, org));', 'return null;', front],
   // A : ce qui est à Azur (206 b et c, 204 c)
-  ['A1', 'son cœur n\'a pas de signe', SI, 'if (i >= 0) { const o = demander(\'coeurAzur\'', 'if (false) { const o = demander(\'coeurAzur\'', azur],
+  ['A1', 'son cœur n\'a pas de signe', SI, 'if (i < 0 && !perdu()) return;', 'if (i >= 0 || !perdu()) return;', azur],
   ['A2', 'son Humeur est dite, même nulle', TS, '${humeur === 0 ? \'\' :', '${false ? \'\' :', azur],   // (motif refondu, T3-1 : l'Humeur vient en dernier ; décision 244 : celle d'Azur ne se dit plus)
   ['A4', 'là où elle vient manger, rien', SI, 'if (faim === (quoi === 0) && (faim || (force(l) < 0 && muet(l)))) epingler(l);', 'if (!faim && quoi === 1 && force(l) < 0 && muet(l)) epingler(l);', azur],
   ['A5', 'toutes ses épingles sont dites « elle vient manger »', SI, 'faim: vientMangerLa(vue, q, souche)', 'faim: true', azur],
@@ -182,7 +182,7 @@ const MUTATIONS = [
   ['A7', 'sa Morsure pour une autre a un signe', SI, 'l.genre === G.morsure && l.cible === JOUEUR ? 1', 'l.genre === G.morsure ? 1', azur],
   ['A8', 'un reste use encore, même mort de faim', SI, '${phraseReste(souche, resteUse(vue, i))}', '${phraseReste(souche, true)}', azur],
   ['A12', 'd\'une part à une autre, le même signe saute', SI, '2000 + q.numero % 900', '2000', azur],
-  ['A9', 'ce qui est à elle passe avant tes bras', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'azur(); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', azur],   // (motif refondu, décision 247)
+  ['A9', 'ce qui est à elle passe avant tes bras', SI, 'azurAnnonce(0); combats(); if (pressee()) motDeLui(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'azur(); azurAnnonce(0); combats(); if (pressee()) motDeLui(); azurAnnonce(1); coeurs(2);\n    motsCourts();', azur],   // (motif refondu, décision 247)
   ['A10', 'toucher son cœur n\'ouvre rien', ET, 'coeurAzur: \'rivale\'', 'coeurAzur: null', azur],
   ['A11', 'la carte écrit encore son nom', SI, '\'fleche\', \'azur\', \'reste\',', '\'fleche\', \'reste\',', azur],
   // N : un nombre porte son mot (208 a et b, 1), et 204-1
@@ -205,7 +205,7 @@ const MUTATIONS = [
   ['D8', 'le trait dépasse la croix, et y revient', FI, '{ f.ax = f.x; f.ay = f.y; }', '{}', trait],
   ['D7', 'le liseré orange d\'un bras qui s\'use vient au milieu de son compte', RE, '(muets === null || o.dans <= DERNIERES)', 'true', trait],
   // L : la ligne du bas (206 d, 208 b, 4)
-  ['L1', 'la bulle et la ligne du carnet se couvrent', LB, 'return bulle !== null || feuille ? null : dite;', 'return dite;', bulles],
+  ['L1', 'la bulle et la ligne du carnet se couvrent', LB, 'return bulle !== null || feuille ? null : carnet.ligne();', 'return carnet.ligne();', bulles],
   ['L2', 'la ligne remplacée n\'attend pas', LB, 'if (oui) depuis = t; else', 'if (oui) return; else', bulles],
   ['L3', 'la ligne perd le temps passé sous la bulle', LB, 'perdu += Math.max(0, t - depuis);', '', bulles],
   ['L4', 'une ligne qui répète la bulle revient après elle', LB, 'bulle !== null ? !redite(bulle, dite)', 'bulle !== null ? true', bulles],
@@ -428,7 +428,7 @@ const MUTATIONS = [
   ['Y8', 'il se dit d\'une croix hors de l\'écran', SI, 'ecran(f.x, f.y, p); if (dehors(p.x, p.y, 0, 0) || sousPanneau(p.x, p.y)) continue;', 'ecran(f.x, f.y, p); if (sousPanneau(p.x, p.y)) continue;', coupes],
   // (T2b-15, décision 241 a) Y9, « la pastille d'un bras coupé porte la flèche contre une barre », est partie avec elle ; mutations-t2b15.mjs, S7
   ['Y10', 'le mot du combat se pose avant lui', SI, 'motDuBras(); if (parlee === null', 'if (parlee !== null) motDe(parlee, fleche); motDuBras(); if (parlee === null', coupes],   // (motif refondu, décision 247)
-  ['Y11', 'il se pose avant la coupe d\'Azur', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts(); azurAnnonce(0);', coupes],   // (motif refondu, décision 247)
+  ['Y11', 'il se pose avant la coupe d\'Azur', SI, 'azurAnnonce(0); combats(); if (pressee()) motDeLui(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'combats(); if (pressee()) motDeLui(); azurAnnonce(1); coeurs(2);\n    motsCourts(); azurAnnonce(0);', coupes],   // (motif refondu, décision 247)
   ['Y12', 'le mot du combat reste sur une croix qui vient', SI, ' || surCroix(o.ax + o.dx, o.ay + o.dy, o.l, o.h)', '', croix225],
   ['Y13', 'le mot du combat reste sous « Bras coupé »', SI, '(q.genre === \'brasCoupe\' && m.genre === \'perte\')', 'false', coupes],
   ['Y15', 'une croix n\'a pas de place à elle', SI, 'if (q.coupe) reserves.ajouter(', 'if (q === null) reserves.ajouter(', [...coupes, ...croix225]],
@@ -451,7 +451,7 @@ const MUTATIONS = [
   ['Z13', 'un signe s\'écarte de lui', SI, 'coin(m.bulle);   // (228 c)', 'coin(m.bulle); if (m.emergences) for (let k = 0; k < m.emergences.length; k++) coin(m.emergences[k].boite);   // (228 c)', noms],
   ['Z18', 'il est un quatrième texte', NO, 'if (etat.textes + poses >= TEXTES || azurLa(', 'if (azurLa(', noms],
   ['Z14', 'son cœur vu plus tôt n\'a pas de première fois', SI, 'o.genre === \'coeurPerdu\' ? PERDU :', 'o.genre === \'coeurPerdu\' ? -1 :', coupes],
-  ['Z15', 'sa bulle est vide', SI, 'if (o.genre === \'coeurAzur\' || o.genre === \'coeurPerdu\') return azurIci();', 'if (o.genre === \'coeurAzur\') return azurIci();', coupes],
+  ['Z15', 'sa bulle est vide', SI, 'if (o.genre === \'coeurAzur\' || o.genre === \'coeurPerdu\' || o.genre === \'motCoeur\') return azurIci();', 'if (o.genre === \'coeurAzur\' || o.genre === \'motCoeur\') return azurIci();', coupes],
   ['Z16', 'elle ne passe jamais son tour', PR, '\'secondAzur\', \'coeurPerdu\', \'ordreAzur\', \'grise\',', '\'secondAzur\', \'ordreAzur\', \'grise\',', [...fois, ...coupes]],
   ['Z17', 'sans avoir vu son cœur, son corps ne dit pas pourquoi', TS, ' : cache ? ` ${COEUR_PAS_EN_VUE}` : \'\'', ' : \'\'', azur],
 ];

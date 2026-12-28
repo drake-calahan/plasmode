@@ -40,7 +40,7 @@ const MUTATIONS = [
   ['C2', 'les mots des rivales manquent', LE, 'if (B[k].datee) poser(B[k]);', 'if (false) poser(B[k]);', neuf],
   ['C3', 'toute étiquette pèse, datée ou non', LE, 'if (B[k].datee) poser(B[k]);', 'poser(B[k]);', neuf],
   ['C4', 'la plaque du scalpel manque', LE, 'poser(datees.sortie[k].plaque);', '', neuf],
-  ['C5', 'la page ne donne pas les places', PA, 'entreeHud.bulle === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees)', 'AUCUNE_DATEE', neuf],
+  ['C5', 'la page ne donne pas les places', PA, 'entreeHud.bulle === null && entreeHud.etat.refus === null && entreeHud.etat.message === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees)', 'AUCUNE_DATEE', neuf],
   // D : la Poussée vers un bras arrêté (190 d). (Refondues à la décision 182 (a) et (b), lot T2b-1a : elle est refusée avant de payer, dans les mots de l'alerte. Formes d'avant de D2 et
   // D3 : la liste avec 'dabord' ; D4, « l'aperçu ne dit pas ce qui l'arrête » ; D5, « il promet « rien » d'une cause qui n'est pas une plaie » ; D6, « une plaie qui se ferme pendant la
   // Poussée se dit comme une autre » ; D7, « l'alerte n'est pas rouge » ; D8, « la bande ne prend pas sa hauteur »)

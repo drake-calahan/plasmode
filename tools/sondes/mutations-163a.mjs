@@ -32,13 +32,13 @@ const MUTATIONS = [
   ['B2', 'la cellule libre la plus loin du centre', VI, 'if (d < dMin) { dMin = d; mieux = { x, y, typeAppel', 'if (d > dMin || mieux === null) { dMin = d; mieux = { x, y, typeAppel', viser],
   ['B3', 'le bouton gris sans sa cause', HU, 'causes.push(texteRefus(COMMANDES.appeler, refusCouvert(vue, feuille.org)));', '', viser],
   ['B4', 'le bouton gris pressé se tait', CT, 'if (s.cible === null) return refuserIci(COMMANDES.appeler, refusCouvert(vue, feuille.org));', 'if (s.cible === null) return false;', viser],
-  ['C1', 'les étiquettes ne prennent pas le doigt', CT, 'if (m !== null && m.c !== null) return effet(() => ouvrirFeuille(m.c, [m.c]));   // comme toucherEtiquette', '', mots],   // (motif refondu, décision 211 a : lireRien)
+  ['C1', 'les étiquettes ne prennent pas le doigt', CT, 'if (m !== null && m.c !== null && m.e !== SIGNE_DU_COEUR) return effet(() => ouvrirFeuille(m.c, [m.c]));', '', mots],   // (motif refondu, décision 211 a : lireRien)
   ['C2', 'un mot du J2 non noté', J2, 'mots.noter(genre, t, x, y, l, hauteurEtiquette, o);', '', mots],
   ['C3', 'les chiffres de Flux lus avant « vide »', ET, "const CHIFFRES = Object.freeze(['gisement', 'revenu', 'troncon']);", 'const CHIFFRES = Object.freeze([]);', mots],
   ['C4', 'le mot passe avant l\'épingle dessinée dessous', CT, "return la !== undefined && (la.genre === 'epingle' || la.genre === 'epingleRivale' || la.genre === 'coeur') ? null :", 'return', mots],
   // (S1-2c3, décision 172 b, 2) un mot sans feuille laisse le toucher passer. Formes d'avant : C5 « la carte de lecture n'est pas tenue », C6 « la carte
   // de lecture ne suit pas la vue » (tenueIci, versEcranDans de controle.js, retirés avec elle)
-  ['C5', 'un mot qui n\'ouvre rien avale l\'ordre', CT, 'if (c === null) return false;\n    if (c.genre !== \'epingle\' || c.numero !== fermee)', 'if (c === null) return m !== null;\n    if (c.genre !== \'epingle\' || c.numero !== fermee)', mots],
+  ['C5', 'un mot qui n\'ouvre rien avale l\'ordre', CT, 'if (c === null) return false;\n    if (m.e === SIGNE_DU_COEUR)', 'if (c === null) return m !== null;\n    if (m.e === SIGNE_DU_COEUR)', mots],
   ['C6', 'le repos de la souris n\'ouvre plus la carte de lecture', CT, 'compte.lectures++; lecture = { x: g.x, y: g.y, doigt: false }; break;', 'break;', mots],
   ['C7', 'la puce vieillit pendant l\'arrêt', HU, 'if (pause && temps > vuA) for', 'if (false) for', mots],
   ['C8', 'l\'étiquette d\'une annonce ouvre la carte de lecture', ET, "intention: 'epingleRivale'", 'intention: null', mots],

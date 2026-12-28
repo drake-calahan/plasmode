@@ -41,10 +41,10 @@ const MUTATIONS = [
   ['C3', 'son vrai cœur mort, celui qui compte se dit second', SI, 'q.compte ? 1 : 0, q.org); }', '0, q.org); }', [...coeur, 'tests/seconds-signes-204.test.mjs']],
   ['C4', 'il se dit second sans l\'être, à la première fois', SI, 'o.genre === \'secondAzur\' && o.rang === 0 ? SECOND_AZUR', 'o.genre === \'secondAzur\' ? SECOND_AZUR', [...coeur, 'tests/seconds-signes-204.test.mjs']],
   ['C5', 'né hors de ta vue, il n\'a pas de signe', SI, 'if (q.fin === \'ne\') secondIci(CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, 0, q.org);', '', [...coeur, 'tests/seconds-signes-204.test.mjs']],
-  ['C6', 'son cœur vu plus tôt est plein', SI, 'demander(\'coeurPerdu\', CLE_PERDU, \'creux\'', 'demander(\'coeurPerdu\', CLE_PERDU, \'coeur\'', coeur],   // (motif refondu, décision 241 c : sa marque est un signe, signes.js ; avant : tracée par lentilles.js) ; (motif refondu, décision 247)
+  ['C6', 'son cœur vu plus tôt est plein', SI, 'demander(\'coeurPerdu\', CLE_LUI, \'creux\'', 'demander(\'coeurPerdu\', CLE_LUI, \'coeur\'', coeur],   // (motif refondu, décision 241 c : sa marque est un signe, signes.js ; avant : tracée par lentilles.js) ; (motif refondu, décision 247)
   ['C7', 'il garde son cercle', LE, 'if (a.repere) cercleAzur(a);', 'cercleAzur(a);', [...coeur, 'tests/azur-u1.test.mjs']],   // (motif refondu, 241 c)
   ['C8', 'il est gris, comme une part coupée', SI, 'o.couleur = C.bleu; o.r = 8.5 * e; o.pres = 1;', 'o.couleur = C.gris; o.r = 8.5 * e; o.pres = 1;', [...coeur, 'tests/signes-parlants-241.test.mjs']],   // (motif refondu, 241 c)
-  ['C9', 'vu plus tôt, il est dans un rond, comme un des tiens', 'src/interface/signes.js', 'o.azur = o.cede = o.chezElle = true;', 'o.cede = o.chezElle = true;', coeur],
+  ['C9', 'vu plus tôt, il est dans un rond, comme un des tiens', 'src/interface/signes.js', 'const o = lui; o.azur = true;', 'const o = lui;', coeur],
   ['C10', 'il se touche plus loin que son losange', LE, 'a.perdu || a.signe ? demiPastille(RAYON_COEUR_VU * e, true, -1, e)', 'a.perdu || a.signe ? 4 * demiPastille(RAYON_COEUR_VU * e, true, -1, e)', ['tests/signes-parlants-241.test.mjs']],
   ['C11', 'son âge part du premier instant où tu l\'as vu', CP, 'quand[r] = tic; }', 'if (quand[r] < 0) quand[r] = tic; }', coeur],
   ['C12', 'son âge est celui d\'un autre de ses cœurs', CP, 'm.au = quand[r];', 'm.au = Math.max(...quand);', coeur],

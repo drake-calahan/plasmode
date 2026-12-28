@@ -675,7 +675,7 @@ async function demarrer() {
       for (const k of BANDEAU) if (d.places[k]) entreeLentilles.eviter.push(d.places[k]);
     }
     // (260 a, 4) avant tout ce qui se pose à cette image : les gouttes que le losange de son cœur écarte, et sa place, qu'aucun mot de la carte ne prend
-    const coeurLa = signesMontres && ecarterDuCoeur(camera, vue, etat, ressenti.modele, suiviAzur.perdu.ou, d.e, placeCoeurAzur);
+    const coeurLa = signesMontres && ecarterDuCoeur(camera, vue, etat, ressenti.modele, suiviAzur.perdu.ou, d.e, placeCoeurAzur); if (!signesMontres) camera.ecarts = null;   // au banc, sans les signes : rien à écarter
     // (lot S1-1d) les étiquettes du ressenti évitent aussi les boutons de coin et la ligne du carnet montrée
     entreeLentilles.eviterRessenti.length = 0; if (coeurLa) entreeLentilles.eviterRessenti.push(placeCoeurAzur);
     placesBandeau(entreeLentilles.eviter, d, mImage?.objectifPlie, entreeLentilles.eviterRessenti);
