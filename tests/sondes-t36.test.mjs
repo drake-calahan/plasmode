@@ -16,11 +16,13 @@ test('fumée : tools/sondes/carmin-t36.mjs — chaque coupe annoncée et son iss
   const [r] = lire('3818-3818', '--places', 'mi'), C = r.coupes, par = s => C.filter(c => c.sort === s);
   // (réuni avec T2b-2 : le doigt simulé ouvre une épingle du premier coup, le bruit de ses touchers suivants n'est plus le même, et la partie non plus ; au doigt exact, les ordres des deux codes sont les mêmes.
   // Formes d'avant : dix coupes, 6, 1 et 3 ; la première partie en emportait plus de cent cases)
-  assert.deepEqual([r.gagne, C.length, par('lame').length, par('seule').length, par('coupe').length], [0, 14, 7, 3, 4]);
+  // (réuni avec T2b-27, décision 272 : un doigt à côté d'un flocon tenu vise la case touchée, la partie change encore, aucune règle n'a bougé. Formes d'avant : [0, 14, 7, 3, 4], [[1, -1, 0], [0, 2, 0], [0, 2, 0], [1, 0, 1]],
+  // la quatrième coupe de plus de cent cases, C1 sorti quatre fois et un second cœur)
+  assert.deepEqual([r.gagne, C.length, par('lame').length, par('seule').length, par('coupe').length], [0, 10, 5, 1, 4]);
   // (celles qui partent : l'Appel est pris au même moment, il n'y en a plus, ou rien ne prend la cellule)
-  assert.deepEqual(par('coupe').map(c => [c.libres, c.touches.at(-1)[1], c.refus]), [[1, -1, 0], [0, 2, 0], [0, 2, 0], [1, 0, 1]]); assert.ok(par('coupe').at(-1).perdues > 100, 'la dernière le coupe en deux');
-  // (et sans qu'aucune coupe ne tombe, C1 sort trois fois du corps que l'Objectif compte, puis pour de bon, par la dernière coupe ; un second cœur naît dans la part coupée)
-  assert.deepEqual([r.enDeux.map(q => q[0]), r.enDeux.map(q => q[2] > 0), r.enDeux.at(-1)[3], r.seconds.length], [[7, 7, 7, 7], [true, true, true, false], 'coupe', 1]);
+  assert.deepEqual(par('coupe').map(c => [c.libres, c.touches.at(-1)[1], c.refus]), [[1, 0, 1], [2, 0, 1], [1, 0, 1], [0, 2, 0]]); assert.deepEqual(par('coupe').map(c => c.perdues > 100), [false, true, true, false], 'la deuxième le coupe en deux');
+  // (et sans qu'aucune coupe ne tombe, C1 sort quatre fois du corps que l'Objectif compte, puis pour de bon, par la deuxième coupe ; deux seconds cœurs naissent dans les parts coupées)
+  assert.deepEqual([r.enDeux.map(q => q[0]), r.enDeux.map(q => q[2] > 0), r.enDeux.at(-1)[3], r.seconds.length], [[7, 7, 7, 7, 7], [true, true, true, true, false], 'coupe', 2]);
   assert.ok(C.every(c => c.issue >= c.t && c.issue <= c.t + 61)); assert.ok(r.fil.length === 18 && r.fil.every(f => f.length === 6 && f[0] <= f[1]));
 });
 test('fumée : la même partie, `+parfaite` ne laisse partir aucune coupe et se gagne ; `+seul` n\'a pas de Carmin ; une place inconnue se refuse', () => {
