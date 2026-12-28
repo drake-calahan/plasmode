@@ -224,7 +224,7 @@ export function floconCouvert(vue, w) {
   return r < 0 ? -1 : vue.gisements[r * GI_LARGEUR + GI_NUMERO];
 }
 // la cellule libre du flocon de numéro `numero` la plus proche de son centre (à égalité, le plus petit indice) ; null s'il n'y en a plus
-function celluleLibreDu(vue, numero) {
+export function celluleLibreDu(vue, numero) {
   const G = vue.gisements;
   for (let r = 0; r < GI_LIGNES; r++) {
     const b = r * GI_LARGEUR;

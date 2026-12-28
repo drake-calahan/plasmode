@@ -590,7 +590,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (décision 82 f) [Appel] de la feuille du gisement à colonie, après les crans
     const ap = m.feuille && m.feuille.appel ? m.feuille.appel : null;
-    poser(cleDecisions, ap !== null ? ap.texte : null);
+    poser(cleDecisions, ap !== null ? ap.texte : null); poser(cleDecisions, ap !== null && ap.inactif === true);   // (274 c)
     if (fermer(cleDecisions)) {
       if (ap !== null) listeDecisions.replaceChildren(...D.map(decisionDe), decisionDe(ap));
       else listeDecisions.replaceChildren(...D.map(decisionDe));

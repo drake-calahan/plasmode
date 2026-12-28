@@ -2,9 +2,9 @@
 // de la forme d'à côté, sans [Appel ici] : à 390 × 844, un doigt exact sur le sol à moins de 12 px d'une forme y perdait 902 Appels sur 935 (tools/sondes/sol-260.mjs --corps). L'Appel ne part pas d'office : un doigt
 // qui rate son bras enverrait un bras. La fiche ouverte par un toucher tombé sur le sol porte donc [Appel ici], en premier, et la carte montre où il ira. Des lectures seules : le contrôle le garde et le joue.
 import { selectionnerJ2, cibleAppel, floconDessine, presDeGoutte, RAYON_EPINGLE } from './selection.js';
-import { appelDuSol, surUnePeau } from './visee.js';
+import { appelDuSol, surUnePeau, celluleLibreDu } from './visee.js';
 import { gisementDe, retenueDe } from './vue-ecran.js';
-import { PROPRIO_LIBRE, COMMANDES } from './lecteur-trame.js';
+import { PROPRIO_LIBRE, JOUEUR, COMMANDES, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR } from './lecteur-trame.js';
 import { bouton as texteBouton } from './textes/acte1.js';
 import { causeBouton, texteGeste, texteRefus } from './textes/ressenti.js';
 
@@ -45,14 +45,27 @@ export function solDeFiche(vue, w, echelle, f, cible, aimant = 0) {
 /** L'Appel que la fiche `f` offre (visee.js, appelDuSol) : `{ nom, cible }`, ou null ; rien pendant qu'elle attend une destination. */
 export const appelDeFiche = (vue, f) => (f.cible === 'attente' ? null : appelDuSol(vue, f.sol ?? null));
 /**
+ * (T2b-27, décisions 272 et 274 c) Où va l'[Appel] de la fiche de la colonie de ligne `r` (champ 7) : à son centre (82 f), ou, quand ton corps y est, à sa case libre la plus proche du centre. Forme d'avant : toujours au
+ * centre, et la règle le refusait à Carmin, « Ton corps y est déjà ». Sans case libre, le centre : la règle dit pourquoi.
+ */
+export function cibleColonie(vue, r) {
+  const g = r * GI_LARGEUR, G = vue.gisements, x = G[g + GI_X], y = G[g + GI_Y];
+  return (vue.proprio[y * vue.W + x] === JOUEUR ? celluleLibreDu(vue, G[g + GI_NUMERO]) : null) ?? { x, y, typeAppel: 'gisement' };
+}
+// ce que dit un refus, { raison, detail } ou { cle }, devant le nom de son bouton
+const causeDe = (texte, non) => causeBouton(texte, non.cle !== undefined ? texteGeste(non) : texteRefus(COMMANDES.appeler, non.raison, non.detail));
+/** (274 c) La fiche `m` d'une colonie, son [Appel] gris quand la règle le refuserait (`refusElle`, de l'état du contrôle), et la raison d'abord. `nomme` : à côté de [Appel ici], il dit [Appel au flocon]. */
+const colonieGrise = (m, refusElle, nomme) => (m === null || !m.appel || refusElle === null ? m : { ...m, pourquoi: [causeDe(nomme ? texteBouton('appelFlocon') : m.appel.texte, refusElle), ...[m.pourquoi].flat()], appel: { ...m.appel, inactif: true } });
+/**
  * Le modèle `m` d'une fiche (hud.js, feuilleJ2, ou feuilleDe à l'Éveil, sans `notions`), son bouton d'Appel devant les autres quand le toucher est tombé sur le sol. `refusIci` (l'état du contrôle) : ce que le sol nu
  * refuserait au même endroit, { raison, detail } ou { cle } ; le bouton est alors grisé, et la fiche dit pourquoi, d'abord, avec les mots du sol nu (décision 271 c). Le bouton d'avant d'une colonie, vers son centre
  * (82 f), reste le dernier ; il disait « Appel » sans dire où : à côté de [Appel ici], il dit [Appel au flocon]. `decision` : à l'Éveil, le [Lever] du J1 reste le sien.
  */
-export function avecAppelIci(vue, f, m, { notions = null, refusIci = null }) {
+export function avecAppelIci(vue, f, fiche, { notions = null, refusIci = null, refusElle = null }) {
+  const m = colonieGrise(fiche, refusElle, f.sol?.premier === true);
   if (m === null || f.sol?.premier !== true || (notions !== null && !notions.includes('appel'))) return m;
   const a = appelDeFiche(vue, f); if (a === null || a.cible === null) return m;
   const texte = texteBouton(a.nom), b = refusIci !== null ? { nom: a.nom, texte, inactif: true } : { nom: a.nom, texte }, { appel, ...reste } = m, elle = appel ? { appel: { ...appel, nom: 'appelFlocon', texte: texteBouton('appelFlocon') } } : null, pourquoi = [m.pourquoi].flat();
-  const cause = refusIci === null ? null : causeBouton(texte, refusIci.cle !== undefined ? texteGeste(refusIci) : texteRefus(COMMANDES.appeler, refusIci.raison, refusIci.detail)), autres = m.decisions ?? (m.decision ? [m.decision] : []);
+  const cause = refusIci === null ? null : causeDe(texte, refusIci), autres = m.decisions ?? (m.decision ? [m.decision] : []);
   return { ...reste, ...elle, pourquoi: cause === null ? pourquoi : [cause, ...pourquoi], decision: notions === null ? m.decision : b, decisions: [b, ...autres.filter(d => d.nom !== a.nom)] };
 }
