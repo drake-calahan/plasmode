@@ -137,7 +137,7 @@ const MUTATIONS = [
   ['E18', 'un cœur se dit en marche dès la deuxième faim (X1)', CO, 'affame = H.faim >= 3, essai', 'affame = H.faim >= 2, essai', causes],
   ['E19', 'un reste neuf passe avant celui qui te touche (X12)', RE, 'touche > 0 ? N + touche + (garde ? N : 0)', 'touche > 0 ? touche + (garde ? N : 0)', causes],
   ['E20', 'une Morsure qui a pris dit encore « pas encore pris » (X13)', OF, ' || (vue.porteeLame[y * vue.W + x] & PL_BRAS) !== 0) continue;', ') continue;', causes],
-  ['E21', 'le bouton gris conseille toujours le bras d\'une Morsure (X15)', HU, 'texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue))', 'texteRefus(commande, raison, seuilPoussee, true)', causes],
+  ['E21', 'le bouton gris conseille toujours le bras d\'une Morsure (X15)', HU, 'texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue), null', 'texteRefus(commande, raison, seuilPoussee, true, null', causes],
   // (E22 refondue à la décision 194 b : la phrase, et le côté qu'elle nomme, sont à gain.js)
   ['E22', 'est et sud échangés dans « Flocon de droite… » (X17)', GA, 'Math.atan2(dy, dx) / (Math.PI / 4)', 'Math.atan2(dx, dy) / (Math.PI / 4)', ['tests/gain-194.test.mjs']],
   ['E23', 'la lumière de la Lame garde le tic d\'avant (X19)', LU, 'M.tic !== vue.tic || ', '', causes],

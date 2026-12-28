@@ -122,7 +122,7 @@ const MUTATIONS = [
   // U : 228 (e) : où va un gain que le Trésor ne prend pas ; une seule lecture du Trésor
   ['U1', 'sans gain, il dit aussi où il va', GA, 'if (!gagne(a) || a.frappe', 'if (a.frappe', pan],
   ['U2', 'au pouls où le scalpel frappe, il tranche quand même', GA, ' || a.frappe || b.frappe || 2 *', ' || 2 *', pan],
-  ['U3', 'un second cœur prend le gain, et il dit « va au corps »', GA, ' || 2 * (a.tresors - b.tresors) >= a.net', '', pan],
+  ['U3', 'un second cœur prend le gain, et il dit « va au corps »', GA, ' || 2 * entre(a, b) >= a.net', '', pan],
   ['U4', 'le corps épaissit, et il ne le dit pas', GA, 'etat.e === E.grandit || etat.e === E.epaissit ? SENS', 'etat.e === E.grandit ? SENS', pan],
   ['U5', 'le corps garde le sucre, et il ne le dit pas', GA, 'etat.e === E.garde ? SENS_TRESOR.sucre : SENS_TRESOR.reste', 'SENS_TRESOR.reste', pan],
   ['U6', 'le tissu se compte en biomasse, comme avant', GA, 'm = TISSU_S * (a.m - b.m)', 'm = a.m - b.m', pan],

@@ -37,7 +37,9 @@ test('215 (d) : la coupe tombée se dit tout de suite, elle aussi, comme la par�
 });
 
 test('215 (d) : la vraie partie d\'un joueur neuf, image par image : tant que sa première parade n\'est pas faite, chaque coupe annoncée a sa phrase en bas ; sa fin s\'y lit dans la seconde', async () => {
-  const M = await chargerEcran204(), FIN = /Tu as paré|Pas de coupe|n'a pas coupé|Pas d'autre coupe|une rivale t'a coupé/; let annonces = 0, fins = 0;
+  // (refondu, décision 266 b : le Trésor part de 8 S, la partie de la graine 3 change, et sa coupe du tic 1 710 prend trois cellules sans rien détacher : « Azur a coupé : tu perds 3 cellules. », la fin que
+  // fin-coupe-215 garde. Forme d'avant : sans elle)
+  const M = await chargerEcran204(), FIN = /Tu as paré|Pas de coupe|n'a pas coupé|Pas d'autre coupe|une rivale t'a coupé|Azur a coupé : tu perds \d+ cellules?\./; let annonces = 0, fins = 0;
   for (const g of [2, 3]) {
     let la = false, sue = false, finie = -1;
     mesurerCarte(M, 'trancher', g, { tailles: [[1400, 966]], fin: 1750, signes: true, suivre({ vue, signes, ligne, bulle }) {

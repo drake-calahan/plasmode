@@ -1,4 +1,5 @@
 // Tâche S1-2c3 (docs/v2/s1/lot-s1-2c3.md) : les fumées de ses sondes.
+import './aides/contact-avant-266.mjs';   // (décision 266 : les parties qu'il rejoue ont été vues sur le lieu d'avant, sans [Hâter], le Trésor à 0)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

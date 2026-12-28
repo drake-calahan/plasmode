@@ -53,7 +53,7 @@ const MUTATIONS = [
   ['B2', 'le corps garde du sucre même quand son tissu en prend plus', GA, 'sucre > NEUTRE && sucre > m ?', 'sucre > NEUTRE ?', dits],
   ['B3', 'il n\'épaissit jamais', GA, ' : m > 0 ? etatGain(E.epaissit) :', ' :', dits],
   ['B4', 'il tient quand ses Trésors prennent plus que le gain', GA, 'm < -NEUTRE || (n < 0 && m < 0) ? etatGain(E.maigrit, Math.min(0, n)) :', '', dits],
-  ['B5', 'le Trésor du second cœur passe pour du sucre gardé', GA, 'a.net - m - (a.tresors - b.tresors)', 'a.net - m - (a.tresor - b.tresor)', dits],
+  ['B5', 'le Trésor du second cœur passe pour du sucre gardé', GA, 'a.net - m - entre(a, b)', 'a.net - m - (a.tresor - b.tresor)', dits],
   ['B6', 'il ne puise jamais dans son sucre', GA, 'sucre < -NEUTRE && sucre < m ? etatGain(E.puise) :', '', dits],
   ['B7', 'au premier pouls, il a grandi de tout son corps', GA, 'if (b.p !== a.p - 1 || !a.bon) return', 'if (!a.bon) return', dits],
   ['B8', 'des comptes faux disent quand même où il en est', GA, 'if (b.p !== a.p - 1 || !a.bon) return', 'if (b.p !== a.p - 1) return', dits],

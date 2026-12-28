@@ -3,6 +3,7 @@
 // sonde qui joue un seul plan par joueur tourne (la table des 20 graines : docs/v2/s1/lot-162.md).
 // Mutations qui doivent faire échouer un essai : le cœur d'Azur lu alors que l'écran ne le montre pas ; la pénombre oubliée ; une coupe
 // qui laisse un chemin vers un flocon, qui retire le cœur, ou hors de portée du joueur ; le lieu à rejoindre pris loin du bras.
+import './aides/contact-avant-266.mjs';   // (décision 266 : les parties qu'il rejoue ont été vues sur le lieu d'avant, sans [Hâter], le Trésor à 0)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';

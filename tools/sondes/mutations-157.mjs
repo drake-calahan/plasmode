@@ -58,7 +58,7 @@ const MUTATIONS = [
   ['B1', 'la puce d\'une rivale, de ses formes et de ses épingles est vide', HU, 'p.org > JOUEUR ? puceAutrui(vue, p) : \'\'', '\'\'', boutons],
   ['B2', 'le bouton qui pose un Appel ici n\'a plus de nom', T1, 'appel: \'Appel ici\',', '', boutons],
   ['B3', 'un bouton refusé garde le style d\'un bouton permis', HU, '.hud .action[data-inactif="1"] {', '.hud .action[data-inactif="x"] {', boutons],
-  ['B4', 'la cause d\'un bouton grisé ne dit plus lequel', HU, 'causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue)))', 'texteRefus(commande, raison, seuilPoussee, true)', boutons],
+  ['B4', 'la cause d\'un bouton grisé ne dit plus lequel', HU, 'causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue), null, detailRefus(vue, { raison, detail })))', 'texteRefus(commande, raison, seuilPoussee, true)', boutons],
   ['B5', 'sans contact, la feuille d\'Azur n\'explique pas la Morsure', T1, 'contact === undefined ? []', 'contact == null ? []', boutons],
   ['P1', 'la bulle s\'use pendant la pause', RE, 'if (pause && efface < 0) depuis +=', 'if (false) depuis +=', bulles],
   ['P2', 'la bulle échue disparaît d\'un coup', RE, '{ efface = temps; version++; }', '{ return true; }', bulles],

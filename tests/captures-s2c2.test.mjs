@@ -4,6 +4,7 @@
 // ne reçoit rien » et « Sort d'Azur dans 5 s » l'un sur l'autre ; la cible de « Remplacer quelle épingle ? » cachée sous la question ; « Appels
 // libres : 1 » quand cet Appel vient de partir, jeu en pause ; à 390 × 844, « 57 » puis « S » à la ligne. Et la seconde de la vraie partie où Azur
 // tient ton cœur à sa merci : l'écran dit-il quoi faire ?
+import './aides/contact-avant-266.mjs';   // (décision 266 : les parties qu'il rejoue ont été vues sur le lieu d'avant, sans [Hâter], le Trésor à 0)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
