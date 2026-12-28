@@ -80,7 +80,7 @@ const MUTATIONS = [
   ['B7', 'pressé, il a l\'air de pouvoir l\'être encore', HU, 'o.inactif = o.s === 0 || parti;', 'o.inactif = o.s === 0;', ecran],
   ['B8', 'moins de 44 px sous le doigt', HU, 'width: 100%; min-height: 44px; margin-top: 4px;', 'width: 100%; min-height: 34px; margin-top: 4px;', ecran],
   ['B9', 'le presser ouvre le bilan', HU, 'for (const type of [\'pointerdown\', \'click\']) hateurB.addEventListener(type, ev => { if (ev && typeof ev.stopPropagation === \'function\') ev.stopPropagation(); });', '', ecran],
-  ['B10', 'au portrait, il reste dans un panneau qui ne s\'y voit pas', HU, 'else if (!d.u1 && hateurB.parentNode !== objectif) objectif.appendChild(hateurB);', '', ecran],
+  ['B10', 'au portrait, il reste dans un panneau qui ne s\'y voit pas', HU, 'const chezLui = d.u1 ? economie : objectif;', 'const chezLui = economie;', ecran],
   ['B11', 'sans compte, il reste', HU, 'montrer(hateurB, ht !== null);', 'montrer(hateurB, true);', ecran],
   ['B12', 'deux appuis, deux prix', CT, 'pioche || vue === null || hateParti() ? null', 'pioche || vue === null ? null', ecran],
   ['B13', 'la garde ne finit pas', CT, 'vue.tic >= hateAu && vue.tic < hateAu + GARDE_HATE', 'vue.tic >= hateAu', ecran],
@@ -89,6 +89,7 @@ const MUTATIONS = [
   ['B16', 'le prix lu ne part pas', CT, 'jeton: o.jeton, s: o.s })', 'jeton: o.jeton })', ecran],
   ['B17', 'à l\'arrêt, il ne dit pas ce qui part', RT, 'hater: I(`Ton Trésor paie ${DES_QUE}`), ', '', ecran],
   ['B18', 'vide, il ne dit pas pourquoi', RT, '[R.tresorVide]: \'Trésor vide : il faut 1 S au moins pour hâter.\', ', '', ecran],
+  ['B19', 'quand il paraît, « 1 bras coupé » glisse sous le doigt', HU, ' || hateurB.nextSibling) chezLui', ') chezLui', ecran],
   // G : le prix, au bilan et au détail du gain
   ['G1', 'le détail ne dit pas que le Trésor a payé', GA, 'if (a.hate > 0) vu.push(TRESOR_HATE);', '', ecran],
   ['G2', 'un pouls hâté se lit « Ton corps puise dans son sucre »', GA, 'a.tresors + a.hate - b.tresors', 'a.tresors - b.tresors', ecran],

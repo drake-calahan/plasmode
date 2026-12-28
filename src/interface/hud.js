@@ -3783,7 +3783,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const ecJauge = creer('span', 'jaugeTresor', 'economie-jauge', ecTresor), ecJaugePleine = creer('span', null, null, ecJauge);
   const ecAppels = creer('div', 'ligne', 'economie-appels', economie), ecAppelsTexte = creer('span', null, 'economie-appels-texte', ecAppels);
   const ecJetons = creer('span', 'jetons', 'economie-jetons', ecAppels), ecDecompte = creer('span', 'decompte', 'economie-decompte', ecAppels);
-  // (décision 266 d) [Hâter], sous les Appels, là où leur compte s'écrivait ; au portrait, sous l'Objectif (disposer) : le panneau le tient, et rien de la carte ne s'écrit dessous. Le presser n'ouvre pas ce qui le porte
+  // (décision 266 d) [Hâter], au bas du panneau qui compte les Appels ; au portrait, de l'Objectif (disposer) : le panneau le tient, et rien de la carte ne s'écrit dessous. Le dernier : quand il paraît, « 1 bras
+  // coupé », qui se touche aussi, ne glisse pas sous le doigt, et personne ne paie sans le vouloir. Le presser n'ouvre pas ce qui le porte
   const hateurB = bouton('hater', 'hater', economie, '', () => controle.bouton('hater')); hateurB.hidden = true;
   for (const type of ['pointerdown', 'click']) hateurB.addEventListener(type, ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); });
   creer('span', 'nom', null, hateurB).textContent = HATER; const hateurPrix = creer('span', 'prix', null, hateurB), hateurCompte = creer('span', 'compte', null, hateurB);
@@ -3903,7 +3904,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     // (lot U1d, U1-13) la ligne en mots des cartes et des crans : 16 px à l'échelle
     variable('--t-mots', px(aEchelle(16, T.e)));
     placer(additionB, P.addition); placer(alterne, P.alterne); placer(tresorP, P.tresor); placer(objectif, P.objectif);
-    if (d.u1 && hateurB.parentNode !== economie) economie.insertBefore(hateurB, ecStock); else if (!d.u1 && hateurB.parentNode !== objectif) objectif.appendChild(hateurB);   // (266 d)
+    const chezLui = d.u1 ? economie : objectif; if (hateurB.parentNode !== chezLui || hateurB.nextSibling) chezLui.appendChild(hateurB);   // (266 d)
     // (lot U1b, U1-5) l'Économie ancrée à droite, à sa largeur la plus petite (le contenu l'élargit vers la gauche)
     const ce = d.u1 ? 'place economie u1' : 'place economie';
     if (economie.className !== ce) economie.className = ce;
