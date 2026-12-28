@@ -100,15 +100,16 @@ test('258 (b) : le ressenti les porte au carnet ; la coupe qui l\'a causée se d
 function panneau(...vs) { const r = creerRessenti(LIEU), d = disposition(1400, 966, { j2: true, u1: true }), camera = creerCamera({ largeur: 114, hauteur: 114, j2: true }); redimensionner(camera, 1400, 966); const sortie = {}; let m = null; for (const v of vs) { r.trame(v); m = modeleHud({ vue: v, camera, disposition: d, lieuEcran: LIEU, venues: v.reprise ? null : r.modele.venues }, sortie); } return m.bandeau.panneau; }
 
 test('258 (c) : l\'Objectif montre la colonie partie, sa pastille grisée et son mot, jusqu\'à ce qu\'elle revienne', () => {
-  const avant = panneau(vue(100)); assert.equal(avant.condition, '2 colonies à plus de 60 P'); assert.deepEqual([avant.pastilles.total, avant.pastilles.grises], [2, 0]);
+  // (T3-6, vu à 390 × 844 : « 2 colonies à plus de 60 » en fin de ligne, « P » seul à la suivante : l'espace est insécable ; forme d'avant : une espace simple)
+  const avant = panneau(vue(100)); assert.equal(avant.condition, '2 colonies à plus de 60\u00a0P'); assert.deepEqual([avant.pastilles.total, avant.pastilles.grises], [2, 0]);
   const p = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]])); assert.equal(p.condition, 'Colonie de gauche coupée'); assert.equal(p.pastilles.grises, 1);
   const q = panneau(vue(100), vue(101, [], [[C1, reliee, 5], [C2, coupee, 5]]), vue(900, [], [[C1, reliee, 5], [C2, sans, 0]])); assert.equal(q.condition, 'Colonie du bas perdue'); assert.equal(q.pastilles.grises, 2);
   const deux = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, sans, 0]])); assert.equal(deux.condition, '2 colonies parties'); assert.equal(deux.pastilles.grises, 3);
-  const retour = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]]), vue(160)); assert.equal(retour.condition, '2 colonies à plus de 60 P'); assert.equal(retour.pastilles.grises, 0);
+  const retour = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]]), vue(160)); assert.equal(retour.condition, '2 colonies à plus de 60\u00a0P'); assert.equal(retour.pastilles.grises, 0);
   // le panneau se réemploie d'un lieu à l'autre : sans le suivi des colonies, aucune pastille ne reste grisée
-  const neuf = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]]), Object.assign(vue(1), { reprise: true })); assert.deepEqual([neuf.condition, neuf.pastilles.grises, neuf.pastilles.pleines], ['2 colonies à plus de 60 P', 0, -1]);
+  const neuf = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]]), Object.assign(vue(1), { reprise: true })); assert.deepEqual([neuf.condition, neuf.pastilles.grises, neuf.pastilles.pleines], ['2 colonies à plus de 60\u00a0P', 0, -1]);
   // une colonie que tu n'as jamais eue n'est pas partie
-  assert.equal(panneau(vue(100, [], [[C1, reliee, 5], [C2, sans, 0]])).condition, '2 colonies à plus de 60 P');
+  assert.equal(panneau(vue(100, [], [[C1, reliee, 5], [C2, sans, 0]])).condition, '2 colonies à plus de 60\u00a0P');
 });
 
 test('258 (b) : sur la carte, le mot de la ligne est au flocon qu\'elle nomme, un seul, et la souris le dit', () => {

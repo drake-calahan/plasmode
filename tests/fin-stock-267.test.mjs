@@ -47,10 +47,10 @@ test('267 (d) : sous [Piller], la feuille dit la plus basse des deux, et l\'heur
   assert.equal(dit(3000, [80, 82], [1, 1]), '', 'aucune sous [Piller] : rien');
   assert.equal(dit(3010, [80, 82]), 'La plus basse : ta colonie de gauche, 80 P.', 'aucun débit encore');
   // (2 P par seconde : à 78 P, neuf secondes, trop loin pour être sûr)
-  for (let k = 1; k <= 3; k++) dit(3010 + 10 * k, [80 - 2 * k, 82]); assert.equal(net(M.feuille), 'La plus basse : ta colonie de gauche, 74 P. Sous 60 P dans 7 s.');
+  for (let k = 1; k <= 3; k++) dit(3010 + 10 * k, [80 - 2 * k, 82]); assert.equal(net(M.feuille), 'Ta colonie de gauche : 74 P, sous 60 P dans 7 s.');
   assert.equal(M.dans, 7); assert.equal(DITE, 8); assert.equal(dit(3050, [77.5, 82]), 'La plus basse : ta colonie de gauche, 77 P.', 'elle remonte : pas d\'heure');
   const G = suivi(); for (let k = 0; k <= 3; k++) G.trame(vue(3000 + 10 * k, 70, [84 - 2 * k, 90], [2, 2])); assert.equal(net(G.modele.feuille), 'La plus basse : ta colonie de gauche, 78 P.', 'neuf secondes : pas d\'heure');
-  assert.equal(dit(3060, [58, 82]), 'La plus basse : ta colonie de gauche, 58 P. À 60 P ou moins, elle ne compte pas.');
+  assert.equal(dit(3060, [58, 82]), 'Ta colonie de gauche : 58 P, il en faut plus de 60.');
 });
 
 test('267 (d) : le débit se lit sur trois secondes, quel que soit le pas des trames ; revenir en arrière l\'oublie ; ailleurs qu\'à un objectif de stock à dernière minute, rien', () => {
@@ -63,7 +63,9 @@ test('267 (d) : le débit se lit sur trois secondes, quel que soit le pas des tr
 
 test('267 (d) : les phrases, seules', () => {
   assert.equal(net(ligneFin({ reste: 90, manque: 12, nom: '', bas: -1, presser: true })), 'Encore 0:09 : il te manque 12 P. Presse [Piller].'); assert.equal(net(ligneFin({ reste: 90, manque: 0, nom: '', bas: -1, presser: true })), '');
-  assert.equal(net(ligneBasse({ nom: 'colonie du bas', p: 66, sous: false, dans: 3 })), 'La plus basse : ta colonie du bas, 66 P. Sous 60 P dans 3 s.');
+  // (vu à 390 × 844 : elle passait à la ligne, et sous les boutons ; formes d'avant : « La plus basse : ta colonie du bas, 66 P. Sous 60 P dans 3 s. », « … 58 P. À 60 P ou moins, elle ne compte pas. »)
+  const B = o => net(ligneBasse({ nom: 'colonie de gauche', p: 66, sous: false, dans: -1, ...o })), L = [B({ dans: 3 }), B({ sous: true, p: 58 }), B({})];
+  assert.deepEqual(L, ['Ta colonie de gauche : 66 P, sous 60 P dans 3 s.', 'Ta colonie de gauche : 58 P, il en faut plus de 60.', 'La plus basse : ta colonie de gauche, 66 P.']); for (const t of L) assert.ok(t.length <= 52, `${t} : ${t.length} signes`);
 });
 
 test('267 (b) : à 0:00, ce qui manquait reste lisible pour la carte de fin, à l\'instant du jugement ; la ligne, elle, s\'en va', () => {

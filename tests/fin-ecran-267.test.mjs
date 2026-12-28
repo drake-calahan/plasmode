@@ -65,7 +65,8 @@ test('267 (d) : la feuille s\'ouvre sur cette colonie, du même toucher si un ap
 
 test('267 (d) : sous [Piller], la feuille de l\'une ou l\'autre colonie dit la plus basse des deux, et quand elle passera sous 60 P', () => {
   const vues = [0, 1, 2, 3].map(k => vue(3000 + 10 * k, 70, [90, 80 - 2 * k], { crans: [2, 1] })), dit = numero => ecran(vues, { etat: { feuille: { genre: 'gisement', numero } } }).m.feuille.vu.map(net);
-  for (const n of [7, 8]) assert.deepEqual(dit(n).slice(2), ['La plus basse : ta colonie du bas, 74 P. Sous 60 P dans 7 s.']);
+  // (vu à 390 × 844 : au téléphone, seule la première ligne est au-dessus des boutons ; en troisième, celle-ci ne se voyait pas)
+  for (const n of [7, 8]) { assert.equal(dit(n)[0], 'Ta colonie du bas : 74 P, sous 60 P dans 7 s.'); assert.match(dit(n)[1], /^Gisement de P · reste/); assert.equal(dit(n).length, 3); }
   const rien = ecran([vue(3000, 70, [90, 80])], { etat: { feuille: { genre: 'gisement', numero: 7 } } }).m.feuille.vu; assert.equal(rien.length, 2, 'sans [Piller], rien de plus');
   assert.equal(feuilleDe(vue(3000, 70, [90, 80], { crans: [2, 2] }), { genre: 'gisement', numero: 7 }, { notions: ['retenue'] }).vu.length, 2, 'sans le suivi, la feuille d\'avant');
 });
