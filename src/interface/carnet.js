@@ -69,6 +69,11 @@ import { RANGEES } from './rangees.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
+/**
+ * (T2b-2, décision 260 a, 6) Combien de tics de jeu une phrase qui dit un événement peut attendre son tour, sous une bulle, une feuille ou une autre phrase : passé cela elle ne sort plus, et ne revient pas.
+ * Vu par deux joueurs neufs : « Tu as paré Azur » douze secondes après, « Ton Appel s'est éteint » vingt-trois. Une phrase qui a une vérité (`tient`) n'a pas d'âge : elle se relit.
+ */
+export const PERIME = 60;
 /** Les conseils dont la colonne « Effacé » du § 5.3 est une durée (« Après 6 s ») : les autres restent jusqu'à leur événement. */
 export const CONSEILS_DATES = Object.freeze(['atteint']);
 /** Le conseil de lecture sort après 60 s de jeu sans lecture : 600 tics. */
@@ -460,15 +465,16 @@ export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
   return carnetDeLignes(LIGNES_ACTE_I.filter(l => l.lieu === lieu), ANCRAGES_ACTE_I, grandeurs);
 }
 
-// (Lot U1b, U1-6) Les grandeurs qu'une ligne affichée suit tant qu'elle est à l'écran : `scalpel`, le temps qui reste au
-// prélèvement annoncé (le banc montrait « Dans 3:00 » quand le panneau Menace disait 2:52) ; `morsure`, celui de la Morsure annoncée
-// (décision 168 a). Pour chacune, la seconde écrite, arrondie comme son texte l'arrondit ; −1 : rien à récrire. Le scalpel passé garde son
-// dernier texte ; la Morsure tombée, partie ou parée, n'a plus de délai : 0.
-const VIVANTES = Object.freeze({
-  scalpel: v => (v !== null && Number.isFinite(v.scalpel) ? Math.floor(v.scalpel / 10) : -1),
-  morsure: v => (v === null ? -1 : Number.isFinite(v.morsure) ? Math.ceil(v.morsure / 10) : 0),
-});
-const secondeVivante = def => VIVANTES[def.grandeurs.find(n => VIVANTES[n] !== undefined)] ?? null;
+// (Lot U1b, U1-6 ; décision 168 a ; décision 260 a, 6) Une ligne qui montre une grandeur la suit tant qu'elle est à l'écran : relue à chaque trame, récrite quand son texte change. Le banc montrait
+// « Dans 3:00 » quand le panneau Menace disait 2:52. Forme d'avant : le temps du scalpel et celui de la Morsure seulement ; l'écart d'Entretien et les coups passés gardaient leur premier nombre.
+// `morsure` : tombée, partie ou parée, elle n'a plus de délai, et la ligne montrée le dit (0). Une autre grandeur qui n'est plus lue : la phrase n'est plus vraie, elle s'en va.
+const lue = (l, g) => l.grandeurs.every(n => g !== null && Number.isFinite(g[n]));
+const SANS_DELAI = Object.freeze({ morsure: 0 });
+const ecrite = (l, g) => texteLigne(l, g !== null && l.grandeurs.includes('morsure') && !Number.isFinite(g.morsure) ? { ...g, ...SANS_DELAI } : g);
+const suivie = l => typeof l.texte === 'function';
+/** Les lignes qui disent un instant, et non une règle : les apartés, et ces conseils. Passé PERIME, elles se taisent, et leur prochain événement pourra les redire. */
+const INSTANTS = Object.freeze(['contact.entaille', 'contact.telegraphe']);
+const instant = l => l.voix === 'aparte' || INSTANTS.includes(l.id);
 
 // (Lot I5-dédale) Le corps du carnet d'un lieu, commun aux deux actes : les lignes du lieu, leurs ancrages, la lecture des
 // grandeurs ; `pages` (facultatif) : les ancrages des pages du carnet par jour (ANCRAGES_PAGES_ACTE_II), dont le premier
@@ -481,24 +487,30 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}, tantQue = TANT_
   // organisme) ; leur ligne vient de ressenti.js, à chacune (S1-1d ; avant, `<lieu>.succession` à la première, décision 74 b)
   const successions = [];
   let premiere = true, courante = null;
-  // (lot U1b, U1-6) la ligne affichée qui suit une grandeur de la trame (`scalpel`, `morsure` : VIVANTES) : sa définition et la
-  // dernière seconde écrite ; son texte est relu à chaque trame, réécrit seulement quand la seconde change
-  let couranteDef = null, couranteSeconde = -1, lireSeconde = null, derniereVue = null;
+  // (lot U1b, U1-6) la ligne affichée : sa définition, le tic de son événement ; son texte est relu à chaque trame, réécrit seulement quand il change
+  let couranteDef = null, couranteNe = 0, derniereVue = null;
   // le texte d'une ligne vivante relu dans la dernière trame lue (à sa sortie, même entre deux trames, et à chaque trame)
   function relire() {
-    if (courante === null || lireSeconde === null || derniereVue === null) return;
-    const v = grandeurs(derniereVue), s = lireSeconde(v);
-    if (s >= 0 && s !== couranteSeconde) { couranteSeconde = s; courante.texte = texteLigne(couranteDef, v); }
+    if (courante === null || derniereVue === null || !suivie(couranteDef)) return;
+    const g = grandeurs(derniereVue);
+    if (!lue(couranteDef, g) && !couranteDef.grandeurs.includes('morsure')) { courante = null; return; }
+    const texte = ecrite(couranteDef, g); if (texte !== courante.texte) courante.texte = texte;
   }
-  const prete = (l, g) => l.structures.every(t => puces.has(t)) && l.grandeurs.every(n => g !== null && Number.isFinite(g[n]));
+  const prete = (l, g) => l.structures.every(t => puces.has(t)) && lue(l, g);
+  // (260 a, 6) celle qui attendait se relit avant de sortir : trop vieille, ou sa grandeur plus lue, elle ne sort pas, et son prochain événement pourra la redire
+  const perimee = (l, ne) => derniereVue !== null && instant(l) && derniereVue.tic - ne > PERIME;
+  const sort = l => !perimee(l.def, l.ne) && (derniereVue === null || l.def.grandeurs.length === 0 || lue(l.def, grandeurs(derniereVue)));
   function montrer(temps) {
-    if (courante !== null || file.length === 0) return;
-    const l = file.shift();
-    courante = { id: l.id, voix: l.voix, texte: l.texte, debut: temps };
-    couranteDef = l.def; lireSeconde = secondeVivante(l.def); couranteSeconde = -1;
-    relire();
-    historique.push(courante);
+    while (courante === null && file.length > 0) {
+      const l = file.shift(); if (!sort(l)) { declenchees.delete(l.id); continue; }
+      courante = { id: l.id, voix: l.voix, texte: l.texte, debut: temps };
+      couranteDef = l.def; couranteNe = l.ne;
+      relire();
+      if (courante !== null) historique.push(courante);
+    }
   }
+  // (260 a, 6) la ligne revient après une bulle, une feuille ou une annonce : la même règle
+  function reprendre(temps) { if (courante !== null && perimee(couranteDef, couranteNe)) { declenchees.delete(courante.id); courante = null; montrer(temps); } }
   function avancer(temps) {
     while (courante !== null && temps >= courante.debut + DUREE_LIGNE) {
       const fin = courante.debut + DUREE_LIGNE;
@@ -558,15 +570,15 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}, tantQue = TANT_
       const l = attente[k];
       if (!prete(l, g)) { k++; continue; }
       attente.splice(k, 1);
-      file.push({ id: l.id, voix: l.voix, texte: texteLigne(l, g), def: l });
+      file.push({ id: l.id, voix: l.voix, texte: texteLigne(l, g), def: l, ne: vue.tic });
     }
     montrer(temps);
     // (lot U1b, U1-6) la ligne qui montre le temps du scalpel le suit tant qu'elle est à l'écran (le panneau Menace et elle
-    // disent la même heure) ; la grandeur absente (l'annonce finie), le texte reste le dernier écrit
-    relire();
+    // disent la même heure) ; (260 a, 6) l'annonce finie, elle s'en va. Forme d'avant : elle gardait son dernier texte
+    relire(); montrer(temps);
   }
   return {
-    trame, avancer,
+    trame, avancer, reprendre,
     /** La ligne affichée : `{ id, voix: 'aparte' | 'conseil', texte, debut }`, ou null. */
     ligne: () => courante,
     /** Les lignes sorties, dans l'ordre, avec leur début. */
@@ -679,6 +691,8 @@ export const TANT_QUE = Object.freeze({
   'dedale.culDeSac.conseil': brasAuCulDeSac,
   'dedale.siteMur': (vue, ctx) => siteAVouer(vue, ctx, null),
   'carmin.siteMur': (vue, ctx) => siteAVouer(vue, ctx, 'citerne'),
+  // (260 a, 6) « Azur a trouvé un autre flocon : attendre ne l'affamera pas », tant qu'un flocon la nourrit ; elle se disait jusqu'à une minute et demie après
+  'contact.flocon': (vue, ctx) => { suivreVivres(vue, ctx.vivres); return ctx.vivres.montres !== 0; },
   // La lampe : « Curiosité 1 : ton corps suit l'odeur. À 2, il explore partout. », tant qu'elle est à 1 ; « Garde Faible : … », tant que tu ne l'as pas choisie
   'lampe.debut': vue => Math.round(vue.tableauBord[TB_CURIOSITE]) === 1,
   'lampe.finLampe': vue => Math.abs(vue.tableauBord[TB_PHI_COEUR] - RANGEES.garde[2]) > 1e-3,
@@ -707,35 +721,46 @@ export function creerCarnetActe2({ lieu, grandeurs = grandeursTrame } = {}) {
  * dessous s'arrête pendant une annonce : aucune de ses lignes ne perd ses secondes. (Un aparté : aucun conseil n'en meurt.)
  * (Décision 215 d) Une annonce qui porte `presse` n'attend pas la file : elle prend la ligne à l'instant, et l'annonce qu'elle coupe revient après elle, entière ; une autre qui presse et n'est vraie qu'un moment (`tient`) ne revient pas.
  * (Décision 199 a, 3) Une annonce qui porte `tient()` ne se montre, et ne reste, que tant qu'il dit vrai : la file la gardait jusqu'à deux pouls, et elle parlait d'un gain d'avant.
+ * (T2b-2, décision 260 a, 6) Sans `tient`, elle dit un événement : passé PERIME tics, elle ne sort plus et ne revient pas. `relire()` rend son texte de maintenant, à sa sortie et à chaque trame tant qu'elle est
+ * à l'écran : un nombre écrit n'a jamais plus d'un tic de retard. `grave` : ce qui arrive à ton cœur passe devant les autres phrases qui attendent. Forme d'avant : chacune attendait son tour, sans limite, avec
+ * le texte de sa naissance.
  */
 export function avecAnnonces(c) {
   const file = [];
+  let tic = null, neuve = false;   // le tic de la dernière trame lue ; une trame lue dont la ligne n'a pas encore été relue
+  const perimee = a => a.tient === undefined && tic !== null && a.tic !== undefined && tic - a.tic > PERIME;
+  function relire() { neuve = false; const lire = courante?.source.relire; if (lire !== undefined) { const texte = lire(); if (typeof texte === 'string' && texte !== courante.texte) courante.texte = texte; } }
   const TOUJOURS = () => true;
   let courante = null, avance = 0;   // avance : les secondes prises par les annonces, ôtées au temps du carnet
   // le temps du carnet d'en dessous à l'instant t (figé au début de l'annonce affichée)
   const dessous = t => (courante === null ? t : Math.min(t, courante.debut)) - avance;
-  function avancer(t) {
-    while (courante !== null && (t >= courante.fin || !courante.tient())) {
-      const fin = Math.min(t, courante.fin);
-      avance += fin - courante.debut; courante = null;
-      if (file.length > 0) montrer(fin);
-    }
+  function passer(t) {
+    while (courante !== null && (t >= courante.fin || !courante.tient())) finir(Math.min(t, courante.fin));
     c.avancer(dessous(t));
     return courante ?? c.ligne();
   }
+  // la ligne montrée s'arrête à l'instant `fin` ; la suivante, ou la ligne d'avant, qui revient
+  function finir(fin) { avance += fin - courante.debut; courante = null; montrer(fin); if (courante === null) c.reprendre?.(dessous(fin)); }
+  function avancer(t) { passer(t); if (neuve) relire(); return courante ?? c.ligne(); }
   function montrer(t) {
-    const a = file.shift();
+    let a; do { a = file.shift(); if (a === undefined) return; } while (perimee(a) || a.tient?.() === false);
     courante = { source: a, cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, presse: a.presse === true, tient: a.tient ?? TOUJOURS };
+    relire();
   }
   return Object.assign(Object.create(c), {
     commencer: t => (typeof c.commencer === 'function' ? c.commencer(dessous(t)) : undefined),
-    trame(v, t, ...reste) { avancer(t); return c.trame(v, dessous(t), ...reste); },
+    trame(v, t, ...reste) { tic = v?.tic ?? null; passer(t); neuve = true; return c.trame(v, dessous(t), ...reste); },
     evenement: (e, t) => (typeof c.evenement === 'function' ? c.evenement(e, dessous(t)) : false),
     avancer,
-    annoncer(a, t) { avancer(t); if (courante !== null && courante.cle === a.cle && courante.texte === a.texte) return; if (a.presse !== true) { file.push(a); if (courante === null) montrer(t); return; }
+    annoncer(a, t) {
+      passer(t); if (courante !== null && courante.cle === a.cle && courante.texte === a.texte) return;
+      if (tic !== null && a.tic === undefined) a.tic = tic;
+      if (a.presse !== true) { const k = a.grave === true ? file.findIndex(o => o.grave !== true) : -1; if (k >= 0) file.splice(k, 0, a); else file.push(a); if (courante === null) montrer(t); return; }
       if (courante !== null) { avance += t - courante.debut; if (courante.source.presse !== true || courante.source.tient === undefined) file.unshift(courante.source); courante = null; }
       file.unshift(a); montrer(t);
     },
+    /** (260 a, 6) La ligne revient après une bulle ou une feuille (ligne-bas.js) : ce qu'elle disait est-il encore de maintenant ? */
+    reprendre(t) { if (courante === null) c.reprendre?.(dessous(t)); else if (perimee(courante.source)) finir(Math.min(t, courante.fin)); },
     ligne: () => courante ?? c.ligne(),
   });
 }

@@ -349,7 +349,7 @@ async function demarrer() {
     const c = (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu: LIEUX_CAMPAGNE[rangJ2] }), ctx = { notions };
     // (lot L2-5, 119 c) page() : la page du lieu ouverte par son événement (le carnet de l'acte I n'en a pas : null) ;
     // (m3 de contre-l2-5.md) pageVue() : la même, sans copie, pour l'appel de chaque image
-    return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), pageVue: () => (typeof c.pageVue === 'function' ? c.pageVue() : null), fin() {} };
+    return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), reprendre: t => c.reprendre(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), pageVue: () => (typeof c.pageVue === 'function' ? c.pageVue() : null), fin() {} };
   })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null })));
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
   const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
