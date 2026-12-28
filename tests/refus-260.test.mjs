@@ -61,3 +61,12 @@ test('260 (a, 2) : un refus né pendant une menace ne la couvre jamais, ni ses c
   }
   assert.ok(n > 60, `${n} places`);
 });
+
+test('260 (a, 2) : un refus déjà écrit change de place quand une menace vient sur la sienne ; elle partie, il la reprend', () => {
+  // (un refus né pendant une première menace reste quand la menace bouge : c'est la même, sur une cellule voisine)
+  const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), o = { j2: true, u1: true };
+  hud.disposer(1400, 966, o); const d = ecran.disposer(1400, 966, { ...o, rang: 1 }), e = role(document.body, 'refus'), camera = cam(d), etat = { jalons: [], message: { cle: 'corps' } }, hauts = [], ecartes = [];
+  const image = y => { const vue = lire(y === null ? {} : { intentions: [COUPE([52, y])] }), m = modeleHud({ vue, etat, camera, disposition: d, notions: ['appel'], datees: placesDatees(vue, camera, d.e, []) }); hud.image(m); ecran.image(m, vue, camera, etat, {}); ecartes.push(m.refusEcarte); hauts.push(e.style.top); };
+  image(null); const la = [8, 14, 20, 26, 32, 40, 52, 70, 90].find(y => { const vue = lire({ intentions: [COUPE([52, y])] }); return modeleHud({ vue, etat, camera, disposition: d, notions: ['appel'], datees: placesDatees(vue, camera, d.e, []) }).refusEcarte !== null; }); assert.ok(la !== undefined, 'une menace qui le couvrirait');
+  image(la); image(null); assert.deepEqual([ecartes[0], ecartes[2]], [null, null]); assert.notEqual(hauts[1], hauts[0]); assert.equal(hauts[1], `${ecartes[1]}px`); assert.equal(hauts[2], hauts[0]);
+});

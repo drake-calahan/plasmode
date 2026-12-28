@@ -357,7 +357,7 @@ function cheminPoussee(m, c, refus, t) {
 const VISE = new Int32Array(4);
 function annoncerRepas(src, m, c, refus, t) {
   t.phrase = PHRASES_LAME.rien; t.n = 0; t.pas.fill(0);
-  if (c === null || c.type !== 'couper' || (refus !== 0 && refus !== RAISONS['cœur'])) return;   // (un trait arrêté au cœur a bien lieu : coupe.js)
+  if (c === null || c.type !== 'couper' || refus !== 0) return;   // (260 a, 5 : arrêtée au cœur après avoir coupé, elle n'est pas refusée ; avant, elle n'a rien coupé)
   const az = rivaleVisee(src);
   if (az === null || c.cible !== az.id || src.etatJ2.lieu.conduite !== 1) return;
   coeurVise(src, az, VISE); if (VISE[0] < 0) return;
@@ -616,7 +616,7 @@ function conclure(C, F) {
 // (décision 210-3) : si c'est le joueur qui la touche, l'aperçu dit le contact ; si c'est une autre rivale, rien. Sinon il continue jusqu'à la naissance (naissance) : promise au bout du pouls,
 // elle n'avait pas lieu 15 fois sur 721 (part recousue, ou devenue trop petite ; docs/v2/s1/lot-t3-3.md, § 6).
 function promettreSecond(C, F) {
-  if (F.code !== COMMANDES.couper || (F.refus !== 0 && F.refus !== RAISONS['cœur'])) return;
+  if (F.code !== COMMANDES.couper || F.refus !== 0) return;
   const m = C.J.monde, id = F.cible > 0 ? F.cible : 1, org = m.organismes[id], P = PROMESSES, corps = m.corps;
   if (org === undefined) return;
   const n = partsPromises(m, org, id === 1 ? null : m.organismes[1].revele), liste = org.liste;
@@ -690,9 +690,9 @@ export function ecrireFantome(P, F) {
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir, (T2b-1b, 5) rendre : connus dès le lancement
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
     if (F.gainSu) { a[5] |= RENDRE_SU; a[6] = Math.round(1000 * F.gain); }   // (T3-3)
-  } else if (F.refus !== 0 && !(F.code === COMMANDES.couper && F.refus === RAISONS['cœur'])) {
+  } else if (F.refus !== 0) {
     // (décision 155 d) le refus qu'aurait un acte de l'acte I (Morsure, Poussée, Rétracter, Trancher, Dévorer, Épargner) : l'aperçu
-    // ne le chiffre pas, il le dit (controle.js). La coupe arrêtée au cœur (commandes.js, couper) a bien lieu : elle garde le sien.
+    // ne le chiffre pas, il le dit (controle.js). (260 a, 5) Une coupe arrêtée au cœur avant toute cellule aussi ; celle qui a coupé n'en a plus.
     a[0] = F.code; a[1] = F.cible; a[7] = F.refus;
   } else if (F.prise >= 0) {   // (décision 168 c) une Morsure : k1, le S qu'elle prendra (× 1 000), y, en combien de tics
     a[0] = F.code; a[1] = F.cible; a[2] = Math.round(1000 * F.prise); a[5] = FANTOME.prise;

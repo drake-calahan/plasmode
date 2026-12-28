@@ -524,12 +524,13 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR;
     if (P[b + EP_NUMERO] === VIDE || tetesDe(vue, r, TETES).route) continue;   // (S1-2c1) une Route a ses jalons (trace-ordres.js)
-    centreDans(camera, P[b + EP_X], P[b + EP_Y], p); const X = p.x, Y = p.y; placerGoutte(camera, P[b + EP_X], P[b + EP_Y], p);   // (260 a, 4) sa zone, elle, reste autour de sa cellule
+    centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
+    if (P[b + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, P[b + EP_X], P[b + EP_Y])) {
+      const z = objet(R.zones, zones, nz++, Disque); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
+    }
+    if (camera.ecarts) placerGoutte(camera, P[b + EP_X], P[b + EP_Y], p);   // (260 a, 4) après sa zone, qui reste autour de sa cellule ; sans écart, pas d'appel : il coûterait 32 octets par image (essai des allocations)
     const o = objet(R.epingles, epingles, n++, Disque);
     o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false; o.chiffre = numerotees ? CHIFFRES[r + 1] : ''; o.suit = suitCoeur(vue, r) === 1;
-    if (P[b + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, P[b + EP_X], P[b + EP_Y])) {
-      const z = objet(R.zones, zones, nz++, Disque); z.x = X; z.y = Y; z.r = (RAYON_Z + 0.5) * ech;
-    }
   }
   tronquer(zones, nz);
   // (S1-1b) pendant un glisser qui porte Tenir, le disque de la cellule du corps visée

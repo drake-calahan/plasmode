@@ -1,7 +1,7 @@
 // Décision 260 (a, 4) du cahier du J3, la passe des deux joueurs neufs sur T2b-2 (docs/v2/s1/lot-t2b-2.md, § 9). Le losange du cœur d'Azur se promenait : une épingle à toi, un petit flocon ou un
 // contact l'envoyait à 60 px de son cœur, au bout d'un fil. Les deux joueurs l'ont visé, et l'un a coupé neuf fois du mauvais côté. Il est maintenant sur son cœur à chaque image ; les épingles, les
 // flèches et les mots s'en écartent, le doigt les trouve là où ils sont dessinés, et le toucher sur le losange ouvre la feuille du cœur.
-// Mutations : tools/sondes/mutations-260.mjs, H1 à H16. La même mesure sur des parties entières : tools/sondes/coeur-azur-260.mjs.
+// Mutations : tools/sondes/mutations-260.mjs, H1 à H18. La même mesure sur des parties entières : tools/sondes/coeur-azur-260.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerSignes } from '../src/interface/signes.js';
@@ -65,6 +65,9 @@ test('260 (a, 4) : aucune goutte à toi ne le couvre, ni n\'en couvre une autre 
     if (nom === 'une épingle sur lui') { assert.ok(Math.abs(E[0].x - o.x) < 1e-6 && E[0].y < o.y - o.demi, `${ou} : debout sur le haut du losange`); }
   }
   assert.ok(ecartees > 30, `${ecartees}`);
+});
+test('260 (a, 4) : la zone d\'une épingle Tenir écartée reste autour de sa cellule : c\'est là que tes bras tiennent, non là où sa goutte est dessinée', () => {
+  for (const [l, h] of TAILLES) { const [x, y] = pres(1, 0), q = pageDe(vue({ epingles: [ep(1, [x, y], F.TYPES_EPINGLE.tenir)] }), { l, h }), p = la(q, x, y), [e] = q.s.epingles, [z] = q.s.zones; assert.ok(Math.hypot(e.x - p.x, e.y - p.y) > 5, `${l} : écartée`); assert.ok(z && Math.hypot(z.x - p.x, z.y - p.y) < 1e-6, `${l} : sa zone`); }
 });
 test('260 (a, 4) : les jalons d\'une Route et un ordre qui part s\'en écartent aussi', () => {
   for (const [l, h] of TAILLES) {

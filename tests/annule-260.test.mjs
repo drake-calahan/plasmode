@@ -10,16 +10,17 @@ import { TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { empreintePartie, journal, mondeDe } from '../src/jeu/partie.js';
 
 // trois Appels posés, aucun de libre ; ou deux, et un de libre (Premier contact, graine 1)
-const POSES = [[34, 34], [48, 61], [60, 70]], AILLEURS = [40, 20], JALONS = [[30, 30], [30, 44], [44, 20]];
+const POSES = [[34, 34], [48, 61], [60, 70]], AILLEURS = [40, 20], JALONS = [[30, 30], [30, 44], [44, 20]], NEUFS = [[70, 30], [80, 44], [70, 60]];
 const pose = n => { const b = bancPartie({ tic: 161 }); for (const c of POSES.slice(0, n)) { b.clic(c); b.jouer(2); } assert.equal(b.epingles().length, n); assert.equal(b.libres(), 3 - n); return b.jouer(20); };
 const lever = (b, c) => { b.clic(c); assert.equal(b.etat().feuille?.genre, 'attendue'); assert.ok(b.ctl.bouton('lever')); };
 const demander = (b, n) => { assert.ok(b.etat().question, 'la question est posée'); assert.ok(b.ctl.bouton('remplacer', n)); };
 const route = b => { b.ordre('route'); for (const j of JALONS) b.clic(j); b.ctl.bouton('envoyer'); };
 
-/** Chaque cas : le nombre d'Appels posés, ce que le joueur donne et annule sans qu'un tic passe. */
+/** Chaque cas : le nombre d'Appels posés, ce que le joueur donne et annule sans qu'un tic passe ; et ce qu'il a posé d'autre avant, s'il y a lieu. */
 const CAS = {
   'un Appel posé à la pause': [2, b => { b.clic(AILLEURS); assert.equal(b.etat().attendus.length, 1); lever(b, AILLEURS); }],
   '[Remplacer] sur la feuille d\'une épingle': [3, b => { b.clic(POSES[1]); assert.ok(b.ctl.bouton('remplacerEpingle')); b.clic(AILLEURS); lever(b, AILLEURS); }],
+  '[Remplacer] sur une Route, un Appel encore libre : la neuve le prend, et l\'ancienne se lève': [1, b => { b.clic(JALONS[0]); assert.ok(b.ctl.bouton('remplacerEpingle')); for (const j of NEUFS) b.clic(j); b.ctl.bouton('envoyer'); assert.deepEqual(mondeDe(b.P).attente.map(c => c.type), ['appeler', 'rappeler']); lever(b, NEUFS[0]); }, b => { route(b); b.jouer(20); assert.equal(b.libres(), 1); }],
   'la question « Remplacer quelle épingle ? »': [3, b => { b.clic(AILLEURS); demander(b, 2); lever(b, AILLEURS); }],
   'une Route, un Appel libre': [2, b => { route(b); lever(b, JALONS[0]); }],
   'une Route à la place d\'une épingle': [3, b => { route(b); demander(b, 2); lever(b, JALONS[0]); }],
@@ -28,11 +29,12 @@ const CAS = {
   'un Appel promis à [Tenir]': [2, b => { b.clic(AILLEURS); b.ordre('tenir'); b.clic(AILLEURS); b.ctl.bouton('fermer'); lever(b, AILLEURS); }],
 };
 
-for (const [nom, [n, faire]] of Object.entries(CAS)) {
+for (const [nom, [n, faire, avantTout = () => {}]] of Object.entries(CAS)) {
   test(`un ordre annulé à la pause ne part pas : ${nom}`, () => {
-    const b = pose(n), temoin = pose(n), avant = b.epingles();
+    const b = pose(n), temoin = pose(n); avantTout(b); avantTout(temoin); const avant = b.epingles();
     faire(b);
     assert.deepEqual([b.etat().attendus, b.etat().question, mondeDe(b.P).attente.length], [[], null, 0], 'rien d\'attendu à l\'écran, rien dans la file');
+    assert.equal(mondeDe(b.P).etapeCommandes.periode, mondeDe(temoin.P).etapeCommandes.periode, 'l\'étape des commandes n\'est plus due');
     b.jouer(1); assert.deepEqual(b.epingles(), avant, 'l\'ancienne épingle garde sa place');
     b.jouer(119); temoin.jouer(120);
     assert.deepEqual(journal(b.P), journal(temoin.P)); assert.equal(empreintePartie(b.P), empreintePartie(temoin.P), 'la partie est celle où rien n\'a été donné');
@@ -43,7 +45,7 @@ test('un ordre annulé n\'emporte que lui : l\'autre Appel donné à la même pa
   const b = pose(1); b.clic(AILLEURS); b.clic([80, 30]); lever(b, AILLEURS); b.clic([20, 60]); b.jouer(3);
   assert.deepEqual(b.epingles().map(e => e.slice(1, 3)), [POSES[0], [80, 30], [20, 60]]);
   // le même Appel, annulé puis redonné
-  const c = pose(2); c.clic(AILLEURS); lever(c, AILLEURS); c.clic(AILLEURS); c.jouer(3); assert.deepEqual(c.epingles().map(e => e.slice(1, 3)), [...POSES.slice(0, 2), AILLEURS]);
+  const c = pose(2); c.clic(AILLEURS); lever(c, AILLEURS); c.clic(AILLEURS); assert.equal(mondeDe(c.P).attente.length, 1, 'l\'Appel rendu sert tout de suite : l\'ordre part, il n\'est pas noté'); c.jouer(3); assert.deepEqual(c.epingles().map(e => e.slice(1, 3)), [...POSES.slice(0, 2), AILLEURS]);
 });
 
 test('un tic a passé : l\'ordre est joué, rien n\'est repris ; l\'épingle posée se lève comme une autre', () => {
@@ -73,6 +75,6 @@ test('une épingle n\'a qu\'un ordre par tic, le dernier : changée en [Tenir] p
 test('une épingle dont un ordre vient de prendre la place n\'est plus proposée par la question ; toutes prises, l\'écran dit qu\'il n\'y a plus d\'Appel', () => {
   const b = banc({ reprise: true, monde: { jetons: { libres: 0 } } }); b.clic([40, 30]); b.ctl.bouton('remplacer', 3); b.clic([20, 30]);
   const q = () => modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(823, 707), notions: TOUT }).question;
-  assert.deepEqual(q().epingles.map(e => e.numero), [9]); assert.equal(b.ctl.bouton('remplacer', 3), false); b.clic(EPINGLE); assert.ok(b.etat().question, 'la question attend une autre réponse');
+  assert.deepEqual(q().epingles.map(e => e.numero), [9]); assert.equal(b.ctl.bouton('remplacer', 3), false); b.clic(EPINGLE); assert.ok(b.etat().question, 'la question attend une autre réponse'); assert.equal(b.etat().message?.cle, 'questionDabord', 'et le toucher a sa réponse');
   assert.ok(b.ctl.bouton('remplacer', 9)); assert.equal(b.soumis.length, 2); b.clic([20, 50]); assert.equal(b.etat().question, null); assert.equal(b.etat().message?.cle, 'sansJeton'); assert.equal(b.soumis.length, 2);
 });

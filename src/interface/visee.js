@@ -36,10 +36,10 @@ const etrangere = p => p >= 2 && p <= 4;
 const PASSENT = Object.freeze(['epingle', 'epingleRivale', 'coeur', 'site', 'organe', 'gisement']);
 
 /**
- * (260 a, 4) Le doigt `w` est-il sur le losange de son cœur, à `echelle` px par cellule ? Rien d'autre n'y est dessiné : les gouttes s'en écartent (ecarter-gouttes.js), et l'image et le doigt disent donc la même
+ * (260 a, 4) Le doigt `w` est-il sur le losange de son cœur ? Rien d'autre n'y est dessiné : les gouttes s'en écartent (ecarter-gouttes.js), et l'image et le doigt disent donc la même
  * chose. Faux sans losange (`w.ecarts`), ou quand il n'est qu'un souvenir : son toucher suit le mot « vu il y a » (etiquettes.js).
  */
-export function surLosange(w, echelle) {
+export function surLosange(w) {
   const E = w.ecarts ?? null; if (E === null || !(E.demi > 0)) return false;
   const q = w.versAffiche === null ? null : w.versAffiche(E.cx + 0.5, E.cy + 0.5), x = q === null ? w.x - E.cx - 0.5 : w.ax - q[0], y = q === null ? w.y - E.cy - 0.5 : w.ay - q[1];
   return (Math.abs(x) + Math.abs(y)) * w.echelle <= E.demi;
@@ -53,7 +53,7 @@ export function surLosange(w, echelle) {
 export function coeurTouche(vue, w, echelle, aimant, candidats) {
   const i = aimant > 0 ? coeurAzur(vue) : -1;
   if (i < 0 || !etrangere(vue.proprio[i])) return null;
-  if (surLosange(w, echelle)) return { genre: 'rivale', org: vue.proprio[i], x: i % vue.W, y: (i - (i % vue.W)) / vue.W, distance: 0 };
+  if (surLosange(w)) return { genre: 'rivale', org: vue.proprio[i], x: i % vue.W, y: (i - (i % vue.W)) / vue.W, distance: 0 };
   const x = i % vue.W, y = (i - x) / vue.W, d = ecart(w, x + 0.5, y + 0.5) * echelle, dedans = d <= PORTEE_COEUR * (w.echelle > 0 ? echelle / w.echelle : 1);   // la loupe grossit l'anneau aussi
   let tete = null;
   for (const c of candidats) {

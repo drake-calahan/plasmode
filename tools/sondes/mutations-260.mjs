@@ -33,7 +33,7 @@ const MUTATIONS = [
   ['R1', 'une menace qui arrive laisse le refus (la forme d\'avant)', CT, 'if (menaceArrivee(v, menacesVues) && (refus !== null || message !== null)) { oublierRefus(); message = null; }', '', refus],
   ['R2', 'une menace déjà là chasse tout, à chaque trame', VE, 'quand) <= 1)) return;\n    neuve = true;', 'quand) <= 1)) break;\n    neuve = true;', refus],
   ['R3', 'une menace qui change de cellule passe pour une autre', VE, '(avant[4 * k + 2] === ou || Math.abs(avant[4 * k + 3] - quand) <= 1)', 'avant[4 * k + 2] === ou', refus],
-  ['R4', 'le bandeau du refus prend le doigt (la forme d\'avant)', HU, '.hud .carnet.u1 > span { pointer-events: auto; touch-action: none; }', '.hud .carnet.u1 > span, .hud .refus > span { pointer-events: auto; touch-action: none; }', refus],
+  ['R4', 'le bandeau du refus prend le doigt (la forme d\'avant)', HU, '.hud .menace.u1 { pointer-events: auto; touch-action: none; }', '.hud .menace.u1, .hud .refus > span { pointer-events: auto; touch-action: none; }', refus],
   ['R5', 'un refus né pendant une menace se pose sur elle', HU, 'm.refusEcarte = ligneRefus === null || m.refusMuet ? null : refusEcarte(d, ligneRefus, m.hautRefus, m.basPris, datees);', 'm.refusEcarte = null;', refus],
   ['R6', 'il laisse le mot, et couvre les ciseaux', HU, 'const MARGE_CISEAUX = 34;', 'const MARGE_CISEAUX = 0;', refus],
   ['R7', 'le bandeau garde sa première place', EC, ' || refusEcarte !== (m.refusEcarte ?? null)) placerRefus', ') placerRefus', refus],
@@ -43,7 +43,7 @@ const MUTATIONS = [
   ['M3', 'sur un mur, rien', CT, 'proprioSous(x, y) === PROPRIO_MUR) direSansCible(sx, sy); else dire(', 'proprioSous(x, y) === PROPRIO_MUR) return; else dire(', muets],
   ['M4', 'la Lame se range sans un mot', CT, "if (vue) direFermeture(g.x, g.y, 'lameRangee');", "if (vue && viseeSous(g.x, g.y) !== null) dire('lameRangee');", muets],
   ['M5', 'l\'aperçu se ferme sans un mot', CT, "if (vue) direFermeture(g.x, g.y, 'apercuFerme');", "if (vue && viseeSous(g.x, g.y) !== null) dire('apercuFerme');", muets],
-  ['M6', 'la question ouverte avale le toucher', CT, "enPartance(c.numero)) { question = q; dire('questionDabord'); return; }", 'enPartance(c.numero)) { question = q; return; }', muets],
+  ['M6', 'la question ouverte avale le toucher', CT, "enPartance(c.numero)) { question = q; dire('questionDabord'); return; }", 'enPartance(c.numero)) { question = q; return; }', annule],
   ['M7', 'l\'épingle de la feuille, touchée de nouveau, la ferme sans un mot', CT, 'ouvrirFeuille(c, [c]); else direFermeture(sx, sy, mot, false); return; }', 'ouvrirFeuille(c, [c]); return; }', muets],
   // H : son losange est sur son cœur, et le reste s'écarte
   ['H1', 'le losange se met à 60 px de son cœur (la forme d\'avant)', SI, 'o.dx = o.dy = 0; o.x = o.ax;', 'o.dx = 60; o.dy = 0; o.x = o.ax + 60;', coeur],
@@ -54,15 +54,16 @@ const MUTATIONS = [
   ['H6', 'une goutte écartée se pose sur une autre', EG, ' || surUneAutre(k, x, y, R)) continue;', ') continue;', coeur],
   ['H7', 'posée sur son cœur même, l\'épingle va de côté', EG, 'y0 = x0 === 0 && py[k] === 0 ? -R : py[k];', 'y0 = py[k];', coeur],
   ['H8', 'le doigt cherche l\'épingle écartée à sa cellule', SE, 'if (k >= 0) { ECART[0] -=', 'if (k > 1e9) { ECART[0] -=', coeur],
-  ['H9', 'la toile la dessine à sa cellule', LE, 'Y = p.y; placerGoutte(camera, P[b + EP_X], P[b + EP_Y], p);', 'Y = p.y;', coeur],
+  ['H9', 'la toile la dessine à sa cellule', LE, '    if (camera.ecarts) placerGoutte(camera, P[b + EP_X], P[b + EP_Y], p);', '', coeur],
   ['H10', 'aucun fil ne la tient à sa cellule', LE, 'o.trace = K.x[k] !== K.cx || K.y[k] !== K.cy;', 'o.trace = false;', coeur],
-  ['H11', 'le doigt sur le losange trouve l\'épingle d\'abord', CT, '&& surLosange(w, camera.echelle) ? coeurAzur(vue) : -1;', '&& surLosange(w, 1e9) ? coeurAzur(vue) : -1;', coeur],
+  ['H11', 'le doigt sur le losange trouve l\'épingle d\'abord', CT, '&& surLosange(w) ? coeurAzur(vue) : -1;', '&& surLosange(w) ? -1 : -1;', coeur],
   ['H12', 'il paraît sous un mot, qui garde sa seconde', SI, ' && !surLui(x, y, o.l, o.h) && Math.hypot(', ' && Math.hypot(', coeur],
   ['H13', 'pressé, ses parts dorées ne comptent pas dans sa place', SI, ' + (presse ? 7 * e : 0);', ';', coeur],
   ['H14', 'au bord de l\'écran, il se tait', SI, 'o.montree = !dehors(o.x, o.y, 0, 0) &&', 'o.montree = !dehors(o.x, o.y, 4 * o.l, 4 * o.h) &&', coeur],
   ['H15', 'il se trace sur un panneau', SI, ' && !sousPanneau(o.x, o.y); o.proche', '; o.proche', coeur],
   ['H16', 'les autres signes se tracent par-dessus lui', SI, '    if (lui !== null && lui.montree) pastille(ctx, lui);   // (260 a, 4) par-dessus tout\n', '', coeur],
   ['H17', 'la page ne le dit pas à la carte', PR, 'const coeurLa = signesMontres && ecarterDuCoeur(', 'const coeurLa = signesMontres && Boolean(', coeur],
+  ['H18', 'la zone d\'une épingle Tenir part avec sa goutte', LE, '    centreDans(camera, P[b + EP_X], P[b + EP_Y], p);\n    if (P[b + EP_TYPE] === TYPES_EPINGLE.tenir', '    placerGoutte(camera, P[b + EP_X], P[b + EP_Y], centreDans(camera, P[b + EP_X], P[b + EP_Y], p));\n    if (P[b + EP_TYPE] === TYPES_EPINGLE.tenir', coeur],
   // K : une coupe qui a pris une cellule n'est pas refusée
   ['K1', 'ta coupe arrêtée au bord de ton cœur est refusée (la forme d\'avant)', CO, 'if (partiel === 1 && cellules === 0) refuser(', 'if (partiel === 1) refuser(', coupe],
   ['K2', 'ta coupe chez Azur, arrêtée au bord du sien, aussi', CP, '&& partiel === 1 && cellules === 0) refuser(', '&& partiel === 1) refuser(', coupe],
@@ -93,10 +94,10 @@ for (const a of args.filter(x => x.startsWith('--'))) {
   else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
   else ok = false;
 }
-const usage = () => { console.error('usage : node tools/sondes/mutations-t2b16.mjs <copie> [--json] [--seules=C1,V2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+const usage = () => { console.error('usage : node tools/sondes/mutations-260.mjs <copie> [--json] [--seules=C1,V2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
 if (!ok || !existsSync(join(pos[0], 'src'))) usage();
 const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
-if (!opts.verifier && R === MOI) { console.error('mutations-t2b16 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+if (!opts.verifier && R === MOI) { console.error('mutations-260 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
 const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
 if (opts.seules && liste.length !== opts.seules.length) usage();
 

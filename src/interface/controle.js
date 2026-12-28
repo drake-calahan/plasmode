@@ -611,7 +611,7 @@ export function creerControle({
   // (décision 163 c) l'étiquette de la carte sous le doigt et ce qu'elle nomme : `{ e, c }` (c : le candidat de sa feuille, ou null), ou
   // null. Une épingle ou un cœur sous le doigt même est dessiné par-dessus : il répond, et le mot se tait.
   function nommee(sx, sy, w) {
-    const h = j2 && genre !== 'croix' && surLosange(w, camera.echelle) ? coeurAzur(vue) : -1; if (h >= 0) return { e: SIGNE_DU_COEUR, c: { genre: 'rivale', org: vue.proprio[h], x: h % vue.W, y: (h - (h % vue.W)) / vue.W } };   // (260 a, 4) sur le signe de son cœur, c'est lui, avant toute épingle et toute annonce
+    const h = j2 && genre !== 'croix' && surLosange(w) ? coeurAzur(vue) : -1; if (h >= 0) return { e: SIGNE_DU_COEUR, c: { genre: 'rivale', org: vue.proprio[h], x: h % vue.W, y: (h - (h % vue.W)) / vue.W } };   // (260 a, 4) sur le signe de son cœur, c'est lui, avant toute épingle et toute annonce
     const e = genre === 'croix' ? null : etiquetteSous(sceneToile, motsToile, sx, sy);   // (161 e) la croix, elle, vise sa cellule
     if (e === null || carteDessous(vue, e, w)) return null;
     const la = choisir(vue, w, camera.echelle, 0).candidats[0];

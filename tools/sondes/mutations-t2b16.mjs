@@ -20,7 +20,7 @@ const MUTATIONS = [
   // C : son cœur, un losange sur sa cellule
   ['C1', 'le grand anneau bleu reste, sous le losange (la forme d\'avant)', LE, 'if (a.repere) cercleAzur(a);', 'if (a.repere || a.signe) cercleAzur(a);', [...azu, 'tests/azur-u1.test.mjs']],
   ['C2', 'l\'anneau de la pression et ses parts vides restent', RE, 'if (p && muets === null && p.x >= 0', 'if (p && p.x >= 0', pre],
-  ['C3', 'trois signes au contact le font taire', SI, 'if (o.proche && !gardee) pres++;', 'if (o.proche && pres >= SIGNES_MAX) { o.montree = false; return; } if (o.proche) pres++;', par],
+  ['C3', 'il prend deux des trois places du contact', SI, 'if (o.proche && !gardee) pres++;', 'if (o.proche) pres++;', par],   // (refondue, 260 a, 4 ; forme d'avant : « trois signes au contact le font taire » ; il se pose maintenant le premier)
   ['C4', 'sa place n\'est pas gardée : ils sont quatre au contact', SI, 'if (gardee) pres = 1;', '', par],
   ['C5', 'un flocon le fait fuir de sa cellule', SI, 'return k >= rondC ? d < 1 : r >= o.demi && d <= r;', 'return k >= rondC && d < 1;', par],
   ['C6', 'un petit flocon disparaît dessous', SI, 'r >= o.demi && d <= r', 'd <= r', par],
