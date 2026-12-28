@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T3-6 (docs/v2/s1/lot-t3-6.md), sur le modèle de mutations-t33.mjs : l'écran de la décision 258.
-// V : le champ 62, où elle vient et ce que l'Objectif compte ; R : la rivale montrée ; S : les lignes, une à la fois, une fois par venue ; H : l'Objectif ; G : la carte ; N : les noms ; C : la croix d'une rupture.
+// V : le champ 62, où elle vient et ce que l'Objectif compte ; R : la rivale montrée ; S : les lignes, une à la fois, une fois par venue ; H : l'Objectif ; G : la carte ; N : les noms ; T : la rangée du gain au téléphone ; C : la croix d'une rupture.
 // Relevé : docs/v2/s1/releves/t36-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t36.mjs <copie> [--json] [--seules=V1,S2,…]
@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const VE = 'src/logique/venues.js', TR = 'src/logique/trame.js', VR = 'src/interface/venues-rivale.js', HU = 'src/interface/hud.js', SI = 'src/interface/signes.js', GA = 'src/interface/gain.js', TG = 'src/interface/textes/gain.js',
   TV = 'src/interface/textes/venues.js', PG = 'src/jeu/page.js', CO = 'src/interface/couture.js',
-  champ = ['tests/venues-258.test.mjs'], ecran = ['tests/venues-ecran-258.test.mjs'], noms = ['tests/venues-ecran-258.test.mjs', 'tests/noms-flocon-t33.test.mjs'], part = ['tests/couture-part-258.test.mjs'];
+  champ = ['tests/venues-258.test.mjs'], ecran = ['tests/venues-ecran-258.test.mjs'], noms = ['tests/venues-ecran-258.test.mjs', 'tests/noms-flocon-t33.test.mjs'], rangee = ['tests/panneaux-249.test.mjs'], part = ['tests/couture-part-258.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // V : le champ 62
@@ -61,6 +61,9 @@ const MUTATIONS = [
   ['N6', '« la colonie est coupé »', TG, 'est coupé${estColonie(c.nom) ? \'e\' : \'\'} de ton cœur', 'est coupé de ton cœur', ecran],
   ['N4', '« ton » et « le » se confondent', TV, '`${tienne ? \'ton\' : \'le\'} ${nomFlocon(nom)}`', '`le ${nomFlocon(nom)}`', ecran],
   // C : la croix d'une rupture
+  ['T1', 'au téléphone, un nom long déborde encore', TG, 'ligne.length > DEUX_LIGNES ? sansSonNom(c)', 'ligne.length > 99 ? sansSonNom(c)', rangee],
+  ['T2', 'une colonie y perd son genre', TG, "n = elle ? 'Colonie' : 'Flocon'", "n = 'Flocon'", rangee],
+  ['T3', 'une hausse y devient une chute', TG, 'I(c.hausse ? `${n} te nourrit', 'I(false ? `${n} te nourrit', rangee],
   ['C1', 'elle joint deux bras de la même part coupée', CO, 'if (part && bras[h].tient === bras[k].tient)', 'if (false)', part],
   ['C2', 'le bras de l\'autre côté, quatrième, n\'est pas essayé', CO, 'if (autre >= BRAS_MAX) bras[BRAS_MAX - 1] = bras[autre]; ', '', part],
   ['C3', 'elle refuse sans dire pourquoi', CO, 'refus: r.refus ?? REFUS_PART', 'refus: r.refus', part],
