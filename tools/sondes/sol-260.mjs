@@ -4,9 +4,11 @@
 // (d'une case d'Azur : à la portée de sa peau), où toucher ouvre sa feuille du premier coup, comme voulu.
 //   dit : ce qui répond au premier toucher : « appel » (un Appel, ou la question « Remplacer quelle épingle ? » qui l'attend, à PRES cases au plus de la case visée), « ailleurs » (un Appel plus loin), « loupe », « feuille … », un message ;
 //   coups : les touchers qu'il faut pour cet Appel : 1 ; 2, dans la loupe, ou par [Appel ici] de la feuille ouverte ; 0 : perdu.
-//   node tools/sondes/sol-260.mjs [--lieu contact] [--plans assaut,trancher,vivres] [--graines 4461-4470] [--ecarts 0,8] [--tailles 390x844] [--pas 200] [--fin 4000]     une ligne JSON par partie
+// (T2b-24) --corps : les cases de sol à côté de ton corps, au lieu de ce qui est à d'autres : « forme » ou « bras » (une cellule sans forme), la plus proche du doigt, par tranche de 4 px. --avant : la main d'un autre dépôt, sur les mêmes images.
+//   node tools/sondes/sol-260.mjs [--corps] [--avant <dossier>] [--lieu contact] [--plans assaut,trancher,vivres] [--graines 4461-4470] [--ecarts 0,8] [--tailles 390x844] [--pas 200] [--fin 4000]     une ligne JSON par partie
 //   node tools/sondes/sol-260.mjs --resumer f.jsonl [g.jsonl …]
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
@@ -16,10 +18,25 @@ import { RAYON_EPINGLE, RAYON_TETE, TETE_EPINGLE, floconDessine } from '../../sr
 import { PORTEE_PEAU } from '../../src/interface/visee.js';
 import { gisementDe } from '../../src/interface/vue-ecran.js';
 import { epinglesRivales, placeEpingleRivale } from '../../src/interface/vue-ecran.js';
-import { EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, VIDE } from '../../src/interface/lecteur-trame.js';
+import { CO_LARGEUR, CO_LIGNES, CO_X, CO_Y, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, VIDE } from '../../src/interface/lecteur-trame.js';
 
 const PORTEE = 24, PRES = 3, SUR = 4, intentions = { n: 0, lignes: [] };
 /** Les cases de sol libre et vues à moins de PORTEE px de ce qui les dispute, une par genre et par tranche de 4 px : [{ x, y, pres, a }], `a` : à combien de px. */
+/** (T2b-24) Les cases de sol libre et vues à moins de PORTEE px de ton corps, sans rien d'autre à cette portée, une par genre et par tranche de 4 px : « forme N » ou « bras N », la cellule la plus proche, à N px au moins de son bord. */
+export function solsDuCorps(vue, camera, k = 0) {
+  const W = vue.W, e = camera.echelle, R = Math.ceil(PORTEE / e) + 1, par = {}, loin = []; epinglesRivales(vue, intentions);
+  for (let b = 0; b < EP_LIGNES * EP_LARGEUR; b += EP_LARGEUR) if (vue.epingles[b + EP_NUMERO] !== VIDE) loin.push([vue.epingles[b + EP_X] + 0.5, vue.epingles[b + EP_Y] + 0.5 - TETE_EPINGLE / e]);
+  for (let r = 0; r < intentions.n; r++) loin.push([...placeEpingleRivale(vue, intentions.lignes[r], e, [0, 0])]);
+  for (let r = 0; r < CO_LIGNES; r++) if (vue.coeurs[r * CO_LARGEUR + CO_X] >= 0) loin.push([vue.coeurs[r * CO_LARGEUR + CO_X] + 0.5, vue.coeurs[r * CO_LARGEUR + CO_Y] + 0.5]);
+  for (let y = 1; y < vue.H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x; if (vue.proprio[i] !== 0 || vue.revele[i] !== 1 || gisementDe(vue, i) >= 0 || loin.some(q => Math.hypot(q[0] - x - 0.5, q[1] - y - 0.5) * e < 2 * PORTEE)) continue;
+    let dm = PORTEE, est = null; for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) {
+      const j = (y + v) * W + x + u; if (x + u < 0 || x + u >= W || y + v < 0 || y + v >= vue.H || vue.proprio[j] === 0) continue; const l = Math.hypot(Math.max(0, Math.abs(u) - 0.5), Math.max(0, Math.abs(v) - 0.5)) * e;   // du doigt au bord de la cellule
+      if (vue.proprio[j] === 1 ? l < dm : l < PORTEE && vue.proprio[j] <= 4) { if (vue.proprio[j] !== 1) { est = null; dm = -1; break; } dm = l; est = vue.structure[j] > 0 ? 'forme' : 'bras'; } }
+    if (est === null || floconDessine(vue, x + 0.5, y + 0.5, null) !== null) continue; const n = `${est} ${4 * Math.floor(dm / 4)}`; (par[n] ??= []).push({ x, y, pres: n, a: Math.round(dm) });
+  }
+  return Object.values(par).map(l => l[(7919 * (k + 1)) % l.length]);
+}
 export function sols(vue, camera, k = 0) {
   const W = vue.W, e = camera.echelle, R = Math.ceil(PORTEE / e), S = [], dispute = [];
   for (let i = 0; i < vue.N; i++) if (vue.proprio[i] >= 2 && vue.proprio[i] <= 4 && vue.revele[i] === 1) dispute.push(['rivale', i % W, Math.floor(i / W), PORTEE_PEAU * e - SUR]);
@@ -36,20 +53,20 @@ export function sols(vue, camera, k = 0) {
   for (const l of Object.values(par)) S.push(l[(7919 * (k + 1)) % l.length]);
   return S;
 }
-export function toucher(vue, lieu, taille, ecart, s, depart = 0) {
-  const m = main(vue, lieu, taille, ecart, depart), but = versEcran(m.camera, s.x + 0.5, s.y + 0.5), marge = PRES + ecart / m.camera.echelle; m.toucher(s.x, s.y, 0);
+export function toucher(vue, lieu, taille, ecart, s, depart = 0, M = main) {
+  const m = M(vue, lieu, taille, ecart, depart), but = versEcran(m.camera, s.x + 0.5, s.y + 0.5), marge = PRES + ecart / m.camera.echelle; m.toucher(s.x, s.y, 0);
   const la = () => { const c = m.soumis.find(q => q.type === 'appeler') ?? (m.ctl.etat().question?.type === 'mordre' ? undefined : m.ctl.etat().question ?? undefined); return c === undefined ? null : Math.hypot(c.x - s.x, c.y - s.y) <= marge ? 'appel' : 'ailleurs'; }, e = m.ctl.etat(), r = { dit: la() ?? (e.loupe ? 'loupe' : e.feuille ? `feuille ${e.feuille.genre}` : e.message?.cle ?? e.refus?.raison ?? 'rien'), coups: 0, second: null };
   if (r.dit === 'appel') r.coups = 1;
   else if (r.dit === 'loupe') { const l = e.loupe, [ex, ey] = m.erreur(); m.toucherEcran({ x: l.cx + (but.x - l.x) * l.facteur + ex, y: l.cy + (but.y - l.y) * l.facteur + ey }); const f = m.ctl.etat(); r.second = la() ?? (f.feuille ? `feuille ${f.feuille.genre}` : f.message?.cle ?? 'rien'); if (r.second === 'appel') r.coups = 2; }
   else if (e.feuille && e.feuille.genre !== 'epingle') { m.ctl.bouton('appel'); if (la() === 'appel') r.coups = 2; }
   return r;
 }
-export function mesurer(plan, graine, { lieu = 'contact', fin = 4000, pas = 200, ecarts = [0, 8], tailles = [[390, 844]] } = {}) {
+export function mesurer(plan, graine, { lieu = 'contact', fin = 4000, pas = 200, ecarts = [0, 8], tailles = [[390, 844]], corps = false, avant = null } = {}) {
   const c = {}; let k = 0;
   partieEcranJ2(lieu, graine, { duree: fin, ...(plan === null ? null : { decider: joueurDePlan(plan) }), voir: vue => {
     if (vue.tic % pas !== 5) return; k++;
-    for (const t of tailles) for (const s of sols(vue, main(vue, lieu, t).camera, k)) for (const ecart of ecarts) {
-      const r = toucher(vue, lieu, t, ecart, s, k), q = c[`${s.pres} ${t[0]} ${ecart}`] ??= { n: 0, coups: [0, 0, 0], dit: {}, second: {} }; q.n++; q.coups[r.coups]++; q.dit[r.dit] = (q.dit[r.dit] ?? 0) + 1; if (r.second !== null) q.second[r.second] = (q.second[r.second] ?? 0) + 1;
+    for (const t of tailles) for (const s of (corps ? solsDuCorps : sols)(vue, main(vue, lieu, t).camera, k)) for (const ecart of ecarts) for (const [v, M] of [['', main], ...(avant === null ? [] : [['avant, ', avant]])]) {
+      const r = toucher(vue, lieu, t, ecart, s, k, M), q = c[`${v}${s.pres} ${t[0]} ${ecart}`] ??= { n: 0, coups: [0, 0, 0], dit: {}, second: {} }; q.n++; q.coups[r.coups]++; q.dit[r.dit] = (q.dit[r.dit] ?? 0) + 1; if (r.second !== null) q.second[r.second] = (q.second[r.second] ?? 0) + 1;
     }
   } });
   return { lieu, plan, graine, compte: c };
@@ -63,7 +80,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const A = process.argv.slice(2), lire = (n, d) => { const i = A.indexOf(`--${n}`); return i < 0 ? d : A[i + 1]; }, pc = (a, b) => `${(100 * a / b).toFixed(0)} %`, liste = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([d, n]) => `${d} ${n}`).join(', ');
   if (A.includes('--resumer')) for (const [k, q] of Object.entries(resumer(A.slice(A.indexOf('--resumer') + 1).flatMap(f => readFileSync(f, 'utf8').trim().split('\n').filter(x => x !== '').map(x => JSON.parse(x)))))) console.log(`${k} (${q.n}) : l'Appel voulu en 1 toucher ${pc(q.coups[1], q.n)}, en 2 ${pc(q.coups[2], q.n)}, perdu ${pc(q.coups[0], q.n)} ; répond : ${liste(q.dit)}${Object.keys(q.second).length > 0 ? ` ; dans la loupe : ${liste(q.second)}` : ''}`);
   else {
+    const avant = A.includes('--avant') ? (await import(pathToFileURL(resolve(lire('avant', '.'), 'tools/sondes/doigt-236.mjs')).href)).main : null;
     const lieu = lire('lieu', 'contact'), [a, b = a] = lire('graines', '4461').split('-').map(Number), plans = lieu === 'contact' ? lire('plans', 'assaut').split(',') : [null];
-    for (const plan of plans) for (let g = a; g <= b; g++) console.log(JSON.stringify(mesurer(plan, g, { lieu, fin: +lire('fin', '4000'), pas: +lire('pas', '200'), ecarts: lire('ecarts', '0,8').split(',').map(Number), tailles: lire('tailles', '390x844').split(',').map(t => t.split('x').map(Number)) })));
+    for (const plan of plans) for (let g = a; g <= b; g++) console.log(JSON.stringify(mesurer(plan, g, { lieu, corps: A.includes('--corps'), avant, fin: +lire('fin', '4000'), pas: +lire('pas', '200'), ecarts: lire('ecarts', '0,8').split(',').map(Number), tailles: lire('tailles', '390x844').split(',').map(t => t.split('x').map(Number)) })));
   }
 }
