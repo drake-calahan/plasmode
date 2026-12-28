@@ -55,8 +55,8 @@ test('T2b-29 : ni sur un flocon, ni sur une épingle à toi, tant qu\'il y a une
     }
   }
   // des flocons partout : il se pose tout de même, à côté du corps
-  const partout = []; for (let y = 20; y <= 84; y += 8) for (let x = 20; x <= 84; x += 8) if (partout.length < 16) partout.push({ numero: partout.length, x, y, reste: 200, resteInitial: 200, rayon: 5 });
-  const v = vueDe({ gisements: partout }), q = page(v, [390, 844], [nom(60, 52)]); assert.equal(q.noms.length, 1); assert.deepEqual(sous(q, q.noms[0].boite, duCorps(q)), []);
+  const partout = []; for (let y = 19; y <= 85; y += 22) for (let x = 19; x <= 85; x += 22) partout.push({ numero: partout.length, x, y, reste: 200, resteInitial: 200, rayon: 16 });
+  const v = vueDe({ gisements: partout }), q = page(v, [390, 844], [nom(60, 52)]); assert.equal(q.noms.length, 1); assert.deepEqual(sous(q, q.noms[0].boite, duCorps(q)), []); assert.ok(sous(q, q.noms[0].boite, duFlocon(q)).length > 0, 'il n\'y avait bien que des flocons');
 });
 
 test('T2b-29 : il garde sa place tant qu\'elle est libre, suit la carte, et n\'en change que lorsque ton corps la prend', () => {
