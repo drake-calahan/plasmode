@@ -79,6 +79,14 @@ test('T2b-26 : tous tes Appels en train de partir, le bouton est grisé et dit p
   }
 });
 
+test('T2b-26 : [Appel au flocon] d\'un flocon qu\'une épingle appelle déjà ouvre cette épingle, comme le sol nu', () => {
+  for (const notions of [null, TOUT]) for (const t of DOIGTS) {
+    const plus = { gisements: [F0, { numero: 1, x: 62, y: 44, reste: 200, resteInitial: 200, rayon: 4 }], epingles: [{ numero: 3, x: 62, y: 41, t0: 100, type: F.TYPES_EPINGLE.gisement }] }, m = `${notions === null ? 'Éveil' : 'ailleurs'}, ${t[0]}`;
+    const b = banc(t, plus, notions); b.clic([61, 51]); assert.equal(resume(b), 'feuille structure', m); assert.equal(b.boutons()[0], 'appelFlocon', m); assert.ok(b.ctl.bouton('appelFlocon'), m); assert.deepEqual([b.soumis, resume(b), b.etat().feuille.numero], [[], 'feuille epingle', 3], m);
+    const nu = banc(t, { ...plus, structures: [], corps: goutte(52, 52) }, notions); nu.clic([61, 51]); assert.deepEqual([nu.soumis, resume(nu)], [[], 'feuille epingle'], `${m}, le sol nu`);
+  }
+});
+
 test('T2b-26 : ce que la règle refuse se relit une fois par seconde de jeu, et dès qu\'un Appel se libère ; pas à chaque image', () => {
   const LA = { raison: F.RAISONS.dejaLa, detail: 0 }, AUCUN = { raison: F.RAISONS.aucunJeton, detail: 0 };
   for (const notions of [null, TOUT]) {
@@ -139,10 +147,10 @@ function solsPres(vue, camera, combien) {
 }
 for (const nom of LIEUX) test(`T2b-26, ${nom} : [Appel ici] et le sol nu, au même endroit : la même commande, la même question ou le même refus ; grisé là où le sol nu refuse, et là seulement`, () => {
   let fiches = 0, envois = 0, questions = 0, refus = 0; const genres = new Set();
-  for (const [tics, plein] of nom === 'eveil' ? [[800, false], [1000, true]] : [[1200, false], [2400, true]]) {   // (le Scripté gagne l'Éveil au tic 1 160)
+  for (const [tics, plein] of nom === 'eveil' ? [[800, false], [1000, true]] : [...(nom === 'carmin' ? [[1200, null]] : []), [1200, false], [2400, true]]) {   // `plein` : aucun Appel libre ; faux, un au moins ; null, la partie telle quelle. (Le Scripté gagne l'Éveil au tic 1 160)
     const b = page(nom, tics);
-    if (!plein && b.vue.jetons[F.JE_LIBRES] === 0) { b.soumettre({ type: 'rappeler', epingle: b.vue.epingles[F.EP_NUMERO] }); b.jouer(80); }   // un Appel libre
-    assert.ok(plein || b.vue.jetons[F.JE_LIBRES] > 0, `${nom} : un Appel libre`);
+    if (plein === false && b.vue.jetons[F.JE_LIBRES] === 0) { b.soumettre({ type: 'rappeler', epingle: b.vue.epingles[F.EP_NUMERO] }); b.jouer(80); }   // un Appel libre
+    assert.ok(plein !== false || b.vue.jetons[F.JE_LIBRES] > 0, `${nom} : un Appel libre`);
     if (plein) {   // le reste des Appels, posés loin d'ici, là où la règle les prend
       const { W, H, proprio } = b.vue, l = []; for (let y = 4; y < H - 4; y += 3) for (let x = 4; x < W - 4; x += 3) if (proprio[y * W + x] === F.PROPRIO_LIBRE) l.push([x, y, Math.hypot(x - b.vue.coeurs[F.CO_X], y - b.vue.coeurs[F.CO_Y])]); l.sort((p, q) => q[2] - p[2]);
       for (const [x, y] of l) { if (b.vue.jetons[F.JE_LIBRES] === 0) break; const c = { type: 'appeler', x, y, typeAppel: 'etendue' }; if (b.juger(c) === null) { b.soumettre(c); b.jouer(2); } } assert.equal(b.vue.jetons[F.JE_LIBRES], 0, `${nom} : aucun Appel libre`);

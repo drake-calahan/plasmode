@@ -80,8 +80,15 @@ test('T2b-25 : ton cœur, un site, un organe et une colonie, touchés à côté 
     assert.ok(b.ctl.bouton('appel'), m); appele(b, c, m); if (!colonie) continue;
     const v = jouer(t, touchee, plus, ACTE2), f = v.feuille(); assert.deepEqual([f.appel.nom, net(f.appel.texte), v.boutons().at(-1)], ['appelFlocon', 'Appel au flocon', 'appelFlocon'], m); assert.ok(v.ctl.bouton('appelFlocon'), m); appele(v, [66, 62], `${m} : vers elle`, 'gisement');
   }
+  // (T2b-26) un autre flocon, libre, à l'aimant lui aussi, et plus près : [Appel ici] part encore du doigt, et non vers cet autre
+  { const b = jouer(DOIGTS[0], [66, 66], { ...cas[3][1], gisements: [...cas[3][1].gisements, { numero: 2, x: 67, y: 68, reste: 200, resteInitial: 200, rayon: 1 }], j3: { retenue: [null, [1, 4, 80.5, 79.6, -1, 3.94], null] } }, ACTE2); assert.equal(resume(b), 'feuille gisement'); assert.equal(b.boutons()[0], 'appel'); assert.ok(b.ctl.bouton('appel')); appele(b, [66, 66], 'entre deux flocons'); }
   // la colonie touchée sur son disque, sur ton corps ou non, garde son [Appel] d'avant, vers son centre (82 f)
   for (const [c, corps] of [[[66, 63], mince], [[66, 62], [...mince, ...segment(66, 53, 66, 62)]]]) { const g = jouer(DOIGTS[0], c, { ...cas[3][1], corps }, ACTE2); assert.equal(resume(g), 'feuille gisement'); assert.equal(g.boutons().at(-1), 'appel'); assert.equal(g.marque(), null); assert.ok(g.ctl.bouton('appel')); appele(g, [66, 62], 'colonie', 'gisement'); }
+});
+
+test('T2b-26 : sur la peau d\'Azur, rien n\'est grisé, même là où la règle refuserait l\'Appel', () => {
+  // sur sa peau, la fiche d'Azur garde ses boutons et leur ordre : la règle n'y est pas relue pour eux
+  for (const t of DOIGTS) { const b = banc(t, { etrangers: segment(74, 55, 84, 55).map(([x, y]) => [x, y, 2]), gisements: [], structures: [] }, TOUT, { juger: () => ({ raison: F.RAISONS.dejaLa, detail: 0 }) }); b.clic([80, 56]); assert.equal(resume(b), 'feuille rivale', t[0]); assert.equal(b.etat().feuille.sol?.premier ?? false, false, t[0]); assert.equal(b.etat().refusIci, null, t[0]); assert.ok(!b.boutons().some(n => n.startsWith('appel') && n.endsWith('gris')), t[0]); }
 });
 
 test('T2b-25 : un flocon à l\'aimant prend l\'Appel, comme un toucher sur le sol : le bouton dit [Appel au flocon], et la goutte est sur lui', () => {
