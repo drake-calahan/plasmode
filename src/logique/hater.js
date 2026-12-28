@@ -30,28 +30,29 @@ function payer(monde, c, org, reste, sorte) {
   return j.ote;
 }
 
-/**
- * La plaie de la cellule i, d'une coupe entière : les cellules de même fin dans le cercle de sa ligne (etatJ2.cicatrices, qui les couvre toutes ; coupe.js, cicatriser). Sans ligne (seize coupes l'ont
- * remplacée), toutes celles de cette fin. `fin` < 0 : une cellule de `org` la touche-t-elle ? 1 ou 0 ; sinon, leur fin devient `fin`. Lue ou écrite dans la même boucle : ce qu'on juge est ce qu'on avance.
- */
-function parcourirPlaie(monde, org, i, ligne, fin) {
-  const { L, H, cicatrice, voisin, proprio, tic } = monde, c = cicatrice[i], fin16 = fin <= tic ? 0 : fin16de(fin);
-  const cx = ligne === null ? 0 : ligne.x, cy = ligne === null ? 0 : ligne.y, r = ligne === null ? L + H : ligne.rayon + 1e-9;
-  for (let y = Math.max(1, Math.floor(cy - r)); y <= Math.min(H - 2, Math.ceil(cy + r)); y++) for (let x = Math.max(1, Math.floor(cx - r)); x <= Math.min(L - 2, Math.ceil(cx + r)); x++) {
-    const k = y * L + x; if (cicatrice[k] !== c || (x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
-    if (fin >= 0) { cicatrice[k] = fin16; continue; }
-    for (let d = 0; d < 8; d++) if (proprio[k + voisin[d]] === org.id) return 1;
-  }
-  return 0;
-}
 /** La fin d'une plaie comme son champ la garde (coupe.js, cicatriser) : modulo 65 536, et 1 pour 0, qui veut dire « aucune ». */
 const fin16de = fin => (fin & 0xffff) || 1;
-/** La ligne de la plaie de la cellule i : la première de même fin dont le cercle la couvre, ou null. */
+/** La ligne (etatJ2.cicatrices) de la plaie de la cellule i : la première de même fin dont le cercle la couvre, ou null (seize coupes l'ont remplacée). */
 function ligneDe(monde, i) {
   const lignes = monde.etatJ2.cicatrices, c = monde.cicatrice[i], x = i % monde.L, y = (i / monde.L) | 0;
   for (let a = 0; a < lignes.length; a++) { const l = lignes[a]; if (l.fin > monde.tic && fin16de(l.fin) === c && (x - l.x) * (x - l.x) + (y - l.y) * (y - l.y) <= (l.rayon + 1e-9) * (l.rayon + 1e-9)) return l; }
   return null;
 }
+/**
+ * Une plaie est celle d'une coupe entière : les cellules de fin `c` dans le cercle de sa ligne, qui les couvre toutes (coupe.js, cicatriser) ; sans ligne, toutes celles de cette fin. `fin16` < 0 : rend la
+ * première qu'une cellule de `org` touche, −1 sans ; sinon, leur fin devient `fin16`. Une seule boucle : ce qu'on juge est ce qu'on avance.
+ */
+function parcourirPlaie(monde, org, c, ligne, fin16) {
+  const { L, H, cicatrice, voisin, proprio } = monde, cx = ligne === null ? 0 : ligne.x, cy = ligne === null ? 0 : ligne.y, r = ligne === null ? L + H : ligne.rayon + 1e-9;
+  for (let y = Math.max(1, Math.floor(cy - r)); y <= Math.min(H - 2, Math.ceil(cy + r)); y++) for (let x = Math.max(1, Math.floor(cx - r)); x <= Math.min(L - 2, Math.ceil(cx + r)); x++) {
+    const k = y * L + x; if (cicatrice[k] !== c || (x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
+    if (fin16 >= 0) { cicatrice[k] = fin16; continue; }
+    for (let d = 0; d < 8; d++) if (proprio[k + voisin[d]] === org.id) return k;
+  }
+  return -1;
+}
+/** La case d'une plaie ouverte (sa ligne) que touche une cellule de `org` : celle que [Hâter] prend ; −1 s'il ne la touche pas (trame.js, champ 63). N'écrit pas l'état. */
+export function caseTouchee(monde, org, ligne) { return ligne.fin > monde.tic ? parcourirPlaie(monde, org, fin16de(ligne.fin), ligne, -1) : -1; }
 
 export function hater(monde, c) {
   const tic = monde.tic;
@@ -68,7 +69,7 @@ export function hater(monde, c) {
   if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, 1, 'coordonnées invalides'); return; }
   const i = c.y * monde.L + c.x, f = monde.cicatrice[i]; if (enPlaie(f, tic) === 0) { refuser(monde, c, 1, 'invalide'); return; }
   const reste = (f - tic) & 0xffff, ligne = ligneDe(monde, i);
-  if (parcourirPlaie(monde, org, i, ligne, -1) === 0) { refuser(monde, c, 1, 'hors de portée'); return; }
+  if (parcourirPlaie(monde, org, f, ligne, -1) < 0) { refuser(monde, c, 1, 'hors de portée'); return; }
   const ote = payer(monde, c, org, reste, HATE_PLAIE); if (ote === 0) return;
-  parcourirPlaie(monde, org, i, ligne, tic + reste - ote); if (ligne !== null) ligne.fin -= ote;
+  parcourirPlaie(monde, org, f, ligne, ote === reste ? 0 : fin16de(tic + reste - ote)); if (ligne !== null) ligne.fin -= ote;
 }

@@ -8,7 +8,7 @@ import {
   PL_BOUT, PL_BRAS, PL_RENDUE, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, morceauAPortee, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
-  SC_ORG, SC_ETAT, SC_X, SC_Y, SC_LARGEUR, SC_LIGNES, ETATS_SECOND,
+  SC_ORG, SC_ETAT, SC_X, SC_Y, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, PD_RAISON, PD_DETAIL, PD_LARGEUR,
 } from './lecteur-trame.js';
 import { coeurAzur, passageDe, tenirAttire, tenirConvient } from './vue-ecran.js';
 import { corpsAtteint } from './selection.js';
@@ -58,6 +58,9 @@ export function refusPoussee(vue, numero, seuil = 5) {
   const b = ligneDe(vue, numero);
   if (b < 0 || !attire(vue, b)) return JAMAIS;
   if (relierPlein(vue, b)) return REFUS_ECRAN.plein;   // (165) la règle la refuse (182 b), et dit que le bras y est déjà
+  // (décision 266 c) la réponse de la règle même, par épingle (champ 63). Forme d'avant : ce qui suit seul, qui ne savait pas le chemin ; Trésor plein, 88 Poussées offertes sur 100 se refusaient
+  const d = b / EP_LARGEUR * PD_LARGEUR; if (vue.refusPoussees[d + PD_RAISON] !== 0) return vue.refusPoussees[d + PD_RAISON]; if (vue.refusPoussees[d + PD_DETAIL] > 0) return 0;
+  // (sans réponse : ce que l'écran en lit seul)
   if (vue.jetons[JE_LIBRES] <= 0) return RAISONS.aucunJeton;
   for (let r = 0; r < PO_LIGNES; r++) if (vue.poussees[r * PO_LARGEUR + PO_ORG] === JOUEUR && vue.poussees[r * PO_LARGEUR + PO_FIN] > vue.tic) return RAISONS.verrou;
   let coeurs = 0, riche = 0;
@@ -68,6 +71,9 @@ export function refusPoussee(vue, numero, seuil = 5) {
   }
   return coeurs === 0 ? RAISONS.invalide : riche === 0 ? RAISONS.tresorVide : vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.relier && brasDejaLa(vue, b) ? RAISONS.brasDejaLa : 0;
 }
+
+/** (266 c) Ce que le refus de la règle précise pour l'épingle `numero` : le tic où la plaie se ferme, ou la rivale qui bouche ; 0 sans. */
+export function detailPoussee(vue, numero) { const b = ligneDe(vue, numero), d = b / EP_LARGEUR * PD_LARGEUR; return b < 0 || vue.refusPoussees[d + PD_RAISON] === 0 ? 0 : vue.refusPoussees[d + PD_DETAIL]; }
 
 /** Une épingle posée peut-elle recevoir une Poussée maintenant ? (la ligne « Trésor plein : dépense-le ») */
 export function pousseePossible(vue, seuil = 5) {

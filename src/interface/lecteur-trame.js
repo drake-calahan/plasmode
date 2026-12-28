@@ -85,6 +85,8 @@ function creerPlace(tampon, entete) {
     repas: tableau(tampon, P.repas), repasFlocons: tableau(tampon, P.repasFlocons), repasPhrase: tableau(tampon, P.repasPhrase),
     // champ 61 (décision 224 d) : le trait de chaque coupe annoncée contre le joueur (TC_* ; −1 sans)
     traitsAnnonces: tableau(tampon, P.traitsAnnonces),
+    // champ 63 (décision 266) : le prix de [Hâter], ce que la règle répondrait à [Poussée] par épingle (PD_*), et la case par où ton corps touche chaque plaie
+    tauxHate: tableau(tampon, P.tauxHate), refusPoussees: tableau(tampon, P.refusPoussees), plaiesTouchees: tableau(tampon, P.plaiesTouchees),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

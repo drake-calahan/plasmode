@@ -23,7 +23,7 @@
 import { publier } from './monde.js';
 import { jetonDans, rangEpingle, LIBRE, IMMOBILISE, CAUSE_POUSSEE, TYPE_MORSURE, TYPE_TENIR, TYPE_RELIER, attireTenir } from './intention.js';
 import { PAS } from './distances.js';
-import { refuser } from './commandes.js';
+import { refuser, RAISONS } from './commandes.js';
 import { fluxOuvert } from './coeur.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
@@ -108,6 +108,26 @@ export function pousseeUtile(monde, org, e) {
 }
 
 /**
+ * (Décision 266 c, lot T2b-22) Ce que la règle répond à une Poussée de `org` vers son épingle `e` avant d'en chercher le chemin, dans son ordre et sans rien changer à l'état ; null : rien ne la refuse
+ * encore. Le rang du cœur qui paierait est alors dans monde.travail.cheminPoussee.coeur.
+ */
+export function refusAvantChemin(monde, org, e) {
+  if (e.type === TYPE_MORSURE || tientCorps(monde, e)) return 'intention inconnue';
+  if (jetonDans(org, LIBRE) < 0) return 'aucun jeton';
+  if (poussee(monde, org.id) !== null) return 'verrou';
+  const h = coeurPlusProche(monde, org, e.x, e.y); monde.travail.cheminPoussee.coeur = h;
+  if (h < 0) return 'invalide';
+  return org.etat.coeurs[h].tresor[0] >= tresorMinPoussee(monde, org.id) ? null : 'trésor vide';
+}
+/** La raison d'une Poussée que jugerPoussee refuse : ce qui bouche son chemin, ou un trésor qui ne paie pas `cellulesMin` cellules. */
+const raisonDuChemin = W => (W.cause === 0 ? 'trésor vide' : RAISONS_CHEMIN[W.cause]);
+/** (266 c) Après refusAvantChemin, la fin de la même réponse, écrite dans `sortie` : `code` 0 et `detail` le nombre de ses cellules, ou le code du refus et son détail. Ce que la trame dit (champ 63). */
+export function repondreChemin(monde, org, e, sortie) {
+  const W = monde.travail.cheminPoussee, n = jugerPoussee(monde, org, e, W.coeur);
+  sortie.code = n > 0 ? 0 : RAISONS[raisonDuChemin(W)]; sortie.detail = n > 0 ? n : W.cause === 0 ? 0 : W.detail;
+}
+
+/**
  * Étape 2 : `{ type : 'pousser', org, epingle }`, notion poussee ouverte et organisme valide (commandes.js).
  * (lot R9 du J3, partie 2 § 2.8) `quantiteRaid` > 0 : la Poussée d'un raid de Carmin (rivales/carmin.js, avancerRaid), de
  * min(quantiteRaid ; trésor S), versée au cœur ; la durée et le facteur sont gardés. 0 (défaut, la commande) : elle fait son chemin.
@@ -115,16 +135,11 @@ export function pousseeUtile(monde, org, e) {
 export function pousser(monde, c, quantiteRaid = 0) {
   const org = monde.organismes[c.org], o = org.id;
   const r = Number.isInteger(c.epingle) ? rangEpingle(org, c.epingle) : -1;
-  if (r < 0 || org.etat.intentions[r].type === TYPE_MORSURE || tientCorps(monde, org.etat.intentions[r])) { refuser(monde, c, o, 'intention inconnue'); return; }
-  const j = jetonDans(org, LIBRE);
-  if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
-  if (poussee(monde, o) !== null) { refuser(monde, c, o, 'verrou'); return; }
-  const e = org.etat.intentions[r], h = coeurPlusProche(monde, org, e.x, e.y);
-  if (h < 0) { refuser(monde, c, o, 'invalide'); return; }
-  const H = org.etat.coeurs[h];
-  if (!(H.tresor[0] >= tresorMinPoussee(monde, o))) { refuser(monde, c, o, 'trésor vide'); return; }
-  const raid = quantiteRaid > 0, n = raid ? 0 : jugerPoussee(monde, org, e, h), W = monde.travail.cheminPoussee;
-  if (!raid && n === 0) { if (W.cause === 0) refuser(monde, c, o, 'trésor vide'); else refuser(monde, c, o, RAISONS_CHEMIN[W.cause], W.detail); return; }
+  const e = r < 0 ? null : org.etat.intentions[r], avant = e === null ? 'intention inconnue' : refusAvantChemin(monde, org, e);
+  if (avant !== null) { refuser(monde, c, o, avant); return; }
+  const W = monde.travail.cheminPoussee, h = W.coeur, j = jetonDans(org, LIBRE), H = org.etat.coeurs[h];
+  const raid = quantiteRaid > 0, n = raid ? 0 : jugerPoussee(monde, org, e, h);
+  if (!raid && n === 0) { refuser(monde, c, o, raisonDuChemin(W), W.cause === 0 ? 0 : W.detail); return; }
   // la ligne de l'organisme : la sienne, ou la première libre (une seule Poussée par organisme)
   const L = monde.etatJ2.poussees;
   let p = null;
