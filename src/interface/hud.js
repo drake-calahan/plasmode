@@ -423,6 +423,9 @@ function barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, 
   return { disque, marges };
 }
 
+// (décision 270 d) Au téléphone debout, [Hâter] est en haut de la bande vide sous la carte, là où une fiche s'ouvre ; une bande trop basse n'en a pas la place, et la ligne du Trésor garde le compte.
+const HATER_BANDE = Object.freeze({ l: 420, h: 52 });
+
 /**
  * La place de chaque chose pour un écran de `largeur × hauteur` px CSS (§ 5.1) : `{ largeur, hauteur, portrait, disque:
  * { cx, cy, rayon }, marges, places }`. `marges` : celles que la caméra laisse à l'interface (redimensionner), pour que la
@@ -501,6 +504,7 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false, portrait
     marges = { haut, bas: H - bas, gauche: 0, droite: 0 };
   }
   if (barre !== null && barre.length > 0) ({ disque, marges } = barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, u1, j2, carnetPage }));
+  if (portrait && places.feuille.h >= HATER_BANDE.h + 8) { const l = Math.min(L - 2 * ECART, HATER_BANDE.l); places.hater = rect(Math.round((L - l) / 2), places.feuille.y + Math.min(ECART, places.feuille.h - HATER_BANDE.h), l, HATER_BANDE.h); }
   // panneaux : les panneaux Objectif et Menace d'U1 (le paysage sous u1 ; le portrait avec portraitU1)
   return { largeur: L, hauteur: H, portrait, u1: u1 && !portrait, panneaux: u1 && (!portrait || portraitU1), serre: u1 && !portrait && H < COUCHE, e, tailles, disque, marges, places };
 }
@@ -2708,6 +2712,7 @@ function travailHud(m) {
       // (lot U1b, U1-8) la légende de lentille : la lentille vue à l'image précédente, l'instant de son allumage (ou du
       // dernier toucher), le toucher en attente, et l'objet rendu (repris)
       legende: { vue: 0, depuis: 0, rouvrir: false, l: { lentille: 0, titre: '', ligne: '', rangs: AUCUNE_LEGENDE, repli: '', replie: false, place: null } },
+      bandePrise: -Infinity,   // (270 d) l'instant où la bande des fiches était prise, la dernière fois (bandeLibre)
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       // (lot U1c, U1-9) la bulle de première rencontre rendue (reprise) et le point de son ancre
       bulle: { id: '', titre: '', texte: '', bouton: null, signe: -1, x: 0, y: 0, l: 0, h: 0, largeur: 0, hauteur: 0, vise: null, p: { x: 0, y: 0 } },
@@ -2726,7 +2731,7 @@ function travailHud(m) {
   return t;
 }
 const nouveauModele = () => ({
-  bandeau: { addition: '', alterne: null, tresor: null, sens: 0, ouVa: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
+  bandeau: { addition: '', alterne: null, tresor: null, sens: 0, large: false, ouVa: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
   temps: { pause: false, vitesse: '' }, passer: false, lentille: { active: false, texte: ETIQUETTES.lentille },
   feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null, propose: null, objectifVif: null, gain: null, hater: null,
 });
@@ -3093,8 +3098,8 @@ export function placeBulle(d, camera, bulle, o = { id: '', vise: null, p: { x: 0
 // (corrections de S1-1f, m6) la place ouverte en bas, `ouvert` (le panneau Pouls, ou la feuille ; null sans elle), les panneaux du haut à leur taille vraie ; une liste reprise, ses places refaites quand la disposition change
 // (S1-2c2, 164 h) la rangée des puces d'une feuille ouverte, tant qu'elle en a ; (décision 190 c) les comptes à rebours de l'adversaire (`datees`, placesDatees de
 // lentilles.js), au poids d'un panneau : une bulle déjà posée s'en va quand l'un d'eux arrive dessous
-const ZONES_FIXES = 11;
-function zonesBulle(d, fantome, refus, ouvert, t, haut, puces, datees, legende, pris) {
+const ZONES_FIXES = 12;
+function zonesBulle(d, fantome, refus, ouvert, t, haut, puces, datees, legende, pris, hater) {
   const z = t.zonesBulle ??= { d: null, liste: Array(ZONES_FIXES).fill(null), fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
   if (z.d !== d) { z.d = d; z.refus = placeRefus(d, d.largeur); }
   if (fantome) zoneFantome(d, z.fantome);   // (S1-2c2) sa hauteur suit son texte
@@ -3105,6 +3110,7 @@ function zonesBulle(d, fantome, refus, ouvert, t, haut, puces, datees, legende, 
   // (S1-2c3, 161 h) au portrait, les étages du haut : le revenu, le trésor et l'état du cœur (l'Objectif est déjà une place de PLACES_BULLE)
   const P = d.portrait ? d.places : null; z.liste[7] = P && P.addition; z.liste[8] = P && P.tresor; z.liste[9] = P && P.alterne;
   z.liste[10] = legende !== null ? legende.place : null;   // (208 b 4) dépliée ou repliée, tant qu'elle est là
+  z.liste[11] = hater;   // (270 d) [Hâter] au téléphone debout, comme une fiche
   for (let k = 0; k < datees.length; k++) z.liste[ZONES_FIXES + k] = datees[k];
   return tronquer(z.liste, ZONES_FIXES + datees.length);
 }
@@ -3112,10 +3118,34 @@ const AUCUNE_PUCE = Object.freeze([]);
 const AUCUNE_LEGENDE = Object.freeze([]);
 
 // (décision 266 d) [Hâter], tant qu'un de tes Appels revient, au Trésor de qui le lieu le permet : il prend la place du compte, qu'il porte avec ce qu'il ôte et ce qu'il prend. `parti` : pressé à l'instant.
-function haterDans(vue, m, t, parti) {
-  const o = m.hater = offreHate(vue, t.hater ??= { jeton: -1, fin: -1, s: 0, avant: 0, apres: 0, entier: false, pose: false, inactif: false, texte: '', prix: '', dit: '' }), ec = m.bandeau.economie;
-  if (ec !== null) ec.hater = o; if (o === null) return;
-  o.inactif = o.s === 0 || parti; o.texte = COMPTE_HATE(o.avant, o.apres, o.pose); o.prix = PRIX_HATE(o.s, o.entier); o.dit = DIT_HATE(o.avant, o.apres, o.pose, o.s); m.bandeau.decompte = null;
+// (270 d) Au téléphone debout, il est dans la bande des fiches, et une fiche ouverte la lui prend : la ligne du Trésor dit alors le compte. Rend sa place dans cette bande, null sans elle.
+function haterDans(vue, m, t, e, d, temps) {
+  const o = offreHate(vue, t.hater ??= { jeton: -1, fin: -1, s: 0, avant: 0, apres: 0, entier: false, pose: false, inactif: false, texte: '', prix: '', dit: '' }), ec = m.bandeau.economie, libre = !d.portrait || bandeLibre(e, d, t, temps);
+  m.hater = libre ? o : null; if (ec !== null) ec.hater = m.hater; if (o === null) return null;
+  if (!libre) { m.bandeau.decompte = (o.pose ? DECOMPTE_POSE : DECOMPTE)(o.avant); return null; }
+  o.inactif = o.s === 0 || e.hate === true; o.texte = COMPTE_HATE(o.avant, o.apres, o.pose); o.prix = PRIX_HATE(o.s, o.entier); o.dit = DIT_HATE(o.avant, o.apres, o.pose, o.s); m.bandeau.decompte = null;
+  return d.portrait ? d.places.hater : null;
+}
+// Une feuille (celle du gain et le panneau Pouls aussi), une question ou un aperçu la prend ; la consigne d'un ordre armé aussi, là où elles se toucheraient. Fermée, elle reste vide GARDE_BANDE secondes : le
+// second toucher d'un doigt qui pressait [Pousser] ne paie pas un Appel.
+const GARDE_BANDE = 1;
+function bandeLibre(e, d, t, temps) {
+  const q = d.places.hater, a = d.places.aide; if (q === undefined) return false; if (temps < t.bandePrise) t.bandePrise = -Infinity;
+  if (e.feuille || e.question || e.fantome || (ordreEnCours(e) && a !== undefined && coupePlace(q.x, q.y, q.l, q.h, a) === 1)) { t.bandePrise = temps; return false; }
+  return temps - t.bandePrise >= GARDE_BANDE;
+}
+/** (270 d) La ligne du carnet, `q`, là où [Hâter] la couvrirait au téléphone debout (une bande basse) : au-dessus des boutons, comme sur une question. `m` : le modèle de l'image. Réécrit `q`, et le rend. */
+export function laisserHater(d, m, q) {
+  const h = d.portrait && (m.hater ?? null) !== null ? d.places.hater : undefined; if (h !== undefined && coupePlace(q.x, q.y, q.l, q.h, h) === 1) q.y = d.places.lentille.y - ECART - q.h;
+  return q;
+}
+// (270 d) Au téléphone debout, la ligne du Trésor et ses gouttes, une par Appel, tiennent entières : « Dépensé » lui laisse la place (ADDITION_ETROITE). Une cause écrite à la place de l'addition la prend, et un
+// écran de moins de TRESOR_LARGE px ne l'a pas : la ligne perd son verbe, jamais une goutte. Forme d'avant : « Trésor monte à 12 / 15 S » poussait la troisième hors de l'écran, à 390 px.
+const ADDITION_ETROITE = 130, TRESOR_LARGE = 360;
+function tresorEntier(vue, m, d) {
+  const b = m.bandeau, large = b.large = d.portrait && d.largeur >= TRESOR_LARGE && !(m.gain !== null && m.gain.dansAddition); if (!d.portrait || large || b.sens === 0 || b.tresor === null) return;
+  let h = 0; while (vue.coeurs[h * CO_LARGEUR + CO_X] < 0) h++;
+  const lu = lireTresor(vue, h); b.tresor = TRESOR(lu.t, lu.plafond, 0); b.sens = 0;
 }
 
 /**
@@ -3135,7 +3165,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   bandeauDans(vue, d.portrait, m.bandeau, e.enVol | 0, gain !== null ? gain.tresor : 0);
-  haterDans(vue, m, t, e.hate === true);
+  const placeHater = haterDans(vue, m, t, e, d, Number.isFinite(temps) ? temps : 0);
   acte2Dans(vue, e.nutriment | 0, d.portrait, d.places, m.bandeau);   // (J3, § 2.1) le bandeau à K ≥ 2
   // (sprint S1, lot S1-1d, § 3.3 point 4) le trésor plein depuis au moins 2 pouls : par quels gestes ouverts le dépenser
   // (décision 155 d : la Poussée n'y est nommée que si une épingle posée peut la recevoir ; forme d'avant : la notion ouverte)
@@ -3196,6 +3226,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     c.voix = ligne.carnet === true ? 'carnet' : ligne.voix; c.texte = ligne.texte;   // les deux gestes : voix du carnet
     // (lot T2b-10, vu à 390 px, 236 b) la bande d'un aperçu, à deux boutons et six lignes, passait sur elle : elle se tait dessous
     const B = d.portrait && e.fantome ? bandeDe(d) : null; if (coupePlace(c.place.x, c.place.y, c.place.l, c.place.h, B) === 0) m.carnet = c;
+    laisserHater(d, m, c.place);
   }
   // (lot U1b, U1-8 ; audit D4) la légende de la lentille allumée (acte I en paysage, u1) : dépliée DUREE_LEGENDE secondes
   // après chaque allumage ou toucher, puis repliée en une ligne
@@ -3210,14 +3241,14 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   }
   // (corrections de S1-1f, m6 : avant la bulle, qui évite le panneau que ceci ouvre)
   if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, causes, gain, versSortie);
-  m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null;
+  m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null; tresorEntier(vue, m, d);
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : m.question ? d.places.question ?? d.places.feuille : null;   // (254 b 1) la question aussi : une bulle couvrait ses choix
-  m.basPris = e.question || e.fantome || (m.feuille && !(m.feuille.genre === 'bilan' && revenuMonte(d))) ? 2 : m.carnet !== null || bulle || ordreEnCours(e) ? 1 : 0;   // (T2b-17, 245 c) placeRefus
+  m.basPris = e.question || e.fantome || placeHater !== null || (m.feuille && !(m.feuille.genre === 'bilan' && revenuMonte(d))) ? 2 : m.carnet !== null || bulle || ordreEnCours(e) ? 1 : 0;   // (T2b-17, 245 c) placeRefus
   m.refusEcarte = ligneRefus === null || m.refusMuet || surDisque(d, m.pouls ?? null) ? null : refusEcarte(d, ligneRefus, m.hautRefus, m.basPris, datees);   // (T2b-20) le panneau Pouls sur le disque : il a sa place en bas (placeRefus, `monte`)
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
   const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;
-  m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0, datees, m.legende, m.basPris)) : null;
+  m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0, datees, m.legende, m.basPris, placeHater)) : null;
   if (d.portrait && (m.bulle !== null || e.fantome)) m.etatCorps = null;   // (T3-5, vu à 390 × 844) « Aucun Appel : ton corps attend… » s'écrivait sur la bulle, sa croix, et la première ligne d'un aperçu : une phrase à la fois
   m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
@@ -3471,7 +3502,8 @@ export const STYLE = `
 /* (décision 194) au portrait, la même rangée sous l'addition, deux lignes ou trois ; les deux ouvrent la feuille du gain, et le montrent */
 .hud .gain { height: auto !important; min-height: calc(40px * var(--e, 1)); padding: 2px 22px 2px 10px; text-align: left; line-height: calc(17px * var(--e, 1)); font-weight: 600; border-radius: 0 0 8px 0; }
 .hud .addition::after, .hud .gain::after { content: "›"; position: absolute; right: 9px; top: 50%; transform: translateY(-50%); color: #ffd27a; font-weight: 700; font-size: var(--t-gros, 18px); }
-.hud .tresor[data-sens="1"] { margin-left: calc(-26px * var(--e, 1)); min-width: calc(206px * var(--e, 1)); white-space: nowrap; }
+.hud .tresor[data-sens="1"] { margin-left: calc(-50px * var(--e, 1)); min-width: calc(230px * var(--e, 1)); padding-left: 0; white-space: nowrap; }
+.hud .addition[data-etroit="1"] { width: calc(${ADDITION_ETROITE}px * var(--e, 1)) !important; }
 .hud .economie .doux, .hud .economie .ligne { margin-top: 2px; color: #c9c1ab; }
 .hud .economie .jaugeTresor { display: inline-block; box-sizing: border-box; width: calc(52px * var(--e, 1)); height: calc(10px * var(--e, 1)); margin-left: 6px; vertical-align: middle; border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 5px; }
 .hud .economie .jaugeTresor > span { display: block; width: 0; height: 100%; border-radius: 4px; background: #ffcf5a; }
@@ -3499,6 +3531,7 @@ export const STYLE = `
 .hud .decompte { display: block; }
 /* (décision 266 d) [Hâter] : son nom et son prix, puis le compte, avant et après ; 44 px au moins sous le doigt */
 .hud button.hater { pointer-events: auto; cursor: pointer; touch-action: manipulation; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; width: 100%; min-height: 44px; margin-top: 4px; padding: calc(4px * var(--e, 1)) calc(9px * var(--e, 1)); font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); text-align: left; white-space: normal; border-color: rgba(255, 210, 122, 0.6); }
+.hud button.hater[data-bande="1"] { position: absolute; margin: 0; padding: 4px 14px; background: rgba(18, 16, 12, 0.92); }
 .hud .hater[hidden] { display: none; }
 .hud .hater .nom { font-weight: 700; color: #ffd27a; } .hud .hater .prix { text-align: right; font-weight: 700; } .hud .hater .compte { grid-column: 1 / -1; }
 .hud .hater[data-inactif="1"] { border-style: dashed; border-color: rgba(236, 229, 208, 0.3); background: transparent; } .hud .hater[data-inactif="1"] .nom, .hud .hater[data-inactif="1"] .prix { color: #a39c88; }
@@ -3698,6 +3731,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (e.largeurHud !== l) { e.largeurHud = l; e.style.width = px(l); }
     if (e.hauteurHud !== h) { e.hauteurHud = h; e.style.height = px(h); }
   };
+  // oublie la place écrite par `placer` : l'élément suit de nouveau son panneau
+  const deplacer = e => { e.gaucheHud = e.hautHud = e.largeurHud = e.hauteurHud = undefined; e.style.left = e.style.top = e.style.width = e.style.height = ''; };
   const attribut = (e, nom, v) => {
     const a = (e.attributsHud ??= {}), s = typeof v === 'string' ? v : String(v);
     if (a[nom] !== s) { a[nom] = s; e.setAttribute(nom, s); }
@@ -3914,7 +3949,10 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     // (lot U1d, U1-13) la ligne en mots des cartes et des crans : 16 px à l'échelle
     variable('--t-mots', px(aEchelle(16, T.e)));
     placer(additionB, P.addition); placer(alterne, P.alterne); placer(tresorP, P.tresor); placer(objectif, P.objectif);
-    const chezLui = d.u1 ? economie : objectif; if (hateurB.parentNode !== chezLui || hateurB.nextSibling) chezLui.appendChild(hateurB);   // (266 d)
+    // (266 d) le dernier de l'Économie ; (270 d) debout, dans la bande des fiches, sous elles. Forme d'avant : le dernier de l'Objectif
+    if (d.portrait) { if (hateurB.parentNode !== hud) hud.insertBefore(hateurB, feuille); if (P.hater) placer(hateurB, P.hater); }
+    else { const chezLui = d.u1 ? economie : objectif; if (hateurB.parentNode !== chezLui || hateurB.nextSibling) { chezLui.appendChild(hateurB); deplacer(hateurB); } }
+    attribut(hateurB, 'data-bande', d.portrait ? '1' : '0');
     // (lot U1b, U1-5) l'Économie ancrée à droite, à sa largeur la plus petite (le contenu l'élargit vers la gauche)
     const ce = d.u1 ? 'place economie u1' : 'place economie';
     if (economie.className !== ce) economie.className = ce;
@@ -4039,7 +4077,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     poser(additionB, gp !== null && gp.dansAddition ? gp.texte : b.addition);
     montrer(gainB, sous); if (sous) { poser(gainB, gp.texte); placer(gainB, gp.place); attribut(gainB, 'data-ton', gp.ton); menerOu(gainB, gp.ou, gp.texte); }
     poser(alterne, b.alterne); montrer(alterne, b.alterne !== null); const ligneDelie = b.alterne !== null; attribut(alterne, 'data-touche', ligneDelie ? '1' : '0'); attribut(alterne, 'aria-label', ligneDelie ? MONTRER_DELIE : '');
-    poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0); attribut(tresorP, 'data-sens', b.sens > 0 ? '1' : '0');
+    poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0); attribut(tresorP, 'data-sens', b.sens > 0 || (b.large === true && b.decompte !== null) ? '1' : '0'); attribut(additionB, 'data-etroit', d.portrait && !(gp !== null && gp.dansAddition) ? '1' : '0');
     // (lot U1b, U1-5) sous u1, l'Économie remplace l'addition, le trésor et l'alternance d'avant
     const ec = d.u1 ? b.economie : null;   // (lot S1-1d, § 3.5) à K ≥ 2 aussi ; avant, l'acte II gardait l'addition sans mots
     montrer(economie, ec != null);

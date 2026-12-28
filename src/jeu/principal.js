@@ -56,7 +56,7 @@ import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } fro
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { casesBarre, ordreEnCours } from '../interface/ordres.js';
-import { creerHud, gardeForte, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesActe2, placesBandeau, placesOuvertes, revenuMonte } from '../interface/hud.js';
+import { creerHud, gardeForte, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesActe2, placesBandeau, placesOuvertes, revenuMonte, laisserHater } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace, placesDatees, rectanglesToile } from '../interface/lentilles.js';
 import { creerSurvol } from '../interface/survol.js';
 import { creerRaccourcis } from '../interface/raccourcis.js';
@@ -695,6 +695,7 @@ async function demarrer() {
     // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles et des croix ; sous une feuille ou une question, sa place
     entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, gardeSortie, ligne, placeLigneVue) : null;
     entreeLentilles.carnet = entreeHud.placeLigne ?? (ligne && d.places.carnet ? placeCarnet(d, etat, placeLigneMontee) : null);   // l'étiquette de l'objectif la cède aussi ; montée au-dessus d'une fiche (réunion de T2a)
+    if (mImage !== null && entreeLentilles.carnet !== null) laisserHater(d, mImage, entreeLentilles.carnet);   // (270 d) là où [Hâter] la fait monter, les étiquettes la lui cèdent aussi
     if (vise && d.places.aide) entreeLentilles.carnet = d.places.aide;
     if (bulleVue !== null) entreeLentilles.carnet = (mImage !== null ? mImage.bulle : null) ?? d.places.carnet ?? null;   // (208 b 4) la bulle, là où elle était à l'image d'avant : les étiquettes la lui cèdent
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
