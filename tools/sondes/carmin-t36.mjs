@@ -1,7 +1,7 @@
 // PLASMODE v2 — lot T3-6, « Carmin vient », décision 256 (b) du J3 (docs/v2/s1/lot-t3-6.md ; sa fumée : tests/sondes-t36.test.mjs). Rien du jeu ne change : la partie est celle de carmin-t34.mjs, lue tic par tic.
 // Question 1 : quand elle est plus près, que perd le joueur simulé, et sait-il parer ?
 //
-//   nice -n 19 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t36.mjs <a-b> [--places A,mi,…] [--jeux nom,…] [--joueurs ecran,scripte,attend]
+//   nice -n 19 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t36.mjs <a-b> [--places A,mi,…] [--jeux nom,…] [--joueurs ecran,scripte,attend] [--duree n]
 //
 // Une ligne par partie. gagne : le but de la place, colonies à 60 ; stock, n, tic ; prises, corps (carmin-t34.mjs) ;
 //   coupes : une par coupe annoncée, { t, x, y, sort, libres, touches, refus, perdues, stock } ;
@@ -76,7 +76,7 @@ export function lirePartie(joueur, place, jeu, graine, { duree = null } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const A = process.argv.slice(2), opt = (n, d) => { const k = A.indexOf(n); return k < 0 ? d : A[k + 1].split(','); }, g = /^(\d+)-(\d+)$/.exec(A[0] ?? ''), places = opt('--places', ['A']), jeux = opt('--jeux', [PLEIN]), joueurs = opt('--joueurs', ['ecran']);
+  const A = process.argv.slice(2), opt = (n, d) => { const k = A.indexOf(n); return k < 0 ? d : A[k + 1].split(','); }, g = /^(\d+)-(\d+)$/.exec(A[0] ?? ''), places = opt('--places', ['A']), jeux = opt('--jeux', [PLEIN]), joueurs = opt('--joueurs', ['ecran']), duree = opt('--duree', null) === null ? null : Number(opt('--duree')[0]);
   if (g === null || globalThis.T34 === undefined || places.some(p => placeDe(p) === null) || jeux.some(j => T34.jeuDe(j) === null) || joueurs.some(j => !T34.JOUEURS.includes(j))) { console.error('usage : node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t36.mjs <a-b> [--places A,mi,…] [--jeux …] [--joueurs …]'); process.exit(2); }
-  for (let k = Number(g[1]); k <= Number(g[2]); k++) for (const p of places) for (const j of joueurs) for (const v of jeux) console.log(JSON.stringify(lirePartie(j, p, v, k)));
+  for (let k = Number(g[1]); k <= Number(g[2]); k++) for (const p of places) for (const j of joueurs) for (const v of jeux) console.log(JSON.stringify(lirePartie(j, p, v, k, { duree })));
 }

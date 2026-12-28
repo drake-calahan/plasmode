@@ -23,7 +23,7 @@ export const MOTIFS = Object.freeze([
   ['/src/logique/rivales/rivale.js', '    } else if (genre === G.coupeEtrangere) {\n', '    } else if (genre === G.coupeEtrangere && globalThis.T34.parfaite && cible === 1) {\n      const C = org.etatJ2.coupe; C.paree = Math.round((y + y1) / 2) * L + Math.round((x + x1) / 2); C.fin = payerCoupe(monde, org); publier(monde, \'annonceTombee\', { org: o, x, y, genre });\n    } else if (genre === G.coupeEtrangere) {\n'],
   ['/src/logique/rivales/rivale.js', 'if (!(reglee && dejaAppele(I, x, y))) ajouter(', 'if (!((reglee || globalThis.T34.ecarts) && dejaAppele(I, x, y))) ajouter('],
   ['/src/logique/rivales/rivale.js', 'if (reglee && dejaAppele(I, t.cx, t.cy)) {', 'if ((reglee || globalThis.T34.ecarts) && dejaAppele(I, t.cx, t.cy)) {'],
-  ['/src/logique/rivales/rivale.js', 'const garde = reglee && !faim', 'const garde = globalThis.T34.garde && jetonsDisponibles(org) < 2 || reglee && !faim'],
+  ['/src/logique/rivales/rivale.js', 'const garde = reglee && !faim', 'const garde = !reglee && globalThis.T34.garde && jetonsDisponibles(org) < 2 || reglee && !faim'],
   ['/src/logique/rivales/rivale.js', 'const lacher = C => {', 'globalThis.T34.telegraphier = telegraphier;\nconst lacher = C => {'],
   ['/src/logique/rivales/carmin.js', 'R.phase = 2;', 'R.phase = 2; if (globalThis.T34.raidParable) globalThis.T34.telegraphier(monde, org, G.coupeEtrangere, R.x0, R.y0, 1, R.x1, R.y1, 0);'],
   ['/src/logique/rivales/carmin.js', 'function couperRaid(monde, r, R, T, pacte) {', 'function couperRaid(monde, r, R, T, pacte) {\n  if (globalThis.T34.raidParable) return;'],

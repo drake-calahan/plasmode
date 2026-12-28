@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { placeDe } from '../tools/sondes/carmin-t36.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const lire = (...a) => { const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/carmin-t36.mjs', ...a], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim().split('\n').map(l => JSON.parse(l)); };
@@ -20,4 +21,11 @@ test('fumée : la même partie, `+parfaite` ne laisse partir aucune coupe et se 
   const [p, s] = lire('3818-3818', '--places', 'mi+parfaite,mi+seul'); assert.ok(p.coupes.length > 10 && p.coupes.every(c => c.sort !== 'coupe' && c.sort !== 'muette') && p.gagne === 1);
   assert.ok(s.coupes.length === 0 && s.fil.every(f => f[2] === 0 && f[5] === 0));
   assert.equal(spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/carmin-t36.mjs', '1-1', '--places', 'ailleurs'], { cwd: racine }).status, 2);
+});
+
+test('fumée : le joueur qui regarde l\'écran (joueur-258.mjs, décision 258 d) agit là où la carte le dit ; devant l\'écran d\'avant, aucun de ses gestes ne part ; et chaque coupe dit ce qu\'elle séparerait', () => {
+  const J = 'sud-phrase-relais-t78-d30-l66-pare-coud-fuit-juste-s90-relie-va-tranche', [r, a] = lire('4803-4803', '--places', 'mi+ecarts+garde', '--jeux', `${J},${J}-aveugle`, '--duree', '2400');
+  assert.ok(r.regard.appels.length + r.regard.lames.length > 0, JSON.stringify(r.regard)); assert.ok(r.regard.lames.every(l => l[2] >= 5)); assert.deepEqual(a.regard, { appels: [], lames: [], relies: [] });
+  assert.ok(r.coupes.length > 0 && r.coupes.every(c => ['colonie', 'flocon', 'pont', 'rien'].includes(c.vise[0]) && c.vise[1] >= 0), JSON.stringify(r.coupes));
+  assert.equal(placeDe('mi+ecarts+garde').garde, 1); assert.equal(placeDe('mi+ailleurs'), null);
 });
