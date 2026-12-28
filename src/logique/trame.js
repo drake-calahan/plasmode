@@ -48,7 +48,7 @@ import {
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, TJ_ETAT, TJ_X, TJ_Y, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, ETATS_TRAJET, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU, RF_NUMERO, RF_CELLULE, RF_LARGEUR, TC_ORG, TC_EFFET, TC_X0, TC_LARGEUR, TC_LIGNES, morceauAPortee,
   SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, PR_LARGEUR,
   PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_LARGEUR,
-  CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
+  coupsEnTrame, CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { cheminsDuRepas } from './repas.js';
@@ -826,9 +826,9 @@ function ecrireSeconds(monde, org, t) {
 
 // Champ 54 (décision 194 d ; trame-format.js, CJ_*) : le relevé des coups du joueur sur la rivale visée, tenu par la règle (coups.js), recopié.
 function ecrireCoups(C, t) {
-  t[CJ_COUPES] = C.coupes; t[CJ_TUEES] = C.tuees; t[CJ_UTILES] = C.utiles;
+  t[CJ_COUPES] = C.coupes; t[CJ_TUEES] = coupsEnTrame(C.tuees, C.pareesTuees, C.merci); t[CJ_UTILES] = coupsEnTrame(C.utiles, C.parades, C.pareesUtiles);   // (260 d)
   t[CJ_DERNIER_GENRE] = C.dernierGenre; t[CJ_DERNIER_TIC] = C.dernierTic; t[CJ_DERNIER_S] = C.dernierS;
-  t[CJ_FORT_GENRE] = C.fortGenre; t[CJ_FORT_TIC] = C.fortTic; t[CJ_FORT_S] = C.fortS;
+  t[CJ_FORT_GENRE] = coupsEnTrame(C.fortGenre, C.mordues, 0); t[CJ_FORT_TIC] = C.fortTic; t[CJ_FORT_S] = C.fortS;
 }
 
 // Champ 52 (décision 172 c, point 6 ; trame-format.js, CM_*) : le chemin de chaque cœur du joueur qui marche, dans l'ordre du champ 11 ; (décision

@@ -43,7 +43,7 @@
 import { publier, retirer, ouverte } from './monde.js';
 import { changerHumeur } from './humeur.js';
 import { leverEpingle, TYPE_MORSURE } from './intention.js';
-import { retirerFaims } from './coups.js';
+import { retirerFaims, ouvrirCompte, noterPas } from './coups.js';
 import { refuser, notionOuverte } from './commandes.js';
 import { GENRES_INTENTION } from './trame-format.js';
 
@@ -196,13 +196,13 @@ export function evaluerMercis(monde, sansK) {
         // à merci : le contact continue, la merci court jusqu'à sa fin ; celle d'une rivale sur le joueur tombe sans pression
         if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); garder(monde, O[o], O[q], c); continue; }
         if (presse === 0) { if (a >= 0) redescendre(monde, a, compte); continue; }
-        let l = null;
+        let l = null, r = a;
         if (a >= 0) l = M[a];
         else {
-          for (let b = 0; b < M.length; b++) if (M[b].org === 0) { l = M[b]; l.org = q; l.coeur = h; l.attaquant = o; l.fin = -1; l.compte = 0; l.siege = 0; break; }
+          for (let b = 0; b < M.length; b++) if (M[b].org === 0) { l = M[b]; l.org = q; l.coeur = h; l.attaquant = o; l.fin = -1; l.compte = 0; l.siege = 0; r = b; ouvrirCompte(monde, b); break; }
           if (l === null) continue;
         }
-        l.compte = l.compte + 1 > rendu ? l.compte + 1 : rendu; l.siege += siege; l.redescend = 0;
+        const reel = l.compte + 1; l.compte = reel > rendu ? reel : rendu; l.siege += siege; l.redescend = 0; noterPas(monde, r, reel, siege === 0);
         if (l.compte >= MERCI.pas) { garder(monde, O[o], O[q], c); l.fin = tic + MERCI.duree; publier(monde, 'coeurAMerci', { coeur: h, org: q, attaquant: o }); }
       }
     }

@@ -51,6 +51,13 @@ test('260 d : à côté, dans combien elle se ferme, à la seconde ; à l\'étro
   for (const [l, h] of TAILLES) for (const o of mots(pageDe(vue([[80, 30, 540]]), { l, h }))) assert.ok(Math.hypot(o.x - o.ax, o.y - o.ay) < 9 * 966 / 80, `${l}`);
 });
 
+test('260 d : au téléphone, et quand la forme longue n\'a plus sa place près de la plaie, la forme courte ; près d\'elle, elle passe devant une longue plus loin', () => {
+  for (const [[l, h], dit] of [[[1400, 966], 'Plaie fermée dans 24 s'], [[823, 412], 'Plaie fermée dans 24 s'], [[390, 844], 'Plaie : 24 s']]) assert.deepEqual(dits(pageDe(vue([[80, 30, 540]]), { l, h })), [dit], `${l}`);
+  // trois murs autour d'elle : la longue irait au-delà
+  const c = versEcran(pageDe(vue([[80, 30, 540]])).camera, 80.5, 30.5), murs = [[-290, 0, 400, 300], [290, 0, 400, 300]].map(([x, y, l, h]) => ({ texte: 'm', x: c.x + x, y: c.y + y, l, h })), [o] = mots(pageDe(vue([[80, 30, 540]]), { mots: murs }));
+  assert.equal(net(o.texte), 'Plaie : 24 s'); assert.ok(Math.abs(o.x - c.x) < 5 && Math.abs(o.y - c.y) < 150);
+});
+
 test('260 d : à l\'étroit, d\'une image à l\'autre, le mot court reste écrit, à sa place, et son temps avance', () => {
   const signes = creerSignes(), c = versEcran(pageDe(vue([[80, 30, 540]])).camera, 80.5, 30.5), murs = [-1, 1].map(s => ({ texte: 'm', x: c.x + s * 290, y: c.y, l: 400, h: 3000 })); let la = null;
   for (let k = 0; k < 30; k++) {

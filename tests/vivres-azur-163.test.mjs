@@ -44,7 +44,7 @@ const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = n => `Prive-la de flocons, 6 s
 test('163 (h) : au panneau, la barre est vide tant que son cœur mange, quoi qu\'il lui reste, puis compte les 6 s', () => {
   const p = suite([[300, [520, A]], [310, [390, A]], [320, [260, A]], [330, [1040, A | B]], [430, [780, A | B]], [440, [0, 0, 1], 0, F.VO_ASSIEGEE], [450, [0, 0, 1], 3, F.VO_ASSIEGEE], [460, [520, B]]]);
   assert.deepEqual(p.map(q => q.progres), [0, 0, 0, 0, 0, 0, 500, 0]);
-  assert.equal(p[2].condition, MANGE(1)); assert.equal(p[6].condition, 'Son cœur ne mange plus : 6 s de suite (3/6)');
+  assert.equal(p[2].condition, MANGE(1)); assert.equal(p[6].condition.replaceAll('\u00a0', ' '), 'Son cœur ne mange plus : 6 s de suite (3/6)');
   for (const taille of LARGEURS) { const s = creerSuiviAzur(), v = lire(300, [520, A]), w = lire(310, [260, A], 2); suivreAzur(v, s); suivreAzur(w, s); assert.equal(panneau(v, s, taille).progres, 0); assert.equal(panneau(w, s, taille).progres, 333, 'on presse son cœur : le compte'); }
 });
 

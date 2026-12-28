@@ -232,7 +232,7 @@ export const voieAffamer = n => `ou prive-la de flocons : ${n === 1 ? 'un seul l
 const cedeAvant = (compte, pas, sens, dans) => sens === 0 && dans > 0 && dans < pas - compte;
 export const A_TA_MERCI = 'Son cœur est à ta merci.', CHOISIR_MERCI = 'Choisis : dévorer ou épargner.';
 export const etatDuCoeur = (compte, pas, sansFlocon, flocons, sens = 0, avant = false, table = false, dans = 0) => compte >= pas ? A_TA_MERCI
-  : sansFlocon || (flocons === 0 && compte === 0) ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
+  : sansFlocon || (flocons === 0 && compte === 0) ? `Son cœur ne mange plus : ${pas}\u00a0s de suite (${compte}/${pas})`
     : compte > 0 ? `${COMPTE[+sens]} : ${cedeAvant(compte, pas, sens, dans) ? `il cède dans ${dans} s` : `${compte} s sur ${pas}`}`
       : `${OBJECTIFS_PANNEAU.rivale.condition}. ${etatFlocons(flocons, avant, table)}`;
 /**

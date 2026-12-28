@@ -573,13 +573,13 @@ export function creerSignes() {
       o.numero = q.numero; o.azur = true; o.fidele = true; o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r; o.cercle = !q.vu; enPlace(o, texte, longueur(texte), aTable);
     }
   }
-  // (260 d) la plaie d'une coupe : dans combien elle se ferme, au milieu de son sol haché, sinon à côté ; à l'étroit, le mot court, et il le reste
-  const plaies = creerPlaies(), dansPlaie = fin => Math.max(1, Math.ceil((fin - tic) / 10));
+  // (260 d) la plaie d'une coupe : dans combien elle se ferme, au milieu de son sol haché, sinon à côté ; le mot court, et il le reste, là où le long ne tient plus près d'elle, ou prendrait plus d'un quart de l'écran (au téléphone)
+  const PART_PLAIE = 4, plaies = creerPlaies(), dansPlaie = fin => Math.max(1, Math.ceil((fin - tic) / 10));
   function motsPlaies() {
     for (let k = 0; k < plaies.n; k++) {
       const q = plaies.lignes[k], o = demander('plaie', CLE_PLAIE + q.fin, 'mot', q.x, q.y), s = dansPlaie(q.fin), court = motPlaieCourt(s), entier = motPlaie(s); if (o === null) return;
-      o.fidele = true; o.couleur = C.plaie; o.h = 18 * e; o.vide = 2.5 * camera.echelle; if (!o.courte) enPlace(o, entier, longueur(entier), aTable);
-      if (o.courte || !o.montree) { enPlace(o, court, longueur(court), aTable); if (o.montree) o.courte = true; }
+      o.fidele = true; o.couleur = C.plaie; o.h = 18 * e; o.vide = 2.5 * camera.echelle; const long = longueur(entier); if (long > camera.largeurEcran / PART_PLAIE || (!o.courte && !tientLa(o, long, aTable))) o.courte = true;
+      if (o.courte) enPlace(o, court, longueur(court), aTable); else enPlace(o, entier, long, aTable);
     }
   }
   function plaieSous(x, y) { if (plaies.n === 0) return null; const w = versMonde(camera, x, y), u = Math.floor(w.x), v = Math.floor(w.y); return u >= 0 && u < vue.W && plaies.cases.t.subarray(0, plaies.cases.n).includes(v * vue.W + u) ? phrasePlaie(dansPlaie(finPlaie(vue, u, v))) : null; }

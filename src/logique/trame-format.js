@@ -469,10 +469,20 @@ export function morceauAPortee(x0, y0, x1, y1, W, porte, s) {
  * coupes acceptées chez elle, −1 si leur nombre est inconnu (une partie reprise d'une sauvegarde d'avant ce champ) ; CJ_TUEES les cellules qu'elles ont tuées ;
  * CJ_UTILES celles qui ont pris du S à l'un de ses cœurs. Puis deux coups, chacun son genre (GENRES_COUP ; 0 aucun), son tic (−1) et le S qu'il a pris, en
  * unités du champ 51 : CJ_DERNIER_*, celui qui a pris les derniers S de son cœur, tant qu'elle n'en a pas retrouvé ; CJ_FORT_*, le plus fort. −1 partout hors de
- * l'objectif rivale et dans un lieu qui ne donne pas `conduite: 1`. */
+ * l'objectif rivale et dans un lieu qui ne donne pas `conduite: 1`.
+ * (Décision 260 d) Trois colonnes portent, dans leurs bits hauts, ce que la carte de fin distingue (coupsEnTrame ; lues par tueesDe et les suivantes), et la trame garde sa taille, comme VO_FAIMS au champ 47 : CJ_TUEES, les cellules
+ * tuées par tes parades (celles de tes coupes qui ont fait tomber une coupe annoncée) et ta dernière merci sur elle (CJ_CEDE, CJ_MORD) ; CJ_UTILES, tes parades, et celles qui ont pris du S ; CJ_FORT_GENRE, les cellules que ta
+ * Morsure a tuées. CJ_COUPES, CJ_TUEES et CJ_UTILES comptent toujours tes parades avec tes coupes. */
 export const CJ_COUPES = 0, CJ_TUEES = 1, CJ_UTILES = 2, CJ_DERNIER_GENRE = 3, CJ_DERNIER_TIC = 4, CJ_DERNIER_S = 5, CJ_FORT_GENRE = 6, CJ_FORT_TIC = 7, CJ_FORT_S = 8, CJ_LARGEUR = 9;
-/** Les genres d'un coup du champ 54 : une coupe, ou une mort sous une Morsure. */
-export const GENRES_COUP = Object.freeze({ coupe: 1, morsure: 2 });
+/** Les genres d'un coup du champ 54 : une coupe, une mort sous une Morsure, ou (260 d) une coupe qui a paré la sienne. */
+export const GENRES_COUP = Object.freeze({ coupe: 1, morsure: 2, parade: 3 });
+/** (260 d) Ta merci, dans CJ_TUEES : son cœur a cédé avant les six pas ; ta Morsure le pressait à la moitié des pas au moins. */
+export const CJ_CEDE = 1, CJ_MORD = 2;
+/** Trois nombres dans une colonne : 12 bits, 12 bits, le reste ; au-delà, le premier et le deuxième s'arrêtent à 4095. */
+export const coupsEnTrame = (a, b, c) => (a < 4095 ? a : 4095) | ((b < 4095 ? b : 4095) << 12) | (c << 24);
+const bas = v => v & 4095, milieu = v => (v >> 12) & 4095, haut = v => v >> 24;
+export const tueesDe = C => bas(C[CJ_TUEES]), pareesTueesDe = C => milieu(C[CJ_TUEES]), merciDe = C => haut(C[CJ_TUEES]), utilesDe = C => bas(C[CJ_UTILES]), paradesDe = C => milieu(C[CJ_UTILES]), pareesUtilesDe = C => haut(C[CJ_UTILES]),
+  genreFortDe = C => bas(C[CJ_FORT_GENRE]), morduesDe = C => milieu(C[CJ_FORT_GENRE]);
 /**
  * Champ 55, comptes du gain (décision 194 b ; comptes.js), en S, sur le dernier pouls, non arrondis, tous positifs. CG_FLOCONS + n : ce que les cellules du joueur ont tiré du flocon
  * numéro n (leur somme est la ligne L0 ; au champ 7, GI_DEBIT compte toutes les souches). CG_CEDE : ce que ses cellules ont cédé au contact (la moitié au sol, l'autre à qui les use) ;

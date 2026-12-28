@@ -131,7 +131,7 @@ test('210-1 : il remonte : plus un mot de la chute, au pas même ; et un compte 
 const panneau = o => { const [L, H] = [1400, 966], vue = lire({ objectif: { id: F.OBJECTIFS.rivale, fin: 6000 }, ...o }), c = creerCamera({ largeur: W, hauteur: W, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 40 });
   return modeleHud({ vue, etat: {}, camera: c, disposition: d, }, {}).bandeau.panneau; };
 test('210-1 : le panneau et la barre du téléphone disent où en est le compte, et qu\'il redescend ; le siège garde « de suite »', () => {
-  const v = (...a) => A.voiesRivale(...a).condition, b = (...a) => net(A.conditionBreve(...a));
+  const v = (...a) => net(A.voiesRivale(...a).condition), b = (...a) => net(A.conditionBreve(...a));
   // (compte, pas, sansFlocon, flocons, redescend) (refondu, décision 260 d : les cellules qui restent n'y sont plus)
   assert.equal(v(3, 6, false, 2, false), 'Son cœur est pressé : 3 s sur 6'); assert.equal(v(3, 6, false, 2, true), 'Le compte redescend : 3 s sur 6');
   assert.equal(v(3, 6, true, 0, false), 'Son cœur ne mange plus : 6 s de suite (3/6)'); assert.equal(v(3, 6, true, 0, true), 'Son cœur ne mange plus : 6 s de suite (3/6)');
