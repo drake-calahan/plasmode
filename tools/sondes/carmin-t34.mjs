@@ -153,7 +153,7 @@ const coeur = d => { notion('deplacerCoeur')(d); }, coeurFixe = d => { d.coeurFi
  */
 export const PLACE = Object.freeze({ 0: { parCellule: 85 }, 1: { parCellule: 85 }, 2: { parCellule: 85 }, but: 90, examen: 5400, miens: 4, jetons: 3, eveil: 1, relier: 1, annonce: 1, raidParable: 1 });
 function placer(d, p) {
-  const [r] = d.rivales, faire = { goutte: v => { r.goutte = v; }, eveil: v => { r.curiositeDepart = v; }, jetons: v => { r.jetons = v; }, miens: v => { d.jetonsJoueur = v; }, but: v => { d.objectif.quantite = v; }, examen: v => { d.objectif.a = v; d.fin = v + 10; },
+  const [r] = d.rivales, faire = { goutte: v => { r.goutte = v; }, avance: v => { r.depart.x -= v; d.gisements[r.gisementSous].x -= v; }, eveil: v => { r.curiositeDepart = v; }, jetons: v => { r.jetons = v; }, miens: v => { d.jetonsJoueur = v; }, but: v => { d.objectif.quantite = v; }, examen: v => { d.objectif.a = v; d.fin = v + 10; },
     relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, raidParable: v => { d.raidParable = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, delai: v => { d.delaiCoupe = v; }, rendue: v => { d.lameRendue = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.garde = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); } };
   for (const k in p) if (faire[k] !== undefined) faire[k](p[k]); else Object.assign(d.gisements[k], p[k]);
 }

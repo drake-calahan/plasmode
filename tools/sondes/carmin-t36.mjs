@@ -24,7 +24,7 @@ const P34 = T34.PLACE;
 /** Les places essayées, en nombres : celle du lot T3-4, et Carmin plus près d'un ou deux de ses flocons de côté. */
 export const PLACES = Object.freeze({ A: P34, mi: { ...P34, 5: { x: 76, y: 35 }, 6: { x: 76, y: 79 } }, unseul: { ...P34, 5: { x: 72, y: 40 } }, proches: { ...P34, 5: { x: 72, y: 40 }, 6: { x: 72, y: 74 } }, unmi: { ...P34, 5: { x: 76, y: 35 } } });
 /** Ce qui la fait agir plus tôt, une grandeur à la fois : ses Appels (`j4`, `j5`), sa Curiosité, ses cellules de départ, et les règles d'Azur pour ses Appels (rustines-t34.mjs). */
-export const PLUS = Object.freeze({ parfaite: { parfaite: 1 }, seul: { seul: 1 }, j4: { jetons: 4 }, j5: { jetons: 5 }, eveil2: { eveil: 2 }, goutte60: { goutte: 60 }, ecarts: { ecarts: 1 }, garde: { garde: 1 }, prix10: { prix: 10 }, prix5: { prix: 5 }, prix0: { prix: 0 }, delai400: { delai: 400 }, delai600: { delai: 600 }, rendue: { rendue: 1 }, conduite: { conduite: 1 },
+export const PLUS = Object.freeze({ parfaite: { parfaite: 1 }, seul: { seul: 1 }, j4: { jetons: 4 }, j5: { jetons: 5 }, eveil2: { eveil: 2 }, goutte60: { goutte: 60 }, ecarts: { ecarts: 1 }, garde: { garde: 1 }, prix10: { prix: 10 }, prix5: { prix: 5 }, prix0: { prix: 0 }, delai400: { delai: 400 }, delai600: { delai: 600 }, rendue: { rendue: 1 }, pres5: { avance: 5 }, pres10: { avance: 10 }, conduite: { conduite: 1 },
   c2: { 8: { x: 36, y: 98 } } });   // (c2 : la colonie du bas, dix cases plus près du joueur)
 /** Une place par son nom : `mi`, `mi+parfaite`, `mi+ecarts+garde` ; null si elle n'est pas connue. */
 export function placeDe(nom) {
