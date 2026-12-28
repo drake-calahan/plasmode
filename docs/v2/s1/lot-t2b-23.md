@@ -1,8 +1,10 @@
-# Lot T2b-23 : la merci tient parole, et l'horloge ne la vole pas (décisions 260 d et 262, cahier du J3)
+# Lot T2b-23 : la merci tient parole, et l'horloge ne la vole pas (décisions 260 d, 262 et 265, cahier du J3)
 
 Deux joueurs neufs ont gagné Premier contact sans tout comprendre de leur victoire. L'un pressait le cœur d'Azur et lisait « À ta merci dans 4 s » ; il est mort dans la seconde, sans « Dévorer ou épargner ? ». Ce lot fait deux règles, mesurées à part, et ce que l'écran en dit.
 
 Les parties : dix-huit joueurs de plan, graines 501 à 600, 1 800 parties, au lieu de T2b-2.
+
+**Deux mesures, deux tables.** Celles des § 1 et § 2 (c2914b36) ont été jouées sur les règles seules, sans les phrases neuves du panneau : elles ne disent rien de l'écran. Celles du § 5 sont jouées sur l'état réuni avec v2, le panneau compris. Ce sont elles qui comptent.
 
 ## 1. Un cœur que ta pression va tuer se rend (décision 260 d)
 
@@ -10,7 +12,7 @@ Les parties : dix-huit joueurs de plan, graines 501 à 600, 1 800 parties, au li
 - **Où.** Là où tu peux choisir : Traiter ouvert, un acte permis. Ailleurs, il meurt comme avant.
 - **Deux cœurs.** En presser un à mort ouvre la merci, et ton choix gagne le lieu, comme pour un cœur affamé (262 a).
 
-| 1 800 parties | avant | avec la règle |
+| 1 800 parties, règle seule | avant | avec la règle |
 |---|---|---|
 | parties changées | | 46 |
 | gagnées | 671 | 676 |
@@ -26,11 +28,11 @@ Les parties : dix-huit joueurs de plan, graines 501 à 600, 1 800 parties, au li
 
 - **La règle.** À 0:00, si le cœur de la rivale est à ta merci et que tu peux choisir, le lieu ne finit pas. Tu réponds : gagné au tic même. La merci se referme, ou ce cœur meurt : perdu aussitôt. Une merci ouverte après 0:00 ne retient rien : 18 s de plus au plus.
 - **Partout où la réponse gagne** : toute rivale visée, tout lieu daté. La lampe et les autres objectifs finissent comme avant.
-- **Ce qui la referme.** Le cahier écrivait « faute de pression ». Ta merci dure 18 s, que tu presses ou non (§ 3.14 du modèle) ; seule celle d'une rivale sur ton cœur tombe sans pression. La carte dit donc : « À 0:00, Azur était à ta merci, mais la merci s'est refermée avant ta réponse. »
-- **Ce qui ne change pas.** Mourir pendant ces secondes, plus de cellule ou plus de cœur, perd toujours.
+- **Ce qui la referme.** Ta merci dure 18 s, que tu presses ou non (§ 3.14 du modèle ; le cahier est corrigé, 265) ; seule celle d'une rivale sur ton cœur tombe sans pression. La carte dit donc : « À 0:00, Azur était à ta merci, mais la merci s'est refermée avant ta réponse. »
+- **Ce qui ne change pas.** Mourir pendant ces secondes, plus de cellule ou plus de cœur, perd toujours (265).
 - **Une chose trouvée en chemin.** Le lieu ne regardait ta victoire qu'une fois par seconde. Une réponse donnée dans la dernière se perdait donc aussi. Elle gagne maintenant.
 
-| 1 800 parties, contre la première règle seule | avant | avec la règle | borne |
+| 1 800 parties, règles seules, contre la première | avant | avec la règle | borne |
 |---|---|---|---|
 | parties changées | | 27 | celles où une merci est ouverte à 0:00 |
 | défaites avec une merci ouverte à 0:00 | 27 | 0 | 0 |
@@ -50,6 +52,7 @@ Aucune borne ne casse. Les 27 mercis s'étaient ouvertes entre 0:05 et 0:00, et 
 |---|---|---|
 | le compte à rebours | toujours les pas qui manquent à six | la plus proche des deux fins : six pas, ou sa cellule qui cède |
 | l'Objectif | « ou tue toutes ses cellules (reste 47, dont 12 visibles) » | les deux voies, chacune avec son état : « Son cœur mange sur 2 flocons. » ; « ou presse son cœur, 6 s : tu ne le touches pas. » |
+| son dernier flocon, quand il la mène à 0:00 | « Il ne lui reste qu'un flocon. », et « Elle a de quoi manger jusqu'à 0:00. » à la place de l'autre voie | « Il ne lui reste qu'un flocon, il durera. » ; au téléphone, « Azur : plus qu'un flocon, il durera » (§ 5) |
 | la plaie d'une coupe | rien ; un bras s'y arrêtait sans raison | son sol haché, avec sa durée : « Plaie fermée dans 10 s » |
 | la carte de fin | tes parades comptées parmi tes coupes, ta Morsure tue | « Tes 4 coupes ont tué 21 cellules d'Azur. (…) Ta Morsure a tué 5 cellules. Tu as aussi paré 3 coupes d'Azur. » ; et si c'est ta pression : « Le cœur d'Azur a cédé à la pression de ta Morsure : à ta merci, tu l'as épargnée. » |
 | à 0:00, une merci ouverte | « Temps restant 0:00 », « À 0:00, le lieu est perdu. » | « Temps écoulé : ta réponse décide » ; « perdu » n'est écrit nulle part. Juste avant : « À 0:00, ta réponse décide. » |
@@ -68,13 +71,71 @@ Aucune borne ne casse. Les 27 mercis s'étaient ouvertes entre 0:05 et 0:00, et 
 ## 4. Essais et mutations
 
 - Essais écrits et vus rouges d'abord : `merci-tient-260`, `merci-compte-260`, `merci-voies-260`, `plaie-260`, `carte-fin-260`, `horloge-262`, `horloge-ecran-262`.
-- Mutations : table `tools/sondes/mutations-t2b23.mjs`, 93 (R 8, D 7, V 11, L 15, C 14, F 11, H 27), toutes prises ; six survivaient au premier passage, un essai de plus les prend. 35 d'avant, dont le code ou l'essai a changé, refaites : toutes prises. Relevé : `releves/t2b-23-mutations.jsonl`.
+- Mutations : table `tools/sondes/mutations-t2b23.mjs`, 102 depuis la réunion (R 8, D 7, V 15, L 17, C 14, F 11, H 30), toutes prises. Avant elle, 93 ; six survivaient au premier passage, un essai de plus les prend. Relevé : `releves/t2b-23-mutations.jsonl`.
 - Les essais d'avant qui lisaient une phrase ou une règle changée sont refaits, et disent leur forme d'avant : `objectifs` (à ta merci à 0:00, la fin attend), `verite-194` (les phrases neuves de la carte), `ui-u1` (les deux voies au panneau, et son champ `retenu`), et ceux des phrases du panneau et des signes. La sonde `verite-sucre-203` connaît les phrases neuves : aucun compte faux sur la partie relue. Le journal `tests/donnees/j2-campagne-g1.json` est réenregistré : seule la dernière seconde de Premier contact y change, même issue, même tic.
 - La page « Les signes » montre le sol haché avec le tracé même de la carte (plaies.js, `hacherSol`).
-- Suite entière au banc distant, sur ce code (seuls ce rapport et le registre ont changé depuis) : `verifier` et `construire` à 0, 5 467 essais, 5 461 passent. Les six échecs sont les dettes déjà admises : `tresor` l. 167, `emergence` l. 125, 242 et 254, `coupe` l. 28 et 141.
+- Suite entière au banc distant, avant la réunion : `verifier` et `construire` à 0, 5 467 essais, 5 461 passent. Les six échecs sont les dettes déjà admises : `tresor` l. 167, `emergence` l. 125, 242 et 254, `coupe` l. 28 et 141.
 
-## 5. Ce qui n'est pas réglé
+## 5. La réunion avec v2 (55ebd586 : T2b-20 et T3-5 ; puis 75969081 : T2b-24)
+
+Deux vraies fusions. La première a cinq conflits, résolus à la main ; la seconde, un seul, au registre. Aucun nom non défini ; toutes les tables de mutations se lisent encore contre le code. La page « Les signes », revue sur l'état réuni, montre le sol haché et sa phrase.
+
+### Les 1 800 parties, rejouées une fois sur l'état réuni, le panneau compris
+
+| 260 d, contre v2 | avant | avec la règle |
+|---|---|---|
+| parties changées | | 54 |
+| gagnées | 672 | 678 |
+| victoires devenues défaites | | 0 |
+| défaites devenues victoires | | 6 |
+| gagnées sans « Dévorer ou épargner ? » | 23 | 0 |
+
+| 262, contre la première règle | avant | avec la règle | borne |
+|---|---|---|---|
+| parties changées | | 24 | celles où une merci est ouverte à 0:00 |
+| défaites avec une merci ouverte à 0:00 | 24 | 0 | 0 |
+| gagnées | 678 | 702 | |
+| victoires devenues défaites | | 0 | 0 |
+| attendre ; attendre trois Appels | 2 ; 6 sur 100 | 2 ; 6 | 10 |
+| `vivres`, `trancher`, `assaut`, seuls | 31, 13, 25 | 31, 14, 25 | 60 |
+| `trancher` et `assaut` qui suivent l'écran | 25, 45 | 27, 45 | 60 |
+| `complet5`, qui sait jouer | 92 | 95 | 80 au moins |
+
+Relevé : `releves/t2b-23-parties-reunie.jsonl`. @REJEU@
+
+### Un nombre avait cassé, et c'était une phrase
+
+- **Ce qui a cassé.** Au premier passage sur l'état réuni, 260 d perdait quatre victoires, toutes chez `ordresEtat` (65 → 62 sur 100) : graines 506, 567, 575 et 591.
+- **Pourquoi.** Ce joueur va au cœur d'Azur quand le panneau écrit « Il ne lui reste qu'un flocon ». Quand ce flocon la mène à 0:00, le lot écrivait à la place « Un seul lui suffit jusqu'à 0:00. ». Le signe qui envoie à son cœur avait disparu, pour un humain aussi.
+- **Depuis quand.** Le défaut était déjà dans 925de001 : 66 parties gagnées avec le panneau, 69 avec les règles seules. La première table ne pouvait pas le voir.
+- **Ce qui change.** Les mots d'avant restent à l'identique, et la suite s'y ajoute : « Il ne lui reste qu'un flocon, il durera. » Le joueur simulé n'a pas été touché.
+- **Pas une ligne de plus.** Mesuré sur la vraie page : trois lignes à 1400, deux à 823 (226 px sur 233), le panneau garde sa hauteur. « …, assez jusqu'à 0:00. » et « …, assez jusqu'au bout. » en prenaient une troisième à 823.
+- **Au téléphone, à 390**, la barre dit la même chose : « Azur : plus qu'un flocon, il durera », sur ses deux lignes. Elle disait « Azur mange jusqu'à 0:00, rien ne la presse ». Aucun joueur simulé ne lit cette barre : ce changement-là n'est pas mesuré.
+- **Rejoué** : les 100 parties d'`ordresEtat` sont celles de v2, une à une ; 262 lui en gagne ensuite quatre (65 → 69). Les dix-sept autres joueurs ne lisent pas cette phrase : leurs parties sont celles du premier passage.
+
+### La feuille « Dévorer ou épargner ? », l'horloge retenue
+
+Sur la vraie page réunie, `trancher` 528, dix-huit secondes de merci ouvertes à 0:05, vue 4 s après 0:00 :
+
+- **À 1400 × 966, 823 × 412 et 390 × 844** : [Dévorer] et [Épargner] entiers à l'ouverture et sous le doigt, la pause libre. Fermée par Échap ou par un toucher dehors, elle se rouvre d'un toucher sur « À ta merci › ».
+- **À 823 × 412**, elle mordait le bas de l'Objectif de 8 px. Elle est plus basse de 16 px : il en reste 8 de libres, au plus long de l'Objectif.
+- **À 390**, le panneau qui la rouvre fait 44 px de haut, comme les autres boutons du doigt ; il en faisait 40.
+
+### Ce que la réunion avait cassé sans conflit
+
+- Le titre de la bulle d'une plaie comptait à rebours : T2b-20 prend le premier morceau de la phrase. La plaie a maintenant son titre, « Une plaie ».
+- Deux motifs de mutation d'autres lots (T2b-15, T2b-19) ne trouvaient plus leur ligne ; refaits, et pris.
+- `verite-194` relit les phrases neuves de la carte de fin.
+
+### Suite et mutations
+
+- **Suite entière**, après la seconde fusion : `verifier` vert, six échecs, les six dettes connues (trésor 167 ; émergence 125, 242, 254 ; coupe 28, 141). Rien d'autre.
+- **Mutations** : celles de tous les lots dont un fichier a bougé, 2 377, dont les 102 du lot, toutes prises. 2 358 prises, 19 survivent.
+- **Les 19 survivent déjà sur v2 (75969081), sans ce lot** : `157` T2 ; `162` E8, E13 ; `163a` C3 ; `i3` R2 ; `s1d` E1, E5, E11 ; `s2c2` E1, E9 ; `s2c3` C5 ; `s2e` L15 ; `t2b19` P13 ; `t2b3a` I6, I8 ; `t2b4` A22, F27, F28, Q2. Nommées ici, pas corrigées ici.
+- **Deux de plus survivaient à cause de ce lot** (`t2b10` D23, D24) : l'essai de la barre ne lisait plus « Le cœur d'Azur mange sur un seul flocon », que la barre dit quand ton corps touche le sien. L'essai la relit, elles sont prises.
+- Relevé : `releves/t2b-23-mutations-reunion.jsonl`.
+
+## 6. Ce qui n'est pas réglé
 
 - Le compte à rebours se trompe encore 22 fois sur 73, d'une seconde le plus souvent.
-- Un joueur qui meurt pendant la fin retenue, sa merci ouverte, perd. C'est la règle de toute la partie ; à trancher si un joueur s'en plaint.
-- Au téléphone couché, la feuille touche encore le bas du panneau de l'Objectif.
+- **Défaut ouvert : au téléphone couché plus bas que 412 px, la feuille « Dévorer ou épargner ? » mord encore l'Objectif.** De 14 px à 844 × 390 ; de 61 px à 740 × 360, et de 15 px le panneau de droite. Les deux boutons et la pause restent entiers.
