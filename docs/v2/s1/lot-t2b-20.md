@@ -4,7 +4,7 @@ Trois joueurs neufs ont joué au doigt, à 390 × 844. Ce lot corrige ce qui leu
 Une règle change : **un bras vivant se rétracte** (257). Tout le reste est à l'écran.
 
 **Verdict.**
-- **Une fiche montre tous ses boutons**, aux trois tailles de téléphone : 700 fiches et 2 331 boutons sur la vraie page, 100 %. Avant, un bouton sur dix se voyait mal à 390, un sur quatre à 360.
+- **Une fiche montre tous ses boutons**, aux trois tailles de téléphone : 853 fiches et 2 833 boutons sur la vraie page, 100 %. Avant, un bouton sur dix se voyait mal à 390, un sur quatre à 360.
 - **Aucun bras touché ne reste muet, et aucun toucher sur ton corps n'envoie un Appel** hors d'un flocon montré : 0 sur 13 824 touchers, dans cinq lieux.
 - **Fermer une fiche n'envoie rien** que tu n'aies visé : 0 sur 20 728 touchers, contre 704.
 - **Rétracter ne rapporte pas de sucre** : `vivres` gagne 32 parties sur 100 ; en rentrant tout à chaque pouls, aucune.
@@ -25,17 +25,17 @@ Une règle change : **un bras vivant se rétracte** (257). Tout le reste est à 
 
 | la table des fiches, sur la vraie page | avant (78603683) | maintenant |
 |---|---|---|
-| 390 × 844 : fiches montrées en entier | 168 sur 209 | **225 sur 225** |
-| boutons vus et pris par le doigt | 612 sur 686 | **756 sur 756** |
-| 360 × 740 : fiches | 131 sur 206 | **235 sur 235** |
-| boutons | 510 sur 666 | **784 sur 784** |
-| 412 × 915 : fiches | 201 sur 230 | **240 sur 240** |
-| boutons | 696 sur 750 | **791 sur 791** |
-| la pause se touche, une fiche ouverte | 629 sur 645 | **700 sur 700** |
+| 390 × 844 : fiches montrées en entier | 168 sur 209 | **279 sur 279** |
+| boutons vus et pris par le doigt | 612 sur 686 | **931 sur 931** |
+| 360 × 740 : fiches | 131 sur 206 | **280 sur 280** |
+| boutons | 510 sur 666 | **946 sur 946** |
+| 412 × 915 : fiches | 201 sur 230 | **294 sur 294** |
+| boutons | 696 sur 750 | **956 sur 956** |
+| la pause se touche, une fiche ouverte | 629 sur 645 | **853 sur 853** |
 
-La table touche tout ce qui s'ouvre, dans les six lieux, et presse chaque bouton qui ouvre un aperçu ou une question (`tools/banc/fiches-254.mjs`, relevé `releves/t2b20-fiches.jsonl`). Un bouton compte s'il est entier, haut de 44 px au moins, et sous le doigt à ses cinq points. À l'acte II, que la campagne n'ouvre pas encore : 28 boutons sur 28 aux trois tailles (25 sur 29 à 360 × 740 avant).
+À droite, la table est celle de l'état réuni avec T3-5 (§ 14), une partie du Dédale de plus. Elle touche tout ce qui s'ouvre, dans les six lieux, et presse chaque bouton qui ouvre un aperçu ou une question (`tools/banc/fiches-254.mjs`, relevé `releves/t2b20-fiches.jsonl`). Un bouton compte s'il est entier, haut de 44 px au moins, et sous le doigt à ses cinq points. À l'acte II, que la campagne n'ouvre pas encore : 28 boutons sur 28 aux trois tailles (25 sur 29 à 360 × 740 avant).
 
-**La table a trouvé trois défauts que les essais ne voyaient pas**, corrigés, chacun avec son essai :
+**La table du lot seul a trouvé trois défauts que les essais ne voyaient pas**, corrigés, chacun avec son essai :
 - [Lever et rétracter] passait sous la pause à 360 × 740, dans un navigateur récent ;
 - un refus s'écrivait sur les boutons du panneau Pouls, une menace présente ;
 - à l'Éveil, qui n'a pas de panneau Pouls, un refus au téléphone cassait l'écran.
@@ -59,7 +59,7 @@ La table touche tout ce qui s'ouvre, dans les six lieux, et presse chaque bouton
 - il est contre ton cœur ;
 - il se rétracte déjà.
 
-**L'aperçu dit le prix** : combien de cellules, de quel côté de ton cœur, le S rendu et où il va, le Revenu perdu, l'Appel qui le renverrait. [Lever et rétracter] fait les deux d'un bouton. Si le retrait emporte le tronc, il le dit en premier : « Tout ton corps, sauf le cœur ».
+**L'aperçu dit le prix** : « Rétracter : 26 cellules à gauche de ton cœur, 11 S reviennent dans ton corps en 18 s », le Revenu perdu, l'Appel qui le renverrait. [Lever et rétracter] fait les deux d'un bouton. Si le retrait emporte le tronc, il le dit en premier : « Tout ton corps, sauf le cœur ».
 
 **Un toucher sur ton corps n'appelle jamais**, sauf sur un flocon montré. Tout contre un bras, ou au bord d'un trou étroit, la fiche garde [Appel ici].
 
@@ -92,6 +92,7 @@ Cinq lieux, trois tailles (`tools/sondes/bras-254.mjs`, relevé `releves/t2b20-b
 - La page demande à la logique, sans rien changer à la partie, si l'ordre passerait. Refusé : la phrase est là tout de suite, et rien n'est noté.
 - Pris : il se dessine comme un ordre donné en marche.
 - Un second ordre sur la même épingle remplace le premier : il est jugé sans lui.
+- Ton cœur arrêté à la main, le temps suspendu, le dit : « Ton cœur s'arrête dès que le temps avance. »
 - La question coûte 1 à 3,5 ms, une fois par toucher.
 
 ## 5. Un aperçu se refuse (254 b, 5)
@@ -204,10 +205,10 @@ La Poussée est plus près de sa borne qu'avant. Le lot change le cours de 15 pa
 
 ## 11. Essais et mutations
 
-- **Essais neufs**, soixante et onze ; ceux du jeu, vus échouer puis commis seuls : `fiches-t2b20` (11), `fermer-t2b20` (7), `bras-vivant-257` (7), `bras-ecran-257` (11), `arret-t2b20` (10), `sortie-t2b20` (7), `doigt-260` (7), `titres-t2b20` (5), `panneau-couche-t2b20` (2), deux dans `refus-260` ; `sondes-t2b20` (11) relit les relevés et les bornes.
+- **Essais neufs**, quatre-vingt-quatre ; ceux du jeu, vus échouer puis commis seuls : `fiches-t2b20` (12), `fermer-t2b20` (7), `bras-vivant-257` (7), `bras-ecran-257` (11), `arret-t2b20` (11), `sortie-t2b20` (7), `doigt-260` (7), `titres-t2b20` (5), `panneau-couche-t2b20` (2), trois dans `refus-260` ; un dans `verif-j3` ; `sondes-t2b20` (11) relit les relevés et les bornes.
 - **Essais d'avant changés**, forme d'avant et décision citées : trente. `verite-194` lit quatre parties rechoisies : le doigt des automates passe par le contrôle, donc leurs parties changent. 640 parties relues, **aucune phrase fausse** à la carte de fin.
-- **Mutations** : `tools/sondes/mutations-t2b20.mjs`, une par règle, **112 sur 112 prises** (`releves/t2b20-mutations.jsonl`). Les tables d'avant dont un motif a bougé sont remises et rejouées ; H7 de T2b-12 n'a plus de règle à muter, et le dit.
-- **La suite entière** : au banc distant, sur f3050b37, 5 466 essais verts sur 5 489. Les 23 rouges : les six dettes connues, quinze essais que le banc ne peut pas jouer (il n'a pas l'histoire du dépôt), et deux de `sondes-t2b20` qui attendaient les relevés commis juste après ; à la tête du lot, ils sont verts.
+- **Mutations** : `tools/sondes/mutations-t2b20.mjs`, une par règle, **117 sur 117 prises** (`releves/t2b20-mutations.jsonl`), sur le code réuni avec T3-5. Les tables d'avant dont un motif a bougé sont remises et rejouées ; H7 de T2b-12 n'a plus de règle à muter, et le dit.
+- **La suite entière du lot seul** (la réunion : § 14) : au banc distant, sur f3050b37, 5 466 essais verts sur 5 489. Les 23 rouges : les six dettes connues, quinze essais que le banc ne peut pas jouer (il n'a pas l'histoire du dépôt), et deux de `sondes-t2b20` qui attendaient les relevés commis juste après ; à la tête du lot, ils sont verts.
 
 ## 12. La relecture de T2b-19 (27/12)
 
@@ -227,5 +228,33 @@ Deux écarts au téléphone, acceptés par le directeur : « À 0 » au lieu de 
 - **Une forme de ton corps, à l'aimant, prend encore le doigt qui vise le sol** : la loupe ne s'ouvre que pour une épingle ou une rivale.
 - **Deux ordres du même bras à l'arrêt** : une seconde Poussée ou un second [Rétracter] n'est refusé qu'à la reprise.
 - **Une bulle peut encore couvrir ton propre cœur.**
-- **« Rompu ici » se dit d'un bras que tu viens de rétracter**, si le retrait laisse une croix derrière lui.
 - **L'image du dédale** où « Sortie » s'écrit au milieu vient du joueur neuf ; je n'ai pas refait sa scène sur la vraie page. Les essais la refont sur le modèle.
+
+## 14. La réunion avec T3-5 (7b767847)
+
+Vraie fusion : dc7bbfae. Dix fichiers en conflit, relus à la main. Aucun nom non défini ; les 91 tables de mutations se lisent encore contre le code.
+
+![Au Dédale et à La lampe, sur l'état réuni : l'aperçu de [Rétracter] à 390 ; la feuille du cœur et son conseil à 390, 823 et 1400](captures/t2b-20/reunion.jpg)
+
+**Ce qu'elle a demandé de changer.**
+- **[Rétracter] dit en une phrase** le côté du cœur (257 b) et où va le sucre (254 c, 4). Chaque lot avait refait cette phrase ; six essais lisent la phrase réunie.
+- **À l'arrêt, un cœur que l'on arrête mentait.** T3-5 efface son ordre quand tu touches sa propre case. T2b-20 disait alors « Ton cœur part dès que le temps avance. » Il dit : « Ton cœur s'arrête dès que le temps avance. » Sans ordre à effacer, il ne dit rien. Essai vu échouer (c8da90d2), code (7a67fd4f), mutations A11 à A13.
+- **L'état de l'écran et la sortie du dédale** portent les champs des deux lots.
+
+**Ce qu'elle règle.** « Rompu ici » ne se dit plus d'un bras vivant que tu viens de rétracter : la règle de T3-5 pour les bras rendus vaut pour lui (cinq vraies parties, aucune fois).
+
+**Trois défauts trouvés en la relisant**, corrigés, chacun avec son essai vu échouer :
+- pendant la demi-seconde qui suit un bouton, **la pause ne répondait pas sous une fiche haute** (20e1ddac, 0bee2e38, mutation H26) ;
+- écarté d'une menace, **un refus pouvait s'écrire sur les puces d'une fiche**, [Épingle] ou [Cœur] ; c'est en ligne depuis T2b-2 (155d69e9, 8c32a0e0, mutation H27) ;
+- **`verif-j3` ne lisait plus le journal du dépôt**, qui vient de passer un mébioctet : huit essais rouges à la CI de dc39f13a (fda1f4f5, c8131a7d).
+
+La règle de 257 manquait aussi à `docs/v2/modele.md` : elle y est (674928fc).
+
+**Les parties ne changent pas.** 80 parties, six lieux ou plans : 73 identiques à l'octet à T3-5 seul. Les sept autres (quatre de La lampe, trois de `trancher`) sont identiques à T2b-20 seul : le doigt de l'automate y passe par l'écran.
+
+**Les bornes non plus.** Rejoués sur l'état réuni : les 80 parties de combat, les 40 au doigt, les 60 de la feuille d'Azur (du premier coup et en deux touchers), les 13 824 touchers sur un bras, tous identiques à ceux du lot seul. La fermeture d'une fiche, au doigt centré : 10 364 touchers, les mêmes réponses, 0 Appel non visé. Les chiffres des § 2, 3, 7 et 10 valent donc pour les deux, **la borne manquée comprise**.
+
+**Essais et mutations.**
+- La suite entière, au banc distant, sur 7a67fd4f : 5 514 essais verts sur 5 536. Les 22 rouges : les six dettes connues, quinze essais que le banc ne peut pas jouer, et un qui attendait le relevé des mutations ; à la tête, il est vert. Les trois défauts corrigés ensuite : leurs essais et ceux des fichiers touchés, rejoués ici.
+- 117 mutations du lot, 117 prises. 706 autres, de trente tables dont un fichier a bougé, rejouées sur le code réuni : **706 prises** (`releves/t2b20-mutations-reunion.jsonl`).
+- Quatre avaient cessé de l'être, et leurs essais sont renforcés (bfab6c00). Deux à cause de ce lot : depuis 257, un bras vivant se rend aussi, et l'essai ne comparait que des comptes (T2b-1b, E26 et E27). Deux depuis T2b-17, en ligne : plus aucun essai n'ouvrait la loupe sur un cœur fixe (H2 et H3 de 190 h). Le jeu, lui, n'avait pas de défaut.
