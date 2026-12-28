@@ -36,7 +36,8 @@ function partie(plan, graine, duree, pare = false) {
 
 test('215 (d) : sur cinq parties, chaque coupe annoncée a exactement une fin à l\'écran, la bonne, dans la seconde ; et aucune fin ne se dit sans annonce', () => {
   const n = { paree: 0, tombee: 0, rompu: 0, prise: 0 }; let sans = 0;
-  for (const [plan, g, pare] of [['trancher', 1, false], ['trancher', 2, false], ['trancher', 3, true], ['assaut', 2, false], ['assaut', 3, true]]) {
+  // (T2b-20, décision 260 e : le sol à côté d'Azur ouvre la loupe, l'automate à l'écran vise mieux et ses parties changent) forme d'avant : la graine 1 de trancher, où Azur n'annonce plus qu'une coupe ; la 4 en a neuf
+  for (const [plan, g, pare] of [['trancher', 4, false], ['trancher', 2, false], ['trancher', 3, true], ['assaut', 2, false], ['assaut', 3, true]]) {
     const { L, hors } = partie(plan, g, 3600, pare); assert.deepEqual(hors, [], `${plan}, ${g}`); assert.ok(L.length >= 3, `${plan}, ${g} : ${L.length}`);
     for (const q of L) {
       const ou = `${plan}, ${g}, tic ${q.de} : ${JSON.stringify(q)}`; if (q.fins.length === 0) { sans++; continue; } assert.equal(q.fins.length, 1, ou); const [t, k, texte] = q.fins[0];

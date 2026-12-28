@@ -2,7 +2,7 @@
 // bout : la règle ne publie pas de rupture, ou d'un morceau trop petit pour se dire (190 e), et le corps qui tenait des deux côtés ne tient plus que d'un. Lu dans la seule trame, d'un tic à
 // l'autre (champ 20) : les cellules mortes, d'un seul tenant, touchaient des cellules de ton corps ; si deux d'entre elles ne se rejoignent plus que par un détour d'au moins DETOUR_BOUCLE pas
 // dans ton corps, elles tenaient une boucle. En deçà, ce n'était qu'un pore dans un bras épais : il s'en ferme et s'en ouvre une vingtaine par partie au Détour (tools/sondes/boucles-211.mjs).
-import { JOUEUR, CO_LIGNES, SG_LIGNES, ETATS_SITE } from './lecteur-trame.js';
+import { JOUEUR, CO_LIGNES, SG_LIGNES, ETATS_SITE, PL_RENDUE } from './lecteur-trame.js';
 import { corpsMarque } from './route.js';
 import { siteDe } from './vue-ecran.js';
 
@@ -18,11 +18,11 @@ function pas(vue, P, i, v) {
 /**
  * Le suivi d'une partie : `suivre(vue)` à chaque trame, dans l'ordre, rend la boucle perdue à ce tic, `{ c : la cellule morte, a, b : ses deux bords, detour }`, la plus longue s'il y en a
  * plusieurs, ou null ; le même objet d'un appel à l'autre. `la(c)` : la cellule morte `c` est-elle de cette brèche ? `refaite(vue, a, b)` : les deux bords se rejoignent-ils de nouveau par moins que
- * ce détour ? Une brèche : des cellules mortes au même tic, avec les bouts qui ne tiennent plus à un cœur entre elles ; ses bords, les cellules encore reliées à un cœur qu'elle touchait.
+ * ce détour ? (Décision 254 c, 4, lot T3-5) Une brèche dont toutes les mortes étaient d'un bras que tu rétractes (champ 53, PL_RENDUE, à la trame d'avant) n'est pas une boucle perdue : tu l'as voulue. Une brèche : des cellules mortes au même tic, avec les bouts qui ne tiennent plus à un cœur entre elles ; ses bords, les cellules encore reliées à un cœur qu'elle touchait.
  */
 export function creerBoucles(seuil = DETOUR_BOUCLE) {
-  let N = -1, avant = null, file = null, dist = null, breche = null, dernier = -1; const bords = new Int32Array(256), B = { c: -1, a: -1, b: -1, detour: 0, n: 0 };
-  function preparer(n) { if (n === N) return false; N = n; avant = new Uint8Array(n); file = new Int32Array(n); dist = new Int32Array(n); breche = new Int32Array(n); return true; }
+  let N = -1, avant = null, rendue = null, file = null, dist = null, breche = null, dernier = -1; const bords = new Int32Array(256), B = { c: -1, a: -1, b: -1, detour: 0, n: 0 };
+  function preparer(n) { if (n === N) return false; N = n; avant = new Uint8Array(n); rendue = new Uint8Array(n); file = new Int32Array(n); dist = new Int32Array(n); breche = new Int32Array(n); return true; }
   // depuis `i`, dans ton corps, les distances en pas ; s'arrête dès que les `n` premiers `bords` sont atteints. Rend le plus lointain d'entre eux qui l'est, −1 sans autre que lui
   function detourner(vue, P, i, n) {
     dist.fill(-1); dist[i] = 0; file[0] = i; let fin = 1, reste = 0, loin = -1;
@@ -36,15 +36,15 @@ export function creerBoucles(seuil = DETOUR_BOUCLE) {
   }
   // la brèche `n` qui part de la cellule morte `m` : ses bords, et sa cellule morte la plus proche de leur milieu. Puis le plus long détour d'un bord à l'autre
   function lire(vue, m, n, tenu) {
-    const P = vue.proprio, W = vue.W; let fin = 1, nb = 0, nm = 0, sx = 0, sy = 0, c = m, mieux = Infinity; file[0] = m; breche[m] = n;
+    const P = vue.proprio, W = vue.W; let fin = 1, nb = 0, nm = 0, nr = 0, sx = 0, sy = 0, c = m, mieux = Infinity; file[0] = m; breche[m] = n;
     for (let q = 0; q < fin; q++) {
-      const i = file[q], x = i % W; if (P[i] !== JOUEUR) { nm++; sx += x; sy += (i - x) / W; }
+      const i = file[q], x = i % W; if (P[i] !== JOUEUR) { nm++; nr += rendue[i]; sx += x; sy += (i - x) / W; }
       for (let v = 0; v < 8; v++) {
         const j = pas(vue, avant, i, v); if (j < 0 || avant[j] !== JOUEUR || breche[j] === n) continue;
         if (tenu[j] !== 1) { breche[j] = n; file[fin++] = j; } else if (nb < bords.length) { let vu = false; for (let b = 0; b < nb && !vu; b++) vu = bords[b] === j; if (!vu) bords[nb++] = j; }
       }
     }
-    if (nb < 2) return;
+    if (nb < 2 || nr === nm) return;
     for (let q = 0; q < fin; q++) { const i = file[q], x = i % W, u = x - sx / nm, w = (i - x) / W - sy / nm; if (P[i] !== JOUEUR && u * u + w * w < mieux) { mieux = u * u + w * w; c = i; } }
     for (let k = 0, part = 0; k < nb && part < CO_LIGNES; k++) {   // deux cœurs, deux parts : une boucle est d'un seul tenant
       if (k > 0 && dist[bords[k]] >= 0) continue;
@@ -57,7 +57,7 @@ export function creerBoucles(seuil = DETOUR_BOUCLE) {
       const P = vue.proprio, suite = !preparer(vue.N) && vue.tic > dernier; let n = 0, tenu = null;
       dernier = vue.tic; B.detour = 0; breche.fill(0);
       if (suite) for (let i = 0; i < N; i++) if (avant[i] === JOUEUR && P[i] !== JOUEUR && breche[i] === 0) { tenu ??= corpsMarque(vue); lire(vue, i, ++n, tenu); }
-      avant.set(P);
+      avant.set(P); for (let i = 0; i < N; i++) rendue[i] = (vue.porteeLame[i] & PL_RENDUE) !== 0 ? 1 : 0;
       return B.detour > 0 ? B : null;
     },
     la: c => breche !== null && B.detour > 0 && breche[c] === B.n,

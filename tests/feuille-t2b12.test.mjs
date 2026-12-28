@@ -30,12 +30,16 @@ function page([L, H]) {
   const hauteur = pas('creerHauteurFeuille')({ racine: hud.racine, document }); let t = 1000;
   return { d, un, document, hauteur, image(ouvert, haut, fantome = null, ms = 16) {
     const etat = { jalons: [], ...ouvert }; t += ms; hauteur.avant(d, etat); const e = un('feuille'); Object.defineProperty(e, 'offsetHeight', { get: () => Math.min(haut, parseFloat(e.style.maxHeight) || Infinity), configurable: true });   // comme un navigateur : la hauteur du contenu, bornée
+    // (lot T2b-20) au portrait, la page lit le bas de son contenu, enfant par enfant (feuille-doigt.js) : le dernier finit à `haut`, ses 10 px de bord compris
+    if (d.portrait) for (const role of ['feuille', 'fantome']) { const q = un(role); q.children.forEach((x, k) => { x.offsetTop = 0; Object.defineProperty(x, 'offsetHeight', { value: k === q.children.length - 1 ? haut - 10 : 0, configurable: true }); }); }
     const m = modeleHud({ vue, etat, camera: c, disposition: d, notions: ['morsure', 'poussee'] }); hud.image(m); if (fantome !== null) m.fantome = { nom: 'Poussée', texte: fantome, confirmer: 'Confirmer', inactif: false }; ecran.image(m, vue, c, etat, {});
     return hauteur.image(d, m, etat, t);
   } };
 }
 const EPINGLE = { feuille: { genre: 'epingle', numero: 3, rang: 0, x: 60, y: 40, puces: [] } }, POUSSER = { ...EPINGLE, fantome: { type: 'pousser', epingle: 3 } };
 
+// (refondu, décision 254 b 1, lot T2b-20 : au portrait, une feuille qui ne tient pas sous la rangée Lentille, Pouls, zoom la couvre, et l'aperçu d'un acte prend la place de la feuille. Forme d'avant : « au portrait »,
+// jamais plus haute que sa place sous la rangée ; la bande de l'aperçu, puis la feuille dessous)
 test('226 b : une feuille prend la hauteur de son contenu, pas plus ; au paysage son bas ne bouge pas, la bande de l\'aperçu et les puces la suivent ; au portrait son haut ne bouge pas', () => {
   for (const taille of TAILLES) {
     const p = page(taille), ou = taille.join(' × '), avant = { ...p.d.places.feuille }, puces = { ...p.d.places.puces }, bas = avant.y + avant.h;
@@ -46,8 +50,8 @@ test('226 b : une feuille prend la hauteur de son contenu, pas plus ; au paysage
       else { assert.equal(F.y + F.h, bas, `${ou} : son bas`); assert.equal(F.y - p.d.places.puces.y, avant.y - puces.y, `${ou} : les puces, au-dessus`); assert.equal(parseFloat(p.un('puces').style.top), p.d.places.puces.y, `${ou} : leur rangée`); }
     }
     p.image(POUSSER, 100, 'Pousser · 12 cellules'); const F = p.d.places.feuille, b = p.un('fantome'), hb = parseFloat(b.style.top) + parseFloat(b.style.height);
-    if (p.d.portrait) assert.ok(place(p.un('feuille')).y >= hb && F.y + F.h === place(p.un('feuille')).y + place(p.un('feuille')).h && F.y + F.h <= avant.y + avant.h, `${ou} : la bande, puis la feuille`); else assert.ok(hb <= F.y && F.y - hb <= F.y - p.d.places.puces.y - p.d.places.puces.h, `${ou} : la bande de l'aperçu touche la feuille`);
-    p.image(EPINGLE, 2000); assert.equal(p.d.places.feuille.h, avant.h, `${ou} : jamais plus haute qu'avant, elle défile`);
+    if (p.d.portrait) assert.ok(parseFloat(b.style.top) === avant.y && F.y === avant.y && hb === F.y + F.h, `${ou} : l'aperçu a pris la place de la feuille`); else assert.ok(hb <= F.y && F.y - hb <= F.y - p.d.places.puces.y - p.d.places.puces.h, `${ou} : la bande de l'aperçu touche la feuille`);
+    p.image(EPINGLE, 2000); if (p.d.portrait) assert.deepEqual([p.d.places.feuille.y, p.d.places.feuille.h], [p.d.places.lentille.y, avant.h + p.d.places.pause.h], `${ou} : la rangée des boutons couverte, elle défile`); else { assert.equal(p.d.places.feuille.h, avant.h, `${ou} : jamais plus haute qu'avant, elle défile`); assert.equal(parseFloat(p.un('feuille').style.maxHeight), avant.h, `${ou} : à l'écran aussi`); }
   }
 });
 

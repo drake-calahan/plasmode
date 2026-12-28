@@ -95,7 +95,7 @@ const MUTATIONS = [
   ['C19', 'le panneau monté du portrait sur la menace du bas', HU, 'o.y = haut;\n    return o;', 'o.y += 0;\n    return o;', fenetre],
   // m1, m2, m4
   ['C20', '« il faut 5 S » à Carmin et au Dédale', 'src/jeu/page.js', ': POUSSEE.tresorMin);', ': 5);', gestes],
-  ['C21', 'un cran verrouillé se montre accepté jusqu\'à la trame', CT, 'if (verrouille(k)) {', 'if (false) {', gestes],
+  ['C21', 'un cran verrouillé se montre accepté jusqu\'à la trame', CT, 'if (verrouille(p)) {', 'if (false) {', gestes],
   ['C22', 'le verrou d\'un réglage dit des trois', HU, 'const fin = verrous ? verrous[p] : T[TB_VERROU];', 'const fin = T[TB_VERROU];', gestes],
   ['C23', 'un réglage peut-être libre refusé sans la règle', CT, 'verrous[p] !== finCommune && verrous[p]', 'verrous[p]', gestes],
   ['C24', 'une Morsure due attend derrière une feuille', CT, 'if (pioche || fantome || question || feuille) { morsureDue', 'if (pioche || fantome || question || feuille) return; if (false) { morsureDue', gestes],

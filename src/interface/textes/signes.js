@@ -38,7 +38,7 @@ export const titreSecond = souche => (souche > 0 ? `Second cœur ${deSouche(nomS
 /** (249 a, 2) Tu touches cette part : son second cœur n'y naît pas. Sans la place du mot, pas de signe ; forme d'avant : un mot plus court, « Garde le contact ». */
 export const MOT_CONTACT = insecable(SECOND_TOUCHE);
 /** (Décision 260 d) La plaie d'une coupe, au milieu de son sol haché (plaies.js) : dans combien elle se ferme, à la seconde, tant qu'elle est ouverte ; à l'étroit, le nom et le nombre. Et la souris, ou le doigt, sur ce sol. */
-export const motPlaie = rebours('Plaie fermée', DUREE_PLAIE / 10), motPlaieCourt = comptes('Plaie', DUREE_PLAIE / 10), TITRE_PLAIE = 'Plaie';
+export const motPlaie = rebours('Plaie fermée', DUREE_PLAIE / 10), motPlaieCourt = comptes('Plaie', DUREE_PLAIE / 10), TITRE_PLAIE = 'Une plaie';
 export const phrasePlaie = secondes => `Une plaie : rien ne pousse ici avant ${secondes}\u00a0s, tes bras non plus.`;
 const MANGES = new Map();
 /** (249 a, 3) Un flocon dont mange le cœur de cette rivale, que tu vois ; ce qu'en dit la souris, et quoi faire. */

@@ -67,6 +67,7 @@ import { lieuUsure } from '../interface/lieu-usure.js';
 import { creerReperes, creerSortie } from '../interface/reperes.js';
 import { creerCompteDedale } from '../interface/compte-dedale.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
+import { zoneNeutre } from '../interface/feuille-doigt.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
 import { annonce, coeurCouvert, couvrants, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
@@ -330,6 +331,7 @@ async function demarrer() {
     camera,
     // (J2) la commande du joueur passe par la séance : le choix de la pioche par choisirCarte
     soumettre: c => { if (!ENTREES) return; if (J2) seance.soumettre(c); else if (FIL) portail.soumettre(c).catch(signalerFil); else soumettreJoueur(P, c); },
+    juger: (c, sans) => (J2 ? seance.juger(c, sans) : null),   // (254 b 4) la réponse de la règle au toucher, à l'arrêt comme en marche
     // un ordre annulé avant son tic quitte la partie ; au fil de la logique (banc du J1), la file est de l'autre côté : faux, et l'épingle se lève une fois posée
     retirer: c => ENTREES && (J2 ? seance.retirer(c) : !FIL && retirerJoueur(P, c)),
     regler: v => regler(horloge, v),
@@ -421,6 +423,7 @@ async function demarrer() {
       raccourcis: creerRaccourcis({ controle }),   // (S1-2c2, 164 h) les raccourcis d'une lettre, coupés ou non, à la page des gestes
     },
   }) : null;
+  zoneNeutre(hud.racine);   // (260 e) au doigt, le vide d'une fiche n'appuie sur aucun bouton
   // (T2b-4, décision 206) les signes de la carte ; au banc, `&signes=0` rend les mots d'avant
   const signes = J2 ? creerSignes() : null, reperes = J2 ? creerReperes() : null;   // (230 e, lot T3-1) ton cœur et la sortie, par-dessus tout
   let signesMontres = signes !== null && !(BANC && q.get('signes') === '0');
@@ -680,20 +683,26 @@ async function demarrer() {
     entreeLentilles.eviterRessenti.length = 0; if (coeurLa) entreeLentilles.eviterRessenti.push(placeCoeurAzur);
     placesBandeau(entreeLentilles.eviter, d, mImage?.objectifPlie, entreeLentilles.eviterRessenti);
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
+    // (230 e) les repères prennent leur place les premiers, hors de tout panneau. (Tâche T2b-20, 254 b 6) Seul ce qui ne s'en va pas de l'écran déplace la flèche de la sortie : le bandeau, les boutons, les panneaux
+    // mesurés, l'acte II ; forme d'avant : une bulle, une ligne, un refus ou une feuille la chassaient aussi, au milieu du dédale. La bulle et la ligne laissent voir l'ouverture (gardeSortie)
+    entreeHud.versSortie = sortieDuLieu !== null ? sortieDuLieu.lire(vue) : null; if (compteDedale !== null) compteDedale.trame(vue, entreeHud.versSortie, gardeForte(vue));
+    if (signesMontres) {
+      entreeReperes.durs.length = 0; for (const r of entreeLentilles.eviterRessenti) entreeReperes.durs.push(r); placesOuvertes(d, RIEN_OUVERT, entreeReperes.durs); if (mImage !== null) placesActe2(mImage.bandeau, entreeReperes.durs);
+      entreeReperes.vue = vue; entreeReperes.sortie = entreeHud.versSortie !== null && entreeHud.versSortie.pas > 0 ? entreeHud.versSortie : null; entreeReperes.e = d.e; entreeReperes.largeur = camera.largeurEcran; entreeReperes.hauteur = camera.hauteurEcran; entreeReperes.jalons = etat.jalons ?? null; entreeReperes.bande = etat.fantome ? d.bande : null;
+      reperes.poser(entreeReperes);
+    }
+    gardeSortie = signesMontres ? reperes.garde : null;
     // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles et des croix ; sous une feuille ou une question, sa place
-    entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, null, ligne, placeLigneVue) : null;
+    entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, gardeSortie, ligne, placeLigneVue) : null;
     entreeLentilles.carnet = entreeHud.placeLigne ?? (ligne && d.places.carnet ? placeCarnet(d, etat, placeLigneMontee) : null);   // l'étiquette de l'objectif la cède aussi ; montée au-dessus d'une fiche (réunion de T2a)
     if (vise && d.places.aide) entreeLentilles.carnet = d.places.aide;
     if (bulleVue !== null) entreeLentilles.carnet = (mImage !== null ? mImage.bulle : null) ?? d.places.carnet ?? null;   // (208 b 4) la bulle, là où elle était à l'image d'avant : les étiquettes la lui cèdent
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     if (d.ligneDite) entreeLentilles.eviterRessenti.push(d.ligneDite);   // (211) ce que dit l'écran, écrit sur la table : un refus, ou « Aucun Appel : … » au portrait (ecran-j2.js)
     placesOuvertes(d, etat, entreeLentilles.eviterRessenti); if (mImage !== null) placesActe2(mImage.bandeau, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question ; (T2b-17) les puces et le stock de l'acte II
-    // (230 e) les repères prennent leur place les premiers, hors de tout panneau ; les mots de la carte la leur laissent
-    entreeHud.versSortie = sortieDuLieu !== null ? sortieDuLieu.lire(vue) : null; if (compteDedale !== null) compteDedale.trame(vue, entreeHud.versSortie, gardeForte(vue)); entreeLentilles.organe = (ligne !== null && ORGANE_CONSEILLE.has(ligne.id)) || (bulleVue !== null && bulleVue.id === 'citerne');
-    if (signesMontres) {
-      entreeReperes.vue = vue; entreeReperes.sortie = entreeHud.versSortie !== null && entreeHud.versSortie.pas > 0 ? entreeHud.versSortie : null; entreeReperes.e = d.e; entreeReperes.largeur = camera.largeurEcran; entreeReperes.hauteur = camera.hauteurEcran; entreeReperes.jalons = etat.jalons ?? null; entreeReperes.bande = etat.fantome ? d.bande : null;
-      reperes.poser(entreeReperes); for (let k = 0; k < reperes.coeurs.length; k++) entreeLentilles.eviterRessenti.push(reperes.coeurs[k]); if (reperes.sortie.vue) entreeLentilles.eviterRessenti.push(reperes.sortie.boite);
-    }
+    // (230 e) les mots de la carte leur laissent leur place
+    entreeLentilles.organe = (ligne !== null && ORGANE_CONSEILLE.has(ligne.id)) || (bulleVue !== null && bulleVue.id === 'citerne');
+    if (signesMontres) { for (let k = 0; k < reperes.coeurs.length; k++) entreeLentilles.eviterRessenti.push(reperes.coeurs[k]); if (reperes.sortie.vue) entreeLentilles.eviterRessenti.push(reperes.sortie.boite); }
     // (décision 244) le point de chaque flocon qui nourrit son cœur, au bout du filet, quand il se montre : une place gardée, pour les mots des trois toiles et la carte de lecture
     const montreFilet = filetUtile(vue, etat, filetAvecBulle(bulleVue)); entreeSignes.bouts.length = 0; if (montreFilet) { boutsDuFilet(entreeSignes.bouts, vue, camera, d.e); for (const p of entreeSignes.bouts) entreeLentilles.eviterRessenti.push(p); }
     // (décision 227) le mot sous le doigt évite aussi les signes de l'image d'avant et leurs tiges, tracés par-dessus
@@ -740,16 +749,17 @@ async function demarrer() {
     entreeHud.datees = entreeHud.bulle === null && entreeHud.etat.refus === null && entreeHud.etat.message === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees);
     // (226 b) ni le trait qu'une feuille ouverte annonce ; faute de place, elle attend que la feuille se ferme
     const A = GLISSE && entreeHud.bulle !== null ? traitAnnonce({ etat: entreeHud.etat, vue, scene: s, services: ressenti.modele.services, camera }) : null;
-    entreeHud.bulle = bulleCede.avant(A, entreeHud.bulle, datees);
+    entreeHud.bulle = bulleCede.avant(A, entreeHud.bulle, datees, gardeSortie);
     // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
     // de la scène, reprise d'une image à l'autre)
     entreeHud.flocons = s.flocons ?? entreeHud.flocons;
     controle.etiquettes(s.azur ?? null, s, ecranJ2 ? ecranJ2.mots() : null);   // (S1-1d, 153 e) le mot « Azur » et son anneau : une cible du toucher ; (163 c) les autres mots aussi
-    mImage = modeleHud(entreeHud, sortieHud); bulleCede.apres(A, mImage);
+    mImage = modeleHud(entreeHud, sortieHud); bulleCede.apres(A, mImage, d === null ? null : d.places.feuille, gardeSortie);
     return mImage.emergences;
   }
   const placeCoeurAzur = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }, vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], eviterFilet: [], trait: null, carnet: null, sansTombe: false, muets: null, organe: false }, sortieHud = {};
   const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, feuille: null, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null, bouts: [] };   // reprise d'une image à l'autre
+  let gardeSortie = null; const RIEN_OUVERT = Object.freeze({});   // (254 b 6) l'ouverture du dédale et sa flèche, à laisser voir
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
@@ -757,7 +767,7 @@ async function demarrer() {
   const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null, muets: null, premiere: false, trait: null, mot: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], datees: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, causes: ressenti.modele.causes, pression: ressenti.modele.pression, placeLigne: null, suiviAzur, signes: null, versSortie: null };
-  const sortieDuLieu = lieuEcran !== null && lieuEcran.sortie ? creerSortie(lieuEcran.sortie) : null, entreeReperes = { vue: null, camera, sortie: null, e: 1, largeur: 0, hauteur: 0, durs: entreeLentilles.eviterRessenti, jalons: null, bande: null };   // (230 e)
+  const sortieDuLieu = lieuEcran !== null && lieuEcran.sortie ? creerSortie(lieuEcran.sortie) : null, entreeReperes = { vue: null, camera, sortie: null, e: 1, largeur: 0, hauteur: 0, durs: [], jalons: null, bande: null };   // (230 e)
   const compteDedale = sortieDuLieu !== null ? creerCompteDedale() : null;   // (T3-3) ce que la carte de fin du Dédale dira
   const ORGANE_CONSEILLE = new Set(['dedale.siteMur', 'carmin.siteMur']);   // les lignes du carnet qui conseillent un organe : « mûr » s'écrit alors sur la carte
   const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, placeLigneMontee = { x: 0, y: 0, l: 0, h: 0 };

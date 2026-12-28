@@ -44,9 +44,11 @@ test('157 d : toucher une part détachée pose l\'Appel sur son bord, face au co
   assert.equal(b.toucher([72.5, 52.5], 700).feuille?.genre, 'structure'); assert.deepEqual(b.soumis, []);
 });
 
-test('157 d : un trou plus petit que le doigt : toucher le corps relié à côté d\'une part détachée la recoud ; loin d\'elle, « C\'est ton corps »', () => {
-  const b = banc({ corps: [...RELIE, ...PRES] });
-  b.toucher([62.5, 52.5]); assert.deepEqual(b.soumis, [{ type: 'appeler', x: 64, y: 52, typeAppel: 'etendue' }]);
+// (refondu à la tâche T2b-20, décision 257 : aucun toucher sur ton propre corps relié ne pose un Appel, sauf sur un flocon montré. Forme d'avant : « toucher le corps relié à côté d'une part détachée la recoud », le même Appel
+// en (64, 52) depuis (62.5, 52.5). Toucher la part, ou le trou, la recoud toujours ; là où un bras se rétracte, sa feuille offre [Appel ici] : tests/bras-ecran-257.test.mjs)
+test('157 d, 257 : un trou plus petit que le doigt : toucher la part détachée, ou le trou, la recoud ; toucher le corps relié à côté dit « C\'est ton corps » et ne pose rien', () => {
+  for (const ou of [[64.5, 52.5], [65.5, 52.5]]) { const b = banc({ corps: [...RELIE, ...PRES] }); b.toucher(ou); assert.deepEqual(b.soumis, [{ type: 'appeler', x: 64, y: 52, typeAppel: 'etendue' }], `${ou}`); }
+  { const b = banc({ corps: [...RELIE, ...PRES] }), e = b.toucher([62.5, 52.5]); assert.deepEqual([b.soumis, e.message?.cle], [[], 'corps']); }
   const c = banc({ corps: [...RELIE, ...PRES] }), e = c.toucher([57.5, 52.5]);
   assert.deepEqual([c.soumis, e.message?.cle], [[], 'corps']);
 });
@@ -59,11 +61,11 @@ test('157 d : un Appel déjà posé sur la part détachée : le toucher ouvre sa
   assert.deepEqual([c.soumis, f.message?.cle], [[], 'corps']);
 });
 
-test('157 d : deux bras reliés, un trou étroit entre eux : le toucher sur le bord d\'un bras pose l\'Appel au milieu du trou', () => {
+// (refondu à la tâche T2b-20, décision 257 ; forme d'avant : « le toucher sur le bord d'un bras pose l'Appel au milieu du trou », en (66, 50) depuis (66.5, 48.5))
+test('157 d, 257 : deux bras reliés, un trou étroit entre eux : le toucher dans le trou y pose l\'Appel ; sur le bord d\'un bras, « C\'est ton corps »', () => {
   const corps = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(52, 49, 52, 30), ...segment(53, 30, 66, 30), ...segment(66, 31, 66, 48)];
-  const b = banc({ corps }); b.toucher([66.5, 48.5]);
-  assert.deepEqual(b.soumis, [{ type: 'appeler', x: 66, y: 50, typeAppel: 'etendue' }]);
-  const c = banc({ corps }), e = c.toucher([66.5, 38.5]); assert.deepEqual([c.soumis, e.message?.cle], [[], 'corps']);
+  { const b = banc({ corps }); b.toucher([66.5, 50.5]); assert.deepEqual(b.soumis, [{ type: 'appeler', x: 66, y: 50, typeAppel: 'etendue' }]); }
+  for (const ou of [[66.5, 48.5], [66.5, 38.5]]) { const c = banc({ corps }), e = c.toucher(ou); assert.deepEqual([c.soumis, e.message?.cle], [[], 'corps'], `${ou}`); }
 });
 
 test('157 d : au Détour, un trou de neuf cellules : l\'Appel sur le bord détaché le referme ; la bulle dit le geste', () => {

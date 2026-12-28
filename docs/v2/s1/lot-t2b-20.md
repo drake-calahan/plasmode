@@ -1,0 +1,260 @@
+# Lot T2b-20 : les fiches au doigt (décisions 254 b, 257 et 260 e, cahier du J3, § 0.136, § 0.139 et § 0.142)
+
+Trois joueurs neufs ont joué au doigt, à 390 × 844. Ce lot corrige ce qui leur a résisté : des boutons coupés, un bras qui répond trois choses, un ordre qui ment à l'arrêt, une flèche qui quitte sa place.
+Une règle change : **un bras vivant se rétracte** (257). Tout le reste est à l'écran.
+
+**Verdict.**
+- **Une fiche montre tous ses boutons**, aux trois tailles de téléphone : 853 fiches et 2 833 boutons sur la vraie page, 100 %. Avant, un bouton sur dix se voyait mal à 390, un sur quatre à 360.
+- **Aucun bras touché ne reste muet, et aucun toucher sur ton corps n'envoie un Appel** hors d'un flocon montré : 0 sur 13 824 touchers, dans cinq lieux.
+- **Fermer une fiche n'envoie rien** que tu n'aies visé : 0 sur 20 728 touchers, contre 704.
+- **Rétracter ne rapporte pas de sucre** : `vivres` gagne 32 parties sur 100 ; en rentrant tout à chaque pouls, aucune.
+- **Un prix, au téléphone, près du fil d'Azur** : viser ce fil à 8 px près ouvre sa feuille du premier coup 50 fois sur cent, contre 63 avant ; en deux touchers, le compte est le même (§ 7).
+- **Une borne d'avant reste manquée, comme sur v2** : une partie sur 80 a deux longs silences (§ 10).
+- **Un joueur neuf reste à juger ces gestes.**
+- Graines du lot : 4461 à 4600, et celles d'avant pour les bornes.
+
+## 1. Une fiche montre ses boutons (254 b, 1)
+
+À gauche avant, à droite maintenant ; la même partie, au même instant.
+
+![La fiche d'une épingle au Dédale, à 390 : « Vu » et trois boutons coupés ; maintenant, tous ses boutons entiers, et la pause reste libre](captures/t2b-20/fiche-390.jpg)
+
+- **Les boutons d'abord, le texte après.** Une fiche s'ouvre toujours par le haut.
+- **Elle prend la hauteur qu'il lui faut, pas plus.** Elle couvre d'abord la rangée Lentille, Pouls, zoom ; jamais la pause : elle en fait le tour.
+- **Le doigt qui l'ouvre ne presse rien.** Un bouton qui arrive sous lui ne prend pas ce toucher-là.
+
+| la table des fiches, sur la vraie page | avant (78603683) | maintenant |
+|---|---|---|
+| 390 × 844 : fiches montrées en entier | 168 sur 209 | **279 sur 279** |
+| boutons vus et pris par le doigt | 612 sur 686 | **931 sur 931** |
+| 360 × 740 : fiches | 131 sur 206 | **280 sur 280** |
+| boutons | 510 sur 666 | **946 sur 946** |
+| 412 × 915 : fiches | 201 sur 230 | **294 sur 294** |
+| boutons | 696 sur 750 | **956 sur 956** |
+| la pause se touche, une fiche ouverte | 629 sur 645 | **853 sur 853** |
+
+À droite, la table est celle de l'état réuni avec T3-5 (§ 14), une partie du Dédale de plus. Elle touche tout ce qui s'ouvre, dans les six lieux, et presse chaque bouton qui ouvre un aperçu ou une question (`tools/banc/fiches-254.mjs`, relevé `releves/t2b20-fiches.jsonl`). Un bouton compte s'il est entier, haut de 44 px au moins, et sous le doigt à ses cinq points. À l'acte II, que la campagne n'ouvre pas encore : 28 boutons sur 28 aux trois tailles (25 sur 29 à 360 × 740 avant).
+
+**La table du lot seul a trouvé trois défauts que les essais ne voyaient pas**, corrigés, chacun avec son essai :
+- [Lever et rétracter] passait sous la pause à 360 × 740, dans un navigateur récent ;
+- un refus s'écrivait sur les boutons du panneau Pouls, une menace présente ;
+- à l'Éveil, qui n'a pas de panneau Pouls, un refus au téléphone cassait l'écran.
+
+## 2. Fermer une fiche n'envoie rien (254 b, 2)
+
+- Le toucher qui ferme n'appelle que sur **un flocon montré**, comme le voulait 157 (b).
+- Sur une tache floue ou sur le sol, il ferme et dit : « Feuille fermée : touche de nouveau pour appeler ».
+- Mesuré : une fiche ouverte dans douze vraies parties, puis un toucher n'importe où, aux trois tailles. **0 Appel non visé sur 20 728 touchers** ; 704 avant, un sur trente (`tools/sondes/fermer-254.mjs`, relevé `releves/t2b20-fermer.jsonl`). Un flocon montré appelle toujours.
+- Sur le sol à côté d'une autre épingle, la fiche se ferme et la loupe s'ouvre, comme au repos. Sur cette épingle même, sa fiche s'ouvre.
+
+## 3. Un bras à toi s'ouvre du premier toucher (254 b, 3 et 257)
+
+![La lampe, à 390 : « C'est ton corps » ; maintenant, la fiche du bras et [Rétracter]](captures/t2b-20/bras-390.jpg)
+
+**La règle.** `rendre` accepte un bras vivant. Il rend tout ce qui tient à ton corps par l'endroit touché, du côté opposé au cœur. Rien ne change pour les formes, pour un bras mort, ni pour les rivales.
+
+**La fiche** dit combien de cellules partent d'ici au bout, et ce qu'elles mangent. Elle offre [Rétracter], ou dit pourquoi elle ne le peut pas :
+- c'est une boucle : la couper ici n'y détache rien ;
+- il a moins de cinq cellules ;
+- il est contre ton cœur ;
+- il se rétracte déjà.
+
+**L'aperçu dit le prix** : « Rétracter : 26 cellules à gauche de ton cœur, 11 S reviennent dans ton corps en 18 s », le Revenu perdu, l'Appel qui le renverrait. [Lever et rétracter] fait les deux d'un bouton. Si le retrait emporte le tronc, il le dit en premier : « Tout ton corps, sauf le cœur ».
+
+**Un toucher sur ton corps n'appelle jamais**, sauf sur un flocon montré. Tout contre un bras, ou au bord d'un trou étroit, la fiche garde [Appel ici].
+
+| ce que répond un toucher sur ton corps relié | avant, 2 322 touchers | maintenant, 6 912 touchers |
+|---|---|---|
+| rien d'utile, au centre de la cellule (« C'est ton corps », un Appel non visé) | 235 | **0** |
+| à 4 px près | 223 | **0** |
+
+Cinq lieux, trois tailles (`tools/sondes/bras-254.mjs`, relevé `releves/t2b20-bras.jsonl`). Les ciseaux d'une coupe annoncée gardent leur geste : les toucher tranche (215 d).
+
+**Les preuves de 257 (d).**
+
+| | résultat |
+|---|---|
+| parties des plans qui ne rétractent pas, avant et après | 104 sur 104 identiques à l'octet |
+| `vivres` | 32 gagnées sur 100 |
+| le même, qui rentre tout son corps à chaque pouls | 0 |
+| le même, qui rentre le plus long bras sans flocon | 1 |
+| matière | conservée (`tests/bras-vivant-257.test.mjs`) |
+| tic médian d'un grand corps, au banc, deux fois | + 0,57 % et − 0,38 % : rien de mesurable |
+
+**Ce qui ne passe pas par cette fiche.**
+- Une part détachée se recoud toujours du premier toucher (157 d).
+- Là où [Rétracter] n'est pas encore ouvert, à l'Éveil : « C'est ton corps ».
+
+## 4. Un ordre donné à l'arrêt a la réponse qu'il aurait en marche (254 b, 4)
+
+![Le Dédale en pause, à 390 : avant, une épingle dessinée hors de portée ; maintenant, « Trop loin »](captures/t2b-20/arret-390.jpg)
+
+- La page demande à la logique, sans rien changer à la partie, si l'ordre passerait. Refusé : la phrase est là tout de suite, et rien n'est noté.
+- Pris : il se dessine comme un ordre donné en marche.
+- Un second ordre sur la même épingle remplace le premier : il est jugé sans lui.
+- Ton cœur arrêté à la main, le temps suspendu, le dit : « Ton cœur s'arrête dès que le temps avance. »
+- La question coûte 1 à 3,5 ms, une fois par toucher.
+
+## 5. Un aperçu se refuse (254 b, 5)
+
+[Annuler] est à côté de [Confirmer], à tous les aperçus. Aucune phrase ne s'écrit plus sur un aperçu.
+
+## 6. « Sortie » ne quitte pas sa place (254 b, 6)
+
+- La flèche est à l'ouverture, ou dehors le long du mur. Jamais dans le dédale.
+- Seul ce qui reste à l'écran la déplace. Une bulle, une fiche, un refus passent : elle ne bouge pas.
+- La bulle et la ligne du carnet s'écartent de l'ouverture. Sans autre place, la bulle attend, et son temps avec elle.
+- Carte grossie, l'ouverture hors de la vue : la flèche est au bord de l'écran, tournée vers elle.
+
+Vérifié tous les cinq degrés du mur, à cinq tailles d'écran (`tests/sortie-t2b20.test.mjs`).
+
+## 7. Le doigt près d'Azur, les boutons, l'aide (260 e)
+
+![Le sol près d'Azur, à 390 : avant, sa feuille s'ouvre ; maintenant, la loupe laisse choisir](captures/t2b-20/sol-390.jpg)
+
+**Le sol disputé ouvre la loupe.** Un doigt posé sur le sol, à côté d'une épingle ou du fil d'Azur, ouvrait la feuille de l'autre chose. Le même dessin touché en plein garde sa feuille du premier coup.
+
+| le sol à côté de | Appel perdu, avant | maintenant |
+|---|---|---|
+| une épingle à toi, au centre | 30 % | 15 % |
+| la même, à 8 px près | 38 % | 28 % |
+| une épingle d'Azur, au centre | 13 % | 11 % |
+| la même, à 8 px près | 17 % | 17 % |
+| une case d'Azur, au centre | 5 % | 4 % |
+| la même, à 8 px près | 15 % | 16 % |
+
+Quatre parties, les mêmes des deux côtés. Ce qui reste perdu à côté d'une épingle à toi est son propre flocon, déjà appelé.
+
+**Le prix.** À 390, viser le fil d'Azur avec 8 px d'erreur ouvre sa feuille du premier coup 50 fois sur cent, contre 63 : la loupe s'ouvre à la place, et demande.
+
+**De bout en bout, presque rien ne bouge.** 60 parties, trois plans, les mêmes images des deux côtés (`releves/t2b20-deux.jsonl`) :
+
+| viser le fil d'Azur, à 8 px près | avant | maintenant |
+|---|---|---|
+| 390 : sa feuille en un ou deux touchers | 16 008 sur 17 238 (92,9 %) | 16 004 (92,8 %) |
+| 390 : toucher perdu | 813 | 812 |
+| 823 : sa feuille en un ou deux touchers | 16 628 sur 17 354 (95,8 %) | 16 630 (95,8 %) |
+| 823 : toucher perdu | 474 | 472 |
+
+Il baisse donc de **quatre touchers sur 17 238** à 390 : ces quatre-là en demandent trois. Les têtes d'épingle et les cœurs répondent comme avant, au toucher près. Dans la loupe, le fil d'Azur passe devant une de ses structures toute proche ; sans cela, le compte baissait davantage.
+
+**Une zone neutre autour des boutons.** De vrais touchers l'ont montré : le navigateur rapproche le doigt d'un bouton. Avant, un bouton agissait jusqu'à 8 px de son bord pour un doigt fin, 14 px pour un gros. Maintenant, jamais au-delà de 4 px (`tools/banc/marge-260.mjs`).
+
+**L'aide dit comment bouger la vue** : « au doigt, glisse depuis le sol vide ; à la souris, glisse avec le bouton du milieu ; au clavier, les flèches. La grossir : deux doigts, ou la molette. »
+
+## 8. Le titre d'une bulle (254 b, 7)
+
+![Les bulles, à 390](captures/t2b-20/titres-390.jpg)
+
+Il nomme ce qui arrive, et à qui. La légende garde le nom du dessin.
+
+| avant | maintenant |
+|---|---|
+| Flèche jaune ; Flèche bleue, queue fendue | Tu avances ici ; Tu recules ici |
+| Croix orange | Azur t'a coupé ; « Bras coupé » si ce n'est pas elle |
+| Ciseaux ; Gueule dans un losange | Azur va couper ; Azur mord ici |
+| Gueule dans un rond | Ta Morsure s'éteint |
+| Cœur dans un losange, pour ses deux cœurs | Cœur d'Azur ; Second cœur d'Azur |
+| Cœur creux dans un losange | Cœur d'Azur, hors de vue |
+| Parts dorées | Tu presses le cœur d'Azur |
+| Épingle bleue ; Filet bleu | Ordre d'Azur ; Azur mange ici |
+| Tache jaune floue ; Pierre grise ; Chair sombre | Un flocon caché ; Un mur ; Bras coupé d'Azur |
+
+- La phrase dessous ne redit pas son titre : « Un mur », puis « Aucun bras n'y passe. »
+- Une autre rivale en face, le titre porte son nom.
+
+## 9. Le téléphone couché
+
+![À 823 × 412 : avant, le panneau couvre le cœur d'Azur ; maintenant, il garde sa largeur](captures/t2b-20/couche-823.jpg)
+
+Une longue phrase élargissait le panneau de droite jusqu'au cœur d'Azur. Au-dessous de 480 px de haut, il garde ses 246 px : la phrase va à la ligne, et ses rangées se serrent. Aux autres tailles, rien ne change, aucune ligne de plus.
+
+| 823 × 412, une partie de quatre minutes vingt | avant | maintenant |
+|---|---|---|
+| largeur du panneau | 246 à 325 px | **246 px** |
+| cœur d'Azur connu, mais couvert | 18 images sur 113 | **0** |
+| hauteur du panneau, la plus grande (le zoom commence à 292 px de lui) | 288 px | 286 px |
+
+## 10. Les bornes d'avant
+
+**Au doigt (T2b-17).** Premier contact, graines 501 à 520, 40 parties, 8 px d'erreur, du premier coup :
+
+| | borne | v2 (c2914b36) à 390 | ce lot à 390 | v2 à 823 | ce lot à 823 |
+|---|---|---|---|---|---|
+| Poussée, par la tête de l'épingle | 80 % | 284 sur 333 (85 %) | **272 sur 334 (81 %)** | 295 sur 323 (91 %) | 292 sur 325 (90 %) |
+| reprise d'une épingle | 80 % | 488 sur 537 (91 %) | 478 sur 540 (89 %) | 509 sur 537 (95 %) | 507 sur 540 (94 %) |
+| coupe proposée | 100 % | 222 sur 222 | 146 sur 146 | 222 sur 222 | 146 sur 146 |
+| parade | 100 % | 526 sur 526 | 520 sur 520 | 526 sur 526 | 520 sur 520 |
+
+La Poussée est plus près de sa borne qu'avant. Le lot change le cours de 15 parties sur 40 ; dans les 25 autres, chaque compte est le même. Sur les mêmes images, la tête d'une épingle répond exactement comme avant (§ 7).
+
+**À la souris (S1-18), à 1400 × 966** : les gestes de chaque ordre n'ont pas bougé (Appel 1, D'abord 2, Tenir 2, Lame 3, Route de 3 en 5, de 4 en 6).
+
+**Le combat (237 et 247 c).** 80 parties, graines 1 à 10 et 541 à 580, quatre plans, trois tailles :
+
+| à 1400, 823 et 390 | v2 (c2914b36) | ce lot | borne |
+|---|---|---|---|
+| silences que rien n'explique | 20, 20, 20 | 18, 18, 18 | 26 par quarante |
+| de plus de dix secondes | 4 | 4 | 3 par quarante |
+| **parties qui en ont deux** | **1** | **1** | **0 : manquée** |
+| compte d'un combat écrit | 95,4, 95,3 et 95,3 % | 95,5 % | |
+| quatre textes ou plus en mêlée | 1,3 % | 1,5 % | 12 % |
+| le mot le plus démenti, « L'Appel 2 d'abord » | 8,3 % | 7,8 % | 10 % |
+
+**La borne manquée l'est déjà sur v2**, dans la même partie et aux mêmes instants : `vivres`, graine 564, à 5:11 et 8:18, onze secondes chaque fois. Ce lot ne la crée pas et ne la corrige pas.
+
+## 11. Essais et mutations
+
+- **Essais neufs**, quatre-vingt-quatre ; ceux du jeu, vus échouer puis commis seuls : `fiches-t2b20` (12), `fermer-t2b20` (7), `bras-vivant-257` (7), `bras-ecran-257` (11), `arret-t2b20` (11), `sortie-t2b20` (7), `doigt-260` (7), `titres-t2b20` (5), `panneau-couche-t2b20` (2), trois dans `refus-260` ; un dans `verif-j3` ; `sondes-t2b20` (11) relit les relevés et les bornes.
+- **Essais d'avant changés**, forme d'avant et décision citées : trente. `verite-194` lit quatre parties rechoisies : le doigt des automates passe par le contrôle, donc leurs parties changent. 640 parties relues, **aucune phrase fausse** à la carte de fin.
+- **Mutations** : `tools/sondes/mutations-t2b20.mjs`, une par règle, **117 sur 117 prises** (`releves/t2b20-mutations.jsonl`), sur le code réuni avec T3-5. Les tables d'avant dont un motif a bougé sont remises et rejouées ; H7 de T2b-12 n'a plus de règle à muter, et le dit.
+- **La suite entière du lot seul** (la réunion : § 14) : au banc distant, sur f3050b37, 5 466 essais verts sur 5 489. Les 23 rouges : les six dettes connues, quinze essais que le banc ne peut pas jouer (il n'a pas l'histoire du dépôt), et deux de `sondes-t2b20` qui attendaient les relevés commis juste après ; à la tête du lot, ils sont verts.
+
+## 12. La relecture de T2b-19 (27/12)
+
+Quatre lecteurs neufs ont relu quinze signes des panneaux et des bulles. Quatorze sont compris par les quatre. Trois mots restaient obscurs ; ils sont corrigés sur claude/t2b-19, en ligne depuis (99ac4177, 0a1320d0, b14fdf13, ce5d46b7, c1f6eadb).
+
+| avant | maintenant |
+|---|---|
+| « Retour à 0 : sa cellule est morte, avance » | « Retour à 0 : la cellule d'Azur que tu pressais est morte, avance vers son cœur » |
+| « Cœur creux dans un anneau », « Cœur creux dans un rond » | « Second cœur d'Azur », « Ton second cœur » |
+| « Mords-la » | « Touche-la, puis [Morsure] » |
+
+Deux écarts au téléphone, acceptés par le directeur : « À 0 » au lieu de « Retour à 0 », et « Il baisse » au lieu d'« Il redescend ». Les formes entières prenaient trois lignes. La table du lot passe à 125 mutations (112, et P1 à P13).
+
+## 13. Ce qui est laissé
+
+- **À 740 × 360, le panneau de droite peut encore descendre sur le zoom**, quand toutes ses phrases tombent à la fois. C'était déjà le cas.
+- **Une forme de ton corps, à l'aimant, prend encore le doigt qui vise le sol** : la loupe ne s'ouvre que pour une épingle ou une rivale.
+- **Deux ordres du même bras à l'arrêt** : une seconde Poussée ou un second [Rétracter] n'est refusé qu'à la reprise.
+- **Une bulle peut encore couvrir ton propre cœur.**
+- **L'image du dédale** où « Sortie » s'écrit au milieu vient du joueur neuf ; je n'ai pas refait sa scène sur la vraie page. Les essais la refont sur le modèle.
+
+## 14. La réunion avec T3-5 (7b767847)
+
+Vraie fusion : dc7bbfae. Dix fichiers en conflit, relus à la main. Aucun nom non défini ; les 91 tables de mutations se lisent encore contre le code.
+
+![Au Dédale et à La lampe, sur l'état réuni : l'aperçu de [Rétracter] à 390 ; la feuille du cœur et son conseil à 390, 823 et 1400](captures/t2b-20/reunion.jpg)
+
+**Ce qu'elle a demandé de changer.**
+- **[Rétracter] dit en une phrase** le côté du cœur (257 b) et où va le sucre (254 c, 4). Chaque lot avait refait cette phrase ; six essais lisent la phrase réunie.
+- **À l'arrêt, un cœur que l'on arrête mentait.** T3-5 efface son ordre quand tu touches sa propre case. T2b-20 disait alors « Ton cœur part dès que le temps avance. » Il dit : « Ton cœur s'arrête dès que le temps avance. » Sans ordre à effacer, il ne dit rien. Essai vu échouer (c8da90d2), code (7a67fd4f), mutations A11 à A13.
+- **L'état de l'écran et la sortie du dédale** portent les champs des deux lots.
+
+**Ce qu'elle règle.** « Rompu ici » ne se dit plus d'un bras vivant que tu viens de rétracter : la règle de T3-5 pour les bras rendus vaut pour lui (cinq vraies parties, aucune fois).
+
+**Trois défauts trouvés en la relisant**, corrigés, chacun avec son essai vu échouer :
+- pendant la demi-seconde qui suit un bouton, **la pause ne répondait pas sous une fiche haute** (20e1ddac, 0bee2e38, mutation H26) ;
+- écarté d'une menace, **un refus pouvait s'écrire sur les puces d'une fiche**, [Épingle] ou [Cœur] ; c'est en ligne depuis T2b-2 (155d69e9, 8c32a0e0, mutation H27) ;
+- **`verif-j3` ne lisait plus le journal du dépôt**, qui vient de passer un mébioctet : huit essais rouges à la CI de dc39f13a (fda1f4f5, c8131a7d).
+
+La règle de 257 manquait aussi à `docs/v2/modele.md` : elle y est (674928fc).
+
+**Les parties ne changent pas.** 80 parties, six lieux ou plans : 73 identiques à l'octet à T3-5 seul. Les sept autres (quatre de La lampe, trois de `trancher`) sont identiques à T2b-20 seul : le doigt de l'automate y passe par l'écran.
+
+**Les bornes non plus.** Rejoués sur l'état réuni : les 80 parties de combat, les 40 au doigt, les 60 de la feuille d'Azur (du premier coup et en deux touchers), les 13 824 touchers sur un bras, tous identiques à ceux du lot seul. La fermeture d'une fiche, au doigt centré : 10 364 touchers, les mêmes réponses, 0 Appel non visé. Les chiffres des § 2, 3, 7 et 10 valent donc pour les deux, **la borne manquée comprise**.
+
+**Essais et mutations.**
+- La suite entière, au banc distant, sur 7a67fd4f : 5 514 essais verts sur 5 536. Les 22 rouges : les six dettes connues, quinze essais que le banc ne peut pas jouer, et un qui attendait le relevé des mutations ; à la tête, il est vert. Les trois défauts corrigés ensuite : leurs essais et ceux des fichiers touchés, rejoués ici.
+- 117 mutations du lot, 117 prises. 706 autres, de trente tables dont un fichier a bougé, rejouées sur le code réuni : **706 prises** (`releves/t2b20-mutations-reunion.jsonl`).
+- Quatre avaient cessé de l'être, et leurs essais sont renforcés (bfab6c00). Deux à cause de ce lot : depuis 257, un bras vivant se rend aussi, et l'essai ne comparait que des comptes (T2b-1b, E26 et E27). Deux depuis T2b-17, en ligne : plus aucun essai n'ouvrait la loupe sur un cœur fixe (H2 et H3 de 190 h). Le jeu, lui, n'avait pas de défaut.

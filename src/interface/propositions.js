@@ -17,19 +17,19 @@
 // rencontre), DUREE_PROPOSITION secondes en tout ; [Mordre], une fois par [Appel jusqu'ici], tant que le contact dure ; [Lever] revient à un autre [Tenir]. Muette pendant une visée
 // et sous une carte : son temps attend, elle reprend si sa cause tient encore. Qui passe devant (161 h, « jamais deux à la fois ») :
 //   1. ce que le joueur est en train de faire : une visée, une question, un aperçu, une feuille, une carte ;
-//   2. [Mordre], la réponse à l'ordre qu'il vient de donner ;
+//   2. [Mordre], la réponse à l'ordre qu'il vient de donner ; puis [Repartir] (décision 261 f), quand son toucher vient d'arrêter son cœur ;
 //   3. la bulle déjà là (de première rencontre, ou une des autres lignes) : elle ne change pas sous ses yeux ;
 //   4. ce qu'Azur annonce contre lui (« Azur te coupe dans N s », « Azur dévore ton cœur dans N s ») : un danger daté, le conseil attend ;
 //   5. les autres lignes de 161 (h). La ligne du carnet se tait sous l'une d'elles. Ce qui reste du flocon d'Azur (162 e) est un état au panneau
 //      Objectif, pas un message : il reste écrit, et ne fait taire personne.
 import {
   JOUEUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
-  CO_X, CO_Y, CO_FAIM, CO_CIBLE_X, CO_LARGEUR, CO_LIGNES,
+  CO_X, CO_Y, CO_FAIM, CO_CIBLE_X, CO_LARGEUR, CO_LIGNES, TJ_ETAT, TJ_LARGEUR,
   AN_GENRE, AN_ETAT, AN_C0, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, GENRES_INTENTION,
 } from './lecteur-trame.js';
 import { apercuRoute, corpsRelie } from './route.js';
 import { apercuRelier, RELIER_MAX } from './relier.js';
-import { epinglesRivales, ordreDuCoeur, tenirAttire } from './vue-ecran.js';
+import { epinglesRivales, ordreDuCoeur, appelerIci, tenirAttire } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import { coeursMobiles } from './ordres.js';
 import { contactPres } from './portee-morsure.js';
@@ -110,6 +110,12 @@ export function brasARelier(vue) {
 }
 const causeRelier = vue => brasARelier(vue)?.coupe ?? null;
 
+/** [Repartir] (décision 261 f) : il a touché la case de son propre cœur, son ordre s'est effacé, et ce cœur y est toujours. */
+function causeArrete(vue, etat) {
+  const a = etat.arrete ?? null, T = vue.trajets; if (a === null || T === undefined || T[a.coeur * TJ_LARGEUR + TJ_ETAT] !== 0) return null;
+  return vue.coeurs[a.coeur * CO_LARGEUR + CO_X] === a.x && vue.coeurs[a.coeur * CO_LARGEUR + CO_Y] === a.y ? a : null;
+}
+
 /** (Décision 191 a) Un flocon qu'une rivale approche à moins de cellules que cela n'est pas un endroit où envoyer ton cœur : elle l'y mangerait (coeur.js, corpsEtranger). */
 export const RIVALE_PRES = 6;
 function rivalePres(vue, i) {
@@ -169,6 +175,8 @@ function causeLever(vue) {
 export const REVIENT_LEVER = 60;
 /** (221 b) Celle de la Lame revient quand sa cause s'est tue (le trait n'y est plus : coupé, hors de portée, son cœur caché), et tant de secondes au moins après la fois d'avant. */
 export const REVIENT_LAME = 60;
+/** (261 b) Celle d'un cœur qui attend son corps : il a repris sa route, puis il attend ailleurs. */
+export const REVIENT_ATTEND = 10;
 const ligne = o => Object.freeze({ ordre: null, bouton: null, tient: 2, lache: 2, tousLes: 1, revient: 0, calme: null, texte: TEXTES_PROPOSITIONS[o.id], ...o });
 /** (161 h, 168 e) Les propositions, dans l'ordre où elles passent. Le bit k du masque vues() est PROPOSITIONS[k] : une ligne neuve s'ajoute à la fin, ou le masque gardé ment. */
 export const PROPOSITIONS = Object.freeze([
@@ -189,8 +197,12 @@ export const PROPOSITIONS = Object.freeze([
   ligne({ id: 'lever', bouton: 'lever', notion: 'tenir', lache: 1, cause: causeLever, revient: REVIENT_LEVER, calme: vue => causeLever(vue) === null }),
   // (décision 221 b) la coupe après laquelle son cœur ne mange plus ; une recherche sur les traits à portée : une lecture sur deux
   ligne({ id: 'lame', ordre: 'lame', notion: 'coupe', tousLes: 2, cause: traitQuiAffame, revient: REVIENT_LAME, calme: (vue, etat, echelle) => traitQuiAffame(vue, etat, echelle) === null }),
+  // (décision 261 f) la réponse à son geste, comme [Mordre] : elle passe devant, et se redit à chaque arrêt
+  ligne({ id: 'arrete', bouton: 'repartir', notion: 'deplacerCoeur', tient: 1, lache: 1, cause: causeArrete, revient: 1, calme: (vue, etat) => causeArrete(vue, etat) === null }),
+  // (décision 261 b) il attend depuis un pouls : laissé là, il n'avait pas bougé une minute après ; son corps appelé, il repartait. Elle revient quand il a avancé, et attend encore plus loin
+  ligne({ id: 'attend', bouton: 'appelCorps', notion: 'deplacerCoeur', tient: 60 / PAS_PROPOSITION, lache: 1, cause: appelerIci, revient: REVIENT_ATTEND, calme: vue => appelerIci(vue) === null }),
 ]);
-const MORDRE = 0, LAME = PROPOSITIONS.length - 1, TOUTES = (1 << PROPOSITIONS.length) - 1;
+const MORDRE = 0, LAME = 7, ARRETE = 8, TOUTES = (1 << PROPOSITIONS.length) - 1;
 const dite = (p, c) => ({ id: p.id, ordre: p.ordre, bouton: p.bouton, numero: c.numero ?? 0, texte: p.texte, x: c.x, y: c.y });
 
 /** (161 h) La proposition que mérite cette trame, ou null : la première ligne de la table dont l'ordre est ouvert et la cause vraie. `etat` : celui du contrôle (sa demande `jusquici`). */
@@ -235,7 +247,7 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
     const etat = ctx.etat ?? {}, avant = montree;
     let k = -1;
     if (!occupe(etat) && ctx.carte !== true) {
-      if (tient[MORDRE] >= PROPOSITIONS[MORDRE].tient && !finie(MORDRE)) k = MORDRE;
+      if (tient[MORDRE] >= PROPOSITIONS[MORDRE].tient && !finie(MORDRE)) k = MORDRE; else if (tient[ARRETE] > 0 && !finie(ARRETE)) k = ARRETE;
       else if (!danger && (!ctx.rencontre || (avant > MORDRE && !finie(avant)))) {
         if (avant > MORDRE && tient[avant] > 0 && !finie(avant)) k = avant;
         else for (let q = 1; q < n && k < 0; q++) if (tient[q] >= PROPOSITIONS[q].tient && !finie(q)) k = q;

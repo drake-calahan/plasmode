@@ -22,7 +22,7 @@ import {
   ecrireBlocCampagneII, lireBlocCampagneII, TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE_II_V1,
 } from './campagne.js';
 import { creerPartie, etatPartie, avancerPartie, soumettreJoueur, retirerJoueur, choisirCarte, creerJumelle, republierTrame, mondeDe } from './partie.js';
-import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome } from './fantome.js';
+import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome, refusPrevu } from './fantome.js';
 import {
   lancerFantomeCarte, avancerFantomeCarte, annulerFantomeCarte, resultatFantomeCarte, progressionCarte, POULS_FANTOME,
 } from '../logique/evolution/apercus-cartes.js';
@@ -432,6 +432,8 @@ export function creerSeance({
       ecrireBlocCampagne(c, new DataView(b.buffer), 0);
       return b;
     },
+    /** (Décision 254 b 4, lot T2b-20) La réponse de la règle à la commande `c`, avant qu'elle parte, comme si `sans`, encore en attente, était reprise : null, ou le refus `{ raison, detail }` (refusPrevu). Sans réponse pendant un aperçu, qui dit déjà le sien, ni hors du jeu. */
+    juger: (c, sans = null) => (etat !== 'jeu' || F !== null || piocheOuverte() ? null : refusPrevu(P, c, sans)),
     /** Une commande du joueur ; le choix de la pioche ({ type : 'pioche', carte }) passe par choisirCarte. */
     soumettre(commande) {
       if (commande !== null && typeof commande === 'object' && commande.type === 'pioche') {

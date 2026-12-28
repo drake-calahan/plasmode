@@ -10,7 +10,8 @@ import { mesurer, resumer, TAILLES } from '../tools/sondes/doigt-236.mjs';
 import { BRUIT } from './aides/touchers.mjs';
 
 test('236 (d) : dans une vraie partie, le trait proposé et la parade, faits au doigt à 12 px près, rendent la commande du programme, aux trois tailles et dans les deux sens', () => {
-  const m = mesurer('assaut', 504, { fin: 4200, pas: 300, ecarts: [0, BRUIT], gestesVus: ['coupe', 'parade'] }), c = resumer([m]);
+  // (T2b-20, décision 260 e : le sol à côté d'Azur ouvre la loupe, les parties de l'automate à l'écran changent) forme d'avant : la graine 504, où une seule coupe se propose maintenant à ces instants ; la 506 en a trois
+  const m = mesurer('assaut', 506, { fin: 4200, pas: 300, ecarts: [0, BRUIT], gestesVus: ['coupe', 'parade'] }), c = resumer([m]);
   for (const [l] of TAILLES) for (const ecart of [0, BRUIT]) for (const [geste, n] of [['coupe', 4], ['parade', 2]]) {
     const [pareils, joues] = c[`${geste} ${l} ${ecart}`] ?? [0, 0]; assert.ok(joues >= n, `${geste}, ${l} px : ${joues} joués`);
     assert.equal(pareils, joues, `${geste}, ${l} px, à ${ecart} px près : ${JSON.stringify(m.ecarts.filter(q => q.geste === geste).slice(0, 2))}`);
