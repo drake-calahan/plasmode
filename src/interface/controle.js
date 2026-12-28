@@ -685,7 +685,7 @@ export function creerControle({
   function appelerEnFermant(sx, sy, mot, numero = VIDE) {
     const w = pointVise(camera, sx, sy), candidats = choisir(vue, w, camera.echelle, aimant()).candidats, c = candidats[0];
     if (toucherEtiquette(sx, sy, w, numero)) return;
-    if (c !== undefined && c.genre === 'epingle') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }
+    if (c !== undefined && c.genre === 'epingle') { if (c.numero !== numero) (lireDispute(sx, sy, w, { candidats }, null) ?? effet(() => ouvrirFeuille(c, [c]))).faire(); return; }   // (260 e) le sol à côté d'elle : la loupe, comme au repos
     const due = attendueSous(w); if (due !== null) { ouvrirAttendue(due); return; }   // (T2b-11)
     if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)
     const v = viseeSous(sx, sy);
