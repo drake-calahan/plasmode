@@ -63,6 +63,7 @@ test('266 (d) : l\'offre est celle de l\'Appel qui revient le plus tôt : ce qu\
 test('266 (d) : le bouton prend la place de « Appel libre dans 18 s » et dit ce qu\'il ôte et ce qu\'il prend ; une part du prix, et rien du tout, se disent aussi', () => {
   const b = banc(), t = b.vue.tic, dit = o => { revient(b.vue, 1, t + 181, o); return dits(modele(b)); }; assert.equal(modele(b).hater, null); assert.equal(HATER, 'Hâter');
   assert.deepEqual(dit({ tresor: 15 }), ['− 14 S', 'Appel libre dans 19 s → 0 s', false]);
+  assert.ok(modele(b).hater.texte.endsWith(' 19\u00a0s\u00a0→\u00a00\u00a0s'), 'au téléphone, la ligne se coupe avant les deux nombres, pas entre eux');
   b.vue.epinglesJetons[(F.JJ_PREMIERE + 1) * F.EJ_LARGEUR + F.JJ_FIN] = t + 180; assert.deepEqual(dits(modele(b)), ['− 13 S', 'Appel libre dans 18 s → 0 s', false]);
   b.vue.coeurs[F.CO_TRESOR] = 7; assert.deepEqual(dits(modele(b)), ['− 7 S, tout ton Trésor', 'Appel libre dans 18 s → 9 s', false]);
   b.vue.coeurs[F.CO_TRESOR] = 0; assert.deepEqual(dits(modele(b)), ['Trésor vide', 'Appel libre dans 18 s', true]);
