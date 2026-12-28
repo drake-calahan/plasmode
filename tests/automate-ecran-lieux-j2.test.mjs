@@ -111,29 +111,32 @@ test('I7 (90 d) : l\'arène joue la graine 1 de chaque lieu du J2 par le contrô
 
 // (sprint S1, lot S1-1a) les données livrées : la partie est gagnée, aucune notion n'est refusée, tout ordre décidé autre que la
 // coupe à la Lame est joué, et chaque coupe manquée a bien été tracée trois fois (le bilan `coupes`).
-test('S1 § 2, I7 : sous les règles de S1, l\'arène à l\'écran gagne une graine de chaque lieu du J2, sans notion refusée, et ne manque que des coupes à la Lame tracées trois fois', () => {
-  // (refondu, lot T2b-27, décision 272 : un flocon que le corps tient n'attire plus l'Appel du doigt ; la partie de la graine 1 de Premier contact change et se perd au temps, à 5 999. Forme d'avant : la
-  // graine 1 partout. Premier contact joue la graine 2 ; les graines 2, 3 et 4 y finissent au même tic qu'avant, et les pertes par paires sont comptées au § 18 de lot-t2b-20.md)
-  for (const nom of LIEUX_ECRAN_J2) {
-    const lieu = lireLieu(nom), r = partieSansPousseesRefusees(nom, { graine: nom === 'contact' ? 2 : 1 });
-    assert.equal(lieu.service, 'relatif', nom);
-    assert.equal(r.gagne, true, `${nom} : ${JSON.stringify(r.issue)}`);
-    assert.equal(r.refus.notion, 0, nom);
+test('S1 § 2, I7 : sous les règles de S1, l\'arène à l\'écran gagne la graine 1 du Détour et de La lampe et quatre au moins des graines 1 à 5 de Premier contact, sans notion refusée, et ne manque que des coupes à la Lame tracées trois fois', () => {
+  // (refondu, lot T2b-27, décision 272 : un flocon que le corps tient n'attire plus l'Appel du doigt, et la partie de la graine 1 de Premier contact, gagnée avant à 3 840, est PERDUE au temps, à 5 999.
+  // Forme d'avant : la graine 1 de chaque lieu, gagnée. Premier contact joue les graines 1 à 5 et en gagne quatre au moins ; toutes les autres conditions valent sur les cinq, graine 1 comprise)
+  for (const [nom, graines] of LIEUX_ECRAN_J2.map(l => [l, l === 'contact' ? [1, 2, 3, 4, 5] : [1]])) {
+    const parties = graines.map(graine => partieSansPousseesRefusees(nom, { graine })), perdues = parties.filter(r => r.gagne !== true).map(r => r.issue);
+    assert.ok(perdues.length <= (nom === 'contact' ? 1 : 0), `${nom} : ${JSON.stringify(perdues)}`);
+    for (const [k, r] of parties.entries()) conditions(`${nom}, graine ${graines[k]}`, nom, r);
+  }
+  function conditions(ou, nom, r) {
+    assert.equal(lireLieu(nom).service, 'relatif', ou);
+    assert.equal(r.refus.notion, 0, ou);
     const { couper: cd = 0, ...decidees } = r.decidees, { couper: cj = 0, ...jouees } = r.jouees;
     // (refondu, lot T2b-1a, décision 182 a : la partie du Détour change, et au tic 4 559 un Appel visé contre un mur y tombe trois fois, le manque que l'essai des
     // graines 3 et 7 admet depuis la décision 163 a : un seul, essayé trois fois, l'écran disant « mur » à chacune. Forme d'avant : « assert.deepEqual(jouees, decidees) »)
     // (refondu, lot T2b-17, décision 240 c : la loupe s'ouvre moins, la main de l'automate tire d'autres nombres, et la partie de Premier contact change : elle appelle un flocon contre une cellule
     // d'Azur. Le glisser y ouvre la feuille d'Azur, où [Appel] attend, ou l'aperçu d'une Morsure ; l'automate ne lit pas cette feuille-là. Un seul, essayé trois fois. Forme d'avant : aucun hors du Détour)
-    const appels = r.manquees.filter(m => m.type === 'appeler'), dits = nom === 'detour' ? ['mur'] : nom === 'contact' ? ['rivale', 'mordre'] : []; assert.ok(appels.length <= (dits.length > 0 ? 1 : 0), `${nom} : ${JSON.stringify(appels)}`);
-    for (const m of appels) assert.ok(m.mots.length === 3 && m.mots.every(q => dits.includes(q)), `${nom} : ${JSON.stringify(m)}`);
+    const appels = r.manquees.filter(m => m.type === 'appeler'), dits = nom === 'detour' ? ['mur'] : nom === 'contact' ? ['rivale', 'mordre'] : []; assert.ok(appels.length <= (dits.length > 0 ? 1 : 0), `${ou} : ${JSON.stringify(appels)}`);
+    for (const m of appels) assert.ok(m.mots.length === 3 && m.mots.every(q => dits.includes(q)), `${ou} : ${JSON.stringify(m)}`);
     // (décision 253 a : au dernier flocon d'Azur, le Scripté mord aussi ses cellules ; à la graine 1 de Premier contact, une Morsure sur dix, visée au bord, manque sa cellule. Forme d'avant : aucune)
-    const morsures = r.manquees.filter(m => m.type === 'mordre').length, autres = appels.length + morsures; assert.ok(morsures <= (nom === 'contact' ? 1 : 0), `${nom} : ${morsures} Morsures manquées`);
-    assert.deepEqual({ ...jouees, appeler: jouees.appeler + appels.length, ...(morsures > 0 ? { mordre: jouees.mordre + morsures } : {}) }, decidees, nom);
+    const morsures = r.manquees.filter(m => m.type === 'mordre').length, autres = appels.length + morsures; assert.ok(morsures <= (nom === 'contact' ? 1 : 0), `${ou} : ${morsures} Morsures manquées`);
+    assert.deepEqual({ ...jouees, appeler: jouees.appeler + appels.length, ...(morsures > 0 ? { mordre: jouees.mordre + morsures } : {}) }, decidees, ou);
     const manquees = (r.coupes ?? []).filter(c => !c.jouee);
-    assert.equal(r.manques - autres, cd - cj, nom);
-    assert.equal(r.manques - autres, manquees.length, nom);
-    assert.ok(manquees.every(c => c.traces === 3), `${nom} : ${JSON.stringify(manquees)}`);
-    assert.ok(manquees.length < Math.max(1, cd), `${nom} : ${r.manques} coupes manquées sur ${cd}`);
+    assert.equal(r.manques - autres, cd - cj, ou);
+    assert.equal(r.manques - autres, manquees.length, ou);
+    assert.ok(manquees.every(c => c.traces === 3), `${ou} : ${JSON.stringify(manquees)}`);
+    assert.ok(manquees.length < Math.max(1, cd), `${ou} : ${r.manques} coupes manquées sur ${cd}`);
   }
 });
 

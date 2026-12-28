@@ -460,7 +460,7 @@ La pause reste libre à chaque fois. Neuf fois, au Dédale, la tête de la goutt
 
 **Les gestes d'avant.** Mêmes parties, mêmes touchers : l'aperçu de [Rétracter] sur le bon bras, dans six lieux, et les gestes des bras, dans cinq, répondent comme avant la réunion avec v2, à l'octet. Les autres gestes d'avant (Poussée, coupe, loupe, fermer) ne sont pas rejoués sur la tête réunie.
 
-**Les dix-huit joueurs simulés, graines 501 à 600, par paires.** Treize joueurs sur dix-huit, 1 300 paires : 515 parties gagnées avant, 511 après. Une est gagnée en plus et cinq sont perdues en plus : -0,31 point, marge à 95 % : 0,37. **C'est dans la marge.** 60 parties changent. **Il manque cinq joueurs** : `prendreUn`, `raid`, `trancher`, `trancherSuit` et `vivres`.
+**Les dix-huit joueurs simulés, graines 501 à 600, par paires.** 1 800 paires : 673 parties gagnées avant, 668 après. Deux sont gagnées en plus et sept perdues en plus : -0,28 point, marge à 95 % : 0,33. **C'est dans la marge, de peu, et ça penche du côté des pertes.** 97 parties changent. Les pertes : `centreDabord` 2, `vivres` 2, `complet4SansLame`, `ordres4Pare` et `ordresEtat` 1 chacun ; les gains : `centreDabord` et `prendreUn`, 1 chacun. Mesuré sur da6f0c22 contre 74423928, avant la réunion avec v2.
 
 **Laissé.** Deux flocons à une case l'un de l'autre, le doigt sur le cercle du libre : la fiche s'ouvre sans [Appel ici]. Près d'Azur, 38 touchers sur 28 098 sont encore refusés, comme avant, pour une autre raison : le doigt est tombé sur des ciseaux qu'on ne peut pas parer, faute d'Appel libre (24) ou trop loin de ton corps (14), et le jeu le dit.
 
@@ -485,9 +485,11 @@ La pause reste libre à chaque fois. Neuf fois, au Dédale, la tête de la goutt
 ## 20. Essais, mutations et ce qui reste (T2b-26, T2b-27, T2b-29)
 
 - **Essais neufs** : `appel-ici-t2b26`, `flocon-tenu-t2b27`, `nom-a-cote-t2b29`, et `sondes-t2b27`, qui relit les relevés et les bornes.
-- **Mutations** : T2b-26, 25 sur 25 prises ; T2b-27, 20 sur 20 ; T2b-29, 19 sur 19 (`releves/t2b26-`, `t2b27-` et `t2b29-mutations.jsonl`), sur la tête réunie.
+- **Mutations**, sur la tête réunie : T2b-26, 22 sur 25 prises ; T2b-27, 18 sur 20 ; T2b-29, 19 sur 19 (`releves/t2b26-`, `t2b27-` et `t2b29-mutations.jsonl`).
+- **Cinq mutations survivent, à reprendre** : T2b-26 D1, D2 et D3 (près d'une colonie, vers où part [Appel ici], et l'aimant du doigt), prises avant T2b-27 ; T2b-27 A5 (l'Appel qui recoud une part détachée) et E2 (l'[Appel] d'une colonie dont le centre est libre). Aucun essai de leur lot ne garde donc ces règles. La cause n'est pas cherchée.
 - **Des parties rechoisies**, forme d'avant citée. Le doigt des joueurs simulés passe par le contrôle, donc leurs parties changent : `sondes-t2b3b` (graine 305, puis 313), `verite-194`, `automate-ecran-lieux-j2`.
-- **Une partie perdue** : le joueur scripté, joué par le doigt, perd au temps la graine 1 de Premier contact ; sur v2, il la gagne à 6:24. Des graines 2 à 10, les neuf sont gagnées des deux côtés, huit au même tic, et la graine 8 plus tôt (5:30 au lieu de 6:42). Ce n'est pas réglé, c'est dit.
+- **Une partie perdue** : le joueur scripté, joué par le doigt, perd au temps la graine 1 de Premier contact ; sur v2, il la gagne à 6:24. Des graines 2 à 10, les neuf sont gagnées des deux côtés, huit au même tic, et la graine 8 plus tôt (5:30 au lieu de 6:42). Ce n'est pas réglé, c'est dit : l'essai I7 joue maintenant les graines 1 à 5, en veut quatre gagnées, et garde ses autres conditions sur les cinq.
 - **Allocations**, machine calme, ordre A B B A, trois fois contre v2 : 90,6 octets par image sur v2, 90,8 sur la tête ; avec une lecture ouverte, 32 de moins (`releves/t2b27-allocations.jsonl`).
-- **Pas mesuré sur la tête qui sort** : les silences du combat (237, 247 c), les cinq derniers joueurs simulés, et les noms dans les six lieux.
+- **Le combat (237 et 247 c)**, tête réunie contre v2, les 80 parties du § 10, aux trois tailles : 19 silences que rien n'explique (18 sur v2), 4 de plus de dix secondes (4). **La borne « aucune partie avec deux longs silences » reste manquée** : 1 partie, comme sur v2.
+- **Pas mesuré sur la tête qui sort** : les noms dans les six lieux.
 - **La suite** : T2b-31, mesuré et pas codé, est dans [a-reprendre-t2b-31.md](a-reprendre-t2b-31.md).
