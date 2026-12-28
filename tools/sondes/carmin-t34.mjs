@@ -37,6 +37,7 @@ import { creerVueObservee } from '../../src/interface/automates/vue-observee.js'
 import { creerLecteur, CO_CIBLE_X, CO_FAIM, CO_TRESOR, CO_X, CO_Y, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_TYPE, EP_X, EP_Y, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_RESTE, GI_TENU_RAYON, GI_X, GI_Y, RE_CRAN, RE_LARGEUR, TYPES_EPINGLE, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
 import { distancesCorps } from '../../src/interface/vue-ecran.js';
 import { compter } from './regles-t30.mjs';
+import { GESTES, creerRegard, regarder } from './joueur-258.mjs';
 
 /** Le nutriment P, les deux colonies (numéros du lieu), et le pouls en tics. */
 export const P_ = 1, C1 = 7, C2 = 8, POULS = 60;
@@ -192,12 +193,13 @@ export const JEUX = Object.freeze({
  * depuis le 30e pouls avant l'examen (`d30`) ; `relais` : il garde deux flocons de sucre qui ont encore RELAIS S (relayer) ; `s80` : l'examen demande 80 P, et la phrase avec lui (`etat` compte encore 100 : lire `stock` et `n`) ; `q40.60.80` : les montants des trois paiements ;
  * `sud` : le flocon du sud après C1 et le nord, avant le centre et C2 (allerAuSud) ; `pare` : il garde un Appel libre et touche les ciseaux (parer) ; `coud` : il recoud son corps rompu (recoudre) ; `fuit` : il écarte son cœur
  * de Carmin (fuir) ; `l70` : il revient à [Cueillir] sur une colonie descendue à 70 P ; `juste` : et dès que la phrase dit que c'est assez ;
+ * `va`, `tranche`, `relie`, `aveugle` : les gestes du joueur qui regarde l'écran (joueur-258.mjs, décision 258 d) ;
  * avec les paiements, il reste à [Récolter] tant que ça suffit, et ne pille qu'aux six derniers pouls.
  */
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste') J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste' || f === 'aveugle' || GESTES.includes(f)) J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
   return J;
 }
 // (la date de l'examen : celle de l'objectif du lieu de la partie, 12:00 dans le jeu)
@@ -344,6 +346,7 @@ function politique(vue, distances, sortie, m) {
   if (J.sud === true) allerAuSud(vue, sortie);
   if (J.relais === true) relayer(vue, distances, sortie, J.pare === true && m.menace ? 1 : 0, J.sud === true && course(vue) ? [0, 1, 2] : SUCRES);
   if (J.coud === true) recoudre(vue, sortie);
+  if (YEUX.regard !== null) regarder(vue, sortie, J, YEUX.regard, YEUX.directs);
   if (J.tient !== undefined && m.tenir && vue.tic >= FIN - 60 * (J.des ?? 120) - 1) tenirSesColonies(vue, sortie, m);
   if (J.pare === true) parer(vue, sortie, m);
   if (J.moisson !== undefined && vue.tic >= FIN - 60 * J.moisson - 1) {
@@ -373,7 +376,7 @@ function politique(vue, distances, sortie, m) {
   return sortie.length;
 }
 // (le monde de la partie en cours, pour ce que la phrase lit et que la trame ne porte pas encore : la demande)
-const YEUX = { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [] };
+const YEUX = { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [], regard: null };
 const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), tenir: lieu.aides.includes('tenir'), vers: -1, yeux: YEUX, pille: new Set() });
 // (les deux bras de tools/automates/scriptes.mjs et de politiques-ecran.js, pour une politique qui n'est pas la leur)
 function scripteDe(jeu, lieu) {
@@ -397,7 +400,7 @@ function ecranDe(jeu, lieu) {
 
 /** Une partie de Carmin : sa ligne. */
 export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
-  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); FIN = lieu.objectif.a; let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], lames = { annoncees: 0, tombees: 0, tics: [] }, avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [] });
+  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); FIN = lieu.objectif.a; let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], lames = { annoncees: 0, tombees: 0, tics: [] }, avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [], regard: GESTES.some(g => J[g] === true) ? creerRegard(J.aveugle === true) : null });
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
   if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; globalThis.T34.annonce = lieu.coupeAnnoncee === 1; globalThis.T34.raidParable = lieu.raidParable === 1; globalThis.T34.parfaite = lieu.parfaite === 1; }
   const suivre = (P, ev) => {
@@ -406,7 +409,7 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu 
     const m = mondeDe(P); YEUX.monde = m; noterPrises(m, prises); if (m.tic >= FIN - 60 * AVANT && m.tic < FIN && m.tic % 60 === 0) avant.push([(FIN - m.tic) / 60, ...(lirePhrase(m) ?? []).map(arrondi)]); if (m.tic % 600 === 0 && m.tic < FIN) { const l = lirePhrase(m); if (l !== null) rythme.push([m.tic / 60, arrondi(l[0]), arrondi(prevoirExamen({ stock: l[0], n: [l[1], l[2]], d: [l[3], l[4]], tenus: [l[5], l[6]], crans: [l[5], l[6]], pouls: (FIN - m.tic) / 60 }).stock)]); } if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
   };
   if (joueur === 'ecran') {
-    const p = partieEcranActe2({ source: lieu, graine, decider: ecranDe(J, lieu), duree, suivre });
+    const p = partieEcranActe2({ source: lieu, graine, decider: ecranDe(J, lieu), duree, suivre, suivreTrame: YEUX.regard === null ? null : YEUX.regard.trame });
     etat = p.gagne ? 'gagne' : p.issue.etat; cause = p.issue.cause; tic = p.ticGagne ?? p.issue.tic;
   } else {
     const A = joueur === 'expert' ? creerExpert(1, { horizon: 10 }) : joueur === 'attend' ? creerInerte() : scripteDe(J, lieu), P = creerPartie(lieu, { graine });
@@ -419,7 +422,7 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu 
     etat = etatPartie(P).etat; cause = etatPartie(P).cause ?? null; tic = mondeDe(P).etat.lieu.issue.tic ?? null;
   }
   if (J.paie) { const k = paies.findIndex(q => q[2] === 0); if (k >= 0) { etat = 'perdu'; cause = `paiement ${k + 1}`; tic = paies[k][0]; } else if (paies.length === PAIEMENTS.length) { etat = 'gagne'; cause = 'paiements'; } }
-  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, rythme, prises, dit: YEUX.dit, ...(J.paie ? { paies, dits: YEUX.dits } : {}), raids, lames: [lames.annoncees, lames.tombees, lames.tics.length, lames.tics], pares: YEUX.pares, couds: YEUX.couds, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
+  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, rythme, prises, dit: YEUX.dit, ...(J.paie ? { paies, dits: YEUX.dits } : {}), raids, lames: [lames.annoncees, lames.tombees, lames.tics.length, lames.tics], pares: YEUX.pares, couds: YEUX.couds, ...(YEUX.regard === null ? {} : { regard: { appels: YEUX.regard.appels, lames: YEUX.regard.lames, relies: YEUX.regard.relies } }), ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
   // (les pouls où deux colonies ont donné ; le premier)
   const deux = livre.pouls.map((q, k) => q.c1 > 0.5 && q.c2 > 0.5 ? k + 1 : 0).filter(k => k > 0); r.deux = [deux.length, deux[0] ?? 0]; r.corps = livre.pouls.filter((q, k) => k % 10 === 9).map(q => [q.cellules, q.flocons]); if (deux.length > 0) { const q = livre.pouls[deux[0] - 1]; r.deux.push(q.cellules, q.flocons); } r.une = livre.pouls.findIndex(q => q.c1 + q.c2 > 0.5) + 1;
   if (pouls) r.pouls = livre.pouls.map(q => COLONNES.map(c => arrondi(q[c])));

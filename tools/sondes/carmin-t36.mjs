@@ -60,7 +60,7 @@ export function lirePartie(joueur, place, jeu, graine, { duree = null } = {}) {
   try { r = T34.jouer(joueur, 'course', graine, { jeu, duree, voirChaque }); } finally { if (deja === undefined) delete process.env.PLACES; else process.env.PLACES = deja; }
   for (const c of coupes) { c.touches = r.pares.filter(q => q[0] >= c.t - 1 && q[0] <= (c.issue ?? c.fin)); c.perdues = c.n0 - c.bas; c.stock = r1(c.s0 - c.basS); for (const k of ['n0', 'bas', 's0', 'basS', 'lame', 'fin']) delete c[k]; }
   const but = p.but ?? 100, n = r.n ?? [0, 0];
-  return { place, joueur, jeu, graine, gagne: r.stock >= but && Math.min(...n) >= 60 ? 1 : 0, stock: r1(r.stock), n: n.map(r1), tic: r.tic, prises: r.prises, corps: r.corps, coupes, raids: r.raids, ruptures: Object.fromEntries(Object.entries(ruptures).map(([k, v]) => [k, v.slice(0, 2)])), couds: r.couds, enDeux, seconds, fil, empreinte: r.empreinte };
+  return { place, joueur, jeu, graine, gagne: r.stock >= but && Math.min(...n) >= 60 ? 1 : 0, stock: r1(r.stock), n: n.map(r1), tic: r.tic, prises: r.prises, corps: r.corps, coupes, raids: r.raids, ruptures: Object.fromEntries(Object.entries(ruptures).map(([k, v]) => [k, v.slice(0, 2)])), couds: r.couds, ...(r.regard === undefined ? {} : { regard: r.regard }), enDeux, seconds, fil, empreinte: r.empreinte };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
