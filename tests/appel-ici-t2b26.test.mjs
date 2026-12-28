@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur } from '../src/jeu/partie.js';
 import { refusPrevu } from '../src/jeu/fantome.js';
+import { gisementDe, corpsTient } from '../src/interface/vue-ecran.js';
 import { creerScripteLieu, lireLieu } from '../tools/automates/scriptes.mjs';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
@@ -128,9 +129,10 @@ function page(nom, tics, graine = 4601) {
   };
   return b;
 }
-/** La même image, sans ce qui prend le doigt autour de la case visée : le sol nu. */
+/** La même image, sans ce qui prend le doigt autour de la case visée : le sol nu. (T2b-27, décision 272) Un flocon que tu tiens n'attire plus l'Appel : ôté, sauf sous le doigt. Forme d'avant : il restait. */
 function solNu(vue, [x0, y0], echelle) {
-  const R = Math.ceil(24 / echelle), nue = { ...vue, proprio: vue.proprio.slice(), structure: vue.structure.slice(), structures: vue.structures.slice().fill(0), coeurs: vue.coeurs.slice(), sitesOrgane: null };
+  const R = Math.ceil(24 / echelle), nue = { ...vue, proprio: vue.proprio.slice(), structure: vue.structure.slice(), structures: vue.structures.slice().fill(0), coeurs: vue.coeurs.slice(), gisements: vue.gisements.slice(), sitesOrgane: null };
+  for (let r = 0; r < F.GI_LIGNES; r++) if (vue.gisements[r * F.GI_LARGEUR + F.GI_NUMERO] >= 0 && gisementDe(vue, y0 * vue.W + x0) !== r && corpsTient(vue, r)) nue.gisements[r * F.GI_LARGEUR + F.GI_NUMERO] = F.VIDE;
   for (let k = 0; k < F.CO_LIGNES; k++) nue.coeurs[k * F.CO_LARGEUR + F.CO_X] = -1;
   for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(vue.W - 1, x0 + R); x++) { const i = y * vue.W + x; if (nue.proprio[i] === F.JOUEUR) nue.proprio[i] = F.PROPRIO_LIBRE; nue.structure[i] = 0; }
   return nue;
@@ -146,7 +148,8 @@ function solsPres(vue, camera, combien) {
   const choisir = t => { const n = Math.min(t.length, combien); return Array.from({ length: n }, (_, k) => t[Math.floor(k * t.length / n)]); }, loinDuCoeur = ([x, y]) => Math.hypot(x - cx, y - cy) * e >= 26; return [...choisir(l.filter(loinDuCoeur)), ...choisir(l.filter(q => !loinDuCoeur(q)))];
 }
 for (const nom of LIEUX) test(`T2b-26, ${nom} : [Appel ici] et le sol nu, au même endroit : la même commande, la même question ou le même refus ; grisé là où le sol nu refuse, et là seulement`, () => {
-  let fiches = 0, envois = 0, questions = 0, refus = 0; const genres = new Set();
+  let fiches = 0, envois = 0, questions = 0;   // (forme d'avant : cinq refus au moins ; ils étaient tous « ton corps y est déjà », vers un flocon tenu, que la décision 272 supprime)
+  const genres = new Set();
   for (const [tics, plein] of nom === 'eveil' ? [[800, false], [1000, true]] : [...(nom === 'carmin' ? [[1200, null]] : []), [1200, false], [2400, true]]) {   // `plein` : aucun Appel libre ; faux, un au moins ; null, la partie telle quelle. (Le Scripté gagne l'Éveil au tic 1 160)
     const b = page(nom, tics);
     if (plein === false && b.vue.jetons[F.JE_LIBRES] === 0) { b.soumettre({ type: 'rappeler', epingle: b.vue.epingles[F.EP_NUMERO] }); b.jouer(80); }   // un Appel libre
@@ -156,13 +159,16 @@ for (const nom of LIEUX) test(`T2b-26, ${nom} : [Appel ici] et le sol nu, au mê
       for (const [x, y] of l) { if (b.vue.jetons[F.JE_LIBRES] === 0) break; const c = { type: 'appeler', x, y, typeAppel: 'etendue' }; if (b.juger(c) === null) { b.soumettre(c); b.jouer(2); } } assert.equal(b.vue.jetons[F.JE_LIBRES], 0, `${nom} : aucun Appel libre`);
     }
     const { camera } = b.main(b.vue);
-    for (const c of solsPres(b.vue, camera, 40)) {
+    // (T2b-27) un flocon que tu touches sans le tenir attire vers sa case libre : l'image nue, qui n'a plus tes cases, ne peut pas le montrer ; flocon-tenu-t2b27 en juge, sur la vraie règle
+    const touches = []; for (let i = 0; i < b.vue.N; i++) { const r = b.vue.proprio[i] === F.JOUEUR ? gisementDe(b.vue, i) : -1; if (r >= 0 && !touches.includes(r) && !corpsTient(b.vue, r)) touches.push(r); }
+    const presDeTouche = ([x, y]) => touches.some(r => Math.hypot(b.vue.gisements[r * F.GI_LARGEUR + F.GI_X] - x, b.vue.gisements[r * F.GI_LARGEUR + F.GI_Y] - y) - 3 < 14 / camera.echelle);
+    for (const c of solsPres(b.vue, camera, 40).filter(q => !presDeTouche(q))) {
       const a = b.main(b.vue), m = `${nom}, ${plein ? 'aucun libre, ' : ''}${c}`; a.toucher(c); const e = a.ctl.etat(), genre = e.feuille?.genre ?? null;
       if (genre === null || genre === 'gisement' || e.loupe || e.feuille.sol?.premier !== true) { if (genre !== null && !['gisement', 'rivale', 'epingleRivale'].includes(genre) && !e.loupe) assert.fail(`${m} : la fiche ${genre} n'a pas d'Appel`); continue; }
       const f = a.feuille(), d = (f.decisions ?? [f.decision])[0]; assert.match(d.nom, /^appel(Flocon)?$/, m); const n = b.main(solNu(b.vue, c, camera.echelle)); n.toucher(c); if (n.ctl.etat().feuille?.genre === 'gisement') { n.ctl.bouton('appel'); }   // une colonie à toi, à l'aimant : le sol nu ouvre sa fiche, et son [Appel ici]
       assert.ok(n.ctl.etat().loupe === null || n.ctl.etat().loupe === undefined, m); const nu = n.sort(), refuse = JSON.parse(nu).refus !== null || JSON.parse(nu).dit !== null;
-      assert.equal(d.inactif === true, refuse, `${m} : ${nu}`); a.ctl.bouton(d.nom); assert.equal(a.sort(), nu, m); fiches++; genres.add(genre); if (JSON.parse(nu).soumis.length > 0) envois++; else if (JSON.parse(nu).question !== null) questions++; else if (refuse) refus++;
+      assert.equal(d.inactif === true, refuse, `${m} : ${nu}`); a.ctl.bouton(d.nom); assert.equal(a.sort(), nu, m); fiches++; genres.add(genre); if (JSON.parse(nu).soumis.length > 0) envois++; else if (JSON.parse(nu).question !== null) questions++; 
     }
   }
-  for (const [quoi, n, min] of [['fiches', fiches, 40], ['Appels partis', envois, 5], ['questions', questions, 10], ['refus', refus, 5]]) assert.ok(n >= min, `${nom} : ${n} ${quoi}`); assert.ok(genres.has('structure') && genres.has('coeur'), `${nom} : ${[...genres]}`);
+  for (const [quoi, n, min] of [['fiches', fiches, 40], ['Appels partis', envois, 5], ['questions', questions, 10]]) assert.ok(n >= min, `${nom} : ${n} ${quoi}`); assert.ok(genres.has('structure') && genres.has('coeur'), `${nom} : ${[...genres]}`);
 });

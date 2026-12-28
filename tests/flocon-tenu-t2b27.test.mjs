@@ -25,7 +25,7 @@ const banc = ([largeur, hauteur, genre], monde = scene(), notions = TOUT, o = {}
 const sous = (vue, camera, q, aimant) => { const e = versEcran(camera, q[0], q[1]), w = pointVise(camera, e.x, e.y); return cibleAppel(vue, w.x, w.y, camera.echelle, aimant, w); }, aimantDe = t => (t[2] === 'doigt' ? 14 : 3);
 /** Ce que vise un Appel au milieu de la case (x, y), ou au point donné. */
 const vise = (b, q, aimant) => sous(b.vue, b.camera, q.map(v => (Number.isInteger(v) ? v + 0.5 : v)), aimant);
-const ETENDUE = ([x, y]) => ({ x, y, typeAppel: 'etendue' }), A_COTE = [70, 55], TOUCHE = segment(68, 52, 69, 52);   // la case libre juste sous lui ; il n'est que touché
+const ETENDUE = ([x, y]) => ({ x, y, typeAppel: 'etendue' }), A_COTE = [70, 55];   // la case libre juste sous lui
 
 test('T2b-27 : à côté d\'un flocon que tu tiens, l\'Appel vise la case touchée ; libre, vide, tenu par une rivale ou touché en partie, le flocon attire comme avant', () => {
   for (const t of TAILLES) {
@@ -39,11 +39,11 @@ test('T2b-27 : à côté d\'un flocon que tu tiens, l\'Appel vise la case touch�
 });
 
 test('T2b-27 : un petit flocon est tenu quand ton corps a toutes ses cases ; touché en partie, il attire vers une case que ton corps n\'a pas', () => {
-  const croix = [[70, 52], [69, 52], [71, 52], [70, 51], [70, 53]], petit = { gisements: [flocon({ rayon: 1 })] };
+  const AU_BORD = [68, 52], croix = [[70, 52], [69, 52], [71, 52], [70, 51], [70, 53]], petit = { gisements: [flocon({ rayon: 1 })] };
   for (const t of DOIGTS) {
-    assert.deepEqual(vise(banc(t, scene(croix, petit)), [70, 55], 14), ETENDUE([70, 55]), `${t[0]} : ses cinq cases`);
+    assert.deepEqual(vise(banc(t, scene([AU_BORD, ...croix], petit)), [70, 55], 14), ETENDUE([70, 55]), `${t[0]} : ses cinq cases`);
     // quatre sur cinq, et la plus proche du doigt est à toi : la case libre du flocon, au plus près. Forme d'avant : ta case
-    const v = vise(banc(t, scene(croix.filter(([x]) => x !== 71), petit)), [70, 55], 14); assert.deepEqual(v, { x: 71, y: 52, typeAppel: 'gisement' }, `${t[0]} : quatre sur cinq`);
+    const v = vise(banc(t, scene([AU_BORD, ...croix.filter(([x]) => x !== 71)], petit)), [70, 55], 14); assert.deepEqual(v, { x: 71, y: 52, typeAppel: 'gisement' }, `${t[0]} : quatre sur cinq`);
   }
 });
 
