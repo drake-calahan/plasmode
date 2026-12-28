@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T3-6 (docs/v2/s1/lot-t3-6.md), sur le modèle de mutations-t33.mjs : l'écran de la décision 258.
-// V : le champ 62, où elle vient et ce que l'Objectif compte ; R : la rivale montrée ; S : les lignes, une à la fois, une fois par venue ; H : l'Objectif ; G : la carte ; N : les noms ; T : la rangée du gain au téléphone ; C : la croix d'une rupture ; E : l'outil de la borne de l'attente.
+// V : le champ 62, où elle vient et ce que l'Objectif compte ; R : la rivale montrée ; S : les lignes, une à la fois, une fois par venue ; H : l'Objectif ; G : la carte ; N : les noms ; T : la rangée du gain au téléphone ; C : la croix d'une rupture ; E : l'outil de la borne de l'attente ; J : le lieu et sa rivale (263) ; K : la dernière minute (267).
 // Relevé : docs/v2/s1/releves/t36-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t36.mjs <copie> [--json] [--seules=V1,S2,…]
@@ -17,6 +17,8 @@ const VE = 'src/logique/venues.js', TR = 'src/logique/trame.js', VR = 'src/inter
   champ = ['tests/venues-258.test.mjs'], ecran = ['tests/venues-ecran-258.test.mjs'], noms = ['tests/venues-ecran-258.test.mjs', 'tests/noms-flocon-t33.test.mjs'], rangee = ['tests/panneaux-249.test.mjs'], part = ['tests/couture-part-258.test.mjs'], GS = 'tools/sondes/gestes-t36.mjs', sonde = ['tests/sondes-t36.test.mjs'];
 const RV = 'src/logique/rivales/rivale.js', RC = 'src/logique/rivales/carmin.js', ES = 'src/logique/rivales/estimateurs.js', CH = 'src/logique/lieux/charger.js', LC = 'src/logique/lieux/carmin.json', LA = 'src/logique/lieux/contact.json',
   LS = 'tools/moteurs/lieux-s1.js', TA = 'src/interface/textes/acte2.js', TF = 'src/interface/textes/fins.js', ST = 'tools/sondes/carmin-t34.mjs', livre = ['tests/carmin-263.test.mjs'], sonde263 = ['tests/sondes-t36.test.mjs'];
+const OB = 'src/logique/lieux/objectifs-acte2.js', FS = 'src/interface/fin-stock.js', FT = 'src/interface/textes/fin-stock.js', RS = 'src/interface/ressenti.js', EJ = 'src/interface/ecran-j2.js', KT = 'src/interface/controle.js', PR = 'src/jeu/principal.js',
+  regle267 = ['tests/objectifs-acte2.test.mjs'], lieu267 = ['tests/carmin-267.test.mjs'], suivi267 = ['tests/fin-stock-267.test.mjs'], ecran267 = ['tests/fin-ecran-267.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // V : le champ 62
@@ -100,11 +102,45 @@ const MUTATIONS = [
   ['J23', 'le joueur en a trois', LC, '"jetonsJoueur": 4', '"jetonsJoueur": 3', livre],
   ['J24', 'le lieu d\'avant garde le flocon déplacé', LS, 'g.x = 80; g.y = 30;', '', livre],
   ['J25', 'le lieu d\'avant garde ses quatre Appels de joueur', LS, 'for (const c of [\'ordres\', \'jetonsJoueur\',', 'for (const c of [\'ordres\',', livre],
-  ['J26', 'le carnet dit encore 100 P', TA, 'À 0:00, il te faut 90 P en stock', 'À 0:00, il te faut 100 P en stock', livre],
-  ['J27', 'la carte de fin dit encore 100 P', TF, 'STOCK_CARMIN = 90', 'STOCK_CARMIN = 100', livre],
-  ['J28', 'le carnet ne dit plus [Piller]', TA, ', et [Piller] dans les 30 dernières secondes.\'', '.\'', livre],
+  ['J26', 'le carnet dit encore 100 P', TA, 'il te faut en même temps 75 P en stock', 'il te faut en même temps 100 P en stock', livre],
+  ['J27', 'la carte de fin dit encore 100 P', TF, 'STOCK_CARMIN = 75', 'STOCK_CARMIN = 100', livre],
+  ['J28', 'le carnet ne dit plus [Piller]', TA, ' À 1:00, [Piller] remplit ton stock.\'', '\'', livre],
   ['J29', 'la sonde lit le lieu d\'avant pour le lieu livré', ST, 'livre: d => { Object.assign(d, lieuCarminLivre()); }', 'livre: () => {}', sonde263],
   ['J30', 'le joueur simulé n\'a plus son cœur au lieu livré', ST, ' || lieu.aides.includes(\'deplacerCoeur\')', '', sonde263],
+  // K : la dernière minute (décision 267)
+  ['K1', 'jugé à 0:00 seulement, comme avant', OB, ' || (o.ouvre !== undefined && tic >= o.ouvre && cause === 1)', '', regle267],
+  ['K2', 'à 1:00, ce qui manque perd aussitôt', OB, 'tic >= o.ouvre && cause === 1)) issue', 'tic >= o.ouvre)) issue', regle267],
+  ['K3', 'une dernière minute après la fin se charge', CH, 'o.ouvre < o.a && ', '', regle267],
+  ['K4', 'le cran de départ du lieu ne se lit pas', CH, 'if (d.retenueDepart !== undefined) org.retenue.fill(d.retenueDepart);', '', lieu267],
+  ['K5', 'le joueur part encore à [Piller]', LC, '"retenueDepart": 1', '"retenueDepart": 2', lieu267],
+  ['K6', 'il faut encore 90 P', LC, '"quantite": 75', '"quantite": 90', lieu267],
+  ['K7', 'la dernière minute en dure deux', LC, '"ouvre": 4800', '"ouvre": 4200', lieu267],
+  ['K8', 'le lieu jugé en 264 garde le cran de 267', LS, 'delete d.retenueDepart; d.objectif', 'd.objectif', lieu267],
+  ['K9', 'le lieu d\'avant 263 garde le cran de 267', LS, ', \'retenueDepart\']) delete', ']) delete', lieu267],
+  ['K10', 'la page ne sait pas quand elle s\'ouvre', PG, '...(ob.ouvre === undefined ? null : { ouvre: ob.ouvre }),', '', ecran267],
+  ['K11', 'personne ne suit la dernière minute', RS, ' finStock.trame(vue);', '', ecran267],
+  ['K12', 'l\'Objectif n\'en dit rien', HU, 'p.conseil = derniere ? fin.texte : \'\';', 'p.conseil = \'\';', ecran267],
+  ['K13', 'la barre suit le stock du dernier pouls', HU, 'manque = ouverte ? fin.manque : Math.ceil(q - stock)', 'manque = Math.ceil(q - stock)', ecran267],
+  ['K14', 'le stock atteint trop tôt se dit tenu', HU, 'ob.ouvre === undefined || vue.tic >= ob.ouvre ? \'\' :', 'true ? \'\' :', ecran267],
+  ['K15', 'à 1:00, il se dit encore à juger', HU, ' || vue.tic >= ob.ouvre ? \'\'', ' ? \'\'', ecran267],
+  ['K16', 'la ligne mène à la Garde', HU, 'if (n >= 0) controle.bouton(\'conseilColonie\', n); else controle', 'controle', ecran267],
+  ['K17', 'l\'aperçu en cours reste sous la feuille', KT, 'feuille.numero === k) return true;\n        if (fantome) annuler();', 'feuille.numero === k) return true;', ecran267],
+  ['K18', 'la toucher deux fois oublie le cran pressé', KT, 'if (feuille !== null && feuille.genre === \'gisement\' && feuille.numero === k) return true;', '', ecran267],
+  ['K19', 'une colonie inconnue ouvre une feuille', KT, ' || colonieDe(vue, k) < 0) return false;\n        if (feuille !== null && feuille.genre === \'gisement\'', ') return false;\n        if (feuille !== null && feuille.genre === \'gisement\'', ecran267],
+  ['K20', 'la feuille ne dit pas la colonie la plus basse', HU, 'if (fin !== null && fin.feuille !== \'\') f.vu.push(fin.feuille);', '', ecran267],
+  ['K21', 'la ligne parle avant 1:00', FS, 'M.ouvert = tic >= ob.ouvre && ', 'M.ouvert = ', suivi267],
+  ['K22', 'l\'heure se dit de loin, où elle est fausse', FS, 'DITE = 8', 'DITE = 20', suivi267],
+  ['K23', '[Piller] se conseille à une colonie déjà basse', FS, 'HAUTE = 75', 'HAUTE = 0', suivi267],
+  ['K24', '[Piller] se conseille quand tout est pressé', FS, 'if (sien) pille = true; else { reste = true;', 'reste = true; if (sien) pille = true; else {', suivi267],
+  ['K25', 'la toucher ouvre toujours la plus basse', FS, 'M.ouvrir = M.sous || haut < 0 ? bas : haut;', 'M.ouvrir = bas;', suivi267],
+  ['K26', 'le débit se lit d\'une trame à l\'autre', FS, 'if (a >= FENETRE && a < age)', 'if (a > 0 && a < age)', suivi267],
+  ['K27', 'une partie reprise garde le débit d\'avant', FS, 'if (vue.tic < tic) vider();', '', suivi267],
+  ['K28', 'une colonie à 59,9 P se lit 60', FS, 'M.basse.p = Math.floor(p);', 'M.basse.p = Math.round(p);', suivi267],
+  ['K29', 'à 0:00, ce qui manquait est oublié', FS, 'if (tic < ob.ouvre) { M.manque = 0;', 'if (!M.ouvert) { M.manque = 0;', suivi267],
+  ['K30', 'la carte de fin ne dit pas ce qui manquait', TF, 'JUGEES.has(cause) ? causeFin(fin, SEUIL_COLONIE) : \'\'', 'false ? causeFin(fin, SEUIL_COLONIE) : \'\'', ecran267],
+  ['K31', 'elle ne dit que le stock quand les deux manquaient', FT, 'manque > 0 && sous ?', 'false ?', ecran267],
+  ['K32', 'elle écrit à côté le stock du dernier pouls', EJ, ' && (stock === null || !JUGEES.has(carte.cause))', '', ecran267],
+  ['K33', 'la page ne lui donne pas ce qui manquait', PR, 'stock: ressenti.modele.fin, ', '', ecran267],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
