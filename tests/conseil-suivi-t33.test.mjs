@@ -55,7 +55,8 @@ test('242 (c) : « Un site de ton corps est mûr » ne se lit plus quand il est 
   const file = lire('dedale', [{}, { evenements: [MUR()], site: vit }, {}, ...fois(6), { evenements: [MUR()], site: vit }, { site: vit }]);
   assert.deepEqual(file.dits.slice(6, 9), [null, null, null], 'aucune annonce d\'un site mort'); assert.equal(file.dits[9], 'dedale.siteMur');
   // à Carmin, c'est la Citerne qu'elle conseille
-  const carmin = cartes => lire('carmin', [...fois(7), { evenements: [MUR()], site: vit }, { site: [ETATS_SITE.mur, ...cartes] }]).dits.at(-1); assert.equal(carmin([3, 1]), 'carmin.siteMur'); assert.equal(carmin([3]), null);
+  // (refondu, lot T3-6, règle du directeur : son ouverture reste 12 s, le temps de lire ses mots. Forme d'avant : « fois(7) », ses 6 s passées)
+  const carmin = cartes => lire('carmin', [...fois(13), { evenements: [MUR()], site: vit }, { site: [ETATS_SITE.mur, ...cartes] }]).dits.at(-1); assert.equal(carmin([3, 1]), 'carmin.siteMur'); assert.equal(carmin([3]), null);
 });
 
 test('242 (c) : « Garde ce bras, ou rends-le » se tait quand ton bras n\'est plus au cul-de-sac', () => {

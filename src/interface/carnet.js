@@ -70,9 +70,12 @@ import { RANGEES } from './rangees.js';
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
 /**
- * (lot T3-6, vu sur la vraie page) Les lignes trop longues pour ces 6 s, et leur durée : trois mots par seconde. L'ouverture de La moisson en a trente-six, elle dit comment on gagne, et rien ne la redit avant 1:00.
+ * (lot T3-6, vu sur la vraie page) L'ouverture d'un lieu reste le temps de la lire : trois mots par seconde, 6 s au moins, 12 s au plus. Elle dit comment on gagne ; les 35 mots de celle de La moisson partaient au bout de 6 s.
+ * Les autres lignes gardent leurs 6 s : une phrase qui dit un événement n'attend son tour que PERIME, et une ligne plus longue la ferait taire.
  */
-export const DUREES_LONGUES = Object.freeze({ 'carmin.debut': 12 });
+export const DUREE_OUVERTURE = 12;
+const MOT = /[\p{L}\p{N}]/u;
+export const dureeOuverture = texte => Math.min(DUREE_OUVERTURE, Math.max(DUREE_LIGNE, Math.ceil(texte.split(/\s+/).filter(m => MOT.test(m)).length / 3)));
 /**
  * (T2b-2, décision 260 a, 6) Combien de tics de jeu une phrase qui dit un événement peut attendre son tour, sous une bulle, une feuille ou une autre phrase : passé cela elle ne sort plus, et ne revient pas.
  * Vu par deux joueurs neufs : « Tu as paré Azur » douze secondes après, « Ton Appel s'est éteint » vingt-trois. Une phrase qui a une vérité (`tient`) n'a pas d'âge : elle se relit.
@@ -492,7 +495,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}, tantQue = TANT_
   const successions = [];
   let premiere = true, courante = null;
   // (lot U1b, U1-6) la ligne affichée : sa définition, le tic de son événement ; son texte est relu à chaque trame, réécrit seulement quand il change
-  let couranteDef = null, couranteNe = 0, derniereVue = null;
+  let couranteDef = null, couranteNe = 0, derniereVue = null, duree = DUREE_LIGNE;
   // le texte d'une ligne vivante relu dans la dernière trame lue (à sa sortie, même entre deux trames, et à chaque trame)
   function relire() {
     if (courante === null || derniereVue === null || !suivie(couranteDef)) return;
@@ -508,6 +511,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}, tantQue = TANT_
     while (courante === null && file.length > 0) {
       const l = file.shift(); if (!sort(l)) { declenchees.delete(l.id); continue; }
       courante = { id: l.id, voix: l.voix, texte: l.texte, debut: temps };
+      duree = ancrages[l.id]?.debut === true ? dureeOuverture(l.texte) : DUREE_LIGNE;
       couranteDef = l.def; couranteNe = l.ne;
       relire();
       if (courante !== null) historique.push(courante);
@@ -516,8 +520,8 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}, tantQue = TANT_
   // (260 a, 6) la ligne revient après une bulle, une feuille ou une annonce : la même règle
   function reprendre(temps) { if (courante !== null && perimee(couranteDef, couranteNe)) { declenchees.delete(courante.id); courante = null; montrer(temps); } }
   function avancer(temps) {
-    while (courante !== null && temps >= courante.debut + (DUREES_LONGUES[courante.id] ?? DUREE_LIGNE)) {
-      const fin = courante.debut + (DUREES_LONGUES[courante.id] ?? DUREE_LIGNE);
+    while (courante !== null && temps >= courante.debut + duree) {
+      const fin = courante.debut + duree;
       courante = null;
       montrer(fin);
     }

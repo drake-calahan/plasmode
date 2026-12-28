@@ -154,9 +154,11 @@ const MUTATIONS = [
   // le lieu jugé en 264, dans les sondes
   ['K43', 'la sonde joue le lieu livré pour le lieu jugé', ST, 'Object.assign(d, avant267(lieuCarminLivre()));', 'Object.assign(d, lieuCarminLivre());', sonde263],
   ['K44', 'la place livre demande encore 90 P', 'tools/sondes/carmin-t36.mjs', 'livre: { livre: 1, but: 75 }', 'livre: { livre: 1, but: 90 }', sonde263],
-  ['K45', 'l\'ouverture de La moisson part au bout de 6 s', 'src/interface/carnet.js', "DUREES_LONGUES = Object.freeze({ 'carmin.debut': 12 })", 'DUREES_LONGUES = Object.freeze({ })', lieu267],
-  ['K46', 'toute ligne reste 12 s', 'src/interface/carnet.js', 'temps >= courante.debut + (DUREES_LONGUES[courante.id] ?? DUREE_LIGNE)', 'temps >= courante.debut + 12', lieu267],
-  ['K47', 'la ligne d\'après se croit partie six secondes plus tôt', 'src/interface/carnet.js', 'const fin = courante.debut + (DUREES_LONGUES[courante.id] ?? DUREE_LIGNE);', 'const fin = courante.debut + DUREE_LIGNE;', lieu267],
+  ['K45', 'l\'ouverture part au bout de 6 s', 'src/interface/carnet.js', 'ancrages[l.id]?.debut === true ? dureeOuverture(l.texte) : DUREE_LIGNE', 'DUREE_LIGNE', lieu267],
+  ['K46', 'toute ligne suit ses mots', 'src/interface/carnet.js', 'ancrages[l.id]?.debut === true ? dureeOuverture(l.texte) : DUREE_LIGNE', 'dureeOuverture(l.texte)', lieu267],
+  ['K47', 'la ligne d\'après se croit partie six secondes plus tôt', 'src/interface/carnet.js', 'const fin = courante.debut + duree;', 'const fin = courante.debut + DUREE_LIGNE;', lieu267],
+  ['K48', 'une ouverture sans fin', 'src/interface/carnet.js', 'Math.min(DUREE_OUVERTURE, Math.max(', 'Math.min(60, Math.max(', lieu267],
+  ['K49', 'la ponctuation compte pour un mot', 'src/interface/carnet.js', '.filter(m => MOT.test(m))', '', lieu267],
   ['K40', 'presser [Piller] déplace les boutons sous le doigt', HU, 'fin !== null && fin.suit ? 2 : 1', '1', ecran267],
 ];
 

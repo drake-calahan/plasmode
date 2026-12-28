@@ -66,6 +66,6 @@ test('une ouverture reste le temps de la lire : trois mots par seconde, 6 s au m
     [['detour.debut', 16, 6], ['contact.debut', 27, 9], ['lampe.debut', 15, 6], ['dedale.debut', 18, 6], ['carmin.debut', 35, 12]]);
   assert.deepEqual([dureeOuverture('Un'), dureeOuverture(Array(19).fill('mot').join(' ')), dureeOuverture(Array(60).fill('mot').join(' ')), dureeOuverture('un : deux ' + Array(16).fill('mot').join(' '))], [DUREE_LIGNE, 7, 12, 6]);
   // la suivante attend qu'elle finisse, et part à cet instant, même si l'image d'après vient tard ; elle, 6 s, ses 22 mots compris
-  const c = creerCarnetActe2({ lieu: 'carmin' }); c.trame(trame([{ type: EVENEMENTS.gisementAtteint, a1: 7, a2: 1, a3: 0 }]), 0, { notions: ['retenue'] }); c.avancer(40);
-  assert.deepEqual(c.historique.slice(0, 3).map(h => [h.id, h.debut]), [['carmin.debut', 0], ['carmin.colonie.aparte', 12], ['carmin.colonie.conseil', 18]]); assert.equal(c.ligne(), null);
+  const c = creerCarnetActe2({ lieu: 'carmin' }); c.trame(trame([{ type: EVENEMENTS.gisementAtteint, a1: 7, a2: 1, a3: 0 }]), 0, { notions: ['retenue'] }); c.avancer(23.9);
+  assert.deepEqual(c.historique.slice(0, 3).map(h => [h.id, h.debut]), [['carmin.debut', 0], ['carmin.colonie.aparte', 12], ['carmin.colonie.conseil', 18]]); assert.equal(c.ligne().id, 'carmin.colonie.conseil'); c.avancer(24); assert.equal(c.ligne(), null);
 });
