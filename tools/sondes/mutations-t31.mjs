@@ -100,7 +100,7 @@ const MUTATIONS = [
   ['R17', 'l\'Objectif ne dit plus ce qui reste', HU, 'p.etape = sortie && sortie.pas > 0 ? ETAPE_SORTIE(sortie.pas) : \'\';', 'p.etape = \'\';', rep],
   ['R18', 'la page ne sait pas où est la sortie', PA, 'lieu.objectif.type === \'sortie\' ? lieu.objectif.zone : null,', 'lieu.objectif.type === \'rien\' ? lieu.objectif.zone : null,', rep],
   // L : la ligne et la feuille
-  ['L1', 'sous une feuille, la ligne monte sur la carte, comme avant', LB, 'return bulle !== null || feuille ? null : dite;', 'return bulle !== null ? null : dite;', rep],
+  ['L1', 'sous une feuille, la ligne monte sur la carte, comme avant', LB, 'return bulle !== null || feuille ? null : carnet.ligne();', 'return bulle !== null ? null : carnet.ligne();', rep],
   ['L2', 'sous une feuille, elle se perd au lieu d\'attendre', LB, ': feuille && dite?.presse !== true;', ': false;', rep],
   ['L3', 'la ligne d\'une coupe attend et se dit après coup', LB, ': feuille && dite?.presse !== true;', ': feuille;', rep],
   ['L4', 'la page ne dit pas à la ligne qu\'une feuille est ouverte', JP, 'ligneDuBas(carnet, bulleVue, temps, acteII && ((!!etat.feuille && !(etat.feuille.genre === \'bilan\' && revenuMonte(d))) || !!etat.question), arrete(etat))', 'ligneDuBas(carnet, bulleVue, temps, false, arrete(etat))', rep],
