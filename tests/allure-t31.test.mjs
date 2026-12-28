@@ -1,7 +1,7 @@
 // J3, lot T3-1 (décisions 242 a 4 et 243) : trois joueurs neufs ont gagné le dédale, et aucun n'a su par l'écran que son cœur était trop lent, ni pourquoi. Dès que ton premier cœur a son ordre :
 //   (1) un seul compte de pas : celui du chemin qu'il suit, jusqu'à la première cellule de dehors, à l'Objectif, à sa flèche, à sa feuille et à l'aperçu ; avant, le plus court chemin à pied (137 affichés, 152 à marcher) ;
 //   (2) l'Objectif dit son allure et sa cause : « Cœur lent : ton bras prend le sucre… », « Ton bras est arrivé… », « Ton cœur court : 1 pas par seconde. », ou qu'il attend, ou qu'il est coupé ; plié, au moins son début ;
-//   (3) (retiré, décision 254 c, 3, lot T3-5 : « Sorti dans 1 min 20 », au rythme de ses trois derniers pouls, n'était juste que 41 à 56 fois sur cent ; tests/verite-t35.test.mjs dit que l'heure ne s'écrit plus) ;
+//   (3) (retiré, décision 254 c, 3, lot T3-5 : « Sorti dans 1 min 20 », au rythme de ses trois derniers pouls, n'était juste que 47 fois sur cent ; tests/verite-t35.test.mjs dit que l'heure ne s'écrit plus) ;
 //   (4) sa feuille dit la même chose, et le choix avec son prix : [Garde Forte] ; au menu Pouls, chaque Garde dit ce qu'elle fait.
 // Mutations qui doivent faire échouer ces essais : tools/sondes/mutations-t31.mjs (S, A, H et G).
 import test from 'node:test';
