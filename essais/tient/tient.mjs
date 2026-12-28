@@ -1,0 +1,5 @@
+// tient.mjs plan:graine … : le joueur ne choisit jamais ; combien dure la première merci, et ce qui la lève
+const D = 'file:///tmp/autre/'; const { mesurerPlan } = await import(D + 'tools/sondes/joueurs-207.mjs'), { mondeDe } = await import(D + 'src/jeu/partie.js');
+for (const a of (await import('node:fs')).readFileSync(new URL('./mercis.txt', import.meta.url), 'utf8').trim().split('\n').filter((x, i) => i % +process.argv[3] === +process.argv[2])) { const [plan, g, t] = a.split(':'); let ouvre = -1, c0 = 0, dit = null, perdu = -1, m0 = 0, s0 = 0;
+  mesurerPlan(plan, +g, { fin: +t + 190, relever: (P, ev) => { const m = mondeDe(P); for (const e of ev) { if (e.org !== 2) continue; if (e.type === 'coeurAMerci' && ouvre < 0) { ouvre = m.tic; const c = m.organismes[2].etat.coeurs[0].cellule; m0 = m.m[c]; s0 = m.reserve[0][c]; } if (e.type === 'coeurPerdu' && ouvre >= 0 && perdu < 0) perdu = m.tic - ouvre; if (e.type === 'merciLeve' && ouvre >= 0 && dit === null) dit = m.tic - ouvre; } } });
+  console.log(a, 'ouverte', ouvre, 'matiere', m0.toFixed(3), 'sucre', s0.toFixed(1), 'levee apres', dit, 'coeur perdu apres', perdu); }
