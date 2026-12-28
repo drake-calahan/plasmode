@@ -148,7 +148,7 @@ function solsPres(vue, camera, combien) {
   const choisir = t => { const n = Math.min(t.length, combien); return Array.from({ length: n }, (_, k) => t[Math.floor(k * t.length / n)]); }, loinDuCoeur = ([x, y]) => Math.hypot(x - cx, y - cy) * e >= 26; return [...choisir(l.filter(loinDuCoeur)), ...choisir(l.filter(q => !loinDuCoeur(q)))];
 }
 for (const nom of LIEUX) test(`T2b-26, ${nom} : [Appel ici] et le sol nu, au même endroit : la même commande, la même question ou le même refus ; grisé là où le sol nu refuse, et là seulement`, () => {
-  let fiches = 0, envois = 0, questions = 0;   // (forme d'avant : cinq refus au moins ; ils étaient tous « ton corps y est déjà », vers un flocon tenu, que la décision 272 supprime)
+  let fiches = 0, envois = 0, questions = 0, deRivale = 0;   // (forme d'avant : cinq refus au moins ; ils étaient tous « ton corps y est déjà », vers un flocon tenu, que la décision 272 supprime)
   const genres = new Set();
   for (const [tics, plein] of nom === 'eveil' ? [[800, false], [1000, true]] : [...(nom === 'carmin' ? [[1200, null]] : []), [1200, false], [2400, true]]) {   // `plein` : aucun Appel libre ; faux, un au moins ; null, la partie telle quelle. (Le Scripté gagne l'Éveil au tic 1 160)
     const b = page(nom, tics);
@@ -166,9 +166,12 @@ for (const nom of LIEUX) test(`T2b-26, ${nom} : [Appel ici] et le sol nu, au mê
       const a = b.main(b.vue), m = `${nom}, ${plein ? 'aucun libre, ' : ''}${c}`; a.toucher(c); const e = a.ctl.etat(), genre = e.feuille?.genre ?? null;
       if (genre === null || genre === 'gisement' || e.loupe || e.feuille.sol?.premier !== true) { if (genre !== null && !['gisement', 'rivale', 'epingleRivale'].includes(genre) && !e.loupe) assert.fail(`${m} : la fiche ${genre} n'a pas d'Appel`); continue; }
       const f = a.feuille(), d = (f.decisions ?? [f.decision])[0]; assert.match(d.nom, /^appel(Flocon)?$/, m); const n = b.main(solNu(b.vue, c, camera.echelle)); n.toucher(c); if (n.ctl.etat().feuille?.genre === 'gisement') { n.ctl.bouton('appel'); }   // une colonie à toi, à l'aimant : le sol nu ouvre sa fiche, et son [Appel ici]
+      // (T2b-28, décision 278 a) la partie du Scripté va plus loin, Azur est à côté : ton corps ôté, l'aimant du sol nu prend Azur ou son épingle, et ne dit rien de l'Appel. Forme d'avant : aucun cas, Azur était loin
+      { const z = n.ctl.etat(), azur = q => q?.genre === 'rivale' || q?.genre === 'epingleRivale'; if (azur(z.feuille) || (z.loupe?.candidats ?? []).some(azur)) { deRivale++; continue; } }
       assert.ok(n.ctl.etat().loupe === null || n.ctl.etat().loupe === undefined, m); const nu = n.sort(), refuse = JSON.parse(nu).refus !== null || JSON.parse(nu).dit !== null;
       assert.equal(d.inactif === true, refuse, `${m} : ${nu}`); a.ctl.bouton(d.nom); assert.equal(a.sort(), nu, m); fiches++; genres.add(genre); if (JSON.parse(nu).soumis.length > 0) envois++; else if (JSON.parse(nu).question !== null) questions++; 
     }
   }
+  assert.ok(deRivale * 10 <= fiches, `${nom} : ${deRivale} cas où Azur prend le sol nu, pour ${fiches} fiches`);
   for (const [quoi, n, min] of [['fiches', fiches, 40], ['Appels partis', envois, 5], ['questions', questions, 10]]) assert.ok(n >= min, `${nom} : ${n} ${quoi}`); assert.ok(genres.has('structure') && genres.has('coeur'), `${nom} : ${[...genres]}`);
 });
