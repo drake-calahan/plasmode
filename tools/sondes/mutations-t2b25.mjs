@@ -56,7 +56,7 @@ const MUTATIONS = [
   ['C7', 'à côté de la croix, [Appel ici] reste derrière', CT, 'premier: aCote && surLeSol(', 'premier: false && surLeSol(', ici],
   ['C8', 'à côté d\'une épingle en route, le sol n\'est pas gardé', CT, 'return effet(() => { ouvrirAttendue(due); garderSol(w, camera.echelle); });', 'return effet(() => ouvrirAttendue(due));', ici],
   ['C9', 'le bouton d\'une fiche de ton corps ne répond pas', CT, "(feuille.sol?.premier === true && (feuille.genre !== 'gisement'", "(false && (feuille.genre !== 'gisement'", ici],
-  ['C10', 'grisé, il répond quand même', CT, 'const non = refusIci(); if (non !== null) {', 'const non = refusIci(); if (false) {', nu],
+  ['C10', 'grisé, il répond quand même', CT, 'const non = refusIci(); if (non !== null) return direNon(non);', 'const non = refusIci();', nu],
   ['C11', 'toute fiche est grisée quand le sol nu refuserait', CT, 'vue === null || feuille?.sol?.premier !== true ? null : appelDeFiche(vue, feuille), c =', 'vue === null || !feuille?.sol ? null : appelDeFiche(vue, feuille), c =', ici],
   ['C12', 'un Appel qui revient grise le bouton', CT, 'return sort === null && !appelsQuiRestent() ? SANS_APPEL : null;', 'return libres() <= 0 ? SANS_APPEL : null;', ici],
   ['C13', 'le presser pendant l\'attente d\'une destination envoie l\'Appel', CT, 'const s = vue === null || feuille === null ? null : appelDeFiche(vue, feuille); if (s === null || s.nom !== nom) return false;', 'const s = vue === null || feuille === null ? null : appelDeFiche(vue, { sol: feuille.sol }); if (s === null || s.nom !== nom) return false;', ici],

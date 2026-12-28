@@ -18,13 +18,13 @@ const MUTATIONS = [
   // P : comme le sol nu
   ['P1', 'sans Appel libre, le bouton est grisé, comme avant', CT, 'return sort === null && !appelsQuiRestent() ? SANS_APPEL : null;', 'return sort === null ? SANS_APPEL : null;', nu],
   ['P2', 'tous tes Appels en train de partir, il ne l\'est pas', CT, 'return sort === null && !appelsQuiRestent() ? SANS_APPEL : null;', 'return null;', nu],
-  ['P3', 'la règle n\'est pas lue', CT, 'iciLu = juger(commandeAppel(auCoeur(c)), null) ?? null;', 'iciLu = null;', nu],
-  ['P4', 'sans Appel libre, un refus de la règle ne grise plus', CT, "if (iciLu !== null && (sort === 'part' || iciLu.raison !== RAISONS.aucunJeton)) return iciLu;", "if (iciLu !== null && sort === 'part') return iciLu;", nu],
-  ['P5', 'le « aucun Appel » de la règle grise', CT, "if (iciLu !== null && (sort === 'part' || iciLu.raison !== RAISONS.aucunJeton)) return iciLu;", 'if (iciLu !== null) return iciLu;', nu],
+  ['P3', 'la règle n\'est pas lue', CT, 'lu.non = juger(commandeAppel(auCoeur(c)), null) ?? null;', 'lu.non = null;', nu],
+  ['P4', 'sans Appel libre, un refus de la règle ne grise plus', CT, "if (lu.non !== null && (sort === 'part' || lu.non.raison !== RAISONS.aucunJeton)) return lu.non;", "if (lu.non !== null && sort === 'part') return lu.non;", nu],
+  ['P5', 'le « aucun Appel » de la règle grise', CT, "if (lu.non !== null && (sort === 'part' || lu.non.raison !== RAISONS.aucunJeton)) return lu.non;", 'if (lu.non !== null) return lu.non;', nu],
   ['P6', '[Appel au flocon] ne voit pas l\'épingle qui l\'appelle déjà', CT, "(nom === 'appelFlocon' ? lireAppel(c) :", '(false ? lireAppel(c) :', nu],
   ['P7', 'refusé par la règle, il ne dit rien', CT, 'if (non.cle === undefined) return refuserIci(COMMANDES.appeler, non.raison, non.detail); dire(non.cle); return false;', 'if (non.cle !== undefined) dire(non.cle); return false;', nu],
   ['P8', 'tous tes Appels en train de partir, le presser ne dit rien', CT, 'dire(non.cle); return false; }', 'return false; }', nu],
-  ['P9', 'la fiche dit le refus de la règle, pas les mots du sol nu', AI, 'refusIci.cle !== undefined ? texteGeste(refusIci) : texteRefus(COMMANDES.appeler, refusIci.raison, refusIci.detail)', 'texteRefus(COMMANDES.appeler, refusIci.raison ?? 4, refusIci.detail)', nu],
+  ['P9', 'la fiche dit le refus de la règle, pas les mots du sol nu', AI, 'non.cle !== undefined ? texteGeste(non) : texteRefus(COMMANDES.appeler, non.raison, non.detail)', 'texteRefus(COMMANDES.appeler, non.raison ?? 4, non.detail)', nu],
   // E : l'Éveil
   ['E1', 'à l\'Éveil, le sol n\'est pas gardé', CT, "doigtSol !== null && (!j2 || ouverte('appel'));", "doigtSol !== null && j2 && ouverte('appel');", nu],
   ['E2', 'à l\'Éveil, le bouton ne répond pas', CT, "if (!j2 && (nom === 'appel' || nom === 'appelFlocon')) return appelerDeFiche(nom);", '', nu],
@@ -35,7 +35,7 @@ const MUTATIONS = [
   ['E7', 'à l\'Éveil, à côté d\'une épingle, [Lever] s\'en va', AI, 'autres = m.decisions ?? (m.decision ? [m.decision] : []);', 'autres = m.decisions ?? [];', nu],
   ['E8', 'à l\'Éveil, [Lever] se montre deux fois', EJ, 'if (decisionJ1 && (m.boutons || m.feuille?.decisions !== undefined)) montrer(decisionJ1, false);', 'if (decisionJ1 && m.boutons) montrer(decisionJ1, false);', nu],
   // L : la relecture
-  ['L1', 'la règle est relue à chaque image', CT, 'if (cle !== iciCle) { iciCle = cle; iciLu = juger(', 'if (true) { iciCle = cle; iciLu = juger(', nu],
+  ['L1', 'la règle est relue à chaque image', CT, 'if (cle !== lu.cle) { lu.cle = cle; lu.non = juger(', 'if (true) { lu.cle = cle; lu.non = juger(', nu],
   ['L2', 'la règle n\'est lue qu\'une fois', CT, 'const cle = `${Math.floor(vue.tic / 10)} ${partis.length}', 'const cle = `${partis.length}', nu],
   ['L3', 'un Appel de plus ou de moins ne la relit pas', CT, '${partis.length} ${libres()} ${c.x} ${c.y} ${c.typeAppel}', '${partis.length} ${c.x} ${c.y} ${c.typeAppel}', nu],
   // D : ta colonie, à l'aimant de la fiche d'une autre chose
