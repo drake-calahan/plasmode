@@ -31,3 +31,10 @@ test('fumée : le joueur qui regarde l\'écran (joueur-258.mjs, décision 258 d)
   assert.ok(r.coupes.length > 0 && r.coupes.every(c => ['colonie', 'flocon', 'pont', 'rien'].includes(c.vise[0]) && c.vise[1] >= 0), JSON.stringify(r.coupes));
   assert.equal(placeDe('mi+ecarts+garde').garde, 1); assert.equal(placeDe('mi+ailleurs'), null);
 });
+
+test('tools/sondes/gestes-t36.mjs : le journal rejoué en entier rend la partie jouée, au dixième de P, gagnée ou perdue, et aucun ordre n\'y tombe (256 (b) 3)', () => {
+  // (4827 : des épingles posées par [Remplacer] naissent un pouls après leur ordre ; sept ordres suivants tombaient, et la partie gagnée à 93 P se rejouait perdue à 57,7. 4836 : perdue à l'examen faute de stock, elle se lisait à 0 P)
+  const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/gestes-t36.mjs', '4827,4836', '--places', 'unmi+garde+prix0', '--temoin'], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr);
+  const L = r.stdout.trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual(L.map(x => x.graine), [4827, 4836]);
+  for (const x of L) assert.deepEqual([x.rejoue, x.rejoueGagne, x.tombes], [x.stock, x.gagne, 0], JSON.stringify(x)); assert.ok(L[0].gagne === 1 && L[0].stock > 90 && L[1].gagne === 0 && L[1].stock > 40, JSON.stringify(L));
+});
