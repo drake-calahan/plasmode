@@ -87,16 +87,18 @@ test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni u
     assert.equal(fleches(pageDe(g2, { l, h, boites: [prise(vide, 67, 20, 67 + 60 * Math.max(1, vide.d.e) / vide.camera.echelle, 90)] })).length, 0, `${l} : elle est loin de ce qu'elle juge`);
   }
 });
-test('208 b, 2 et 206 b, 3 : la flèche passe avant ce qui n\'est qu\'à Azur : son cœur, une part à elle ou ce qu\'elle mange lui laisse la place, et ne la couvre pas (vu à L04)', () => {
-  let cedees = 0;
+// (refondu, décision 260 a, 4 : son losange ne quitte plus son cœur, et c'est la flèche qui se met à côté de lui. Forme d'avant : il lui laissait la place, et se promenait)
+test('208 b, 2, 206 b, 3 et 260 a, 4 : la flèche passe avant ce qui n\'est qu\'à Azur, une part à elle ou ce qu\'elle mange ; son cœur, lui, reste où il est, et elle ne le couvre pas (vu à L04)', () => {
+  let cote = 0;
   for (const [l, h] of TAILLES) for (let y = 48; y <= 60; y += 2) for (let x = 70; x <= 78; x += 2) {
-    const v = (contacts, tic) => lire([], { tic, gisements: [], taches: [], s1: { vivres: [x, y, 60, 32, 0, 0] }, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (a, b) => contacts.find(c => c[0] === a && c[1] === b)?.[2] ?? 0 } });
-    const signes = creerSignes(), un = pageDe(v([], 300), { l, h, signes }).signes.pose.map(o => ({ ...o }))[0], deux = pageDe(v([[66, 52, 1]], 310), { l, h, signes, tenu: 5 }).signes.pose, [f] = deux.filter(o => o.genre === 'combat'), [seule] = fleches(pageDe(v([[66, 52, 1]], 310), { l, h })), ou = `${l}, son cœur en ${x}, ${y}`;
+    const v = (contacts, tic, X = x, Y = y) => lire([], { tic, gisements: [], taches: [], s1: { vivres: [X, Y, 60, 32, 0, 0] }, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (a, b) => contacts.find(c => c[0] === a && c[1] === b)?.[2] ?? 0 } });
+    const signes = creerSignes(), un = pageDe(v([], 300), { l, h, signes }).signes.pose.map(o => ({ ...o })).find(o => o.genre === 'coeurAzur'), deux = pageDe(v([[66, 52, 1]], 310), { l, h, signes, tenu: 5 }).signes.pose, [f] = deux.filter(o => o.genre === 'combat'), [seule] = fleches(pageDe(v([[66, 52, 1]], 310), { l, h })), ou = `${l}, son cœur en ${x}, ${y}`;
     assert.deepEqual([f.x, f.y].map(Math.round), [seule.x, seule.y].map(Math.round), `${ou} : la flèche se range derrière un signe d'Azur`);
-    for (const o of deux) if (o !== f) assert.ok(Math.abs(o.x - f.x) >= (o.l + f.l) / 2 || Math.abs(o.y - f.y) >= (o.h + f.h) / 2, `${ou} : ${o.genre} couvre la flèche`);
-    if (un && Math.abs(un.x - f.x) < (un.l + f.l) / 2 && Math.abs(un.y - f.y) < (un.h + f.h) / 2) cedees++;
+    const k = deux.find(o => o.genre === 'coeurAzur'); if (un) { assert.ok(k, ou); assert.deepEqual([k.x, k.y], [un.x, un.y], `${ou} : il n'a pas bougé`); const u = Math.max(0, Math.abs(k.x - f.x) - f.l / 2), w = Math.max(0, Math.abs(k.y - f.y) - f.h / 2); assert.ok(u + w >= k.demi, `${ou} : elle le couvre`); }
+    for (const o of deux) if (o !== f && o !== k) assert.ok(Math.abs(o.x - f.x) >= (o.l + f.l) / 2 || Math.abs(o.y - f.y) >= (o.h + f.h) / 2, `${ou} : ${o.genre} couvre la flèche`);
+    const [libre] = fleches(pageDe(v([[66, 52, 1]], 310, 84, 68), { l, h })); if (Math.hypot(libre.x - f.x, libre.y - f.y) > 2) cote++;
   }
-  assert.ok(cedees > 3, `${cedees}`);
+  assert.ok(cote > 3, `${cote}`);
 });
 test('204-4 : sans les couleurs, la flèche d\'Azur se distingue encore : une queue fendue ; la tienne est droite', () => {
   const [sienne] = tracees(pageDe(lire([[66, 52, 1]]))), [tienne] = tracees(pageDe(lire([[67, 52, 1]]))); assert.equal(tienne.n, 7); assert.equal(sienne.n, 8);

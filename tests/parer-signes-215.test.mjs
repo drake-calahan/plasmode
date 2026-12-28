@@ -72,9 +72,15 @@ test('215 (d) : une autre coupe s\'annonce au tic où tu as paré : son alerte d
   const d = avecAnnonces(creerCarnet()); d.commencer?.(0); d.annoncer({ cle: 'coupe', texte: A, presse: true, tient: () => true }, 1); d.annoncer({ cle: 'coupe', texte: 'Touche les ciseaux : ta Lame la pare.', presse: true, tient: () => true }, 2); d.avancer(9); assert.notEqual(d.ligne()?.texte, A);
 });
 
-test('215 (d) et 220 : les ciseaux près de son cœur, le doigt sur eux tranche ; l\'annonce finie, le même toucher ouvre sa feuille', () => {
-  const COEUR = [68, 52, 200, 3, 0, 0], joue = o => { const signes = creerSignes(), d = doigt(vue({ s1: { vivres: COEUR }, ...o }), { page: { signes } }); return d.toucher(d.ecran(...PORTEE)); };
-  assert.deepEqual(joue({}).soumis.map(c => c.type), ['couper']); const fini = joue({ annonce: false }); assert.deepEqual([fini.soumis, fini.etat.feuille?.genre], [[], 'rivale']);
+// (refondu, décision 260 a, 4 : sur le losange, c'est lui ; les ciseaux sont dessinés hors de lui. Forme d'avant : la cellule de la coupe, sous le losange, tranchait)
+test('215 (d), 220 et 260 (a, 4) : les ciseaux contre son cœur se dessinent hors de lui, et le doigt sur eux tranche ; sur le losange, sa feuille, que la coupe soit annoncée ou non', () => {
+  const COEUR = [68, 52, 200, 3, 0, 0];
+  for (const taille of TAILLES) for (const genre of ['souris', 'doigt']) {
+    const page = o => { const signes = creerSignes(), d = doigt(vue({ s1: { vivres: COEUR }, ...o }), { taille, genre, page: { signes } }), de = g => signes.pose.find(q => q.genre === g); return { d, c: de('coupeAzur'), l: de('coeurAzur') }; }, { d, c, l } = page({}), ou = `${taille[0]}, ${genre}`;
+    assert.ok(Math.abs(c.x - l.x) >= (c.l + l.l) / 2 || Math.abs(c.y - l.y) >= (c.h + l.h) / 2, `${ou} : les ciseaux et leur mot ne touchent pas le losange`);
+    const r = d.toucher([c.x, c.y]); assert.deepEqual([r.soumis.map(q => q.type), r.etat.feuille], [['couper'], null], ou);
+    for (const [q, m] of [[d, l], [page({ annonce: false }).d, l]]) { const t = q.toucher([m.x, m.y]); assert.deepEqual([t.soumis, t.etat.feuille?.genre], [[], 'rivale'], ou); }
+  }
 });
 test('215 (d) et 206 : toucher leur signe, écarté de la cellule, fait le même geste ; sans Appel libre, rien ne part et la ligne dit pourquoi', () => {
   for (const genre of ['souris', 'doigt']) for (const libres of [1, 0]) {
