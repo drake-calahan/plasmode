@@ -234,9 +234,10 @@ Le lieu change de fin (décision 267) : dès 1:00, il se gagne à la première s
 **Toutes les bornes sont tenues.** « Le lieu vit » reste manqué (§ 5).
 
 - **Le nouveau est à quatre parties du plafond.** Sur les graines de réglage il en gagnait 82.
-- **Les 14 défaites manquent toutes de stock**, avec les deux colonies au-dessus de 60 P.
+- **À 0:00, les 14 défaites manquent toutes de stock**, de 44 à 52 P le plus souvent, avec les deux colonies au-dessus de 60 P.
 - **61 victoires sur 86 tombent à la première seconde de la dernière minute**, 80 dans les trois premières. Un joueur neuf la jouera sans doute plus longtemps ; ce n'est pas mesuré.
-- Depuis le code jugé, deux phrases du lieu ont changé (§ 16), aucune règle.
+- Depuis le code jugé, deux phrases du lieu ont changé (§ 16) et l'ouverture reste plus longtemps (§ 14) ; aucune règle.
+- Le relevé lit le stock juste après l'examen du lieu : il peut dire 74 P là où l'examen en a compté 75.
 
 Relevé : `releves/t36-rejugement.jsonl`.
 
@@ -260,6 +261,7 @@ Relevé : `releves/t36-rejugement.jsonl`.
 - **L'heure « sous 60 P dans 6 s » ne paraît que dans les 8 dernières secondes.** Là, elle est juste à 2 s près 98 fois sur 100. De plus loin, non.
 - **Le stock dit est celui de la seconde.** Le P stocké du bandeau date du dernier pouls : sous [Piller], il a jusqu'à 15 P de retard.
 - **Au téléphone, presser [Piller] déplaçait les trois boutons sous le doigt**, une seconde après : la ligne neuve passait à deux lignes à côté de la pause. Sa place est maintenant gardée d'avance.
+- **L'ouverture ne se lisait pas.** Ses 36 mots partaient au bout de 6 s, et le Carnet ne les garde pas. Elle reste 12 s, trois mots par seconde. Les ouvertures des autres lieux gardent 6 s ; celle de Premier contact a 32 mots, et je ne l'ai pas touchée.
 - **Ce suivi coûte 0,4 µs par trame**, sur un tic de 660 à 900.
 - **Un défaut d'avant reste, au téléphone couché** (844 × 390) : la Menace couvre une partie de la feuille ouverte, dont cette ligne. Il est dans tous les lieux qui ont une Menace.
 
@@ -300,3 +302,22 @@ Graines 4801 à 4900, au code du lieu. Par paires : parties gagnées en plus, pu
 - **Pourquoi 75 P et pas plus** : dès 80 P, qui ne presse jamais gagne 0. Le chemin de la Citerne se fermerait. À 100 P, qui presse a besoin d'elle : 73 avec, 59 sans.
 
 Relevé des § 9, 15 et 16 : `releves/t36-fin.jsonl`.
+
+## 17. Mutations, suite, et ouvrir le lieu
+
+- **124 mutations, toutes prises**, au code final : `releves/t36-mutations.jsonl`. Huit mutations de listes voisines, dont le motif ou l'essai a bougé, rejouées : prises.
+- **Deux essais d'avant changent avec le départ à [Récolter]**, l'ancienne forme citée : le Scripté n'a plus à régler le cran, et la partie de la graine 1 a une petite part séparée de plus. La politique à l'écran presse une fois [Récolter], déjà choisi, sur chaque colonie : ce toucher ne change rien.
+- **Ouvrir le lieu dans la page** : `node server.js`, puis `http://127.0.0.1:47821/index.html?banc&campagne=1&lieu=carmin&graine=7`. Sans `banc`, la page refuse encore Carmin : il attend sa sortie (`LIEUX_BANC_ACTE_II`, src/jeu/page.js).
+
+**Les trente premières secondes**, vues à 1400 × 966 et à 390 × 844, sans toucher à rien :
+
+| temps | ce que l'écran montre |
+|---|---|
+| avant | la carte « Acte II · Jour 7 · Carmin. Que gardes-tu, sachant que ça pourrit ? », [Commencer] |
+| 0 s | l'Objectif : « Stocke 75 P. 2 colonies à plus de 60 P. Manque 75 P. Temps restant 9:00 » ; la Menace : « Carmin : raids dans 6:00 » |
+| 1 à 13 s | l'ouverture : « Dès 1:00, il te faut en même temps 75 P en stock... » |
+| 6 s | le premier pouls : 12 P, dont 1 pourrit ; l'Objectif passe à « Manque 63 P » |
+| 13 à 23 s | la bulle « Un flocon caché. Pose un Appel ici pour le voir. », et un cadre sur la carte |
+| 30 s | 8 P ; sans Appel, « ton corps attend » |
+
+![La sixième seconde, à 1400 × 966, 1024 × 768 et 390 × 844](captures/t3-6/ouverture.jpg)

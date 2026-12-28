@@ -95,3 +95,19 @@ test('fumée : tools/sondes/fin-t36.mjs — sur le lieu jugé en 264, la même p
   assert.deepEqual(avec.fil.filter(f => f[0] <= 534), sans.fil.filter(f => f[0] <= 534), 'jusqu\'à 0:06, la même partie'); assert.ok(avec.coupes.length > 0);
   const [x] = jouer('livre', `sud-f60h75b65k-${J}`), oui = f => f[0] >= 480 && f[1] >= 75 && f[2] > 60, k = x.fil.findIndex(oui); assert.equal(x.gagne, 1); assert.ok(k >= 0 && k === x.fil.length - 1, `gagnée à ${x.tic}, vraie dès ${x.fil[k]?.[0]}`); assert.equal(x.fil[k][0] * 10, x.tic);
 });
+
+// ---------------------------------------------------------------- le rejugement et les mutations, relus dans leurs relevés
+const releve = n => readFileSync(new URL(`../docs/v2/s1/releves/${n}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+test('268 (b) : le relevé du rejugement tient chaque borne écrite avant sa lecture ; et une de ses parties, rejouée au lieu livré, finit au même tic avec le même stock (graine 5512)', () => {
+  const L = releve('t36-rejugement'), [nouveau, temoin, pare, cran, presse, attend] = L; assert.equal(L.length, 6);
+  for (const l of L) { assert.deepEqual([l.graines, l.depart, l.gagne.length], ['5501-5600', '[Récolter]', 100], l.quoi); assert.equal([...l.gagne].filter(c => c === '1').length, l.gagnees, l.quoi); }
+  assert.deepEqual(L.map(l => l.gagnees), [86, 84, 49, 64, 64, 0]);
+  assert.ok(nouveau.gagnees >= 60 && nouveau.gagnees <= 90); assert.equal(attend.gagnees, 0); assert.ok(nouveau.gagnees - pare.gagnees >= 10 && nouveau.gagnees - cran.gagnees >= 10); assert.ok(presse.gagnees >= 40);
+  assert.ok([...presse.gagne].every((c, k) => c === '0' || nouveau.gagne[k] === '1'), 'presser [Piller] ne perd aucune partie que ne pas le presser gagne'); assert.match(temoin.quoi, /sans borne/);
+  const q = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/fin-t36.mjs', '5512-5512', '--lieu', 'livre', '--jeux', nouveau.jeu], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(q.status, 0, q.stderr); const x = JSON.parse(q.stdout.trim().split('\n')[0]);
+  assert.deepEqual([x.gagne, x.tic, ...x.fil.at(-1).slice(1)], [1, 4860, nouveau.stock[11], nouveau.basse[11]]); assert.deepEqual([nouveau.gagne[11], nouveau.tic[11]], ['1', 4860]);
+});
+test('fumée : tools/sondes/mutations-t36.mjs — chaque mutation trouve son endroit une fois, et son texte muté se lit ; son relevé les a toutes, prises', () => {
+  const r = spawnSync(process.execPath, ['tools/sondes/mutations-t36.mjs', '.', '--verifier', '--json'], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stdout.slice(-400)); const L = r.stdout.trim().split('\n').map(l => JSON.parse(l)), M = releve('t36-mutations');
+  assert.ok(L.every(l => l.motifs === 1)); assert.deepEqual(M.map(m => m.id), L.map(m => m.id)); assert.ok(M.every(m => m.prise && !m.invalide));
+});
