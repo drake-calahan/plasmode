@@ -15,6 +15,7 @@ import { estimer, nouveauCandidat, preparerEstimateurs } from '../src/logique/ri
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 import { avancerPartie, choisirCarte, creerPartie, etatPartie, evenements, mondeDe, soumettreJoueur } from '../src/jeu/partie.js';
 import { stockCompte } from '../src/logique/lieux/objectifs-acte2.js';
+import { mourir } from '../src/logique/corps.js';
 import { populationColonie } from '../src/logique/retenue.js';
 import * as S1 from '../tools/moteurs/lieux-s1.js';
 import { jouerRaid, evsDe, CARMIN } from './aides/raid.mjs';
@@ -27,9 +28,10 @@ const avec = plus => ({ ...lire('carmin'), ...plus }), sans = (...cles) => { con
 
 // ---------------------------------------------------------------- (1) l'Appel gardé
 /** Les Appels que la rivale de ce lieu peut proposer avec `libres` Appels libres, au tic 4. */
-function appels(lieu, libres) {
+function appels(lieu, libres, plus = null) {
   const m = chargerLieu(lieu, { graine: 1 }), o = m.organismes[2]; m.tic = 4;
   o.etat.jetons.forEach((j, a) => { j.etat = a < libres ? 0 : 1; j.fin = 5000; });
+  if (plus !== null) plus(m);
   const n = candidatsRivale(m, 2); return listeCandidats(m).slice(0, n).filter(c => [G.appelGisement, G.appelEtendue, G.appelFlair].includes(c.genre)).length;
 }
 
@@ -87,7 +89,15 @@ test('256 (a) : son raid n\'a qu\'une coupe, annoncée six secondes avant comme 
     const R = jouerRaid({ graine, monter: s => { s.monde.etatJ2.lieu.coupeAnnoncee = 1; } }), a = evsDe(R, 'raidAnnonce')[0].tic, c = ciseaux(R).filter(t => t >= a && t <= a + 420);
     assert.deepEqual(c, [a + 180], `graine ${graine} : une annonce, à la Poussée`);
     assert.ok(coupes(R).filter(t => t > a && t <= a + 420).length <= 1, `graine ${graine} : une coupe au plus`);
+    // (parée, le raid n'essaie même plus de couper : sa coupe d'avant, à la Morsure, tombait au tic même de la coupe annoncée ; une coupe par pouls au plus, elle était donc refusée, et seul ce refus la montre)
+    const P = jouerRaid({ graine, monter: s => { const m = s.monde; m.etatJ2.lieu.coupeAnnoncee = 1; m.etapes.unshift({ nom: 'parade', periode: 1, phase: 0, fonction: () => { if (m.tic === a + 200) mourir(m, s.carmin, s.carmin.etatJ2.coupe.porteuse); } }); } });
+    assert.deepEqual([evsDe(P, 'annonceTombee').map(x => x.tic), coupes(P), evsDe(P, 'refus').filter(x => x.e.org === CARMIN)], [[a + 200], [], []], `graine ${graine} : la cellule qui porte sa coupe morte, son raid ne coupe rien`);
   }
+});
+test('256 (a) : l\'Appel promis à une coupe annoncée n\'est plus libre : elle ne le donne à rien d\'autre avant qu\'elle parte', () => {
+  const promis = m => { const l = m.organismes[2].etatJ2.telegraphes[0]; l.genre = G.coupeEtrangere; l.cible = 1; l.tEffet = 64; };
+  assert.ok(appels(avec({ appelDeCoupe: 0 }), 1) > 0, 'rien d\'annoncé'); assert.equal(appels(avec({ appelDeCoupe: 0 }), 1, promis), 0, 'une coupe annoncée, un seul Appel : il est pris');
+  const d = avec({ appelDeCoupe: 0 }); delete d.coupeAnnoncee; assert.ok(appels(d, 1, promis) > 0, 'là où ses coupes ne se parent pas, comme avant');
 });
 
 // ---------------------------------------------------------------- (3) le lieu livré est le lieu jugé
