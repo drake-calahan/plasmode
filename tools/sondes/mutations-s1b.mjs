@@ -57,7 +57,7 @@ const MUTATIONS = [
   // décision 153
   ['M1', 'un texte dit 5 s au lieu de 6', A1, 'Prive-la de flocons, 6 s de suite : à ta merci, choisis', 'Prive-la de flocons, 5 s de suite : à ta merci, choisis', merci],
   ['M2', 'l\'état du siège tiré du compte', HU, '(V[VO_SIEGE] & VO_ASSIEGEE) !== 0', '(V[VO_PRESSION] | 0) > 0', merci],
-  ['M3', 'les cellules visibles prises au champ 47', HU, 'vu ? cellulesAzurVues(vue) : 0', 'vu ? V[VO_RESTE] | 0 : 0', merci],
+  ['M3', 'l\'autre voie sans son état', HU, 'p.etape = vu ? autreVoie(vue, mange) : w.etape;', 'p.etape = w.etape;', merci],   // (motif refondu, décision 260 d)
   ['M4', 'la mort d\'Azur attendue de l\'événement seul', VE, '(mort || (vue.voies && vue.voies[VO_RESTE] === 0))', 'mort', merci],
   ['M5', 'la bulle de début redonne la Morsure comme voie', A1, 'Prive-la de flocons, 6 s de suite : à ta merci, choisis', "Mords-la jusqu'à son cœur : à ta merci, choisis", merci],
 ];
