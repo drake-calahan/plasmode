@@ -1,0 +1,3 @@
+mkdir -p out av; git fetch -q --depth 1 origin 2122eff12ccff4810457e0a476a4b98624cc9320 && git archive 2122eff12ccff4810457e0a476a4b98624cc9320 | tar -x -C av; cp tools/sondes/noms-corps-274.mjs av/tools/sondes/
+seq 1 8 | xargs -P 4 -I{} bash -c "node tools/sondes/noms-corps-274.mjs --lieux eveil --tailles 390x844,360x740,412x915,823x707 --graines {} > out/n-{}.txt; cd av; node tools/sondes/noms-corps-274.mjs --lieux eveil --tailles 390x844,360x740,412x915,823x707 --graines {} > ../out/a-{}.txt"
+grep -h '^{' out/n-*.txt > out/c-r3-noms-eveil.jsonl; grep -h '^{' out/a-*.txt > out/c-av29-noms-eveil.jsonl; wc -l out/c-*.jsonl; for f in out/c-*.jsonl; do echo "== $f"; node tools/sondes/noms-corps-274.mjs --resumer $f; done
