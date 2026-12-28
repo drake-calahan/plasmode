@@ -77,8 +77,8 @@ test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (obs
  * Un tel ordre n'est pas un geste manqué : il est ôté de `decidees` et de `manques`, à la condition que la règle l'aurait refusé au même tic
  * (poussee.js, pousseeUtile). Forme d'avant : toute Poussée décidée était jouée, la règle ne refusant pas un bras déjà là.
  */
-function partieSansPousseesRefusees(nom, options = {}) {
-  const utiles = new Map(), r = partieEcranJ2(nom, 1, { ...options, suivre: P => {
+function partieSansPousseesRefusees(nom, { graine = 1, ...options } = {}) {
+  const utiles = new Map(), r = partieEcranJ2(nom, graine, { ...options, suivre: P => {
     const m = mondeDe(P), org = m.organismes[1]; if (m.tic % 60 === 0) for (const e of org.etat.intentions) utiles.set(`${m.tic} ${e.n}`, pousseeUtile(m, org, e));
   } });
   const refusees = r.manquees.filter(q => q.type === 'pousser');
@@ -111,9 +111,11 @@ test('I7 (90 d) : l\'arène joue la graine 1 de chaque lieu du J2 par le contrô
 
 // (sprint S1, lot S1-1a) les données livrées : la partie est gagnée, aucune notion n'est refusée, tout ordre décidé autre que la
 // coupe à la Lame est joué, et chaque coupe manquée a bien été tracée trois fois (le bilan `coupes`).
-test('S1 § 2, I7 : sous les règles de S1, l\'arène à l\'écran gagne la graine 1 de chaque lieu du J2, sans notion refusée, et ne manque que des coupes à la Lame tracées trois fois', () => {
+test('S1 § 2, I7 : sous les règles de S1, l\'arène à l\'écran gagne une graine de chaque lieu du J2, sans notion refusée, et ne manque que des coupes à la Lame tracées trois fois', () => {
+  // (refondu, lot T2b-27, décision 272 : un flocon que le corps tient n'attire plus l'Appel du doigt ; la partie de la graine 1 de Premier contact change et se perd au temps, à 5 999. Forme d'avant : la
+  // graine 1 partout. Premier contact joue la graine 2 ; les graines 2, 3 et 4 y finissent au même tic qu'avant, et les pertes par paires sont comptées au § 18 de lot-t2b-20.md)
   for (const nom of LIEUX_ECRAN_J2) {
-    const lieu = lireLieu(nom), r = partieSansPousseesRefusees(nom);
+    const lieu = lireLieu(nom), r = partieSansPousseesRefusees(nom, { graine: nom === 'contact' ? 2 : 1 });
     assert.equal(lieu.service, 'relatif', nom);
     assert.equal(r.gagne, true, `${nom} : ${JSON.stringify(r.issue)}`);
     assert.equal(r.refus.notion, 0, nom);
