@@ -3490,6 +3490,7 @@ export const STYLE = `
 .hud .menace { padding: 3px 8px; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); overflow: hidden; }
 .hud .menace.u1 { height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(92, 20, 10, 0.92); border: 2px solid #ff6a4d; border-radius: 10px; line-height: 1.3; overflow: visible; }
 .hud .menace[data-genre="merci"] { pointer-events: auto; cursor: pointer; touch-action: manipulation; }   /* (262) il rouvre « Dévorer ou épargner ? », et cela se voit (194 c) */
+.hud .menace[data-genre="merci"]:not(.u1) { min-height: 44px; }
 .hud .menace[data-genre="merci"]:not(.u1)::after, .hud .menace[data-genre="merci"] .titre::after { content: "›"; margin-left: 6px; color: #ffd27a; font-weight: 700; }
 .hud .menace.u1 .kicker { display: block; color: #ff6a4d; font-size: var(--t, 14px); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
 .hud .menace.u1 .titre { display: block; color: #fff1ec; font-size: var(--t-gros, 18px); line-height: calc(22px * var(--e, 1)); font-weight: 700; }
@@ -3559,6 +3560,7 @@ export const STYLE = `
 .hud .feuille-j2[data-forme="portrait"][data-u1="1"] section.vu { flex: 1 0 100%; }
 .hud .feuille-j2[data-forme="portrait"][data-u1="1"] section.decision { order: 2; }
 .hud .feuille-j2[data-cartes="1"] { flex-wrap: wrap; row-gap: 8px; align-content: flex-start; }
+.hud .feuille-j2[data-cartes="1"][data-serre="1"] { row-gap: 3px; padding-top: 4px; }
 .hud .feuille-j2[data-cartes="1"] h3, .hud .feuille-j2[data-cartes="1"] section.pourquoi { display: none; }
 .hud .feuille-j2[data-cartes="1"] section.vu, .hud .feuille-j2[data-cartes="1"] section.decision { flex: 1 0 100%; }
 .hud .feuille-j2[data-cartes="1"] section.decision > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
