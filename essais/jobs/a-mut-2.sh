@@ -1,1 +1,0 @@
-bash essais/outils/mut3.sh 6e728e84d7dd72842e9a114340896238d256d93a neuves2 "t2b28:E1,E2,E3,E4,E5,E6,E7,E8,E9,L1,L2,P1,P2,P3,P4,P5,P6"
