@@ -1,0 +1,2 @@
+bash essais/outils/par4.sh k-presse-5201 5201 5250 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/commande-t36.mjs G-G --regles livre --jeux sud-relais-t78-d30-pare-coud-fuit-s90-relie-va-tranche
+bash essais/outils/par4.sh k-temoin-5201 5201 5250 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/commande-t36.mjs G-G --regles livre --jeux sud-f60h75b65k-relais-t78-d30-pare-coud-fuit-s90
