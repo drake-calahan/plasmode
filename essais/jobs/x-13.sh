@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh j-anc70-4801 4801 4850 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/fin-t36.mjs G-G --jeux sud-phrase-relais-t78-d30-l70-pare-coud-fuit-juste-s90 --joueurs ecran
