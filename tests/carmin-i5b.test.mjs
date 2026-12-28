@@ -166,7 +166,7 @@ test('I5-carmin-b (5), D6 : la Lampe ne prend pas le panneau Menace tant qu\'un 
 // une trame de Carmin : 10 cellules du joueur à 2 P (CP_STOCK), un cœur de 12 P ; les colonies 7 et 8 vues (N 80 et 50) ;
 // l'objectif de type stock au champ 44, son progrès logique 457 (la moitié stock, la moitié colonies)
 function vueStock({ colonies = [80, 50], stock = 2, tresorP = 12, tic = 600, progres = 457 } = {}) {
-  const gis = [{ numero: 0, x: 8, y: 2, reste: 100, rayon: 2 }, { numero: 7, x: 8, y: 5, reste: 0, rayon: 2 }, { numero: 8, x: 4, y: 5, reste: 0, rayon: 2 }];
+  const gis = [{ numero: 0, x: 8, y: 2, reste: 100, rayon: 2 }, { numero: 7, x: 8, y: 5, reste: 0, rayon: 2, tenu: true }, { numero: 8, x: 4, y: 5, reste: 0, rayon: 2, tenu: true }];   // (T3-6, décision 279 d : tenues ; forme d'avant : sans `tenu`)
   return creerLecteur().lire(fabriquerTrame({
     carte: CARTE, tic, revele: true, gisements: gis, coeurs: [{ x: 1, y: 1, tresor: [10, tresorP, 0], plafond: [120, 60, 0] }],
     j3: { cellulesP: () => [0, 0, stock], retenue: [null, ...colonies.map(n => [1, 4, n, 80, -1, 4])], objectifActe: [7, progres, 0, 75, 0, 0, 0, 5400] },   // (décision 267 ; avant, 90, et 100 et 7 200 avant la 263)

@@ -66,8 +66,11 @@ test('263 : la place jugée, écrite en nombres, est le lieu jugé en 264, champ
   // (la sonde ouvre [Cœur] parmi les notions, le lieu parmi ses aides, comme Premier contact : le chargeur les ouvre ensemble)
   course.notions = course.notions.filter(n => n !== 'deplacerCoeur'); course.aides.push('deplacerCoeur');
   // (décision 267 ; forme d'avant : course est le lieu livré)
-  const juge = T34.lieuDe('juge264'), livre = T34.lieuDe('livre'); assert.deepEqual(course, juge); assert.deepEqual([livre.retenueDepart, livre.objectif], [1, { ...juge.objectif, quantite: 75, ouvre: 4800 }]);
-  const { retenueDepart, ...reste } = livre; assert.deepEqual({ ...reste, objectif: juge.objectif }, juge); assert.deepEqual(livre, JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8')));
+  const juge = T34.lieuDe('juge264'), livre = T34.lieuDe('livre'); assert.deepEqual(course, juge);
+  // (décision 279 a : les cinq règles de commande, au lieu livré seulement. Forme d'avant : le lieu livré ne différait que du but, de l'heure et du cran)
+  assert.deepEqual(T34.COMMANDE_279.map(c => [livre[c], juge[c]]), [['relatif', undefined], [300, undefined], [300, undefined], [1, undefined], [5, undefined]]);
+  assert.deepEqual([livre.retenueDepart, livre.objectif], [1, { ...juge.objectif, quantite: 75, ouvre: 4800 }]);
+  const { retenueDepart, ...reste } = livre; for (const c of T34.COMMANDE_279) delete reste[c]; assert.deepEqual({ ...reste, objectif: juge.objectif }, juge); assert.deepEqual(livre, JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8')));
   assert.equal(T34.lieuDe('base').objectif.quantite, 100);
   // (et « course » avec cette place, le chemin des sondes des gestes et des signes, est le même lieu)
   try { for (const n of ['livre', 'juge264']) { process.env.PLACES = JSON.stringify(placeDe(n)); assert.deepEqual(T34.lieuDe('course'), T34.lieuDe(n), n); assert.equal(placeDe(n).but, T34.lieuDe(n).objectif.quantite, n); } } finally { if (avant === undefined) delete process.env.PLACES; else process.env.PLACES = avant; }
@@ -93,18 +96,21 @@ test('fumée : tools/sondes/fin-t36.mjs — sur le lieu jugé en 264, la même p
   const [avec, sans] = jouer('juge264', `sud-e6-${J},sud-${J}`); assert.deepEqual([avec.gagne, sans.gagne], [1, 0]); assert.ok(avec.stock > 90 && sans.stock > 70 && sans.stock < 80, `${avec.stock} ${sans.stock}`);
   for (const x of [avec, sans]) { assert.deepEqual(x.fil.at(-1), [540, Math.floor(x.stock), Math.floor(Math.min(...x.n))]); assert.ok(x.fil.every(f => f.length === 3 && f[1] >= 40 && f[2] >= 40)); }
   assert.deepEqual(avec.fil.filter(f => f[0] <= 534), sans.fil.filter(f => f[0] <= 534), 'jusqu\'à 0:06, la même partie'); assert.ok(avec.coupes.length > 0);
-  const [x] = jouer('livre', `sud-f60h75b65k-${J}`), oui = f => f[0] >= 480 && f[1] >= 75 && f[2] > 60, k = x.fil.findIndex(oui); assert.equal(x.gagne, 1); assert.ok(k >= 0 && k === x.fil.length - 1, `gagnée à ${x.tic}, vraie dès ${x.fil[k]?.[0]}`); assert.equal(x.fil[k][0] * 10, x.tic);
+  const [x] = jouer('livre', `sud-f60h75b65k-${J}`), oui = f => f[0] >= 480 && f[1] >= 75 && f[2] > 60, fin = x.fil.at(-1); assert.equal(x.gagne, 1); assert.equal(fin[0] * 10, x.tic);
+  // (refondu, décision 279 a : cette partie gagne maintenant à 4 810 avec 75,009 P, comptés à la fin du tic ; la sonde lit au début, 74,7. Une seconde plus tôt, il manquait 4 P. Forme d'avant : la dernière ligne, et elle seule, à 75 P au moins)
+  assert.ok(fin[1] >= 74 && fin[2] > 60 && !x.fil.slice(0, -1).some(oui), JSON.stringify(x.fil.slice(-3)));
 });
 
 // ---------------------------------------------------------------- le rejugement et les mutations, relus dans leurs relevés
 const releve = n => readFileSync(new URL(`../docs/v2/s1/releves/${n}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
-test('268 (b) : le relevé du rejugement tient chaque borne écrite avant sa lecture ; et une de ses parties, rejouée au lieu livré, finit au même tic avec le même stock (graine 5512)', () => {
+test('268 (b) : le relevé du rejugement tient chaque borne écrite avant sa lecture ; et une de ses parties, rejouée au lieu de ce jour-là, finit au même tic avec le même stock (graine 5512)', () => {
   const L = releve('t36-rejugement'), [nouveau, temoin, pare, cran, presse, attend] = L; assert.equal(L.length, 6);
   for (const l of L) { assert.deepEqual([l.graines, l.depart, l.gagne.length], ['5501-5600', '[Récolter]', 100], l.quoi); assert.equal([...l.gagne].filter(c => c === '1').length, l.gagnees, l.quoi); }
   assert.deepEqual(L.map(l => l.gagnees), [86, 84, 49, 64, 64, 0]);
   assert.ok(nouveau.gagnees >= 60 && nouveau.gagnees <= 90); assert.equal(attend.gagnees, 0); assert.ok(nouveau.gagnees - pare.gagnees >= 10 && nouveau.gagnees - cran.gagnees >= 10); assert.ok(presse.gagnees >= 40);
   assert.ok([...presse.gagne].every((c, k) => c === '0' || nouveau.gagne[k] === '1'), 'presser [Piller] ne perd aucune partie que ne pas le presser gagne'); assert.match(temoin.quoi, /sans borne/);
-  const q = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/fin-t36.mjs', '5512-5512', '--lieu', 'livre', '--jeux', nouveau.jeu], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(q.status, 0, q.stderr); const x = JSON.parse(q.stdout.trim().split('\n')[0]);
+  // (décision 279 a, c : ce jugement ne vaut plus pour le lieu livré, qui a pris cinq règles ; il se relit sur le lieu qu'il jugeait. Forme d'avant : `--lieu livre`)
+  const q = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/fin-t36.mjs', '5512-5512', '--lieu', 'avant279', '--jeux', nouveau.jeu], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(q.status, 0, q.stderr); const x = JSON.parse(q.stdout.trim().split('\n')[0]);
   assert.deepEqual([x.gagne, x.tic, ...x.fil.at(-1).slice(1)], [1, 4860, nouveau.stock[11], nouveau.basse[11]]); assert.deepEqual([nouveau.gagne[11], nouveau.tic[11]], ['1', 4860]);
 });
 test('fumée : tools/sondes/mutations-t36.mjs — chaque mutation trouve son endroit une fois, et son texte muté se lit ; son relevé les a toutes, prises', () => {

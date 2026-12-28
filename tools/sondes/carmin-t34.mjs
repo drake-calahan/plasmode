@@ -28,7 +28,7 @@ import { perteCellule } from '../../src/logique/tissu.js';
 import { FACTEUR_C_CITERNE } from '../../src/logique/organes/organes.js';
 import { prendrePiochePassable } from '../automates/pioche-passable.mjs';
 import { lieuCarmin, lieuCarminLivre } from '../verif-carmin.mjs';
-import { avant267 } from '../moteurs/lieux-s1.js';
+import { avant267, COMMANDE_279 } from '../moteurs/lieux-s1.js';
 import { partieEcranActe2 } from '../verifier-ecran.mjs';
 import { cibleGisement, creerMemoireCarmin, politiqueCarmin } from '../../src/interface/automates/politique-carmin.js';
 import { coupeAnnoncee, parade } from '../../src/interface/parer.js';
@@ -159,7 +159,7 @@ function placer(d, p) {
   for (const k in p) if (faire[k] !== undefined) faire[k](p[k]); else Object.assign(d.gisements[k], p[k]);
 }
 /** Les règles de commande que Carmin tient de Premier contact (décision 279 a). */
-export const COMMANDE_279 = Object.freeze(['service', 'usure', 'usureMorsure', 'appelDroit', 'tresorMinJoueur']);
+export { COMMANDE_279 };
 /**
  * Les règles : ce qu'elles changent aux données du lieu. `usure`, `usureMorsure`, `appelDroit` et « D'abord » ne valent que sous le service relatif : elles le portent.
  * `coeur` ouvre [Cœur] ; `coeurFixe` et `coeurCourt` le portent, parce que sans lui le cœur qui attend un ordre n'en recevrait jamais.

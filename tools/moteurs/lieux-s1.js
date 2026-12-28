@@ -30,13 +30,16 @@ export function avant253(lieu) {
   return d;
 }
 
+/** (Lot T3-6, décision 279 a) Les règles de commande que La moisson a prises à Premier contact : les formes d'avant ne les ont pas. */
+export const COMMANDE_279 = Object.freeze(['service', 'usure', 'usureMorsure', 'appelDroit', 'tresorMinJoueur']);
+
 /**
  * (Lot T3-6, décision 267) Une copie de Carmin tel qu'il a été jugé en 264 : 90 P à 0:00, et à 0:00 seulement, un joueur qui part à [Piller]. La partie jugée 4901 et les relevés du jugement s'y rejouent ; un autre lieu
  * est rendu tel quel.
  */
 export function avant267(lieu) {
   if (lieu.nom !== 'carmin') return lieu;
-  const d = JSON.parse(JSON.stringify(lieu)); delete d.retenueDepart; d.objectif = { type: 'stock', k: 1, quantite: 90, colonies: 60, a: 5400 };
+  const d = JSON.parse(JSON.stringify(lieu)); for (const c of ['retenueDepart', ...COMMANDE_279]) delete d[c]; d.objectif = { type: 'stock', k: 1, quantite: 90, colonies: 60, a: 5400 };
   return d;
 }
 
@@ -48,7 +51,7 @@ export function avant263(lieu) {
   if (lieu.nom !== 'carmin') return lieu;
   const d = JSON.parse(JSON.stringify(lieu)), sucre = { 0: 23, 1: 55, 2: 55 };
   for (const g of d.gisements) { if (sucre[g.numero] !== undefined) g.parCellule = sucre[g.numero]; if (g.numero === 5) { g.x = 80; g.y = 30; } }
-  for (const c of ['ordres', 'jetonsJoueur', 'coeurFixe', 'coeurCourt', 'coupeAnnoncee', 'appelDeCoupe', 'prixCoupe', 'retenueDepart']) delete d[c];
+  for (const c of ['ordres', 'jetonsJoueur', 'coeurFixe', 'coeurCourt', 'coupeAnnoncee', 'appelDeCoupe', 'prixCoupe', 'retenueDepart', ...COMMANDE_279]) delete d[c];
   d.aides = d.aides.filter(n => !['tenir', 'relier', 'deplacerCoeur'].includes(n)); d.curiositeDepart = 1;
   for (const r of d.rivales) { r.jetons = 4; delete r.curiositeDepart; }
   d.fin = 7210; d.objectif = { type: 'stock', k: 1, quantite: 100, colonies: 60, a: 7200 }; d.objectifVariante = { type: 'stock', k: 1, quantite: 90, colonies: 60, a: 5400 };
