@@ -71,7 +71,7 @@ Aucune borne ne casse. Les 27 mercis s'étaient ouvertes entre 0:05 et 0:00, et 
 - Mutations : table `tools/sondes/mutations-t2b23.mjs`, 93 (R 8, D 7, V 11, L 15, C 14, F 11, H 27), toutes prises ; six survivaient au premier passage, un essai de plus les prend. 35 d'avant, dont le code ou l'essai a changé, refaites : toutes prises. Relevé : `releves/t2b-23-mutations.jsonl`.
 - Les essais d'avant qui lisaient une phrase ou une règle changée sont refaits, et disent leur forme d'avant : `objectifs` (à ta merci à 0:00, la fin attend), `verite-194` (les phrases neuves de la carte), `ui-u1` (les deux voies au panneau, et son champ `retenu`), et ceux des phrases du panneau et des signes. La sonde `verite-sucre-203` connaît les phrases neuves : aucun compte faux sur la partie relue. Le journal `tests/donnees/j2-campagne-g1.json` est réenregistré : seule la dernière seconde de Premier contact y change, même issue, même tic.
 - La page « Les signes » montre le sol haché avec le tracé même de la carte (plaies.js, `hacherSol`).
-- @@SUITE@@
+- Suite entière au banc distant, sur ce code (seuls ce rapport et le registre ont changé depuis) : `verifier` et `construire` à 0, 5 467 essais, 5 461 passent. Les six échecs sont les dettes déjà admises : `tresor` l. 167, `emergence` l. 125, 242 et 254, `coupe` l. 28 et 141.
 
 ## 5. Ce qui n'est pas réglé
 
