@@ -1,0 +1,1 @@
+cp -r . ../copie && rm -rf ../copie/essais && node tools/sondes/mutations-260.mjs ../copie --json --seules=A1,A2,A3,A4,A5,A6,A7,A8,A9,A10,A11,R1 > out/c-mu-260-0.jsonl
