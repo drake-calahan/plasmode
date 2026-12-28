@@ -40,3 +40,11 @@ test('tools/sondes/gestes-t36.mjs : le journal rejoué en entier rend la partie 
   // (et reprise à 3:00 sans rien ôter, chaque ordre retrouve son épingle par sa place et sa naissance : la même partie encore)
   for (const x of L) assert.deepEqual(x.blanc, [x.stock, x.gagne, 0], JSON.stringify(x));
 });
+
+test('263 (b), mesure : `+approche` — une coupe utile vue hors de portée du trait, elle envoie un Appel vers elle, jamais celui qu\'elle garde pour couper ; sans ce mot, la partie ne change pas (graine 4863)', () => {
+  // (4863 : sans s'approcher, elle reste deux minutes à deux cases du joueur, voit ses ponts, et n'annonce sa première coupe qu'à 6:00)
+  const N = 'sud-phrase-relais-t78-d30-l66-pare-coud-fuit-juste-s90-relie-va-tranche', [a, s] = lire('4863-4863', '--places', 'unmi+garde+prix0+approche,unmi+garde+prix0', '--jeux', N, '--duree', '3000');
+  assert.deepEqual([s.approches, s.coupes.length], [[], 0]);
+  assert.ok(a.approches.length > 0, JSON.stringify(a.approches)); assert.ok(a.approches.every(q => q.length === 6 && q[4] >= 1), 'il lui reste un Appel libre'); assert.ok(a.approches.every(q => q[5] <= 2), 'l\'Appel se pose au bord du bras');
+  assert.ok(a.coupes.length > 0 && a.coupes[0].t > a.approches[0][0], JSON.stringify([a.approches, a.coupes.map(c => c.t)]));
+});
