@@ -5,6 +5,7 @@
 // tes cellules le touchent sans le presser, ta force et sa tenue. Un anneau de six parts montre le compte. Tout vient de la trame ; un cœur que le joueur ne voit pas ne dit rien.
 import { JOUEUR, EVENEMENTS, EV_TYPE, EV_A1, EV_LARGEUR, EV_LIGNES, VO_PRESSION, VO_PAS, VO_SIEGE, VO_REDESCEND, faimsDe, VI_X, VI_Y, VI_RESTE, VI_FAIM, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE } from './lecteur-trame.js';
 import { tenueParCoeur } from './vue-ecran.js';
+import { pasAvantMort } from './front.js';
 import { coeurPresse, coeurAffame, coeurCompte, coeurAMerci, coeurTient, compteRetombe } from './textes/ressenti.js';
 
 /** En tics : la cause d'un compte qui retombe se lit 3 s. */
@@ -13,10 +14,11 @@ const SOUCHE_AZUR = 2, VX = [1, 0, -1, 0, 1, -1, -1, 1], VY = [0, 1, 0, -1, 1, 1
 
 /**
  * Le suivi d'une partie : `trame(vue)` à chaque trame lue ; `etat` : `{ x, y, texte, court, compte, pas, chute, faim }`, la cellule de son cœur (−1 : pas vu), l'étiquette ('' : rien à dire), la même pour la barre du téléphone (251 c, 3),
+ * (260 d) `dans` : à combien de pas il est de ta merci, la plus proche des deux fins, les pas qui manquent à six ou ceux que sa cellule tient encore (traiter.js, seRend) ; 0 sans compte qui monte ;
  * (241 c) `sens` : 1, le compte monte, − 1, il redescend, 0, il attend un pas qui ne montera pas (il mange de nouveau) ; l'anneau (`pas` à 0 : pas d'anneau), si l'étiquette est la cause d'un compte qui vient de retomber, et s'il a faim (la carte propose alors de le presser : il se montre).
  */
 export function creerPression() {
-  const etat = { x: -1, y: -1, texte: '', court: '', compte: 0, pas: 0, chute: false, faim: false, sens: 0 };
+  const etat = { x: -1, y: -1, texte: '', court: '', compte: 0, pas: 0, chute: false, faim: false, sens: 0, dans: 0 }, ici = { etat: 0, tombe: 0, tenue: 0.5, pression: 0.5, ligne: -1 };
   // au dernier pas compté : son tic, son cœur, la cellule d'Azur pressée, les tiennes contre elle, et si c'était un siège ; tMange : le dernier tic où il avait de quoi manger
   const mes = new Int32Array(8);
   let tic = -1, compte = 0, coeur = -1, sienne = -1, nMes = 0, siege = false, faims = 0, tPas = -1, tCoupe = -1, tChute = -1, tMange = -1;
@@ -53,7 +55,7 @@ export function creerPression() {
   function trame(vue) {
     const V = vue.voies, M = vue.vivres, R = vue.presse, t = vue.tic;
     if (t < tic) { compte = 0; chute = ''; baisse = false; tCoupe = -1; tMange = -1; }
-    tic = t; coupes(vue); etat.x = -1; etat.y = -1; etat.texte = ''; etat.court = ''; etat.compte = 0; etat.pas = 0; etat.chute = false; etat.faim = false; etat.sens = 0;
+    tic = t; coupes(vue); etat.x = -1; etat.y = -1; etat.texte = ''; etat.court = ''; etat.compte = 0; etat.pas = 0; etat.chute = false; etat.faim = false; etat.sens = 0; etat.dans = 0;
     if (V === undefined || M === undefined || R === undefined || !(V[VO_PAS] > 0)) return;
     const n = V[VO_PRESSION] | 0, pas = V[VO_PAS] | 0, bas = (V[VO_SIEGE] & VO_REDESCEND) !== 0, h = M[VI_X] >= 0 ? M[VI_Y] * vue.W + M[VI_X] : -1;
     if (M[VI_RESTE] > 0) tMange = t;
@@ -72,7 +74,7 @@ export function creerPression() {
     etat.texte = n >= pas ? coeurAMerci(SOUCHE_AZUR) : etat.chute ? chute
       : n > 0 ? (bas ? coeurCompte : !siege ? coeurPresse : M[VI_RESTE] === 0 ? coeurAffame : coeurCompte)(SOUCHE_AZUR, n, pas) : touche && R[PR_PRESSE] !== 1 ? coeurTient(SOUCHE_AZUR, R[PR_FORCE], R[PR_TENUE]) : '';
     etat.court = etat.chute ? bref : etat.texte;
-    if (etat.texte !== '') { etat.compte = n; etat.pas = pas; etat.sens = n === 0 ? 0 : bas ? -1 : siege && M[VI_RESTE] > 0 ? 0 : 1; }
+    if (etat.texte !== '') { etat.compte = n; etat.pas = pas; etat.sens = n === 0 ? 0 : bas ? -1 : siege && M[VI_RESTE] > 0 ? 0 : 1; if (etat.sens > 0 && n < pas) etat.dans = Math.min(pas - n, pasAvantMort(vue, h, ici)); }
   }
   return { trame, etat };
 }

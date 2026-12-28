@@ -20,7 +20,7 @@ import { couchesJ2, couchesActe2, largeurTexte, soucheDe, tracerMenace } from '.
 import { versEcranDans } from './camera.js';
 import { filetUtile, tracerFilet } from './filet-coeur.js';
 import { tracerTraitPropose, tracerTraitsAnnonces } from './trace-lame.js';
-import { JE_LIBRES, OB_ID, OB_PROGRES, OBJECTIFS } from './lecteur-trame.js';
+import { JE_LIBRES, OB_FIN, OB_ID, OB_PROGRES, OBJECTIFS } from './lecteur-trame.js';
 import { creerBarre } from './barre.js';
 import { ANNULER } from './textes/ordres.js';
 import { ranger } from './feuille-doigt.js';
@@ -80,7 +80,9 @@ export function carteFinLieuModele(carte) {
   }
   // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : le lieu suivant n'est pas encore livré à l'écran
   if (carte.aSuivre === true) suite.push(A_SUIVRE);
-  return { titre, lignes: [nomLieu(carte.rang), duree(carte.tic + 1), cellulesAuPlus(carte.pic), ...phrases.map(sansMarque), ...suite], blocs: [...blocsFin(phrases), ...suite.map(texte => ({ genre: 'suite', texte }))], profil };
+  // (décision 262) l'horloge s'arrête à 0:00 : retenue par ta merci, la partie n'a pas duré plus que son lieu
+  const fini = azur?.vue?.objectif?.[OB_FIN] ?? -1, tics = fini >= 0 ? Math.min(carte.tic + 1, fini) : carte.tic + 1;
+  return { titre, lignes: [nomLieu(carte.rang), duree(tics), cellulesAuPlus(carte.pic), ...phrases.map(sansMarque), ...suite], blocs: [...blocsFin(phrases), ...suite.map(texte => ({ genre: 'suite', texte }))], profil };
 }
 /**
  * (Lot L2-5, décision 119 c) Le modèle du bouton du carnet : `{ montre, marque }`. Montré dans un lieu de l'acte II qui a
@@ -165,6 +167,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   toile.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
   hud.insertBefore(toile, hud.firstChild && hud.firstChild.nextSibling ? hud.firstChild.nextSibling : null);
   const menace = creer('div', 'place menace', 'menace', hud);
+  menace.addEventListener('click', () => { if (menace.getAttribute('data-genre') === 'merci') controle.bouton('merci'); });   // (décision 262) la feuille fermée se rouvre d'ici
   // (lot U1a, U1-4) le panneau Menace de la disposition u1 : mot d'en-tête, titre, ligne (montés quand u1 est posé ; le
   // marqueur d'une ligne d'avant les remplace par son texte hors de u1)
   const menaceMot = creer('span', 'kicker', 'menace-kicker'), menaceTitre = creer('span', 'titre', 'menace-titre'), menaceLigne = creer('span', 'ligne', 'menace-ligne');
@@ -310,7 +313,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (carnetMontre(rang)) d = { ...d, places: { ...d.places, carnetPage: placeCarnet } };
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
     const forme = d.portrait ? 'portrait' : 'paysage';
-    if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', forme); ranger(duHud.feuille, { titre: ficheTitre, decisions, vu: vuJ1 }, d.portrait); }
+    if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', forme); attribut(duHud.feuille, 'data-serre', d.serre ? '1' : '0'); ranger(duHud.feuille, { titre: ficheTitre, decisions, vu: vuJ1 }, d.portrait); }
     if (duHud.question) { placer(duHud.question, P.question ?? P.feuille); attribut(duHud.question, 'data-forme', forme); }
     if (fantome.getAttribute('data-forme') !== forme) {   // (254 b 1) au portrait, le texte puis les boutons, comme une feuille ; au paysage, [Confirmer] au bord droit
       attribut(fantome, 'data-forme', forme); fantome.style.display = d.portrait ? 'block' : 'flex'; fantome.style.padding = d.portrait ? '10px 14px' : '0 10px'; fantome.style.overflowY = d.portrait ? 'auto' : ''; fantome.style.alignContent = d.portrait ? 'normal' : 'center'; fantomeTexte.style.textAlign = d.portrait ? 'left' : 'right';
@@ -559,7 +562,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
-    montrer(menace, !!m.menace); poserAlerte(!!m.menace && m.menace.genre === 'sort' && d.portrait && !d.panneaux);
+    // (décision 262) « Dévorer ou épargner ? » ouverte, ou son aperçu, dit la merci et son compte : le panneau, qui la rouvre, se tait. Au téléphone couché, il couvrait [Dévorer]
+    const repond = m.menace && m.menace.genre === 'merci' && ((m.feuille && m.feuille.genre === 'traiter') || etat?.fantome?.acte === 'devorer' || etat?.fantome?.acte === 'epargner');
+    montrer(menace, !!m.menace && !repond); poserAlerte(!!m.menace && m.menace.genre === 'sort' && d.portrait && !d.panneaux);
     if (m.menace && (d.panneaux || alerte)) {
       // (lot U1a, U1-4) le panneau Menace : mot, titre (le temps qui reste, lu par resteMenace comme la toile) et ligne
       if (menaceMot.parentNode !== menace) { menace.textContent = ''; menace.texteJ2 = undefined; menace.appendChild(menaceMot); menace.appendChild(menaceTitre); menace.appendChild(menaceLigne); }

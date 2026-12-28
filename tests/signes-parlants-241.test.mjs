@@ -14,7 +14,7 @@ import { RAYON_TETE, SOMMET_EPINGLE, TETE_EPINGLE } from '../src/interface/selec
 import { SUJETS } from '../src/interface/etiquettes.js';
 import { SIGNES_DITS } from '../src/interface/premieres.js';
 import { creerSuiviAzur, suivreAzur } from '../src/interface/vue-ecran.js';
-import { conditionBreve, voiesRivale } from '../src/interface/textes/acte1.js';
+import { conditionBreve, voiePresser } from '../src/interface/textes/acte1.js';
 import { MESSAGES_GESTE, coeurTient, compteRetombe, ligneChute, phrasePression } from '../src/interface/textes/ressenti.js';
 import { legendeSignes } from '../src/interface/textes/signes.js';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -230,11 +230,13 @@ test('238 a, 249 a : son âge se dit dès qu\'il y a la place, qu\'un ordre à t
   assert.equal(age(78, 40, { mots: PLEINE }), null); assert.equal(motDe(perdu(305, { epingles: [{ numero: 1, x: 78, y: 40, t0: 100 }] })), 'Vu il y a 1 s');
 });
 test('238 a : l\'objectif dit que son cœur n\'est plus en vue, qu\'il mange ou qu\'il n\'ait plus rien, au panneau comme au portrait ; en vue, il ne le dit pas', () => {
-  const breve = (cache, sans = false) => net(conditionBreve(0, 6, sans, sans ? 0 : 2, 0, cache)), panneau = (cache, sans = false) => net(voiesRivale(0, 6, 47, 12, sans, sans ? 0 : 2, 0, cache).condition);
+  const breve = (cache, sans = false) => net(conditionBreve(0, 6, sans, sans ? 0 : 2, 0, cache)), panneau = cache => net(voiePresser(cache ? 'cache' : 'loin'));
   // (refondu, décision 253 d : l'état d'Azur, plus son sucre. Formes d'avant : « Cœur hors de vue, il mange : encore 12 S », « Son cœur mange : encore 12 S »)
   // (réunion avec T2b-10, décision 246 : tant qu'un flocon le nourrit, il mange ; forme d'avant : affamée, « Cœur hors de vue, il a faim : encore 12 S », et avant encore « Azur a faim : plus que 12 S »)
   assert.deepEqual([breve(true), breve(true, true), breve(false)], ['Cœur d\'Azur caché, il mange sur 2 flocons', 'Cœur d\'Azur caché, sans flocon : 0 s sur 6', 'Le cœur d\'Azur mange sur 2 flocons']);
-  for (const s of [false, true]) { assert.match(panneau(true, s), /Son cœur est caché\./, `${s}`); assert.doesNotMatch(panneau(false, s), /caché/); assert.doesNotMatch(breve(false, s), /caché/); conforme(panneau(true, s)); conforme(breve(true, s)); }
+  for (const s of [false, true]) { assert.doesNotMatch(breve(false, s), /caché/); conforme(breve(true, s)); }
+  // (refondu, décision 260 d : au panneau, à la voie que cela ferme. Forme d'avant : « Prive-la de flocons, 6 s de suite. Son cœur est caché. Il mange sur 2 flocons. »)
+  assert.equal(panneau(true), 'ou presse son cœur, 6 s : il est caché.'); assert.doesNotMatch(panneau(false), /caché/); conforme(panneau(true));
 });
 
 // ---------------------------------------------------------------- 241 (d) : l'enceinte

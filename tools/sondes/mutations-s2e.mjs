@@ -183,7 +183,7 @@ const MUTATIONS = [
   ['H2', 'une cellule qui n\'est pas une pointe bute aussi', CP, '(front[i] === 1 ? 1 : 0) & (d < 8 ? 1 : 0)', '(d < 8 ? 1 : 0)', plaie],
   ['H3', 'une plaie finie arrête encore une pointe', CP, ' & (reste <= COUPE.lectureCicatrice ? 1 : 0); }', '; }', plaie],
   ['H4', 'le bit attend que la coupe soit ouverte', TA, 'monde.cicatrice !== undefined) { plaiesVisees', 'monde.cicatrice !== undefined && notionOuverte(monde, \'coupe\')) { plaiesVisees', plaie],   // (motif refondu, décision 211-5)
-  ['H5', 'le temps d\'une plaie vient du premier cercle, pas du plus proche', AR, 'if (T[b] !== VIDE && (d < pres || (d === pres && T[b + 3] > fin))) {', 'if (T[b] !== VIDE && pres === Infinity) {', arret],
+  ['H5', 'le temps d\'une plaie vient du premier cercle, pas du plus proche', 'src/interface/plaies.js', 'if (d < pres || (d === pres && T[b + 3] > fin)) {', 'if (pres === Infinity) {', arret],   // (motif refondu, décision 260 d)
   ['H6', 'une plaie sans cercle au champ 28 ne se dit pas', AR, '&& S.fin > 0 && S.fin', '&& S.fin', arret],
   // K : un mot cède dès qu'il se trompe de remède (décision 187). K1 à K7 : les mutations M1 à M5, M7 et M13 de la seconde contre-épreuve, qui survivaient
   ['K1', 'de deux plaies sous deux pointes de la tête, la dernière lue donne le temps (M1)', AR, 'S.fin = Math.max(S.fin, finPlaie(vue, x, y));', 'S.fin = finPlaie(vue, x, y);', cede],
@@ -199,7 +199,7 @@ const MUTATIONS = [
   ['K11', 'une cause interrompue garde son compte', AR, 'if (cause !== l.vraie) {', 'if (cause !== l.vraie && cause !== d.cause) {', cede],
   ['K12', 'barré et usé ont deux remèdes', AR, 'usure: \'mordre\'', 'usure: \'contourner\'', cede],
   ['K13', 'coupé, le bras garde le temps d\'avant de sa plaie', AR, 'if (coupe && l.dit.cause !== \'plaie\')', 'if (coupe)', cede],
-  ['K14', 'de deux plaies l\'une sur l\'autre, le premier cercle donne le temps', AR, 'd < pres || (d === pres && T[b + 3] > fin)', 'd < pres', cede],
+  ['K14', 'de deux plaies l\'une sur l\'autre, le premier cercle donne le temps', 'src/interface/plaies.js', 'd < pres || (d === pres && T[b + 3] > fin)', 'd < pres', cede],   // (motif refondu, décision 260 d)
   ['K15', 'un mot attend une seconde entière, comme la décision l\'écrivait', AR, 'ARRET_SURE = 5,', 'ARRET_SURE = 10,', cede],
   ['K16', 'le bras avance, son mot finit son pouls', AR, 'if (d.cause !== null && (remede(cause, S.place)', 'if (cause !== null && d.cause !== null && (remede(cause, S.place)', cede],
 ];

@@ -33,11 +33,13 @@ test('194, point 4 : gagnée par la faim, son dernier flocon vidé au tic même 
   // (refondu, lot T2b-9 : la même graine, une autre partie ; la règle y compte trois tics après son dernier S, comme avant. Forme d'avant : « tu tenais un flocon qu'elle visait », coupe quand il restait 7:12, − 608 S)
   // (refondu, lot T2b-10, décision 224 a : la même graine, deux Lames à portée au lieu d'une. Forme d'avant : « Ta coupe, quand il restait 5:48, a tué 5 cellules d'Azur et lui a ôté de quoi manger (− 1135 S). »)
   // (refondu, lot T2b-20 : la même graine, une seule coupe. Forme d'avant : « Tes 2 coupes ont tué 5 cellules d'Azur. Toutes lui ont ôté de quoi manger, la plus forte quand il restait 5:24 (− 560 S). »)
-  assert.deepEqual(carte, [FAIM, 'Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun.', 'Ta coupe, quand il restait 5:48, a tué 4 cellules d\'Azur et lui a ôté de quoi manger (− 1135 S).']);
+  // (refondu, lot T2b-23, décision 260 d : cette coupe a fait tomber celle qu'Azur annonçait ; une parade ne se compte pas parmi tes coupes. Forme d'avant : « Ta coupe, quand il restait 5:48, a tué 4 cellules d'Azur et lui a ôté de quoi manger (− 1135 S). »)
+  const PAREE = 'Tu as paré une coupe d\'Azur, et lui as ôté de quoi manger, quand il restait 5:48 (− 1135 S).';
+  assert.deepEqual(carte, [FAIM, 'Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun.', PAREE]);
   // le juge n'est pas complaisant : chaque phrase changée d'un mot ou d'un nombre est fausse, et une phrase qu'il ne connaît pas aussi
   const faux = l => juger({ ...p, carte: [l] }).length > 0;
   for (const l of [FAIM.replace('épargnée', 'dévorée'), 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.', 'Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.', 'Ce qui a compté : ta coupe, quand il restait 5:48 (− 1135 S pour Azur).',
-    carte[2].replace('4 cellules', '5 cellules'), carte[2].replace('5:48', '5:38'), carte[2].replace('1135', '1035'), 'Tes 2 coupes ont tué 4 cellules d\'Azur. Toutes lui ont ôté de quoi manger, la plus forte quand il restait 5:48 (− 1135 S).', 'Tes 2 coupes ont tué 4 cellules d\'Azur. Une seule lui a ôté de quoi manger, quand il restait 5:48 (− 1135 S).', 'Ce qui a compté : tu tenais 9 flocons qu\'elle visait.', 'Azur mangeait encore sur un flocon, depuis le début.', 'Azur a bien joué.']) assert.ok(faux(l), `jugée vraie : ${l}`);
+    PAREE.replace('une coupe', '2 coupes'), PAREE.replace('5:48', '5:38'), PAREE.replace('1135', '1035'), 'Tu as paré une coupe d\'Azur.', 'Ta coupe, quand il restait 5:48, a tué 4 cellules d\'Azur et lui a ôté de quoi manger (− 1135 S).', 'Ta coupe a tué 4 cellules d\'Azur.', 'Ta Morsure a tué 1 cellule d\'Azur.', 'Ce qui a compté : tu tenais 9 flocons qu\'elle visait.', 'Azur mangeait encore sur un flocon, depuis le début.', 'Azur a bien joué.']) assert.ok(faux(l), `jugée vraie : ${l}`);
   // (163 j) un flocon pris une fois sa faim comptée n'a rien arrêté : un seul comptait (forme d'avant : « 2 flocons qu'elle visait »). Depuis 199 (b), aucune des 65 parties des graines 201 à 320
   // qui disent un flocon visé n'en prend un si tard : tests/compte-163.test.mjs tient ce cas-là, celle-ci est une partie de cette sorte, sans lui
   // (refondu, lot T2b-9. Forme d'avant : vivres 294, qui dit maintenant deux flocons)
@@ -52,14 +54,15 @@ test('194, point 4 : gagnée par la faim et par la pression à la suite — la c
   // (refondu, lot T2b-9. Forme d'avant : assaut 306, gagnée maintenant par la faim seule)
   // (refondu, lot T2b-17. Forme d'avant : assaut 214, gagnée maintenant par la faim)
   // (refondu, lot T2b-20. Forme d'avant : assaut 235, perdue maintenant après 3 s de faim)
-  assert.deepEqual(lire('assaut', 298).carte, ['Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.']);
+  assert.deepEqual(lire('assaut', 298).carte, ['Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.', 'Ta Morsure a tué 2 cellules d\'Azur.']);
 });
 test('194, point 4 : déjà affamée quand ta Morsure tue une de ses cellules — la carte ne crédite pas ta Morsure (forme d\'avant : « ta Morsure de 5:18 (− 2 S pour Azur) », le S que la blessure venait de verser au sol)', () => {
   // (refondu, lot T2b-7, décisions 210, 212 a et 215 b : à la graine 245, ta Morsure de 6:31 prend maintenant 104 S avant la faim. Forme d'avant : assaut 245, la même carte.) Que la partie soit
   // bien de cette sorte se lit : trois fois pendant sa faim, une cellule tuée qui ne prend rien. (refondu, lot T2b-17. Forme d'avant : assaut 207, à 4:56, 4:57 et 4:59 ; sa Morsure prend maintenant 327 S avant la faim)
   // (refondu, lot T2b-20. Forme d'avant : assaut 203, à 3:57, 3:54 et 3:53 ; gagnée maintenant par la faim et par la pression à la suite)
   const { p, carte } = lire('assaut', 220), F = p.faits, k = F.faim.lastIndexOf(0) + 1;
-  assert.deepEqual(carte, [FAIM, 'Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun.']);
+  assert.deepEqual(carte, [FAIM, 'Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun.', 'Ta Morsure a tué 9 cellules d\'Azur.']);   // (T2b-23, 260 d : la carte dit ce qu'elle a tué, sans dire qu'elle lui a ôté à manger)
+  assert.ok(juger({ ...p, carte: [FAIM, 'Ta Morsure a tué 10 cellules d\'Azur.'] }).length > 0); assert.ok(juger({ ...p, carte: [FAIM, 'Ta Morsure a tué 9 cellules d\'Azur et, quand il restait 2:44, lui a ôté de quoi manger (− 2 S).'] }).length > 0);
   assert.deepEqual(F.vaines.filter(t => t > F.pas[k]), [2981, 3031, 3041]);
 });
 test('194 (e), point 4 : perdue au temps — depuis quand elle mangeait, et le geste de cette partie-là : trancher, reposer, presser', () => {
@@ -82,7 +85,7 @@ test('194 (e), point 4 : perdue au temps — depuis quand elle mangeait, et le g
   assert.deepEqual(lire('attendre3', 314).carte, ['Azur mangeait encore sur un flocon, depuis qu\'il restait 8:43.', ...DESSUS]);
   // (refondu, lot T2b-17. Forme d'avant : assaut 252, 4:01, − 121 S ; elle ne presse plus que 1 s)
   const q = lire('assaut', 242), JUSQUA = 'Tu as pressé le cœur d\'Azur jusqu\'à 4 s : il en faut 6.';
-  assert.deepEqual(q.carte, [JUSQUA, ...CACHE, 'Ta Morsure, quand il restait 4:20, lui a ôté de quoi manger (− 295 S).']);
+  assert.deepEqual(q.carte, [JUSQUA, ...CACHE, 'Ta Morsure a tué 11 cellules d\'Azur et, quand il restait 4:20, lui a ôté de quoi manger (− 295 S).']);
   for (const l of [JUSQUA.replace('4 s', '5 s'), JUSQUA.replace('4 s', '3 s'), 'Sans flocon ou le cœur pressé, le compte d\'Azur n\'est monté qu\'à 4 s : il en faut 6.', 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.', 'Tu as pressé le cœur d\'Azur 4 s : il en faut 6 de suite.']) assert.ok(juger({ ...q.p, carte: [l, ...q.carte.slice(1)] }).length > 0, `jugée vraie : ${l}`);
 });
 test('194 (e), la date d\'un repas : un lien d\'un ou deux tics entre deux lectures du corps ne la nourrit pas, d\'après la règle de la merci ; le juge le comptait, et disait fausses deux cartes justes', () => {
@@ -118,7 +121,13 @@ test('195 (b, c) : le juge connaît le geste et le seuil — un seul geste, celu
   assert.ok(faux(...p.carte, LIEU), 'deux conseils'); assert.ok(faux(...p.carte.slice(0, 2)), 'plus de geste'); assert.ok(faux(...p.carte.slice(0, 2), LIEU), 'le geste du lieu, quand la carte sait ce qui a manqué'); assert.ok(faux(LIEU), 'le geste seul');
   // une Morsure de 1 S ne se dit que si elle a pris ses derniers S. Aucune des 480 parties n'en a une : les faits d'une vraie Morsure (assaut 276, 2:32) sont changés à la main (formes d'avant : assaut 228, à 9:11 ; assaut 220, à 5:04)
   // (refondu, lot T2b-7, décision 210 : la même partie finit par la faim. Forme d'avant : « Tu as pressé le cœur d'Azur 6 s : à ta merci, tu l'as épargnée. »)
-  const q = lire('assaut', 276), DITE = 'Ta Morsure, quand il restait 7:27, lui a ôté de quoi manger (− 223 S).'; assert.deepEqual(q.carte, [FAIM, 'Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun.', DITE]);
+  // (refondu, lot T2b-23, décision 260 d : ta pression allait tuer son cœur, il s'est rendu avant les six pas. Forme d'avant : la faim, puis « Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun. »)
+  const q = lire('assaut', 276), CEDE = 'Le cœur d\'Azur a cédé à ta pression : à ta merci, tu l\'as épargnée.', DITE = 'Ta Morsure a tué 10 cellules d\'Azur et, quand il restait 7:27, lui a ôté de quoi manger (− 223 S).'; assert.deepEqual(q.carte, [CEDE, DITE]);
+  for (const l of [FAIM, CEDE.replace('ta pression', 'la pression de ta Morsure'), CEDE.replace('épargnée', 'dévorée'), 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.', 'Tu as pressé le cœur d\'Azur 6 s avec ta Morsure : à ta merci, tu l\'as épargnée.']) assert.ok(juger({ ...q.p, carte: [l, DITE] }).length > 0, `jugée vraie : ${l}`);
+  // (décision 262) perdue après 0:00, ta merci ouverte à 0:00 : aucun plan ne la laisse se refermer, les faits de cette partie sont changés à la main
+  const G = 'Pour gagner : choisis Dévorer ou Épargner tant que le temps est arrêté.', zero = (l, o) => juger({ ...q.p, carte: [l, G], faits: { ...q.p.faits, etat: 'perdu', cause: 'finDatee', epargnee: false, echeance: 2520, leves: [2651], ...o } }).length;
+  const REFERMEE = 'À 0:00, Azur était à ta merci, mais la merci s\'est refermée avant ta réponse.', MORT = 'À 0:00, Azur était à ta merci, mais son cœur est mort avant ton choix.';
+  assert.equal(zero(REFERMEE), 0); assert.equal(zero(MORT, { leves: [2571] }), 0); for (const [l, o] of [[REFERMEE, { leves: [2571] }], [REFERMEE, { echeance: 2700 }], [REFERMEE, { echeance: 2460 }], [REFERMEE, { epargnee: true }], [MORT, { leves: [] }]]) assert.ok(zero(l, o) > 0, `jugée vraie : ${l} ${JSON.stringify(o)}`);
   const F = q.p.faits, m = F.morsures.find(c => Math.floor((c.tic + 1) / 10) === 152), jeune = F.faim.map((x, k) => (F.pas[k] > m.tic + 10 ? 1 : x)); assert.ok(m.pris >= 222);
   const avec = (o, faim = jeune) => juger({ ...q.p, carte: [DITE.replace('223', String(o.pris))], faits: { ...F, faim, morsures: F.morsures.map(c => (c === m ? { ...c, ...o } : c)) } }).length;
   assert.equal(avec({ pris: 1, reste: 0 }), 0); assert.ok(avec({ pris: 1, reste: 5 }) > 0, 'il lui en restait'); assert.ok(avec({ pris: 1, reste: 0 }, F.faim) > 0, 'elle a remangé'); assert.equal(avec({ pris: 3, reste: 5 }), 0, '3 S : toujours dite');

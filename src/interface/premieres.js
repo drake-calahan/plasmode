@@ -11,7 +11,7 @@ import { DUREE_BULLE, DUREE_EFFACEMENT, LUE } from './rencontres.js';
 import { phraseSousTitre, titreBulle } from './textes/titres.js';
 
 /** Les signes qui ont une première fois ; le bit k du masque des vus est SIGNES_DITS[k] : un signe neuf va à la fin. */
-export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur', 'coeurPerdu', 'repas', 'mur', 'grise']);
+export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur', 'coeurPerdu', 'repas', 'mur', 'grise', 'plaie']);
 /** Secondes d'une phrase, comme une bulle ; secondes au bout desquelles elle a été lue (rencontres.js) ; tics qu'un signe a passés à l'écran avant la sienne : un signe qui ne fait que passer n'en a pas. */
 export const DUREE_PREMIERE = DUREE_BULLE, VU = 10;
 export { LUE };
@@ -19,7 +19,7 @@ export { LUE };
 export const SIGNE_REPAS = SIGNES_DITS.indexOf('repas'), DUREE_REPAS = 3;
 const dureeDe = k => (k === SIGNE_REPAS ? DUREE_REPAS : DUREE_PREMIERE), lueDe = k => (k === SIGNE_REPAS ? DUREE_REPAS : LUE);
 /** L'ordre où ils se disent quand plusieurs attendent. */
-const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'presse', 'nait', 'second', 'mange', 'repas', 'coeurAzur', 'secondAzur', 'coeurPerdu', 'ordreAzur', 'grise', 'odeur', 'mur'].map(cle => SIGNES_DITS.indexOf(cle));
+const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'presse', 'nait', 'second', 'mange', 'repas', 'coeurAzur', 'secondAzur', 'coeurPerdu', 'ordreAzur', 'plaie', 'grise', 'odeur', 'mur'].map(cle => SIGNES_DITS.indexOf(cle));
 /** (219 d) Une odeur ne presse pas : elle attend que le carnet se taise. Les premières lignes de L'éveil montrent le premier geste, et une tache est là dès la première image. */
 const ODEUR = SIGNES_DITS.indexOf('odeur'), MUR = SIGNES_DITS.indexOf('mur');   // (249 c, 6) l'enceinte non plus : elle est là toute la partie
 const TOUS = (1 << SIGNES_DITS.length) - 1;
@@ -39,7 +39,7 @@ export function creerPremieres({ vus = 0 } = {}) {
   function finir() { courante = -1; efface = -1; version++; }
   function suivre(o, signes) {
     // (254 b 7) le titre dit ce qui arrive, et à qui ; sa phrase, celle de la souris, ne le redit pas. Forme d'avant : le nom du dessin
-    const cle = SIGNES_DITS[courante], souche = signes.soucheDuSigne?.(o) ?? 0, dit = phraseSousTitre(cle, souche, signes.phraseDuSigne(o)), titre = o.nom === 'mot' ? o.texte : titreBulle(cle, souche);
+    const cle = SIGNES_DITS[courante], souche = signes.soucheDuSigne?.(o) ?? 0, dit = phraseSousTitre(cle, souche, signes.phraseDuSigne(o)), titre = titreBulle(cle, souche) ?? (o.nom === 'mot' ? o.texte : null);   // (T2b-23) « Une plaie », dont le mot compte à rebours
     retard = dit === null; if (retard) return;
     if (dit !== sortie.texte || titre !== sortie.titre) version++;
     sortie.titre = titre;

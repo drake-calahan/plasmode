@@ -173,7 +173,7 @@ export const LIGNE_MERCI = 'Choisis Dévorer ou Épargner avant la fin.';
  * champ 14 : la première ligne ; la seconde est le décompte (au Détour, celui du prochain prélèvement annoncé ; ailleurs,
  * le temps restant). (Lot S1-1b, décision 153 a : Azur, les deux voies ; avant, « Azur : épargnée ou plus de cellule ».)
  */
-export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 prélèvements', rivale: 'Azur : 6 s sans flocon, ou tuée', tenir: 'Caché touché, riche tenu après la lampe' });
+export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 prélèvements', rivale: 'Azur : sans flocon ou cœur pressé, 6 s', tenir: 'Caché touché, riche tenu après la lampe' });
 /**
  * (Lot U1a, U1-2 ; audit-design.md D1, C1, M6 et § 3.8 ; décision 125 c) Le panneau Objectif de l'acte I en paysage : le
  * mot d'en-tête, puis le but en gros et sa condition, par le type d'objectif du champ 14 ; l'étape et le temps restant
@@ -200,16 +200,16 @@ export const OBJECTIFS_PANNEAU = gele({
   // (lot S1-1b, décision 153 a et c ; docs/v2/j3/neuf-v1-b.md § 5.1) le but, le moyen de la merci (la condition d'assiegee,
   // traiter.js : aucune de ses cellules sur un flocon non vide, MERCI.pas pas de suite), l'autre voie. Forme d'avant : but:
   // 'Épargner ou dévorer : mets son cœur à ta merci', condition: 'ou ne lui laisse aucune cellule'
-  rivale: gele({ but: 'Mets Azur à ta merci, puis choisis', condition: 'Prive-la de flocons, 6 s de suite', etape: 'ou tue toutes ses cellules', issue: 'À 0:00, le lieu est perdu.' }),
+  // (décision 260 d) l'autre voie : presser son cœur, qui se rend au lieu de mourir (traiter.js, seRend) ; un joueur neuf ne l'a apprise qu'à 4:29. Forme d'avant : etape: 'ou tue toutes ses cellules'
+  rivale: gele({ but: 'Mets Azur à ta merci, puis choisis', condition: 'Prive-la de flocons, 6 s de suite', etape: 'ou presse son cœur, 6 s', issue: 'À 0:00, le lieu est perdu.' }),
   // (S1-1d, § 3.4 : les deux étapes, la première cochée une fois le flocon caché touché ; le texte est celui du SPEC. Avant :
   // but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '')
   tenir: gele({ but: '1. Trouve le flocon caché (la Curiosité aide).', condition: '2. Après la lampe, tiens le flocon riche.' }),
 });
 /**
- * (Lot V1 du J3, décision 148 b ; refondu au lot S1-1b, décision 153 a et c) Les deux voies de l'objectif rivale : le moyen
- * de la merci et son état, lus au champ 47 (`sansFlocon` : VO_ASSIEGEE, la souche assiégée ; `compte` sur `pas`, un pas par
- * seconde), et les cellules qui restent (champ 47) dont celles que tu vois (`visibles`, champ 23). Sans le champ (pas ≤ 0),
- * les voies sans leurs nombres. Forme d'avant : voiesRivale(pression, pas, reste), « … (pression 0 sur 6) » et « … (reste 47) ».
+ * (Lot V1 du J3, décision 148 b ; refondu au lot S1-1b, décision 153 a et c, et à la décision 260 d) Les deux voies de l'objectif rivale, affamer et presser : le moyen
+ * de la merci et son état, lus au champ 47 (`sansFlocon` : VO_ASSIEGEE, la souche assiégée ; `compte` sur `pas`, un pas par seconde). Sans le champ (pas ≤ 0),
+ * les voies sans leurs nombres. Forme d'avant, pour la seconde : « ou tue toutes ses cellules (reste 47, dont 12 visibles) ».
  * (Décision 162 e) Le moyen reste dit, et l'état de son cœur (champ 51) le suit. Avant : « Prive-la de flocons : 6 s de suite (0/6) » jusqu'au premier pas, et
  * « Elle est sans flocon : … » : rien ne disait si on s'en approchait. (S1-2c2) Un nombre ne quitte pas son « S » à la ligne (U+00A0) : à
  * 390 px, « encore 57 » puis « S » seul. (Décision 210-1) `sens` (vivres-azur.js, sensDuCompte) : pressé, il redescend, ou de la faim seule. « de suite » ne se dit plus que du siège ; avant : « Son cœur est pressé : 6 s de suite (3/6) ».
@@ -217,40 +217,54 @@ export const OBJECTIFS_PANNEAU = gele({
  * seulement alors il lui en « reste » un. Avant (246), « Son cœur mange : encore 196 S » : un nombre qui ne dit pas quoi en penser ; le toucher d'un flocon le dit. Plus rien ne la nourrit : « Son cœur ne mange plus ».
  */
 const COMPTE = ['Son cœur est pressé', 'Le compte redescend', 'Son cœur'], COMPTE_BREF = ['Le cœur d\'Azur est pressé', COMPTE[1], 'Le cœur d\'Azur'];
-/** (Décision 232 d) Ce que disent d'un cœur que tu ne vois pas le panneau, la feuille d'Azur et son corps ; la carte n'en montre pas d'endroit. (Suite de 255) Le mot de la barre du téléphone, « caché ». Forme d'avant : « Son cœur n'est pas en vue. », une ligne de plus au panneau à 1400. */
+/** (Décision 232 d) Ce que disent d'un cœur que tu ne vois pas la feuille d'Azur et son corps ; la carte n'en montre pas d'endroit. (Suite de 255) Le mot de la barre du téléphone, « caché ». Forme d'avant : « Son cœur n'est pas en vue. » (260 d) Au panneau, c'est l'état de l'autre voie (voiePresser) : un cœur caché ne se presse pas. */
 export const COEUR_PAS_EN_VUE = 'Son cœur est caché.';
-// (Décision 238 a) qu'il mange ou qu'il n'ait plus rien, le panneau et la barre disent qu'il n'est plus en vue. (Décision 246) tant qu'un flocon le nourrit, il mange, même quand il reste peu
-/** (Décision 253 d) L'état d'Azur au panneau : sur combien de flocons son cœur mange. (Suite de 255) Un seul : autant de lignes qu'avant 251, à 1400 comme à 823 ; forme d'avant : « Son cœur mange sur un seul flocon. » */
-export const etatFlocons = (n, cache, avant) => n === 1 && avant ? `${cache ? `${COEUR_PAS_EN_VUE} ` : ''}Il ne lui reste qu'un flocon.`
-  : n === 1 ? (cache ? `${COEUR_PAS_EN_VUE} Un seul flocon le nourrit.` : 'Un seul flocon nourrit son cœur.')
-    : `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} mange sur ${n}\u00a0flocons.`;
-/** (Décision 253 d) Ce qu'elle a sous elle la mène à la fin du lieu, au train de la dernière minute (vivres-azur.js) : dit à la place de l'autre voie, le panneau ne prend pas une ligne de plus. */
-export const TABLE_JUSQU_A_LA_FIN = 'Elle a de quoi manger jusqu\'à 0:00.';
-const etatDuCoeur = (compte, pas, sansFlocon, flocons, sens, cache, avant) => sansFlocon || (flocons === 0 && compte === 0) ? `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} ne mange plus : ${pas} s de suite (${compte}/${pas})`
-  : compte > 0 ? `${COMPTE[+sens]} : ${compte} s sur ${pas}`
-    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${etatFlocons(flocons, cache, avant)}`;
+// (Décision 246) tant qu'un flocon le nourrit, il mange, même quand il reste peu
+/** (Décision 253 d) L'état d'Azur au panneau : sur combien de flocons son cœur mange. (Suite de 255) Un seul : autant de lignes qu'avant 251, à 1400 comme à 823 ; forme d'avant : « Son cœur mange sur un seul flocon. » `avant` : elle en a eu plus d'un.
+ * `table` : ce qu'elle a sous elle la mène à la fin du lieu, au train de la dernière minute (vivres-azur.js). (260 d) Dit à la voie que cela ferme, avec leur nombre ; forme d'avant : « Elle a de quoi manger jusqu'à 0:00. », à la place de l'autre voie, celle qui restait. */
+// (suite de 265) Elle en a eu plus d'un : « Il ne lui reste qu'un flocon », les mots qui envoient à son cœur, restent à l'identique, et la suite tient dans la même ligne : quarante signes étroits, 226 px sur 233 à 823, mesurés dans
+// la vraie page. Trop longs d'une ligne : « …, assez jusqu'à 0:00. », « …, assez jusqu'au bout. ». Forme d'avant, dans ce cas aussi : « Un seul lui suffit jusqu'à 0:00. »
+export const etatFlocons = (n, avant = false, table = false) => (table ? (n === 1 ? (avant ? 'Il ne lui reste qu\'un flocon, il durera.' : 'Un seul lui suffit jusqu\'à 0:00.') : `Elle en a ${n}, assez jusqu'à 0:00.`)
+  : n === 1 ? (avant ? 'Il ne lui reste qu\'un flocon.' : 'Un seul flocon nourrit son cœur.') : `Son cœur mange sur ${n}\u00a0flocons.`);
+/** (Décision 241 e) Il faut plus de force que sa tenue : une de plus, dans l'unité de l'écran ; tant que tu ne le presses pas, ta force n'est jamais plus haute que sa tenue. */
+export const ilEnFaut = (force, tenue) => `ta force ${force}, il en faut ${tenue + 1}`;
+/**
+ * (Décision 260 d) L'autre voie et son état : presser son cœur. `etat` : 'cache', il est hors de vue ; 'loin', aucune cellule à toi ne le touche ; 'faible', elles le touchent sans le presser (`a`, leur force, `b`, sa tenue : les mots de son
+ * étiquette) ; 'presse', elles le pressent ; 'cede', il cède dans `a` pas, avant les six. '' : sans état. Tant que tu le presses, c'est affamer, l'autre voie : voieAffamer.
+ */
+export const voiePresser = (etat, a = 0, b = 0) => `${OBJECTIFS_PANNEAU.rivale.etape}${{ cache: ' : il est caché.', loin: ' : tu ne le touches pas.', faible: ` : ${ilEnFaut(a, b)}.`, presse: ' : tu le presses.', cede: ` : il cède dans ${a}\u00a0s.` }[etat] ?? ''}`;
+export const voieAffamer = n => `ou prive-la de flocons : ${n === 1 ? 'un seul le nourrit' : `il mange sur ${n}`}.`;
+/** (260 d) `dans` : à combien de pas il est de ta merci (pression.js) ; plus tôt que les six, il cède : la plus proche des deux fins. À ta merci, le temps est arrêté et il n'y a plus qu'à choisir. */
+const cedeAvant = (compte, pas, sens, dans) => sens === 0 && dans > 0 && dans < pas - compte;
+export const A_TA_MERCI = 'Son cœur est à ta merci.', CHOISIR_MERCI = 'Choisis : dévorer ou épargner.';
+export const etatDuCoeur = (compte, pas, sansFlocon, flocons, sens = 0, avant = false, table = false, dans = 0) => compte >= pas ? A_TA_MERCI
+  : sansFlocon || (flocons === 0 && compte === 0) ? `Son cœur ne mange plus : ${pas}\u00a0s de suite (${compte}/${pas})`
+    : compte > 0 ? `${COMPTE[+sens]} : ${cedeAvant(compte, pas, sens, dans) ? `il cède dans ${dans} s` : `${compte} s sur ${pas}`}`
+      : `${OBJECTIFS_PANNEAU.rivale.condition}. ${etatFlocons(flocons, avant, table)}`;
 /**
  * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
  * l'état d'Azur, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres. (Décision 253 d) `table` : elle a de quoi manger jusqu'à 0:00 ; une seule
  * phrase tient ici (quarante-quatre signes), elle dit les deux, et ne parle pas de son cœur : qu'il soit hors de vue n'y change rien. À cette taille le panneau n'a pas de titre : chaque phrase nomme Azur.
+ * (Décision 260 d) `loin` : son cœur est en vue et aucune cellule à toi ne le touche ; la phrase dit les deux voies en état. Forme d'avant : « Le cœur d'Azur mange sur 2 flocons », la première seulement.
+ * (Suite de 265) Son dernier flocon, et il la mène à 0:00 : la même chose qu'au panneau. Formes d'avant : « Azur mange jusqu'à 0:00, rien ne la presse », « Azur a un flocon, assez jusqu'à 0:00 », qui taisaient que c'est le dernier.
  */
-export const conditionBreve = (compte, pas, sansFlocon, flocons, sens = 0, cache = false, avant = false, table = false) => sansFlocon || (flocons === 0 && compte === 0) ? `${cache ? 'Cœur d\'Azur caché, sans flocon' : 'Le cœur d\'Azur ne mange plus'} : ${compte} s sur ${pas}`
-  : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}`
-    : table ? `Azur a ${flocons === 1 ? 'un flocon' : `${flocons}\u00a0flocons`}, assez jusqu'à 0:00`
-      : flocons === 1 ? (cache ? `Cœur d'Azur caché, ${avant ? 'plus qu\'un' : 'un seul'} flocon` : avant ? 'Azur n\'a plus qu\'un flocon' : 'Le cœur d\'Azur mange sur un seul flocon')
-        : `${cache ? 'Cœur d\'Azur caché, il' : 'Le cœur d\'Azur'} mange sur ${flocons}\u00a0flocons`;
+export const conditionBreve = (compte, pas, sansFlocon, flocons, sens = 0, cache = false, avant = false, table = false, loin = false, dans = 0) => compte >= pas ? 'Le cœur d\'Azur est à ta merci : choisis'
+  : sansFlocon || (flocons === 0 && compte === 0) ? `${cache ? 'Cœur d\'Azur caché, sans flocon' : 'Le cœur d\'Azur ne mange plus'} : ${compte} s sur ${pas}`
+    : compte > 0 ? (cedeAvant(compte, pas, sens, dans) ? `${COMPTE_BREF[0]}, il cède dans ${dans} s` : `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}`)
+      : table ? (flocons === 1 && avant ? 'Azur : plus qu\'un flocon, il durera' : loin ? 'Azur mange jusqu\'à 0:00, rien ne la presse' : `Azur a ${flocons === 1 ? 'un flocon' : `${flocons}\u00a0flocons`}, assez jusqu'à 0:00`)
+        : loin ? (flocons === 1 && avant ? 'Azur : plus qu\'un flocon, rien ne la presse' : `Azur a ${flocons === 1 ? 'un flocon' : `${flocons}\u00a0flocons`}, rien ne presse son cœur`)
+          : flocons === 1 ? (cache ? `Cœur d'Azur caché, ${avant ? 'plus qu\'un' : 'un seul'} flocon` : avant ? 'Azur n\'a plus qu\'un flocon' : 'Le cœur d\'Azur mange sur un seul flocon')
+            : `${cache ? 'Cœur d\'Azur caché, il' : 'Le cœur d\'Azur'} mange sur ${flocons}\u00a0flocons`;
 /** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
 // (décision 253 d) le compte à la place du sucre ; forme d'avant : « Son cœur a un flocon de plus : encore 835 S »
 export const FLOCON_DE_PLUS = n => `Son cœur a un flocon de plus : ${n} en tout`, FLOCON_DE_PLUS_BREF = n => `Azur a un flocon de plus : ${n} en tout`;
 /** (Décision 244) Il ne mangeait plus rien, et un flocon le nourrit : le même, ou un autre. Forme d'avant : « Un flocon retrouvé » (203-4), qui ne disait pas par qui. (253 d) Le nombre parti, « Azur couvre plus de sucre » (203-4), qui disait pourquoi il montait, part aussi. */
 export const MANGE_DE_NOUVEAU = 'Son cœur mange de nouveau', MANGE_DE_NOUVEAU_BREF = 'Le cœur d\'Azur mange de nouveau';
-export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, flocons = -1, sens = 0, cache = false, avant = false) => pas > 0
-  ? {
-    but: OBJECTIFS_PANNEAU.rivale.but,
-    condition: flocons >= 0 ? etatDuCoeur(compte, pas, sansFlocon, flocons, sens, cache, avant) : `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
-    etape: `${OBJECTIFS_PANNEAU.rivale.etape} (reste ${reste}, dont ${visibles} visible${visibles > 1 ? 's' : ''})`,
-  }
-  : { but: OBJECTIFS_PANNEAU.rivale.but, condition: OBJECTIFS_PANNEAU.rivale.condition, etape: OBJECTIFS_PANNEAU.rivale.etape };
+/** Les phrases du panneau d'une trame qui porte le compte (`pas` > 0) ; sans lui, les deux voies sans leurs nombres. L'autre voie se dit à part (vivres-azur.js, autreVoie). */
+export const voiesRivale = (compte, pas, sansFlocon, flocons = -1, sens = 0, avant = false) => ({
+  but: OBJECTIFS_PANNEAU.rivale.but, etape: OBJECTIFS_PANNEAU.rivale.etape,
+  condition: !(pas > 0) ? OBJECTIFS_PANNEAU.rivale.condition : flocons >= 0 ? etatDuCoeur(compte, pas, sansFlocon, flocons, sens, avant) : `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
+});
 /** (S1-1d, § 3.4) La première étape de La lampe, cochée. */
 export const ETAPE_CACHE_TROUVE = '✓ 1. Flocon caché trouvé.';
 /** (U1-3) L'étiquette de l'anneau de l'objectif sur la toile, sous le gisement visé (OB_GISEMENT). */
@@ -281,6 +295,8 @@ export const SUITE_DETOUR = 200;
 export const etapePrelevements = (k, n) => `Prélèvements : ${k} sur ${n}`;
 /** « Temps restant 8:34 » : jusqu'à la fin datée du lieu (champ 14, OB_FIN). */
 export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
+/** (Décision 262 c) À 0:00, Azur à ta merci : l'horloge attend ta réponse (regle.js, finDatee). La ligne du temps, puis, avant 0:00, celle d'en dessous quand la merci y sera encore ouverte (à la place de « À 0:00, le lieu est perdu. »). */
+export const TEMPS_RETENU = 'Temps écoulé : ta réponse décide', ISSUE_RETENUE = 'À 0:00, ta réponse décide.';
 /**
  * (décision 155 g, D9 du joueur neuf) Au Détour, le dernier prélèvement passé : ce qu'il reste à tenir, « Reste relié : 0:20 » (décision 226 a : vingt secondes de suite ; avant, jusqu'à la fin du lieu,
  * « Reste relié : 1:30 ») ; le flocon riche perdu, ce qu'il reste pour le relier, « Relie-le : 1:12 ».

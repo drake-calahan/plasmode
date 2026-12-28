@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mots des signes de la carte (lot T2b-4, décisions 204 et 206) : ce que dit la souris au repos, le doigt posé ou la feuille de ce qui est dessiné. Une phrase
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
-import { combat, phraseArret, phraseAttente, suse, secondDans, SECOND_TOUCHE } from './ressenti.js';
+import { combat, phraseArret, phraseAttente, suse, secondDans, SECOND_TOUCHE, DUREE_PLAIE } from './ressenti.js';
 import { nomSouche, deSouche, epingleDans, vientManger, ACTIONS, COEUR_PAS_EN_VUE, MOT_MERCI, signeEntier } from './acte1.js';
 import { motParade, paradeAnnonce } from './parades.js';
 import { etiquetteOrdre, phraseCoupure, phraseFaim } from './eveil.js';
@@ -25,10 +25,10 @@ export function motCoupe(souche, secondes) {
  * (Décision 208 b, 1) Un nombre porte son mot : ce qui s'éteint, ton cœur qui part, et sa coupe là où la phrase n'a pas de place. Une chaîne par seconde, faite une fois ;
  * la carte ne les écrit que dans les dix dernières secondes.
  */
-const comptes = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} : ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
+const comptes = (nom, max = 30) => { const L = Array.from({ length: max + 1 }, (_, n) => insecable(`${nom} : ${n} s`)); return s => L[Math.max(0, Math.min(max, s))]; };
 export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint');
 /** (Décision 241) Un compte à rebours dit ce qui vient, et dans combien : un seul tour de phrase. Formes d'avant : « naît : 8 s », « part : 5 s », et rien pour sa merci. */
-const rebours = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} dans ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
+const rebours = (nom, max = 30) => { const L = Array.from({ length: max + 1 }, (_, n) => insecable(`${nom} dans ${n} s`)); return s => L[Math.max(0, Math.min(max, s))]; };
 export const motDepart = rebours('Ton cœur part'), MOT_SUCRE = insecable('Peu de sucre'), MOT_SECOND = insecable('Ton second cœur'), motMonSecond = rebours('Ton second cœur'), motSecondCourt = rebours('Second cœur'), motCoupeCourt = rebours('Te coupe');
 const SECONDS = new Map();
 /** (238 b) La part d'une rivale qui attend un second cœur, dans `secondes` ; tenue au contact, son attente recommence (210-3), et aucun compte ne court. */
@@ -37,13 +37,16 @@ export function motSecond(souche, secondes) { let t = SECONDS.get(souche); if (t
 export const titreSecond = souche => (souche > 0 ? `Second cœur ${deSouche(nomSouche(souche))}` : 'Ton second cœur');
 /** (249 a, 2) Tu touches cette part : son second cœur n'y naît pas. Sans la place du mot, pas de signe ; forme d'avant : un mot plus court, « Garde le contact ». */
 export const MOT_CONTACT = insecable(SECOND_TOUCHE);
+/** (Décision 260 d) La plaie d'une coupe, au milieu de son sol haché (plaies.js) : dans combien elle se ferme, à la seconde, tant qu'elle est ouverte ; à l'étroit, le nom et le nombre. Et la souris, ou le doigt, sur ce sol. */
+export const motPlaie = rebours('Plaie fermée', DUREE_PLAIE / 10), motPlaieCourt = comptes('Plaie', DUREE_PLAIE / 10), TITRE_PLAIE = 'Une plaie';
+export const phrasePlaie = secondes => `Une plaie : rien ne pousse ici avant ${secondes}\u00a0s, tes bras non plus.`;
 const MANGES = new Map();
 /** (249 a, 3) Un flocon dont mange le cœur de cette rivale, que tu vois ; ce qu'en dit la souris, et quoi faire. */
 export function motMange(souche) { let t = MANGES.get(souche); if (t === undefined) MANGES.set(souche, t = insecable(`${nomSouche(souche)} mange ici`)); return t; }
 export const phraseMange = souche => `Le cœur ${deSouche(nomSouche(souche))} mange ici. Coupe entre les deux pour lui ôter ce flocon.`;
 const versMerci = rebours(MOT_MERCI), A_MERCI = insecable(MOT_MERCI), REDESCEND = insecable('Le compte redescend');
-/** (241 c) Son cœur pressé (`p` : l'état de pression.js) : dans combien il est à ta merci. Le compte redescend : aucun compte à rebours, il serait faux ; il attend un pas qui ne montera pas : null. */
-export const motMerci = p => (p.compte >= p.pas ? A_MERCI : p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.pas - p.compte) : null);
+/** (241 c) Son cœur pressé (`p` : l'état de pression.js) : dans combien il est à ta merci, la plus proche des deux fins (260 d ; forme d'avant : toujours les pas qui manquent à six). Le compte redescend : aucun compte à rebours, il serait faux ; il attend un pas qui ne montera pas : null. */
+export const motMerci = p => (p.compte >= p.pas ? A_MERCI : p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.dans) : null);
 const AGES = new Map();
 /** (238 a) Son cœur vu plus tôt : son âge. Une chaîne par seconde, gardée. */
 export function motAge(secondes) { let t = AGES.get(secondes); if (t === undefined) AGES.set(secondes, t = insecable(`Vu il y a ${secondes} s`)); return t; }
@@ -154,6 +157,7 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'repas', nom: 'Filet bleu', dit: 'par où mange le cœur d\'une rivale. La Lame y coupe. Le point, là où il mange.', notion: 'coupe' },
   { cle: 'mur', nom: 'Pierre grise', dit: 'un mur : aucun bras n\'y passe.' },
   { cle: 'grise', nom: 'Chair sombre', dit: 'un bras d\'une rivale, coupé de son cœur.', notion: 'poussee' },
+  { cle: 'plaie', nom: 'Sol haché', dit: 'la plaie d\'une coupe : rien n\'y pousse tant qu\'elle est ouverte.' },
 ].map(Object.freeze));
 /** Ceux du lieu, dont `notions` sont les notions : le premier lieu n'a pas de rivale, et la Poussée s'ouvre avec elle. */
 export const legendeSignes = notions => LEGENDE_SIGNES.filter(s => s.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion)));

@@ -74,7 +74,6 @@ test('V1 (a) : le joueur naïf de Premier contact (tools/automates/naif-contact-
 import * as F from '../src/logique/trame-format.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { disposition as dispositionHud, modeleHud, marqueurMenace } from '../src/interface/hud.js';
-import { cellulesAzurVues } from '../src/interface/vue-ecran.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerControle, HAUTEUR_FEUILLE } from '../src/interface/controle.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
@@ -188,19 +187,18 @@ test('V1 (b) : le panneau Objectif de Premier contact montre les deux voies et l
     // Forme d'avant : but « Épargner ou dévorer : mets son cœur à ta merci (pression ${n} sur 6) », condition « ou ne lui
     // laisse aucune cellule (reste ${N}) » ; plus bas « (reste 7) », « (pression 4 sur 6) », et sans le champ les deux sans
     // leur parenthèse)
-    const M = cellulesAzurVues(v), siege = (v.voies[F.VO_SIEGE] & F.VO_ASSIEGEE) !== 0;
+    const siege = (v.voies[F.VO_SIEGE] & F.VO_ASSIEGEE) !== 0;
     assert.equal(q.but, 'Mets Azur à ta merci, puis choisis');
     assert.equal(q.condition, `${siege ? 'Elle est sans flocon' : 'Prive-la de flocons'} : 6 s de suite (${n}/6)`);
-    assert.equal(q.etape, `ou tue toutes ses cellules (reste ${N}, dont ${M} visible${M > 1 ? 's' : ''})`);
+    // (refondu, décision 260 d : la seconde voie, presser son cœur, et ce qui le presse. Forme d'avant : « ou tue toutes ses cellules (reste ${N}, dont ${M} visibles) »)
+    assert.equal(q.etape.replaceAll('\u00a0', ' '), 'ou presse son cœur, 6 s : tu ne le touches pas.');
     assert.equal(q.issue, 'À 0:00, le lieu est perdu.');
-    // le reste vient de la trame, pas des cellules révélées : un autre nombre au champ 47 change le panneau
-    const w = cloner(v); w.voies[F.VO_RESTE] = 7; w.voies[F.VO_PRESSION] = 4;
-    assert.match(p(w).etape, /\(reste 7, dont /);
+    const w = cloner(v); w.voies[F.VO_PRESSION] = 4;
     assert.match(p(w).condition, / : 6 s de suite \(4\/6\)$/);
     // une trame sans le champ (−1 ou 0 pas) : les voies sans leur parenthèse
     const x = cloner(v); x.voies.fill(-1);
     assert.equal(p(x).but, 'Mets Azur à ta merci, puis choisis');
-    assert.equal(p(x).condition, 'Prive-la de flocons, 6 s de suite'); assert.equal(p(x).etape, 'ou tue toutes ses cellules');
+    assert.equal(p(x).condition, 'Prive-la de flocons, 6 s de suite'); assert.equal(p(x).etape, 'ou presse son cœur, 6 s');
   }
 });
 

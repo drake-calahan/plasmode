@@ -17,25 +17,30 @@ import { avancerPartie, creerPartie, journal, mondeDe, soumettreJoueur } from '.
 import { lireLieu } from '../automates/scriptes.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
 
-const AZUR = 2, JOUEUR = 1, MUR = 255, COUPE = 1, MORSURE = 2;
+const AZUR = 2, JOUEUR = 1, MUR = 255, COUPE = 1, MORSURE = 2, PARADE = 3;
 const PAS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 
-/** Le S sous les cases d'Azur que le cœur posé sur `depart` atteint ; `morte(i)` : cette case n'est plus à personne. Une diagonale passe si aucun de ses deux coins n'est un mur ou à un autre. */
-export function atteint(monde, proprio, depart, morte = () => false) {
+/** Les cases d'Azur que le cœur posé sur `depart` atteint de proche en proche ; `morte(i)` : cette case n'est plus à personne. Une diagonale passe si aucun de ses deux coins n'est un mur ou à un autre. */
+function reliees(monde, proprio, depart, morte = () => false) {
   const L = monde.L, qui = i => (morte(i) ? 0 : monde.mur[i] ? MUR : proprio[i]);
-  if (qui(depart) !== AZUR) return 0;
+  if (qui(depart) !== AZUR) return new Set();
   const vues = new Set([depart]);
-  let s = 0;
   for (const i of vues) {   // (un Set se parcourt avec ce qu'on lui ajoute)
-    if (monde.gisement[i] > 0) for (const R of monde.reserve) s += R[i];
     for (const [dx, dy] of PAS) {
       const j = i + dx + dy * L;
       if (qui(j) !== AZUR || (dx !== 0 && dy !== 0 && [qui(i + dx), qui(i + dy * L)].some(c => c !== 0 && c !== AZUR))) continue;
       vues.add(j);
     }
   }
+  return vues;
+}
+/** Le S qu'il y a sous elles. */
+export function atteint(monde, proprio, depart, morte = () => false) {
+  let s = 0; for (const i of reliees(monde, proprio, depart, morte)) if (monde.gisement[i] > 0) for (const R of monde.reserve) s += R[i];
   return Math.ceil(s);
 }
+/** (T2b-23, décision 260 d) La cellule qui porte la coupe qu'Azur annonce (`porteuse`, `reliee` : lue reliée à un cœur le jour de l'annonce) la porte-t-elle encore ? */
+const porte = (monde, proprio, { porteuse: i, reliee }) => i >= 0 && proprio[i] === AZUR && (reliee === 0 || monde.organismes[AZUR].etat.coeurs.some(c => c.cellule >= 0 && reliees(monde, proprio, c.cellule).has(i)));
 /** Les cases des cœurs d'Azur qui comptent : les vrais ; un cœur provisoire seulement s'il n'y en a pas d'autre. */
 export function coeursAzur(monde) {
   const l = monde.organismes[AZUR].etat.coeurs.filter(c => c.cellule >= 0), vrais = l.filter(c => c.provisoire !== 1);
@@ -53,23 +58,24 @@ const aMerci = monde => monde.etatJ2.mercis.some(l => l.org === AZUR && l.attaqu
 
 /** Pose les lectures autour des coupes et des contacts de `monde` ; `releve` reçoit { tic, genre, tuees, pris, reste }. `compte` : le relevé refait ici. */
 function observerMonde(monde, releve) {
-  const compte = { coupes: 0, tuees: 0, utiles: 0, dernierGenre: 0, dernierTic: -1, dernierS: 0, fortGenre: 0, fortTic: -1, fortS: 0 };
-  const noter = (genre, tuees, r) => {
-    releve.push({ tic: monde.tic, genre, tuees, ...r });
+  const compte = { coupes: 0, tuees: 0, utiles: 0, dernierGenre: 0, dernierTic: -1, dernierS: 0, fortGenre: 0, fortTic: -1, fortS: 0, parades: 0, pareesTuees: 0, pareesUtiles: 0, mordues: 0 };
+  const noter = (coup, tuees, r, paree = false) => {
+    const genre = paree ? PARADE : coup; releve.push({ tic: monde.tic, genre: coup, paree, tuees, ...r });
     if (r.pris <= 0) return;
-    if (genre === COUPE) compte.utiles++;
+    if (coup === COUPE) compte.utiles++; if (paree) compte.pareesUtiles++;
     if (r.pris > compte.fortS) { compte.fortGenre = genre; compte.fortTic = monde.tic; compte.fortS = r.pris; }
     if (r.reste === 0) { compte.dernierGenre = genre; compte.dernierTic = monde.tic; compte.dernierS = r.pris; }
   };
   const couper = monde.executeurs.couper;
   monde.executeurs.couper = (m, c) => {
     if (c.org !== JOUEUR || c.cible !== AZUR || monde.organismes[AZUR].n === 0) { couper(m, c); return; }
-    const P = m.proprio.slice(), avant = auSol(m), H = coeursAzur(m), libres = m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length;
+    const P = m.proprio.slice(), avant = auSol(m), H = coeursAzur(m), libres = m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length, annonce = { ...m.organismes[AZUR].etatJ2.coupe };
     couper(m, c);
     if (m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length === libres) return;   // (refusée : aucun jeton pris)
     let tuees = 0; for (let i = 0; i < P.length; i++) if (P[i] === AZUR && m.proprio[i] !== AZUR) tuees++;
-    compte.coupes++; compte.tuees += tuees;
-    noter(COUPE, tuees, pris(H.map(h => atteint(avant, P, h)), H.map(h => atteint(m, m.proprio, h))));
+    const paree = tuees > 0 && porte(m, P, annonce) && !porte(m, m.proprio, annonce);   // (260 d) une parade : tes morts font tomber la coupe qu'elle annonçait
+    compte.coupes++; compte.tuees += tuees; if (paree) { compte.parades++; compte.pareesTuees += tuees; }
+    noter(COUPE, tuees, pris(H.map(h => atteint(avant, P, h)), H.map(h => atteint(m, m.proprio, h))), paree);
   };
   const pas = monde.etapes.find(e => e.nom === 'contacts'), contacts = pas.fonction;
   pas.fonction = m => {
@@ -80,7 +86,7 @@ function observerMonde(monde, releve) {
     for (const i of mortes) if (P[i] === AZUR && PAS.some(([dx, dy]) => { const j = i + dx + dy * m.L; return P[j] === JOUEUR && ((cou[j] >> AZUR) & 1) === 1; })) mordues.add(i);
     if (mordues.size > 0) {
       const V = H.filter(h => !mortes.has(h)), r = pris(V.map(h => atteint(avant, P, h, i => mortes.has(i) && !mordues.has(i))), V.map(h => atteint(avant, P, h, i => mortes.has(i))));
-      noter(MORSURE, mordues.size, r);
+      compte.mordues += mordues.size; noter(MORSURE, mordues.size, r);
     }
   };
   // ses derniers S : jusqu'à ce que chacun de ses cœurs ait retrouvé de quoi manger, un pas de contact plus tard au moins, et hors de ta merci
