@@ -127,7 +127,7 @@ const MUTATIONS = [
   ['K17', 'l\'aperçu en cours reste sous la feuille', KT, 'feuille.numero === k) return true;\n        if (fantome) annuler();', 'feuille.numero === k) return true;', ecran267],
   ['K18', 'la toucher deux fois oublie le cran pressé', KT, 'if (feuille !== null && feuille.genre === \'gisement\' && feuille.numero === k) return true;', '', ecran267],
   ['K19', 'une colonie inconnue ouvre une feuille', KT, ' || colonieDe(vue, k) < 0) return false;\n        if (feuille !== null && feuille.genre === \'gisement\'', ') return false;\n        if (feuille !== null && feuille.genre === \'gisement\'', ecran267],
-  ['K20', 'la feuille ne dit pas la colonie la plus basse', HU, 'if (fin !== null && fin.feuille !== \'\') f.vu.push(fin.feuille);', '', ecran267],
+  ['K20', 'la feuille ne dit pas la colonie la plus basse', HU, 'if (fin !== null && fin.feuille !== \'\') f.vu.unshift(fin.feuille);', '', ecran267],
   ['K21', 'la ligne parle avant 1:00', FS, 'M.ouvert = tic >= ob.ouvre && ', 'M.ouvert = ', suivi267],
   ['K22', 'l\'heure se dit de loin, où elle est fausse', FS, 'DITE = 8', 'DITE = 20', suivi267],
   ['K23', '[Piller] se conseille à une colonie déjà basse', FS, 'HAUTE = 75', 'HAUTE = 0', suivi267],
@@ -145,6 +145,9 @@ const MUTATIONS = [
   ['K35', 'l\'appui long colle les mots d\'un cran', EJ, 'b.lireHud = lireReglage(x.texte, [x.apercu, x.apercuEquilibre].filter(t => t !== undefined).join(\', \'));', '', ecran267],
   ['K36', 'gagné, il manque encore 1 P', FS, 'M.manque = gagne || (M.sous && progres >= 999) ? 0 :', 'M.manque = M.sous && progres >= 999 ? 0 :', suivi267],
   ['K37', 'entre deux jugements, le stock dit suit la colonie qui baisse', FS, 'if (tic % 10 === 0 || progres !== juge) {', '{', suivi267],
+  // vu à 390 × 844
+  ['K38', 'au téléphone, la colonie basse passe sous les boutons', HU, 'f.vu.unshift(fin.feuille)', 'f.vu.push(fin.feuille)', ecran267],
+  ['K39', 'sous [Piller], la ligne redevient trop longue pour le téléphone', FT, '(sous ? `Ta ${nom} :', '(sous ? `La plus basse, à 60 P ou moins, ne compte pas : ta ${nom},', suivi267],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

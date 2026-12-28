@@ -202,7 +202,7 @@ test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 75 
   assert.ok(p, 'un panneau Objectif');
   assert.match(p.but, /75 P/);
   assert.match(p.condition, /2 colonies/);
-  assert.match(p.condition, /60 P/);
+  assert.match(p.condition, /60\u00a0P/);   // (T3-6, vu à 390 × 844 : « P » passait seul à la ligne ; forme d'avant : une espace simple)
   // 10 cellules × 2 P + 12 P au cœur = 32 P : il en manque 43 ; une colonie à 80, l'autre à 50 : une à tenir
   assert.match(p.etape, /43 P/);
   // (vu au banc d'I5-carmin, carmin-1400-g26-02-debut : en 1400 × 966, le but sur deux lignes et l'étape sur deux lignes à

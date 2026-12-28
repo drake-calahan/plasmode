@@ -18,5 +18,5 @@ export const causeFin = ({ manque, sous, basse }, seuil = 60) => {
   const stock = `il te manquait ${P(manque)}`, colonie = `ta ${basse.nom} avait ${P(basse.p)}, il lui en fallait plus de ${seuil}`;
   return manque > 0 && sous ? `À 0:00, ${stock}, et ${colonie}.` : manque > 0 ? `À 0:00, ${stock}.` : sous ? `À 0:00, ${colonie}.` : '';
 };
-/** La ligne de la feuille d'une colonie sous [Piller] ; `dans` : les secondes avant 60 P (−1 : trop loin, ou elle ne baisse pas). */
-export const ligneBasse = ({ nom, p, sous, dans, seuil = 60 }) => `La plus basse : ta ${nom}, ${P(p)}.${sous ? ` À ${P(seuil)} ou moins, elle ne compte pas.` : dans >= 0 ? ` Sous ${P(seuil)} dans ${dans}\u00a0s.` : ''}`;
+/** La ligne de la feuille d'une colonie sous [Piller], la première, sur une seule ligne au téléphone ; `dans` : les secondes avant 60 P (−1 : trop loin, ou elle ne baisse pas). */
+export const ligneBasse = ({ nom, p, sous, dans, seuil = 60 }) => (sous ? `Ta ${nom} : ${P(p)}, il en faut plus de ${seuil}.` : dans >= 0 ? `Ta ${nom} : ${P(p)}, sous ${P(seuil)} dans ${dans}\u00a0s.` : `La plus basse : ta ${nom}, ${P(p)}.`);

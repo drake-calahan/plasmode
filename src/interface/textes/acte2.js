@@ -490,7 +490,7 @@ export const PANNEAU_STOCK = gele({
   // colonies tenues »), issue « Jugé à 0:00, fin de la ronde 4. »
   but: (q, lettre) => `Stocke ${entier(q)} ${lettre}`,
   // (vu au banc, tic 4 300 : « 2 colonies au-dessus de 60 P », 28 signes, passait à la ligne en 1400 × 966)
-  condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)} ${lettre}`,
+  condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)}\u00a0${lettre}`,
   // (décision 267 d, lot T3-6) `juge` : l'heure où la dernière minute s'ouvre, « 1:00 », '' sans elle ; jusque-là, un stock atteint ne gagne pas encore, et la barre est pleine : « Jugé dès 1:00 », à la place de « Stock tenu »
   etape: (manque, lettre, juge = '') => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : juge === '' ? 'Stock tenu' : `Jugé dès ${juge}`),
   derniere: 'Dernière minute',

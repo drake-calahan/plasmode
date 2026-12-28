@@ -224,7 +224,7 @@ test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objecti
   const m = modele(vueStock(), { largeur: L, hauteur: H, portraitU1: true }), p = m.bandeau.panneau;
   assert.ok(p, 'le panneau Objectif');
   assert.match(p.but, /75 P/);
-  assert.match(p.condition, /60 P/);
+  assert.match(p.condition, /60\u00a0P/);   // (T3-6, vu à 390 × 844 : « P » passait seul à la ligne ; forme d'avant : une espace simple)
   // la page (DOM) : comme principal.js, hud.disposer puis ecranJ2.disposer ; le panneau Objectif montré, la classe u1 de
   // l'objectif et de la menace
   const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) };
@@ -242,7 +242,7 @@ test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objecti
   assert.ok(visible(ob));
   assert.match(ob.className, /\bu1\b/);
   assert.match(ob.textContent, /75 P/);
-  assert.match(ob.textContent, /60 P/);
+  assert.match(ob.textContent, /60\u00a0P/);
   assert.match(me.className, /\bu1\b/);
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : /Carmin : raids dans 6:00/)
   assert.match(me.textContent, /Carmin\u00a0: raids dans 6:00/);
