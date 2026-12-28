@@ -307,6 +307,18 @@ test('J3-111 : l\'historique se lit par git log (commits depuis la base, fichier
   assert.ok(cs.every(c => c.parents === 1));
 });
 
+// (réunion de T2b-20 et T3-5) Le journal lu depuis b63cc08 a passé un mébioctet, la borne de Node pour la sortie d'un programme : « git log » s'arrêtait là, et verif-j3 --taches ne lisait plus rien. Dépôt temporaire :
+// un premier commit vide, puis un commit de 6 000 fichiers aux noms longs
+test('J3-111 : l\'historique se lit en entier quand son journal passe un mébioctet', () => {
+  const d = mkdtempSync(join(tmpdir(), 'journal-')), nom = k => `${'dossier-long/'.repeat(16)}${k}`, N = 6000;
+  try {
+    const g = (a, input) => { const r = spawnSync('git', a, { cwd: d, encoding: 'utf8', input }); assert.equal(r.status, 0, r.stderr); return r.stdout; }; g(['init', '-q', '-b', 'j3']);
+    const de = 'committer essai <essai@exemple.invalid> 1700000000 +0000', un = Array.from({ length: N }, (_, k) => `M 100644 :1 ${nom(k)}`).join('\n');
+    g(['fast-import', '--quiet'], `blob\nmark :1\ndata 1\nx\ncommit refs/heads/j3\nmark :2\n${de}\ndata 4\nzero\ncommit refs/heads/j3\nmark :3\n${de}\ndata 2\nun\nfrom :2\n${un}\n\n`);
+    const cs = lireCommits({ base: 'j3~1', tete: 'j3', depot: d }); assert.deepEqual(cs.map(c => [c.sujet, c.parents, c.fichiers.length]), [['un', 1, N]]); assert.ok(cs[0].fichiers.join('\n').length > 1 << 20);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
 // Décision 69 (f) du J3 : la violation permanente 09a7fe2 de P0 (outil commis sans essai, avant la décision 62 a) est
 // inscrite dans une table d'exceptions de verif-j3 (commit, raison, décision 69) ; elle seule. Une exception excuse ce
 // commit sous cette règle : tout autre manquement (autre commit, autre règle, contre-épreuve) reste relevé. Mutations : la
