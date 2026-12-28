@@ -57,6 +57,9 @@ test('267 (d) : le débit se lit sur trois secondes, quel que soit le pas des tr
   const F = suivi(), M = F.modele; for (let t = 3000; t <= 3040; t++) F.trame(vue(t, 70, [80 - (t - 3000) / 5, 90], [2, 2])); assert.equal(M.dans, 6);
   const G = suivi(); for (const t of [3000, 3040]) G.trame(vue(t, 70, [80 - (t - 3000) / 5, 90], [2, 2])); assert.equal(G.modele.dans, 6, 'à la vitesse × 4');
   F.trame(vue(2000, 70, [70, 90], [2, 2])); assert.equal(M.dans, -1);
+  for (let k = 1; k <= 3; k++) F.trame(vue(2000 + 10 * k, 70, [70 - k, 90], [2, 2])); assert.equal(M.dans, 7, 'et la partie reprise se mesure à neuf');
+  // (une extraction qui tombe d'un coup : 3 P en une seconde, rien les deux d'avant ; le débit est d'un P par seconde, pas de trois)
+  const I = suivi(); [70, 70, 70, 67].forEach((p, k) => I.trame(vue(3000 + 10 * k, 70, [p, 90], [2, 2]))); assert.equal(I.modele.dans, 7);
   for (const ob of [null, { ...OB, ouvre: undefined }]) { const H = suivi(ob); H.trame(vue(5000, 60, [70, 80], [2, 2])); assert.deepEqual([H.modele.ouvert, H.modele.texte, H.modele.feuille, H.modele.ouvrir], [false, '', '', -1]); }
   const v = vue(5000, 60, [70, 80]); v.objectifActe[OA_TYPE] = OBJECTIFS.sortie; const K = suivi(); K.trame(v); assert.equal(K.modele.texte, '');
 });
