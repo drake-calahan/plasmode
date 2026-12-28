@@ -232,7 +232,7 @@ export function verdictLieu(lieu, releves) {
 
 // --------------------------------------------------------------------------------------- git (tête de j3)
 
-const git = (args, depot = RACINE) => spawnSync('git', args, { cwd: depot, encoding: 'utf8' });
+const git = (args, depot = RACINE) => spawnSync('git', args, { cwd: depot, encoding: 'utf8', maxBuffer: 1 << 28 });   // (le journal du J3 passe 1 Mio, le tampon d'office : git s'arrêtait là, sans message)
 export const estAncetre = commit => git(['merge-base', '--is-ancestor', commit, 'HEAD']).status === 0;
 /**
  * Les clés que des décisions retirent des données des lieux sans changer aucune partie : leur retrait n'est pas un
