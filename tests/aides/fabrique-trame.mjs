@@ -63,7 +63,7 @@
 //   Clé `passages` (champ 59, décision 199 b : 6 lignes au plus de 18 entiers au plus, colonnes PS_*) ; ce qui n'est pas donné vaut −1.
 //   Clés `repas` (champ 57, décision 218 : `{ case : valeur }`, RP_*), `repasFlocons` (lignes de 3 entiers, RF_* ; −1 sans) et `repasPhrase` (un nombre, PHRASES_LAME).
 //   Clé `traitsAnnonces` (champ 61, décision 224 d : lignes de 6 nombres, TC_* ; −1 sans).
-//   Clés `tauxHate` (un nombre), `refusPoussees` (par épingle, [raison, détail]) et `plaiesTouchees` (par plaie, une case ou −1) (champ 63, décision 266).
+//   Clés `tauxHate` ([l'Appel, une plaie], ou un nombre pour les deux), `refusPoussees` (par épingle, [raison, détail]) et `plaiesTouchees` (par plaie, une case ou −1) (champ 63, décision 266).
 //   Clé `porteeLame` (champ 53 : un nombre, une fonction (x, y, i) ou un tableau de N octets, PL_*) ; sans elle, celle de la carte (portee-lame.mjs).
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
@@ -408,7 +408,7 @@ export function fabriquerTrame(d, tampon) {
   }
   // 63. [Hâter], et ce que la règle répondrait à une Poussée (décision 266) : 0 partout sans description, la règle n'en dit rien ; aucune plaie touchée, −1.
   if (P.plaiesTouchees !== undefined) {
-    ecrire('tauxHate', 0, d.s1?.tauxHate ?? 0); const T = liste(d.s1?.plaiesTouchees, P.plaiesTouchees.lignes, 'plaies touchées');
+    const X = d.s1?.tauxHate ?? 0; for (const c of [0, 1]) ecrire('tauxHate', c, Array.isArray(X) ? X[c] : X); const T = liste(d.s1?.plaiesTouchees, P.plaiesTouchees.lignes, 'plaies touchées');
     for (let c = 0; c < P.plaiesTouchees.lignes; c++) ecrire('plaiesTouchees', c, T[c] ?? -1);
   }
   // 55. Comptes du gain (décision 194 b) : 0 partout sans description.

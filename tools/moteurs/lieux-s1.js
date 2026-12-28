@@ -9,7 +9,7 @@
 // (tests/ecran-allocations.test.mjs).
 /** Une copie de `lieu` sans les données ni la notion du sprint S1 (paire A) : la règle « max » du J1. */
 export function sansS1(lieu) {
-  const { service, usure, jetonsJoueur, riposte10, tresorMinJoueur, pousseChoisie, usureMorsure, coeurFixe, coeurCourt, appelDroit, conduite, ordres, hater, tresorDepart, ...reste } = lieu, d = JSON.parse(JSON.stringify(reste));
+  const { service, usure, jetonsJoueur, riposte10, tresorMinJoueur, pousseChoisie, usureMorsure, coeurFixe, coeurCourt, appelDroit, conduite, ordres, hater, haterPlaie, tresorDepart, ...reste } = lieu, d = JSON.parse(JSON.stringify(reste));
   for (const c of ['notions', 'aides']) if (Array.isArray(d[c])) d[c] = d[c].filter(n => n !== 'priorite' && n !== 'tenir' && n !== 'route' && n !== 'relier' && !(n === 'deplacerCoeur' && lieu.acte !== 2));
   if (d.objectif && d.objectif.siege !== undefined) delete d.objectif.siege;
   if (d.objectif && d.objectif.suite !== undefined) delete d.objectif.suite;   // (lot T2b-12, décision 226 a) la fin des vingt secondes au Détour
@@ -32,6 +32,6 @@ export function avant253(lieu) {
 /** (Lot T2b-22, décision 266 a et b) Une copie de Premier contact tel qu'avant elle : [Hâter] n'y est pas, et le Trésor y part de 0. Même usage qu'avant253, pour les parties jouées entre les deux ; avant253 la fait aussi. */
 export function avant266(lieu) {
   if (lieu.nom !== 'contact') return lieu;
-  const { hater, tresorDepart, ...reste } = lieu;
+  const { hater, haterPlaie, tresorDepart, ...reste } = lieu;
   return JSON.parse(JSON.stringify(reste));
 }
