@@ -901,6 +901,7 @@ const MONTRE = Object.freeze({
   ordres: 'epingles',   // S1-1e (table d'avant : sans `ordres`, qu'aucun Scripté ne lisait) : le trait de service d'une épingle, epingles[].service
   repasFlocons: 'coeurAzur', repas: 'coeurAzur',   // décision 218 (table d'avant : sans eux ; aucun Scripté n'y venait avant le tic 2 400 à la graine 1) : le filet, de ses flocons à son cœur
   vivres: 'coeurAzur', revele: 'carte',   // décision 162 (table d'avant : sans eux, qu'aucun Scripté ne lisait) : ce que mange le cœur d'Azur, et la pénombre, carte.revele
+  objectif: 'objectif', voies: 'objectif',   // décision 258 (a) (table d'avant : sans eux) : la trame dit le cœur de toute rivale ; coeurPourAutomate lit au panneau Objectif, et à ses voies, si le lieu compte la faim de ce cœur
   seconds: 'coeursSeconds',   // T2b-10, I7 (table d'avant : sans lui) : les seconds cœurs des rivales, que la carte dessine et qui arrêtent la Lame
   porteeLame: 'carte',   // décision 172 (c) (table d'avant : sans lui, l'écran jugeait la coupe sur les cellules) : où la Lame porte, carte.porteeLame, la zone que l'écran éclaire
 });

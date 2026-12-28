@@ -28,8 +28,8 @@ test('258 : trois bras de la part devant le tien : le tien compte quand même', 
 test('258 : aucun passage ne la rejoint à ton cœur : la cause, au toucher, et pas de Relier', () => {
   // ton corps est hors de portée de la croix : il n'y a là que les deux bras de la part
   const seule = couture(vue([...goutte(30, 52), ...PART], { coeurs: [{ x: 30, y: 52 }, COEURS[1]] }), ...CROIX); assert.deepEqual([seule.refus.cause, seule.chemin === null], [MEME_PART, false]);
-  assert.equal(net(texteCoutureRefusee(MEME_PART, 5, true)), 'Ces deux bras sont de la même part coupée : Relier ne la rejoint pas à ton cœur. Ton Appel y va seul.');
-  assert.equal(net(texteCoutureRefusee(MEME_PART, 5, false)), 'Ces deux bras sont de la même part coupée : Relier ne la rejoint pas à ton cœur.');
+  assert.equal(net(texteCoutureRefusee(MEME_PART, 5, true)), 'Ces deux bras sont de la même part coupée : les relier ne la rejoint pas à ton cœur. Ton Appel y va seul.');
+  assert.equal(net(texteCoutureRefusee(MEME_PART, 5, false)), 'Ces deux bras sont de la même part coupée : les relier ne la rejoint pas à ton cœur.');
   // sans son second cœur, Relier refuse déjà ces deux bras : sa cause à lui, elle dit la même chose
   assert.equal(couture(vue([...goutte(30, 52), ...PART], { coeurs: [{ x: 30, y: 52 }] }), ...CROIX).refus.cause, CAUSES_RELIER.detache);
   // ton bras est là, un mur entre lui et elle : c'est ce refus-là qui se dit

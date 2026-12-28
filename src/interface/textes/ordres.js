@@ -100,7 +100,7 @@ export const bulleRelier = n => I(`Relier · ${cellules(n)}`);
 export const MEME_PART = 6;
 const CAUSES = CAUSES_RELIER, SANS_PASSAGE = Object.freeze({
   [CAUSES.bras]: I('Choisis deux bras différents'), [CAUSES.mur]: I('Un mur : aucun passage entre ces deux bras'), [CAUSES.pres]: I('Ces deux bras sont déjà reliés de près'), [CAUSES.detache]: I('Ces deux bras ne tiennent plus à ton cœur'),
-  [MEME_PART]: I('Ces deux bras sont de la même part coupée : Relier ne la rejoint pas à ton cœur'),
+  [MEME_PART]: I('Ces deux bras sont de la même part coupée : les relier ne la rejoint pas à ton cœur'),
 });
 /** (158 d) La cause d'un Relier refusé (CAUSES_RELIER), en bulle et, avec son point, en ligne ; `n` : les cellules d'un passage trop long. */
 export const texteRelierRefuse = (cause, n = 0) => (cause === CAUSES.loin ? I(`Trop loin : ${cellules(n)}, ${PASSAGE_MAX} au plus`) : SANS_PASSAGE[cause] ?? SANS_PASSAGE[CAUSES.mur]);
