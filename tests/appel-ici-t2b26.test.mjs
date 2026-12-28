@@ -27,8 +27,8 @@ const BRAS = segment(55, 52, 80, 52), F0 = { numero: 0, x: 81, y: 52, reste: 200
 const ARTERE = { numero: 7, t: 'tronc', x: 61, y: 52, cellules: segment(57, 52, 66, 52) };
 const scene = (plus = {}) => ({ corps: [...goutte(52, 52), ...BRAS], etrangers: [], epingles: [], gisements: [F0], structures: [ARTERE], ...plus });
 /** Le contrôle et son panneau : `notions` null, l'Éveil, la table du J1. */
-function banc([largeur, hauteur, genre], plus = {}, notions = null) {
-  const b = bancNu({ largeur, hauteur, genre, notions, monde: scene(plus) }), o = notions === null ? { j2: false } : { j2: true, u1: true };
+function banc([largeur, hauteur, genre], plus = {}, notions = null, autres = {}) {
+  const b = bancNu({ largeur, hauteur, genre, notions, monde: scene(plus), ...autres }), o = notions === null ? { j2: false } : { j2: true, u1: true };
   b.feuille = () => modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(largeur, hauteur, o), ...(notions === null ? null : { notions }) }).feuille;
   b.boutons = () => { const f = b.feuille(); return (f.decisions ?? (f.decision ? [f.decision] : [])).map(d => (d.inactif ? `${d.nom} gris` : d.nom)); };
   b.marque = () => ordresDans({}, b.vue, b.etat(), b.camera, t => 7 * String(t).length).ici ?? null;
@@ -76,6 +76,20 @@ test('T2b-26 : tous tes Appels en train de partir, le bouton est grisé et dit p
     const nu = prets(); nu.clic([30, 74]); assert.deepEqual([nu.soumis, resume(nu)], [[], 'repos'], t[0]); const dit = net(nu.ligne()); assert.match(dit, /^Aucun Appel libre/); conforme(dit); assert.doesNotMatch(dit, /mords/, 'un Appel n\'est pas une Morsure');
     const b = prets(); b.clic([61, 54]); assert.equal(resume(b), 'feuille structure', t[0]); assert.equal(b.boutons()[0], 'appel gris', t[0]); const cause = net(b.feuille().pourquoi[0]); conforme(cause); assert.equal(cause, net(causeBouton('Appel ici', dit)), t[0]);
     b.ctl.bouton('appel'); assert.deepEqual([b.soumis, resume(b), net(b.ligne())], [[], 'feuille structure', dit], t[0]);
+  }
+});
+
+test('T2b-26 : ce que la règle refuse se relit une fois par seconde de jeu, et dès qu\'un Appel se libère ; pas à chaque image', () => {
+  const LA = { raison: F.RAISONS.dejaLa, detail: 0 }, AUCUN = { raison: F.RAISONS.aucunJeton, detail: 0 };
+  for (const notions of [null, TOUT]) {
+    const vus = []; let reponse = null; const monde = { epingles: EP, jetons: { libres: 1 } }, b = banc(DOIGTS[0], monde, notions, { juger: (c, sans) => { vus.push([c.type, c.x, c.y, sans]); return reponse; } }), gris = () => b.boutons()[0] === 'appel gris', dit = () => net(b.feuille().pourquoi[0]);
+    b.trame({}, null, 100 - (b.vue.tic % 10)); b.clic([61, 54]); assert.equal(resume(b), 'feuille structure'); vus.length = 0; b.trame({}, null, 10); for (let k = 0; k < 20; k++) b.boutons(); assert.deepEqual(vus, [['appeler', 61, 54, null]], 'vingt images, une lecture');
+    reponse = LA; b.trame({}, null, 3); assert.ok(!gris(), 'pas encore'); b.trame({}, null, 7); assert.ok(gris(), 'une seconde après'); conforme(dit()); assert.match(dit(), /^Appel ici : ton corps y est déjà/);
+    // la fiche se tient à jour toute seule, à l'image gardée de la page aussi
+    const o = { vue: b.vue, camera: b.camera, disposition: disposition(390, 844, notions === null ? { j2: false } : { j2: true, u1: true }), ...(notions === null ? null : { notions }) }, premier = () => { const f = modeleHud({ ...o, vue: b.vue, etat: b.etat() }, garde).feuille; return (f.decisions ?? [f.decision])[0].inactif === true; }, garde = modeleHud({ ...o, etat: b.etat() }); assert.ok(premier());
+    reponse = null; b.trame({}, null, 10); assert.ok(!premier(), 'le corps est parti de là');
+    // sans Appel libre, « aucun Appel » de la règle ne grise rien : le doigt sur le sol nu demanderait quelle épingle remplacer ; les autres refus, si
+    reponse = AUCUN; b.trame({ jetons: { libres: 0 } }, null, 1); assert.ok(!gris()); reponse = LA; b.trame({ jetons: { libres: 0 } }, null, 10); assert.ok(gris()); b.trame({ jetons: { libres: 1 } }, null, 1); assert.ok(gris()); reponse = null; b.trame({ jetons: { libres: 0 } }, null, 1); assert.ok(!gris(), 'un Appel de plus ou de moins : relu aussitôt');
   }
 });
 
