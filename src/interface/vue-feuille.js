@@ -4,7 +4,7 @@
 // bougée ou agrandie entre-temps (creerVueFeuille). La page seule les joue (principal.js) : ni le contrôle ni le modèle du HUD n'en savent rien. Relevé avant et après : docs/v2/s1/lot-t2b-12.md.
 import { versEcranDans } from './camera.js';
 import { zoneFantome, revenuMonte, PUCE_TOUCHER } from './hud.js';
-import { RAYON_TETE, SOMMET_EPINGLE, RAYON_COEUR_GONFLE } from './selection.js';
+import { RAYON_TETE, SOMMET_EPINGLE, RAYON_COEUR_GONFLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { ordreEnCours } from './ordres.js';
 import { creerFiche } from './feuille-doigt.js';
 import { rangEcart } from './ecarts.js';
@@ -190,6 +190,8 @@ export function traitAnnonce({ etat, vue, scene, services, camera }) {
   else if (f?.genre === 'attendue') { for (const c of O?.chemins ?? []) if (c.genre === 'attendue') cles.push(chemin(c).at(-1)); tete(f.x, f.y); }
   else if (f?.genre === 'traiter') { let bas = -1; for (let i = vue.N - 1; i >= 0 && bas < 0; i--) if (vue.proprio[i] === f.org && vue.revele[i] !== 0) bas = i; if (bas >= 0) autour(bas % vue.W, Math.floor(bas / vue.W)); }
   else if (a !== null && Number.isFinite(a.x)) autour(a.x, a.y); else if (f !== null) autour(f.x, f.y);
+  // (T2b-25) et là où ira son [Appel ici] : la pointe et la tête de sa goutte (trace-ordres.js)
+  const ici = O?.ici ?? null; if (ici !== null) { const r = RAYON_JALON * O.echelle, h = SOMMET_JALON * O.echelle; cles.push([ici.x, ici.y], [ici.x - r, ici.y - h], [ici.x + r, ici.y - h]); }
   // une feuille qui suit ce qu'elle lit (un cœur, une épingle) reste la même quand il marche
   const cle = q !== null ? `question ${q.x} ${q.y}` : `${f?.genre} ${f?.numero ?? f?.org ?? f?.rang ?? `${f?.x} ${f?.y}`} ${a?.type} ${a?.x ?? a?.x0 ?? ''} ${a?.y ?? a?.y0 ?? ''}`;
   return { cle, trait: semer(lignes, cles) };

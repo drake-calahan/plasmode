@@ -9,6 +9,7 @@
 // pouls sous le cœur (suivi de « repu » tant qu'il l'est) ; les restes et le Revenu se posent d'abord, puis les tronçons
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
+import { tracerFils } from './nom-a-cote.js';
 import { COULEURS_LAME, tracerTraitLame } from './trace-lame.js';
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
@@ -1647,7 +1648,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     optionsRess.muets = muets;   // (T2b-4, 206) ce que les signes disent, la toile ne l'écrit plus
     const ouverte = etat ? etat.feuille : null; optionsRess.site = ouverte && ouverte.genre === 'site' ? ouverte.numero | 0 : -1; optionsRess.organe = organe === true;   // (230 e) la maturité, sur le site touché, ou sous un conseil
     if (ressenti !== null) poserLeRessenti(s, vue, ressenti, sansTombe, camera, eviterRessenti);
-    if (typeof avantTrace === 'function') cederAuxPuces(s, avantTrace(s));
+    const noms = typeof avantTrace === 'function' ? avantTrace(s) : null; if (noms !== null) cederAuxPuces(s, noms);
     if (!ctx) return s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, l, h);
@@ -1682,6 +1683,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     // le Lobe gras, les contours des structures
     segments(s.lobes, COULEURS.lobe, 1.5, TIRETS_LOBE);
     for (let k = 0; k < s.contours.length; k++) { const c = s.contours[k]; segments(c.segments, c.choisi ? COULEURS.choisi : COULEURS.contour, c.choisi ? 2.5 : 2, PLEIN); }
+    if (noms) tracerFils(ctx, noms);   // (T2b-29, 274 d)
     // (sprint S1, lot S1-1b) le disque de Z d'une épingle Tenir du corps : un voile et un trait plein
     for (let k = 0; k < s.zones.length; k++) {
       const z = s.zones[k];
