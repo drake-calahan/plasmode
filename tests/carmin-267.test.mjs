@@ -11,7 +11,7 @@ import { chargerLieu, verifierLieu } from '../src/logique/lieux/charger.js';
 import * as S1 from '../tools/moteurs/lieux-s1.js';
 import { BULLES_ACTE_II, LIGNES_ACTE_II, LIGNES_ISSUE } from '../src/interface/textes/acte2.js';
 import { POUR_GAGNER, ligneStockFin } from '../src/interface/textes/fins.js';
-import { creerCarnetActe2, DUREE_LIGNE } from '../src/interface/carnet.js';
+import { creerCarnetActe1, creerCarnetActe2, dureeOuverture, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { EVENEMENTS, creerLecteur } from '../src/interface/lecteur-trame.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 
@@ -57,12 +57,15 @@ test('269 : l\'ouverture de La moisson dit les deux chemins, garder tôt ou pill
   assert.equal(BULLES_ACTE_II.citerne.texte(), 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Pour en faire une : touche-le, la carte Citerne, puis [Confirmer].');
 });
 
-// ---------------------------------------------------------------- (5) le temps de lire l'ouverture (vu sur la vraie page : ses 36 mots restaient 6 s, et rien ne les redit avant 1:00)
-test('267 : l\'ouverture de La moisson reste 12 s, de quoi lire ses mots à trois par seconde ; les autres lignes gardent leurs 6 s', () => {
-  const reste = lieu => { const c = creerCarnetActe2({ lieu }); c.trame(creerLecteur().lire(fabriquerTrame({ W: 8, H: 8, tic: 0, evenements: [] })), 0); let k = 0; const id = c.ligne()?.id; while (k < 600 && c.ligne()?.id === id) c.avancer(++k / 10); return [id, k / 10]; };
-  assert.deepEqual(reste('carmin'), ['carmin.debut', 12]); assert.deepEqual(reste('dedale'), ['dedale.debut', DUREE_LIGNE]);
-  // la suivante attend qu'elle finisse, et part à cet instant, même si l'image d'après vient tard
-  const c = creerCarnetActe2({ lieu: 'carmin' }); c.trame(creerLecteur().lire(fabriquerTrame({ W: 8, H: 8, tic: 0, evenements: [{ type: EVENEMENTS.gisementAtteint, a1: 7, a2: 1, a3: 0 }] })), 0, { notions: ['retenue'] }); c.avancer(40);
-  assert.deepEqual(c.historique.slice(0, 3).map(h => [h.id, h.debut]), [['carmin.debut', 0], ['carmin.colonie.aparte', 12], ['carmin.colonie.conseil', 18]]);
-  assert.ok(LIGNES_ACTE_II.find(l => l.id === 'carmin.debut').texte.split(/\s+/).length <= 3 * 12, 'trois mots par seconde');
+// ---------------------------------------------------------------- (5) le temps de lire l'ouverture (vu sur la vraie page : les 35 mots de La moisson restaient 6 s, et rien ne les redit avant 1:00)
+// (refondu, règle du directeur : la durée suit les mots, dans tous les lieux. Forme d'avant, au même lot : 12 s à La moisson, 6 s ailleurs)
+test('une ouverture reste le temps de la lire : trois mots par seconde, 6 s au moins, 12 s au plus, dans tous les lieux ; les autres lignes gardent leurs 6 s', () => {
+  const trame = (evenements = []) => creerLecteur().lire(fabriquerTrame({ W: 8, H: 8, tic: 0, evenements }));
+  const reste = (creer, lieu) => { const c = creer({ lieu }); c.trame(trame(), 0); let k = 0; const l = c.ligne(); while (k < 600 && c.ligne()?.id === l.id) c.avancer(++k / 10); return [l.id, l.texte.split(/\s+/).filter(m => /[\p{L}\p{N}]/u.test(m)).length, k / 10]; };
+  assert.deepEqual([...['detour', 'contact', 'lampe'].map(l => reste(creerCarnetActe1, l)), ...['dedale', 'carmin'].map(l => reste(creerCarnetActe2, l))],
+    [['detour.debut', 16, 6], ['contact.debut', 27, 9], ['lampe.debut', 15, 6], ['dedale.debut', 18, 6], ['carmin.debut', 35, 12]]);
+  assert.deepEqual([dureeOuverture('Un'), dureeOuverture(Array(19).fill('mot').join(' ')), dureeOuverture(Array(60).fill('mot').join(' ')), dureeOuverture('un : deux ' + Array(16).fill('mot').join(' '))], [DUREE_LIGNE, 7, 12, 6]);
+  // la suivante attend qu'elle finisse, et part à cet instant, même si l'image d'après vient tard ; elle, 6 s, ses 22 mots compris
+  const c = creerCarnetActe2({ lieu: 'carmin' }); c.trame(trame([{ type: EVENEMENTS.gisementAtteint, a1: 7, a2: 1, a3: 0 }]), 0, { notions: ['retenue'] }); c.avancer(40);
+  assert.deepEqual(c.historique.slice(0, 3).map(h => [h.id, h.debut]), [['carmin.debut', 0], ['carmin.colonie.aparte', 12], ['carmin.colonie.conseil', 18]]); assert.equal(c.ligne(), null);
 });
