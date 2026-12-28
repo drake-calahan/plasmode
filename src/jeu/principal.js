@@ -870,7 +870,7 @@ async function demarrer() {
     // de [Rejouer], reprise, banc sans carte)
     hud.cacher();
     if (BANC) { const v = num('vitesse', 1); if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, vitesseBanc()); }
-    if (seance.etat() === 'titre') ecranJ2.titre(seance.carteTitre(), { sauvegarde: !blocSession && !BANC && enreg.aSauvegarde() });
+    if (seance.etat() === 'titre') ecranJ2.titre(seance.carteTitre(), { sauvegarde: !blocSession && !BANC && adresse.campagne && enreg.aSauvegarde() });
     else if (CARTES) { ecranJ2.pageDonnee(rangJ2); commencer(); }
   } else if (BANC) {
     const v = num('vitesse', 1);

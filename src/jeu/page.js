@@ -140,7 +140,7 @@ const maintenant = typeof performance !== 'undefined' && performance && typeof p
 /**
  * L'adresse de la page (§ 3.9) : `{ banc, mesure, lieu, campagne, automate, fantome, graine }`. `recherche` : la chaîne
  * de location.search ou un URLSearchParams. Une valeur inconnue de lieu, automate, fantome ou graine est refusée
- * (RangeError). Hors banc, campagne vaut vrai ; au banc, elle se demande par &campagne=1.
+ * (RangeError). Hors banc, campagne vaut vrai, sauf à un lieu de l'acte II nommé, joué seul ; au banc, elle se demande par &campagne=1.
  */
 /**
  * (Lot I5-dédale, J3-99 pour Le dédale) Les lieux de l'acte II livrés à l'écran : l'adresse les admet (&lieu=), la séance
@@ -216,7 +216,8 @@ export function lireAdresse(recherche) {
     graine = Number(q.get('graine'));
     if (!(Number.isInteger(graine) && graine >= 1 && graine <= 0xffffffff)) throw new RangeError(`adresse : graine « ${q.get('graine')} » (un entier ≥ 1)`);
   }
-  const campagne = !banc || (q.has('campagne') && q.get('campagne') !== '0');
+  // hors banc, un lieu de l'acte II nommé se joue seul : il ne se sauve pas (sauvegardeLieu), la partie gardée ne risque rien
+  const campagne = banc ? q.has('campagne') && q.get('campagne') !== '0' : !LIEUX_ECRAN_ACTE_II.includes(lieu);
   return { banc, mesure, lieu, campagne, automate, fantome, graine };
 }
 

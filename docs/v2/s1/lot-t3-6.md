@@ -441,3 +441,5 @@ test('la page garde la sauvegarde de La lampe quand la carte de fin de l\'acte I
   assert.match(p, /rejouerActe: \(\) => \{ seance\.rejouerActe\(\); enreg\.effacer\(\);/);
 });
 ```
+
+**Vu à l'ouverture, sur la vraie page.** Hors banc, `?lieu=carmin` (et `?lieu=dedale`, déjà en ligne) ouvrait Éveil : l'adresse prenait le lieu, la séance jouait la campagne. Corrigé, l'essai d'abord : un lieu de l'acte II nommé se joue seul. À l'acte I rien ne change, sa partie se sauve. Le passage est joué à 390 × 844 : La lampe gagnée par le Scripté (graine 1), [Continuer] mène à la carte de Carmin, et la page rouverte offre [Continuer] sur la partie de La lampe.
