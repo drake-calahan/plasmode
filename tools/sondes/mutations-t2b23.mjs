@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-23, « la merci tient parole » (décision 260 d ; docs/v2/s1/lot-t2b-23.md), sur le modèle de mutations-t2b2.mjs.
 // R : la règle, un cœur que ta pression va tuer se rend ; D : le compte à rebours, la plus proche des deux fins ; V : l'Objectif et ses deux voies ; L : la plaie sur la carte ; C : ce que la règle relève pour la carte de fin ;
-// F : la carte de fin ; H : à 0:00, une merci ouverte retient la fin (décision 262).
+// F : la carte de fin ; H : à 0:00, une merci ouverte retient la fin (décision 262) ; G : pendant sa merci, rien d'autre que ton choix ne le tue (décision 274).
 // Relevé : docs/v2/s1/releves/t2b23-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b23.mjs <copie> [--json] [--seules=R1,D2,…]
@@ -13,11 +13,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const TR = 'src/logique/traiter.js', CP = 'src/logique/coups.js', TM = 'src/logique/trame.js', TF = 'src/logique/trame-format.js', FR = 'src/interface/front.js', PS = 'src/interface/pression.js', TX = 'src/interface/textes/acte1.js', TS = 'src/interface/textes/signes.js',
+const TR = 'src/logique/traiter.js', KO = 'src/logique/coeur.js', CR = 'src/logique/croissance.js', PH = 'src/logique/rivales/phage.js', CP = 'src/logique/coups.js', TM = 'src/logique/trame.js', TF = 'src/logique/trame-format.js', FR = 'src/interface/front.js', PS = 'src/interface/pression.js', TX = 'src/interface/textes/acte1.js', TS = 'src/interface/textes/signes.js',
   RE = 'src/interface/textes/ressenti.js', VI = 'src/interface/vivres-azur.js', PL = 'src/interface/plaies.js', SI = 'src/interface/signes.js', PR = 'src/interface/premieres.js', QC = 'src/interface/ce-qui-a-compte.js', FI = 'src/interface/textes/fins.js',
   RG = 'src/logique/lieux/regle.js', OB = 'src/logique/lieux/objectifs.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', CO = 'src/interface/controle.js', VE = 'src/interface/vue-ecran.js',
   zero = ['tests/horloge-262.test.mjs'], montre = ['tests/horloge-ecran-262.test.mjs'],
-  tient = ['tests/merci-tient-260.test.mjs'], rebours = ['tests/merci-compte-260.test.mjs'], voies = ['tests/merci-voies-260.test.mjs'], plaie = ['tests/plaie-260.test.mjs'], carte = ['tests/carte-fin-260.test.mjs'];
+  tient = ['tests/merci-tient-260.test.mjs'], garde = ['tests/merci-garde-274.test.mjs'], rebours = ['tests/merci-compte-260.test.mjs'], voies = ['tests/merci-voies-260.test.mjs'], plaie = ['tests/plaie-260.test.mjs'], carte = ['tests/carte-fin-260.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // R : la règle
@@ -25,10 +25,24 @@ const MUTATIONS = [
   ['R2', 'le tien aussi se rendrait à elle', TR, 'return o.joueur && !q.joueur && dm > 0 &&', 'return dm > 0 &&', tient],
   ['R3', 'il se rend sans que tu puisses choisir', TR, 'monde.m[c] - dm <= q.P.mMort && choixOuvert(monde, q);', 'monde.m[c] - dm <= q.P.mMort;', tient],
   ['R4', 'il se rend un pas trop tard', TR, 'monde.m[c] - dm <= q.P.mMort', 'monde.m[c] <= q.P.mMort', tient],
-  ['R5', 'à ta merci, le contact l\'use encore', TR, 'degager(monde, M[a], O[o]); garder(monde, O[o], O[q], c); continue; }', 'degager(monde, M[a], O[o]); continue; }', tient],
-  ['R6', 'le pas qui le met à ta merci le blesse', TR, '{ garder(monde, O[o], O[q], c); l.fin = tic + MERCI.duree;', '{ l.fin = tic + MERCI.duree;', tient],
-  ['R7', 'l\'écran annonce encore sa mort', TR, 'T.cDm[c] = 0; monde.contactN[c] = 255;', 'T.cDm[c] = 0;', tient],
+  ['R5', 'à ta merci, le contact l\'use encore', TR, '      garder(monde, O[q], h, c);   // (274', '      // (274', tient],
+  ['R6', 'le pas qui le met à ta merci le blesse', TR, '      garder(monde, O[q], h, c);   // (274', '      if (!M.some(l => l.fin === tic + MERCI.duree)) garder(monde, O[q], h, c);   // (274', tient],
+  ['R7', 'l\'écran annonce encore sa mort', TR, 'T.cDm[c] = 0; monde.contactN[c] = 255; }', 'T.cDm[c] = 0; }', tient],
   ['R8', 'déjà épargnée, elle se rend pour rien', TR, "(acteOuvert(monde, 'epargner') && org.etatJ2.epargnee !== true)", "acteOuvert(monde, 'epargner')", tient],
+  // G : à ta merci, rien d'autre que ton choix ne le tue (décision 274)
+  ['G1', 'un cœur affamé meurt pendant sa merci', KO, 'const attend = meurt & (1 - bouge) & (tenu(monde, orgs[id], h) ? 1 : 0);', 'const attend = 0;', garde],
+  ['G2', 'sa cellule reste derrière lui quand il se réfugie', KO, 'const attend = meurt & (1 - bouge) & (tenu', 'const attend = meurt & (tenu', garde],
+  ['G3', 'l\'enterrement ne lit pas qu\'elle attend', CR, 'if (mourante[morts[a]] === 1) mourir(monde, org, morts[a]); }', 'mourir(monde, org, morts[a]); }', garde],
+  ['G4', 'le Phage le tue', PH, 'if (mourante[i] === 0) continue;   // (décision 274', '// (décision 274', garde],
+  ['G5', 'sous un Pacte, une troisième rivale le tue', TR, '      garder(monde, O[q], h, c);   // (274', '      if (T.unPacte === 0) garder(monde, O[q], h, c);   // (274', garde],
+  ['G6', 'une troisième rivale le dévore', TR, "if (acte === 'devorer' && !monde.organismes[o].joueur && choixAttendu(monde, q, monde.tic))", 'if (false)', garde],
+  ['G7', 'elle ne le dévore plus jamais, même sans ta merci', TR, '!monde.organismes[o].joueur && choixAttendu(monde, q, monde.tic)', '!monde.organismes[o].joueur', garde],
+  ['G8', 'ton Dévorer est refusé aussi', TR, "acte === 'devorer' && !monde.organismes[o].joueur && choixAttendu", "acte === 'devorer' && choixAttendu", garde],
+  ['G9', 'un cœur provisoire fond avant ton choix', KO, ' || tenu(monde, org, p)) continue;', ') continue;', garde],
+  ['G10', 'un autre cœur qui fond lui prend sa merci', KO, 'if (l.org === org.id && l.coeur >= p) l.coeur =', 'if (l.org === org.id && l.coeur === p) l.coeur =', garde],
+  ['G11', 'il tient sans que tu puisses choisir', TR, 'return t && choixOuvert(monde, org);', 'return t;', garde],
+  ['G12', 'un compte commencé suffit à le tenir', TR, 'M[a].coeur === h && M[a].fin >= 0 && monde.organismes[M[a].attaquant]?.joueur === true', 'M[a].coeur === h && monde.organismes[M[a].attaquant]?.joueur === true', garde],
+  ['G13', 'la merci d\'une autre le tient aussi', TR, 'M[a].fin >= 0 && monde.organismes[M[a].attaquant]?.joueur === true', 'M[a].fin >= 0', garde],
   // D : le compte à rebours
   ['D1', 'le compte à rebours dit toujours six pas', PS, 'Math.min(pas - n, pasAvantMort(vue, h, ici))', 'pas - n', rebours],
   ['D2', 'une cellule meurt à zéro', FR, 'export const MASSE_MORTE = 0.08;', 'export const MASSE_MORTE = 0;', rebours],
@@ -49,6 +63,10 @@ const MUTATIONS = [
   ['V9', 'au téléphone, le compte dit six', VI, '| (pression !== null ? pression.dans << 8 : 0)', '', voies],
   ['V10', 'ce qui la mène à 0:00 ne se dit plus', TX, 'export const etatFlocons = (n, avant = false, table = false) => (table ?', 'export const etatFlocons = (n, avant = false, table = false) => (false ?', voies],
   ['V11', '« 6 » finit une ligne et « s » commence l\'autre', TX, 'ne mange plus : ${pas}\\u00a0s de suite', 'ne mange plus : ${pas} s de suite', voies],
+  ['V12', 'elle a assez, et il ne lui en « reste » plus qu\'un ne se dit pas', TX, '(n === 1 ? (avant ?', '(n === 1 ? (false ?', voies],
+  ['V13', 'elle n\'en a jamais eu qu\'un, et il lui en « reste » un', TX, '(n === 1 ? (avant ?', '(n === 1 ? (true ?', voies],
+  ['V14', 'au téléphone, son dernier flocon ne se dit pas quand il durera', TX, 'table ? (flocons === 1 && avant ?', 'table ? (false ?', voies],
+  ['V15', 'au téléphone, « plus qu\'un » dit d\'une souche qui n\'en a jamais eu deux', TX, 'table ? (flocons === 1 && avant ?', 'table ? (flocons === 1 ?', voies],
   // L : la plaie
   ['L1', 'une plaie ne se voit pas', SI, 'plaies.tracer(ctx, camera, e, C.plaie);', '', plaie],
   ['L2', 'le sol sous une cellule est haché', PL, '|| proprio[i] !== 0 ||', '||', plaie],
@@ -65,6 +83,8 @@ const MUTATIONS = [
   ['L13', 'sa première fois ne se dit pas', SI, "o.genre === 'plaie' ? PLAIE : ", '', plaie],
   ['L14', 'le signe neuf décale les bits de la campagne', PR, "'mur', 'grise', 'plaie']);", "'plaie', 'mur', 'grise']);", plaie],
   ['L15', 'la page « Les signes » la nomme sans la montrer', 'src/interface/legende-signes.js', '  plaie: c => hacherSol(c, SOL_FERME, SOL_FERME.length, 6, CADRE, 1, C.plaie),\n', '', ['tests/signes-clavier-204.test.mjs']],
+  ['L16', 'le titre de sa bulle compte à rebours', PR, "titreBulle(cle, souche) ?? (o.nom === 'mot' ? o.texte : null);", "(o.nom === 'mot' ? o.texte : titreBulle(cle, souche));", ['tests/titres-t2b20.test.mjs']],
+  ['L17', 'elle n\'a pas de titre', 'src/interface/textes/titres.js', ' plaie: () => TITRE_PLAIE,', '', ['tests/titres-t2b20.test.mjs']],
   // C : le relevé
   ['C1', 'une parade se compte comme une coupe', CP, 'if (paree) { C.parades++; C.pareesTuees += cellules; }', '', carte],
   ['C2', 'toute coupe pendant son annonce est une parade', CP, 'monde.travail.portait[0] === 1 && tient(monde, cible) === 0;', 'monde.travail.portait[0] === 1;', carte],
@@ -119,6 +139,9 @@ const MUTATIONS = [
   ['H25', 'au téléphone couché, le panneau couvre [Dévorer]', EJ, 'montrer(menace, !!m.menace && !repond);', 'montrer(menace, !!m.menace);', montre],
   ['H26', 'son aperçu ouvert, le panneau revient dessus', EJ, " || etat?.fantome?.acte === 'devorer' || etat?.fantome?.acte === 'epargner');", ');', montre],
   ['H27', 'la feuille de la merci cache toute menace', EJ, "m.menace && m.menace.genre === 'merci' && ((", 'm.menace && ((', montre],
+  ['H28', 'au téléphone couché, la feuille monte sur l\'Objectif', HU, '.hud .feuille-j2[data-cartes="1"][data-serre="1"] { row-gap: 3px; padding-top: 4px; }\n', '', montre],
+  ['H29', 'elle se serre à toute taille', EJ, "attribut(duHud.feuille, 'data-serre', d.serre ? '1' : '0');", "attribut(duHud.feuille, 'data-serre', '1');", montre],
+  ['H30', 'au portrait, le panneau qui la rouvre est plus bas qu\'un bouton', HU, '.hud .menace[data-genre="merci"]:not(.u1) { min-height: 44px; }\n', '', montre],
   ['H24', 'au téléphone, le doigt traverse la barre', HU, '.hud .menace[data-genre="merci"] { pointer-events: auto; ', '.hud .menace[data-genre="merci"] { ', montre],
 ];
 
