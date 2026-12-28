@@ -15,7 +15,7 @@ En ligne, tout gagne : le plan complet 100 fois sur 100, attaquer 81 fois, prend
 | la barre montrait ce qu'Azur avait mangé : aux trois quarts pleine, elle se lisait « j'ai presque gagné » | elle montre la victoire : vide tant que son cœur mange, puis les secondes tenues sur 6 | 253 d |
 | « Azur couvre plus de sucre » | la phrase part ; un flocon de plus se dit « Son cœur a un flocon de plus : 3 en tout » | 253 d |
 
-- « Il ne lui reste » ne se dit que si elle en a eu plus d'un. Au départ : « Son cœur mange sur un seul flocon. »
+- « Il ne lui reste » ne se dit que si elle en a eu plus d'un. Au départ : « Un seul flocon nourrit son cœur. »
 - Un flocon n'est perdu pour elle qu'après 3 s sans y manger. Au bord d'un flocon disputé, une cellule de son bras meurt et repousse deux fois par seconde ; le compte clignotait, et « Son cœur a un flocon de plus » avec lui, six fois en une minute (graine 2).
 - « Jusqu'à 0:00 » : ce qui lui reste, lu toutes les 10 s, au débit médian de la dernière minute, la mène à la fin, deux lectures de suite. Pas avant 2:00. La phrase reste jusqu'à ce qu'elle perde un flocon.
 - Le toucher d'un flocon dit toujours son sucre.
@@ -131,7 +131,7 @@ Lu une fois, le 27/12, sur la tête `e67c195a` : 7 200 parties, aucune rejouée.
 ## 7. Essais et mutations
 
 - `tests/etat-azur-253.test.mjs`, l'état dit et la barre, vus échouer avant le code ; `tests/sondes-t2b2.test.mjs` ; « décision 253 » dans `tests/scriptes.test.mjs`.
-- `tools/sondes/mutations-t2b2.mjs` : 34 sur 34 prises (`releves/t2b2-mutations.jsonl`), dont trois neuves sur les phrases du téléphone. Une survivait d'abord, le débit le plus fort pris au lieu de la médiane : son essai est resserré. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), sept refaites (162 E3 et E4 ; 163b H5, H7 et H10 ; t2b5 F3 ; s2c2 V11).
+- `tools/sondes/mutations-t2b2.mjs` : 36 sur 36 prises (`releves/t2b2-mutations.jsonl`), dont trois neuves sur les phrases du téléphone et deux sur les phrases courtes du § 8. Une survivait d'abord, le débit le plus fort pris au lieu de la médiane : son essai est resserré. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), sept refaites (162 E3 et E4 ; 163b H5, H7 et H10 ; t2b5 F3 ; s2c2 V11).
 
 ## 8. La réunion avec T3-3, T2b-19 et T2b-17 (décision 255 d)
 
@@ -161,5 +161,70 @@ Lu une fois, le 27/12, sur la tête `e67c195a` : 7 200 parties, aucune rejouée.
 - **366 parties sur 1 800 ne sont plus les mêmes, et ce n'est pas [Relier].** Elles sont toutes à des plans qui poussent. Pour pousser, le joueur touche la goutte de son épingle. Avant, quand deux cibles se touchaient, la loupe s'ouvrait d'abord ; T2b-17 ouvre la feuille du premier coup (240 c). La Poussée ne part plus au même moment, et la suite de la partie change. Avec la seule règle d'avant remise dans `src/interface/selection.js`, 12 parties rejouées sur 12, prises dans les six plans, redeviennent celles d'avant. L'issue change 52 fois : 26 gagnées, 26 perdues.
 - **J2-38 : 10 sur 10** sur la page réunie.
 - **La suite entière** au banc : 5 353 essais verts. Restent les six dettes connues, et deux essais qui lisaient le code dans sa forme d'avant la réunion (`pause-t33`, `boutons-245`), remis à sa forme.
-- **Mutations** : les 61 que la réunion touche sont prises (`releves/t2b2-mutations-reunion.jsonl`) ; les 88 tables retrouvent leurs motifs.
-- **Une ligne de plus au panneau, à 1400 et à 823.** Au départ, « Son cœur n'est pas en vue. Il mange sur un seul flocon. » prend quatre lignes à 1400, au lieu de trois ; à 823, « Son cœur mange sur un seul flocon. » en prend trois, au lieu de deux. Au téléphone, deux au plus. Ce sont les phrases de 253 (d), gardées ; la règle de 249 (c), aucune ligne de plus, n'est donc pas tenue là. Une forme plus courte, « Il mange sur un flocon. », n'a pas été essayée.
+- **Mutations** : les 66 que la réunion et les phrases courtes touchent sont prises (`releves/t2b2-mutations-reunion.jsonl`) ; les 88 tables retrouvent leurs motifs.
+- **Un seul flocon : des phrases plus courtes.** Les premières formes de 253 (d) prenaient une ligne de plus qu'avant 251 (« encore 216 S »). Lignes mesurées dans la vraie boîte du panneau, à 1400 et à 823 :
+
+| ce que dit le panneau, après « Prive-la de flocons, 6 s de suite. » | 1400 | 823 |
+|---|---|---|
+| avant 251 : « Son cœur mange : encore 216 S. » | 3 | 2 |
+| première forme : « Son cœur mange sur un seul flocon. » | 3 | **3** |
+| gardée : « Un seul flocon nourrit son cœur. » | 3 | 2 |
+| « Il ne lui reste qu'un flocon. », gardée | 3 | 2 |
+| avant 251, caché : « Son cœur n'est pas en vue. Il mange : encore 216 S. » | 3 | 3 |
+| premières formes : « Son cœur n'est pas en vue. Il mange sur un seul flocon. », « … Il ne lui reste qu'un flocon. » | **4** | 3 |
+| gardées : « Son cœur est caché. Un seul flocon le nourrit. », « … Il ne lui reste qu'un flocon. » | 3 | 3 |
+
+  Plus aucune phrase n'ajoute de ligne à ce qu'il y avait. À 823, caché, aucune forme essayée ne tient en deux lignes.
+- **« Son cœur est caché. »** remplace « Son cœur n'est pas en vue. » partout où il se dit : au panneau, sur la feuille d'Azur, sur son corps (246, une chose, une phrase). La barre du téléphone disait déjà « caché ».
+
+## 9. La passe des deux joueurs neufs (décision 260 a)
+
+Deux joueurs neufs ont gagné sur ce lieu, avec de vrais plans. Six défauts d'écran les ont gênés. Aucune règle ne change : ce qui suit est de l'écran, sauf un refus qui disait faux. Essais écrits et vus rouges d'abord : `tests/annule-260`, `refus-260`, `muets-260`, `coeur-azur-260`, `coupe-260` et `ligne-260`.
+
+| | avant | maintenant |
+|---|---|---|
+| 1. un ordre annulé en pause | l'épingle levée quittait l'image, et l'ordre partait quand même au premier tic | il quitte aussi la partie ; l'ancienne épingle garde sa place et son bras. À l'octet, c'est la partie où il n'a pas été donné |
+| 2. un refus | il restait neuf secondes, sur « Azur te coupe », et prenait le doigt sur les ciseaux | une menace datée qui arrive le chasse ; né pendant elle, il s'écrit à côté ; il ne prend jamais le doigt |
+| 3. un toucher sans réponse, à 390, autour d'Azur | 1 858 sur 18 420 | 0 |
+| 4. le signe du cœur d'Azur | loin de son cœur 54 à 69 images sur 100, jusqu'à 210 px | sur lui à chaque image |
+| 5. une coupe réussie, arrêtée au bord du cœur | « Coupe arrêtée au cœur » | rien : elle a réussi. Le refus reste quand elle n'a rien coupé |
+| 6. la ligne du bas | une phrase sortait jusqu'à 72 s après son événement, un conseil jusqu'à 194 s | 6 s au plus ; une phrase qui dure se relit avant de sortir ; un nombre n'a jamais plus d'une seconde de retard |
+
+### Le cœur d'Azur
+
+- **Il ne bouge plus, tout le reste s'écarte.** Son losange se pose le premier et se trace le dernier. Une épingle qui le couvrirait se dessine à côté, au plus près ; un fil la tient à sa cellule. Celle qui est sur son cœur même se tient debout sur la pointe du losange. Son mot (« À ta merci dans 3 s », « Vu il y a 12 s ») est à part : sans place, il se tait, et lui reste.
+- **Le doigt trouve ce qui est dessiné.** Toucher le losange ouvre la feuille de son cœur. Toucher une épingle écartée ouvre la sienne, là où elle est dessinée.
+- Relevé sur six joueurs, vingt graines (501 à 520) et trois tailles, une image par tic (`tools/sondes/coeur-azur-260.mjs`, `releves/t2b2-coeur-260.jsonl`). `vivres` et `ordres` y jouent les mêmes parties : cela fait cent parties différentes.
+
+| | 1400 | 823 | 390 |
+|---|---|---|---|
+| images avec son cœur à l'écran | 217 626 | 216 954 | 225 248 |
+| signe loin de son cœur, avant | 118 572 | 124 734 | 154 580 |
+| le plus loin, avant | 145 px | 115 px | 210 px |
+| touchers sur le signe qui n'ouvraient pas sa feuille, avant | 42 123 sur 52 000 | 28 281 sur 51 835 | 34 868 sur 53 900 |
+| signe loin de son cœur, touchers ratés, goutte sur lui, maintenant | 0 | 0 | 0 |
+| la plus longue course d'une épingle écartée | 32 px | 34 px | 34 px |
+
+- **Ce qui reste.** Sous un panneau, il n'est pas dessiné. À 823 × 412 (téléphone couché), une longue phrase élargit le panneau de droite, de 252 à 326 px, et il couvre alors son cœur. Compté sur la vraie page, une image par seconde : 6 secondes sur 24 dans la partie rejouée du joueur a (graine 75), 36 sur 225 dans `assaut` (graine 504). À 390 : 0 sur 24 et 0 sur 225. C'était déjà le cas avant ; le relevé ci-dessus est pris à 823 × 707 et ne le voit pas.
+
+### La ligne du bas
+
+Relevé sur seize parties, 94 442 images (`tools/sondes/ligne-260.mjs`, `releves/t2b2-ligne-260.jsonl`). Images où un nombre écrit a plus d'une seconde de retard : 28, puis 0. Le prix : des phrases ne sortent plus, parce qu'elles auraient menti sur le moment. « Ton Appel repart de ce bras : il est plus près. » se dit 7 fois au lieu de 32, « Tu as paré Azur » 30 au lieu de 37, « Azur t'a coupé » 35 au lieu de 39, l'usure 92 au lieu de 109. Ce qui arrive à ton cœur passe devant les autres.
+
+### Les parties des plans
+
+1 800 parties rejouées, dix-huit plans, graines 501 à 600 : aucune n'a changé. Seule différence, le refus « couper : cœur » a disparu de onze d'entre elles (défaut 5). Aucun automate ne lève une épingle qui attend : le leur ne touche que celles que la trame montre posées (`automates/ecran.js`).
+
+### Essais et mutations
+
+- `tools/sondes/mutations-260.mjs` : 60 sur 60 prises (`releves/t2b2-mutations-260.jsonl`). Au premier passage, dix survivaient. La plus utile à trouver : [Remplacer] sur une Route, un Appel encore libre, puis annulé ; aucun essai ne le jouait.
+- 50 mutations d'avant refaites, parce que leur code a changé (`releves/t2b2-mutations-refondues.jsonl`). Quatre ont changé de sens avec les corrections 4 et 5, et le disent (t2b16 C3, V4, V5 ; t2b10 N9).
+- **Des essais d'avant sont refaits**, et chacun dit sa forme d'avant : `signes-parlants-241`, `mots-249`, `coeur-azur-232`, `azur-206`, `carte-204`, `delais-168`, `seconds-203`, `seconds-signes-204`, `reunion-204`, `parer-signes-215`, `fleche-208`, `repas-218`, `etiquettes-163`. Tous écrivaient l'ancienne place du losange, ou l'ancien refus.
+- Un redessin alloue autant qu'avant (`tests/ecran-allocations`) : l'écart d'une goutte coûtait 32 octets par image, même sans Azur.
+
+### Ce qui n'est pas réglé
+
+- La plaque de la ligne du bas garde le doigt (163 c) : un toucher posé dessus ne va pas à la carte.
+- La croix d'une bulle partie prend encore un toucher pendant une seconde, sans un mot.
+- L'appui long n'est pas compté dans les touchers muets.
+- Une coupe annoncée juste sous le losange : le doigt sur le losange ouvre la feuille de son cœur ; ses ciseaux, dessinés à côté, parent.

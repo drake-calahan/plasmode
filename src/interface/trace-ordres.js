@@ -20,6 +20,7 @@ import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE
   TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, TJ_APERCU, PAS_X, PAS_Y, PAS_PAR_ENTIER, CO_X, CO_Y, CO_LARGEUR,
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON, RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
+import { placerGoutte } from './ecarts.js';
 
 /** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran et des panneaux. */
 const ECART_BULLE = 52, BORD_BULLE = 6, HAUTEUR_BULLE = 24;
@@ -57,7 +58,7 @@ const ROUTE = pointsDe('route');
 // un jalon de plus à montrer ; `texte` : la cause d'un refusé ; `chiffre` : ce que sa tête porte, '' : rien (numeros.js)
 function poserJalon(t, camera, mesurer, rang, genre, x, y, texte, chiffre) {
   const p = t.p, m = t.jalons[t.nJalons] ?? (t.jalons[t.nJalons] = { rang: 0, chiffre: '', genre: '', x: 0, y: 0, texte: null, bulle: bulleNeuve() });
-  centreDans(camera, x, y, p);
+  centreDans(camera, x, y, p); if (genre !== 'passe' && genre !== 'vise' && genre !== 'refuse') placerGoutte(camera, x, y, p);   // (260 a, 4) le visé reste sous le doigt
   m.rang = rang; m.chiffre = chiffre; m.genre = genre; m.x = Math.round(p.x) | 0; m.y = Math.round(p.y) | 0; m.texte = texte; t.o.jalons[t.nJalons++] = m;
   if (texte !== null) poserBulle(m.bulle, t, texte, true, camera, mesurer);
 }
@@ -362,7 +363,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   const parti = v === null && t.nChemins === avantCoeur && (etat.envoye?.trajet ?? null) !== null ? etat.envoye : null; if (parti !== null) poserTrajet(t, vue, camera, 0, parti.rang, parti.trajet);
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
   o.demande = null;
-  if (q !== null && !Array.isArray(q.jalons)) { centreDans(camera, q.x, q.y, p); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
+  if (q !== null && !Array.isArray(q.jalons)) { placerGoutte(camera, q.x, q.y, centreDans(camera, q.x, q.y, p)); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
   // (161 b) les cellules où le Cœur armé peut aller, ou celui dont la feuille attend la destination ([Déplacer le cœur])
   const f = etat.feuille ?? null, duCoeur = f !== null && f.genre === 'coeur', attend = duCoeur && f.cible === 'attente', nom = attend ? 'coeur' : etat.arme ?? null;
   o.eclairees = nom !== null && caseDe(nom)?.eclaire ? eclairer(t, vue, camera, nom, attend ? f.rang : -1) : null;

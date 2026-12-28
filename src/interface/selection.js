@@ -21,6 +21,7 @@ import {
 } from './lecteur-trame.js';
 import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe } from './vue-ecran.js';
 import { SG_LIGNES, ETATS_SITE } from './lecteur-trame.js';
+import { rangEcart } from './ecarts.js';
 
 /** Le rayon du glyphe d'une épingle, en pixels : l'aimant s'y ajoute. */
 export const RAYON_EPINGLE = 8;
@@ -96,17 +97,23 @@ function ecartDessin(x, y, px, py, vise) {
   else { ECART[0] = x - px; ECART[1] = y - py; }
   return Math.hypot(ECART[0], ECART[1]);
 }
+// (260 a, 4) le même, à la goutte de la cellule (x, y) : le cœur d'Azur l'a peut-être écartée (ecarter-gouttes.js), et le doigt la trouve là où elle est dessinée
+function ecartGoutte(x, y, px, py, vise) {
+  ecartDessin(x, y, px + 0.5, py + 0.5, vise); const k = vise === null ? -1 : rangEcart(vise.ecarts, px, py);
+  if (k >= 0) { ECART[0] -= vise.ecarts.dx[k] / vise.echelle; ECART[1] -= vise.ecarts.dy[k] / vise.echelle; }
+  return Math.hypot(ECART[0], ECART[1]);
+}
 /** (S1-2c1) Le point `vise` (pointVise) est-il sur la goutte que la toile dessine pour un Appel à la cellule (x, y), à `echelle` px par cellule ?
  * (T2b-1b) `jalon` : celle d'un jalon, plus grande, à l'échelle de l'écran. */
 export function surGoutte(vise, x, y, echelle, jalon = false) {
-  ecartDessin(vise.x, vise.y, x + 0.5, y + 0.5, vise);
+  ecartGoutte(vise.x, vise.y, x, y, vise);
   const e = jalon && vise.ecran > 0 ? vise.ecran : 1;
   return Math.hypot(ECART[0] * echelle, ECART[1] * echelle + (jalon ? TETE_JALON * e : TETE_EPINGLE)) <= (jalon ? RAYON_JALON * e : RAYON_TETE);
 }
 /** (T2b-11) La distance du doigt `vise` à la goutte d'une épingle que la trame ne montre pas encore, à la cellule (x, y), en px ; Infinity si le doigt ne l'a pas : les mêmes places que pour
  * une épingle posée (choisir, plus bas), sa pointe à l'aimant `aimant` près, ou sa tête. */
 export function presDeGoutte(vise, x, y, echelle, aimant, jalon = false) {
-  const d = ecartDessin(vise.x, vise.y, x + 0.5, y + 0.5, vise) * echelle;
+  const d = ecartGoutte(vise.x, vise.y, x, y, vise) * echelle;
   return surGoutte(vise, x, y, echelle, jalon) ? 0 : d <= aimant + RAYON_EPINGLE ? d : Infinity;
 }
 const celluleSous = (vue, x, y) => (fini(x) && fini(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H) ? Math.floor(y) * vue.W + Math.floor(x) : -1;
@@ -139,12 +146,12 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, numero = vue.epingles[b + EP_NUMERO];
     if (numero === VIDE) continue;
-    const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], d = ecartDessin(x, y, ex + 0.5, ey + 0.5, vise) * echelle;
+    const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], d = ecartGoutte(x, y, ex, ey, vise) * echelle;
     // (S1-2c1) la tête la plus proche : celle de l'épingle, ou d'un jalon de sa Route (à l'échelle de l'écran, comme trace-ordres.js)
     const T = tetesDe(vue, r, TETES), haut = T.route ? TETE_JALON * jalon : TETE_EPINGLE, rayon = T.route ? RAYON_JALON * jalon : RAYON_TETE;
     let tete = Infinity;
     for (let k = 0; k < T.n; k++) {
-      ecartDessin(x, y, T.xy[2 * k] + 0.5, T.xy[2 * k + 1] + 0.5, vise);
+      ecartGoutte(x, y, T.xy[2 * k], T.xy[2 * k + 1], vise);
       tete = Math.min(tete, Math.max(0, Math.hypot(ECART[0] * echelle, ECART[1] * echelle + haut * grossi) - rayon * grossi));
     }
     if (d <= a + RAYON_EPINGLE || tete === 0) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d, tete, bord: Math.min(tete, Math.max(0, d - RAYON_EPINGLE)) });

@@ -215,12 +215,13 @@ export const OBJECTIFS_PANNEAU = gele({
  * seulement alors il lui en « reste » un. Avant (246), « Son cœur mange : encore 196 S » : un nombre qui ne dit pas quoi en penser ; le toucher d'un flocon le dit. Plus rien ne la nourrit : « Son cœur ne mange plus ».
  */
 const COMPTE = ['Son cœur est pressé', 'Le compte redescend', 'Son cœur'], COMPTE_BREF = ['Le cœur d\'Azur est pressé', COMPTE[1], 'Le cœur d\'Azur'];
-/** (Décision 232 d) Ce que disent d'un cœur que tu ne vois pas le panneau, la feuille d'Azur et son corps ; la carte n'en montre pas d'endroit. */
-export const COEUR_PAS_EN_VUE = 'Son cœur n\'est pas en vue.';
+/** (Décision 232 d) Ce que disent d'un cœur que tu ne vois pas le panneau, la feuille d'Azur et son corps ; la carte n'en montre pas d'endroit. (Suite de 255) Le mot de la barre du téléphone, « caché ». Forme d'avant : « Son cœur n'est pas en vue. », une ligne de plus au panneau à 1400. */
+export const COEUR_PAS_EN_VUE = 'Son cœur est caché.';
 // (Décision 238 a) qu'il mange ou qu'il n'ait plus rien, le panneau et la barre disent qu'il n'est plus en vue. (Décision 246) tant qu'un flocon le nourrit, il mange, même quand il reste peu
-/** (Décision 253 d) L'état d'Azur au panneau : sur combien de flocons son cœur mange. */
+/** (Décision 253 d) L'état d'Azur au panneau : sur combien de flocons son cœur mange. (Suite de 255) Un seul : autant de lignes qu'avant 251, à 1400 comme à 823 ; forme d'avant : « Son cœur mange sur un seul flocon. » */
 export const etatFlocons = (n, cache, avant) => n === 1 && avant ? `${cache ? `${COEUR_PAS_EN_VUE} ` : ''}Il ne lui reste qu'un flocon.`
-  : `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} mange sur ${n === 1 ? 'un seul flocon' : `${n}\u00a0flocons`}.`;
+  : n === 1 ? (cache ? `${COEUR_PAS_EN_VUE} Un seul flocon le nourrit.` : 'Un seul flocon nourrit son cœur.')
+    : `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} mange sur ${n}\u00a0flocons.`;
 /** (Décision 253 d) Ce qu'elle a sous elle la mène à la fin du lieu, au train de la dernière minute (vivres-azur.js) : dit à la place de l'autre voie, le panneau ne prend pas une ligne de plus. */
 export const TABLE_JUSQU_A_LA_FIN = 'Elle a de quoi manger jusqu\'à 0:00.';
 const etatDuCoeur = (compte, pas, sansFlocon, flocons, sens, cache, avant) => sansFlocon || (flocons === 0 && compte === 0) ? `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} ne mange plus : ${pas} s de suite (${compte}/${pas})`

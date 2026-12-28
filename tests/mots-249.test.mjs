@@ -147,15 +147,17 @@ test('249 a, 3 : la souris sur le mot, ou dans le cercle sans lui, dit ce qu\'il
 
 // ---------------------------------------------------------------- 4. « Vu il y a 24 s »
 test('249 a, 4 : son cœur vu plus tôt porte son âge dès qu\'il y a la place, sans un ordre à toi près de lui ; sans place, son losange seul', () => {
-  for (const [l, h] of TAILLES) { const [o] = signe(image({ perdu: true, l, h }), 'coeurPerdu'); assert.equal(net(o.texte), 'Vu il y a 10 s', `${l} ; forme d'avant : à moins de six cases d'une épingle à toi seulement`); }
-  const [seul] = signe(image({ perdu: true, libres: 0 }), 'coeurPerdu'); assert.ok(seul); assert.equal(seul.texte, null);
+  for (const [l, h] of TAILLES) { const [o] = signe(image({ perdu: true, l, h }), 'motCoeur'); assert.equal(net(o?.texte), 'Vu il y a 10 s', `${l} ; forme d'avant : à moins de six cases d'une épingle à toi seulement`); }
+  const muet = image({ perdu: true, libres: 0 }); assert.equal(signe(muet, 'coeurPerdu').length, 1); assert.deepEqual(signe(muet, 'motCoeur'), []);
   const signes = creerSignes(), o = { perdu: true, combat: true, libres: 1 }; for (const q of joue(signes, 300, 295 + DIX, o)) assert.deepEqual(dits(q), [AGE], `${q.vue.tic}`); for (const q of joue(signes, 305 + DIX, 430, o)) assert.deepEqual(dits(q), [PERD], `${q.vue.tic}`);
 });
-test('249 a, 4 et 232 d : il ne quitte pas sa cellule pour dire son âge : la place prise des deux côtés, son losange seul, là où tu l\'as vu ; une épingle à toi sur lui, il se met à côté, et son âge avec lui', () => {
+// (refondu, décision 260 a, 4 : le losange ne quitte plus sa cellule du tout, et son âge est un mot à côté de lui, qui cherche sa place comme les autres ; formes d'avant : l'âge collé à lui se taisait dès
+// que ses deux côtés étaient pris, et une épingle à toi sur lui le poussait à côté)
+test('249 a, 4 et 260 a, 4 : son losange ne quitte jamais sa cellule : la place prise des deux côtés, son âge se met au-dessus ou au-dessous ; un bras à toi va jusqu\'à lui, il y est encore', () => {
   for (const [l, h] of TAILLES) {
-    const libre = image({ perdu: true, l, h }), ou = la(libre, 80, 40), colle = o => { const x = o.texte === null ? o.x : o.x + (o.dx >= 0 ? -1 : 1) * (o.l / 2 - o.large); return Math.hypot(x - ou.x, o.y - ou.y) < 1; };
-    assert.ok(colle(signe(libre, 'coeurPerdu')[0]), `${l}`);
-    const g = 60, mots = [-1, 1].map(c => ({ genre: 'gain', texte: 'un mot', x: ou.x + c * g, y: ou.y, l: 60, h: 30 })), serre = image({ perdu: true, l, h, mots }), [o] = signe(serre, 'coeurPerdu'); assert.equal(o.texte, null, `${l} : à côté, plus haut ou plus bas, il y a la place, mais ce n'est plus l'endroit`); assert.ok(colle(o), `${l}`);
+    const libre = image({ perdu: true, l, h }), ou = la(libre, 80, 40), colle = q => { const [o] = signe(q, 'coeurPerdu'); return Math.hypot(o.x - ou.x, o.y - ou.y) < 1e-6; }; assert.ok(colle(libre), `${l}`);
+    const g = 60, mots = [-1, 1].map(c => ({ genre: 'gain', texte: 'un mot', x: ou.x + c * g, y: ou.y, l: 60, h: 30 })), serre = image({ perdu: true, l, h, mots }), [m] = signe(serre, 'motCoeur'); assert.ok(colle(serre), `${l}`);
+    assert.ok(m, `${l}`); assert.ok(Math.abs(m.y - ou.y) > 15, `${l} : ${m.y - ou.y}`); for (const o of mots) assert.ok(Math.abs(m.x - o.x) >= (m.l + o.l) / 2 || Math.abs(m.y - o.y) >= (m.h + o.h) / 2, `${l} : sur un autre mot`);
   }
-  const [o] = signe(image({ perdu: true, L: [bras(5, 80, 40, null)] }), 'coeurPerdu'); assert.equal(net(o.texte).replace(/\d+/, 'N'), AGE); assert.ok(Math.hypot(o.dx, o.dy) > 5);
+  const q = image({ perdu: true, L: [bras(5, 80, 40, null)] }), [o] = signe(q, 'coeurPerdu'), p = la(q, 80, 40); assert.equal(net(signe(q, 'motCoeur')[0]?.texte).replace(/\d+/, 'N'), AGE); assert.ok(Math.hypot(o.x - p.x, o.y - p.y) < 1e-6);
 });

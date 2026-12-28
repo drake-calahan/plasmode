@@ -11,7 +11,7 @@ import { creerSeance } from '../src/jeu/page.js';
 import { avancerPartie, empreintePartie, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, versEcran } from '../src/interface/camera.js';
-import { CO_X, CO_Y, COMMANDES, EP_LARGEUR, EP_LIGNES, EP_NUMERO, JE_LIBRES, JOUEUR, RAISONS, creerLecteur } from '../src/interface/lecteur-trame.js';
+import { CO_X, CO_Y, COMMANDES, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, JE_LIBRES, JOUEUR, RAISONS, creerLecteur } from '../src/interface/lecteur-trame.js';
 import { ordresDans } from '../src/interface/trace-ordres.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
 import { texteGeste, tousLesTextesDeGeste } from '../src/interface/textes/ressenti.js';
@@ -28,7 +28,7 @@ function page(nom, { graine = 4501, tics = 60, sansJuge = false } = {}) {
   avancerPartie(P, tics); lire();
   const camera = b.camera = creerCamera({ largeur: b.vue.W, hauteur: b.vue.H, j2: true }); redimensionner(camera, 1400, 966);
   const ctl = b.ctl = creerControle({ camera, notions: [...L.notions, ...(L.aides ?? [])], actes: L.actes, seuilPoussee: L.tresorMinJoueur, appelDroit: L.appelDroit === 1, coeurFixe: L.coeurFixe === 1, coeurCourt: L.coeurCourt === 1,
-    soumettre: c => { soumis.push(c); S.soumettre(c); }, lancerFantome: c => { S.lancerFantome(c); lire(); }, annulerFantome: () => S.annulerFantome(), confirmerFantome: c => S.confirmerFantome(c), ...(sansJuge ? null : { juger: c => S.juger(c) }) });
+    soumettre: c => { soumis.push(c); S.soumettre(c); }, lancerFantome: c => { S.lancerFantome(c); lire(); }, annulerFantome: () => S.annulerFantome(), confirmerFantome: c => S.confirmerFantome(c), ...(sansJuge ? null : { juger: (c, sans) => S.juger(c, sans) }), retirer: c => S.retirer(c) });
   ctl.trame(b.vue);
   b.image = () => { t += 700; ctl.image(t, 0.7); if (S.pause() === 'fantome') { for (let k = 0; k < 400 && S.stats().fantome.statut !== 'pret'; k++) S.image({ intervalle: 40, rendu: 0 }); lire(); ctl.trame(b.vue); } return b; };
   b.jouer = n => { for (let k = 0; k < n; k++) { avancerPartie(P, 1); lire(); ctl.trame(b.vue); } return b; };
@@ -97,6 +97,15 @@ test('254 b 4 : [Remplacer] vers un endroit refusé garde l\'épingle, et le dit
   b.ctl.bouton('pause'); b.jouer(3); assert.equal(b.epingles(), 1, 'elle est toujours là');
 });
 
+// (réunion avec T2b-2, décision 260 a : une épingle n'a qu'un ordre par tic, le dernier) le second se juge comme si le premier n'était pas parti ; refusé, il ne l'efface pas
+test('254 b 4 : à l\'arrêt, la même épingle remplacée une seconde fois : l\'ordre est pris et remplace le premier ; remplacée une troisième vers un endroit refusé, elle garde le second', () => {
+  const b = page('dedale'), a = sol(b, false); b.toucher(a); b.jouer(2); assert.equal(b.epingles(), 1); b.soumis.length = 0; b.ctl.bouton('pause');
+  const vers = c => { b.toucher(a); assert.equal(b.ctl.etat().feuille?.genre, 'epingle'); assert.ok(b.ctl.bouton('remplacerEpingle')); b.toucher(c); return b.ctl.etat().attendus.map(q => [q.x, q.y]); };
+  const un = [a[0] + 6, a[1] + 6], deux = [a[0] - 6, a[1] + 6]; assert.deepEqual(vers(un), [un]); assert.deepEqual(vers(deux), [deux], 'le dernier ordre seul'); assert.equal(b.ctl.etat().refus, null);
+  assert.deepEqual(vers(sol(b, true)), [deux], 'refusé, il ne touche pas au second'); assert.equal(b.ctl.etat().refus?.raison, RAISONS.horsDePortee); assert.equal(mondeDe(b.P).attente.length, 1);
+  b.ctl.bouton('pause'); b.jouer(65); assert.equal(b.epingles(), 1, 'posée après son verrou de 60 tics'); let ou = null; for (let r = 0; r < EP_LIGNES; r++) if (b.vue.epingles[r * EP_LARGEUR + EP_NUMERO] > 0) ou = [b.vue.epingles[r * EP_LARGEUR + EP_X], b.vue.epingles[r * EP_LARGEUR + EP_Y]]; assert.deepEqual(ou, deux);
+});
+
 const tracer = b => ordresDans({}, b.vue, b.ctl.etat(), b.camera, t => 7 * String(t).length);
 test('254 b 4 : le cœur confirmé à l\'arrêt garde son trajet tracé et « Ton cœur ira ici », et la ligne dit qu\'il part dès que le temps avance ; le temps repart, l\'ordre se voit comme avant', () => {
   const b = page('dedale'); b.ctl.bouton('pause'); const [x, y] = b.coeur(); b.toucher([x, y]); assert.equal(b.ctl.etat().feuille?.genre, 'coeur'); assert.ok(b.ctl.bouton('deplacerCoeur')); const but = sol(b, false); b.toucher(but);
@@ -114,4 +123,4 @@ test('254 b 4 : chaque acte confirmé à l\'arrêt a sa ligne, sans un mot qu\'u
   const b = page('dedale'), [x, y] = b.coeur(); b.toucher([x, y]); b.ctl.bouton('deplacerCoeur'); b.toucher(sol(b, false)); assert.ok(b.ctl.bouton('confirmer')); assert.equal(b.ctl.etat().envoye ?? null, null); assert.equal(b.ligne(), '');
 });
 
-test('254 b 4 : la page demande sa réponse à la séance', () => assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /juger: c => \(J2 \? seance\.juger\(c\) : null\)/));
+test('254 b 4 : la page demande sa réponse à la séance', () => assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /juger: \(c, sans\) => \(J2 \? seance\.juger\(c, sans\) : null\)/));

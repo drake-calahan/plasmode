@@ -40,18 +40,18 @@ test('253 (d) : le panneau dit sur combien de flocons son cœur mange, et quand 
   }
 });
 
-test('253 (d) : « reste » ne se dit que si elle en a eu plus d\'un : au départ, « Son cœur mange sur un seul flocon. »', () => {
-  assert.equal(suite([[10, [800, C]]])[0].condition, `${PRIVE} Son cœur mange sur un seul flocon.`);
-  assert.equal(suite([[10, [800, C]], [900, [600, C]]])[1].condition, `${PRIVE} Son cœur mange sur un seul flocon.`);
+test('253 (d) : « reste » ne se dit que si elle en a eu plus d\'un : au départ, « Un seul flocon nourrit son cœur. »', () => {
+  assert.equal(suite([[10, [800, C]]])[0].condition, `${PRIVE} Un seul flocon nourrit son cœur.`);
+  assert.equal(suite([[10, [800, C]], [900, [600, C]]])[1].condition, `${PRIVE} Un seul flocon nourrit son cœur.`);
   // une partie recommencée oublie ce qu'elle avait
-  assert.equal(suite([[1300, [800, A | C]], [1400, [600, C]], [10, [800, C]]])[2].condition, `${PRIVE} Son cœur mange sur un seul flocon.`);
+  assert.equal(suite([[1300, [800, A | C]], [1400, [600, C]], [10, [800, C]]])[2].condition, `${PRIVE} Un seul flocon nourrit son cœur.`);
 });
 
 test('253 (d) : son cœur hors de vue, l\'état se dit encore, et qu\'il est hors de vue (238 a) ; plus de flocon : le compte, comme avant', () => {
   const [deux, un, rien] = suite([[1300, [800, A | B, 0, 0]], [1400, [300, A, 0, 0]], [1410, [0, 0, 0, 0], 1]]).map(e => e.condition);
-  assert.equal(deux, `${PRIVE} Son cœur n'est pas en vue. Il mange sur 2 flocons.`);
-  assert.equal(un, `${PRIVE} Son cœur n'est pas en vue. Il ne lui reste qu'un flocon.`);
-  assert.equal(rien, 'Son cœur n\'est pas en vue. Il ne mange plus : 6 s de suite (1/6)');
+  assert.equal(deux, `${PRIVE} Son cœur est caché. Il mange sur 2 flocons.`);
+  assert.equal(un, `${PRIVE} Son cœur est caché. Il ne lui reste qu'un flocon.`);
+  assert.equal(rien, 'Son cœur est caché. Il ne mange plus : 6 s de suite (1/6)');
   assert.equal(suite([[1300, [800, A | B]], [1310, [0, 0], 1]])[1].condition, 'Son cœur ne mange plus : 6 s de suite (1/6)');
   assert.equal(suite([[1300, [800, A | B]], [1310, [700, A | B], 2]])[1].condition, 'Son cœur est pressé : 2 s sur 6');
 });
@@ -67,13 +67,13 @@ test('253 (d) : un flocon disputé ne fait pas clignoter le compte : il n\'est p
 
 test('253 (d) : un flocon de plus se dit 6 s, avec le compte ; retrouvé après la faim, « de nouveau » ; et couvrir plus de sucre ne se dit plus', () => {
   const p = suite([[1300, [330, A]], [1310, [835, A | B]], [1369, [828, A | B]], [1370, [827, A | B]]]);
-  assert.deepEqual(p.map(e => [e.condition, e.alerte]), [[`${PRIVE} Son cœur mange sur un seul flocon.`, false], ['Son cœur a un flocon de plus : 2 en tout', true], ['Son cœur a un flocon de plus : 2 en tout', true], [`${PRIVE} Son cœur mange sur 2 flocons.`, false]]);
+  assert.deepEqual(p.map(e => [e.condition, e.alerte]), [[`${PRIVE} Un seul flocon nourrit son cœur.`, false], ['Son cœur a un flocon de plus : 2 en tout', true], ['Son cœur a un flocon de plus : 2 en tout', true], [`${PRIVE} Son cœur mange sur 2 flocons.`, false]]);
   assert.equal(suite([[1300, [90, A]], [1310, [0, 0]], [1320, [57, A]]])[2].condition, 'Son cœur mange de nouveau');
   // disputé dès qu'elle l'atteint, il la nourrit et ne la nourrit plus : la phrase ne clignote pas non plus (graine 2, plan vivres : six fois en une minute) ; perdu pour de bon, elle part
   const dispute = suite([[1300, [330, A]], [1310, [835, A | B]], [1320, [329, A]], [1330, [834, A | B]], [1340, [328, A]], [1360, [327, A]], [1361, [327, A]]]).map(e => e.condition);
   assert.deepEqual(dispute.slice(1), [...Array(5).fill('Son cœur a un flocon de plus : 2 en tout'), `${PRIVE} Il ne lui reste qu'un flocon.`]);
   // le même flocon, plus de ses cellules dessus : l'état ne change pas
-  assert.equal(suite([[1300, [330, A]], [1310, [385, A]]])[1].condition, `${PRIVE} Son cœur mange sur un seul flocon.`);
+  assert.equal(suite([[1300, [330, A]], [1310, [385, A]]])[1].condition, `${PRIVE} Un seul flocon nourrit son cœur.`);
 });
 
 test('253 (d) : « Elle a de quoi manger jusqu\'à 0:00. » se dit à la seconde lecture de suite, dix secondes après la première, à la place de l\'autre voie', () => {

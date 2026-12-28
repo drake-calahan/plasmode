@@ -28,7 +28,12 @@ export const MESSAGES_GESTE = gele({
   questionFermee: 'Ordre annulé : aucune épingle n\'a été remplacée.',
   apercuFerme: 'Aperçu fermé, rien n\'est fait : touche de nouveau pour appeler.',
   lameRangee: 'Lame rangée : touche de nouveau pour appeler.',
+  // (260 a, 3) la même chose, là où le toucher d'après n'appellerait rien : Azur, ton corps, l'épingle dont la feuille se ferme. Forme d'avant : rien, et un ordre semblait perdu
+  feuilleFermeeIci: 'Feuille fermée : touche de nouveau.',
+  apercuFermeIci: 'Aperçu fermé, rien n\'est fait : touche de nouveau.',
+  lameRangeeIci: 'Lame rangée : touche de nouveau.',
   piocheDabord: 'Choisis d\'abord une carte.',
+  questionDabord: 'Choisis d\'abord l\'épingle à remplacer.',
   lecture: 'Doigt posé longtemps : tu lisais. Glisse sans attendre pour appeler.',
   ouverture: 'Un instant : le lieu s\'ouvre.',
   sansEpingle: 'Aucune épingle choisie : mets la souris dessus. Tab va aussi de l\'une à l\'autre.',

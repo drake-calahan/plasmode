@@ -76,7 +76,7 @@ test('257 : tout contre un bras vivant, un doigt ouvre sa feuille avec [Appel ic
   const pres = reste => { const g = banc({ largeur: 390, hauteur: 844, genre: 'doigt', monde: monde({ gisements: [F0, F1, { numero: 2, x: 69, y: 58, rayon: 3, reste, resteInitial: 200 }] }) }), p = g.ecran([65, 60]); g.clicEn(p); return g; };
   assert.equal(resume(pres(0)), 'feuille branche'); assert.deepEqual(pres(0).soumis, []); assert.deepEqual(pres(90).soumis.map(c => c.typeAppel), ['gisement'], 'il reste à manger : l\'Appel');
   // le toucher qui ferme une feuille tout contre le bras ne promet pas un Appel que le suivant ne poserait pas
-  const f = banc({ largeur: 390, hauteur: 844, genre: 'doigt', monde: monde({ epingles: [{ numero: 3, x: 40, y: 30, t0: 100 }] }) }); f.clic([40, 30]); assert.equal(resume(f), 'feuille epingle'); f.attendre(600); f.clic([65, 60]); assert.deepEqual([resume(f), f.soumis, f.etat().message], ['repos', [], null]);
+  const f = banc({ largeur: 390, hauteur: 844, genre: 'doigt', monde: monde({ epingles: [{ numero: 3, x: 40, y: 30, t0: 100 }] }) }); f.clic([40, 30]); assert.equal(resume(f), 'feuille epingle'); f.attendre(600); f.clic([65, 60]); assert.deepEqual([resume(f), f.soumis, f.etat().message?.cle], ['repos', [], 'feuilleFermeeIci']);   // (réunion avec T2b-2, décision 260 a, 3 ; forme d'avant : aucun mot) le toucher suivant ouvre la fiche du bras
 });
 
 test('257 : une part détachée se recoud toujours du premier toucher (157 d) ; là où [Rétracter] est fermé, « C\'est ton corps… » reste', () => {

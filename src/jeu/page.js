@@ -21,7 +21,7 @@ import {
   LIEUX_ACTE_I, LIEUX_CAMPAGNE, creerCampagne, graineDuLieu, finirLieu, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE,
   ecrireBlocCampagneII, lireBlocCampagneII, TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE_II_V1,
 } from './campagne.js';
-import { creerPartie, etatPartie, avancerPartie, soumettreJoueur, choisirCarte, creerJumelle, republierTrame, mondeDe } from './partie.js';
+import { creerPartie, etatPartie, avancerPartie, soumettreJoueur, retirerJoueur, choisirCarte, creerJumelle, republierTrame, mondeDe } from './partie.js';
 import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome, refusPrevu } from './fantome.js';
 import {
   lancerFantomeCarte, avancerFantomeCarte, annulerFantomeCarte, resultatFantomeCarte, progressionCarte, POULS_FANTOME,
@@ -432,8 +432,8 @@ export function creerSeance({
       ecrireBlocCampagne(c, new DataView(b.buffer), 0);
       return b;
     },
-    /** (Décision 254 b 4, lot T2b-20) La réponse de la règle à la commande `c`, avant qu'elle parte : null, ou le refus `{ raison, detail }` (refusPrevu). Sans réponse pendant un aperçu, qui dit déjà le sien, ni hors du jeu. */
-    juger: c => (etat !== 'jeu' || F !== null || piocheOuverte() ? null : refusPrevu(P, c)),
+    /** (Décision 254 b 4, lot T2b-20) La réponse de la règle à la commande `c`, avant qu'elle parte, comme si `sans`, encore en attente, était reprise : null, ou le refus `{ raison, detail }` (refusPrevu). Sans réponse pendant un aperçu, qui dit déjà le sien, ni hors du jeu. */
+    juger: (c, sans = null) => (etat !== 'jeu' || F !== null || piocheOuverte() ? null : refusPrevu(P, c, sans)),
     /** Une commande du joueur ; le choix de la pioche ({ type : 'pioche', carte }) passe par choisirCarte. */
     soumettre(commande) {
       if (commande !== null && typeof commande === 'object' && commande.type === 'pioche') {
@@ -444,6 +444,8 @@ export function creerSeance({
       soumettreJoueur(P, commande);
       return true;
     },
+    /** Reprend une commande du joueur que son tic n'a pas encore jouée (partie.js) ; rend vrai si elle attendait. */
+    retirer: commande => retirerJoueur(P, commande),
     /** Le focus de la pioche, ou un choix ({ focus } | { carte } | { passer }). */
     choisir(choix) { if (choix && (choix.carte !== undefined || choix.passer !== undefined)) finirCarteFantome(); return choisirCarte(P, choix); },
     lancerFantome(commande) {

@@ -86,6 +86,7 @@ import { parade, seTranche } from './parer.js';
 import { vientMangerLa } from './annonces.js';
 import { defautPortee } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
+import { placerGoutte } from './ecarts.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -351,14 +352,14 @@ function couvreMarque(x, y, l, h, e, vue, camera, ruptures, bulle) {
     const b = r * EP_LARGEUR;
     if (E[b + EP_NUMERO] === VIDE) continue;
     const T = tetesDe(vue, r, TETES), goutte = T.route ? SOMMET_JALON * (e > 1 ? e : 1) : 0;   // (S1-2c1) une Route : chaque jalon, sa goutte entière
-    for (let k = 0; k < T.n; k++) if (sousLigne(x, y, l, h, m, camera, T.xy[2 * k], T.xy[2 * k + 1], goutte)) return true;
+    for (let k = 0; k < T.n; k++) if (sousLigne(x, y, l, h, m, camera, T.xy[2 * k], T.xy[2 * k + 1], goutte, true)) return true;
   }
   for (let r = 0; r < ruptures.length; r++) if (sousLigne(x, y, l, h, m, camera, ruptures[r].x, ruptures[r].y, 0)) return true;
   return false;
 }
 // `goutte` : la hauteur au-dessus de la cellule que la ligne laisse lire aussi (0 : la marge suffit)
-function sousLigne(x, y, l, h, m, camera, cx, cy, goutte) {
-  const p = versEcranDans(camera, 2 * cx + 1, 2 * cy + 1, POINT_LIGNE, 0.5);
+function sousLigne(x, y, l, h, m, camera, cx, cy, goutte, epingle = false) {
+  const p = versEcranDans(camera, 2 * cx + 1, 2 * cy + 1, POINT_LIGNE, 0.5); if (epingle) placerGoutte(camera, cx, cy, p);
   return p.x > x - m && p.x < x + l + m && p.y > y - m && p.y - goutte < y + h + (goutte > 0 ? 0 : m);
 }
 
@@ -1891,7 +1892,7 @@ export function questionDe(vue, question, attendus) {
   const E = vue.epingles, liste = [];
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, numero = E[b + EP_NUMERO];
-    if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;
+    if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y], numero)) continue;
     liste.push({ numero, t0: E[b + EP_T0], texte: feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), etape: null, age: vue.tic - E[b + EP_T0] }).vu });   // comme questionDans : la cible, sans l'avancement
   }
   liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
@@ -2324,8 +2325,9 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
 }
 
 // une épingle en (x, y) est-elle déjà levée, à un tic que la trame ne montre pas encore ? (`attendus` de controle.js)
-function levee(attendus, x, y) {
-  if (attendus !== undefined) for (let k = 0; k < attendus.length; k++) if (attendus[k].genre === 'lever' && attendus[k].x === x && attendus[k].y === y) return true;
+// ou l'ordre parti à ce tic prend-il déjà sa place (`remplace`, son numéro) ?
+function levee(attendus, x, y, numero) {
+  if (attendus !== undefined) for (let k = 0; k < attendus.length; k++) if (attendus[k].remplace === numero || (attendus[k].genre === 'lever' && attendus[k].x === x && attendus[k].y === y)) return true;
   return false;
 }
 // La question gardée : les mêmes choix que questionDe, dans une liste et des objets repris ; le texte de chaque choix est
@@ -2362,7 +2364,7 @@ function questionDans(vue, c, attendus) {
     const b = r * EP_LARGEUR;
     if (E[b + EP_NUMERO] === VIDE) continue;
     // (décision 157 h) une épingle déjà levée, que la trame montre encore, n'est plus à remplacer
-    if (levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;
+    if (levee(attendus, E[b + EP_X], E[b + EP_Y], E[b + EP_NUMERO])) continue;
     // rangée par t0 puis numéro (la plus ancienne d'abord), en place
     let k = n++;
     while (k > 0) {
@@ -2805,10 +2807,11 @@ function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE,
  * (Contre-s1-1d.md, D1) `economie` : la largeur vraie de l'Économie, qui grandit vers la gauche avec ses lignes ; `monte` : le
  * panneau Pouls est sur le disque du portrait (surDisque) : le refus passe alors dans la feuille du bas, vide.
  * (Finitions de T1, décision 154 q.5) `haut` : sa hauteur entre les panneaux du paysage, hors des menaces (hautRefus).
- * (Lot T2b-17, 245 c) `pris` : ce qui se lit déjà au bas du portrait des panneaux (basPris), hautAuPortrait.
+ * (Lot T2b-17, 245 c) `pris` : ce qui se lit déjà au bas du portrait des panneaux (basPris), hautAuPortrait. (260 a, 2) `ecarte` : sa hauteur hors des menaces datées (refusEcarte), ou null.
  */
-export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS, pris = 0) {
+export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS, pris = 0, ecarte = null) {
   const P = d.places, h = Math.round(44 * d.e);
+  if (ecarte !== null) { const r = placeRefus(d, largeur, economie, monte, haut, pris); r.y = ecarte; return r; }
   if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8, E = P.economie; return { x, y: haut, l: E.x + E.l - Math.max(E.l, economie) - 8 - x, h }; }
   return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? hautAuPortrait(P, h, pris) : d.alerte ? d.alerte.y + d.alerte.h + ECART : 100, l: largeur - 16, h };
 }
@@ -2855,6 +2858,22 @@ function refusLibre(y, h, g, D, menaces) {
   for (let k = 0; k < menaces.length; k++) { const Z = menaces[k]; if (Z.x + Z.l / 2 > g && Z.x - Z.l / 2 < D && Z.y + Z.h / 2 > y && Z.y - Z.h / 2 < y + h) return false; }
   return true;
 }
+/**
+ * (Décision 260 a, 2) La hauteur où un refus de `texte` ne couvre aucune menace datée (`datees`, placesDatees de lentilles.js : le mot ; MARGE_CISEAUX sous lui, les ciseaux qu'on touche), ou null : la sienne
+ * (placeRefus) n'en couvre pas. Sinon, au téléphone, la place vide de la feuille, sous les boutons, quand rien ne s'y lit ; puis juste au-dessus ou au-dessous d'une menace, au plus près de la sienne. Forme
+ * d'avant : seules les plaques des scalpels et des lampes, au paysage (hautRefus) ; à 390 px, « Azur te coupe dans 2 s » se lisait sous un refus.
+ */
+export function refusEcarte(d, texte, haut, pris, datees) {
+  if (datees.length === 0) return null;
+  const r = placeRefus(d, d.largeur, 0, false, haut, pris), h = Math.max(r.h, Math.round((20 * lignesTexte(texte, r.l - 20) + 4) * d.e)), bas = d.portrait ? d.places.lentille.y - 4 : d.hauteur - 8, sommet = d.portrait ? d.places.objectif.y + d.places.objectif.h + 4 : 8;
+  const libre = y => { for (const q of datees) if (q.x < r.x + r.l && q.x + q.l > r.x && q.y - 4 < y + h && q.y + q.h + MARGE_CISEAUX > y) return false; return true; };
+  if (libre(r.y)) return null;
+  if (d.portrait && pris === 0) return d.places.feuille.y + 8;
+  let mieux = null;
+  for (const q of datees) for (const y of [Math.floor(q.y) - h - 4, Math.ceil(q.y + q.h + MARGE_CISEAUX)]) if (y >= sommet && y + h <= bas && libre(y) && (mieux === null || Math.abs(y - r.y) < Math.abs(mieux - r.y))) mieux = y;
+  return mieux;
+}
+const MARGE_CISEAUX = 34;
 /** Le panneau Pouls `pouls` (modeleHud().pouls, ou null) est-il monté sur le disque du portrait ? */
 export const surDisque = (d, pouls) => d.portrait && pouls !== null && pouls.place !== d.places.feuille;
 
@@ -2994,12 +3013,12 @@ function couvertureBulle(x, y, l, h, p, e, P, camera, Eco, zones, epingles) {
     // (S1-2c1) une Route : chaque jalon qui reste, à l'échelle de l'écran
     const T = tetesDe(epingles, r, TETES), m = T.route ? RAYON_JALON * e + 2 : MARGE_EPINGLE, haut = T.route ? SOMMET_JALON * e : SOMMET_EPINGLE;
     for (let k = 0; k < T.n; k++) {
-      const q = versEcranDans(camera, 2 * T.xy[2 * k] + 1, 2 * T.xy[2 * k + 1] + 1, POINT_LIGNE, 0.5);
+      const q = versEcranDans(camera, 2 * T.xy[2 * k] + 1, 2 * T.xy[2 * k + 1] + 1, POINT_LIGNE, 0.5), x0 = q.x, y0 = q.y; placerGoutte(camera, T.xy[2 * k], T.xy[2 * k + 1], q);
       const a = Math.min(x + l, q.x + m) - Math.max(x, q.x - m), c = Math.min(y + h, q.y + 3) - Math.max(y, q.y - haut - 2);
       if (a > 0 && c > 0) cachees += POIDS_LOIN + a * c * POIDS_EPINGLE;   // (finitions de T1) un bord effleuré suffit pour chercher plus loin
       // (S1-2c2, 164 h) le trait d'une Route, d'un jalon au suivant : chaque point relevé sous la bulle, comme un bord d'épingle effleuré
       if (k + 1 < T.n) {
-        const x0 = q.x, y0 = q.y, s = versEcranDans(camera, 2 * T.xy[2 * k + 2] + 1, 2 * T.xy[2 * k + 3] + 1, POINT_LIGNE, 0.5), dx = (s.x - x0) / POINTS_ROUTE, dy = (s.y - y0) / POINTS_ROUTE;
+        const s = versEcranDans(camera, 2 * T.xy[2 * k + 2] + 1, 2 * T.xy[2 * k + 3] + 1, POINT_LIGNE, 0.5), dx = (s.x - x0) / POINTS_ROUTE, dy = (s.y - y0) / POINTS_ROUTE;
         for (let i = 1; i < POINTS_ROUTE; i++) { const u = x0 + i * dx, v = y0 + i * dy; if (u > x - 2 && u < x + l + 2 && v > y - 2 && v < y + h + 2) cachees += POIDS_LOIN; }
       }
     }
@@ -3157,6 +3176,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null;
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : m.question ? d.places.question ?? d.places.feuille : null;   // (254 b 1) la question aussi : une bulle couvrait ses choix
   m.basPris = e.question || e.fantome || (m.feuille && !(m.feuille.genre === 'bilan' && revenuMonte(d))) ? 2 : m.carnet !== null || bulle || ordreEnCours(e) ? 1 : 0;   // (T2b-17, 245 c) placeRefus
+  m.refusEcarte = ligneRefus === null || m.refusMuet ? null : refusEcarte(d, ligneRefus, m.hautRefus, m.basPris, datees);
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
   const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;
@@ -3392,8 +3412,8 @@ export const STYLE = `
 .hud .legende .ech { flex: none; padding: 0 4px; border: 1px solid rgba(241, 234, 214, 0.5); border-radius: 3px; background: rgba(10, 9, 7, 0.9); font-weight: 700; white-space: nowrap; }
 .hud .economie.u1 { box-sizing: border-box; width: max-content !important; height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: right; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .hud .economie.u1 [data-role="economie-addition"] { white-space: pre-line; }
-/* (décision 163 c) une plaque cache la carte : le doigt posé dessus n'y ordonne rien ; (163 d) la Lame armée, les panneaux de texte laissent passer le trait */
-.hud .objectif.u1, .hud .menace.u1, .hud .carnet.u1 > span, .hud .refus > span { pointer-events: auto; touch-action: none; }
+/* (décision 163 c) une plaque cache la carte : le doigt posé dessus n'y ordonne rien ; (260 a, 2) sauf un refus, qui ne prend jamais le doigt : il le cachait à ce qui pressait dessous ; (163 d) la Lame armée, les panneaux de texte laissent passer le trait */
+.hud .objectif.u1, .hud .carnet.u1 > span, .hud .menace.u1 { pointer-events: auto; touch-action: none; }
 .hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit, .etage2) { pointer-events: none; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }

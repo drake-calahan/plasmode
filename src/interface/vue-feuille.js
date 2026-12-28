@@ -7,6 +7,7 @@ import { zoneFantome, revenuMonte, PUCE_TOUCHER } from './hud.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_COEUR_GONFLE } from './selection.js';
 import { ordreEnCours } from './ordres.js';
 import { creerFiche } from './feuille-doigt.js';
+import { rangEcart } from './ecarts.js';
 import { CO_X, CO_Y, CO_LARGEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y } from './lecteur-trame.js';
 
 // ---------------------------------------------------------------- la hauteur
@@ -169,7 +170,7 @@ export function traitAnnonce({ etat, vue, scene, services, camera }) {
   if (q === null && f === null && a === null) return null;
   const point = (x, y) => { if (Number.isFinite(x) && Number.isFinite(y)) { const p = cellule(camera, x, y); cles.push(p); return p; } return null; };
   const autour = (x, y) => { const p = point(x, y); if (p !== null) cles.push([p[0], p[1] - AUTOUR], [p[0], p[1] + AUTOUR]); };
-  const tete = (x, y) => { const p = point(x, y); if (p !== null) cles.push([p[0] - RAYON_TETE, p[1] - SOMMET_EPINGLE], [p[0] + RAYON_TETE, p[1] - SOMMET_EPINGLE]); };
+  const tete = (x, y) => { const p = point(x, y), k = rangEcart(camera.ecarts, x, y); if (p !== null && k >= 0) { p[0] += camera.ecarts.dx[k]; p[1] += camera.ecarts.dy[k]; } if (p !== null) cles.push([p[0] - RAYON_TETE, p[1] - SOMMET_EPINGLE], [p[0] + RAYON_TETE, p[1] - SOMMET_EPINGLE]); };
   const chemin = c => { const l = []; for (let k = 0; k < c.n; k++) l.push([c.xs[k], c.ys[k]]); lignes.push(l); return l; };
   const epingle = n => {
     let r = -1; for (let k = 0; k < EP_LIGNES; k++) if (vue.epingles[k * EP_LARGEUR + EP_NUMERO] === n) r = k;

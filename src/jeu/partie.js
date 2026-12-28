@@ -10,7 +10,7 @@
 // (evenementsReportes les compte), et son tampon redevient libre. prendreTrame rend toujours la trame du dernier tic joué.
 // Le lecteur garde 2 tampons au plus (prendreTrame lève une RangeError s'il en tient déjà 2).
 
-import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans, pointsSimples } from '../logique/monde.js';
+import { avancer, soumettre, retirerCommande, instantane, restaurer, empreinteMonde, copierMondeDans, pointsSimples } from '../logique/monde.js';
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
 import { prendreAppelDroit } from '../logique/intention.js';
@@ -299,6 +299,18 @@ export function soumettreJoueur(P, commande) {
   P.journal.push({ tic, commande: c });
   soumettre(P.monde, c);
   return { tic };
+}
+
+/**
+ * (défaut 4 de T2b-2) Reprend une commande du joueur que rien n'a encore jouée : elle quitte la file et le journal ; rend vrai, ou faux si son tic
+ * est passé. L'écran l'appelle pour un ordre annulé avant le tic qui l'aurait servi (la pause).
+ */
+export function retirerJoueur(P, commande) {
+  const c = commandeJoueur(commande);
+  if (c === null || typeof c !== 'object' || !retirerCommande(P.monde, c)) return false;
+  const voulue = JSON.stringify(c), J = P.journal;
+  for (let k = J.length - 1; k >= 0 && J[k].tic === P.monde.tic; k--) if (JSON.stringify(J[k].commande) === voulue) { J.splice(k, 1); break; }
+  return true;
 }
 
 const issueDecidee = P => { const L = P.monde.etat.lieu; return !!L && L.issue.etat !== 'enCours'; };

@@ -196,7 +196,7 @@ for (const variante of ['tué', 'refuge']) test(`cœurs : un tic de morts depuis
   }
 });
 
-test('cœurs : le refus partiel de couper coupe en deçà du cœur, jamais le cœur', () => {
+test('cœurs : une coupe s\'arrête en deçà du cœur, jamais sur lui ; elle n\'est refusée que si elle n\'a rien pris', () => {
   const monde = creerMonde({ largeur: 30, hauteur: 12, graine: 7 });
   installerRegles(monde);
   const org = creerCorps(monde, { surcharges: FIGE }), L = monde.L;
@@ -215,12 +215,16 @@ test('cœurs : le refus partiel de couper coupe en deçà du cœur, jamais le c�
   }
   const coupe = annonces(monde, 'coupe');
   assert.equal(coupe.length, 1); assert.equal(coupe[0].partiel, 1); assert.ok(coupe[0].cellules > 0);
-  assert.deepEqual(annonces(monde, 'refus').map(e => [e.commande, e.org, e.raison]), [['couper', org.id, 'cœur']]);
+  assert.deepEqual(annonces(monde, 'refus'), [], '(décision 260 a, 5) elle a coupé ; forme d\'avant : le refus « cœur » aussi');
   assert.ok(ecartRelatif(matiere(monde, 0), depart) <= 1e-12);
   // une coupe qui ne touche pas le cœur : pas de refus
   soumettre(monde, { type: 'couper', org: org.id, x0: 20, y0: 2, x1: 20, y1: 9 });
   avancer(monde);
-  assert.equal(annonces(monde, 'coupe')[1].partiel, 0); assert.equal(annonces(monde, 'refus').length, 1);
+  assert.equal(annonces(monde, 'coupe')[1].partiel, 0); assert.equal(annonces(monde, 'refus').length, 0);
+  // partie du cœur même, elle ne prend rien : refusée
+  soumettre(monde, { type: 'couper', org: org.id, x0: 15, y0: 5, x1: 15, y1: 5 });
+  avancer(monde);
+  assert.equal(annonces(monde, 'coupe')[2].cellules, 0); assert.deepEqual(annonces(monde, 'refus').map(e => [e.commande, e.org, e.raison]), [['couper', org.id, 'cœur']]);
 });
 
 // Interrupteur du repli « mort avec un trésor » (cahier du jalon 1, § 7.3, tâche 1, rendreTresor) : après faim_c ≥ 3, le

@@ -17,7 +17,7 @@
 // publiés sont la différence des deux. Une seconde jumelle épargnerait une copie (2 ms) et en coûterait 45 au premier aperçu. La partie est en
 // pause tant que l'aperçu se calcule (page.js, ticsPermis) : les deux copies partent du même état. Sans commande, il n'y a rien à ôter.
 
-import { A_LA_DEMANDE, soumettre, ouverte } from '../logique/monde.js';
+import { A_LA_DEMANDE, soumettre, retirerCommande, ouverte } from '../logique/monde.js';
 import { COMMANDES, RAISONS } from '../logique/commandes.js';
 import { FANTOME_SAUVEE } from '../logique/trame-format.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
@@ -147,10 +147,11 @@ function etapes(m, a, b) {
 
 // copie la partie dans la jumelle (avec la région en mode local) et applique la commande : les étapes du tic jusqu'aux
 // commandes comprises
-function copierEtAppliquer(C, P, commande, region) {
+function copierEtAppliquer(C, P, commande, region, sans = null) {
   const J = C.J, m = J.monde;
   C.copie.region = region; C.suivi[1] = 0; C.suivi[2] = 0;
   copierDans(J, P, C.copie);
+  if (sans !== null) retirerCommande(m, sans);
   if (commande !== null) soumettre(m, commande);
   etapes(m, 0, C.iCommandes + 1);
 }
@@ -343,12 +344,12 @@ function refusDuJoueur(m, c) {
 }
 
 /**
- * (Décision 254 b 4, lot T2b-20) La réponse que la règle donnera à la commande `commande` du joueur au tic suivant, après celles qui attendent déjà : null si elle la prend, ou `{ raison, detail }`, comme la trame les
+ * (Décision 254 b 4, lot T2b-20) La réponse que la règle donnera à la commande `commande` du joueur au tic suivant, après celles qui attendent déjà (`sans` : une d'elles que l'écran reprend, celle que `commande` remplace) : null si elle la prend, ou `{ raison, detail }`, comme la trame les
  * porte (champ 17, a2 et a3). Jouée dans la jumelle de l'aperçu, jusqu'aux commandes du tic : la partie n'en change pas. À n'appeler que sans aperçu en attente (la jumelle est la sienne).
  */
-export function refusPrevu(P, commande) {
+export function refusPrevu(P, commande, sans = null) {
   const C = contexte(P), m = C.J.monde; if (commande === null || typeof commande !== 'object') return null;
-  const refus = c => { copierEtAppliquer(C, P, c, null); return m.evenements.filter(e => e.type === 'refus' && (e.org === 1 || (e.org === 0 && e.commande === commande.type))); };
+  const refus = c => { copierEtAppliquer(C, P, c, null, sans === null ? null : { ...sans, org: 1 }); return m.evenements.filter(e => e.type === 'refus' && (e.org === 1 || (e.org === 0 && e.commande === commande.type))); };
   C.suivi[0] = 0; const avant = P.monde.attente.length > 0 ? refus(null).length : 0, l = refus({ ...commande, org: 1 });   // (un ordre d'avant, refusé lui aussi, n'est pas le sien)
   if (l.length <= avant) return null;
   const e = l[l.length - 1], raison = e.code | 0; return { raison, detail: detailRefus(e, raison) };
@@ -369,7 +370,7 @@ function cheminPoussee(m, c, refus, t) {
 const VISE = new Int32Array(4);
 function annoncerRepas(src, m, c, refus, t) {
   t.phrase = PHRASES_LAME.rien; t.n = 0; t.pas.fill(0);
-  if (c === null || c.type !== 'couper' || (refus !== 0 && refus !== RAISONS['cœur'])) return;   // (un trait arrêté au cœur a bien lieu : coupe.js)
+  if (c === null || c.type !== 'couper' || refus !== 0) return;   // (260 a, 5 : arrêtée au cœur après avoir coupé, elle n'est pas refusée ; avant, elle n'a rien coupé)
   const az = rivaleVisee(src);
   if (az === null || c.cible !== az.id || src.etatJ2.lieu.conduite !== 1) return;
   coeurVise(src, az, VISE); if (VISE[0] < 0) return;
@@ -628,7 +629,7 @@ function conclure(C, F) {
 // (décision 210-3) : si c'est le joueur qui la touche, l'aperçu dit le contact ; si c'est une autre rivale, rien. Sinon il continue jusqu'à la naissance (naissance) : promise au bout du pouls,
 // elle n'avait pas lieu 15 fois sur 721 (part recousue, ou devenue trop petite ; docs/v2/s1/lot-t3-3.md, § 6).
 function promettreSecond(C, F) {
-  if (F.code !== COMMANDES.couper || (F.refus !== 0 && F.refus !== RAISONS['cœur'])) return;
+  if (F.code !== COMMANDES.couper || F.refus !== 0) return;
   const m = C.J.monde, id = F.cible > 0 ? F.cible : 1, org = m.organismes[id], P = PROMESSES, corps = m.corps;
   if (org === undefined) return;
   const n = partsPromises(m, org, id === 1 ? null : m.organismes[1].revele), liste = org.liste;
@@ -702,9 +703,9 @@ export function ecrireFantome(P, F) {
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir, (T2b-1b, 5) rendre : connus dès le lancement
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
     if (F.gainSu) { a[5] |= RENDRE_SU; a[6] = Math.round(1000 * F.gain); }   // (T3-3)
-  } else if (F.refus !== 0 && !(F.code === COMMANDES.couper && F.refus === RAISONS['cœur'])) {
+  } else if (F.refus !== 0) {
     // (décision 155 d) le refus qu'aurait un acte de l'acte I (Morsure, Poussée, Rétracter, Trancher, Dévorer, Épargner) : l'aperçu
-    // ne le chiffre pas, il le dit (controle.js). La coupe arrêtée au cœur (commandes.js, couper) a bien lieu : elle garde le sien.
+    // ne le chiffre pas, il le dit (controle.js). (260 a, 5) Une coupe arrêtée au cœur avant toute cellule aussi ; celle qui a coupé n'en a plus.
     a[0] = F.code; a[1] = F.cible; a[7] = F.refus;
   } else if (F.prise >= 0) {   // (décision 168 c) une Morsure : k1, le S qu'elle prendra (× 1 000), y, en combien de tics
     a[0] = F.code; a[1] = F.cible; a[2] = Math.round(1000 * F.prise); a[5] = FANTOME.prise;

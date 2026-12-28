@@ -89,7 +89,7 @@ const MUTATIONS = [
   ['E14', 'une cellule, au pluriel', FI, 'cellule${n > 1 ? \'s\' : \'\'} au plus', 'cellules au plus', carte],
   // A : la ligne du carnet s'arrête avec le jeu
   ['A1', 'elle passe pendant la pause', LB, 'carnet.attendre(tue || arret, t);', 'carnet.attendre(tue, t);', pause],
-  ['A2', 'elle se tait en pause', LB, 'return bulle !== null || feuille ? null : dite;', 'return bulle !== null || feuille || arret ? null : dite;', pause],
+  ['A2', 'elle se tait en pause', LB, 'return bulle !== null || feuille ? null : carnet.ligne();', 'return bulle !== null || feuille || arret ? null : carnet.ligne();', pause],
   ['A3', 'la page ne dit pas l\'arrêt', PR, ' || !!etat.question), arrete(etat))', ' || !!etat.question))', pause],
   ['A4', 'un aperçu ne l\'arrête pas', PR, 'auTemps(e).pause === true || !!e.fantome || !!e.pioche;', 'auTemps(e).pause === true || !!e.pioche;', pause],
   ['A5', 'au rythme des tics, elle attend une reprise qui ne vient pas', PR, '(EN_TICS && e.pause === true ? { ...e, pause: false } : e)', 'e', pause],
@@ -137,11 +137,6 @@ const MUTATIONS = [
   ['N16', 'sous ton cœur, il change de nom', GA, 'lieu === null && h >= 0 ? floconSous(', 'h >= 0 ? floconSous(', noms],
   ['N17', 'deux du même côté, aucun n\'est « tout à gauche »', GA, 'const pareils = autres.filter(q => huit(q) === huit(b)), ecart = pareils.length === 1 ?', 'const pareils = autres.filter(q => huit(q) === huit(b)), ecart = pareils.length === 9 ?', noms],
   ['N18', 'le plus près est « tout à gauche »', GA, 'ecart >= PLUS_LOIN ? TOUT_AU_BORD', 'ecart <= -PLUS_LOIN ? TOUT_AU_BORD', noms],
-  ['N29', 'aucun flocon n\'est « du milieu »', GA, 'if (b === central) return NOMS_FLOCON.milieu;', '', noms],   // (T2b-2, N29 à N33)
-  ['N30', '« du milieu » jusqu\'à onze cases', GA, 'AU_MILIEU = 10;', 'AU_MILIEU = 11;', noms],
-  ['N31', '« du milieu » se lit en largeur seulement', GA, ' && Math.abs(dy(q)) <= AU_MILIEU)', ')', noms],
-  ['N32', 'deux flocons « du milieu »', GA, 'central = auMilieu.length === 1 ? auMilieu[0] : null; if (b === central)', 'central = auMilieu.length === 1 ? auMilieu[0] : null; if (auMilieu.includes(b))', noms],
-  ['N33', 'celui du milieu compte à gauche : celui du départ est « tout à gauche »', GA, ' && q !== central)', ')', noms],
   ['N19', 'à la reprise, le flocon du départ perd son nom', GA, 'duDepart = lieu?.find(f => f.depart)?.numero ?? VIDE;', 'duDepart = VIDE;', noms],
   ['N20', 'la page ne passe pas les flocons du lieu', PR, 'const ressenti = creerRessenti(lieuEcran);', 'const ressenti = creerRessenti();', noms],
   ['N21', 'la page ne sait pas lequel est riche', PG, 'riche: classeDe((g.parCellule ?? 0) * cases(g.rayon)) === 2', 'riche: false', noms],
@@ -152,6 +147,11 @@ const MUTATIONS = [
   ['N26', 'la page montrée par la carte de titre est neuve', EC, "montree = 'titre'; pageDonnee(t.rang);", "montree = 'titre';", ['tests/carnet-acte2.test.mjs']],
   ['N27', 'après [Rejouer], elle est neuve', PR, 'ecranJ2.pageDonnee(rangJ2); commencer();', 'commencer();', ['tests/carnet-acte2.test.mjs']],
   ['N28', 'toute page est lue', EC, 'etatCarnet.lue || etatCarnet.donnee === rang', 'true', ['tests/carnet-acte2.test.mjs']],
+  ['N29', 'aucun flocon n\'est « du milieu »', GA, 'if (b === central) return NOMS_FLOCON.milieu;', '', noms],   // (T2b-2, N29 à N33)
+  ['N30', '« du milieu » jusqu\'à onze cases', GA, 'AU_MILIEU = 10;', 'AU_MILIEU = 11;', noms],
+  ['N31', '« du milieu » se lit en largeur seulement', GA, ' && Math.abs(dy(q)) <= AU_MILIEU)', ')', noms],
+  ['N32', 'deux flocons « du milieu »', GA, 'central = auMilieu.length === 1 ? auMilieu[0] : null; if (b === central)', 'central = auMilieu.length === 1 ? auMilieu[0] : null; if (auMilieu.includes(b))', noms],
+  ['N33', 'celui du milieu compte à gauche : celui du départ est « tout à gauche »', GA, ' && q !== central)', ')', noms],
   // K : l'aperçu de la Lame annonce le second cœur
   ['K1', 'annoncé dès le pouls, sans l\'avoir vu naître', FA, '{ F.promis = dans; F.suite = true; F.mode', '{ F.second = F.promis = dans; return; F.mode', second],
   ['K2', 'aucune suite', FA, '{ F.promis = dans; F.suite = true; F.mode', '{ F.promis = dans; return; F.mode', second],

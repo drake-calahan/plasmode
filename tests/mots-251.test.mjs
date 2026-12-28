@@ -66,10 +66,10 @@ test('251 b : la souris là où il serait dit la phrase, avec ou sans le mot', (
 // n'en soit pas, un nombre ne quitte pas son mot, et la longueur des phrases reste comptée)
 test('251 c, 1 : l\'Objectif n\'écrit ni sucre ni « S », au panneau et à la barre du téléphone ; un nombre ne quitte pas son mot, et la barre du téléphone tient en deux lignes', () => {
   const V = (n, cache = false, avant = false) => A1.voiesRivale(0, 6, 47, 12, false, n, 0, cache, avant).condition;
-  dit(V(2), 'Prive-la de flocons, 6 s de suite. Son cœur mange sur 2 flocons.'); dit(V(2, true), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange sur 2 flocons.');
-  // les lignes du panneau, mesurées dans la vraie page contre celles d'avant 251 (« encore 216 S ») : à plusieurs flocons, autant, à 1400 comme à 823. Un seul flocon, la phrase de 253 (d), a quatre ou cinq signes de
-  // plus : une ligne de plus à 1400 quand son cœur n'est pas en vue (quatre au lieu de trois), et une à 823 quand il l'est (trois au lieu de deux). Pas plus long que cela.
-  for (const [cache, forme] of [[false, 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 216 S.'], [true, 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange : encore 216 S.']]) for (const [n, avant, plus] of [[1, false, 5], [1, true, 5], [2, true, 0], [5, true, 0]]) assert.ok(net(V(n, cache, avant)).length <= forme.length + plus, net(V(n, cache, avant)));
+  dit(V(2), 'Prive-la de flocons, 6 s de suite. Son cœur mange sur 2 flocons.'); dit(V(2, true), 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Il mange sur 2 flocons.');
+  // les lignes du panneau, mesurées dans la vraie page contre celles d'avant 251 (« encore 216 S ») : autant, trois à 1400 et deux à 823, trois quand il est caché. En vue, trente-deux signes après « 6 s de suite. »
+  // tiennent encore ; trente-quatre (« Son cœur mange sur un seul flocon. », la première forme de 253 d) prenaient une ligne de plus à 823. Caché, quarante-neuf tiennent ; cinquante-cinq, quatre lignes à 1400
+  for (const [cache, signes] of [[false, 32], [true, 49]]) for (const [n, avant] of [[1, false], [1, true], [2, true], [5, true]]) { const t = net(V(n, cache, avant)).slice(35); assert.ok(t.length <= signes, `${t.length} : ${t}`); }
   const brefs = n => [A1.conditionBreve(0, 6, false, n), A1.conditionBreve(0, 6, false, n, 0, true), A1.conditionBreve(0, 6, false, n, 0, false, true, true), A1.FLOCON_DE_PLUS_BREF(n), A1.MANGE_DE_NOUVEAU_BREF];
   // mesuré dans la vraie page à 390 : jusqu'à quarante-quatre signes, deux lignes ; quarante-six, trois
   for (const t of [1, 2, 5].flatMap(brefs)) assert.ok(t.length <= 44, `${t.length} : ${t}`);

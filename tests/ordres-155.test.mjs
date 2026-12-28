@@ -106,8 +106,9 @@ test('155 (b), D1 : la question ouverte, un nouveau glisser ou un flocon touché
   }
 });
 
+// (refondu, T2b-2, décision 260 a 3 : ce qui ne fait que fermer le dit. Forme d'avant, au corps, au mur et à sa propre épingle : aucune ligne, « la fermeture suffit »)
 // (refondu, décision 254 b 2, lot T2b-20 : une tache ne se vise plus en fermant. Forme d'avant : « toucher un flocon ou une tache … ferme et pose l'Appel »)
-test('155 (b), D1 : toucher un flocon, une feuille ouverte, ferme et pose l\'Appel ; une tache ou le sol nu ferme et dit comment appeler ; une autre épingle ouvre sa feuille (157 b) ; le corps ou un mur ferme seulement', () => {
+test('155 (b), D1 : toucher un flocon, une feuille ouverte, ferme et pose l\'Appel ; une tache ou le sol nu ferme et dit comment appeler ; une autre épingle ouvre sa feuille (157 b) ; le corps ou un mur ferme, et le dit', () => {
   for (const [notions, etats] of [[null, FEUILLES], [ACTE, { ...FEUILLES, 'feuille d\'Azur': FEUILLES_J2['feuille d\'Azur'], 'panneau Pouls': FEUILLES_J2['panneau Pouls'] }]]) for (const [nom, ouvrir] of Object.entries(etats)) {
     const cas = `${notions ? 'J2' : 'J1'}, ${nom}`, loupe = nom.startsWith('loupe');
     if (!loupe) { const b = banc({ notions }); ouvrir(b); b.clic(FLOCON); assert.deepEqual(b.soumis, [appeler(FLOCON, 'gisement')], `${cas} : le flocon`); rienDOuvert(b, cas); }
@@ -120,7 +121,7 @@ test('155 (b), D1 : toucher un flocon, une feuille ouverte, ferme et pose l\'App
       b = banc({ notions }); ouvrir(b); b.attendre(600);   // pas deux touchers rapides (« d'abord »)
       if (loupe && Math.hypot(b.ecran(c).x - b.etat().loupe.cx, b.ecran(c).y - b.etat().loupe.cy) <= LOUPE_RAYON) continue;
       const laSienne = b.etat().feuille?.genre === 'epingle';
-      b.clic(c); assert.deepEqual(b.soumis, [], `${cas} : ${c}`); assert.equal(b.ligne(), null, `${cas} : ${c}, la fermeture suffit`);
+      b.clic(c); assert.deepEqual(b.soumis, [], `${cas} : ${c}`); assert.equal(b.ligne(), c === EPINGLE && !laSienne ? null : c[1] === 1 ? MESSAGES_GESTE.mur : MESSAGES_GESTE.feuilleFermeeIci, `${cas} : ${c}, la fermeture se dit`);
       if (c === EPINGLE && !laSienne) assert.deepEqual([b.etat().feuille?.genre, b.etat().loupe], ['epingle', null], `${cas} : la feuille de l'épingle touchée`);
       else rienDOuvert(b, cas);
     }

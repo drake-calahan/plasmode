@@ -37,7 +37,7 @@ const suite = trames => { const s = creerSuiviAzur(); return trames.map(t => { c
 // (S1-2c2) forme d'avant : `${n} S`, une espace ordinaire ; le nombre et son « S » se séparaient en fin de ligne (tests/captures-s2c2.test.mjs)
 // (T2b-16, décision 244) Formes d'avant : « Un flocon de plus : encore 57 S »
 // (refondu, décision 253 d : l'état d'Azur, plus son sucre. Formes d'avant : « Son cœur mange : encore 330 S. », « Son cœur a un flocon de plus : encore 835 S »)
-const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = n => `Prive-la de flocons, 6 s de suite. Son cœur mange sur ${n === 1 ? 'un seul flocon' : `${n}\u00a0flocons`}.`, DE_PLUS = n => `Son cœur a un flocon de plus : ${n} en tout`;
+const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = n => `Prive-la de flocons, 6 s de suite. ${n === 1 ? 'Un seul flocon nourrit son cœur' : `Son cœur mange sur ${n}\u00a0flocons`}.`, DE_PLUS = n => `Son cœur a un flocon de plus : ${n} en tout`;
 
 // (refondu, décision 253 d. Forme d'avant, deux essais : la barre se remplissait quand ses vivres baissaient, 80 % à sec, et le dernier cinquième comptait les 6 s. Sans nombre au-dessus d'elle, elle se
 // lisait « j'ai presque gagné » pendant qu'Azur mangeait. Elle montre la victoire elle-même ; ce que l'essai gardait reste, une barre qui ne dit que ce qui est écrit au-dessus d'elle, 160 g)

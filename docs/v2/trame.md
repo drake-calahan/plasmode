@@ -165,7 +165,7 @@ celle du tic t_A + 360 compris.
 | gisementAtteint | 2 | gisement | org | — |
 | gisementEpuise | 3 | gisement | — | — |
 | intentionAtteinte | 4 | épingle | org | cible (indice de cellule ; arbitrages du troisième contrôle du lot C, point 1 : le carnet y lit l'Appel atteint dès la pose) |
-| coupe | 5 | org coupé | cellules coupées | bit 0 : 1 si refus partiel « cœur » ; le reste, `coupeurDe` : la rivale qui a coupé, 0 si c'est toi (décision 215 d du J3, T2b-9 ; forme d'avant : le bit 0 seul) |
+| coupe | 5 | org coupé | cellules coupées | bit 0 : 1 si un cœur a arrêté le trait (elle n'est refusée, « cœur », que si elle n'a rien coupé : décision 260 a, 5 du J3) ; le reste, `coupeurDe` : la rivale qui a coupé, 0 si c'est toi (décision 215 d du J3, T2b-9 ; forme d'avant : le bit 0 seul) |
 | delie | 6 | org | corps | cellules |
 | coeurAffame | 7 | cœur (rang) | cible (indice de cellule) | org |
 | coeurDeplace | 8 | cœur | vers (indice de cellule) | cause (1 faim, 2 commande, 3 refuge, 4 morceau : arbitrage 2 du lot 0b, fin du § 7.4) |

@@ -146,12 +146,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const px = n => `${Math.round(n)}px`;
   // (lot S1-1d) la réponse d'un geste raté ; la page l'appelle aussi à l'Éveil, dont les places sont celles du J1
   // (contre-s1-1d.md, D1) `economie` et `monte` : la largeur vraie de l'Économie, le panneau Pouls monté (placeRefus de hud.js)
-  function placerRefus(disposee, largeur, economie = 0, monte = false, haut = undefined, pris = 0) {
-    const r = placeRefus(disposee, largeur, economie, monte, haut, pris); placer(refusLigne, r); ligneDite.x = r.x; ligneDite.y = r.y; ligneDite.l = r.l; ligneDite.h = r.h; refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
-    refusEconomie = economie; refusMonte = monte; refusHaut = haut; refusAlerte = disposee.alerte ?? null; refusPortrait = disposee.portrait === true; refusPris = pris; refusPuces = disposee.places.puces.y;
+  function placerRefus(disposee, largeur, economie = 0, monte = false, haut = undefined, pris = 0, ecarte = null) {
+    const r = placeRefus(disposee, largeur, economie, monte, haut, pris, ecarte); placer(refusLigne, r); ligneDite.x = r.x; ligneDite.y = r.y; ligneDite.l = r.l; ligneDite.h = r.h; refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
+    refusEconomie = economie; refusMonte = monte; refusHaut = haut; refusAlerte = disposee.alerte ?? null; refusPortrait = disposee.portrait === true; refusPris = pris; refusEcarte = ecarte; refusPuces = disposee.places.puces.y;
   }
   const ligneDite = { x: 0, y: 0, l: 0, h: 0 };   // sa place, donnée à la page tant qu'elle se voit (d.ligneDite)
-  let refusEconomie = 0, refusMonte = false, refusPortrait = false, refusHaut = undefined, refusAlerte = null, refusPris = 0, refusPuces = 0;
+  let refusEconomie = 0, refusMonte = false, refusPortrait = false, refusHaut = undefined, refusAlerte = null, refusPris = 0, refusEcarte = null, refusPuces = 0;
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
     e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
@@ -675,14 +675,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     montrer(refusLigne, dit !== null && montree === null);
     // (164 h) la bulle dit déjà la cause sous le doigt : la ligne se tait à l'œil et reste dans la page, qu'un lecteur d'écran la lise (WCAG 4.1.3)
     const muet = m.refusMuet === true;
-    if (muet !== refusMuet) { refusMuet = muet; refusLigne.style.clipPath = muet ? 'inset(50%)' : ''; refusTexte.style.pointerEvents = muet ? 'none' : ''; }
+    if (muet !== refusMuet) { refusMuet = muet; refusLigne.style.clipPath = muet ? 'inset(50%)' : ''; }
     // (décision 211, vu aux images à 390 px) sa place tant qu'elle se voit : elle s'écrit sur la table, et les mots de la carte et de l'aperçu ne vont pas dessous (principal.js)
     d.ligneDite = dit !== null && montree === null && !muet ? ligneDite : null;
     const ton = m.refus == null || m.nouvelle === true ? COULEUR_ETAT : COULEUR_REFUS;   // (décision 154 c) un état n'est pas un refus ; (161 g) un ordre servi non plus
     if (ton !== refusTon) { refusTon = ton; refusLigne.style.color = ton; }
     if (dit !== null) {
       const eco = d.u1 && duHud.economie && !duHud.economie.hidden && duHud.economie.offsetWidth > 0 ? duHud.economie.offsetWidth : 0, monte = surDisque(d, m.pouls ?? null);
-      if (eco !== refusEconomie || monte !== refusMonte || m.hautRefus !== refusHaut || refusAlerte !== (d.alerte ?? null) || refusPris !== pris || refusPuces !== d.places.puces.y) placerRefus(d, d.largeur, eco, monte, m.hautRefus, pris);   // (154 q.5) hors des menaces
+      if (eco !== refusEconomie || monte !== refusMonte || m.hautRefus !== refusHaut || refusAlerte !== (d.alerte ?? null) || refusPris !== pris || refusEcarte !== (m.refusEcarte ?? null) || refusPuces !== d.places.puces.y) placerRefus(d, d.largeur, eco, monte, m.hautRefus, pris, m.refusEcarte ?? null);   // (154 q.5, 260 a 2) hors des menaces
       texte(refusTexte, dit.texte);
     }
     // la pioche ; (lot P1, décision 122 c) jamais sous une carte pleine (fin, acte, titre, aide, page) : la pioche vient

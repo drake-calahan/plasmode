@@ -31,7 +31,7 @@ const MUTATIONS = [
   ['N6', 'l\'aperçu parle d\'un cœur que tu ne vois pas', FA, 'if (revele[coeur] !== 1) { t.phrase = PHRASES_LAME.pasVu; return; }', '', repas],
   ['N7', 'l\'aperçu promet une faim déjà là', FA, 'if (cheminsDuRepas(src, az.id, coeur, null, null, W.montre, 0) === 0) { t.phrase = PHRASES_LAME.dejaPlus; return; }', 'cheminsDuRepas(src, az.id, coeur, null, null, W.montre, 0);', repas],
   ['N8', 'il dit toujours « ne mangera plus »', FA, 't.phrase = t.n > 0 ? PHRASES_LAME.encore : PHRASES_LAME.plus;', 't.phrase = PHRASES_LAME.plus;', repas],
-  ['N9', 'un trait arrêté au cœur ne dit rien', FA, "(refus !== 0 && refus !== RAISONS['cœur'])", 'refus !== 0', repas],
+  ['N9', 'une coupe arrêtée au cœur avant toute cellule promet un repas', FA, "c.type !== 'couper' || refus !== 0) return;", "c.type !== 'couper' || (refus !== 0 && refus !== 3)) return;", repas],   // (refondue, 260 a, 5 ; forme d'avant : « un trait arrêté au cœur ne dit rien », quand sa coupe réussie portait cette raison)
   // F : le filet (218 b)
   ['F1', 'le filet se montre toujours', FI, 'if (!filetDit(vue)) return false;\n', 'if (!filetDit(vue)) return false;\n  if (vue !== null) return true;\n', filet],
   ['F2', 'un autre ordre que la Lame l\'appelle', FI, 'return etat.lame === true ||', "return etat.lame === true || etat.arme !== undefined ||", filet],
@@ -187,7 +187,7 @@ const MUTATIONS = [
   // 246 : une chose, une phrase
   ['D23', 'la barre du téléphone le dit avec d\'autres mots', AC, ': \'Le cœur d\\\'Azur mange sur un seul flocon\')', ': \'Azur mange un seul flocon\')', mange],
   ['D24', 'la barre dit qu\'elle a faim quand il reste peu', AC, ': \'Le cœur d\\\'Azur mange sur un seul flocon\')', ': \'Azur a faim\')', mange]   /* (253 d : la barre ne reçoit plus ce qui lui reste à manger) */,
-  ['D25', 'le panneau dit qu\'elle a faim quand il reste peu', AC, '${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', '${mange < 20 ? \'Azur a faim, et son cœur\' : cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', mange],
+  ['D25', 'le panneau dit qu\'elle a faim quand un seul flocon la nourrit', AC, ': \'Un seul flocon nourrit son cœur.\')', ': \'Azur a faim : un seul flocon nourrit son cœur.\')', mange],
   ['D26', 'la feuille de l\'endroit où elle va manger dit qu\'elle a faim', PX, '\'Elle vient manger ici.\'', '\'Elle a faim et vient manger ici.\'', mange],
   ['D27', 'la ligne du carnet dit qu\'elle a faim', AC, '\'Contre Azur, trois moyens. ', '\'Azur a faim. ', mange],
 ];

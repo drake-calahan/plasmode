@@ -88,7 +88,7 @@ const MUTATIONS = [
   ['J6', 'le cercle n\'est pas sur le flocon senti', SI, 'ctx.arc(o.ax, o.ay, o.vide, 0, TAU)', 'ctx.arc(o.ax, o.ay, 0.6 * o.vide, 0, TAU)', mots],
   ['J7', 'sans la place du mot, la souris ne dit plus rien là', SI, 'if (!q.vu && Math.hypot(x - p.x, y - p.y) <= q.r) return phraseMange', 'if (!q.vu && pose.some(o => o.cercle) && Math.hypot(x - p.x, y - p.y) <= q.r) return phraseMange', mots],
   // (refondues à la réunion avec T2b-2, décision 253 d : l'Objectif dit l'état d'Azur, plus son sucre. K3 à K7 gardaient « encore » et « de sucre » dans des phrases parties ; ce qu'elles gardaient, les lignes, est à K3)
-  ['K1', 'l\'Objectif redit du sucre', A1, '} mange sur ${n === 1 ? \'un seul flocon\' : `${n}\\u00a0flocons`}.`;', '} mange : ${100 * n}\\u00a0S.`;', mots],
+  ['K1', 'l\'Objectif redit du sucre', A1, '} mange sur ${n}\\u00a0flocons.`;', '} mange : ${100 * n}\\u00a0S.`;', mots],
   ['K2', 'le nombre se sépare de son mot', A1, '`${flocons}\\u00a0flocons`}, assez', '`${flocons} flocons`}, assez', mots],
   ['K3', 'la barre du téléphone prend une troisième ligne', A1, '? \'Cœur d\\\'Azur caché, il\'', '? \'Cœur d\\\'Azur hors de vue, il\'', mots],
   ['L1', 'le compte du combat garde ses deux points', TS, 'long: rebours(qui)', 'long: comptes(qui)', mots],
