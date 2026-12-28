@@ -15,8 +15,8 @@
 // - Le chemin d'un Relier est son passage (relier.js), depuis son bout relié.
 // - Un bras qui se rétracte (`rendue`, rendre.js) s'en va : aucun chemin n'en part, la distance du corps se compte sans lui, et s'il est seul à boucher le chemin, le
 //   refus le dit (la réunion de T2b-1b, § 0.83). Avant, un chemin partait de son bout : payé, puis coupé du corps quand le bras était parti.
-// - (lot T2b-22, décision 266 c : la trame redit la réponse deux fois par seconde) Les distances par les murs seuls se gardent, tant que les murs ne changent pas ; celles du passage ouvert s'arrêtent où plus
-//   aucun chemin de Poussée ne va. Les réponses sont les mêmes, cellule pour cellule (tests/poussee-vraie-266.test.mjs).
+// - (lot T2b-22, décision 266 c : la trame redit la réponse deux fois par seconde) Les distances par les murs seuls se gardent, tant que les murs ne changent pas ; celles du passage ouvert s'arrêtent au
+//   corps, et plus loin pour un tour seulement. Les réponses sont les mêmes, cellule pour cellule (tests/poussee-vraie-266.test.mjs).
 // Sans allocation : des tableaux de travail, remis à −1 après chaque recherche.
 import { PP_CELLULES } from './trame-format.js';
 import { LOIN, PAS, DIAGONALE } from './distances.js';
@@ -38,7 +38,7 @@ const SANS_PLAIE = 1, SANS_RIVALE = 2, SANS_RENTRE = 4;
 export function installerCheminPoussee(monde) {
   const N = monde.N;
   monde.travail.murs = { mur: new Uint8Array(N), vers: new Int32Array(MURS_GARDES).fill(-1), de: Array.from({ length: MURS_GARDES }, () => new Int32Array(N)), suivant: 0 };
-  monde.travail.cheminPoussee = { couche: new Int16Array(N).fill(-1), file: new Int32Array(N), cellules: new Int32Array(CHEMIN_MAX), but: new Int32Array(1), ferme: new Uint8Array(N), moi: new Uint8Array(N), ouvert: new Int32Array(N), n: 0, depart: -1, dCorps: LOIN, dOuvert: LOIN, cause: 0, detail: 0, coeur: -1 };
+  monde.travail.cheminPoussee = { couche: new Int16Array(N).fill(-1), file: new Int32Array(N), cellules: new Int32Array(CHEMIN_MAX), but: new Int32Array(1), ferme: new Uint8Array(N), moi: new Uint8Array(N), ouvert: new Int32Array(N), n: 0, depart: -1, dCorps: LOIN, dOuvert: LOIN, rentre: false, cause: 0, detail: 0, coeur: -1 };
 }
 
 /** Les distances à la cellule c, les murs seuls comptés : calculées une fois, et gardées tant que les murs sont les mêmes. */
@@ -172,23 +172,27 @@ function contourne(monde, org) { return org.id === 1 && appelDroit(monde); }
 export function retracerPoussee(monde, org, e, lab, max, gain, passage) {
   if (passage || !contourne(monde, org)) return tracerPoussee(monde, org, e, lab, max, gain, passage);
   const W = monde.travail.cheminPoussee;
-  mesurerPassage(monde, org, e, lab, max, gain);
+  mesurerPassage(monde, org, e, lab);
   const n = tracerPoussee(monde, org, e, lab, max, gain, false);
   if (n > 0 && avance(W, gain)) return n;
-  const tour = chercher(monde, org, lab, max, gain, 0, W.ouvert);
+  const tour = chercherTour(monde, org, e, lab, max, gain);
   return tour > 0 ? tour : tracerPoussee(monde, org, e, lab, max, gain, false);
 }
 
 // (décision 197 b) Les distances à l'épingle `e` par le passage ouvert, dans W.ouvert, et celle du corps (étiquette `lab`), W.dOuvert (LOIN : fermé) : ni mur ni corps d'une
-// autre, l'épingle elle-même toujours ouverte (180-1). Une cellule plus loin que le corps de `max` pas, moins `gain`, ne
-// sert à aucun chemin (chercher) : la recherche s'arrête là.
-function mesurerPassage(monde, org, e, lab, max, gain) {
-  const W = monde.travail.cheminPoussee, D = monde.travail.distances, F = W.ferme, M = W.moi, mur = monde.mur, proprio = monde.proprio, id = org.id, liste = org.liste, c = e.y * monde.L + e.x;
+// autre, l'épingle elle-même toujours ouverte (180-1). Justes jusqu'au corps : tout ce qui se compare à lui est plus près que lui.
+function mesurerPassage(monde, org, e, lab) {
+  const W = monde.travail.cheminPoussee, F = W.ferme, M = W.moi, mur = monde.mur, proprio = monde.proprio, id = org.id, liste = org.liste, c = e.y * monde.L + e.x;
   for (let i = 0; i < F.length; i++) { const p = proprio[i]; F[i] = mur[i] !== 0 || (p !== 0 && p !== id) ? 1 : 0; }
-  F[c] = 0; M.fill(0);
-  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (reliee(monde, id, i) && (lab === 0 || monde.corps[i] === lab)) M[i] = 1; }
-  W.dOuvert = D.jusqua(F, c, M, Math.max(0, DIAGONALE * max - gain));
-  W.ouvert.set(D.de);
+  F[c] = 0; M.fill(0); W.rentre = false;
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (monde.rendue[i] !== 0) W.rentre = true; if (reliee(monde, id, i) && (lab === 0 || monde.corps[i] === lab)) M[i] = 1; }
+  lirePassage(monde, c, 0);
+}
+function lirePassage(monde, c, marge) { const W = monde.travail.cheminPoussee, D = monde.travail.distances; W.dOuvert = D.jusqua(W.ferme, c, W.moi, marge); W.ouvert.set(D.de); }
+// Le tour, après mesurerPassage : un chemin cherché par ce passage. Il peut partir d'une cellule plus loin que le corps, de `max` pas moins `gain` au plus (chercher) : les distances vont jusque là.
+function chercherTour(monde, org, e, lab, max, gain) {
+  lirePassage(monde, e.y * monde.L + e.x, Math.max(0, DIAGONALE * max - gain));
+  return chercher(monde, org, lab, max, gain, 0, monde.travail.cheminPoussee.ouvert);
 }
 // Le bout du chemin trouvé est-il plus près de l'épingle que le corps d'au moins `gain`, par ce passage ? Faux s'il est fermé.
 function avance(W, gain) { return W.dOuvert < LOIN && W.dOuvert - W.ouvert[W.cellules[W.n - 1]] >= gain; }
@@ -202,9 +206,9 @@ export function jugerChemin(monde, org, e, lab, max, gain, passage) {
   W.cause = 0; W.detail = 0;
   // (un passage plus court que `gain` se pousse en entier)
   const murs = passage ? null : parLesMurs(monde, e.y * monde.L + e.x), manquent = passage ? manque(monde, id, e) : 0, assez = manquent < 3 ? manquent : 3;
-  // (un chemin qui passe outre les rivales n'a pas à gagner par le passage qu'elles laissent)
-  const essai = sans => (passage ? suivrePassage(monde, org, e, max, sans) >= assez && W.n > 0 : chercher(monde, org, lab, max, gain, sans, murs) > 0 && ((sans & SANS_RIVALE) !== 0 || avance(W, gain)));
-  if (!passage) mesurerPassage(monde, org, e, lab, max, gain);
+  // (un chemin qui passe outre les rivales n'a pas à gagner par le passage qu'elles laissent ; sans bras qui se rétracte, passer outre lui serait la recherche qui vient d'échouer)
+  const essai = sans => (passage ? suivrePassage(monde, org, e, max, sans) >= assez && W.n > 0 : (sans !== SANS_RENTRE || W.rentre) && chercher(monde, org, lab, max, gain, sans, murs) > 0 && ((sans & SANS_RIVALE) !== 0 || avance(W, gain)));
+  if (!passage) mesurerPassage(monde, org, e, lab);
   const n = passage ? suivrePassage(monde, org, e, max, 0) : chercher(monde, org, lab, max, gain, 0, murs);
   if (n > 0 && n >= assez && (passage || avance(W, gain))) return n;
   if (passage) {
@@ -222,7 +226,7 @@ export function jugerChemin(monde, org, e, lab, max, gain, passage) {
     else if (essai(SANS_RENTRE | SANS_PLAIE | SANS_RIVALE)) {
       W.cause = C.rivale; W.detail = premiereRivale(monde, id, W, murs);
       // (211 d) elle seule bouche : le tour, s'il gagne autant
-      if (!passage && contourne(monde, org) && chercher(monde, org, lab, max, gain, 0, W.ouvert) > 0) { W.cause = 0; W.detail = 0; return W.n; }
+      if (!passage && contourne(monde, org) && chercherTour(monde, org, e, lab, max, gain) > 0) { W.cause = 0; W.detail = 0; return W.n; }
     }
     else W.cause = C.mur;
   }
