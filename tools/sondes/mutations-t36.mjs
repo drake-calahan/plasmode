@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T3-6 (docs/v2/s1/lot-t3-6.md), sur le modèle de mutations-t33.mjs : l'écran de la décision 258.
-// V : le champ 62, où elle vient et ce que l'Objectif compte ; R : la rivale montrée ; S : les lignes, une à la fois, une fois par venue ; H : l'Objectif ; G : la carte ; N : les noms ; T : la rangée du gain au téléphone ; C : la croix d'une rupture.
+// V : le champ 62, où elle vient et ce que l'Objectif compte ; R : la rivale montrée ; S : les lignes, une à la fois, une fois par venue ; H : l'Objectif ; G : la carte ; N : les noms ; T : la rangée du gain au téléphone ; C : la croix d'une rupture ; E : l'outil de la borne de l'attente.
 // Relevé : docs/v2/s1/releves/t36-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t36.mjs <copie> [--json] [--seules=V1,S2,…]
@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const VE = 'src/logique/venues.js', TR = 'src/logique/trame.js', VR = 'src/interface/venues-rivale.js', HU = 'src/interface/hud.js', SI = 'src/interface/signes.js', GA = 'src/interface/gain.js', TG = 'src/interface/textes/gain.js',
   TV = 'src/interface/textes/venues.js', PG = 'src/jeu/page.js', CO = 'src/interface/couture.js',
-  champ = ['tests/venues-258.test.mjs'], ecran = ['tests/venues-ecran-258.test.mjs'], noms = ['tests/venues-ecran-258.test.mjs', 'tests/noms-flocon-t33.test.mjs'], rangee = ['tests/panneaux-249.test.mjs'], part = ['tests/couture-part-258.test.mjs'];
+  champ = ['tests/venues-258.test.mjs'], ecran = ['tests/venues-ecran-258.test.mjs'], noms = ['tests/venues-ecran-258.test.mjs', 'tests/noms-flocon-t33.test.mjs'], rangee = ['tests/panneaux-249.test.mjs'], part = ['tests/couture-part-258.test.mjs'], GS = 'tools/sondes/gestes-t36.mjs', sonde = ['tests/sondes-t36.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // V : le champ 62
@@ -67,6 +67,11 @@ const MUTATIONS = [
   ['C1', 'elle joint deux bras de la même part coupée', CO, 'if (part && bras[h].tient === bras[k].tient)', 'if (false)', part],
   ['C2', 'le bras de l\'autre côté, quatrième, n\'est pas essayé', CO, 'if (autre >= BRAS_MAX) bras[BRAS_MAX - 1] = bras[autre]; ', '', part],
   ['C3', 'elle refuse sans dire pourquoi', CO, 'refus: r.refus ?? REFUS_PART', 'refus: r.refus', part],
+  // E : l'outil de la borne de l'attente (256 b 3)
+  ['E1', 'le journal entier perd les ordres dont l\'épingle naît un pouls plus tard', GS, 'if (sans >= 0 && c.epingle !== undefined', 'if (c.epingle !== undefined', sonde],
+  ['E2', 'la pioche de fin de lieu arrête le rejeu', GS, '{ choisirCarte(P, { carte: c.carte }); continue; }', 'continue;', sonde],
+  ['E3', 'une partie perdue faute de stock se lit à 0 P', GS, " || e.cause === 'stockInsuffisant'", '', sonde],
+  ['E4', 'une reprise ne retrouve pas les épingles nées après elle', GS, 'if (q !== null) noms.set(q[0], e.n);', '', sonde],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
