@@ -3,7 +3,7 @@
 // Mutations qui doivent faire échouer ces essais : tools/sondes/mutations-t35.mjs (série C).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { avancerPartie, evenements, instantanePartie, mondeDe, restaurerPartie, soumettreJoueur } from '../src/jeu/partie.js';
+import { avancerPartie, creerPartie, evenements, instantanePartie, mondeDe, restaurerPartie, soumettreJoueur } from '../src/jeu/partie.js';
 import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
 import { REGLAGES } from '../src/logique/parametres.js';
 import { SERVIES_CASES, SERVIES_LARGEUR, SERVIES_TICS, TYPE_ETENDUE, TYPE_TENIR } from '../src/logique/intention.js';
@@ -42,8 +42,13 @@ test('259 : la règle suit ton Tenir et ta Garde : [Garde Forte] quittée, ou le
   soumettreJoueur(P, { type: 'regler', parametre: 'garde', valeur: MOYENNE }); avancerPartie(P, 60); assert.deepEqual(seuils(P)[0], Array(7).fill(p));
   const Q = poser(FORTE); soumettreJoueur(Q, { type: 'rappeler', epingle: mondeDe(Q).organismes[1].etat.intentions[1].n }); const [s, types] = seuils(Q); assert.ok(!types.includes(TYPE_TENIR)); assert.deepEqual(s, Array(7).fill(p));
 });
-// (docs/v2/s1/lot-t3-5.md, § 6) Un Carmin d'essai, Tenir ouvert et service relatif, y perd 5 P sur 33 à deux Tenir sous [Garde Forte] : le jour où le lieu les ouvre, refaire cette mesure
-test('259 : à Carmin, rien ne change : le lieu n\'ouvre pas Tenir, et sa règle de service ne donne d\'épingle à aucune pointe', () => {
-  let lus = 0, rangs = 0; jouerScripte('carmin', { graine: 4601, duree: 1200, suivre: P => { const m = mondeDe(P), org = m.organismes[1]; if (m.tic % 60 !== 0 || org.etat.intentions.length === 0) return; lus++; for (let k = 0; k < org.epingleDe.length; k++) rangs += org.epingleDe[k]; } });
-  assert.ok(lus >= 10, `${lus}`); assert.equal(rangs, 0); assert.equal(lireLieu('carmin').aides.includes('tenir'), false);
+// (docs/v2/s1/lot-t3-5.md, § 6) Un Carmin d'essai, Tenir ouvert et service relatif, y perd 5 P sur 33 à deux Tenir sous [Garde Forte]. Le lieu ouvre Tenir depuis la décision 256 (lot T3-6), pas le service relatif : la règle n'y touche rien.
+// Forme d'avant : « à Carmin, rien ne change : le lieu n'ouvre pas Tenir », la partie du Scripté seule, « lireLieu('carmin').aides.includes('tenir'), false »
+test('259 : à Carmin, rien ne change : le lieu ouvre Tenir, mais sa règle de service ne donne d\'épingle à aucune pointe, même à deux Tenir sous [Garde Forte]', () => {
+  let lus = 0, rangs = 0; const lire = m => { const org = m.organismes[1]; if (m.tic % 60 !== 0 || org.etat.intentions.length === 0) return; lus++; for (let k = 0; k < org.epingleDe.length; k++) rangs += org.epingleDe[k]; };
+  jouerScripte('carmin', { graine: 4601, duree: 1200, suivre: P => lire(mondeDe(P)) }); assert.ok(lus >= 10, `${lus}`); assert.equal(rangs, 0);
+  const L = lireLieu('carmin'), P = creerPartie(L, { graine: 4601 }), m = mondeDe(P); assert.deepEqual([L.aides.includes('tenir'), L.service], [true, undefined]); lus = 0;
+  soumettreJoueur(P, { type: 'regler', parametre: 'garde', valeur: FORTE }); soumettreJoueur(P, { type: 'appeler', x: L.gisements[7].x, y: L.gisements[7].y, typeAppel: 'etendue' }); for (const dx of [0, 3]) soumettreJoueur(P, { type: 'appeler', x: L.depart.x + dx, y: L.depart.y, typeAppel: 'etendue', ordre: 'tenir' });
+  for (let t = 0; t < 1200; t++) { avancerPartie(P, 1); lire(m); }
+  assert.equal(m.organismes[1].etat.intentions.filter(t => t.type === TYPE_TENIR).length, 2); assert.equal(m.organismes[1].P.phiCoeur[0], FORTE); assert.ok(lus >= 15, `${lus}`); assert.equal(rangs, 0);
 });

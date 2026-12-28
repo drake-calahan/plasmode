@@ -154,7 +154,7 @@ const coeur = d => { notion('deplacerCoeur')(d); }, coeurFixe = d => { d.coeurFi
 export const PLACE = Object.freeze({ 0: { parCellule: 85 }, 1: { parCellule: 85 }, 2: { parCellule: 85 }, but: 90, examen: 5400, miens: 4, jetons: 3, eveil: 1, relier: 1, annonce: 1 });
 function placer(d, p) {
   const [r] = d.rivales, faire = { goutte: v => { r.goutte = v; }, avance: v => { r.depart.x -= v; d.gisements[r.gisementSous].x -= v; }, eveil: v => { r.curiositeDepart = v; }, jetons: v => { r.jetons = v; }, miens: v => { d.jetonsJoueur = v; }, but: v => { d.objectif.quantite = v; }, examen: v => { d.objectif.a = v; d.fin = v + 10; },
-    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, delai: v => { d.delaiCoupe = v; }, rendue: v => { d.lameRendue = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.appelDeCoupe = v; }, approche: v => { d.approche = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); } };
+    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, delai: v => { d.delaiCoupe = v; }, rendue: v => { d.lameRendue = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.appelDeCoupe = v; }, approche: v => { d.approche = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); }, livre: () => { REGLES.livre(d); } };
   for (const k in p) if (faire[k] !== undefined) faire[k](p[k]); else Object.assign(d.gisements[k], p[k]);
 }
 /**
@@ -177,7 +177,7 @@ export function lieuDe(regle) { const d = structuredClone(lieuCarmin()); REGLES[
 
 /**
  * Ce que le Scripté (et la politique à l'écran) fait de plus : `moisson`, [Piller] sur ses deux colonies pendant les k derniers pouls ; `garde`, il revient à [Cueillir] sur une colonie qui n'a plus ce P
- * (`g5` : 68 ; `g5v70` : 70 ; `g5v70u` : une fois revenu, il n'y touche plus, comme le dit la phrase du lieu ; `g5v70uk` : il revient à [Récolter]) ;
+ * (`g5` : 68 ; `g5v70` : 70 ; `g5v70u` : une fois revenu, il n'y touche plus, comme le dit la phrase du lieu ; `g5v70uk` : il revient à [Récolter] ; `e8` : [Piller] pendant les 8 dernières secondes) ;
  * `cran`, son réglage avant ; `sansCiterne` ; `scelle` et `raid`, les deux règles de rustines-t34.mjs.
  */
 const M = (moisson, plus = {}) => ({ moisson, ...plus });
@@ -200,7 +200,7 @@ export const JEUX = Object.freeze({
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)(?:v(\d+))?(u?)(k?)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = Number(q[3] ?? 68); if (q[4] === 'u') J.unefois = true; if (q[5] === 'k') J.retour = 1; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste' || f === 'aveugle' || GESTES.includes(f)) J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)(?:v(\d+))?(u?)(k?)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = Number(q[3] ?? 68); if (q[4] === 'u') J.unefois = true; if (q[5] === 'k') J.retour = 1; } else if (/^e\d+$/.test(f)) J.secondes = Number(f.slice(1)); else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste' || f === 'aveugle' || GESTES.includes(f)) J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
   return J;
 }
 // (la date de l'examen : celle de l'objectif du lieu de la partie, 12:00 dans le jeu)
@@ -359,6 +359,7 @@ function politique(vue, distances, sortie, m) {
       if (vue.retenue[g * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
     }
   }
+  if (J.secondes !== undefined && vue.tic >= FIN - 10 * J.secondes - 1) for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
   const but = J.paie !== true ? [FIN, J.seuil ?? VISE - 2] : paiementsDe(J).find(q => q[0] > vue.tic) ?? [0, 0], Y = m.yeux, L = J.phrase === true && Y.monde !== null && vue.tic >= but[0] - 60 * AVANT - 1 && vue.tic < but[0] ? lirePhrase(Y.monde) : null;
   if (L !== null) {
     if (Y.but !== but[0]) { Y.but = but[0]; Y.dit = null; m.pille.clear(); }
@@ -408,7 +409,8 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu 
   const suivre = (P, ev) => {
     partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); if (J.paie) { const M = mondeDe(P), d = paiementsDe(J).find(q => q[0] === M.tic), o = M.organismes[1]; if (d !== undefined) { const s = o ? stockCompte(M, o, P_) : 0; paies.push([d[0], arrondi(s), s >= d[1] ? 1 : 0]); if (s > 0) payer(M, o, Math.min(s, d[1])); } } livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]); else if (e.type === 'telegraphe' && e.genre === 6 && e.cible === 1) lames.annoncees++; else if (e.type === 'annonceTombee' && e.genre === 6) lames.tombees++; else if (e.type === 'coupe' && e.org === 1 && e.attaquant === 2) lames.tics.push(e.tic);
     for (const c of YEUX.directs.splice(0)) soumettreJoueur(P, c);   // (le banc d'écran n'a pas de geste pour [Relier] : l'ordre part tel quel, au tic d'après)
-    const m = mondeDe(P); YEUX.monde = m; noterPrises(m, prises); if (m.tic >= FIN - 60 * AVANT && m.tic < FIN && m.tic % 60 === 0) avant.push([(FIN - m.tic) / 60, ...(lirePhrase(m) ?? []).map(arrondi)]); if (m.tic % 600 === 0 && m.tic < FIN) { const l = lirePhrase(m); if (l !== null) rythme.push([m.tic / 60, arrondi(l[0]), arrondi(prevoirExamen({ stock: l[0], n: [l[1], l[2]], d: [l[3], l[4]], tenus: [l[5], l[6]], crans: [l[5], l[6]], pouls: (FIN - m.tic) / 60 }).stock)]); } if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
+    const m = mondeDe(P); if (J.secondes !== undefined && m.tic === FIN - 10 * J.secondes) for (const c of CARMIN_COLONIES) soumettreJoueur(P, { type: 'retenue', gisement: c, cran: 2 });   // (au tic près : le joueur à l'écran, lui, ne décide qu'une fois par pouls)
+    YEUX.monde = m; noterPrises(m, prises); if (m.tic >= FIN - 60 * AVANT && m.tic < FIN && m.tic % 60 === 0) avant.push([(FIN - m.tic) / 60, ...(lirePhrase(m) ?? []).map(arrondi)]); if (m.tic % 600 === 0 && m.tic < FIN) { const l = lirePhrase(m); if (l !== null) rythme.push([m.tic / 60, arrondi(l[0]), arrondi(prevoirExamen({ stock: l[0], n: [l[1], l[2]], d: [l[3], l[4]], tenus: [l[5], l[6]], crans: [l[5], l[6]], pouls: (FIN - m.tic) / 60 }).stock)]); } if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
   };
   if (joueur === 'ecran') {
     const p = partieEcranActe2({ source: lieu, graine, decider: ecranDe(J, lieu), duree, suivre, suivreTrame: YEUX.regard === null ? null : YEUX.regard.trame });

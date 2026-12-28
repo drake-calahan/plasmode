@@ -9,7 +9,8 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import * as COEUR from '../src/logique/coeur.js';
 import { mondeDe } from '../src/jeu/partie.js';
-import { jouerScripte } from '../tools/automates/scriptes.mjs';
+import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
+import { avant263 } from '../tools/moteurs/lieux-s1.js';
 
 /** Un monde dessiné par ses lignes : « # » un mur, « . » le sol, « o » le corps, « C » son premier cœur, « D » une cellule de plus à lire, « r » une rivale que tu vois. Dehors : x > `bord`, si l'objectif est d'en sortir ; `bord` null, un lieu sans sortie ; `type`, un autre objectif sur la même zone. */
 function dessiner(lignes, bord, type = 'sortie') {
@@ -57,7 +58,9 @@ test('261 (a) : le trajet que l\'écran dessine passe par cette cellule, puis va
 
 test('261 (a), partout : sur cinq lieux et des endroits au hasard, il va à la cellule de son corps la plus proche par le sol, et n\'attend que s\'il y est', () => {
   let vus = 0, attend = 0, s = 4601; const hasard = n => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor(s / 2147483648 * n); };
-  for (const lieu of ['detour', 'contact', 'lampe', 'dedale', 'carmin']) jouerScripte(lieu, { graine: 4601, duree: 1210, suivre: P => {
+  // (refondu, lot T3-6, décision 256 : au nouveau Carmin, le corps du Scripté entoure toujours son cœur, qui n'a plus à attendre ; le Carmin d'avant garde cette moitié de l'essai. Forme d'avant : les cinq lieux seuls)
+  const AVANT = 'carmin d\'avant', C_AVANT = avant263(lireLieu('carmin'));
+  for (const lieu of ['detour', 'contact', 'lampe', 'dedale', 'carmin', AVANT]) jouerScripte(lieu === AVANT ? 'carmin' : lieu, { graine: 4601, duree: 1210, source: lieu === AVANT ? C_AVANT : null, suivre: P => {
     const m = mondeDe(P), org = m.organismes[1]; if (m.tic % 200 !== 0 || org.etat.coeurs.length === 0) return; const c = org.etat.coeurs[0].cellule, N = m.N, L = m.L, f = new Int32Array(N), z = lieu === 'dedale' ? m.etat.lieu.objectif.zone : null;
     const mur = i => m.mur[i] !== 0, clos = i => mur(i) || (m.proprio[i] > 1 && org.revele[i] !== 0), dehors = i => z !== null && (i % L - z.cx) ** 2 + ((i - i % L) / L - z.cy) ** 2 > z.rayon ** 2;
     // un pas en diagonale demande ses deux coins ouverts

@@ -37,9 +37,11 @@ test('fumée : le joueur qui regarde l\'écran (joueur-258.mjs, décision 258 d)
 });
 
 test('tools/sondes/gestes-t36.mjs : le journal rejoué en entier rend la partie jouée, au dixième de P, gagnée ou perdue, et aucun ordre n\'y tombe (256 (b) 3)', () => {
-  // (4827 : des épingles posées par [Remplacer] naissent un pouls après leur ordre ; sept ordres suivants tombaient, et la partie gagnée à 93 P se rejouait perdue à 57,7. 4836 : perdue à l'examen faute de stock, elle se lisait à 0 P)
-  const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/gestes-t36.mjs', '4827,4836', '--places', 'unmi+garde+prix0', '--temoin'], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr);
-  const L = r.stdout.trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual(L.map(x => x.graine), [4827, 4836]);
+  // (4910 : une épingle posée par [Remplacer] naît un pouls après son ordre ; sept ordres suivants tombaient, et la partie gagnée à 105 P se rejouait perdue à 25,6. 4836 : perdue à l'examen faute de stock, elle se lisait à 0 P.
+  // Réuni avec T2b-20, décision 257 : le bras touché ouvre sa fiche du premier coup, le bruit des touchers suivants du doigt simulé n'est plus le même ; au doigt exact, la partie 4827 garde ses 89 ordres des deux côtés. Forme d'avant :
+  // 4827, gagnée à 93 P sur la place écrite en nombres, perdue à 57,6 depuis)
+  const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/gestes-t36.mjs', '4910,4836', '--places', 'livre', '--temoin'], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr);
+  const L = r.stdout.trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual(L.map(x => x.graine), [4910, 4836]);
   for (const x of L) assert.deepEqual([x.rejoue, x.rejoueGagne, x.tombes], [x.stock, x.gagne, 0], JSON.stringify(x)); assert.ok(L[0].gagne === 1 && L[0].stock > 90 && L[1].gagne === 0 && L[1].stock > 40, JSON.stringify(L));
   // (et reprise à 3:00 sans rien ôter, chaque ordre retrouve son épingle par sa place et sa naissance : la même partie encore)
   for (const x of L) assert.deepEqual(x.blanc, [x.stock, x.gagne, 0], JSON.stringify(x));
@@ -65,6 +67,8 @@ test('263 : la place jugée, écrite en nombres, est le lieu livré, champ par c
   course.notions = course.notions.filter(n => n !== 'deplacerCoeur'); course.aides.push('deplacerCoeur');
   assert.deepEqual(course, T34.lieuDe('livre')); assert.deepEqual(T34.lieuDe('livre'), JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8')));
   assert.equal(T34.lieuDe('base').objectif.quantite, 100);
+  // (et « course » avec cette place, le chemin des sondes des gestes et des signes, est le même lieu)
+  process.env.PLACES = JSON.stringify(placeDe('livre')); try { assert.deepEqual(T34.lieuDe('course'), T34.lieuDe('livre')); } finally { if (avant === undefined) delete process.env.PLACES; else process.env.PLACES = avant; }
 });
 
 test('264 : sur le lieu livré, le joueur simulé joue la partie jugée 4901, ordre pour ordre (il écarte son cœur, que le lieu ouvre parmi ses aides)', () => {
