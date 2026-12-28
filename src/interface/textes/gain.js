@@ -45,10 +45,10 @@ const UN = ['un flocon', 'un flocon riche'], UN_DE = ['un de tes flocons', 'un d
 export const sansNom = nom => nom <= NOMS_FLOCON.un;
 /** Il se dit alors « un flocon », ou « un de tes flocons ». */
 export const flocon = (nom, tien) => (tien ? UN_DE : UN)[NOMS_FLOCON.un - nom];
-/** (Décision 258 b) Une colonie se nomme parmi les colonies du lieu, « colonie de gauche » : COLONIE et sa direction ; COLONIE + 16, sans direction. Forme d'avant : « flocon tout en haut à gauche ». */
-export const COLONIE = 16, estColonie = nom => nom >= COLONIE;
+/** (Décision 258 b) Une colonie se nomme parmi les colonies du lieu, « colonie de gauche » : COLONIE et sa direction (de 0 à 15) ; COLONIE + COTES, sans direction. Forme d'avant : « flocon tout en haut à gauche ». */
+export const COLONIE = 32, COTES = 16, estColonie = nom => nom >= COLONIE;
 /** « flocon de départ » ; `nom` : un de NOMS_FLOCON (`un`, `unRiche` : aucun nom ne va qu'à lui), une direction de 0 à 15, ou celui d'une colonie. */
-export const nomFlocon = nom => (estColonie(nom) ? `colonie${nom < 2 * COLONIE ? ` ${DE_LIEU[nom - COLONIE]}` : ''}` : sansNom(nom) ? UN[NOMS_FLOCON.un - nom] : `flocon ${nom === NOMS_FLOCON.depart ? 'de départ' : nom === NOMS_FLOCON.riche ? 'riche' : nom === NOMS_FLOCON.sous ? 'sous ton cœur' : DE_LIEU[nom]}`);
+export const nomFlocon = nom => (estColonie(nom) ? `colonie${nom < COLONIE + COTES ? ` ${DE_LIEU[nom - COLONIE]}` : ''}` : sansNom(nom) ? UN[NOMS_FLOCON.un - nom] : `flocon ${nom === NOMS_FLOCON.depart ? 'de départ' : nom === NOMS_FLOCON.riche ? 'riche' : nom === NOMS_FLOCON.sous ? 'sous ton cœur' : DE_LIEU[nom]}`);
 const article = nom => (estColonie(nom) ? `la ${nomFlocon(nom)}` : sansNom(nom) ? UN_DE[NOMS_FLOCON.un - nom] : `${nom === NOMS_FLOCON.depart ? 'ton' : 'le'} ${nomFlocon(nom)}`);
 const au = nom => (sansNom(nom) ? `à ${article(nom)}` : estColonie(nom) ? `à la ${nomFlocon(nom)}` : nom === NOMS_FLOCON.depart ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);
 

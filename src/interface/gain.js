@@ -17,7 +17,7 @@ import { corpsMarque } from './route.js';
 import { nombreEpingles } from './numeros.js';
 import { estReste, lireTresor } from './vue-ecran.js';
 import {
-  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, TOUT_AU_BORD, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, COLONIE, NOMS_REVENU,
+  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, TOUT_AU_BORD, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, COLONIE, COTES, NOMS_REVENU,
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
 } from './textes/gain.js';
 
@@ -92,7 +92,7 @@ export function creerGain({ flocons: lieu = null } = {}) {
   function nomDe(vue, numero) {
     const L = lesFlocons(vue), b = L.find(f => f.numero === numero); if (b === undefined || b.colonie !== true) return nomParmi(vue, numero, b, L);
     // (décision 258 b) une colonie se nomme parmi les colonies, « ta colonie de gauche ». Forme d'avant : parmi tous, « flocon tout en haut à gauche »
-    const nom = nomParmi(vue, numero, b, L.filter(q => q.colonie === true)); return COLONIE + (nom < 0 ? COLONIE : nom);
+    const nom = nomParmi(vue, numero, b, L.filter(q => q.colonie === true)); return COLONIE + (nom < 0 ? COTES : nom);
   }
   function nomParmi(vue, numero, b, L) {
     const h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
