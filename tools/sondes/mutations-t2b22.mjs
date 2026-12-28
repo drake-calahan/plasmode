@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-22 (docs/v2/s1/lot-t2b-22.md), sur le modèle de mutations-t35.mjs.
-// H : la règle de [Hâter] (266 a) ; L : les données du lieu (266 a, b) ; P : [Poussée] dit vrai, champ 63 (266 c) ; O : ce que l'écran offre (266 d) ; B : le bouton, ses mots et son appui ; G : le prix au bilan et au détail du gain.
+// H : la règle de [Hâter] (266 a) ; L : les données du lieu (266 a, b) ; P : [Poussée] dit vrai, champ 63 (266 c) ; C : la même réponse, moins chère ; O : ce que l'écran offre (266 d) ; B : le bouton, ses mots et son appui ; G : le prix au bilan et au détail du gain.
 // Relevé : docs/v2/s1/releves/t2b22-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b22.mjs <copie> [--json] [--seules=H1,P2,…]
@@ -12,9 +12,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const HA = 'src/logique/hater.js', TF = 'src/logique/trame-format.js', TR = 'src/logique/trame.js', PO = 'src/logique/poussee.js', CH = 'src/logique/lieux/charger.js', CJ = 'src/logique/lieux/contact.json',
+const HA = 'src/logique/hater.js', TF = 'src/logique/trame-format.js', TR = 'src/logique/trame.js', PO = 'src/logique/poussee.js', CP = 'src/logique/chemin-poussee.js', DI = 'src/logique/distances.js', CH = 'src/logique/lieux/charger.js', CJ = 'src/logique/lieux/contact.json',
   OF = 'src/interface/offre.js', IH = 'src/interface/hater.js', TH = 'src/interface/textes/hater.js', HU = 'src/interface/hud.js', CT = 'src/interface/controle.js', GA = 'src/interface/gain.js', RT = 'src/interface/textes/ressenti.js',
-  regle = ['tests/hater-266.test.mjs'], vraie = ['tests/poussee-vraie-266.test.mjs'], ecran = ['tests/hater-ecran-266.test.mjs'];
+  regle = ['tests/hater-266.test.mjs'], vraie = ['tests/poussee-vraie-266.test.mjs'], ecran = ['tests/hater-ecran-266.test.mjs'], loin = ['tests/distances.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // H : la règle
@@ -59,6 +59,17 @@ const MUTATIONS = [
   ['P11', 'le taux du lieu n\'est pas dans la trame', TR, 'monde.etatJ2.lieu.hater !== undefined ? monde.etatJ2.lieu.hater : 0', '0', vraie],
   ['P12', 'une plaie se dit touchée là où [Hâter] est fermé', TR, 'hate = org !== null && J.lieu.hater !== undefined;', 'hate = org !== null;', vraie],
   ['P13', 'les plaies finies gardent leur case', TR, 'pt[r] = -1; mc[b] = VIDE;', 'mc[b] = VIDE;', vraie],
+  // C : la même réponse, moins chère
+  ['C1', 'un mur change, les distances gardées restent', CP, 'if (i < vu.length) { vu.set(mur); G.vers.fill(-1); }', '', vraie],
+  ['C2', 'refaites à chaque fois', CP, 'if (G.vers[k] === c) return G.de[k];', 'if (false) return G.de[k];', vraie],
+  ['C3', 'une seule épingle gardée', CP, 'G.suivant = (k + 1) % MURS_GARDES;', 'G.suivant = 0;', vraie],
+  ['C4', 'arrêtée au corps : un chemin parti de plus loin se perd', CP, 'Math.max(0, DIAGONALE * max - gain)', '0', vraie],
+  ['C5', 'le bras mort compte encore', CP, 'M.fill(0);', '', vraie],
+  ['C6', 'chez une rivale, l\'épingle se ferme', CP, 'F[c] = 0; M.fill(0);', 'M.fill(0);', vraie],
+  ['C7', 'la dernière cellule cherchée fait la distance', DI, 'if (cible[i] !== 0 && premiere === LOIN) {', 'if (cible[i] !== 0) {', loin],
+  ['C8', 'un pas en diagonale entre deux murs', DI, 'if ((bloque[j] | bloque[i + coinX[v]] | bloque[i + coinY[v]]) !== 0 || nd >= de[j] || nd > max) continue;\n        de[j] = nd; const t = nd & 7; seaux[t][taille[t]++] = j; attente++;\n      }\n    }\n  }\n  return premiere;', 'if (bloque[j] !== 0 || nd >= de[j] || nd > max) continue;\n        de[j] = nd; const t = nd & 7; seaux[t][taille[t]++] = j; attente++;\n      }\n    }\n  }\n  return premiere;', loin],
+  ['C9', 'la marge oubliée', DI, 'max = d + marge;', 'max = d;', loin],
+  ['C10', 'une recherche arrêtée laisse sa file à la suivante', DI, 'jusqua(bloque, source, cible, marge) { this.de.fill(LOIN); this.taille.fill(0);', 'jusqua(bloque, source, cible, marge) { this.de.fill(LOIN);', loin],
   // O : ce que l'écran offre
   ['O1', 'le prix d\'un tic de trop', IH, 'reste = fin - vue.tic - 1;', 'reste = fin - vue.tic;', ecran],
   ['O2', 'l\'Appel le plus lointain', IH, 'f < fin)) { r = j;', 'f > fin)) { r = j;', ecran],
