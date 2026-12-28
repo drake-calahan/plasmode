@@ -8,9 +8,9 @@ import { apercuRelier } from '../src/interface/relier.js';
 import { texteCoutureRefusee, MEME_PART } from '../src/interface/textes/ordres.js';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 
-const CROIX = [67, 58], COEURS = [{ x: 52, y: 52 }, { x: 80, y: 58, provisoire: true }];
-/** La part coupée, deux bras tournés vers la croix, plus près d'elle que ton bras ; son second cœur est en (80, 58). */
-const PART = [...segment(70, 55, 80, 55), ...segment(80, 56, 80, 61), ...segment(70, 61, 79, 61)], bras = x => [...goutte(52, 52), ...segment(55, 54, 56, 58), ...segment(56, 58, x, 58)];
+const CROIX = [67, 58], COEURS = [{ x: 52, y: 52 }, { x: 84, y: 58, provisoire: true }];
+/** La part coupée, deux bras tournés vers la croix, plus près d'elle que ton bras ; son second cœur est en (84, 58). */
+const PART = [...segment(70, 55, 84, 55), ...segment(84, 56, 84, 61), ...segment(70, 61, 83, 61)], bras = x => [...goutte(52, 52), ...segment(55, 54, 56, 58), ...segment(56, 58, x, 58)];
 const vue = (corps, { etrangers = [], coeurs = COEURS } = {}) => creerLecteur().lire(trameEveil({ corps, etrangers, coeurs, epingles: [] })), deux = c => [c.a, c.b].sort((p, q) => p[0] - q[0]);
 const net = t => t.replaceAll('\u00a0', ' ');
 
@@ -21,15 +21,17 @@ test('258 : la croix joint la part coupée à ton cœur, même si deux bras de l
 });
 
 test('258 : trois bras de la part devant le tien : le tien compte quand même', () => {
-  const c = couture(vue([...bras(57), ...PART, ...segment(67, 62, 67, 66), ...segment(67, 66, 79, 66), ...segment(79, 62, 79, 65)]), ...CROIX);
+  const c = couture(vue([...bras(57), ...PART, ...segment(67, 62, 67, 68), ...segment(68, 68, 84, 68), ...segment(84, 62, 84, 67)]), ...CROIX);
   assert.equal(c.refus, null); assert.equal(deux(c)[0][0], 57);
 });
 
 test('258 : aucun passage ne la rejoint à ton cœur : la cause, au toucher, et pas de Relier', () => {
-  // ton bras est hors de portée de la croix : il n'y a là que les deux bras de la part
-  const seule = couture(vue([...goutte(52, 52), ...PART]), ...CROIX); assert.deepEqual([seule.refus.cause, seule.chemin === null], [MEME_PART, false]);
+  // ton corps est hors de portée de la croix : il n'y a là que les deux bras de la part
+  const seule = couture(vue([...goutte(30, 52), ...PART], { coeurs: [{ x: 30, y: 52 }, COEURS[1]] }), ...CROIX); assert.deepEqual([seule.refus.cause, seule.chemin === null], [MEME_PART, false]);
   assert.equal(net(texteCoutureRefusee(MEME_PART, 5, true)), 'Ces deux bras sont de la même part coupée : Relier ne la rejoint pas à ton cœur. Ton Appel y va seul.');
   assert.equal(net(texteCoutureRefusee(MEME_PART, 5, false)), 'Ces deux bras sont de la même part coupée : Relier ne la rejoint pas à ton cœur.');
+  // sans son second cœur, Relier refuse déjà ces deux bras : sa cause à lui, elle dit la même chose
+  assert.equal(couture(vue([...goutte(30, 52), ...PART], { coeurs: [{ x: 30, y: 52 }] }), ...CROIX).refus.cause, CAUSES_RELIER.detache);
   // ton bras est là, un mur entre lui et elle : c'est ce refus-là qui se dit
   const mur = couture(vue([...bras(60), ...PART], { etrangers: [...segment(64, 40, 64, 75), ...segment(64, 40, 98, 40), ...segment(64, 75, 95, 75)].map(([x, y]) => [x, y, 255]) }), ...CROIX);
   assert.ok([CAUSES_RELIER.mur, CAUSES_RELIER.loin].includes(mur.refus.cause), `${mur.refus.cause}`); assert.equal(deux(mur)[0][0], 60);
