@@ -15,6 +15,7 @@ import { vouerSite, basculerSphincter } from './organes/vouer.js';
 import { refaireOrganes } from './organes/sites-organe.js';
 import { couperSegment, projectionCoeur, COEUR_ARRETANT, couperEtranger, cicatriser } from './coupe.js';
 import { pousser as pousserRegle } from './poussee.js';
+import { hater } from './hater.js';
 import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
 import { coeurVise, noterVisee } from './viser-coeur.js';
@@ -650,4 +651,5 @@ export function installerCommandes(monde) {
   executeur(monde, 'fermer', fermer);
   executeur(monde, 'ouvrir', ouvrir);
   executeur(monde, 'prioriser', prioriser);
+  executeur(monde, 'hater', hater);   // (prototype T2b-22)
 }
