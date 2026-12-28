@@ -118,6 +118,7 @@ test('266 (d) : à toute taille, un seul bouton, de 44 px au moins, là où l\'�
     assert.equal(el.hidden, false, L); assert.equal(el.tagName, 'BUTTON'); assert.equal(net(el.textContent), 'Hâter− 13 SAppel libre dans 18 s → 0 s', `${L} : trois mots, deux lignes`); assert.equal(el.getAttribute('data-inactif'), '0'); assert.equal(el.getAttribute('aria-disabled'), 'false');
     assert.equal(net(el.getAttribute('aria-label')), 'Hâter : Appel libre dans 0 s au lieu de 18 s, pour 13 S.');
     for (let p = el.parentNode; p !== null && p !== undefined; p = p.parentNode) assert.equal(p.hidden, false, `${L} : ${p.getAttribute?.('data-role')} se voit`); assert.equal(el.parentNode.getAttribute('data-role'), portrait ? 'objectif' : 'economie', L);
+    assert.ok(el.parentNode.children[el.parentNode.children.length - 1] === el, `${L} : le dernier du panneau ; quand il paraît, rien de ce que le doigt visait ne bouge`);
     for (const q of ['decompte', 'economie-decompte']) { const x = role(document.body, q); assert.ok(x.hidden || x.textContent === '', `${L} : ${q} ne le redit pas`); }
     let arrets = 0; for (const type of ['pointerdown', 'click']) el.declencher(type, { pointerType: 'mouse', stopPropagation() { arrets++; } }); assert.equal(arrets, 2, `${L} : ni le bilan, ni l'Objectif`); assert.deepEqual(presses, ['hater'], L);
     b.vue.coeurs[F.CO_TRESOR] = 0; el = peindre(); assert.equal(el.getAttribute('data-inactif'), '1'); assert.equal(el.getAttribute('aria-disabled'), 'true'); assert.equal(net(el.textContent), 'HâterTrésor videAppel libre dans 18 s');
