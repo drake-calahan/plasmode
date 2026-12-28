@@ -47,7 +47,7 @@ import {
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, TJ_ETAT, TJ_X, TJ_Y, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, ETATS_TRAJET, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU, RF_NUMERO, RF_CELLULE, RF_LARGEUR, TC_ORG, TC_EFFET, TC_X0, TC_LARGEUR, TC_LIGNES, morceauAPortee,
   SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, PR_LARGEUR,
-  PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_LARGEUR,
+  PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_LARGEUR, PD_RAISON, PD_DETAIL, PD_LARGEUR, PD_LIGNES,
   CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
@@ -65,9 +65,10 @@ import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { cheminDuCoeur, coeurIrait, plafondCoeur, partsPromises, PROMESSES, DELAI_SECOND, tracerTrajet } from './coeur.js';
 import { plaiesVisees, solEnPlaie, porteeLame } from './coupe.js';
 import { cellulesRendues } from './rendre.js';
-import { ecrireChemin, prixCellule } from './poussee.js';
+import { ecrireChemin, prixCellule, refusAvantChemin, repondreChemin } from './poussee.js';
+import { caseTouchee } from './hater.js';
 import { suiviDe } from './viser-coeur.js';
-import { notionOuverte } from './commandes.js';
+import { notionOuverte, RAISONS } from './commandes.js';
 import { choisitSaPousse, porteeSeule } from './pointes.js';
 import { tache } from './sol.js';
 import { caseAnnonce, seTranche } from './rivales/porteuse.js';
@@ -130,6 +131,8 @@ export function creerEcrivain(monde, tampons) {
     // lignes vides du champ 16, au pas de org.troncons ([n, puis les lignes]) : VIDE puis des zéros (ecrireTrame)
     tronconsVides: Float64Array.from({ length: 1 + TR_LIGNES * TR_LARGEUR }, (_, k) => k > 0 && (k - 1) % TR_LARGEUR === 0 ? VIDE : 0),
     tache: { cx: 0, cy: 0, rayon: 0, classe: 0 },
+    // (décision 266 c) la dernière réponse de la règle à une Poussée vers chaque épingle : laquelle, où, au tic `tic` (−1 : aucune)
+    reponses: Array.from({ length: PD_LIGNES }, () => ({ n: 0, x: 0, y: 0, tic: -1, code: 0, detail: 0 })),
     murs: Int32Array.from(listeMurs(monde)),
     // abscisse et ordonnée de chaque cellule (les puces des structures les somment sans division)
     xs: Int32Array.from({ length: monde.N }, (_, i) => i % monde.L), ys: Int32Array.from({ length: monde.N }, (_, i) => (i / monde.L) | 0),
@@ -507,6 +510,9 @@ export function ecrireTrame(E, rang) {
   }
   // 23 à 35 : les champs du J2, depuis l'état déclaré
   ecrireJ2(E, v, monde, org, tic, W);
+  // 63 (décision 266) : [Hâter], et ce que la règle répondrait à [Poussée] ; `plaiesTouchees` s'écrit avec le champ 28
+  v.tauxHate[0] = monde.etatJ2.lieu.hater !== undefined ? monde.etatJ2.lieu.hater : 0;
+  ecrireReponses(E, monde, org, v.refusPoussees);
   // 36 à 38 : les champs de l'acte II, partie 1 (J3-19)
   ecrireJ3(v, monde, org);
   return nEv;
@@ -594,6 +600,27 @@ function ecrireJ3(v, monde, org) {
   for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
   // (décision 154 c) la règle de pousse du corps : 0, il explore comme avant ; sinon 3 moins sa portée (pointes.js)
   bp[BP_SEUL] = org !== null && choisitSaPousse(monde, org) ? 3 - porteeSeule(monde, org) : 0;
+}
+
+/**
+ * Champ 63 (décision 266 c ; PD_*) : ce que la règle répondrait à une Poussée vers chaque épingle du joueur, par ses propres fonctions (poussee.js). Ce qui la refuse avant tout chemin (aucun Appel libre, un
+ * Trésor bas) se lit à chaque trame ; le chemin, deux recherches sur toute la maille, un tic sur PERIODE_REFUS, et aussitôt pour une épingle neuve ou déplacée, une plaie qui vient de se fermer, ou quand
+ * plus rien d'autre ne la refuse. Une réponse a donc PERIODE_REFUS − 1 tics au plus. N'écrit pas l'état : la réponse est gardée par l'écrivain.
+ */
+export const PERIODE_REFUS = 5;
+const PHASE_REFUS = 3;   // (loin des tics de reste 9 de la dizaine et du pouls, les plus lourds : monde.tic est ici le tic suivant)
+function ecrireReponses(E, monde, org, t) {
+  const I = org !== null && org.etat !== undefined && org.etat.intentions ? org.etat.intentions : null, tic = monde.tic, avec = I !== null && notionOuverte(monde, 'poussee');
+  for (let r = 0; r < PD_LIGNES; r++) {
+    const d = E.reponses[r], b = PD_LARGEUR * r, e = I !== null && r < I.length ? I[r] : null;
+    if (e === null) { d.tic = -1; t[b + PD_RAISON] = 0; t[b + PD_DETAIL] = 0; continue; }
+    const avant = avec ? refusAvantChemin(monde, org, e) : 'notion fermée';
+    if (avant !== null) { d.tic = -1; t[b + PD_RAISON] = RAISONS[avant]; t[b + PD_DETAIL] = 0; continue; }
+    if (d.tic < 0 || d.n !== e.n || d.x !== e.x || d.y !== e.y || tic < d.tic || tic - d.tic >= PERIODE_REFUS || tic % PERIODE_REFUS === PHASE_REFUS || (d.code === RAISONS['plaie fraîche'] && d.detail <= tic)) {
+      repondreChemin(monde, org, e, d); d.n = e.n; d.x = e.x; d.y = e.y; d.tic = tic;
+    }
+    t[b + PD_RAISON] = d.code; t[b + PD_DETAIL] = d.detail;
+  }
 }
 
 // Champ 48 (trame-format.js, EC_*) : la faim de chaque cœur du joueur (coeur.js, migrerCoeurs), lue de l'état ; rien n'y est
@@ -987,13 +1014,15 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     mc[b] = M.org; mc[b + 1] = M.coeur; mc[b + 2] = M.fin; mc[b + 3] = M.attaquant;
   }
   let nc = 0;
+  const pt = v.plaiesTouchees, hate = org !== null && J.lieu.hater !== undefined;   // (63, décision 266) dans l'ordre même de ces lignes
   for (let a = 0; a < J.cicatrices.length && nc < CI_LIGNES; a++) {
     const C = J.cicatrices[a];
     if (!(C.rayon > 0 && C.fin > tic)) continue;
+    pt[nc] = hate ? caseTouchee(monde, org, C) : -1;
     const b = MC_LARGEUR * (CI_PREMIERE + nc++);
     mc[b] = C.x; mc[b + 1] = C.y; mc[b + 2] = C.rayon; mc[b + 3] = C.fin;
   }
-  for (let r = nc; r < CI_LIGNES; r++) { const b = MC_LARGEUR * (CI_PREMIERE + r); mc[b] = VIDE; mc[b + 1] = 0; mc[b + 2] = 0; mc[b + 3] = 0; }
+  for (let r = nc; r < CI_LIGNES; r++) { const b = MC_LARGEUR * (CI_PREMIERE + r); pt[r] = -1; mc[b] = VIDE; mc[b + 1] = 0; mc[b + 2] = 0; mc[b + 3] = 0; }
   // 29. tableau de bord et aperçus du joueur : les aperçus de la dernière fin de pouls (monde.travail.apercus, apercus.js),
   // puis ses réglages
   const tb = v.tableauBord, ap = monde.travail !== undefined ? monde.travail.apercus : undefined;

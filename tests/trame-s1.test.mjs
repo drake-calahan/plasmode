@@ -37,7 +37,8 @@ test('S1 § 3.1 : le champ 50 suit le champ 47 ; la trame fait 78·N + 17 856 oc
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18700); assert.equal(F.tailleTrame(W, H), d.taille); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
     // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    assert.equal(d.taille, 80 * N + 20208); assert.equal(F.tailleTrame(W, H), d.taille);
+    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+    assert.equal(d.taille, 80 * N + 20324); assert.equal(F.tailleTrame(W, H), d.taille);
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.champs.some(x => x.numero === 48 || x.numero === 49), false, '48 et 49 réservés'); »
     // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.deepEqual(d.champs.slice(48).map(x => x.numero), [48, 49], '48 et 49, d\'abord réservés, suivent le champ 50'); »
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.deepEqual(d.champs.slice(48).map(x => x.numero), [48, 49, 51], '48 et 49, d\'abord réservés, suivent le champ 50, puis 51'); »
@@ -46,7 +47,8 @@ test('S1 § 3.1 : le champ 50 suit le champ 47 ; la trame fait 78·N + 17 856 oc
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.deepEqual(d.champs.slice(48).map(x => x.numero), [48, 49, 51, 52, 53, 54, 55, 56], '48 et 49, d\'abord réservés, suivent le champ 50, puis 51 à 56'); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
     // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    assert.deepEqual(d.champs.slice(48).map(x => x.numero), [48, 49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 57, 61], '48 et 49, d\'abord réservés, suivent le champ 50, puis 51 à 56, 58 à 60, 57 et 61');
+    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+    assert.deepEqual(d.champs.slice(48).map(x => x.numero), [48, 49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 57, 61, 63], '48 et 49, d\'abord réservés, suivent le champ 50, puis 51 à 56, 58 à 60, 57 et 61');
   }
   assert.deepEqual(CLES.map(k => F[k]), [0, 1, 2, 3, 4, 5, 6, 7]);
   assert.deepEqual([F.OR_SEUIL, F.OR_RESTE, F.OR_LARGEUR, F.OR_LIGNES], [15, 16, 17, 6]);

@@ -33,7 +33,7 @@ const SANS_PLAIE = 1, SANS_RIVALE = 2, SANS_RENTRE = 4;
  * `dOuvert` celle du corps. */
 export function installerCheminPoussee(monde) {
   const N = monde.N;
-  monde.travail.cheminPoussee = { couche: new Int16Array(N).fill(-1), file: new Int32Array(N), cellules: new Int32Array(CHEMIN_MAX), but: new Int32Array(1), ferme: new Uint8Array(N), ouvert: new Int32Array(N), n: 0, depart: -1, dCorps: LOIN, dOuvert: LOIN, cause: 0, detail: 0 };
+  monde.travail.cheminPoussee = { couche: new Int16Array(N).fill(-1), file: new Int32Array(N), cellules: new Int32Array(CHEMIN_MAX), but: new Int32Array(1), ferme: new Uint8Array(N), ouvert: new Int32Array(N), n: 0, depart: -1, dCorps: LOIN, dOuvert: LOIN, cause: 0, detail: 0, coeur: -1 };
 }
 
 // la cellule c ferme-t-elle le coin d'un pas de l'organisme `id` ?

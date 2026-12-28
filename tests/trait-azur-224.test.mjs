@@ -73,7 +73,7 @@ test('224 (d) : l\'écran le dessine à chaque annonce, la Lame armée ou non, e
     return J2.appels.filter(a => a[0] === '=strokeStyle' && a[1] === COULEURS_LAME.sienne).length;
   };
   for (const lame of [false, true]) assert.deepEqual([vif([], lame), vif([[2, 360, 60, 50, 56, 50]], lame)], [0, 1]);
-  const md = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`traitsAnnonces`', '| 61 |', '80·N + 20 208 octets']) assert.ok(md.includes(mot), mot);
+  const md = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`traitsAnnonces`', '| 61 |', '80·N + 20 324 octets']) assert.ok(md.includes(mot), mot);
 });
 
 // les ciseaux d'une coupe annoncée en (67, 52), au contact, et la page qui les pose ; `loin` : d'un point à un segment
