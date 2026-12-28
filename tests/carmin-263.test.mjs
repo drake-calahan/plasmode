@@ -13,7 +13,7 @@ import { chargerLieu, verifierLieu } from '../src/logique/lieux/charger.js';
 import { candidatsRivale, listeCandidats } from '../src/logique/rivales/rivale.js';
 import { estimer, nouveauCandidat, preparerEstimateurs } from '../src/logique/rivales/estimateurs.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
-import { avancerPartie, creerPartie, etatPartie, evenements, mondeDe, soumettreJoueur } from '../src/jeu/partie.js';
+import { avancerPartie, choisirCarte, creerPartie, etatPartie, evenements, mondeDe, soumettreJoueur } from '../src/jeu/partie.js';
 import { stockCompte } from '../src/logique/lieux/objectifs-acte2.js';
 import { populationColonie } from '../src/logique/retenue.js';
 import * as S1 from '../tools/moteurs/lieux-s1.js';
@@ -93,23 +93,24 @@ test('256 (a) : son raid n\'a qu\'une coupe, annoncée six secondes avant comme 
 // ---------------------------------------------------------------- (3) le lieu livré est le lieu jugé
 test('263 (d) : la partie jugée 4901 se rejoue dans le jeu livré : mêmes annonces aux mêmes tics, même stock, mêmes colonies', () => {
   const R = JSON.parse(readFileSync(new URL('../docs/v2/s1/releves/t36-partie-4901.json', import.meta.url), 'utf8')), P = creerPartie(lire('carmin'), { graine: R.graine });
-  const annonces = []; let k = 0, tombees = 0; evenements(P);
-  for (let t = 1; t <= 5400; t++) {
-    while (k < R.ordres.length && R.ordres[k][0] === t) soumettreJoueur(P, { ...R.ordres[k++][1] });
+  const annonces = []; let k = 0, tombees = 0, stock = null, n = null; evenements(P);
+  const m = mondeDe(P);
+  while (m.tic <= 5400) {
+    for (; k < R.ordres.length && R.ordres[k][0] === m.tic; k++) { const c = { ...R.ordres[k][1] }; if (c.type === 'pioche') choisirCarte(P, { carte: c.carte }); else soumettreJoueur(P, c); }
     if (avancerPartie(P, 1) === 0) break;
     for (const e of evenements(P)) if (e.type === 'telegraphe' && e.org === 2 && e.genre === G.coupeEtrangere) annonces.push(e.tic); else if (e.type === 'annonceTombee') tombees++;
+    if (m.tic === 5400 && stock === null) { stock = stockCompte(m, m.organismes[1], 1); n = [7, 8].map(c => populationColonie(m, c + 1)); }   // (l'examen)
   }
-  const m = mondeDe(P), pres = (a, b) => Math.abs(a - b) < 0.001;
+  const pres = (a, b) => Math.abs(a - b) < 0.001;
   assert.deepEqual(annonces, R.annonces); assert.ok(tombees > 0, 'il en a paré');
-  assert.ok(pres(stockCompte(m, m.organismes[1], 1), R.stock), `${stockCompte(m, m.organismes[1], 1)} pour ${R.stock}`);
-  [7, 8].forEach((c, a) => assert.ok(pres(populationColonie(m, c + 1), R.colonies[a]), `colonie ${c}`));
+  assert.ok(pres(stock, R.stock), `${stock} P pour ${R.stock}`); assert.ok(n.every((v, a) => pres(v, R.colonies[a])), `colonies ${n} pour ${R.colonies}`);
   assert.equal(etatPartie(P).etat, 'gagne');
 });
 
 // ---------------------------------------------------------------- (4) le lieu d'avant
 test('263 : avant263 rend le lieu d\'avant, à l\'octet ; les autres lieux passent tels quels', () => {
   const vieux = S1.avant263(lire('carmin'));
-  assert.equal(createHash('sha256').update(JSON.stringify(vieux)).digest('hex').slice(0, 16), '1227eeef12d3f7f1', 'le carmin.json de la réunion #30, clés dans l\'ordre');
+  assert.equal(createHash('sha256').update(JSON.stringify(vieux)).digest('hex').slice(0, 16), '27eeef12d3f7f181', 'le carmin.json de la réunion #30, clés dans l\'ordre');
   const d = lire('contact'); assert.equal(S1.avant263(d), d);
 });
 

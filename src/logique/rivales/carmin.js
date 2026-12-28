@@ -520,8 +520,9 @@ function pertesDuMasque(monde, R) {
  * Avance le raid de la rivale r (étape des rivales, aux tics ≡ 2 mod 10, avant la décision ; partie 2 § 2.8) : joue la
  * part du calendrier qui tombe à ce tic. Chaque part passe par sa commande (refus publiés) ; sous Pacte avec le joueur, la
  * Morsure et les coupes sont refusées « pacte en cours » (décision 131 a). Rend la phase après le pas.
+ * `annoncer` (rivale.js, telegraphier ; null ailleurs) : là où ses coupes se parent (décision 256 a), le raid n'en a qu'une, annoncée six secondes avant comme les autres.
  */
-export function avancerRaid(monde, r) {
+export function avancerRaid(monde, r, annoncer = null) {
   const org = monde.organismes[r];
   if (org === undefined || org.etatJ2 === undefined) return 0;
   const R = org.etatJ2.raid;
@@ -534,6 +535,7 @@ export function avancerRaid(monde, r) {
     else if (rangEpingle(org, R.epingle) < 0) refuser(monde, c, r, 'intention inconnue');
     else pousser(monde, c, RD.poussee);
     R.phase = 2;
+    if (annoncer !== null) annoncer(monde, org, G.coupeEtrangere, R.x0, R.y0, 1, R.x1, R.y1, 0);
   } else if (R.phase === 2 && t >= RD.annonce + 60) {
     // fin de la Poussée ; l'épingle est levée (son jeton verrouillé 60 tics) ; Morsure ; coupe 1
     if (rangEpingle(org, R.epingle) >= 0) leverEpingle(monde, org, R.epingle);
@@ -547,10 +549,10 @@ export function avancerRaid(monde, r) {
       executer(monde, m);
       R.morsure = org.etat.numeroIntention !== n0 ? org.etat.numeroIntention : 0;
     }
-    couperRaid(monde, r, R, T, pacte);
+    if (annoncer === null) couperRaid(monde, r, R, T, pacte);
     R.phase = 3;
   } else if (R.phase === 3 && t >= RD.annonce + 120) {
-    couperRaid(monde, r, R, T, sousPacte(monde, r));
+    if (annoncer === null) couperRaid(monde, r, R, T, sousPacte(monde, r));
     R.phase = 4;
   } else if (R.phase === 4 && t >= RD.duree) {
     if (R.morsure > 0) { const a = rangEpingle(org, R.morsure); if (a >= 0 && org.etat.intentions[a].type === TYPE_MORSURE) leverEpingle(monde, org, R.morsure); }

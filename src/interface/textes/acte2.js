@@ -314,7 +314,9 @@ export const LIGNES_ACTE_II = gele([
   // (raidAnnonce, § 4.4), un aparté et la parade écrite (second chemin ; lot T2b-1a : avant, « Sinon, [Poussée] vers le pont, puis [Morsure] sur elle. », que la
   // Poussée de 182 ne fait plus, et qui ne sauvait rien, docs/v2/j3/parade-raid.md) ; la première colonie vidée
   // (lysat) ; la fin.
-  ligne('carmin.debut', 'conseil', 'Il te faut 100 P en stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4 sur 4. Le P pourrit : garde-le dans une Citerne.'),
+  // (T3-6, décision 264 e : le but de 263, à l'heure que l'écran montre, et ce que les 71 parties gagnées du jugement ont toutes fait : une Citerne, et [Piller] après 0:30. Forme d'avant : « Il te faut 100 P en
+  // stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4 sur 4. Le P pourrit : garde-le dans une Citerne. »)
+  ligne('carmin.debut', 'conseil', 'À 0:00, il te faut 90 P en stock et tes 2 colonies au-dessus de 60 P. Le P pourrit : garde-le dans une Citerne, et [Piller] dans les 30 dernières secondes.'),
   ligne('carmin.colonie.aparte', 'aparte', 'Elle a trouvé la colonie. Elle y boit.'),
   ligne('carmin.colonie.conseil', 'conseil', 'Une colonie repousse si tu lui en laisses. Touche-la : [Récolter] la garde au-dessus de 60 P ; [Piller] la vide pour de bon.'),
   ligne('carmin.siteMur', 'conseil', 'Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le site, la carte Citerne, puis [Confirmer].'),
@@ -345,11 +347,12 @@ export const LIGNES_ISSUE = gele({
     plusDeCoeur: 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.', coeurDepartMort: 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.',
     finDatee: 'Ton cœur de départ n\'est pas sorti à temps.', objectifManque: 'Ton cœur de départ n\'est pas sorti à temps.',
   }),
-  // (Lot I5-carmin) Carmin : les causes 5 et 6 de son objectif (stock, partie 4 § 3.1), au tic 7 200
+  // (Lot I5-carmin) Carmin : les causes 5 et 6 de son objectif (stock, partie 4 § 3.1), jugé à 0:00. (T3-6, décision 264 e : le seuil de 263, et l'heure de l'écran. Formes d'avant : « Tu as gardé 100 P, et tes 2
+  // colonies au-dessus de 60 P. », « Moins de 100 P en stock à la fin de la ronde 4 sur 4. », « Une colonie sous 60 P à la fin de la ronde 4 sur 4. »)
   carmin: gele({
-    objectif: 'Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.',
-    stockInsuffisant: 'Moins de 100 P en stock à la fin de la ronde 4 sur 4.',
-    colonieSousSeuil: 'Une colonie sous 60 P à la fin de la ronde 4 sur 4.',
+    objectif: 'À 0:00, tu avais tes 90 P en stock, et tes 2 colonies au-dessus de 60 P.',
+    stockInsuffisant: 'À 0:00, tu avais moins de 90 P en stock.',
+    colonieSousSeuil: 'À 0:00, une colonie était sous 60 P.',
   }),
 });
 /** La ligne de fin du lieu `lieu` pour la cause `cause`, ou null (un lieu sans ligne : l'acte I). */
@@ -478,8 +481,8 @@ export const PANNEAU_STOCK = gele({
   condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)} ${lettre}`,
   etape: (manque, lettre) => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : 'Stock tenu'),
   // (vu au banc, relevé carmin-1400-g2 : cinq lignes débordaient de 11 px sur la Menace) quatre lignes, comme à l'acte I :
-  // le temps restant dit quand le stock est jugé ; la fin de la ronde 4 est dite au carnet (carmin.debut) et sur la carte
-  // de fin. Forme d'avant : issue « Jugé à la fin de la ronde 4. »
+  // le temps restant dit quand le stock est jugé ; 0:00 est dit au carnet (carmin.debut) et sur la carte
+  // de fin (264 e ; avant, « la fin de la ronde 4 sur 4 »). Forme d'avant : issue « Jugé à la fin de la ronde 4. »
   issue: '',
 });
 /**

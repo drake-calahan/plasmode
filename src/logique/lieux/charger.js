@@ -251,6 +251,8 @@ function verifierService(d) {
   if (ob !== null && ob.siege !== undefined && !(rivale && SIEGES.includes(ob.siege))) throw new RangeError(`lieu : siege ${JSON.stringify(ob.siege)} (« breche » ou « sansBreche », à un objectif rivale)`);
   if (d.riposte10 !== undefined && !(rivale && entier(d.riposte10) && d.riposte10 >= RIPOSTE_MIN && d.riposte10 <= RIPOSTE_MAX)) throw new RangeError(`lieu : riposte10 ${JSON.stringify(d.riposte10)} (des dixièmes, ${RIPOSTE_MIN} à ${RIPOSTE_MAX}, dans un lieu à objectif rivale)`);
   if (d.conduite !== undefined && !((d.conduite === 0 || d.conduite === 1) && Array.isArray(d.rivales) && d.rivales.length > 0)) throw new RangeError(`lieu : conduite ${JSON.stringify(d.conduite)} (0 ou 1, dans un lieu qui a une rivale)`);
+  for (const c of ['coupeAnnoncee', 'appelDeCoupe']) if (d[c] !== undefined && !((d[c] === 0 || d[c] === 1) && Array.isArray(d.rivales) && d.rivales.length > 0)) throw new RangeError(`lieu : ${c} ${JSON.stringify(d[c])} (0 ou 1, dans un lieu qui a une rivale)`);
+  if (d.prixCoupe !== undefined && !(entier(d.prixCoupe) && d.prixCoupe >= 0 && Array.isArray(d.rivales) && d.rivales.length > 0)) throw new RangeError(`lieu : prixCoupe ${JSON.stringify(d.prixCoupe)} (un entier positif ou nul, dans un lieu qui a une rivale)`);
   if (d.tresorMinJoueur !== undefined && !(entier(d.tresorMinJoueur) && d.tresorMinJoueur >= POUSSEE.tresorMin && d.tresorMinJoueur <= POUSSEE.quantite)) throw new RangeError(`lieu : tresorMinJoueur ${JSON.stringify(d.tresorMinJoueur)} (des S, un entier de ${POUSSEE.tresorMin} à ${POUSSEE.quantite})`);
   if (d.pousseChoisie !== undefined && d.pousseChoisie !== 0 && d.pousseChoisie !== 1) throw new RangeError(`lieu : pousseChoisie ${JSON.stringify(d.pousseChoisie)} (0 ou 1)`);
   if (d.coeurFixe !== undefined && d.coeurFixe !== 0 && d.coeurFixe !== 1) throw new RangeError(`lieu : coeurFixe ${JSON.stringify(d.coeurFixe)} (0 ou 1)`);
@@ -441,7 +443,9 @@ function poserRivale(monde, d, r, curiosite, ouvertes) {
   const org = creerCorps(monde, { nom: NOMS_SOUCHES[r.souche] });
   // (marquerRivale : souche, drapeau de rivale et ce que la souche règle dans ses paramètres, le pouls de Carmin ; J3-20)
   marquerRivale(org, r.souche);
-  poserCuriosite(org, curiosite);
+  // (décision 256 a) sa Curiosité de départ, si elle n'est pas celle du joueur
+  if (r.curiositeDepart !== undefined && !REGLAGES.curiosite.includes(r.curiositeDepart)) throw new RangeError(`lieu : curiositeDepart de rivale ${r.curiositeDepart}`);
+  poserCuriosite(org, r.curiositeDepart ?? curiosite);
   org.humeur[0] = r.humeur;
   poserGoutte(monde, org, x0, y0, r.goutte);
   poserJetons(org, r.jetons);
@@ -566,6 +570,11 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.riposte10 !== undefined) L.riposte10 = d.riposte10;
   // la conduite des rivales (décision 162 ; rivales/rivale.js) : posée seulement si le lieu la donne
   if (d.conduite !== undefined) L.conduite = d.conduite;
+  // ses coupes annoncées se parent (décisions 215 d et 256 a ; rivales/rivale.js, parable) ; elle garde toujours un Appel libre pour elles (263 a et 264 d ; à 0, sa conduite d'avant, comme sans la donnée) ;
+  // ce qu'une coupe lui coûte dans son calcul (263 ; estimateurs.js) : posés seulement si le lieu les donne
+  if (d.coupeAnnoncee !== undefined) L.coupeAnnoncee = d.coupeAnnoncee;
+  if (d.appelDeCoupe === 1) L.appelDeCoupe = 1;
+  if (d.prixCoupe !== undefined) L.prixCoupe = d.prixCoupe;
   // et d'où part le joueur, connu de toutes : sa rivale ne lit pas où est son cœur tant qu'elle ne le voit pas (décision 171 a)
   if (d.conduite === 1) L.departJoueur = { x: d.depart.x, y: d.depart.y };
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne
