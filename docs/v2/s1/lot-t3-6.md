@@ -2,7 +2,7 @@
 
 Tête : `claude/t3-6`, avec v2 (75969081). Pas de PR.
 
-**En bref.** Carmin vient enfin prendre tes flocons, l'écran le dit, et le lieu se gagne à la dernière minute en regardant l'écran. Dès 1:00, il te faut en même temps 75 P en stock et tes deux colonies au-dessus de 60 P ; la partie est gagnée à la seconde où c'est vrai. Deux chemins y mènent : garder ton P tôt dans une Citerne, ou piller tard.
+**En bref.** Carmin vient enfin prendre tes flocons, l'écran le dit, et le lieu se gagne à la dernière minute en regardant l'écran. Pendant la dernière minute, il te faut en même temps 75 P en stock et tes deux colonies au-dessus de 60 P ; la partie est gagnée à la seconde où c'est vrai. Deux chemins y mènent : garder ton P tôt dans une Citerne, ou piller tard.
 
 | cent parties neuves, graines 5501 à 5600, lues une fois | gagne | borne |
 |---|---|---|
@@ -245,7 +245,7 @@ Relevé : `releves/t36-rejugement.jsonl`.
 
 | quand | où | ce que l'écran dit |
 |---|---|---|
-| avant 1:00 | l'Objectif | « Manque 8 P », ou « Jugé dès 1:00 » si le stock y est déjà |
+| avant 1:00 | l'Objectif | « Manque 8 P », ou « Jugé dans 1:20 » si le stock y est déjà |
 | dès 1:00 | l'Objectif | « Encore 0:57 : il te manque 7 P. Presse [Piller]. » ; la toucher ouvre la feuille de la colonie qui compte |
 | une colonie trop basse | l'Objectif | « Encore 0:40 : il te manque 5 P, et ta colonie du bas a 57 P, il lui en faut plus de 60. » |
 | sous [Piller] | la feuille d'une colonie | « La plus basse : ta colonie du bas, 80 P. », puis « Ta colonie du bas : 74 P, sous 60 P dans 6 s. » |
@@ -314,10 +314,66 @@ Relevé des § 9, 15 et 16 : `releves/t36-fin.jsonl`.
 | temps | ce que l'écran montre |
 |---|---|
 | avant | la carte « Acte II · Jour 7 · Carmin. Que gardes-tu, sachant que ça pourrit ? », [Commencer] |
-| 0 s | l'Objectif : « Stocke 75 P. 2 colonies à plus de 60 P. Manque 75 P. Temps restant 9:00 » ; la Menace : « Carmin : raids dans 6:00 » |
-| 1 à 13 s | l'ouverture : « Dès 1:00, il te faut en même temps 75 P en stock... » |
+| 0 s | l'Objectif : « Stocke 75 P. 2 colonies à plus de 60 P. Manque 75 P. Temps restant 9:00 » ; la Menace : « Carmin veut te couper. Garde un Appel libre pour la parer, et un second chemin vers tes colonies. » |
+| 1 à 13 s | l'ouverture : « Pendant la dernière minute, il te faut en même temps 75 P en stock... » |
 | 6 s | le premier pouls : 12 P, dont 1 pourrit ; l'Objectif passe à « Manque 63 P » |
 | 13 à 23 s | la bulle « Un flocon caché. Pose un Appel ici pour le voir. », et un cadre sur la carte |
 | 30 s | 8 P ; sans Appel, « ton corps attend » |
 
 ![La sixième seconde, à 1400 × 966, 1024 × 768 et 390 × 844](captures/t3-6/ouverture.jpg)
+
+## 18. Ce que l'écran promet (décisions 276 et 279 d)
+
+Trois joueurs neufs ont gagné, et trois ont lu des choses fausses. Chaque ligne ci-dessous a son essai, vu échouer.
+
+| ce qu'on lisait | ce qu'on lit | mesuré |
+|---|---|---|
+| [Piller] promettait un quart de trop | ce que tes cellules prendront au pouls qui vient | à 10 % près dans 727 pouls sur 747 ; 684 sur 694 quand tu couvres la colonie entière, seul |
+| la même promesse sur une colonie partagée, ou couverte à moitié | « environ 5 P par pouls » | 43 sur 53 là : la fiche ne donne plus de dixième |
+| la Citerne : « ton sucre ne change pas » | « prend environ 4 P à ton stock ; il en perd ensuite 5,1 par pouls au lieu de 5,2 » | prix à 10 % près dans 90 vœux sur 100 ; les autres coûtent jusqu'à 1,4 fois le prix dit |
+| « construit 222 ‰ » | « 2 cellules sur 9 », puis « Elle garde 10 P. Il en pourrit 0,5 par pouls ; hors d'elle, ce serait 1,1. » | |
+| « Carmin : raids dans 6:00 » | « Carmin veut te couper. Garde un Appel libre pour la parer… » | elle coupe dans neuf parties sur dix, un raid vient dans moins d'une sur dix |
+| « Dès 1:00… » | « Pendant la dernière minute, il te faut en même temps… », à l'ouverture, à l'Objectif et à la carte de fin | |
+| un rond plein sans avoir rien fait | plein quand tu tiens la colonie et qu'elle passe 60 P | |
+| « 120 S restent » sur une réserve de P | « 120 P restent » | |
+| « Ordre d'Azur » à Carmin, « cible (26, 32) » | son nom, sans coordonnées | |
+| ta colonie sous l'épingle de Carmin ouvrait la fiche de Carmin | ta colonie d'abord ; la coupe à parer reste devant (265 d) | |
+
+- **Un Appel libre suffit à parer.** Avec un seul, 82 coupes sur 100 sont tombées ; avec deux ou plus, 399 sur 416 ; sans aucun, 12 sur 53. Presque tous les manqués sont la main simulée, qui dépense son Appel au même instant.
+- **La Citerne vaut peu.** Qui ne presse jamais [Piller] finit à 75,1 P avec elle, à 73,3 P sans. Elle décide 60 parties parce que 75 P tombe entre les deux, pas parce qu'elle garde beaucoup.
+- **Une partie d'un joueur neuf n'a pas pu être rejouée geste pour geste** : un clic au bord d'un panneau n'y tombait pas au même endroit. Sa configuration, colonie entière et seul dessus, est celle où la fiche est juste 164 fois sur 167.
+- **La plaie d'une de tes coupes se voit sur la colonie** : ses hachures, « Plaie : 33 s », « Bras coupé », et l'Objectif dit « Colonie de gauche coupée ».
+
+![La plaie d'une coupe sur la colonie du haut, à 1400 × 966](captures/t3-6/plaie-colonie-1400.jpg)
+
+- **Reste pour T6** : les coordonnées « cible (x, y) » dans les fiches d'Azur et des autres rivales ; « Aucun débit n'entre dans sa puce » ; « cœur remplaçable ». La puce « P ± 0 » ne compte pas le P que mange la chair d'une Citerne.
+
+Relevés : `releves/t36-annonces.jsonl`, `releves/t36-citerne.jsonl`.
+
+## 19. Les règles de commande (décision 279 a et b)
+
+La moisson gardait les Appels d'avant : un Appel partait dès sa première cellule sur le flocon. Elle prend les cinq règles de Premier contact : le service relatif, l'usure, celle de la Morsure, l'Appel droit, le trésor minimal d'une Poussée.
+
+Graines 5201 à 5300, par paires :
+
+| | avant | après |
+|---|---|---|
+| gagnées sur 100 | 83 | **89** (+14 −8) |
+| Appels posés par partie | 6,2 | 2,5 |
+| Appels perdus par partie | 2,96 | **0,01** |
+| premier flocon tenu, médiane | 1:12 | **1:05** (plus tôt dans 81 parties, plus tard dans 18) |
+| colonie du bas tenue, médiane | 3:49 | 3:15 |
+| bras rompus par partie | 11,9 | 6,4 |
+
+| une règle ôtée | gagne |
+|---|---|
+| sans l'Appel droit | 86 |
+| sans l'usure | 89 |
+| sans le trésor minimal | 89 |
+| trois Appels au lieu de quatre | **79** |
+
+- **Quatre Appels, et non trois** : avec trois, le nouveau joueur perd dix parties (+15 −5 pour quatre). Il lui en faut un de libre pour parer.
+- **Une table pour les six lieux** (`tests/regles-commande-279.test.mjs`) : chaque règle, chaque lieu, et la raison de toute case vide. Le dédale n'a pas l'Appel droit, et c'est voulu : il y perd (111, 78 et 108 gagnées sur 120). Il n'avait pas le trésor minimal, sans raison : il l'a. Aucun joueur simulé n'y pousse, ses parties ne changent pas.
+- **À trancher** : [D'abord] et [Route] sont ouverts ailleurs, pas ici. La décision 256 a fixé les ordres du lieu ; je n'ai rien ajouté.
+
+Relevé : `releves/t36-commande.jsonl`.
