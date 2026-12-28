@@ -3,7 +3,7 @@
 // L'étape se lit dans l'adresse (&etape=...), chacune tient en moins de 2 minutes :
 //   depart          la page démarre sans erreur, la carte de titre, puis la goutte après [Commencer]
 //   j1-19           J1-19 par vrais événements : à la souris (1 280 × 720), ou au toucher avec &doigt (823 × 707,
-//                   densité 2) ; captures à 0, 60, 180 et 360 s (ou sur la carte de fin) : vue simple, lentille Flux,
+//                   densité 2 ; (T2b-26) &doigt=390x844, une autre taille) ; captures à 0, 60, 180 et 360 s (ou sur la carte de fin) : vue simple, lentille Flux,
 //                   carte de lecture
 //   j1-05b          J1-05b : les parties de J1-05a (Éveil, scripté, graines 1 à 3) rejouées par journal en mode banc,
 //                   sauvegardées au tic 2 000, reprises dans une page neuve, menées à 4 800 tics
@@ -41,9 +41,10 @@ export default async (a) => {
     await attendre(250);
   }
   async function glisser(x0, y0, x1, y1, droit = false) {
-    const n = 14;
+    // (T2b-26) au doigt, des pas de 12 px au moins : en rendu logiciel, chacun attend une image, et le jeu prenait les premiers, sous son seuil de glisser, pour un doigt immobile (à 390 × 844)
+    const n = doigt ? Math.max(2, Math.min(14, Math.floor(Math.hypot(x1 - x0, y1 - y0) / 12))) : 14;
     if (doigt) {
-      await touche('touchStart', x0, y0); await attendre(40);
+      await touche('touchStart', x0, y0);
       for (let i = 1; i <= n; i++) { await touche('touchMove', x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n); await attendre(16); }
       await attendre(40); await touche('touchEnd', x1, y1);
     } else {
@@ -56,6 +57,8 @@ export default async (a) => {
   }
   const versEcran = (x, y) => lire(`window.__v2.versEcran(${x}, ${y})`);
   const nJournal = async () => (await lire('window.__v2.journal()')).length;
+  // (T2b-26) un bouton pressé, puis l'état attendu, 20 s au plus : en rendu logiciel, l'image qui le prend peut tarder
+  async function presser(r, champ) { const lireChamp = async () => (await lire('window.__v2.controle()'))[champ], avant = await lireChamp(), q = await role(r); if (!q) return avant; await toucher(q[0], q[1]); for (let k = 0; k < 80 && (await lireChamp()) === avant; k++) await attendre(250); return lireChamp(); }
   async function jusquA(tic, borne = 100000) {
     const t0 = Date.now();
     for (;;) { const i = await lire('window.__v2.info()'); if (i.tic >= tic || i.fin || i.issue.etat !== 'enCours' || Date.now() - t0 > borne) return i; await attendre(200); }
@@ -73,9 +76,9 @@ export default async (a) => {
   }
 
   if (etape === 'j1-19') {
-    const nom = doigt ? 'doigt' : 'souris';
+    const nom = doigt ? 'doigt' : 'souris', [largeur, hauteur] = (ici.searchParams.get('doigt') || '823x707').split('x').map(Number);
     if (doigt) {
-      await a.send('Emulation.setDeviceMetricsOverride', { width: 823, height: 707, deviceScaleFactor: 2, mobile: true });
+      await a.send('Emulation.setDeviceMetricsOverride', { width: largeur, height: hauteur, deviceScaleFactor: Number(ici.searchParams.get('dpr')) || 2, mobile: true });   // (T2b-26) &dpr=1 : quatre fois moins de points à peindre sans carte graphique
       await a.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     } else await a.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     // une partie neuve : la carte de titre, [Commencer]
@@ -104,35 +107,41 @@ export default async (a) => {
       rapport.captures.push({ t, tic: info.tic, lecture: lu, feuille: (await lire('window.__v2.controle()')).feuille !== null });
     }
     await trois(0);
-    const geste = async (nomG, f) => { const n0 = await nJournal(); await f(); await attendre(400); const n1 = await nJournal(); rapport.gestes.push({ geste: nomG, commandes: n1 - n0 }); };
+    // (T2b-26) `attendu` : le geste doit inscrire sa commande ; elle peut venir après quelques images lentes, 20 s au plus
+    const geste = async (nomG, f, attendu = false) => { const n0 = await nJournal(); await f(); await attendre(400); for (let k = 0; attendu && k < 80 && (await nJournal()) === n0; k++) await attendre(250); const n1 = await nJournal(); rapport.gestes.push({ geste: nomG, commandes: n1 - n0 }); };
     const corps = await versEcran(52.5, 52.5), f1 = await versEcran(68.5, 52.5);
     // 1. glisser vers un flocon
-    await geste('glisser vers un flocon', () => glisser(corps.x, corps.y, f1.x, f1.y));
+    await geste('glisser vers un flocon', () => glisser(corps.x, corps.y, f1.x, f1.y), true);
     // 2. toucher le sol libre
     const sol = await versEcran(40.5, 36.5);
-    await geste('toucher le sol libre', () => toucher(sol.x, sol.y));
+    await geste('toucher le sol libre', () => toucher(sol.x, sol.y), true);
     // 3. un troisième glisser, puis répondre à « Remplacer quelle épingle ? »
     const f2 = await versEcran(72.5, 30.5);
     await geste('troisième glisser et réponse', async () => {
       await glisser(corps.x, corps.y, f2.x, f2.y);
+      for (let k = 0; k < 80 && (await lire("document.querySelector('.question .choix') === null")); k++) await attendre(250);
       rapport.question = (await lire('window.__v2.controle()')).question !== null;
       const ch = await lire(`(() => { const b = document.querySelector('.question .choix'); if (!b) return null; const c = b.getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2]; })()`);
       if (ch) await toucher(ch[0], ch[1]);
-    });
+      for (let k = 0; ch && k < 80 && (await lire('window.__v2.controle()')).question !== null; k++) await attendre(250);
+    }, true);
     // 4. toucher une épingle, puis [Lever]
     await geste('épingle puis [Lever]', async () => {
       const ep = await lire('window.__v2.epingles()');
       if (!ep.length) return;
       await toucher(ep[0].ex, ep[0].ey);
+      for (let k = 0; k < 80 && (await lire('window.__v2.controle()')).feuille === null; k++) await attendre(250);
       rapport.feuille = (await lire('window.__v2.controle()')).feuille;
-      const l = await bouton('Lever');
+      let l = await bouton('Lever'); for (let k = 0; k < 80 && l === null; k++) { await attendre(250); l = await bouton('Lever'); }
       if (l) await toucher(l[0], l[1]);
+      for (let k = 0; l && k < 80 && (await lire('window.__v2.controle()')).feuille !== null; k++) await attendre(250);
       rapport.leve = (await lire('window.__v2.controle()')).feuille;
       // la feuille se ferme comme le ferait un joueur : Échap à la souris, un toucher hors d'elle au doigt
+      if (rapport.leve === null) return;   // (T2b-26) [Lever] l'a fermée : un toucher de plus sur le sol serait un Appel
       if (doigt) { const p = await versEcran(52.5, 22.5); await toucher(p.x, p.y); }
       else { await a.key('keyDown', 'Escape', 'Escape', 27); await a.key('keyUp', 'Escape', 'Escape', 27); }
       await attendre(200);
-    });
+    }, true);
     // 5. le doigt immobile 0,35 s (la loupe de lecture, au pointillé, avec sa carte ; à la souris, le survol) ; `loupe` lit
     // l'état de lecture du contrôle (lecture.doigt), pas la loupe de sélection, relevée à part (loupeSelection)
     await geste('doigt immobile', async () => {
@@ -142,10 +151,8 @@ export default async (a) => {
     });
     // 6. + puis −
     await geste('+ puis −', async () => {
-      const plus = await role('plus'); if (plus) await toucher(plus[0], plus[1]);
-      rapport.palierPlus = (await lire('window.__v2.controle()')).palier;
-      const moins = await role('moins'); if (moins) await toucher(moins[0], moins[1]);
-      rapport.palierMoins = (await lire('window.__v2.controle()')).palier;
+      rapport.palierPlus = await presser('plus', 'palier');
+      rapport.palierMoins = await presser('moins', 'palier');
     });
     // 7. un glisser au bouton droit (souris seulement) : la vue bouge, aucune commande
     if (!doigt) {
@@ -156,11 +163,9 @@ export default async (a) => {
       const moins = await role('moins'); if (moins) await toucher(moins[0], moins[1]);
     }
     // 8. × 4 jusqu'à 360 s de jeu, ou la carte de fin
-    const v = await role('vitesse');
-    if (v) { await toucher(v[0], v[1]); await toucher(v[0], v[1]); }
-    rapport.vitesse = (await lire('window.__v2.controle()')).vitesse;
+    await presser('vitesse', 'vitesse'); rapport.vitesse = await presser('vitesse', 'vitesse');
     for (const t of [60, 180, 360]) {
-      const i = await jusquA(t * 10, 100000);
+      const i = await jusquA(t * 10, 480000);   // (T2b-26) avant : 100 s ; un banc sans carte graphique n'arrivait pas aux tics voulus
       if (i.fin) { await attendre(800); await a.shot(`j1-19-${nom}-fin`); rapport.fin = i.tic; break; }
       await trois(t);
     }

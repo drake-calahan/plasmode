@@ -57,7 +57,7 @@ const MUTATIONS = [
   ['B82d', 'décision 82 (d) : RE_EQ_k au plafond du cran, sans la demande du dernier pouls', 'src/logique/retenue.js',
     'c = demande < pk ? demande : pk,', 'c = pk,', ['tests/trame-j3.test.mjs']],
   ['B82f', 'décision 82 (f) : [Appel] ne ferme plus la feuille', 'src/interface/controle.js',
-    "        feuille = null;\n        appel({ x, y, typeAppel: 'gisement' });", "        appel({ x, y, typeAppel: 'gisement' });", ['tests/feuilles-acte2.test.mjs']],
+    "        feuille = null;\n        appel(c);\n        return true;", "        appel(c);\n        return true;", ['tests/feuilles-acte2.test.mjs']],
   ['B82h', 'décision 82 (h) : au portrait du J2 à K = 2, la forme de 5f7609c (icônes à l\'alternance, puce sous la menace)', 'src/interface/hud.js',
     'const iconesSousMenace = sousMenace && K === 2;', 'const iconesSousMenace = false;', ['tests/hud-acte2.test.mjs']],
   // la dette du premier lot d'interface (décision 82 k du J3 ; 93 a et c du J2 ; dette.md § 3)

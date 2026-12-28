@@ -19,7 +19,7 @@ import {
   JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, TYPES_EPINGLE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, tenuDe, RE_CRAN, RE_LARGEUR,
 } from './lecteur-trame.js';
-import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe, seTranche } from './vue-ecran.js';
+import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe, corpsTient, bordARecoudre, seTranche } from './vue-ecran.js';
 import { SG_LIGNES, ETATS_SITE } from './lecteur-trame.js';
 import { rangEcart } from './ecarts.js';
 
@@ -349,12 +349,16 @@ export function loupeOuverte(selection, echelle) {
  * le vise aussi (floconDessine), avant lui : le doigt est sur le flocon qu'il voit. `vise` : le point de pointVise.
  * (T2b-1b) Une cellule de ce flocon qu'une rivale occupe, vive ou grise, cède à la cellule libre du même flocon la plus proche du doigt, s'il en
  * reste une : un bras n'arrive jamais sur la cellule d'une autre.
+ * (T2b-27, décision 272) Un flocon que ton corps tient n'attire plus, ni à l'aimant ni par le bord de son cercle : la règle y refuse un Appel, et le doigt visait la case où il est. Touché en partie, il attire
+ * vers sa cellule libre, et non vers la tienne. Sur ses cellules mêmes, rien ne change. `tenir` : pour l'ordre Tenir, dont il est la cible, l'aimant d'avant.
  */
-export function cibleAppel(vue, x, y, echelle, aimant, vise = null) {
-  const c = cibleVoulue(vue, x, y, echelle, aimant, vise);
+export function cibleAppel(vue, x, y, echelle, aimant, vise = null, tenir = false) {
+  const c = cibleVoulue(vue, x, y, echelle, aimant, vise, tenir);
   if (c === null || c.typeAppel !== 'gisement') return c;
-  const p = vue.proprio[c.y * vue.W + c.x];
-  return p === PROPRIO_LIBRE || p === JOUEUR ? c : libreDuFlocon(vue, gisementDe(vue, c.y * vue.W + c.x), x, y) ?? c;
+  const i = c.y * vue.W + c.x, p = vue.proprio[i];
+  // à toi : sous le doigt même, ou d'une part détachée que l'Appel recoud, elle reste la cible
+  if (p === PROPRIO_LIBRE || (p === JOUEUR && (tenir || i === celluleSous(vue, x, y) || bordARecoudre(vue, i) >= 0))) return c;
+  return libreDuFlocon(vue, gisementDe(vue, i), x, y) ?? c;
 }
 // la cellule libre du flocon de ligne `ligne` (champ 7) la plus proche du point (x, y), à égalité le plus petit indice ; null sans aucune
 function libreDuFlocon(vue, ligne, x, y) {
@@ -367,22 +371,25 @@ function libreDuFlocon(vue, ligne, x, y) {
   }
   return mieux;
 }
-function cibleVoulue(vue, x, y, echelle, aimant, vise) {
+function cibleVoulue(vue, x, y, echelle, aimant, vise, tenir) {
   const i = celluleSous(vue, x, y);
   if (i < 0 || vue.proprio[i] === PROPRIO_MUR) return null;
   const W = vue.W, cx = i % W, cy = (i - cx) / W;
   if (gisementDe(vue, i) >= 0) return { x: cx, y: cy, typeAppel: 'gisement' };
   const dessine = fini(aimant) && aimant > 0 ? floconDessine(vue, x, y, vise) : null;
-  if (dessine !== null) return dessine;
+  if (dessine !== null && (tenir || !corpsTient(vue, gisementDe(vue, dessine.y * W + dessine.x)))) return dessine;
   const portee = echelle > 0 && fini(aimant) && aimant > 0 ? aimant / echelle : 0;
-  let meilleure = -1, dMin = Infinity;
+  let meilleure = -1, dMin = Infinity, tenu = -1, admis = -1;   // la ligne du dernier flocon que ton corps tient, et du dernier qu'il ne tient pas
   if (portee > 0) {
     const r = Math.ceil(portee) + 1;
     for (let j = Math.max(0, cy - r); j <= Math.min(vue.H - 1, cy + r); j++) for (let k = Math.max(0, cx - r); k <= Math.min(W - 1, cx + r); k++) {
       const c = j * W + k;
-      if (vue.proprio[c] === PROPRIO_MUR || gisementDe(vue, c) < 0) continue;
+      const g = vue.proprio[c] === PROPRIO_MUR ? -1 : gisementDe(vue, c);
+      if (g < 0 || g === tenu) continue;
       const d = distanceCellule(x, y, k, j);
-      if (d <= portee && (d < dMin || (d === dMin && c < meilleure))) { dMin = d; meilleure = c; }
+      if (d > portee || !(d < dMin || (d === dMin && c < meilleure))) continue;
+      if (!tenir && g !== admis) { if (corpsTient(vue, g)) { tenu = g; continue; } admis = g; }
+      dMin = d; meilleure = c;
     }
   }
   if (meilleure >= 0) return { x: meilleure % W, y: (meilleure - (meilleure % W)) / W, typeAppel: 'gisement' };

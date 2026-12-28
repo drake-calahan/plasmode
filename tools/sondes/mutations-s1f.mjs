@@ -63,8 +63,8 @@ const MUTATIONS = [
   ['F2', 'un remplacement sur son corps rend l\'épingle', CM, "if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }\n  const j = remplacerEpingle(", 'const j = remplacerEpingle(', obeit],
   ['F3', 'un flocon tenu en partie se refuse', IN, 'return g !== 0 ? tenuesDe(monde, org, g) >= seuilTenue(monde, g) :', 'return g !== 0 ? tenuesDe(monde, org, g) > 0 :', obeit],
   ['F4', '[Appel] offert sur une cellule d\'Azur', 'src/interface/visee.js', 'sol.cible !== null && vue.proprio[sol.y * vue.W + sol.x] === PROPRIO_LIBRE ?', 'sol.cible !== null ?', ecran],   // (motif refondu, décision 163 b : visee.js, appelDuSol ; forme d'avant dans hud.js, appelIci : « && vue.proprio[s.y * vue.W + s.x] === PROPRIO_LIBRE; »)
-  ['F5', 'la feuille d\'Azur sans [Appel]', CT, 'if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = solTouche;', '', ecran],
-  ['F6', '[Appel] près d\'Azur part toujours « étendue », à la cellule touchée', CT, 'appel(s.cible);', "appel({ x: s.x, y: s.y, typeAppel: 'etendue' });", ecran],
+  ['F5', 'la feuille d\'Azur sans [Appel]', CT, 'if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = touche', 'if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.vain = touche', ecran],
+  ['F6', '[Appel] près d\'Azur part toujours « étendue », à la cellule touchée', CT, '(nom === \'appelFlocon\' ? lireAppel(c) :', '(nom === \'appelFlocon\' ? effet(() => appel({ ...c, typeAppel: \'etendue\' }), c) :', ecran],
   ['F7', 'les feuilles d\'une structure et d\'une épingle d\'Azur sans [Appel]', SE, "return genre === 'rivale' || genre === 'structureAutre' || genre === 'epingleRivale';", "return genre === 'rivale';", ecran],
   ['G1', '« d\'abord » ne suspend pas l\'usure des autres', IN,
     // (tâche S1-2a2 : un Relier compte aussi les siennes, sur sa ligne ; motif d'avant : '|| suspendue(org, t.n) ? 0 : 10')

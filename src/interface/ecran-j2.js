@@ -562,7 +562,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null, muets: tus = null, premiere = false, trait = null, mot = null } = {}) {
     muets = tus;
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
-    if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
+    // (T2b-26, 271 d) à l'Éveil, une fiche qui porte [Appel ici] a tous ses boutons ici, [Lever] compris
+    if (decisionJ1 && (m.boutons || m.feuille?.decisions !== undefined)) montrer(decisionJ1, false);
     // le marqueur de menace
     // (décision 262) « Dévorer ou épargner ? » ouverte, ou son aperçu, dit la merci et son compte : le panneau, qui la rouvre, se tait. Au téléphone couché, il couvrait [Dévorer]
     const repond = m.menace && m.menace.genre === 'merci' && ((m.feuille && m.feuille.genre === 'traiter') || etat?.fantome?.acte === 'devorer' || etat?.fantome?.acte === 'epargner');
@@ -596,7 +597,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (décision 82 f) [Appel] de la feuille du gisement à colonie, après les crans
     const ap = m.feuille && m.feuille.appel ? m.feuille.appel : null;
-    poser(cleDecisions, ap !== null ? ap.texte : null);
+    poser(cleDecisions, ap !== null ? ap.texte : null); poser(cleDecisions, ap !== null && ap.inactif === true);   // (274 c)
     if (fermer(cleDecisions)) {
       if (ap !== null) listeDecisions.replaceChildren(...D.map(decisionDe), decisionDe(ap));
       else listeDecisions.replaceChildren(...D.map(decisionDe));
