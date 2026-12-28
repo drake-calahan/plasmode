@@ -45,6 +45,7 @@ const MUTATIONS = [
   ['H23', 'un aperçu se centre dans sa boîte, et descend sous la pause', EC, " fantome.style.alignContent = d.portrait ? 'normal' : 'center';", '', fiches],
   ['H24', 'une menace envoie le refus sur les crans du panneau Pouls', HU, ' || surDisque(d, m.pouls ?? null) ? null : refusEcarte(', ' ? null : refusEcarte(', ['tests/refus-260.test.mjs']],
   ['H25', 'dans un lieu sans notions, un refus au téléphone casse l\'écran', HU, 'surDisque(d, m.pouls ?? null) ? null', 'surDisque(d, m.pouls) ? null', ['tests/refus-260.test.mjs']],
+  ['H26', 'sous une fiche haute, la garde prend la pause une demi-seconde', FD, '${HAUTE}[data-garde="1"] > .temps { z-index: 6; }\n', '', fiches],
   // F : fermer une fiche n'envoie pas un bras où le joueur n'a rien visé (254 b 2)
   ['F1', 'fermer sur une tache floue appelle', CT, 'return cible === null ? null : { cible, nette: montre(cible) };', "return cible === null ? null : { cible, nette: cible.typeAppel === 'gisement' || tacheDe(vue, i) >= 0 };", fermer],
   ['F2', 'fermer sur un flocon vide appelle', CT, 'return g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0; };', 'return g >= 0; };', fermer],

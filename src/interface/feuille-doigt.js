@@ -85,6 +85,7 @@ ${HAUTE} > .temps { z-index: 2; }
 }
 /* la garde d'un second toucher (vue-feuille.js) ne prend pas la pause */
 .hud[data-garde="1"] > .temps { z-index: 6; }
+${HAUTE}[data-garde="1"] > .temps { z-index: 6; }
 `;
 
 const MARGE = 4, FICHES = new Set(['feuille', 'question', 'fantome']);   // px autour d'un bouton où le doigt le prend encore ; les fiches qui la gardent
