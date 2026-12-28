@@ -3182,7 +3182,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null;
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : m.question ? d.places.question ?? d.places.feuille : null;   // (254 b 1) la question aussi : une bulle couvrait ses choix
   m.basPris = e.question || e.fantome || (m.feuille && !(m.feuille.genre === 'bilan' && revenuMonte(d))) ? 2 : m.carnet !== null || bulle || ordreEnCours(e) ? 1 : 0;   // (T2b-17, 245 c) placeRefus
-  m.refusEcarte = ligneRefus === null || m.refusMuet || surDisque(d, m.pouls) ? null : refusEcarte(d, ligneRefus, m.hautRefus, m.basPris, datees);   // (T2b-20) le panneau Pouls sur le disque : il a sa place en bas (placeRefus, `monte`)
+  m.refusEcarte = ligneRefus === null || m.refusMuet || surDisque(d, m.pouls ?? null) ? null : refusEcarte(d, ligneRefus, m.hautRefus, m.basPris, datees);   // (T2b-20) le panneau Pouls sur le disque : il a sa place en bas (placeRefus, `monte`)
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
   const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;

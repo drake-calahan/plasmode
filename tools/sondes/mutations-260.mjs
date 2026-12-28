@@ -34,7 +34,7 @@ const MUTATIONS = [
   ['R2', 'une menace déjà là chasse tout, à chaque trame', VE, 'quand) <= 1)) return;\n    neuve = true;', 'quand) <= 1)) break;\n    neuve = true;', refus],
   ['R3', 'une menace qui change de cellule passe pour une autre', VE, '(avant[4 * k + 2] === ou || Math.abs(avant[4 * k + 3] - quand) <= 1)', 'avant[4 * k + 2] === ou', refus],
   ['R4', 'le bandeau du refus prend le doigt (la forme d\'avant)', HU, '.hud .menace.u1 { pointer-events: auto; touch-action: none; }', '.hud .menace.u1, .hud .refus > span { pointer-events: auto; touch-action: none; }', refus],
-  ['R5', 'un refus né pendant une menace se pose sur elle', HU, 'm.refusEcarte = ligneRefus === null || m.refusMuet || surDisque(d, m.pouls) ? null : refusEcarte(d, ligneRefus, m.hautRefus, m.basPris, datees);', 'm.refusEcarte = null;', refus],
+  ['R5', 'un refus né pendant une menace se pose sur elle', HU, 'm.refusEcarte = ligneRefus === null || m.refusMuet || surDisque(d, m.pouls ?? null) ? null : refusEcarte(d, ligneRefus, m.hautRefus, m.basPris, datees);', 'm.refusEcarte = null;', refus],
   ['R6', 'il laisse le mot, et couvre les ciseaux', HU, 'const MARGE_CISEAUX = 34;', 'const MARGE_CISEAUX = 0;', refus],
   ['R7', 'le bandeau garde sa première place', EC, ' || refusEcarte !== (m.refusEcarte ?? null) || refusPuces', ' || refusPuces', refus],
   // M : aucun toucher ne se perd sans un mot
