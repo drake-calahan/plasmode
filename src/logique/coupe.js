@@ -397,7 +397,7 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1, bornee = !regleDuLieu)
   const rc = Math.ceil(cib.P.rayonCoupe);
   chocSubi(monde, q, CHOCS.coupe, Math.floor(x0 < x1 ? x0 : x1) - rc, Math.floor(y0 < y1 ? y0 : y1) - rc, Math.ceil(x0 > x1 ? x0 : x1) + rc, Math.ceil(y0 > y1 ? y0 : y1) + rc);
   payerCoupe(monde, org);
-  if (aEntailler === 0 && partiel === 1) refuser(monde, c, o, 'cœur', arretant);
+  if (aEntailler === 0 && partiel === 1 && cellules === 0) refuser(monde, c, o, 'cœur', arretant);   // (décision 260 a, 5) arrêtée au bord du cœur après avoir tranché, elle a réussi
 }
 
 /**

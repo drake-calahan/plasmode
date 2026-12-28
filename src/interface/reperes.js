@@ -12,6 +12,7 @@ import { COULEURS_SIGNES as C, tracerPastille, tracerFleche, demiPastille } from
 import { SORTIE } from './textes/acte2.js';
 import { insecable } from './textes/typographie.js';
 import { versEcranDans } from './camera.js';
+import { placerGoutte } from './ecarts.js';
 
 /** Le rayon du signe de ton cœur, à l'échelle 1 (px) : celui des pastilles de tes bras. */
 const RAYON = 8.5;
@@ -125,7 +126,7 @@ export function creerReperes() {
       retenir(entree.sortie, camera, entree.largeur, entree.hauteur); let libres = durs;
       if (bande !== null) { sansBande.length = 0; for (let k = 0; k < durs.length; k++) if (durs[k] !== bande) sansBande.push(durs[k]); libres = sansBande; }
       if (coeurs.length > 0) tetes.push(p.x, p.y);
-      for (let r = 0; r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE) { centreDans(camera, E[r * EP_LARGEUR + EP_X], E[r * EP_LARGEUR + EP_Y], p); tetes.push(p.x, p.y); }
+      for (let r = 0; r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE) { const x = E[r * EP_LARGEUR + EP_X], y = E[r * EP_LARGEUR + EP_Y]; placerGoutte(camera, x, y, centreDans(camera, x, y, p)); tetes.push(p.x, p.y); }
       if (jalons && bande === null) for (let k = 0; k < jalons.length; k++) { centreDans(camera, jalons[k].x, jalons[k].y, p); tetes.push(p.x, p.y); }
       placerSortie(entree.sortie, camera, entree.largeur, entree.hauteur, e, libres, tetes, fleche);
     },

@@ -146,7 +146,7 @@ test('215 (d) : l\'annonce tombée se dit où elle se montrait, parée ou refus�
 test('215 (d) : une coupe que ton cœur arrête a eu lieu si elle a pris une cellule avant lui : l\'annonce n\'est pas tombée ; si elle n\'en a pris aucune, si', () => {
   // le trait va de (27, 24) à (23, 24), ton bras est en x = 25 ; ton cœur au-delà du bras, puis en deçà
   const arretee = x => { const s = annoncee(); for (const u of [24, 26]) naitre(s.monde, s.joueur, ix(u, 23), 1); placerCoeur(s.monde, s.joueur, ix(x, 23)); jusque(s, T0 + ANNONCE + 1); return s; };
-  const apres = arretee(24), [c] = dits(apres, 'coupe'); assert.ok(c.cellules > 0 && c.partiel === 1, `${c.cellules} prises, ${c.partiel}`); assert.equal(dits(apres, 'refus')[0].raison, 'cœur');
+  const apres = arretee(24), [c] = dits(apres, 'coupe'); assert.ok(c.cellules > 0 && c.partiel === 1, `${c.cellules} prises, ${c.partiel}`); assert.deepEqual(dits(apres, 'refus'), [], '(décision 260 a, 5) forme d\'avant : « cœur »');
   assert.deepEqual(dits(apres, 'annonceTombee'), [], 'elle a coupé'); assert.deepEqual(pris(apres), [[IMMOBILISE, T0 + ANNONCE + PRIS]]);
   const avant = arretee(26), [d] = dits(avant, 'coupe'); assert.deepEqual([d.cellules, d.partiel], [0, 1]); assert.deepEqual(dits(avant, 'annonceTombee').map(e => [e.tic, e.x, e.y]), [[T0 + ANNONCE, 22, 25]], 'elle n\'a rien coupé');
 });

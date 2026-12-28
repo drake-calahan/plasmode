@@ -2,7 +2,7 @@
 // `couper { org : o, x0, y0, x1, y1, cible : q }` : acceptation (un bout à ≤ 2 cellules d'une cellule vivante de o, ou dans
 // son territoire, ou dans son couloir de Morsure ; sinon refus 11 « hors territoire »), jeton immobilisé 180 tics (cause
 // coupe), verrou d'une coupe étrangère par pouls pour une rivale, cellules de q à moins de 1,5 du segment tronquées devant
-// un cœur (refus partiel), entaille d'une arête de D ≥ 0,5·Dmax (D divisé par 2, drapeau entaillee, aucune cellule ôtée ;
+// un cœur (coupe partielle, refusée seulement si elle n'a rien coupé), entaille d'une arête de D ≥ 0,5·Dmax (D divisé par 2, drapeau entaillee, aucune cellule ôtée ;
 // le coup suivant qui la croise la tranche), matière au sol, Humeur de q −3 ; cicatrice de toute coupe (aucune naissance
 // à ≤ 3 cellules pendant 360 tics) ; drapeaux brecheE et brecheC de la brèche (§ 0.6, décision 19).
 import test from 'node:test';
@@ -36,19 +36,24 @@ const refus = monde => monde.evenements.filter(e => e.type === 'refus').map(e =>
 const etat = monde => { const s = instantane(monde); delete s.evenements; return JSON.stringify(s); };
 const libres = org => org.etat.jetons.filter(j => j.etat === LIBRE).length;
 
-test('J2-08 a : coupe sur le cœur, la tienne ou une étrangère — refus partiel (raison 3, coupe partiel 1), aucune cellule de cœur coupée', () => {
+// (décision 260 a, 5 du J3 : l'essai demandait un refus à toute coupe partielle ; celle qui a pris une cellule n'en publie plus, tests/coupe-260.test.mjs)
+test('J2-08 a : coupe sur le cœur, la tienne ou une étrangère : coupe partielle (partiel 1), aucune cellule de cœur coupée, aucun refus quand elle a pris une cellule ; sinon le refus « cœur » (raison 3)', () => {
   // étrangère : le joueur, tout près, coupe la barre d'Azur jusqu'à son cœur (25, 15)
   const s = scene({ joueur: [[5, 15], [20, 12], [21, 12], [22, 12]] });
   couper(s.monde, { org: 1, x0: 20.5, y0: 13, x1: 25, y1: 15, cible: 2 });
   assert.equal(s.monde.proprio[s.ix(25, 15)], 2, 'le cœur d\'Azur reste');
   const cp = s.monde.evenements.find(e => e.type === 'coupe');
   assert.ok(cp && cp.partiel === 1, 'coupe partielle publiée');
-  assert.deepEqual(refus(s.monde), [3], 'refus partiel « cœur »');
+  assert.ok(cp.cellules > 0, 'elle a pris une cellule'); assert.deepEqual(refus(s.monde), [], 'réussie : aucun refus');
   // la tienne (règle du J1) : de même
   const t = scene();
   couper(t.monde, { org: 1, x0: 7, y0: 15, x1: 5, y1: 15 });
   assert.equal(t.monde.proprio[t.ix(5, 15)], 1, 'ton cœur reste');
-  assert.deepEqual(refus(t.monde), [3]);
+  assert.ok(t.monde.evenements.find(e => e.type === 'coupe').cellules > 0); assert.deepEqual(refus(t.monde), []);
+  // rien que le cœur sous le trait : aucune cellule prise, le refus reste
+  const v = scene({ joueur: [[5, 15], [24, 12], [25, 12], [26, 12]] });
+  couper(v.monde, { org: 1, x0: 25, y0: 13, x1: 25, y1: 15, cible: 2 });
+  assert.equal(v.monde.proprio[v.ix(25, 15)], 2, 'le cœur d\'Azur reste'); assert.equal(v.monde.evenements.find(e => e.type === 'coupe').cellules, 0); assert.deepEqual(refus(v.monde), [3], 'refus « cœur »');
 });
 
 // (décision 157 g du J3, second joueur neuf de S1-1 : quinze traits de Lame à Premier contact, trois acceptés) le trait entier compte,

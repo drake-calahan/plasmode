@@ -41,7 +41,7 @@ export function creerCamera({ largeur, hauteur, j2 = false } = {}) {
   if (!Number.isInteger(largeur) || !Number.isInteger(hauteur) || largeur < 1 || hauteur < 1)
     throw new RangeError('caméra : la maille a des dimensions entières, d\'au moins une cellule');
   const camera = { largeur, hauteur, cx: largeur / 2, cy: hauteur / 2, echelle: 0, echelleMin: 0, echelleMax: ECHELLE_MAX,
-    largeurEcran: 0, hauteurEcran: 0, marges: null, cible: null, avantFeuille: null, j2: j2 === true };
+    largeurEcran: 0, hauteurEcran: 0, marges: null, cible: null, avantFeuille: null, ecarts: null, j2: j2 === true };   // ecarts : les gouttes que le cœur d'Azur écarte (260 a, 4 ; ecarts.js)
   return redimensionner(camera, 0, 0);
 }
 
@@ -117,14 +117,14 @@ export function versMonde(c, xEcran, yEcran) {
  * (Décision 157 a) Le point du monde sous un point de l'écran, avec de quoi mesurer là où c'est dessiné : `{ x, y }`, celui de
  * versMonde ; `ax, ay`, le point affiché (en cellules, avant que la courbure ne soit défaite) ; `versAffiche(x, y)`, qui
  * courbe un point du monde (null sans ondes) ; `echelle`, celle de la carte. La distance à l'écran du doigt à un glyphe posé en
- * (px, py) est celle de (ax, ay) à versAffiche(px, py) : dans la maille, la courbure l'étire ou la serre (selection.js, `vise`).
+ * (px, py) est celle de (ax, ay) à versAffiche(px, py) : dans la maille, la courbure l'étire ou la serre (selection.js, `vise`). (260 a, 4) `ecarts` : les gouttes dessinées à côté de leur cellule.
  */
 export function pointVise(c, xEcran, yEcran) {
   const ax = c.cx + (xEcran - centreX(c)) / c.echelle, ay = c.cy + (yEcran - centreY(c)) / c.echelle;
   const ecran = echelleEcran(c.largeurEcran, c.hauteurEcran);
-  if (!c.ondes) return { x: ax, y: ay, ax, ay, versAffiche: null, echelle: c.echelle, ecran };
+  if (!c.ondes) return { x: ax, y: ay, ax, ay, versAffiche: null, echelle: c.echelle, ecran, ecarts: c.ecarts ?? null };
   const l = c.ondes.versLogique(ax, ay);
-  return { x: l[0], y: l[1], ax, ay, versAffiche: c.ondes.versAffiche, echelle: c.echelle, ecran };
+  return { x: l[0], y: l[1], ax, ay, versAffiche: c.ondes.versAffiche, echelle: c.echelle, ecran, ecarts: c.ecarts ?? null };
 }
 
 /** Le point de l'écran où se trouve un point du monde. */

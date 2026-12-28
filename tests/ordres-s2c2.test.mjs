@@ -100,9 +100,11 @@ test('164 (h), WCAG 4.1.3 : muette, la ligne de refus se cache à l\'œil et res
   const montrer = () => { const m = modele(b); hud.image(m); ecran.image(m, b.vue, b.camera, {}, {}); return role(document.body, 'refus'); };
   b.ordre('dabord'); b.clic([78, 70]); let e = montrer();
   assert.ok(visible(e) && !e.hidden && e.style.display !== 'none' && e.style.visibility !== 'hidden', 'dans la page'); assert.equal(e.getAttribute('role'), 'status');
-  assert.match(net(e.children[0].textContent), /^C'est Azur : touche une épingle ou un flocon\.$/); assert.equal(e.style.clipPath, 'inset(50%)', 'cachée à l\'œil'); assert.equal(e.children[0].style.pointerEvents, 'none', 'et au doigt');
+  assert.match(net(e.children[0].textContent), /^C'est Azur : touche une épingle ou un flocon\.$/); assert.equal(e.style.clipPath, 'inset(50%)', 'cachée à l\'œil');
   b.ordre('dabord'); b.glisser(DEPART, MUR); e = montrer();
-  assert.ok(visible(e)); assert.equal(e.style.clipPath, ''); assert.equal(e.children[0].style.pointerEvents, '');
+  assert.ok(visible(e)); assert.equal(e.style.clipPath, '');
+  // (refondu, T2b-2, décision 260 a 2 : muette ou non, elle ne prend jamais le doigt. Forme d'avant : « pointerEvents » 'none' une fois muette, '' sinon)
+  for (const s of [e, e.children[0]]) assert.doesNotMatch(s.style.cssText ?? '', /pointer-events:auto/);
 });
 
 // ---------------------------------------------------------------- 166 (c) et (d) : Entrée, la plaque de l'aide, l'aimant du survol

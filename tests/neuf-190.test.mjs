@@ -239,10 +239,10 @@ test('190 (c) : seul un temps daté pèse ainsi — ni le reste de ta Poussée n
   const a = pose([]), q = { x: a.x + 20, y: a.y + 10, l: 150, h: 18 }; assert.equal(couvert(pose([q]), q), 0);
 });
 
-test('190 (c) : la page donne au HUD les places des étiquettes datées à chaque image où une bulle se montre', async () => {
+test('190 (c) : la page donne au HUD les places des étiquettes datées à chaque image où une bulle, un refus ou un message se montre', async () => {
   const { readFileSync } = await import('node:fs');
   // (la suite n'ouvre pas principal.js : sa ligne s'y lit)
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud\.datees = entreeHud\.bulle === null \? AUCUNE_DATEE : placesDatees\(vue, camera, d\.e, datees\)/);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud\.datees = entreeHud\.bulle === null && entreeHud\.etat\.refus === null && entreeHud\.etat\.message === null \? AUCUNE_DATEE : placesDatees\(vue, camera, d\.e, datees\)/);   // (refondu, T2b-2, décision 260 a 2 : le bandeau d'un refus aussi s'en écarte. Forme d'avant : « entreeHud.bulle === null ? »)
 });
 
 test('190-3 : dans une vraie partie, Le détour joué par l\'automate à l\'écran, graine 2, jusqu\'à 3:12 : aucune image où une bulle couvre une étiquette datée, aux trois tailles (à 3:00, en 823 × 707, la bulle « Menace » mordait sur « Scalpel 2:59 »)', async () => {

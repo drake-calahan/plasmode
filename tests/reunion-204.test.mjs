@@ -28,8 +28,8 @@ test('212 (a) et 204 c : une épingle qui suit son cœur le dit à la souris, de
       assert.doesNotMatch(dit(-1, dy) ?? '', /cœur/, `${l}, ${dy} : posée ailleurs`);
     }
   }
-  // elle est sur lui, puisqu'elle le suit : sa tête parle d'elle, l'anneau parle de lui, comme au doigt (220) ; forme d'avant : la tête aussi disait « Cœur d'Azur »
-  for (const [l, h] of TAILLES) { const q = pageDe(suivre(1, { epingle: [84, 60] }), { l, h }), p = versEcran(q.camera, 84.5, 60.5); assert.match(net(q.signes.phraseSous(p.x, p.y - 13)), /Elle suit le cœur d'Azur tant que tu le vois\.$/, `${l}`); assert.match(net(q.signes.phraseSous(p.x, p.y)), /^Cœur d'Azur\./, `${l}`); }
+  // elle est sur lui, puisqu'elle le suit : sa tête parle d'elle, là où elle est dessinée, debout sur le losange, qui parle de lui, comme au doigt (220, 260 a, 4) ; formes d'avant : la tête disait « Cœur d'Azur », puis elle le couvrait
+  for (const [l, h] of TAILLES) { const q = pageDe(suivre(1, { epingle: [84, 60] }), { l, h }), p = versEcran(q.camera, 84.5, 60.5), [e] = q.s.epingles; for (const dy of [2, 13]) assert.match(net(q.signes.phraseSous(e.x, e.y - dy)), /Elle suit le cœur d'Azur tant que tu le vois\.$/, `${l}, ${dy}`); assert.match(net(q.signes.phraseSous(p.x, p.y)), /^Cœur d'Azur\./, `${l}`); }
 });
 test('204 c, réunion : son cœur sort de ta vue : un seul texte l\'écrit, la ligne du carnet ; son losange évidé et l\'épingle le disent à la souris', () => {
   // forme d'avant : « Son cœur est sorti de ta vue » sur la carte trois secondes, en plus de la ligne
