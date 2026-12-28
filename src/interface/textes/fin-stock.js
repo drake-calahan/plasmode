@@ -12,5 +12,10 @@ export function ligneFin({ reste, manque, nom, bas, presser, seuil = 60 }) {
   const quand = `Encore ${duree(reste)} : `, stock = `il te manque ${manque} P`;
   return bas >= 0 ? `${quand}${manque > 0 ? `${stock}, et ` : ''}${besoin(nom, bas, seuil)}.` : `${quand}${stock}.${presser ? ' Presse [Piller].' : ''}`;
 }
+/** (267 b) La cause d'une partie perdue à 0:00, sur la carte de fin : laquelle des deux manquait, et de combien, de ces mêmes nombres ; '' si rien ne manquait. */
+export const causeFin = ({ manque, sous, basse }, seuil = 60) => {
+  const stock = `il te manquait ${manque} P`, colonie = `ta ${basse.nom} avait ${basse.p} P, il lui en fallait plus de ${seuil}`;
+  return manque > 0 && sous ? `À 0:00, ${stock}, et ${colonie}.` : manque > 0 ? `À 0:00, ${stock}.` : sous ? `À 0:00, ${colonie}.` : '';
+};
 /** La ligne de la feuille d'une colonie sous [Piller] ; `dans` : les secondes avant 60 P (−1 : trop loin, ou elle ne baisse pas). */
 export const ligneBasse = ({ nom, p, sous, dans, seuil = 60 }) => `La plus basse : ta ${nom}, ${p} P.${sous ? ` À ${seuil} P ou moins, elle ne compte pas.` : dans >= 0 ? ` Sous ${seuil} P dans ${dans} s.` : ''}`;

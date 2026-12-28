@@ -8,6 +8,7 @@
 // Les chiffres cités sont ceux des données des lieux (eveil.json : n = 3 ; detour.json : duree = 900 tics, 2 prélèvements ;
 // carmin.json : quantite = 90, colonies = 60, a = 5 400, quand l'écran montre 0:00) ; tests/victoires-v1.test.mjs les relit.
 import { duree } from './eveil.js';
+import { causeFin } from './fin-stock.js';
 import { CHOIX_AZUR, PRELEVEMENTS_DETOUR } from './acte1.js';
 import { ligneIssue } from './acte2.js';
 import { nomLieu, rangLieu } from './campagne.js';
@@ -284,7 +285,8 @@ export function phrasesFin(lieu, cause, choix = null, azur = null, fin = null, d
     return [(lieu === 'detour' ? victoireDetour(detour) : null) ?? victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter(l => l);
   }
   const dite = lieu === 'contact' ? phraseContact(cause, azur, fin) : null, raison = dite === null && lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : raisonFin(lieu, cause);
-  const lignes = [...(dite ?? [raison]), ...coupes]; if (!lignes.some(l => l?.startsWith(GAGNER))) lignes.push(pourGagner(lieu));
+  // (T3-6, 267 b) `fin`, à La moisson : ce qui manquait à 0:00 (fin-stock.js)
+  const lignes = [...(dite ?? [(lieu === 'carmin' && fin !== null && JUGEES.has(cause) ? causeFin(fin, SEUIL_COLONIE) : '') || raison]), ...coupes]; if (!lignes.some(l => l?.startsWith(GAGNER))) lignes.push(pourGagner(lieu));
   const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null; if (c !== null) lignes.push(FAIT + c);   // (T3-3) un fait, sous le geste ; forme d'avant : au-dessus de lui, blanc comme la cause
   return lignes.filter(l => l);
 }
@@ -304,5 +306,7 @@ export const cellulesAuPlus = n => `${n} cellule${n > 1 ? 's' : ''} au plus`;
 /** (Décision 250 c) Le mot qui plie les axes et le Profil d'une carte gagnée. */
 export const TON_PROFIL = 'Ton profil';
 
+/** (T3-6, 267 b) Les fins que l'objectif de stock a jugées : la carte y dit ce qui manquait à cet instant ; le P du dernier pouls, d'un autre nombre, ne s'y écrit plus. */
+export const JUGEES = new Set(['objectif', 'stockInsuffisant', 'colonieSousSeuil']);
 /** (Sprint S1, lot S1-1d, S1-06) Le P stocké au dernier pouls (champ 49), sur ce qu'il fallait : l'écran le montrait au bandeau. */
 export const ligneStockFin = p => `P stocké ${Math.floor(p)} sur ${STOCK_CARMIN} à la fin.`;

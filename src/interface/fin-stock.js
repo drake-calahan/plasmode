@@ -13,12 +13,12 @@ const FENETRE = 30, PILLER = 2, COLONIES = 4, NOMBRE = 8;
 
 /**
  * Le suivi d'une partie ; `ob` : l'objectif de stock du lieu (ecranDuLieu, page.js), ou null ; `nom(vue, numero)` : celui d'une colonie (gain.js). `trame(vue)`, à chaque trame lue. `modele` :
- *   ouvert     la dernière minute court ; manque : les P du stock, vers le haut ; texte : la ligne de l'Objectif, '' si rien ne manque ;
+ *   ouvert     la dernière minute court ; manque : les P du stock, vers le haut, gardés à 0:00 pour la carte de fin ; texte : la ligne de l'Objectif, '' si rien ne manque ;
  *   ouvrir     le numéro de la colonie dont la toucher ouvre la feuille (−1 : aucune) ;
- *   basse      { numero, p } la plus basse ; sous : au seuil ou dessous ; dans : les secondes avant qu'elle y passe (−1 : ne se dit pas) ; feuille : la ligne de la feuille, '' sans [Piller].
+ *   basse      { numero, p, nom } la plus basse ; sous : au seuil ou dessous ; dans : les secondes avant qu'elle y passe (−1 : ne se dit pas) ; feuille : la ligne de la feuille, '' sans [Piller].
  */
 export function creerFinStock(ob, nom) {
-  const modele = { ouvert: false, manque: 0, texte: '', ouvrir: -1, basse: { numero: -1, p: 0 }, sous: false, dans: -1, feuille: '' };
+  const modele = { ouvert: false, manque: 0, texte: '', ouvrir: -1, basse: { numero: -1, p: 0, nom: '' }, sous: false, dans: -1, feuille: '' };
   // les P de chaque colonie vue, à dix tics d'écart au moins : par numéro, une ronde de NOMBRE lectures
   const quand = new Int32Array(COLONIES * NOMBRE).fill(-1), combien = new Float64Array(COLONIES * NOMBRE), numeros = new Int32Array(COLONIES).fill(-1), tete = new Int32Array(COLONIES);
   let tic = -1, cle = '';
@@ -44,16 +44,17 @@ export function creerFinStock(ob, nom) {
       if (n < p) { p = n; bas = g; v = d; }
     }
     const M = modele; if (bas < 0) { muet(); return; }
-    M.basse.numero = bas; M.basse.p = Math.floor(p); M.sous = p <= seuil; const s = v > 0 ? (p - seuil) / v / 10 : Infinity; M.dans = !M.sous && s < DITE ? Math.floor(s) : -1;
-    M.feuille = pille ? ligneBasse({ nom: nom(vue, bas), p: M.basse.p, sous: M.sous, dans: M.dans, seuil }) : '';
-    M.ouvert = tic >= ob.ouvre && tic < OA[OA_FIN]; if (!M.ouvert) { M.manque = 0; M.texte = ''; M.ouvrir = -1; return; }
+    M.basse.numero = bas; M.basse.p = Math.floor(p); M.basse.nom = nom(vue, bas); M.sous = p <= seuil; const s = v > 0 ? (p - seuil) / v / 10 : Infinity; M.dans = !M.sous && s < DITE ? Math.floor(s) : -1;
+    M.feuille = pille ? ligneBasse({ nom: M.basse.nom, p: M.basse.p, sous: M.sous, dans: M.dans, seuil }) : '';
+    M.ouvert = tic >= ob.ouvre && tic < OA[OA_FIN]; if (tic < ob.ouvre) { M.manque = 0; M.texte = ''; M.ouvrir = -1; return; }
     // (le stock de cette seconde : le champ 44 porte le progrès, moitié stock, moitié colonie la plus basse ; le champ 49, celui du dernier pouls, a jusqu'à 15 P de retard sous [Piller])
     const but = OA[OA_SEUIL], av = OA[OA_PROGRES] / 1000, stock = 2 * but * (av - 0.5 * Math.min(1, p / seuil));
     // (à 999 millièmes, son plafond : le stock y est si une colonie manque ; si aucune ne manque, le lieu serait gagné, il lui en manque moins d'un)
     M.manque = M.sous ? (av >= 0.999 ? 0 : Math.max(0, Math.ceil(but - stock - 0.1))) : Math.max(1, Math.ceil(but - stock - 0.1));
+    if (!M.ouvert) { M.texte = ''; M.ouvrir = -1; return; }   // (0:00 : ce qui manquait reste, pour la carte)
     M.ouvrir = M.sous || haut < 0 ? bas : haut;
     const suite = `${Math.floor((OA[OA_FIN] - tic) / 10)} ${M.manque} ${M.sous ? M.basse.p : -1} ${bas} ${reste && p >= HAUTE}`; if (suite === cle) return; cle = suite;   // (une ligne neuve par seconde au plus)
-    M.texte = ligneFin({ reste: OA[OA_FIN] - tic, manque: M.manque, nom: nom(vue, bas), bas: M.sous ? M.basse.p : -1, presser: reste && p >= HAUTE, seuil });
+    M.texte = ligneFin({ reste: OA[OA_FIN] - tic, manque: M.manque, nom: M.basse.nom, bas: M.sous ? M.basse.p : -1, presser: reste && p >= HAUTE, seuil });
   }
   return { trame, modele };
 }
