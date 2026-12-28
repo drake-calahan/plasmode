@@ -4,7 +4,7 @@
 // (d'une case d'Azur : à la portée de sa peau), où toucher ouvre sa feuille du premier coup, comme voulu.
 //   dit : ce qui répond au premier toucher : « appel » (un Appel, ou la question « Remplacer quelle épingle ? » qui l'attend, à PRES cases au plus de la case visée), « ailleurs » (un Appel plus loin), « loupe », « feuille … », un message ;
 //   coups : les touchers qu'il faut pour cet Appel : 1 ; 2, dans la loupe, ou par [Appel ici] de la feuille ouverte ; 0 : perdu.
-//   porte : (T2b-25) quand une fiche s'ouvre, son bouton d'Appel : « ici » (il part à PRES cases au plus), « flocon » (il part plus loin, au flocon que l'aimant prend et que le bouton nomme, comme un toucher sur le sol), « loin » (il part ailleurs), « gris » (aucun Appel libre, la fiche dit pourquoi), « non » (elle n'en a pas).
+//   porte : (T2b-25) quand une fiche s'ouvre, son bouton d'Appel : « ici » (il part à PRES cases au plus), « flocon » (il part plus loin, au flocon que l'aimant prend et que le bouton nomme, comme un toucher sur le sol), « loin » (il part ailleurs), « gris » (le sol nu refuserait aussi, la fiche dit pourquoi ; à T2b-25 : aucun Appel libre), « non » (elle n'en a pas).
 // (T2b-25) --lieux : les cases de sol à côté de ton cœur, d'un site, d'un organe ou d'une colonie (« coeur N », N px au moins de son dessin). --tous : à chaque image, toutes celles de chaque tranche, et non une.
 // (T2b-24) --corps : les cases de sol à côté de ton corps, au lieu de ce qui est à d'autres : « forme » ou « bras » (une cellule sans forme), la plus proche du doigt, par tranche de 4 px. --avant : la main d'un autre dépôt, sur les mêmes images.
 //   node tools/sondes/sol-260.mjs [--corps | --lieux] [--avant <dossier>] [--lieu contact] [--plans assaut,trancher,vivres] [--graines 4461-4470] [--ecarts 0,8] [--tailles 390x844] [--pas 200] [--fin 4000]     une ligne JSON par partie
@@ -77,7 +77,7 @@ export function toucher(vue, lieu, taille, ecart, s, depart = 0, M = main) {
   const la = () => { const c = m.soumis.find(q => q.type === 'appeler') ?? (m.ctl.etat().question?.type === 'mordre' ? undefined : m.ctl.etat().question ?? undefined); return c === undefined ? null : Math.hypot(c.x - s.x, c.y - s.y) <= marge ? 'appel' : 'ailleurs'; }, e = m.ctl.etat(), r = { porte: null, dit: la() ?? (e.loupe ? 'loupe' : e.feuille ? `feuille ${e.feuille.genre}` : e.message?.cle ?? e.refus?.raison ?? 'rien'), coups: 0, second: null };
   // (T2b-25) le bouton d'Appel de la fiche ouverte, tel qu'elle le montre : pressé, l'Appel part-il ici ?
   const L = lireLieu(lieu), presser = () => {
-    const f = feuilleDe(vue, m.ctl.etat().feuille, { notions: [...L.notions, ...(L.aides ?? [])], actes: L.actes, u1: true, ...(m.ctl.etat().sansAppelLibre === undefined ? null : { sansAppelLibre: m.ctl.etat().sansAppelLibre }) });
+    const { refusIci = null } = m.ctl.etat(), f = feuilleDe(vue, m.ctl.etat().feuille, lieu === 'eveil' ? { refusIci } : { notions: [...L.notions, ...(L.aides ?? [])], actes: L.actes, u1: true, refusIci });
     const b = [...(f?.decisions ?? []), f?.appel].find(d => d?.nom.startsWith('appel')); if (b === undefined) return 'non'; if (b.inactif) return 'gris'; m.ctl.bouton(b.nom); return la() === 'appel' ? 'ici' : b.nom === 'appelFlocon' ? 'flocon' : 'loin';
   };
   if (r.dit === 'appel') r.coups = 1;

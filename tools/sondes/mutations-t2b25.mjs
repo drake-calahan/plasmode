@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mutations du lot T2b-25, « un Appel visé sur le sol ne se perd plus dans une fiche » (docs/v2/s1/lot-t2b-20.md, § 16), sur le modèle de mutations-t2b24.mjs.
 // S : le doigt est-il sur le sol, à côté de ce que nomme la fiche (appel-ici.js, visee.js) ? B : son bouton, premier, grisé, et sa cause (appel-ici.js, hud.js). C : le contrôle le garde et le joue (controle.js).
 // G : la goutte marquée sur la carte (trace-ordres.js), que la fiche ne couvre pas (vue-feuille.js).
-// Relevé : docs/v2/s1/releves/t2b25-mutations.jsonl.
+// Relevé : docs/v2/s1/releves/t2b25-mutations.jsonl. Douze motifs remis à T2b-26 (décision 271 c) : le bouton n'est plus grisé sans Appel libre, mais là où le sol nu refuse.
 //
 // Usage : node tools/sondes/mutations-t2b25.mjs <copie> [--json] [--seules=S1,S2…]
 //         node tools/sondes/mutations-t2b25.mjs <dépôt> --verifier [--json]
@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const AI = 'src/interface/appel-ici.js', VI = 'src/interface/visee.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', TO = 'src/interface/trace-ordres.js', VF = 'src/interface/vue-feuille.js', ici = ['tests/appel-ici-t2b25.test.mjs'], douteux = ['tests/douteux-164.test.mjs'];
+const AI = 'src/interface/appel-ici.js', VI = 'src/interface/visee.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', TO = 'src/interface/trace-ordres.js', VF = 'src/interface/vue-feuille.js', ici = ['tests/appel-ici-t2b25.test.mjs'], nu = ['tests/appel-ici-t2b26.test.mjs'], douteux = ['tests/douteux-164.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // S : sur le sol, à côté de la chose
@@ -30,15 +30,15 @@ const MUTATIONS = [
   ['S11', 'un second Appel vers le flocon qu\'une épingle appelle déjà', AI, "=== gisementDe(vue, f.y * vue.W + f.x)) return null;", "=== -2) return null;", ici],
   ['S12', 'la peau d\'une rivale ne se voit qu\'à sa cellule', VI, 'if (etrangere(vue.proprio[y * W + x]) && ecart(w, x + 0.5, y + 0.5) <= PORTEE_PEAU) return true;', 'if (etrangere(vue.proprio[y * W + x]) && ecart(w, x + 0.5, y + 0.5) <= 0.5) return true;', ici],
   // B : le bouton
-  ['B1', 'le bouton vient après les autres', AI, 'decision: b, decisions: [b, ...(m.decisions ?? []).filter(d => d.nom !== a.nom)]', 'decision: m.decision, decisions: [...(m.decisions ?? []).filter(d => d.nom !== a.nom), b]', ici],
-  ['B2', 'sans Appel libre, il n\'est pas grisé', AI, 'sansAppelLibre ? { nom: a.nom, texte, inactif: true } : { nom: a.nom, texte }', '{ nom: a.nom, texte }', ici],
-  ['B3', 'la fiche ne dit pas pourquoi', AI, 'sansAppelLibre ? [causeBouton(', 'false ? [causeBouton(', ici],
-  ['B4', 'la cause vient après le reste', AI, 'texteRefus(COMMANDES.appeler, RAISONS.aucunJeton)), ...pourquoi]', 'texteRefus(COMMANDES.appeler, RAISONS.aucunJeton))].reduce((l, x) => [...pourquoi, x], [])', ici],
+  ['B1', 'le bouton vient après les autres', AI, 'decisions: [b, ...autres.filter(d => d.nom !== a.nom)]', 'decisions: [...autres.filter(d => d.nom !== a.nom), b]', ici],
+  ['B2', 'là où le sol nu refuse, il n\'est pas grisé (271 c ; avant : sans Appel libre)', AI, 'refusIci !== null ? { nom: a.nom, texte, inactif: true } : { nom: a.nom, texte }', '{ nom: a.nom, texte }', nu],
+  ['B3', 'la fiche ne dit pas pourquoi', AI, 'const cause = refusIci === null ? null', 'const cause = true ? null', nu],
+  ['B4', 'la cause vient après le reste', AI, 'cause === null ? pourquoi : [cause, ...pourquoi]', 'cause === null ? pourquoi : [...pourquoi, cause]', nu],
   ['B5', 'à côté d\'une colonie, son bouton s\'en va', AI, 'return { ...reste, ...elle, pourquoi:', 'return { ...reste, pourquoi:', ici],
   ['B15', 'à côté de [Appel ici], le bouton d\'une colonie ne dit pas où il va', AI, "appel ? { appel: { ...appel, nom: 'appelFlocon', texte: texteBouton('appelFlocon') } } : null", 'appel ? { appel } : null', ici],
-  ['B16', 'à côté d\'une colonie, [Appel ici] part à l\'aimant, dans son disque', AI, "f.genre === 'gisement' ? cibleAppel(vue, w.x, w.y, echelle, 0) : cible", 'cible', ici],
-  ['B6', 'le bouton d\'avant reste aussi, en double', AI, '(m.decisions ?? []).filter(d => d.nom !== a.nom)', '(m.decisions ?? [])', ici],
-  ['B7', 'l\'écran n\'apprend pas qu\'aucun Appel n\'est libre', HU, 'options.sansAppelLibre = e.sansAppelLibre === true;', 'options.sansAppelLibre = false;', ici],
+  ['B16', 'à côté d\'une colonie, [Appel ici] part à l\'aimant, dans son disque', AI, 'f.genre === \'gisement\' || ouvreSaColonie(', 'ouvreSaColonie(', ici],
+  ['B6', 'le bouton d\'avant reste aussi, en double', AI, '[b, ...autres.filter(d => d.nom !== a.nom)]', '[b, ...autres]', ici],
+  ['B7', 'l\'écran n\'apprend pas que le sol nu refuserait', HU, 'options.refusIci = e.refusIci ?? null;', 'options.refusIci = null;', nu],
   ['B8', 'la fiche ne porte pas le bouton', HU, 'return avecAppelIci(vue, feuille, feuilleJ2(vue, feuille, options), options);', 'return feuilleJ2(vue, feuille, options);', ici],
   ['B9', 'pendant qu\'elle attend une destination, la fiche du cœur garde l\'Appel', AI, "(f.cible === 'attente' ? null : appelDuSol(vue, f.sol ?? null))", 'appelDuSol(vue, f.sol ?? null)', ici],
   ['B10', 'un site n\'a pas [Appel ici]', AI, "'coeur', 'site', 'organe', 'gisement'", "'coeur', 'organe', 'gisement'", ici],
@@ -48,7 +48,7 @@ const MUTATIONS = [
   ['B14', 'une forme n\'a pas [Appel ici], comme avant', AI, "['structure', 'coeur', 'site'", "['coeur', 'site'", ici],
   // C : le contrôle
   ['C1', 'le doigt d\'avant reste, d\'une fiche à l\'autre', CT, 'solTouche = null; doigtSol = null;', 'solTouche = null;', ici],
-  ['C2', 'sans la notion Appel, le sol est gardé', CT, "doigtSol !== null && ouverte('appel');", 'doigtSol !== null;', ici],
+  ['C2', 'sans la notion Appel, le sol est gardé', CT, 'doigtSol !== null && (!j2 || ouverte(\'appel\'));', 'doigtSol !== null;', ici],
   ['C3', 'un toucher douteux est grisé aussi', CT, 'touche && solTouche.dabord !== true && surLeSol(', 'touche && surLeSol(', douteux],
   ['C4', 'le sol à côté d\'Azur ne passe pas devant', CT, '? { ...solTouche, premier: true } : solTouche;', '? solTouche : solTouche;', ici],
   ['C5', 'tout contre un bras, [Appel ici] reste derrière', CT, 'cible: c, flocon: -1, proche: true, premier }', 'cible: c, flocon: -1, proche: true }', ici],
@@ -56,10 +56,10 @@ const MUTATIONS = [
   ['C7', 'à côté de la croix, [Appel ici] reste derrière', CT, 'premier: aCote && surLeSol(', 'premier: false && surLeSol(', ici],
   ['C8', 'à côté d\'une épingle en route, le sol n\'est pas gardé', CT, 'return effet(() => { ouvrirAttendue(due); garderSol(w, camera.echelle); });', 'return effet(() => ouvrirAttendue(due));', ici],
   ['C9', 'le bouton d\'une fiche de ton corps ne répond pas', CT, "(feuille.sol?.premier === true && (feuille.genre !== 'gisement'", "(false && (feuille.genre !== 'gisement'", ici],
-  ['C10', 'grisé, il répond quand même', CT, 'if (sansAppelIci()) return refuserIci(COMMANDES.appeler, RAISONS.aucunJeton);', '', ici],
-  ['C11', 'toute fiche est grisée sans Appel libre', CT, 'feuille?.sol?.premier === true && sortAppel() === null;', '(feuille?.sol ?? null) !== null && sortAppel() === null;', ici],
-  ['C12', 'un Appel qui revient grise le bouton', CT, 'feuille?.sol?.premier === true && sortAppel() === null;', 'feuille?.sol?.premier === true && libres() <= 0;', ici],
-  ['C13', 'le presser pendant l\'attente d\'une destination envoie l\'Appel', CT, 'const s = appelDeFiche(vue, feuille);', 'const s = appelDeFiche(vue, { sol: feuille.sol });', ici],
+  ['C10', 'grisé, il répond quand même', CT, 'const non = refusIci(); if (non !== null) {', 'const non = refusIci(); if (false) {', nu],
+  ['C11', 'toute fiche est grisée quand le sol nu refuserait', CT, 'vue === null || feuille?.sol?.premier !== true ? null : appelDeFiche(vue, feuille), c =', 'vue === null || !feuille?.sol ? null : appelDeFiche(vue, feuille), c =', ici],
+  ['C12', 'un Appel qui revient grise le bouton', CT, 'return sort === null && !appelsQuiRestent() ? SANS_APPEL : null;', 'return libres() <= 0 ? SANS_APPEL : null;', ici],
+  ['C13', 'le presser pendant l\'attente d\'une destination envoie l\'Appel', CT, 'const s = vue === null || feuille === null ? null : appelDeFiche(vue, feuille); if (s === null || s.nom !== nom) return false;', 'const s = vue === null || feuille === null ? null : appelDeFiche(vue, { sol: feuille.sol }); if (s === null || s.nom !== nom) return false;', ici],
   ['C14', 'à côté d\'une colonie, son bouton ne répond plus', CT, "(feuille.sol?.premier === true && (feuille.genre !== 'gisement' || nom === 'appel'))", 'feuille.sol?.premier === true', ici],
   ['C15', 'la colonie touchée sur son disque perd son [Appel]', CT, "nom !== (feuille?.sol?.premier === true ? 'appelFlocon' : 'appel')", "nom !== 'appelFlocon'", ici],
   // G : la goutte

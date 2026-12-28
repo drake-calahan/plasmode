@@ -3,7 +3,7 @@
 // L'étape se lit dans l'adresse (&etape=...), chacune tient en moins de 2 minutes :
 //   depart          la page démarre sans erreur, la carte de titre, puis la goutte après [Commencer]
 //   j1-19           J1-19 par vrais événements : à la souris (1 280 × 720), ou au toucher avec &doigt (823 × 707,
-//                   densité 2) ; captures à 0, 60, 180 et 360 s (ou sur la carte de fin) : vue simple, lentille Flux,
+//                   densité 2 ; (T2b-26) &doigt=390x844, une autre taille) ; captures à 0, 60, 180 et 360 s (ou sur la carte de fin) : vue simple, lentille Flux,
 //                   carte de lecture
 //   j1-05b          J1-05b : les parties de J1-05a (Éveil, scripté, graines 1 à 3) rejouées par journal en mode banc,
 //                   sauvegardées au tic 2 000, reprises dans une page neuve, menées à 4 800 tics
@@ -73,9 +73,9 @@ export default async (a) => {
   }
 
   if (etape === 'j1-19') {
-    const nom = doigt ? 'doigt' : 'souris';
+    const nom = doigt ? 'doigt' : 'souris', [largeur, hauteur] = (ici.searchParams.get('doigt') || '823x707').split('x').map(Number);
     if (doigt) {
-      await a.send('Emulation.setDeviceMetricsOverride', { width: 823, height: 707, deviceScaleFactor: 2, mobile: true });
+      await a.send('Emulation.setDeviceMetricsOverride', { width: largeur, height: hauteur, deviceScaleFactor: 2, mobile: true });
       await a.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     } else await a.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     // une partie neuve : la carte de titre, [Commencer]
