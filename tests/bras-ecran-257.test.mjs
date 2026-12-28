@@ -58,6 +58,10 @@ test('257 : aucun toucher sur ton corps relié ne pose un Appel, sauf sur un flo
     const vide = jouer({ gisements: [F0, { ...F1, y: 66, reste: 0 }, { ...F1, numero: 2, y: 76 }], epingles: [{ numero: 3, x: 64, y: 78, t0: 100 }] }, [64, 66]); assert.deepEqual([vide.soumis, resume(vide)], [[], 'feuille branche'], `${largeur}, vide`);
     // un trou d'une cellule dans le bras : avant, un Appel partait au milieu du trou
     const trou = [...TRONC, ...segment(64, 53, 64, 58), [63, 59], [65, 59], [63, 60], [65, 60], [63, 61], [65, 61], ...segment(64, 62, 64, 70)], t = jouer({ corps: trou }, [63, 60]); assert.deepEqual([t.soumis, resume(t)], [[], 'feuille branche'], `${largeur}, trou`);
+    if (genre === 'souris') continue;
+    // un trou étroit entre deux bras, sous un doigt : cet Appel-là s'offre sur la feuille du bras, et part au milieu du trou, pas sous le doigt (mutation R3 de la table 157)
+    const bras2 = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(52, 49, 52, 30), ...segment(53, 30, 66, 30), ...segment(66, 31, 66, 48)], e = jouer({ corps: bras2, gisements: [F0] }, [66, 48]);
+    assert.deepEqual([e.soumis, resume(e), e.noms().includes('appel')], [[], 'feuille branche', true], `${largeur}, trou étroit`); assert.ok(e.ctl.bouton('appel')); assert.deepEqual(e.soumis, [{ type: 'appeler', x: 66, y: 50, typeAppel: 'etendue' }], `${largeur}, au milieu du trou`);
   }
 });
 

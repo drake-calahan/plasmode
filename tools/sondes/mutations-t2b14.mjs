@@ -21,7 +21,7 @@ const MUTATIONS = [
   ['P2', 'ils la fuient comme la carte, au bout d\'une seconde de jeu, et la partie est en pause', SI, 'if (s.ordres && s.ordres.apercu) centre(s.ordres.bulle);   // (T2b-14) l\'étiquette d\'un aperçu passe d\'abord, comme un panneau : la partie est en pause, un signe dessous ne s\'en irait jamais\n    panneaux = reserves.n;', 'panneaux = reserves.n; if (s.ordres && s.ordres.apercu) centre(s.ordres.bulle);', ape],
   ['P3', 'ils fuient aussi le mot d\'une visée, qui suit la souris', SI, 'if (s.ordres && s.ordres.apercu) centre', 'if (s.ordres && s.ordres.bulle) centre', ape],
   ['P4', 'le prix d\'une Poussée ne passe pas d\'abord', TO, 'q1.texte, false, camera, mesurer); o.bulle = t.bulle; o.apercu = true;', 'q1.texte, false, camera, mesurer); o.bulle = t.bulle;', ape],
-  ['P5', 'la place du cœur ne passe pas d\'abord', TO, 'BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.apercu = true;', 'BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle;', ape],
+  ['P5', 'la place du cœur ne passe pas d\'abord', TO, 'mesurer); o.bulle = t.bulle; o.apercu = true; o.yVise = p.y;\n  }\n  if (parti', 'mesurer); o.bulle = t.bulle; o.yVise = p.y;\n  }\n  if (parti', ape],   // (motif refondu, T2b-20)
   ['P6', 'l\'aperçu fermé, le mot d\'une visée passe encore d\'abord', TO, 'o.bulle = null; o.apercu = false;', 'o.bulle = null;', ape],
   // A : après une vraie coupe
   ['A1', '« Pas de coupe » juste après une coupe (la forme d\'avant)', RE, 'org === coupePar && t - coupeA < APRES_COUPE', 'false', cou],

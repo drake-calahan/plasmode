@@ -89,7 +89,7 @@ const MUTATIONS = [
   ['R6', 'la flèche se pose sous un panneau', RP, 'if (q !== null && q !== undefined && b.x < q.x + q.l && q.x < b.x + b.l && b.y < q.y + q.h && q.y < b.y + b.h) return false; }', '}', rep],
   ['R7', 'la flèche sort de l\'écran', RP, 'if (b.x < MARGE || b.y < MARGE || b.x + b.l > L - MARGE || b.y + b.h > H - MARGE) return false;', '', rep],
   ['R8', 'hors de sa place, elle ne montre plus la sortie', RP, 'o.ux = (x - o.x) / d; o.uy = (y - o.y) / d; return o; }', 'return o; }', rep],
-  ['R9', 'la brèche sous un panneau, la flèche fait comme si elle y était', RP, '&& !dessous(x, y, durs)) for', '&& true) for', rep],
+  ['R9', 'la brèche sous un panneau, la flèche fait comme si elle y était', RP, 'libre = vue && !dessous(x, y, durs)', 'libre = vue', rep],   // (motif refondu, T2b-20)
   ['R10', 'ton cœur n\'a plus son signe', RP, 'if (coeurs.length > 0) tracerPastille(', 'if (false) tracerPastille(', rep],
   ['R11', 'un second cœur prend le signe', RP, 'coeurs.push(boite); break;', 'coeurs.push(boite);', rep],
   ['R12', 'un cœur qui naît porte le signe', RP, 'if (T[b + CO_X] < 0 || (T[b + CO_REPU] & REPU_PROVISOIRE) !== 0) continue;', 'if (T[b + CO_X] < 0) continue;', rep],

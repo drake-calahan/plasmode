@@ -145,7 +145,7 @@ const MUTATIONS = [
   ['N19', 'à la reprise, le flocon du départ perd son nom', GA, 'duDepart = lieu?.find(f => f.depart)?.numero ?? VIDE;', 'duDepart = VIDE;', noms],
   ['N20', 'la page ne passe pas les flocons du lieu', PR, 'const ressenti = creerRessenti(lieuEcran);', 'const ressenti = creerRessenti();', noms],
   ['N21', 'la page ne sait pas lequel est riche', PG, 'riche: classeDe((g.parCellule ?? 0) * cases(g.rayon)) === 2', 'riche: false', noms],
-  ['N22', 'la bande d\'un aperçu chasse la flèche', RE, 'if (bande !== null && etait && enPlace(entree.sortie, camera, entree.largeur, entree.hauteur)) { fleche.vue = true; return; }', '', noms],
+  ['N22', 'la bande d\'un aperçu chasse la flèche', RE, 'if (bande !== null && etait && enPlace(entree.sortie, camera, entree.largeur, entree.hauteur)) { fleche.vue = true; garder(entree.sortie, camera); return; }', '', noms],   // (motif refondu, T2b-20)
   ['N23', 'la carte déplacée, la bande la chasse', RE, 'if (durs[k] !== bande) sansBande.push(durs[k]);', 'sansBande.push(durs[k]);', noms],
   ['N24', 'elle garde sa place sur l\'écran quand la carte bouge', RE, 'mise.cx === c.cx && mise.cy === c.cy && mise.echelle === c.echelle && ', '', noms],
   ['N25', 'la page ne dit pas quelle place est celle de l\'aperçu', PR, 'entreeReperes.bande = etat.fantome ? d.bande : null;', '', noms],

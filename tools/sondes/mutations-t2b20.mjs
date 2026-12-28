@@ -40,6 +40,8 @@ const MUTATIONS = [
   ['H18', 'un refus s\'écrit sur les puces', EC, ' || refusPuces !== d.places.puces.y', '', fiches],
   ['H19', 'le titre d\'une fiche se tait', EC, "if (auDoigt) texte(ficheTitre, m.feuille.vu[0]);", '', fiches],
   ['H20', 'une fiche sans bouton ne montre que ce que la rangée laisse', FD, 'Math.min(q.contenu, FICHE_BASSE)', '0', fiches],
+  ['H21', 'à l\'Éveil, les parties de la fiche s\'étirent côte à côte', FD, '.hud .feuille:not([data-forme]) { flex-direction: column; gap: 8px; }', '', fiches],
+  ['H22', 'à l\'Éveil, elle ne fait pas le tour de la pause', FD, '.hud .feuille:not([data-forme])[data-trou="1"] { padding-right: calc(14px + var(--trou-l)); }', '', fiches],
   // F : fermer une fiche n'envoie pas un bras où le joueur n'a rien visé (254 b 2)
   ['F1', 'fermer sur une tache floue appelle', CT, 'return cible === null ? null : { cible, nette: montre(cible) };', "return cible === null ? null : { cible, nette: cible.typeAppel === 'gisement' || tacheDe(vue, i) >= 0 };", fermer],
   ['F2', 'fermer sur un flocon vide appelle', CT, 'return g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0; };', 'return g >= 0; };', fermer],

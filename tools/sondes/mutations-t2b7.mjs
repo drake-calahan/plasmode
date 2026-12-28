@@ -89,7 +89,7 @@ const MUTATIONS = [
   ['I5', 'sur sa feuille, pas d\'Appel au cœur', CO, 'surSonCoeur(vue, feuille.org, feuille.x, feuille.y)) feuille.sol =', 'false) feuille.sol =', geste],
   ['I6', 'son cœur marche, la feuille reste', CO, '    if (suivi !== null && (suivi.x !== feuille.x || suivi.y !== feuille.y)) feuille = { ...feuille, ...suivi };\n', '', geste],
   ['I7', 'à ta merci, l\'Appel au cœur est offert', VS, 'vue.proprio[i] !== org || aTaMerci(vue, org) ? null', 'vue.proprio[i] !== org ? null', geste],
-  ['I8', 'l\'Appel qui attend part où il était', CO, '    const { x, y, typeAppel, ordre, jalons: js, dabord } = auCoeur(c);', '    const { x, y, typeAppel, ordre, jalons: js, dabord } = c;', geste],
+  ['I8', 'l\'Appel qui attend part où il était', CO, 'const c = auCoeur(q); if (!soumettre(', 'const c = q; if (!soumettre(', geste],   // (motif refondu, T2b-20)
   ['I9', 'la Morsure qui attend part où il était', CO, 'h = d.coeur === true ? coeurVu(v, d.cible) : null', 'h = null', geste],
   ['I10', 'l\'aperçu de la Morsure offre l\'Appel d\'à côté', CO, '    if (r.type === \'mordre\' && surSonCoeur(vue, r.cible, r.x, r.y)) return {', '    if (r.type === \'jamais\') return {', geste],
   ['I11', 'trop loin, l\'Appel va à côté', CO, 'const coeur = surSonCoeur(vue, fantome.cible, fantome.x, fantome.y), c = coeur', 'const coeur = false, c = coeur', geste],
