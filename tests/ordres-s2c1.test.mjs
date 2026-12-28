@@ -68,7 +68,7 @@ test('160 (a), 161 : prendJeton compte tout ordre qui prend un jeton — Appel, 
 const C = COMMANDES, R = RAISONS;
 const GESTES = {
   'glisser du corps à une cible': b => b.glisser(DEPART, TACHE),
-  'toucher un flocon ou une tache': b => b.clic(TACHE),
+  'toucher une tache': b => b.clic(TACHE),
   'toucher le sol nu': b => b.clic(NU),
   'toucher une épingle': b => b.clic(EPINGLE),
   'glisser gauche de la souris, hors du corps': b => b.glisser(VIDE_GLISSE, NU),
@@ -105,8 +105,10 @@ const TABLE = {
     lame: [[], 'apercu', null], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
     relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
-  'toucher un flocon ou une tache': {
-    repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', null], loupe: [[A(TACHE)], 'repos', null], apercu: [[], 'repos', 'apercuFerme'],
+  // (refondu, décision 254 b 2, lot T2b-20 : le toucher qui ferme n'appelle que sur un flocon montré ; sur la tache il ferme et le dit. Forme d'avant : « feuille » et « loupe » posaient l'Appel sur la tache,
+  // « question » y reprenait sa cible ; ici comme à la croix du clavier. Le flocon, lui : tests/fermer-t2b20.test.mjs)
+  'toucher une tache': {
+    repos: [[A(TACHE)], 'repos', null], feuille: [[], 'repos', 'feuilleFermee'], question: [[], 'repos', 'questionFermee'], loupe: [[], 'repos', 'feuilleFermee'], apercu: [[], 'repos', 'apercuFerme'],
     lame: [[], 'repos', 'lameRangee'], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
     relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
@@ -179,7 +181,7 @@ const TABLE = {
     relier: [[], 'repos', null], bras: [[], 'repos', 'relierRange'], coeur: [[], 'repos', null],
   },
   'C puis Entrée sur la tache': {
-    repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', null], loupe: [[A(TACHE)], 'repos', null], apercu: [[{ type: 'pousser', epingle: 3 }], 'repos', null],
+    repos: [[A(TACHE)], 'repos', null], feuille: [[], 'repos', 'feuilleFermee'], question: [[], 'repos', 'questionFermee'], loupe: [[], 'repos', 'feuilleFermee'], apercu: [[{ type: 'pousser', epingle: 3 }], 'repos', null],
     lame: [[], 'lame', null], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[route([...JALONS.slice(0, 2), TACHE])], 'repos', null], pioche: [[], 'pioche', null],
     relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },

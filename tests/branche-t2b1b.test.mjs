@@ -45,6 +45,17 @@ function juger(s, cellules, bras, ou) {
   const B = new Set(bras.map(s.i)); assert.ok(cellules.every(i => B.has(i)), `${ou} : hors du bras`); assert.ok(cellules.length >= bras.length - 2, `${ou} : ${cellules.length} cellules sur ${bras.length}`);
 }
 
+/** (refondu, décision 257 : à l'écran aussi, le bras qui sert ouvre sa feuille. Forme d'avant, partout où l'on attend 'vif' ici : « repos », et « C'est ton corps… ») Le bras touché, comme l'écran le voit. */
+const lu = b => (resume(b) !== 'feuille branche' ? resume(b) : b.etat().feuille.vif ? 'vif' : 'mort');
+/**
+ * (refondu, décision 257, lot T2b-20 : un bras qui sert se rétracte aussi, de l'endroit touché et non de sa fourche. Forme d'avant, partout où `vif` sert ici : « 18, et rien ne part ».) Le bras de la cellule `c` est-il
+ * vivant ? Rendu, l'endroit touché porte le premier rang ; un bras mort le porte à sa fourche. La scène est remise comme avant.
+ */
+function vif(m, [x, y], ou) {
+  const i = y * m.L + x, avant = rendues(m), e = commander(m, { type: 'rendre', x, y }); assert.deepEqual(e.map(q => q.type), ['retracte'], ou); assert.equal(m.rendue[i], 1, `${ou} : de l'endroit touché`);
+  for (const j of rendues(m)) if (!avant.includes(j)) m.rendue[j] = 0;
+}
+
 test('T2b-1b, 5 : touché n\'importe où, un bras qui ne mène à rien se rétracte tout entier, jusqu\'à la fourche ; retracte le dit ; déjà rentré, 18', () => {
   for (const c of [[40, 31], [40, 38], [40, 46], [39, 49], [41, 47]]) {
     const s = scene(), m = s.monde, e = commander(m, { type: 'rendre', x: c[0], y: c[1] });
@@ -54,8 +65,8 @@ test('T2b-1b, 5 : touché n\'importe où, un bras qui ne mène à rien se rétra
   }
 });
 
-test('T2b-1b, 5 : un bras qui mène à un flocon où il reste à manger, à une épingle, à un cœur, ou au bout d\'un Relier ne se rétracte pas ; le flocon épuisé, l\'épingle levée, si', () => {
-  const refuse = (s, c, ou) => { const m = s.monde, avant = rendues(m).length, e = commander(m, { type: 'rendre', x: c[0], y: c[1] }); assert.deepEqual([e.map(q => q.code), rendues(m).length], [[18], avant], ou); };
+test('T2b-1b, 5 : un bras qui mène à un flocon où il reste à manger, à une épingle, à un cœur, ou au bout d\'un Relier n\'est pas mort : il ne part que de l\'endroit touché ; le flocon épuisé, l\'épingle levée, il part entier', () => {
+  const refuse = (s, c, ou) => vif(s.monde, c, ou);
   refuse(scene({ flocons: [[60, 28, true], [40, 48, true]] }), [40, 38], 'flocon');
   const vide = scene({ flocons: [[60, 28, true], [40, 48, false]] }); commander(vide.monde, { type: 'rendre', x: 40, y: 38 }); juger(vide, rendues(vide.monde), BRAS, 'flocon épuisé');
   const e = scene(); commander(e.monde, { type: 'appeler', x: 40, y: 58, typeAppel: 'etendue' }); assert.equal(e.org.etat.intentions.length, 1); refuse(e, [40, 38], 'épingle');
@@ -66,42 +77,45 @@ test('T2b-1b, 5 : un bras qui mène à un flocon où il reste à manger, à une 
   const r = scene({ corps: [...TRONC, ...BRAS, ...segment(56, 29, 56, 49)] }); assert.deepEqual(commander(r.monde, { type: 'appeler', ordre: 'relier', x: 41, y: 48, x2: 56, y2: 48 }).filter(q => q.type === 'refus'), []); refuse(r, [40, 38], 'Relier');
   // son autre bras, et ce qu'il a déjà poussé du passage, mènent au passage ; sans l'ordre, les mêmes cellules se rentrent
   refuse(r, [56, 38], 'l\'autre bout du Relier'); const t = r.org.etat.intentions[0], pousse = t.chemin.slice(1, -1).slice(0, 7); poser(r.monde, r.org, pousse.map(i => [i % r.monde.L, Math.floor(i / r.monde.L)])); composerCorps(r.monde, r.org);
-  refuse(r, [pousse[6] % r.monde.L, Math.floor(pousse[6] / r.monde.L)], 'le passage'); commander(r.monde, { type: 'rappeler', epingle: 1 }); assert.deepEqual(commander(r.monde, { type: 'rendre', x: 56, y: 38 }).map(q => q.type), ['retracte']);
+  refuse(r, [pousse[2] % r.monde.L, Math.floor(pousse[2] / r.monde.L)], 'le passage');   // (257 : pousse[6], son bout, recule pour tenir cinq cellules)
+  commander(r.monde, { type: 'rappeler', epingle: 1 }); assert.deepEqual(commander(r.monde, { type: 'rendre', x: 56, y: 38 }).map(q => q.type), ['retracte']);
 });
 
 test('T2b-1b, 5 : le bras qui mène à une épingle est le plus proche en chemin, murs contournés, pas à vol d\'oiseau ; une part détachée, plus près, n\'y mène pas ; l\'écran le voit pareil', () => {
   const MUR = segment(42, 31, 80, 31), essai = o => { const s = scene({ murs: MUR, ...o }); commander(s.monde, { type: 'appeler', x: 54, y: 34, typeAppel: 'etendue' }); assert.equal(s.org.etat.intentions.length, 1); return s; };
-  const s = essai({}); assert.deepEqual([commander(s.monde, { type: 'rendre', x: 40, y: 31 }).map(e => e.code), rendues(s.monde).length], [[18], 0]);
-  const d = essai({ corps: [...TRONC, ...BRAS, [54, 40], [55, 40]] }); assert.deepEqual([commander(d.monde, { type: 'rendre', x: 40, y: 31 }).map(e => e.code), rendues(d.monde).length], [[18], 0], 'la part détachée');
+  const s = essai({}); vif(s.monde, [40, 31], 'murs contournés');
+  const d = essai({ corps: [...TRONC, ...BRAS, [54, 40], [55, 40]] }); vif(d.monde, [40, 31], 'la part détachée');
   assert.deepEqual(commander(essai({ murs: [] }).monde, { type: 'rendre', x: 40, y: 31 }).map(e => e.type), ['retracte'], 'sans mur');
-  const voir = (mur, plus = []) => { const b = banc({ notions: TOUT, monde: monde({ corps: [...CORPS, ...MORT, ...plus], epingles: [{ numero: 3, x: 72, y: 57, t0: 100 }] }) }); if (mur) for (const [x, y] of segment(66, 54, 90, 54)) b.vue.proprio[y * 104 + x] = 255; b.clic([64, 55]); return resume(b); };
-  assert.deepEqual([voir(false), voir(true), voir(true, [[72, 60], [73, 60]])], ['feuille branche', 'repos', 'repos']);
+  const voir = (mur, plus = []) => { const b = banc({ notions: TOUT, monde: monde({ corps: [...CORPS, ...MORT, ...plus], epingles: [{ numero: 3, x: 72, y: 57, t0: 100 }] }) }); if (mur) for (const [x, y] of segment(66, 54, 90, 54)) b.vue.proprio[y * 104 + x] = 255; b.clic([64, 55]); return lu(b); };
+  assert.deepEqual([voir(false), voir(true), voir(true, [[72, 60], [73, 60]])], ['mort', 'vif', 'vif']);
 });
 
 // (à La lampe, graines 12 et 14, un bras rentré au début de sa Poussée : une cellule naissait encore à son bout, quatre tics après l'ordre, et se retrouvait seule
 // cent tics plus tard ; la Poussée compte ses pas, l'attrait d'une épingle ses distances : elles ne partent pas toujours du même bras)
 test('T2b-1b, 5 : un bras que ta Poussée allonge mène quelque part, même si son épingle est plus près d\'ailleurs ; la Poussée finie ou son épingle levée, il se rentre ; l\'écran le voit pareil', () => {
   const essai = pousse => { const s = scene({ murs: segment(42, 31, 80, 31) }), m = s.monde; s.org.etat.coeurs[0].tresor[0] = 30; commander(m, { type: 'appeler', x: 54, y: 34, typeAppel: 'etendue' }); if (pousse) assert.deepEqual(commander(m, { type: 'pousser', epingle: 1 }).map(e => e.type), ['poussee']); return s; };
-  const bas = (s, ou) => { assert.deepEqual(commander(s.monde, { type: 'rendre', x: 40, y: 44 }).map(e => e.type), ['retracte'], ou); const r = rendues(s.monde); assert.ok(r.length > 10 && r.every(i => Math.floor(i / 90) > 34), `${ou} : ${r.length}`); };
+  // (257, lot T2b-20) mort, il part de plus haut que l'endroit touché, le rang 44 ; vivant, de l'endroit touché. Forme d'avant : le compte seul, qu'un bras vivant rend aussi
+  const bas = (s, ou) => { assert.deepEqual(commander(s.monde, { type: 'rendre', x: 40, y: 44 }).map(e => e.type), ['retracte'], ou); const r = rendues(s.monde), rang = i => Math.floor(i / 90); assert.ok(r.length > 10 && r.every(i => rang(i) > 34) && r.some(i => rang(i) < 44), `${ou} : ${r.length}`); };
   bas(essai(false), 'sans Poussée');
   const s = essai(true), m = s.monde, p = m.etatJ2.poussees.find(q => q.org === 1); assert.ok(m.voisin.slice(0, 8).some(d => s.i([41, 47]) === p.chemin[0] + d || s.i([41, 48]) === p.chemin[0] + d), 'elle part du bout du bras');
-  const refuse = () => assert.deepEqual([commander(m, { type: 'rendre', x: 40, y: 44 }).map(e => e.code), rendues(m).length], [[18], 0]); refuse();
+  const refuse = () => vif(m, [40, 44], 'la Poussée'); refuse();
   // une cellule de plus sur le chemin, que la ligne ne compte qu'au pas suivant ; le chemin fait, la Poussée finie
   poser(m, s.org, [[p.chemin[0] % 90, Math.floor(p.chemin[0] / 90)]]); composerCorps(m, s.org); refuse(); m.tic = p.fin; bas(s, 'la Poussée finie');
   const fait = essai(true), q = fait.monde.etatJ2.poussees.find(x => x.org === 1); q.n = q.faites = 1; bas(fait, 'son chemin fait');
-  const l = essai(true); commander(l.monde, { type: 'rappeler', epingle: 1 }); assert.deepEqual(commander(l.monde, { type: 'rendre', x: 40, y: 31 }).map(e => e.type), ['retracte'], 'son épingle levée');
+  const l = essai(true); commander(l.monde, { type: 'rappeler', epingle: 1 }); assert.deepEqual(commander(l.monde, { type: 'rendre', x: 40, y: 44 }).map(e => e.type), ['retracte'], 'son épingle levée'); juger(l, rendues(l.monde), BRAS, 'son épingle levée : tout le bras');
   // l'écran : le chemin de la Poussée dans la trame (champ 54), sa prochaine cellule touche le bout du bras, sa dernière le tronc, comme son épingle
-  const suite = [[66, 70], [67, 70], [74, 56]].map(([x, y]) => y * 104 + x), voir = (n, faites, epingle = 3) => { const b = banc({ notions: TOUT, monde: monde({ epingles: [{ numero: 3, x: 72, y: 57, t0: 100 }], s1: { cheminsPoussee: [[epingle, n, faites, 750, 0, 60, 0, 0, ...suite]] } }) }); b.clic([64, 60]); return resume(b); };
-  assert.deepEqual([voir(3, 0), voir(3, 2), voir(3, 3), voir(0, 0), voir(3, 0, 4)], ['repos', 'feuille branche', 'feuille branche', 'feuille branche', 'feuille branche']);
+  const suite = [[66, 70], [67, 70], [74, 56]].map(([x, y]) => y * 104 + x), voir = (n, faites, epingle = 3) => { const b = banc({ notions: TOUT, monde: monde({ epingles: [{ numero: 3, x: 72, y: 57, t0: 100 }], s1: { cheminsPoussee: [[epingle, n, faites, 750, 0, 60, 0, 0, ...suite]] } }) }); b.clic([64, 60]); return lu(b); };
+  assert.deepEqual([voir(3, 0), voir(3, 2), voir(3, 3), voir(0, 0), voir(3, 0, 4)], ['vif', 'mort', 'mort', 'mort', 'mort']);
 });
 
-test('T2b-1b, 5 : la fourche — un bras mort sur un bras qui sert ne prend que lui ; deux bouts morts d\'un même bras partent ensemble ; une boucle, le tronc, une part détachée, le sol, un moignon : 18', () => {
+test('T2b-1b, 5 : la fourche — un bras mort sur un bras qui sert ne prend que lui ; deux bouts morts d\'un même bras partent ensemble ; une boucle, une part détachée, le sol, un moignon : 18', () => {
   const petit = segment(41, 40, 52, 40), s = scene({ corps: [...TRONC, ...BRAS, ...petit], flocons: [[60, 28, true], [40, 48, true]] });
   commander(s.monde, { type: 'rendre', x: 46, y: 40 }); juger(s, rendues(s.monde), petit, 'le bras mort du bras qui sert');
   const d = scene({ corps: [...TRONC, ...BRAS, ...petit] }); commander(d.monde, { type: 'rendre', x: 46, y: 40 }); juger(d, rendues(d.monde), [...BRAS, ...petit], 'les deux bouts');
   // un bras large de deux cellules se coupe aussi
   const large = [...segment(40, 29, 40, 46), ...segment(41, 29, 41, 46)], g = scene({ corps: [...TRONC, ...large] }); commander(g.monde, { type: 'rendre', x: 41, y: 40 }); juger(g, rendues(g.monde), large, 'large de deux');
-  const non = [['boucle', { corps: [...TRONC, ...segment(40, 29, 40, 48), ...segment(41, 48, 50, 48), ...segment(50, 29, 50, 47)] }, [40, 38]], ['tronc', {}, [30, 28]], ['détaché', { corps: [...TRONC, ...segment(40, 32, 40, 46)] }, [40, 38]], ['hors du lieu', {}, [130, 37]], ['sol', {}, [45, 40]], ['hors', {}, [-3, 400]], ['moignon', { corps: [...TRONC, ...segment(40, 29, 40, 32)] }, [40, 31]]];
+  const non = [['boucle', { corps: [...TRONC, ...segment(40, 29, 40, 48), ...segment(41, 48, 50, 48), ...segment(50, 29, 50, 47)] }, [40, 38]], ['détaché', { corps: [...TRONC, ...segment(40, 32, 40, 46)] }, [40, 38]], ['hors du lieu', {}, [130, 37]], ['sol', {}, [45, 40]], ['hors', {}, [-3, 400]], ['moignon', { corps: [...TRONC, ...segment(40, 29, 40, 32)] }, [40, 31]]];
+  vif(scene().monde, [30, 28], 'le tronc');
   for (const [ou, o, [x, y]] of non) { const q = scene(o), avant = JSON.stringify({ ...instantane(q.monde), evenements: null }); assert.deepEqual(commander(q.monde, { type: 'rendre', x, y }).map(e => [e.type, e.code]), [['refus', 18]], ou); assert.equal(rendues(q.monde).length, 0); assert.ok(avant.length > 0); }
 });
 
@@ -125,7 +139,8 @@ test('T2b-1b, 5 : l\'écran voit la même branche que la règle, cellule par cel
     for (let a = 0; a < org.n; a += 3) {
       const i = org.liste[a], x = i % M.L, y = Math.floor(i / M.L), r = brancheMorte(v, x, y), avant = rendues(M);
       const e = commander(M, { type: 'rendre', x, y }), code = e.map(q => q.type)[0];
-      if (code === 'refus') { vives++; assert.equal(r, null, `${tic}, (${x}, ${y})`); } else { mortes++; assert.deepEqual([...r].sort((p, q) => p - q), rendues(M), `${tic}, (${x}, ${y})`); }
+      // (décision 257 : un bras vivant part aussi ; ses cellules à l'écran : tests/bras-vivant-257.test.mjs. Forme d'avant : « if (code === 'refus') », et nul bras lu à l'écran)
+      if (code === 'refus' || r === null) { vives++; assert.equal(r, null, `${tic}, (${x}, ${y})`); } else { mortes++; assert.deepEqual([...r].sort((p, q) => p - q), rendues(M), `${tic}, (${x}, ${y})`); }
       for (const j of rendues(M)) if (!avant.includes(j)) M.rendue[j] = 0;
     }
     assert.ok(vives > 5); if (tic === 4140) assert.ok(mortes > 5, `${mortes}`);
@@ -142,7 +157,8 @@ test('T2b-1b, 5 : l\'aperçu montre les cellules qui partent, les compte et dit 
   assert.deepEqual([...new Set(attendu.map(i => v.fantome[i] & 3))], [2]); const ligne = net(texteFantome(v, { type: 'rendre', x: 28, y: 61 }));
   // (premier jet : « 26 cellules se rétractent : 11 S pour ton corps en 3 pouls ») (T3-2) Elle ouvre l'aperçu, et aucun des quatre termes du pouls ne la précède : « Pertes : 3 S de plus » comptait la chair qui brûle en fondant pendant le
   // premier pouls, déjà ôtée de ces 11 S. Forme d'avant : « Rétracter · Pertes : 3 S de plus », puis « 26 cellules rendent 11 S en 18 s » dessous
-  const effet = `Rétracter : ${attendu.length} cellules te rendent ${Math.round(A[AA_K1] / 1000)} S en 18 s`; assert.ok(ligne === effet || ligne.startsWith(`${effet}\n`), ligne); assert.doesNotMatch(ligne, /Pertes|Revenu|Entretien|ton sucre ne change pas/); assert.ok(effet.length <= 50, effet); const B = new Set(attendu); let autres = 0; for (let i = 0; i < v.N; i++) if ((v.fantome[i] & 1) === 1 && v.proprio[i] === 1 && !B.has(i)) autres++;
+  // (réunion de T2b-20 et T3-5 : le côté de 257 b, et « reviennent dans ton corps » de 254 c 4. Mesuré à 390 px par T3-5 : l'aperçu laisse 263 px au texte, 526 px sur deux lignes. Forme d'avant : « Rétracter : 26 cellules te rendent 11 S en 18 s », en 50 signes au plus)
+  const effet = `Rétracter : ${attendu.length} cellules au-dessous de ton cœur, ${Math.round(A[AA_K1] / 1000)} S reviennent dans ton corps en 18 s`; assert.ok(ligne === effet || ligne.startsWith(`${effet}\n`), ligne); assert.doesNotMatch(ligne, /Pertes|Revenu|Entretien|ton sucre ne change pas/); const B = new Set(attendu); let autres = 0; for (let i = 0; i < v.N; i++) if ((v.fantome[i] & 1) === 1 && v.proprio[i] === 1 && !B.has(i)) autres++;
   assert.equal(Number(/meurent : (\d+) à toi/.exec(ligne)?.[1] ?? 0), autres, ligne); assert.ok(autres < 5, `${autres}`); conforme(ligne.split('\n')[0]);
   // ce que le corps garde de plus que le bras n'ait brûlé : la matière du bras, moins ce que la fonte brûle (cumul pertes), relevée dans le monde
   const c0 = org.P.composition[0], de = i => c0 * M.m[i], m0 = attendu.reduce((s, i) => s + de(i), 0); soumettreJoueur(P, { type: 'rendre', x: 28, y: 61 }); for (let k = 0; k < 180; k++) avancerPartie(P, 1);
@@ -206,12 +222,12 @@ test('T2b-1b, 5 : toucher un bras mort ouvre sa feuille aux trois tailles — se
   }
 });
 
-test('T2b-1b, 5 : le bras qui sert garde sa réponse — « C\'est ton corps… » — ; un lieu sans Rendre aussi ; l\'appui long atteint le bras mort à l\'aimant du doigt', () => {
-  const v = banc({ notions: TOUT, monde: monde() }); v.clic([60, 52]); assert.equal(resume(v), 'repos'); assert.match(net(v.ligne()), /ton corps/);
+test('T2b-1b, 5 : le bras qui sert a sa feuille, qui dit ce qu\'il nourrit ; un lieu sans Rendre garde « C\'est ton corps… » ; l\'appui long atteint le bras mort à l\'aimant du doigt', () => {
+  const v = banc({ notions: TOUT, monde: monde() }); v.clic([60, 52]); assert.equal(lu(v), 'vif'); assert.match(net(v.feuille().pourquoi.join(' ')), /Il mange à un flocon/);
   const large = banc({ notions: TOUT, monde: monde({ corps: [...CORPS, ...segment(64, 53, 64, 68), ...segment(65, 53, 65, 68)] }) }); large.clic([65, 60]); assert.equal(resume(large), 'feuille branche', 'large de deux'); assert.match(net(large.feuille().vu.join(' ')), /(29|3[0-2]) cellules/);
-  const s = banc({ notions: TOUT.filter(n => n !== 'rendre'), monde: monde() }); s.clic([64, 60]); assert.equal(resume(s), 'repos');
-  const vif = banc({ notions: TOUT, monde: monde({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 64, y: 70 }] }) }); vif.clic([64, 60]); assert.equal(resume(vif), 'repos');
-  const vide = banc({ notions: TOUT, monde: monde({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 64, y: 70, reste: 0 }] }) }); vide.clic([64, 60]); assert.equal(resume(vide), 'feuille branche');
+  const s = banc({ notions: TOUT.filter(n => n !== 'rendre'), monde: monde() }); s.clic([64, 60]); assert.equal(resume(s), 'repos'); assert.match(net(s.ligne()), /ton corps/);
+  const vif = banc({ notions: TOUT, monde: monde({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 64, y: 70 }] }) }); vif.clic([64, 60]); assert.equal(lu(vif), 'vif');
+  const vide = banc({ notions: TOUT, monde: monde({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 64, y: 70, reste: 0 }] }) }); vide.clic([64, 60]); assert.equal(lu(vide), 'mort');
   const d = banc({ notions: TOUT, monde: monde(), largeur: 390, hauteur: 844, genre: 'doigt' }), q = d.ecran([64, 60]); d.p('bas', { x: q.x + 9, y: q.y }); for (let k = 0; k < 12; k++) d.attendre(50); d.p('haut', { x: q.x + 9, y: q.y }); assert.equal(resume(d), 'feuille branche');
   assert.deepEqual(d.soumis, []);
 });
@@ -244,9 +260,9 @@ test('T2b-1b, 5 : une structure sur un bras mort — sa feuille, et [Rétracter]
   assert.deepEqual([s.lances[0].x, s.lances[0].y], [68, 52]); assert.ok(s.lances[0].structure !== undefined);
 });
 
-test('T2b-1b, 5 : la feuille se ferme quand le bras n\'est plus mort — un flocon trouvé au bout, le bras parti', () => {
+test('T2b-1b, 5 : la feuille suit le bras — un flocon trouvé au bout, il n\'est plus mort ; le bras parti, elle se ferme', () => {
   const b = banc({ notions: TOUT, monde: monde() }); b.clic([64, 60]); assert.equal(resume(b), 'feuille branche');
-  for (let k = 0; k < 12; k++) b.trame(monde({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 64, y: 70 }] })); assert.equal(resume(b), 'repos');
+  for (let k = 0; k < 12; k++) b.trame(monde({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 64, y: 70 }] })); assert.equal(lu(b), 'vif');
   const p = banc({ notions: TOUT, monde: monde() }); p.clic([64, 60]); for (let k = 0; k < 12; k++) p.trame(monde({ corps: CORPS })); assert.equal(resume(p), 'repos');
 });
 

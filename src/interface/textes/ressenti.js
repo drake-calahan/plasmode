@@ -81,15 +81,18 @@ export const MESSAGES_GESTE = gele({
   // (décision 161 e) Entrée sans rien de visé
   croixDabord: I('Rien n\'est visé. C pose la croix, les flèches la mènent.'),
 });
-/** (161 g ; D1) Ces réponses annoncent un ordre servi, pas un refus : l'écran leur donne la couleur d'un état (154 c). */
-export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOte']);
+/** (161 g ; D1) Ces réponses annoncent un ordre servi, pas un refus, ou (260 e) disent comment choisir : l'écran leur donne la couleur d'un état (154 c). */
+export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOte', 'acteDu', 'loupe']);
+// (Décision 254 b 4) l'acte confirmé à l'arrêt, `type` : il est pris, et part quand le temps repart. Forme d'avant : rien
+const DES_QUE = 'dès que le temps avance.', ACTES_DUS = gele({ deplacerCoeur: I(`Ton cœur part ${DES_QUE}`), arreter: I(`Ton cœur s'arrête ${DES_QUE}`), pousser: I(`Ta Poussée part ${DES_QUE}`), couper: I(`Ta Lame coupe ${DES_QUE}`), mordre: I(`Ta Morsure part ${DES_QUE}`), rendre: I(`Ton bras se rétracte ${DES_QUE}`), autre: I(`Ordre pris : il part ${DES_QUE}`) });
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné
  * sur une rivale : `{ cle: 'rivale', ordre, souche }` ; 158 d, un Relier : `{ cle: 'relier', cause, cellules }`) ; null sans message. */
 export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.`
-  : message.cle === 'lu' ? message.texte
+  : message.cle === 'acteDu' ? ACTES_DUS[message.type] ?? ACTES_DUS.autre : message.cle === 'lu' ? message.texte
   : message.cle === 'morsureRestee' ? `${DEFAUTS_QUESTION[message.defaut].replace(/\.?$/, '.')} Ta Morsure reste où elle est.`
   : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.`
     : message.cle === 'mordent' ? `${appelsMordent(message.n)}.`   // (249 b)
+    : message.cle === 'loupe' ? `Loupe : touche le sol pour appeler, ou ${message.souche > 0 ? nomSouche(message.souche) : 'l\'épingle'}.`   // (260 e)
     : message.cle === 'couture' ? texteCoutureRefusee(message.cause, message.cellules, message.part) : MESSAGES_GESTE[message.cle] ?? null);
 
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
@@ -181,7 +184,7 @@ export const bullePoussee = (n, s) => I(`${n} cellules, ${Math.round(s)} S`);
 
 /** Tous les textes de geste et de refus (essai S1-07). */
 export function tousLesTextesDeGeste() {
-  const t = [...Object.values(MESSAGES_GESTE), coutPoussee(6), coutPoussee(15), bullePoussee(8, 6)];
+  const t = [...Object.values(MESSAGES_GESTE), ...Object.values(ACTES_DUS), coutPoussee(6), coutPoussee(15), bullePoussee(8, 6)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
   t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), texteCoupeRefusee(R.coeur, true), TROP_LOIN_DU_CORPS, lireReglage('Fort', 'plus de chemins, cher'), lireBouton('Lentille'));
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));

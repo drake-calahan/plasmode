@@ -299,7 +299,9 @@ sont ni servies, ni candidates à l'élection, ni prêtes à bourgeonner. Option
   `org.etat.phiMoy`). Riche, le front est large ; pauvre, seules les meilleures pointes avancent
   (`tests/regles.test.mjs`).
 - Une pointe dirigée (`front` = 1, `dirige` = 1) est servie si sa note ≥ S et φ > `phiPointe` : appétit a₀ = `gPointe`,
-  seuil p = `phiPointe`.
+  seuil p = `phiPointe`. Sous Garde Forte (`phiCoeur` ≤ 0,45), une pointe qui va à une épingle Tenir (`epingleDe`, service
+  relatif) prend `phiCoeur` pour seuil au lieu de `phiPointe` : elle partage avec le cœur, qu'elle précédait (décision 259 du
+  jalon 3 ; `tests/partage-t35.test.mjs`).
 - Une pointe non dirigée avec φ > `phiExploratrice` est servie si elle a été élue au tic précédent (`elu` = 1) :
   a₀ = `gExploratrice`, p = `phiExploratrice`. Elle est aussi candidate à l'élection de ce tic, avec sa note augmentée de
   `wJeune`·(1 − âge / `ageJeune`) si son âge (tics depuis sa naissance) est inférieur à `ageJeune`. Dans chaque bloc d'au
@@ -799,6 +801,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
 - **Déplacer le cœur** (`avancerDeplacements`, au tic de reste 9 modulo 10, avant la migration de faim ; J3-83 ; commande `deplacerCoeur`, § 4) : un pas
   par seconde vers la cible, par un plus court chemin de son corps, `PRIX_PAS_COEUR` = 2 S par pas pris, brûlés de son trésor ; sous 2 S le pas attend.
   L'ordre finit quand la cible est atteinte, quitte le corps ou s'en trouve coupée.
+  **Le dernier pas** (décision 261 a du J3, lot T3-5 ; `butDuCoeur`, `dehorsDuCorps`) : envoyé hors de son corps, le cœur du joueur va à la cellule de ce corps la plus proche de l'endroit demandé par le sol (décision 230), et
+  n'attend que s'il y est. Là où l'objectif est de sortir le premier cœur d'un disque (`sortie`, Le dédale), ce cœur envoyé dehors prend avant tout une cellule de son corps déjà dehors, la plus proche de lui par ce corps,
+  puis d'indice le plus petit : elle peut être aussi loin que lui de l'endroit demandé, ou un pas plus loin, et il attendait là, à un pas de la sortie. Ailleurs, et pour un autre cœur, rien ne change.
   **Affamé, il va où on lui dit, gratuitement** (décision 164 g du J3, tâche S1-2a3 ; `pasGratuit`) : pour le joueur, là où la marche de faim est
   ouverte (pas de `coeurFixe`), tant que ce cœur a faim (3 pouls, la condition même de la marche), ses pas ordonnés ne coûtent rien, trésor vide ou
   non, et vont au rythme de cette marche : un pas aux tics de reste `pasFaim` − 1. Dès qu'il n'a plus faim, le prix et le pas par seconde reviennent.
@@ -1220,7 +1225,8 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
 ### 3.13 Rendre (`rendre.js`, jalon 2, lot 0a tâche 6)
 
 Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (notion `rendre` ouverte, organisme valide), ou, depuis le lot T2b-1b
-(décision 191 c), `{ type: 'rendre', org, x, y }` : la **branche morte** de la cellule touchée, à la place d'une structure et de sa branche aval.
+(décision 191 c), `{ type: 'rendre', org, x, y }` : la **branche morte** de la cellule touchée ou, sans elle, son **bras vivant** (décision 257), à la place
+d'une structure et de sa branche aval.
 
 - **Structure** : son identifiant (`'VD1'`, celui de `lireStructures`) ou son numéro, s'il n'est porté que par une seule
   structure visible de org (le numéro est propre à chaque type) ; sinon refus 16 (« structure inconnue »). Une cellule de
@@ -1240,9 +1246,15 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
   cours, le passage d'un Relier et ses deux bouts. De la cellule touchée, on remonte au cœur pas à pas ; à chaque
   pas, le corps se coupe là (la cellule et ses huit voisines). Tant que ni la coupe ni ce qu'elle détache ne servent, ce qui se détache est la branche, avec
   les cellules de la coupe qui ne touchent plus à rien de relié ; on s'arrête au premier pas qui sert, et la plus grande branche trouvée est rendue. Une
-  boucle ne se détache pas ; il faut `BRANCHE_MIN` = 5 cellules. Sans elle, ou déjà rendue tout entière : refus 18 (« cible invalide »).
+  boucle ne se détache pas ; il faut `BRANCHE_MIN` = 5 cellules. Sans elle : le bras vivant.
+- **Bras vivant** (décision 257 du J3, lot T2b-20 ; `brancheVive`, branche.js) : quand la cellule touchée n'est sur aucune branche morte, ce qui tient au corps par
+  elle, du côté opposé au cœur : les cellules à p pas du cœur ou plus (p : ceux de la cellule touchée, `pasDuCoeur`) qui la rejoignent sans passer plus près. Ce qui
+  reste garde donc son chemin vers le cœur. Au bout d'un bras, l'endroit recule vers le cœur jusqu'à tenir `BRANCHE_MIN` cellules, sans en prendre plus de
+  `BOUT_MAX` = 10. Tous les bords de la coupe, à p pas, doivent se rejoindre sans passer par le bras, à `TROU_BRAS` = 4 pas plus près du cœur au plus : sinon
+  c'est une boucle, ou un bras entre deux cœurs. Boucle, moignon, cellule à `RAYON_COEUR` = 2 pas ou moins, bras déjà rendu tout entier : refus 18
+  (« cible invalide ») ; l'écran dit lequel. Forme d'avant : refus 18 pour tout bras vivant. Les rivales et l'expert ne l'emploient pas.
 - **Effet** : `rendue` = le rang de la cellule, ses pas depuis la fourche, de 1 à 255 (`pasDuCoeur`, branche.js ; lot T3-2 : aussi pour une structure, 1 partout avant), `cible` = 0, `front` = 0 sur la branche ; publie `retracte { org, identite, cellules }`
-  (code 30, identite : le numéro de la structure, 0 pour une branche morte). Aucune pointe n'y naît, et aucune Poussée n'en part : son chemin se cherche du corps qui
+  (code 30, identite : le numéro de la structure, 0 pour une branche morte ou un bras vivant). Aucune pointe n'y naît, et aucune Poussée n'en part : son chemin se cherche du corps qui
   reste (chemin-poussee.js) ; quand elle seule bouche ce chemin, refus 41 (« bras qui se rétracte »).
 - **Fonte**, à chaque tic dans `tissu` : dm = m·dt / τM (τM = `RENDRE.tauM` = 6 s) ; pour chaque nutriment,
   `RENDRE.recyclage` (0,8)·`composition`·dm va à la réserve (`cumul.recycle`), le reste brûle (`cumul.pertes`, et

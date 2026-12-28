@@ -1,6 +1,6 @@
 // Décision 155 (b) du cahier du J3, défaut D1 du joueur neuf de S1-1 (docs/v2/s1/neuf-s1-1.md § 2.2) : un Appel donné pendant
-// qu'une feuille est ouverte se perdait sans un mot. La règle : un geste d'ordre (glisser du corps, toucher d'un flocon ou d'une
-// tache) ferme l'état ouvert et pose l'ordre ; un toucher qui ne vise rien ferme seulement ; aucun état ne perd un ordre sans un
+// qu'une feuille est ouverte se perdait sans un mot. La règle : un geste d'ordre (glisser du corps, toucher d'un flocon ; d'une tache
+// aussi avant 254 b 2) ferme l'état ouvert et pose l'ordre ; un toucher qui ne vise rien ferme seulement ; aucun état ne perd un ordre sans un
 // mot. Un cas par état de la table de src/interface/controle.js, à la table du J1 (Éveil) et à celle du J2. Trames fabriquées.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -107,13 +107,14 @@ test('155 (b), D1 : la question ouverte, un nouveau glisser ou un flocon touché
 });
 
 // (refondu, T2b-2, décision 260 a 3 : ce qui ne fait que fermer le dit. Forme d'avant, au corps, au mur et à sa propre épingle : aucune ligne, « la fermeture suffit »)
-test('155 (b), D1 : toucher un flocon ou une tache, une feuille ouverte, ferme et pose l\'Appel ; le sol nu ferme et dit comment appeler ; une autre épingle ouvre sa feuille (157 b) ; le corps ou un mur ferme, et le dit', () => {
+// (refondu, décision 254 b 2, lot T2b-20 : une tache ne se vise plus en fermant. Forme d'avant : « toucher un flocon ou une tache … ferme et pose l'Appel »)
+test('155 (b), D1 : toucher un flocon, une feuille ouverte, ferme et pose l\'Appel ; une tache ou le sol nu ferme et dit comment appeler ; une autre épingle ouvre sa feuille (157 b) ; le corps ou un mur ferme, et le dit', () => {
   for (const [notions, etats] of [[null, FEUILLES], [ACTE, { ...FEUILLES, 'feuille d\'Azur': FEUILLES_J2['feuille d\'Azur'], 'panneau Pouls': FEUILLES_J2['panneau Pouls'] }]]) for (const [nom, ouvrir] of Object.entries(etats)) {
     const cas = `${notions ? 'J2' : 'J1'}, ${nom}`, loupe = nom.startsWith('loupe');
     if (!loupe) { const b = banc({ notions }); ouvrir(b); b.clic(FLOCON); assert.deepEqual(b.soumis, [appeler(FLOCON, 'gisement')], `${cas} : le flocon`); rienDOuvert(b, cas); }
     let b = banc({ notions }); ouvrir(b);
     if (loupe) { const l = b.etat().loupe, q = b.ecran(TACHE); assert.ok(Math.hypot(q.x - l.cx, q.y - l.cy) > LOUPE_RAYON, 'la tache est hors de la loupe'); }
-    b.clic(TACHE); assert.deepEqual(b.soumis, [appeler(TACHE, 'etendue')], `${cas} : la tache`); rienDOuvert(b, cas);
+    b.clic(TACHE); assert.deepEqual(b.soumis, [], `${cas} : la tache`); rienDOuvert(b, cas); assert.equal(b.ligne(), MESSAGES_GESTE.feuilleFermee, cas); b.clic(TACHE); assert.deepEqual(b.soumis, [appeler(TACHE, 'etendue')], `${cas} : la tache, touchée de nouveau`);
     b = banc({ notions }); ouvrir(b); b.clic(NU);
     assert.deepEqual(b.soumis, [], `${cas} : le sol nu ne pose rien`); rienDOuvert(b, cas); assert.equal(b.ligne(), MESSAGES_GESTE.feuilleFermee, cas);
     for (const c of [EPINGLE, [50, 54], [52, 1]]) {

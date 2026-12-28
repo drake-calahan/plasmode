@@ -114,8 +114,9 @@ test('221 (b) : un flocon que tu n\'as pas vu, mais dont la carte montre le chem
   // (la sonde s'y était trompée : le champ 7 ne porte que les flocons révélés, le champ 57 montre tous ceux qui le nourrissent)
   const s = scene({ vides: [], voit: (i, c) => i === c }); assert.equal(s.lire(v => [0, 1].every(r => v.repasFlocons[r * F.RF_LARGEUR] >= 0)), true); assert.equal(trait(s), null);
 });
-test('221 (b) : la proposition : sa case est la Lame, elle bat ; « Coupe ici », ce que ça fait, et son prix ; à la fin de la table', () => {
-  const p = PROPOSITIONS.at(-1); assert.deepEqual([p.id, p.ordre, p.bouton, p.notion, PROPOSITIONS.length], ['lame', 'lame', null, 'coupe', 8]); assert.equal(net(p.texte), 'Coupe ici : son cœur ne mangera plus · 1 Appel'); assert.equal(p.texte, TEXTES_PROPOSITIONS.lame);
+// (refondu, lot T3-5, décision 261 b et f : deux lignes la suivent dans la table, son bit ne bouge pas. Forme d'avant : « à la fin de la table », PROPOSITIONS.at(-1), huit lignes)
+test('221 (b) : la proposition : sa case est la Lame, elle bat ; « Coupe ici », ce que ça fait, et son prix ; la huitième de la table', () => {
+  const p = PROPOSITIONS[7]; assert.deepEqual([p.id, p.ordre, p.bouton, p.notion, PROPOSITIONS.length], ['lame', 'lame', null, 'coupe', 10]); assert.equal(net(p.texte), 'Coupe ici : son cœur ne mangera plus · 1 Appel'); assert.equal(p.texte, TEXTES_PROPOSITIONS.lame);
   const s = scene(), t = trait(s), q = s.lire(v => proposer(v, {}, { notions: NOTIONS })); assert.deepEqual([q.id, q.ordre, q.x, q.y], ['lame', 'lame', t.x, t.y]);
   assert.equal(s.lire(v => proposer(v, {}, { notions: ['appel', 'morsure'] })), null, 'un lieu sans Lame'); const u = scene({ k: null }); assert.equal(u.lire(v => proposer(v, {}, { notions: NOTIONS })), null);
 });

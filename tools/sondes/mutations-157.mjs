@@ -16,7 +16,7 @@ const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 
 const HU = 'src/interface/hud.js', noter = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'];
 const T1 = 'src/interface/textes/acte1.js', TR = 'src/interface/textes/ressenti.js', RS = 'src/interface/ressenti.js', RE = 'src/interface/rencontres.js';
 const boutons = ['tests/boutons-157.test.mjs'], bulles = ['tests/rencontres-u1.test.mjs'], textes = ['tests/textes-157.test.mjs'], second = ['tests/second-coeur-157.test.mjs'];
-const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'], faim = ['tests/coeur-155.test.mjs', 'tests/lentilles.test.mjs'], lame = ['tests/coupe-etrangere.test.mjs'], lameEcran = ['tests/lame-155.test.mjs', 'tests/coupe-etrangere.test.mjs'];
+const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs', 'tests/bras-ecran-257.test.mjs'], faim = ['tests/coeur-155.test.mjs', 'tests/lentilles.test.mjs'], lame = ['tests/coupe-etrangere.test.mjs'], lameEcran = ['tests/lame-155.test.mjs', 'tests/coupe-etrangere.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['V1', 'l\'écart se mesure dans la maille (forme d\'avant)', SE, 'if (vise !== null && vise.versAffiche !== null)', 'if (false)', viser],
@@ -26,11 +26,11 @@ const MUTATIONS = [
   ['T1', 'toucher un flocon déjà appelé pose un second Appel', CT, "if (!c || c.typeAppel !== 'gisement') return effet(() => appel(c), c);", 'return effet(() => appel(c), c);', viser],   // (motif refondu, décision 211 a : lireRien)
   ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, 'if (a !== null) return effet(() => ouvrirAttendue(a));', '{ }', viser],   // (motif refondu, décision 211 a : lireRien)
   ['T3', 'une Morsure plantée sur le flocon compte pour un Appel', CT, '!APPELS_FLOCON.includes(E[b + EP_TYPE]) || ', '', viser],
-  ['T4', 'une feuille ouverte, toucher une autre épingle ne fait que fermer', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); else direFermeture(sx, sy, mot, false); return;', 'return;', ordres],
-  ['T5', 'toucher l\'épingle de la feuille ouverte la rouvre', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); else direFermeture(sx, sy, mot, false); return;', 'ouvrirFeuille(c, [c]); return;', ordres],
+  ['T4', 'une feuille ouverte, toucher une autre épingle ne fait que fermer', CT, 'if (c.numero !== numero) (lireDispute(sx, sy, w, { candidats }, null) ?? effet(() => ouvrirFeuille(c, [c]))).faire(); else direFermeture(sx, sy, mot, false); return;', 'return;', ordres],
+  ['T5', 'toucher l\'épingle de la feuille ouverte la rouvre', CT, 'if (c.numero !== numero) (lireDispute(sx, sy, w, { candidats }, null) ?? effet(() => ouvrirFeuille(c, [c]))).faire(); else direFermeture(sx, sy, mot, false); return;', 'ouvrirFeuille(c, [c]); return;', ordres],
   ['R1', 'l\'Appel qui recoud va sous le doigt, pas sur le bord qui fait face', VE, 'if (libre === 1) return origine.get(c) ?? c; continue;', 'if (libre === 1) return i; continue;', recoudre],
   ['R2', 'toucher deux fois la part détachée pose deux Appels', CT, '(u, v) => bordARecoudre(vue, v * W + u) >= 0', '() => false', recoudre],
-  ['R3', 'le trou étroit entre deux bras n\'attire pas le toucher', CT, 'if (t === null || Math.hypot', 'if (true || Math.hypot', recoudre],
+  ['R3', 'le trou étroit entre deux bras n\'attire pas le toucher', CT, 'return t === null || Math.hypot', 'return true || Math.hypot', recoudre],   // (motif refondu, T2b-20)
   ['R4', 'toucher une part détachée ouvre la feuille de sa structure', CT, '(vue.delieN >= 1 && bordARecoudre(vue, sel.cellule) >= 0 || passageVersPart', '(false || passageVersPart', recoudre],
   ['F1', 'une marche se date alors que le cœur est à sa cible', CO, '&& cibleMigration(monde, org, monde.corps[c], c) !== c;', ';', faim],
   ['F2', 'l\'alerte se dit sur un corps qui gagne', VE, '? FAIM_MUETTE : -1) : null;', '? -1 : -1) : null;', faim],
@@ -52,7 +52,7 @@ const MUTATIONS = [
   ['H5', 'l\'épingle levée ne compte pas pour un jeton qui revient', CT, 'for (const a of attendus) if (a.genre === \'lever\') n++;', '', noter],
   ['H6', 'l\'Appel noté s\'abandonne sans un mot', CT, 'dire(\'appelAbandonne\');', ';', noter],
   ['H7', 'la feuille d\'une épingle levée ne se ferme plus (décision 160 c)', CT, 'pour se fermer\n        feuille = null;', 'pour se fermer', noter],
-  ['H8', 'la ligne d\'état ne dit pas l\'Appel noté', CT, ': appelsDus.length > 0 ? { cle: \'appelDu\' } : null', ': null', noter],
+  ['H8', 'la ligne d\'état ne dit pas l\'Appel noté', CT, ': appelsDus.length > 0 ? { cle: \'appelDu\' } : envoye', ': envoye', noter],   // (motif refondu, T2b-20)
   ['H9', '[Lever] deux fois sur la même épingle', CT, 'feuille.genre !== \'epingle\' || enLevee(feuille.numero)) return false;', 'feuille.genre !== \'epingle\') return false;', noter],
   ['H10', 'une Morsure demandée après [Lever] ouvre la question', CT, 'if (aRevenir() > 0) { feuille = null;', 'if (false) { feuille = null;', noter],
   ['B1', 'la puce d\'une rivale, de ses formes et de ses épingles est vide', HU, 'p.org > JOUEUR ? puceAutrui(vue, p) : \'\'', '\'\'', boutons],

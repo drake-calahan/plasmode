@@ -49,17 +49,19 @@ import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 import { coeurPousse } from './poussee.js';
-import { SERVIES_CASES, SERVIES_TICS, SERVIES_LARGEUR } from './intention.js';
+import { SERVIES_CASES, SERVIES_TICS, SERVIES_LARGEUR, TYPE_TENIR } from './intention.js';
 import { modeJeu, estNeutre } from './appels.js';
 import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
 import { zoneGel } from './evolution/regles-propres.js';
-import { COMPOSITIONS, ENTRETIEN_TYPE } from './parametres.js';
+import { COMPOSITIONS, ENTRETIEN_TYPE, REGLAGES } from './parametres.js';
 import { perteComposee, perteNeutre } from './tissu.js';
 import { preparerPhage, cumulerFlux, propagerPhage } from './rivales/phage.js';
 
 // les types de tissu (J3-02 ; parametres.js) : l'entretien propre de chaque type, ET[type][k], et son surcoût de
 // composition sur l'ordinaire, SC[type][k] = COMPOSITIONS[type][k] − COMPOSITIONS[0][k] (tissu.js, compType)
 const ET = ENTRETIEN_TYPE;
+// (décision 259) la Garde Forte (parametres.js) : à elle, un Tenir et le cœur partagent
+const GARDE_FORTE = REGLAGES.garde[0];
 const SC = Object.freeze(COMPOSITIONS.map(c => Object.freeze(c.map((v, k) => v - COMPOSITIONS[0][k]))));
 // le grenier (J3-04, partie 1 § 2.4) double la capacité de réserve Rc de sa cellule (et le Lobe gras la double aussi :
 // Choix, les deux facteurs se multiplient)
@@ -141,7 +143,7 @@ export function installerTransport(monde) {
   T.phiFin = Array.from({ length: monde.K }, f);           // concentration de fin de transport (les veines en tirent le débit)
   // élection des exploratrices : meilleure note de chaque bloc (indices de bloc < N), candidates
   T.blocNote = new Float64Array(N).fill(-1e9); T.blocElu = new Int32Array(N).fill(-1);
-  T.candidates = new Int32Array(N); T.candBloc = new Int32Array(N);
+  T.candidates = new Int32Array(N); T.candBloc = new Int32Array(N); T.phiEpingle = new Float64Array(SERVIES_LARGEUR);
   // le jeu de paramètres de l'organisme ou d'une cellule (cahier du jalon 2, § 0.9, décision 45 ; appels.js, modeJeu) et,
   // pendant une onde d'expression, par indice local : coût d'exploration, richesse des détritus et facteur des flocons
   // frais (Éclaireuse, Charognard) du jeu de chaque cellule
@@ -395,6 +397,10 @@ function transporterOrganisme(monde, org) {
   const epingleDe = org.epingleDe, servies = org.serviesEpingles, bdir = monde.bdir, caseS = (((tick / SERVIES_TICS) | 0) % SERVIES_CASES) * SERVIES_LARGEUR;
   const neuve = tick % SERVIES_TICS === 0;
   for (let r = 0; r < SERVIES_LARGEUR; r++) servies[caseS + r] = neuve ? 0 : servies[caseS + r];
+  // (décision 259 du J3, lot T3-5) le seuil de φ des pointes de chaque épingle, au même rang : phiPointe ; sous Garde Forte,
+  // celui du cœur pour un Tenir : les deux partagent, là où Tenir passait avant lui. Au service « max », aucune n'a de rang
+  const phiE = T.phiEpingle, pins = org.etat.intentions, forte = P.phiCoeur[0] <= GARDE_FORTE;
+  for (let r = 0; r < SERVIES_LARGEUR; r++) phiE[r] = forte && r > 0 && r <= pins.length && pins[r - 1].type === TYPE_TENIR ? P.phiCoeur[0] : phiG;
   for (let a = 0; a < n; a++) {
     const i = liste[a], mi = m[i], ph = phi0[i];
     // l'onde du pouls dans la cellule : la formule d'ondeCellule (pouls.js), écrite ici pour que sa valeur ne soit pas
@@ -425,11 +431,11 @@ function transporterOrganisme(monde, org) {
       // des minutes sans intention puis un premier appel ne fassent pas passer la fonction optimisée par un calcul
       // jamais vu (consigne 10 c)
       const sc = score[i], d = dirige[i] !== 0, x = !d & (ph > phiX);
-      const servie = d & (sc >= seuil) & (ph > phiG), exploratrice = x & (elu[i] !== 0);
+      const epingle = epingleDe[i + voisin[bdir[i]]], phiS = phiE[epingle];
+      const servie = d & (sc >= seuil) & (ph > phiS), exploratrice = x & (elu[i] !== 0);
       smax = d & (sc > smax) ? sc : smax;
-      aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiG : exploratrice ? phiX : 0;
+      aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiS : exploratrice ? phiX : 0;
       pointes += servie ? 1 : 0; exploratrices += exploratrice ? 1 : 0;
-      const epingle = epingleDe[i + voisin[bdir[i]]];
       servies[caseS + epingle] += servie & (epingle !== 0);
       const age = tick - ne_[i], note = age < ageJ ? sc + wJ * (1 - age / ageJ) : sc, bloc = decal + blocDe(monde, i, tA);
       const meilleure = x & (note > blocNote[bloc]), bn = blocNote[bloc], be = blocElu[bloc];

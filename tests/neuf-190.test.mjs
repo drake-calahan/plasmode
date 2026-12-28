@@ -422,9 +422,10 @@ test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en 
   const ouvrir = lieu => { const t = creerSeance({ lieux: LIEUX, lieu, titre: true }).carteTitre(); ecran.titre(t); chercher(role(document.body, 'titre-j2'), e => e.getAttribute && e.getAttribute('data-nom') === 'gestes')[0].declencher('click'); return role(document.body, 'aide-gestes'); };
   const gestes = c => chercher(c, e => e.getAttribute && e.getAttribute('data-role') === 'geste').map(e => e.getAttribute('data-geste'));
   // les ordres de la barre d'abord, dans l'ordre de ses cases ; l'Éveil, sans barre, garde le sien
-  assert.deepEqual(gestes(ouvrir('dedale')).slice(0, 6), ['barre', 'appel', 'route', 'relier', 'lame', 'appelFlocon']);
+  // (refondu à la tâche T2b-20, décision 260 e : déplacer la vue vient après les ordres de la barre ; forme d'avant : « 'lame', 'appelFlocon' »)
+  assert.deepEqual(gestes(ouvrir('dedale')).slice(0, 7), ['barre', 'appel', 'route', 'relier', 'lame', 'vue', 'appelFlocon']);
   assert.deepEqual(gestes(ouvrir('detour')).slice(0, 4), ['barre', 'appel', 'route', 'relier']);
-  assert.deepEqual(gestes(ouvrir('eveil')), ['appel', 'appelFlocon', 'feuille', 'lire', 'croix']);
+  assert.deepEqual(gestes(ouvrir('eveil')), ['appel', 'vue', 'appelFlocon', 'feuille', 'lire', 'croix']);   // (T2b-20, décision 260 e ; forme d'avant : sans « vue »)
   // la tête : le titre et [Fermer], le seul ; elle vient la première, les lignes ensuite, le choix des raccourcis à la fin
   const carte = ouvrir('dedale'), tete = carte.children[0], fermer = chercher(carte, e => e.getAttribute && e.getAttribute('data-nom') === 'fermer');
   assert.equal(tete.getAttribute('data-role'), 'aide-tete'); assert.equal(fermer.length, 1); const dans = (e, x) => e === x || chercher(e, y => y === x).length === 1; assert.ok(dans(tete, fermer[0]) && dans(tete, role(carte, 'aide-titre')));
@@ -447,6 +448,10 @@ test('190 (h) : toucher son cœur là où il est fixe répond « Ton cœur est f
   // au doigt, sa feuille aussi, du premier coup (refondu, lot T2b-17, décision 245 c ; forme d'avant : une loupe d'abord, et le cœur choisi dedans) ; et l'appui long
   const g = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); g.clic(COEUR); assert.equal(resume(g), 'feuille coeur'); assert.equal(ligne(g), FIXE);
   const l = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); l.p('bas', l.ecran(COEUR)); for (let k = 0; k < 8; k++) l.attendre(100); assert.notEqual(resume(l), 'repos'); assert.equal(ligne(l), FIXE); l.p('haut', l.ecran(COEUR));
+  // (ajouté, lot T2b-20) la loupe s'ouvre encore entre ton cœur et la puce d'une structure plus près du doigt (décision 245 c) : elle le dit, et le cœur choisi dedans aussi. Depuis T2b-17, plus aucun essai n'y passait
+  const p = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt', monde: { structures: [{ numero: 4, t: 'delta', x: 57, y: 52, cellules: [[57, 52], [58, 52]] }] } }), q = p.ecran([56, 52]); p.clicEn(q);
+  assert.equal(resume(p), 'loupe'); assert.equal(ligne(p), FIXE); for (let k = 0; k < 200 && ligne(p) !== null; k++) p.attendre(100); assert.equal(ligne(p), null, 'la ligne s\'éteint');
+  const u = p.etat().loupe, c = p.ecran(COEUR); p.clicEn({ x: u.cx + (c.x - u.x) * u.facteur, y: u.cy + (c.y - u.y) * u.facteur }); assert.equal(resume(p), 'feuille coeur'); assert.equal(ligne(p), FIXE);
   // à côté du cœur, là où il se déplace (La lampe, Premier contact, même fixe), et là où il marche de lui-même (Carmin) : pas un mot de plus
   const autre = banc({ notions: FERME, coeurFixe: true }); autre.clic([62, 52]); assert.notEqual(ligne(autre), FIXE);
   assert.equal(ligne(toucher({ notions: TOUT, coeurFixe: true })), null); assert.equal(ligne(toucher({ notions: FERME, coeurFixe: false })), null);

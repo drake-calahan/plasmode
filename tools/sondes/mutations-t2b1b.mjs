@@ -93,7 +93,7 @@ const MUTATIONS = [
   ['E9', 'elle mord sur le tronc', BR, 'if (pas[i] >= 0 && vu[i] === 0 && (boule[i] === 0 || !tient(monde, id, vu, i))) cellules', 'if (pas[i] >= 0 && vu[i] === 0) cellules', branche],
   ['E10', 'un moignon se rétracte', BR, 'BRANCHE_MIN = 5', 'BRANCHE_MIN = 1', branche],
   ['E11', 'sans branche morte, la raison est celle d\'une structure', RN, "cellule ? 'cible invalide' : 'structure inconnue'", "'structure inconnue'", branche],
-  ['E12', 'une cellule hors du lieu n\'est pas vérifiée', RN, 'const n = dedans ? brancheMorte', 'const n = true ? brancheMorte', branche],
+  ['E12', 'une cellule hors du lieu n\'est pas vérifiée', RN, 'n = dedans ? brancheMorte', 'n = true ? brancheMorte', branche],   // (motif refondu, T2b-20)
   ['E13', 'l\'écran croit qu\'un flocon vide sert', BE, 'if (g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0) utile[i] = 1;', 'if (g >= 0) utile[i] = 1;', branche],
   ['E14', 'l\'écran oublie les épingles', BE, 'points.push(vue.epingles[b + EP_Y] * W + vue.epingles[b + EP_X]);', '', branche],
   ['E15', 'l\'écran coupe sans les voisines', BE, 'if (j >= 0) boule[j] = 1; }', 'if (j >= 0) boule[j] = 0; }', branche],
@@ -124,16 +124,16 @@ const MUTATIONS = [
   ['F5', 'la ligne ne dit pas combien partent', HU, '${rentre || `${tete}${termes}`}${suite', '${`${tete}${termes}`}${suite', branche],
   ['F6', 'à l\'aperçu, le bras rentré rougeoie comme une chute', EJ, "etat.fantome?.type === 'rendre' ? COULEURS.rentre : COULEURS.tombe", 'COULEURS.tombe', branche],
   // G : toucher un bras mort (point 5)
-  ['G1', 'le toucher ne l\'ouvre pas', CT, 'if (mort !== null && sel.candidats.length === 0) return effet(() => ouvrirBranche(mort));', '', branche],   // (motif refondu, décision 211 a : lireRien)
-  ['G2', 'là où Rendre est fermé, la feuille s\'ouvre', CT, "if (!j2 || !ouverte('rendre')) return null;", 'if (!j2) return null;', branche],
+  ['G1', 'le toucher ne l\'ouvre pas', CT, 'if (mort !== null && sel.candidats.length === 0) return effet(() => ouvrirBras(mort.y * vue.W + mort.x, w));', '', branche],   // (motif refondu, décision 211 a : lireRien)
+  ['G2', 'là où Rendre est fermé, la feuille s\'ouvre', CT, "if (!j2 || !ouverte('rendre')) return -1;", 'if (!j2) return -1;', branche],   // (motif refondu, T2b-20)
   ['G3', 'le sol à trois cellules l\'ouvre aussi', CT, 'const PORTEE_BRAS = 1.25;', 'const PORTEE_BRAS = 3.5;', branche],
-  ['G4', 'un flocon ou une tache à côté du bras cède', CT, "if (c === null || (!vide && (c.typeAppel !== 'etendue' || c.x !== x || c.y !== y)) || tacheDe(vue, y * W + x) >= 0) return null;", '', branche],
+  ['G4', 'un flocon ou une tache à côté du bras cède', CT, "if (c === null || (!vide && (c.typeAppel !== 'etendue' || c.x !== x || c.y !== y)) || tacheDe(vue, y * W + x) >= 0) return -1;", '', branche],   // (motif refondu, T2b-20)
   ['G5', 'l\'appui long ne le trouve pas à l\'aimant', CT, 'Math.max(PORTEE_BRAS, aimant() / camera.echelle)', 'PORTEE_BRAS', branche],
-  ['G6', 'un flocon vide sur le bras prend l\'Appel', CT, 'if (mort === null && j2 && appelSurCorps(sel))', 'if (j2 && appelSurCorps(sel))', branche],
+  ['G6', 'un flocon vide sur le bras prend l\'Appel', CT, 'if (mort === null && j2 && appelSurCorps(sel) && (sel.proprio !== JOUEUR || sousMontre(sel.cellule, w)))', 'if (j2 && appelSurCorps(sel))', branche],   // (motif refondu, T2b-20)
   ['G7', 'sur une forme, [Rétracter] rend la branche aval', CT, 'if (b !== null) feuille.branche = b;', '', branche],
-  ['G8', 'la feuille reste quand le bras sert de nouveau', CT, 'if (n === 0) feuille = null; else if (n !== feuille.n)', 'if (n !== feuille.n)', branche],
+  ['G8', 'la feuille reste quand le bras est parti', CT, "if (b.refus === 'part') feuille = null; else if (b.appels", 'if (b.appels', branche],   // (motif refondu, T2b-20 ; 257 : un bras qui sert de nouveau garde sa feuille, qui le dit)
   ['G9', 'la feuille d\'une forme ne dit pas que le bras est mort', HU, 'if (mort !== null) base.vu = [ligneBrasMort(mort.n), ...base.vu];', '', branche],
-  ['G10', 'la feuille n\'a pas son bouton', HU, "case 'branche': return avec(feuilleBranche(feuille.n), ouverte('rendre') ? [decision('retracter')] : []);", "case 'branche': return avec(feuilleBranche(feuille.n), []);", branche],
+  ['G10', 'la feuille n\'a pas son bouton', HU, "...(feuille.refus === null && ouverte('rendre') ? [decision('retracter')] : [])", '', branche],   // (motif refondu, T2b-20)
   ['G11', 'la feuille tait ce que devient le bras laissé', TO, " Laissé, il s\\'amincit seul, le plus souvent.", '', branche],
   ['G12', 'le sol d\'un flocon vide, à côté du bras, y pose encore un Appel', CT, "if (c === null || (!vide && (c.typeAppel", "if (c === null || ((c.typeAppel", branche],
   ['G13', 'un flocon où il reste à manger cède aussi au bras', CT, 'vue.gisements[g * GI_LARGEUR + GI_RESTE] <= 0', 'true', branche],

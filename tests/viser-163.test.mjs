@@ -43,12 +43,15 @@ test('163 (a) : le ruban, le glisser et le toucher visent la même chose partout
   for (const [nom, o, [x0, y0, x1, y1]] of SCENES) for (const [genre, echelle, graine] of VUES) {
     const vue = monde(o), b = doigt(vue, { graine, genre, camera: { cx: (x0 + x1) / 2 - 6, cy: (y0 + y1) / 2, echelle, palier: 1 } });
     const aimant = (genre === 'souris' ? 3 : 14) / echelle + 0.5, portee = Math.max(PORTEE_PEAU, aimant), de = b.ecran(55, 52);
-    let visees = 0, autres = 0, douteux = 0;
+    let visees = 0, autres = 0, douteux = 0, disputes = 0;
     for (let y = y0; y <= y1; y += 0.83) for (let x = x0; x <= x1; x += 0.83) {
       const p = b.ecran(x, y); if (p[0] < 70 || p[1] < 70 || p[0] > 1330 || p[1] > 896) continue;
       const g = b.glisser(de, p), t = b.toucher(p), az = b.proche(p, 2), moi = b.proche(p, 1), w = b.vise(p), sous = vue.proprio[Math.floor(w.y) * vue.W + Math.floor(w.x)];
       const ou = `${nom}, ${genre} × ${echelle}, graine ${graine}, (${x.toFixed(1)}, ${y.toFixed(1)}) : Azur à ${az.d.toFixed(2)}, toi à ${moi.d.toFixed(2)}, dessous ${sous} ; ruban ${g.ruban}, glisser ${effet(g)}, toucher ${effet(t)}`;
       assert.equal(g.ruban === 'morsure', effet(g) === 'morsure', ou);
+      // (refondu à la tâche T2b-20, décision 260 e) forme d'avant : toute loupe se jugeait comme une épingle (« assert.equal(effet(g), 'appel') »). Azur en tête de la loupe : le doigt est sur le sol libre,
+      // plus loin d'elle que sa peau, à l'aimant seul ; le ruban, que le joueur lit avant de lâcher, et le glisser visent toujours Azur, le toucher sans ruban demande lequel des deux
+      if (t.etat.loupe?.candidats[0].genre === 'rivale') { disputes++; assert.ok(genre === 'doigt' && echelle < 8 && sous === 0 && az.d > PORTEE_PEAU && az.d <= portee && moi.d >= az.d, ou); assert.equal(effet(g), 'morsure', ou); continue; }
       const epingle = t.etat.feuille?.genre === 'epingle' || t.etat.loupe !== null || t.etat.feuille?.genre === 'coeur';
       if (epingle) { if (sous !== 2) assert.equal(effet(g), 'appel', ou); continue; }   // (une cellule d'Azur sous le doigt même reste une Morsure : la forme d'avant)
       // (refondu, décision 164 a) forme d'avant : « assert.equal(effet(g) === 'morsure', effet(t) === 'azur', ou); » partout. Là où un flocon
@@ -63,6 +66,7 @@ test('163 (a) : le ruban, le glisser et le toucher visent la même chose partout
     }
     assert.ok(visees > 60 && autres > 60, `${nom}, ${genre} : ${visees} visées, ${autres} autres`);
     assert.equal(douteux > 0, o.gisements !== undefined, `${nom}, ${genre} : ${douteux} touchers douteux`);
+    assert.equal(disputes > 0, genre === 'doigt' && echelle < 8, `${nom}, ${genre} × ${echelle} : ${disputes} touchers disputés`);
   }
 });
 
@@ -167,21 +171,30 @@ test('163 (a) : l\'automate à l\'écran pose un Appel à côté d\'Azur comme u
     const camera = creerCamera({ largeur: vue.W, hauteur: vue.H }), soumis = [], lances = [];
     redimensionner(camera, 823, 707); poserBoite(camera, { cx: 60, cy: 52, rayon: 50 });
     const controle = creerControle({ camera, notions, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c) });
-    const automate = creerAutomateEcran({ controle, camera, graine, notions, parGestes: true, decider: (o, l) => { l.push({ type: 'appeler', x: 76, y: 42, typeAppel: 'etendue' }); } });
+    let loupe = false;   // (260 e) la loupe s'est ouverte en route
+    const vu = new Proxy(controle, { get: (c, nom) => typeof c[nom] !== 'function' ? c[nom] : (...l) => { const r = c[nom](...l); loupe ||= c.etat().loupe !== null; return r; } });
+    const automate = creerAutomateEcran({ controle: vu, camera, graine, notions, parGestes: true, decider: (o, l) => { l.push({ type: 'appeler', x: 76, y: 42, typeAppel: 'etendue' }); } });
     controle.trame(vue); automate.trame(vue);
-    return { soumis, manques: automate.bilan().manques.length, echelle: camera.echelle };
+    return { soumis, manques: automate.bilan().manques.length, echelle: camera.echelle, loupe };
   };
-  let memes = 0;
+  let memes = 0, loupes = 0;
   for (let graine = 1; graine <= 20; graine++) {
-    const { soumis, manques, echelle } = jouer(graine, NOTIONS);
+    const { soumis, manques, echelle, loupe } = jouer(graine, NOTIONS);
     assert.deepEqual([soumis.map(c => c.type), manques], [['appeler'], 0], `graine ${graine} : ${JSON.stringify(soumis)}`);
     assert.ok(Math.hypot(soumis[0].x - 76, soumis[0].y - 42) <= 12 * Math.SQRT2 / echelle + 1, `graine ${graine} : ${JSON.stringify(soumis)} à ${echelle}`);
     // la feuille ouverte là où le doigt s'est relevé : l'Appel que donnait ce même glisser avant la décision 163 (celui d'un lieu sans
     // Morsure), à la même cellule ; seul un doigt relevé sur une cellule d'Azur même recommence, comme avant
     const avant = jouer(graine, NOTIONS.filter(n => n !== 'morsure')).soumis;
-    if (vue.proprio[avant[0].y * vue.W + avant[0].x] === 0) { memes++; assert.deepEqual(soumis, avant, `graine ${graine}`); }
+    if (vue.proprio[avant[0].y * vue.W + avant[0].x] !== 0) continue;
+    memes++;
+    // (refondu à la tâche T2b-20, décision 260 e) forme d'avant : « assert.deepEqual(soumis, avant) » pour toutes. Quand le sol et Azur se disputent le doigt, la loupe s'ouvre et le second toucher vise pour de bon :
+    // l'Appel tombe à une cellule de celui d'avant au plus, et pas plus loin de la cellule voulue ; sans loupe, la même cellule qu'avant
+    if (!loupe) { assert.deepEqual(soumis, avant, `graine ${graine}`); continue; }
+    loupes++;
+    const ecart = c => Math.max(Math.abs(c.x - 76), Math.abs(c.y - 42));
+    assert.ok(Math.max(Math.abs(soumis[0].x - avant[0].x), Math.abs(soumis[0].y - avant[0].y)) <= 1 && ecart(soumis[0]) <= Math.max(1, ecart(avant[0])), `graine ${graine}, par la loupe : ${JSON.stringify([soumis, avant])}`);
   }
-  assert.ok(memes >= 15, `${memes} graines sur 20 au même endroit`);
+  assert.ok(memes >= 15 && loupes >= 1 && loupes < memes, `${memes} graines sur 20 au même endroit, dont ${loupes} par la loupe`);
 });
 
 // ---------------------------------------------------------------- (b) un flocon couvert
