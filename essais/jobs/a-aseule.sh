@@ -1,1 +1,0 @@
-sed -i "s#/Il ne lui reste qu.un flocon/#/Il ne lui reste qu.un flocon|Un seul lui suffit/#" essais/lieu/tools/sondes/joueurs-207.mjs; grep -c "Un seul lui suffit" essais/lieu/tools/sondes/joueurs-207.mjs && bash essais/outils/l7.sh 1ae58c889de7dbf31aa53723a1bb16dfd90bd4c0 aseule ordresEtat 501 600 ""
