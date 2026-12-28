@@ -3488,7 +3488,7 @@ export const STYLE = `
 .hud .jeton[data-etat="verrou"] { opacity: 0.65; background: linear-gradient(to top right, transparent 42%, currentColor 42%, currentColor 58%, transparent 58%); }
 .hud .decompte { display: block; }
 /* (décision 266 d) [Hâter] : son nom et son prix, puis le compte, avant et après ; 44 px au moins sous le doigt */
-.hud .hater { pointer-events: auto; cursor: pointer; touch-action: manipulation; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; width: 100%; min-height: 44px; margin-top: 4px; padding: calc(4px * var(--e, 1)) calc(9px * var(--e, 1)); font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); text-align: left; white-space: normal; border-color: rgba(255, 210, 122, 0.6); }
+.hud button.hater { pointer-events: auto; cursor: pointer; touch-action: manipulation; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; width: 100%; min-height: 44px; margin-top: 4px; padding: calc(4px * var(--e, 1)) calc(9px * var(--e, 1)); font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); text-align: left; white-space: normal; border-color: rgba(255, 210, 122, 0.6); }
 .hud .hater[hidden] { display: none; }
 .hud .hater .nom { font-weight: 700; color: #ffd27a; } .hud .hater .prix { text-align: right; font-weight: 700; } .hud .hater .compte { grid-column: 1 / -1; }
 .hud .hater[data-inactif="1"] { border-style: dashed; border-color: rgba(236, 229, 208, 0.3); background: transparent; } .hud .hater[data-inactif="1"] .nom, .hud .hater[data-inactif="1"] .prix { color: #a39c88; }
@@ -3787,7 +3787,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // coupé », qui se touche aussi, ne glisse pas sous le doigt, et personne ne paie sans le vouloir. Le presser n'ouvre pas ce qui le porte
   const hateurB = bouton('hater', 'hater', economie, '', () => controle.bouton('hater')); hateurB.hidden = true;
   for (const type of ['pointerdown', 'click']) hateurB.addEventListener(type, ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); });
-  creer('span', 'nom', null, hateurB).textContent = HATER; const hateurPrix = creer('span', 'prix', null, hateurB), hateurCompte = creer('span', 'compte', null, hateurB);
+  const hateurNom = creer('span', 'nom', null, hateurB), hateurPrix = creer('span', 'prix', null, hateurB), hateurCompte = creer('span', 'compte', null, hateurB);
   // (sprint S1, lot S1-1d, § 3.3 point 4) le P du corps et celui que le dernier pouls a perdu ; le trésor plein
   const ecStock = creer('div', 'ligne', 'economie-stock', economie), ecStockP = creer('span', null, 'economie-stock-p', ecStock), ecPourri = creer('span', 'pourri', 'economie-pourri', ecStock);
   const ecPlein = creer('div', 'plein', 'economie-plein', economie);
@@ -4054,7 +4054,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       poser(ecEtat, corps === null ? null : corps.texte); montrer(ecEtat, corps !== null);
     } else montrer(additionB, true);
     const ht = m.hater ?? null; montrer(hateurB, ht !== null);   // (décision 266 d)
-    if (ht !== null) { poser(hateurPrix, ht.prix); poser(hateurCompte, ht.texte); attribut(hateurB, 'aria-label', ht.dit); attribut(hateurB, 'data-inactif', ht.inactif ? '1' : '0'); attribut(hateurB, 'aria-disabled', ht.inactif ? 'true' : 'false'); }
+    if (ht !== null) { poser(hateurNom, HATER); poser(hateurPrix, ht.prix); poser(hateurCompte, ht.texte); attribut(hateurB, 'aria-label', ht.dit); attribut(hateurB, 'data-inactif', ht.inactif ? '1' : '0'); attribut(hateurB, 'aria-disabled', ht.inactif ? 'true' : 'false'); }
     liste(jetonsP, b.jetons, memesTextes, copieTextes, fabriquerJetons);
     poser(decompte, b.decompte); montrer(decompte, b.decompte !== null);
     // (J3, § 2.1) le bandeau à K ≥ 2

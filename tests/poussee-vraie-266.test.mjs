@@ -59,6 +59,11 @@ test('266 (c) : par épingle, la réponse de la règle à une Poussée : ses cel
   ];
   for (const [nom, o, agir, attendu] of cas) { const s = scene(o); agir(s); assert.deepEqual(dit(s.lire(), 0), attendu, `${nom} : la trame`); assert.deepEqual(reponse(s.monde, s.a.etat.intentions[0].n), attendu, `${nom} : la règle`); }
   const deux = scene({ cibles: [[30, 20], [13, 20]], libres: 1 }), v = deux.lire(); assert.deepEqual([0, 1, 2].map(r => dit(v, r)), [[0, 15], [R.brasDejaLa, 0], [0, 0]], 'chacune la sienne ; une ligne vide, 0');
+  // une réponse gardée d'un tic à l'autre : une épingle qui a changé de place, une plaie qui se ferme, et elle est relue tout de suite
+  const s = scene(), e = s.a.etat.intentions[0]; assert.deepEqual(dit(s.lire(), 0), [0, 15]); s.monde.tic = 1; e.x = 13; assert.deepEqual(dit(s.lire(), 0), [R.brasDejaLa, 0], 'déplacée');
+  const p = scene({ murs: [...bloc(13, 50, 17, 17), ...bloc(13, 50, 23, 23)] }); plaie(p.monde, ix(15, 18), ix(15, 20), ix(15, 22)); p.monde.tic = 358; assert.deepEqual(dit(p.lire(), 0), [R.plaieFraiche, 360]); p.monde.tic = 360; const lu = dit(p.lire(), 0);
+  assert.equal(lu[0], 0, 'la plaie fermée ne refuse plus'); assert.deepEqual(reponse(p.monde, p.a.etat.intentions[0].n), lu);
+  const f = scene(); f.monde.notions = ['appel']; assert.deepEqual(dit(f.lire(), 0), [R.notionFermee, 0]); assert.deepEqual(reponse(f.monde, f.a.etat.intentions[0].n), [R.notionFermee, 0], 'un lieu où elle est fermée');
 });
 
 test('266 (c) : dans une vraie partie, la trame dit à chaque tic ce que la règle répondrait, ou ce qu\'elle répondait il y a moins d\'une demi-seconde ; l\'écrire ne change pas la partie', () => {

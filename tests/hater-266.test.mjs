@@ -104,6 +104,9 @@ test('266 (a) : seulement celle que tu touches : une autre du même tic reste ou
   const s = scene({ tresor: 30 }), m = s.monde; plaie(s, ix(15, 20)); plaie(s, ix(35, 20));
   exec(s, { x: 15, y: 20 }); assert.equal(hates(s).length, 1); assert.equal(m.cicatrice[ix(15, 20)], 0); assert.equal(m.cicatrice[ix(35, 20)], 360);
   assert.deepEqual(m.etatJ2.cicatrices.filter(c => c.fin > m.tic).map(c => [c.x, c.fin]), [[35, 360]]);
+  // tout près, en biais : leurs cercles ne se touchent pas, leurs carrés si
+  const w = scene({ tresor: 30 }), p = w.monde; plaie(w, ix(15, 20)); plaie(w, ix(21, 26)); const soeur = [...p.cicatrice].flatMap((c, i) => { const x = i % W, y = (i - x) / W; return c !== 0 && (x - 15) ** 2 + (y - 20) ** 2 > p.etatJ2.cicatrices[0].rayon ** 2 ? [i] : []; });
+  assert.ok(soeur.some(i => i % W <= 19 && Math.floor(i / W) <= 24), 'une case de la sœur dans le carré de l\'autre'); exec(w, { x: 15, y: 20 }); assert.ok(soeur.every(i => p.cicatrice[i] === 360), 'la sœur reste entière');
   // une plaie neuve par-dessus coupe l'ancienne en deux : ses deux restes sont la même plaie
   const u = scene({ tresor: 30 }), n = u.monde; plaie(u, ix(15, 20), ix(16, 20), ix(17, 20), ix(18, 20), ix(19, 20), ix(20, 20), ix(21, 20), ix(22, 20)); n.tic = 10; plaie(u, ix(19, 20));
   assert.equal(n.cicatrice[ix(24, 20)], 360); exec(u, { x: 13, y: 20 }); assert.equal(hates(u)[0].tics, 350); assert.equal(n.cicatrice[ix(24, 20)], 0, 'l\'autre reste'); assert.equal(n.cicatrice[ix(19, 20)], 370, 'la neuve reste ouverte');
@@ -120,6 +123,7 @@ test('266 : ce qui n\'a pas de compte à rebours, ou n\'est pas à toi, se refus
     ['une rivale', s => { bloquer(s, 1, 180, 2, s.b); return { org: 2, jeton: 1 }; }, [2, 1]],
     ['un Appel libre', () => ({ jeton: 1 }), [1, 5]],
     ['un Appel posé', s => { appelerEpingle(s.monde, s.a, 30, 20, TYPE_ETENDUE); return { jeton: 0 }; }, [1, 5]],
+    ['un Appel posé, dont un vieux compte court encore', s => { appelerEpingle(s.monde, s.a, 30, 20, TYPE_ETENDUE); s.a.etat.jetons[0].fin = s.monde.tic + 50; return { jeton: 0 }; }, [1, 5]],
     ['une Morsure qui tient', s => { bloquer(s, 1, 180, 3); s.a.etat.jetons[1].fin = -1; return { jeton: 1 }; }, [1, 5]],
     ['un compte fini', s => { bloquer(s, 1, 0); return { jeton: 1 }; }, [1, 5]],
     ['aucun Appel de ce rang', () => ({ jeton: 9 }), [1, 5]], ['un rang qui n\'en est pas un', () => ({ jeton: 'etat' }), [1, 5]],
@@ -138,6 +142,8 @@ test('266 : ce qui n\'a pas de compte à rebours, ou n\'est pas à toi, se refus
 test('266 : le Trésor qui paie est celui que l\'écran montre, celui de ton premier cœur', () => {
   const s = scene({ tresor: 15 }); bloquer(s, 1, 60); s.a.etat.coeurs.push({ ...JSON.parse(JSON.stringify(s.a.etat.coeurs[0])), cellule: ix(11, 20), tresor: [9, 0, 0] });
   exec(s, { jeton: 1 }); pres(s.a.etat.coeurs[0].tresor[0], 10); pres(s.a.etat.coeurs[1].tresor[0], 9);
+  // le premier est mort : c'est le second qui vit, et qui paie
+  s.a.etat.coeurs[0].cellule = -1; bloquer(s, 1, 60); exec(s, { jeton: 1 }); assert.equal(hates(s).length, 1); pres(s.a.etat.coeurs[0].tresor[0], 10); pres(s.a.etat.coeurs[1].tresor[0], 4);
 });
 
 test('266 (a) et (b) : Premier contact hâte à 75 et commence à 8 S, sous le plafond de son cœur ; aucun autre lieu ; le chargeur refuse le reste en le nommant', () => {

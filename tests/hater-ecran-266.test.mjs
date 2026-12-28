@@ -58,6 +58,8 @@ test('266 (d) : l\'offre est celle de l\'Appel qui revient le plus tôt : ce qu\
   revient(v, 2, -1, { etat: LIBRE }); v.jetons[F.JE_PREMIER + 2 * F.JE_LARGEUR + F.JE_FIN] = -1; v.coeurs[F.CO_TRESOR] = 7.3; assert.deepEqual(lu(), [1, 180, 7, 18, 9, false, false], 'une part : 93 tics de moins, 86 qui restent');
   v.coeurs[F.CO_TRESOR] = 0.4; assert.deepEqual(lu(), [1, 180, 0, 18, 18, false, false], 'moins d\'un S : rien'); revient(v, 1, t + 181); assert.deepEqual(lu(), [1, 181, 0, 19, 19, false, false], 'le même compte, pas une seconde de moins'); revient(v, 1, t + 180); v.coeurs[F.CO_TRESOR] = 15;
   revient(v, 1, -1); assert.equal(lu(), null, 'bloqué sans terme (une Morsure)'); revient(v, 1, t + 180, { etat: PRIS }); assert.equal(lu(), null, 'une épingle posée'); revient(v, 1, t + 180, { taux: 0 }); assert.equal(lu(), null, 'un autre lieu');
+  // ton premier cœur est mort, le second vit : c'est son Trésor qui s'écrit, et qui paie
+  revient(v, 1, t + 180); for (let c = 0; c < F.CO_LARGEUR; c++) v.coeurs[F.CO_LARGEUR + c] = v.coeurs[c]; v.coeurs[F.CO_LARGEUR + F.CO_TRESOR] = 6; v.coeurs[F.CO_X] = -1; assert.deepEqual(lu(), [1, 180, 6, 18, 10, false, false]);
 });
 
 test('266 (d) : le bouton prend la place de « Appel libre dans 18 s » et dit ce qu\'il ôte et ce qu\'il prend ; une part du prix, et rien du tout, se disent aussi', () => {
@@ -124,12 +126,13 @@ test('266 (d) : à toute taille, un seul bouton, de 44 px au moins, là où l\'�
     b.vue.coeurs[F.CO_TRESOR] = 0; el = peindre(); assert.equal(el.getAttribute('data-inactif'), '1'); assert.equal(el.getAttribute('aria-disabled'), 'true'); assert.equal(net(el.textContent), 'HâterTrésor videAppel libre dans 18 s');
     revient(b.vue, 1, -1); assert.equal(peindre().hidden, true, `${L} : il s'en va`);
   }
-  const css = readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8'), regle = /\.hud \.hater \{([^}]*)\}/.exec(css); assert.ok(regle !== null); assert.match(regle[1], /min-height: 44px/); assert.match(regle[1], /pointer-events: auto/);
+  const css = readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8'), regle = /\.hud button\.hater \{([^}]*)\}/.exec(css); assert.ok(regle !== null); assert.match(regle[1], /min-height: 44px/); assert.match(regle[1], /pointer-events: auto/);
 });
 
 test('266 (d) : le détail du gain dit que ton Trésor a payé, et le pouls d\'un [Hâter] ne se lit pas comme un corps qui garde du sucre', () => {
   assert.equal(net(TRESOR_HATE), 'Ton Trésor a payé pour hâter.'); const r = relever(net(TRESOR_HATE)); assert.deepEqual(r, [], decrireManques(net(TRESOR_HATE), r));
-  const lire = hate => { const b = page('contact', { tics: 200 }), g = creerGain(); let texte = null, vu = [], eco = null; for (let k = 0; k < 160; k++) { if (k === 95) { b.bloquer(1, 180); b.mettre(14); } if (hate && k === 100) assert.equal(b.ctl.bouton('hater'), true); b.jouer(1); g.trame(b.vue, true); if (Math.floor((b.vue.tic + 1) / 60) === 6 && texte === null) { texte = g.modele.texte; vu = g.modele.feuille.vu.map(net); const e = b.modele().bandeau.economie; eco = [e.surplus, e.addition].map(net); } } return { texte: net(texte), vu, eco }; };
+  const lire = hate => { const b = page('contact', { tics: 200 }), g = creerGain(); let texte = null, vu = [], eco = null, apres = null; for (let k = 0; k < 222; k++) { if (k === 95) { b.bloquer(1, 180); b.mettre(14); } if (hate && k === 100) assert.equal(b.ctl.bouton('hater'), true); b.jouer(1); g.trame(b.vue, true); if (Math.floor((b.vue.tic + 1) / 60) === 6 && texte === null) { texte = g.modele.texte; vu = g.modele.feuille.vu.map(net); const e = b.modele().bandeau.economie; eco = [e.surplus, e.addition].map(net); } if (Math.floor((b.vue.tic + 1) / 60) === 7 && apres === null) apres = g.modele.feuille.vu.map(net); } return { texte: net(texte), vu, eco, apres }; };
   const sans = lire(false), avec = lire(true); assert.ok(avec.vu.includes('Ton Trésor a payé pour hâter.'), avec.vu.join(' | ')); assert.ok(!sans.vu.includes('Ton Trésor a payé pour hâter.')); assert.ok(!avec.vu.some(t => t.includes('Poussée')), avec.vu.join(' | '));
   assert.equal(avec.texte, sans.texte, 'le corps fait la même chose'); assert.deepEqual(avec.eco, sans.eco, 'ni une perte, ni « Pris par Azur »'); assert.deepEqual(avec.vu.filter(t => t !== 'Ton Trésor a payé pour hâter.'), sans.vu);
+  assert.ok(avec.apres.length > 0 && !avec.apres.includes('Ton Trésor a payé pour hâter.'), `au pouls d'après, il ne le redit pas : ${avec.apres.join(' | ')}`);
 });
