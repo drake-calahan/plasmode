@@ -11,7 +11,7 @@ import { creerSeance } from '../src/jeu/page.js';
 import { avancerPartie, empreintePartie, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, versEcran } from '../src/interface/camera.js';
-import { CO_X, CO_Y, COMMANDES, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, JE_LIBRES, JOUEUR, RAISONS, creerLecteur } from '../src/interface/lecteur-trame.js';
+import { CO_X, CO_Y, COMMANDES, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, JE_LIBRES, JOUEUR, RAISONS, TJ_ETAT, creerLecteur } from '../src/interface/lecteur-trame.js';
 import { ordresDans } from '../src/interface/trace-ordres.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
 import { texteGeste, tousLesTextesDeGeste } from '../src/interface/textes/ressenti.js';
@@ -121,6 +121,17 @@ test('254 b 4 : chaque acte confirmé à l\'arrêt a sa ligne, sans un mot qu\'u
   const LIGNES = { deplacerCoeur: 'Ton cœur part dès que le temps avance.', pousser: 'Ta Poussée part dès que le temps avance.', couper: 'Ta Lame coupe dès que le temps avance.', mordre: 'Ta Morsure part dès que le temps avance.', rendre: 'Ton bras se rétracte dès que le temps avance.', vouer: 'Ordre pris : il part dès que le temps avance.' };
   for (const [type, l] of Object.entries(LIGNES)) { const t = net(texteGeste({ cle: 'acteDu', type })); assert.equal(t, l); const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); if (type !== 'vouer') assert.ok(tousLesTextesDeGeste().map(net).includes(l), l); }
   const b = page('dedale'), [x, y] = b.coeur(); b.toucher([x, y]); b.ctl.bouton('deplacerCoeur'); b.toucher(sol(b, false)); assert.ok(b.ctl.bouton('confirmer')); assert.equal(b.ctl.etat().envoye ?? null, null); assert.equal(b.ligne(), '');
+});
+
+// (réunion avec T3-5, décision 261 f : toucher la case de son propre cœur efface son ordre) La ligne disait encore « Ton cœur part… » d'un cœur que l'on arrête
+test('254 b 4 et 261 f : à l\'arrêt, un cœur que l\'on arrête : « Ton cœur s\'arrête dès que le temps avance. », et aucun trajet neuf ; le temps repart, il est arrêté et peut repartir ; sans ordre à effacer, la ligne se tait', () => {
+  const b = page('dedale'), but = sol(b, false), vers = c => { b.ctl.bouton('ordre', 'coeur'); b.toucher(c); assert.equal(b.ctl.etat().fantome?.type, 'deplacerCoeur'); assert.ok(b.ctl.bouton('confirmer')); };
+  vers(b.coeur()); assert.equal(b.ligne(), ''); b.ctl.bouton('pause'); vers(b.coeur()); assert.equal(b.ligne(), '', 'il y est déjà : rien ne part'); b.ctl.bouton('pause');
+  vers(but); b.jouer(2); assert.ok(b.vue.trajets[TJ_ETAT] !== 0, 'son ordre court'); b.ctl.bouton('pause'); vers(b.coeur());
+  const dit = 'Ton cœur s\'arrête dès que le temps avance.'; assert.equal(b.ligne(), dit); assert.deepEqual(relever(dit), []); assert.ok(tousLesTextesDeGeste().map(net).includes(dit)); assert.equal(b.ctl.etat().envoye.trajet, null); assert.notEqual(b.ctl.etat().arrete, null);
+  b.ctl.bouton('pause'); b.jouer(2); assert.equal(b.vue.trajets[TJ_ETAT], 0, 'arrêté'); assert.equal(b.ligne(), ''); assert.ok(b.ctl.bouton('repartir')); b.jouer(2); assert.ok(b.vue.trajets[TJ_ETAT] !== 0, 'reparti');
+  // envoyé puis arrêté au même arrêt du temps : le second ordre efface le premier, et son trajet
+  const c = page('dedale'), loin = sol(c, false); c.ctl.bouton('pause'); for (const q of [loin, c.coeur()]) { c.ctl.bouton('ordre', 'coeur'); c.toucher(q); assert.ok(c.ctl.bouton('confirmer')); } assert.equal(c.ligne(), dit); assert.equal(c.ctl.etat().envoye.trajet, null);
 });
 
 test('254 b 4 : la page demande sa réponse à la séance', () => assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /juger: \(c, sans\) => \(J2 \? seance\.juger\(c, sans\) : null\)/));
