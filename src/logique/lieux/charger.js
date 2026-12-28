@@ -198,6 +198,7 @@ export function verifierLieu(d) {
       throw new RangeError(`lieu : plafond ${JSON.stringify(d.plafond)} ([s, p], deux entiers positifs ou nuls)`);
     if (d.acte !== 2) throw new RangeError(`lieu : plafond du trésor donné à l'acte ${d.acte} (à l'acte II seulement)`);
   }
+  if (d.retenueDepart !== undefined && !([0, 1, 2].includes(d.retenueDepart) && d.gisements.some(g => g.colonie !== undefined))) throw new RangeError(`lieu : retenueDepart ${JSON.stringify(d.retenueDepart)} (0, 1 ou 2, dans un lieu à colonies)`);
   // les objectifs (types connus ; types 7 à 12 à l'acte II, avec leurs champs ; aucune notion nommée)
   if (d.objectif !== undefined && d.objectif !== null) verifierObjectif(d.objectif, 'objectif', d);
   if (d.objectifVariante !== undefined) verifierObjectif(d.objectifVariante, 'objectifVariante', d);
@@ -547,6 +548,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   // les jetons du joueur : 2 à l'acte I, 3 dès que acte ≥ 2 (cahier du J3, partie 4 § 2.1, Choix : une règle d'acte)
   // (sprint S1, § 2.5 : jetonsJoueur, la donnée du lieu, les remplace)
   poserJetons(org, d.jetonsJoueur ?? jetonsActe(d.acte));
+  // (décision 267 c, lot T3-6) `retenueDepart` : son cran de départ sur toute colonie ; absente, celui du champ, [Piller]
+  if (d.retenueDepart !== undefined) org.retenue.fill(d.retenueDepart);
   // les rivales (organismes 2 et suivants), dans l'ordre du lieu, chacune révélée depuis sa goutte comme le joueur
   for (const r of d.rivales ?? []) poserRivale(monde, d, r, curiosite, ouvertes);
   monde.etat.cadre = [cx - rayon - 1, cy - rayon - 1, cx + rayon + 2, cy + rayon + 2];
