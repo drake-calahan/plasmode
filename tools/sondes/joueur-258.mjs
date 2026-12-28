@@ -3,6 +3,7 @@
 // portée de la Lame, ses Appels et ses chiffres. Rien du jeu ne change.
 //   va        elle vient à un flocon qu'il ne tient pas de TENU_MIN cases : un Appel y part, et une Poussée si le Trésor en a de quoi ;
 //   tranche   elle mange là où il est, ou là où il allait : un trait de Lame qui sépare ce flocon du reste d'elle, sur ce qu'il en voit ;
+//   reprend   le trait parti, la place est libre : pendant REPRISE_S il y envoie un Appel, et une Poussée s'il a de quoi ;
 //   relie     une colonie coupée : [Relier] de sa part à celle du cœur, jamais lâché avant d'avoir joint ;
 //   aveugle   les mêmes gestes devant l'écran d'avant la décision 258 : aucun de ces signes n'y est.
 import { creerVenuesRivale } from '../../src/interface/venues-rivale.js';
@@ -15,13 +16,13 @@ import { coeurAzur } from '../../src/interface/vue-ecran.js';
 import { CO_TRESOR, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_TYPE, EP_X, EP_Y, GI_LARGEUR, GI_RESTE, GI_TENU_RAYON, JOUEUR, PL_BOUT, PL_TRAIT, TENU_MIN, TYPES_EPINGLE, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
 
 /** Les gestes, dans l'ordre où ils se décident. */
-export const GESTES = Object.freeze(['relie', 'va', 'tranche']);
-/** Une Poussée demande ce Trésor (S) ; un trait de Lame sépare au moins PRISE cellules ; une Lame au plus toutes les REPRISE tics. */
-const TRESOR = 15, PRISE = 5, REPRISE = 60, ELLE = 2;
+export const GESTES = Object.freeze(['relie', 'va', 'tranche', 'reprend']);
+/** Une Poussée demande ce Trésor (S) ; un trait de Lame sépare au moins PRISE cellules ; une Lame au plus toutes les REPRISE tics ; après elle, vingt secondes pour prendre la place. */
+const TRESOR = 15, PRISE = 5, REPRISE = 60, APRES = 200, ELLE = 2;
 
 /** Ce que l'écran dit, relu à chaque trame : le flocon ou la colonie de la ligne (−1 : aucun), si elle le mange, et les colonies coupées. */
 export function creerRegard(aveugle = false) {
-  const suivi = creerVenuesRivale((vue, n) => n), R = { ici: -1, mange: false, coupees: [], lames: [], appels: [], relies: [], derniere: -REPRISE, poussee: -1 };
+  const suivi = creerVenuesRivale((vue, n) => n), R = { ici: -1, mange: false, coupees: [], lames: [], appels: [], relies: [], derniere: -REPRISE, ou: -1, poussee: -1 };
   R.trame = vue => { if (aveugle) return; suivi.trame(vue); const M = suivi.modele; R.ici = M.ici.numero; R.mange = M.ici.mange; R.coupees = M.colonies.filter(o => o.partie && !o.morte).map(o => o.numero); };
   return R;
 }
@@ -40,8 +41,8 @@ function moinsUtile(vue, c, sauf) {
   let p = -1, d = -1; for (let q = 0; q < EP_LIGNES; q++) { const b = q * EP_LARGEUR; if (b === sauf || vue.epingles[b + EP_NUMERO] === VIDE || vue.epingles[b + EP_TYPE] === TYPES_EPINGLE.relier) continue; const e = (vue.epingles[b + EP_X] - c.x) ** 2 + (vue.epingles[b + EP_Y] - c.y) ** 2; if (e > d) { d = e; p = b; } } return p;
 }
 /** « Carmin vient ici » : il y va, s'il n'y est pas. */
-export function aller(vue, sortie, R) {
-  if (R.ici < 0 || R.mange) return; const c = cibleGisement(vue, R.ici); if (c === null || (c.ligne >= 0 && !(vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 0)) || cases(vue, c, JOUEUR).length >= TENU_MIN) return;
+export function aller(vue, sortie, R, ici = R.mange ? -1 : R.ici) {
+  if (ici < 0) return; const c = cibleGisement(vue, ici); if (c === null || (c.ligne >= 0 && !(vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 0)) || cases(vue, c, JOUEUR).length >= TENU_MIN) return;
   const la = epingleA(vue, c), ailleurs = o => (o.type === 'appeler' || o.type === 'remplacer') && o.ordre !== 'relier' && (o.x - c.x) ** 2 + (o.y - c.y) ** 2 > 64;
   if (la >= 0) {
     const n = vue.epingles[la + EP_NUMERO]; for (let k = sortie.length - 1; k >= 0; k--) if ((sortie[k].type === 'remplacer' || sortie[k].type === 'rappeler') && sortie[k].epingle === n && !(sortie[k].type === 'remplacer' && !ailleurs(sortie[k]))) sortie.splice(k, 1);
@@ -49,7 +50,7 @@ export function aller(vue, sortie, R) {
     return;
   }
   if (sortie.some(o => (o.type === 'appeler' || o.type === 'remplacer') && !ailleurs(o))) return;
-  R.appels.push([vue.tic, R.ici]); const autres = sortie.findIndex(o => o.type === 'appeler' && ailleurs(o));   // (il passe avant un autre Appel de la même décision)
+  R.appels.push([vue.tic, ici]); const autres = sortie.findIndex(o => o.type === 'appeler' && ailleurs(o));   // (il passe avant un autre Appel de la même décision)
   if (jetonsLibres(vue) > 0) { if (autres >= 0 && jetonsLibres(vue) <= sortie.filter(o => o.type === 'appeler').length) sortie.splice(autres, 1); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: c.type }); return; }
   const p = moinsUtile(vue, c, -1); if (p >= 0) { const n = vue.epingles[p + EP_NUMERO]; for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].epingle === n) sortie.splice(k, 1); sortie.push({ type: 'remplacer', epingle: n, x: c.x, y: c.y }); }
 }
@@ -91,10 +92,10 @@ function relier(vue, sortie, R, directs) {
 function trancher(vue, sortie, R, directs) {
   if (R.ici < 0 || !R.mange || vue.tic - R.derniere < REPRISE) return; const c = cibleGisement(vue, R.ici); if (c === null) return;
   const t = trait(vue, c); if (t === null) return;
-  if (jetonsLibres(vue) <= 0) return; R.derniere = vue.tic; R.lames.push([vue.tic, R.ici, t.n]); directs.push(t.coupe);
+  if (jetonsLibres(vue) <= 0) return; R.derniere = vue.tic; R.ou = R.ici; R.lames.push([vue.tic, R.ici, t.n]); directs.push(t.coupe);
   for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' && jetonsLibres(vue) - 1 < sortie.filter(o => o.type === 'appeler').length) sortie.splice(k, 1);
 }
-/** Les gestes de `jeu` ({ relie, va, tranche }), sur la décision du témoin : `sortie` et `directs`, les ordres que le banc fait partir tels quels. */
+/** Les gestes de `jeu` ({ relie, va, tranche, reprend }), sur la décision du témoin : `sortie` et `directs`, les ordres que le banc fait partir tels quels. */
 export function regarder(vue, sortie, jeu, R, directs) {
-  if (jeu.relie) relier(vue, sortie, R, directs); if (jeu.va) aller(vue, sortie, R); if (jeu.tranche) trancher(vue, sortie, R, directs);
+  if (jeu.relie) relier(vue, sortie, R, directs); if (jeu.va) aller(vue, sortie, R); if (jeu.reprend && R.ou >= 0 && vue.tic - R.derniere <= APRES) aller(vue, sortie, R, R.ou); if (jeu.tranche) trancher(vue, sortie, R, directs);
 }
