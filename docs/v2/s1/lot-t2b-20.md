@@ -6,6 +6,7 @@ Une règle change : **un bras vivant se rétracte** (257). Tout le reste est à 
 **Verdict.**
 - **Une fiche montre tous ses boutons**, aux trois tailles de téléphone : 853 fiches et 2 833 boutons sur la vraie page, 100 %. Avant, un bouton sur dix se voyait mal à 390, un sur quatre à 360.
 - **Aucun bras touché ne reste muet, et aucun toucher sur ton corps n'envoie un Appel** hors d'un flocon montré : 0 sur 13 824 touchers, dans cinq lieux.
+- **Ce n'était pas toujours la fiche du bon bras.** Une fois sur onze, au centre de la cellule, elle était celle d'une forme voisine. T2b-24 le corrige : [Rétracter] ne propose plus jamais une partie qui n'a pas la cellule touchée, 0 sur 3 172 au centre, contre 140 sur 3 076 (§ 15).
 - **Fermer une fiche n'envoie rien** que tu n'aies visé : 0 sur 20 728 touchers, contre 704.
 - **Rétracter ne rapporte pas de sucre** : `vivres` gagne 32 parties sur 100 ; en rentrant tout à chaque pouls, aucune.
 - **Un prix, au téléphone, près du fil d'Azur** : viser ce fil à 8 px près ouvre sa feuille du premier coup 50 fois sur cent, contre 63 avant ; en deux touchers, le compte est le même (§ 7).
@@ -69,6 +70,8 @@ Une règle change : **un bras vivant se rétracte** (257). Tout le reste est à 
 | à 4 px près | 223 | **0** |
 
 Cinq lieux, trois tailles (`tools/sondes/bras-254.mjs`, relevé `releves/t2b20-bras.jsonl`). Les ciseaux d'une coupe annoncée gardent leur geste : les toucher tranche (215 d).
+
+**Cette table est trop faible** : elle compte qu'une fiche utile s'ouvre, pas que c'est celle du bras touché. Le bon compte est au § 15.
 
 **Les preuves de 257 (d).**
 
@@ -225,7 +228,7 @@ Deux écarts au téléphone, acceptés par le directeur : « À 0 » au lieu de 
 ## 13. Ce qui est laissé
 
 - **À 740 × 360, le panneau de droite peut encore descendre sur le zoom**, quand toutes ses phrases tombent à la fois. C'était déjà le cas.
-- **Une forme de ton corps, à l'aimant, prend encore le doigt qui vise le sol** : la loupe ne s'ouvre que pour une épingle ou une rivale.
+- **Le sol à moins de 14 px d'une forme de ton corps ne s'appelle pas au doigt**, à 390 : 902 Appels perdus sur 935, comme sur v2. La fiche de la forme s'ouvre, et elle n'offre pas [Appel ici]. Pour un bras, c'est corrigé : la cellule touchée passe avant la forme voisine (§ 15).
 - **Deux ordres du même bras à l'arrêt** : une seconde Poussée ou un second [Rétracter] n'est refusé qu'à la reprise.
 - **Une bulle peut encore couvrir ton propre cœur.**
 - **L'image du dédale** où « Sortie » s'écrit au milieu vient du joueur neuf ; je n'ai pas refait sa scène sur la vraie page. Les essais la refont sur le modèle.
@@ -258,3 +261,82 @@ La règle de 257 manquait aussi à `docs/v2/modele.md` : elle y est (674928fc).
 - La suite entière, au banc distant, sur 7a67fd4f : 5 514 essais verts sur 5 536. Les 22 rouges : les six dettes connues, quinze essais que le banc ne peut pas jouer, et un qui attendait le relevé des mutations ; à la tête, il est vert. Les trois défauts corrigés ensuite : leurs essais et ceux des fichiers touchés, rejoués ici.
 - 117 mutations du lot, 117 prises. 706 autres, de trente tables dont un fichier a bougé, rejouées sur le code réuni : **706 prises** (`releves/t2b20-mutations-reunion.jsonl`).
 - Quatre avaient cessé de l'être, et leurs essais sont renforcés (bfab6c00). Deux à cause de ce lot : depuis 257, un bras vivant se rend aussi, et l'essai ne comparait que des comptes (T2b-1b, E26 et E27). Deux depuis T2b-17, en ligne : plus aucun essai n'ouvrait la loupe sur un cœur fixe (H2 et H3 de 190 h). Le jeu, lui, n'avait pas de défaut.
+
+
+## 15. Le bon bras (T2b-24)
+
+![À 390, le même toucher sur le bras de droite (le rond rouge). À gauche, avant : la fiche du Tronc du haut, et [Rétracter] hachure le Tronc. À droite, maintenant : ce bras, ses cinq cellules, et le Tronc en puce](captures/t2b-20/bon-bras-390.jpg)
+
+**La table du § 3 disait une chose trop faible.** « 0 sur 13 824 » compte qu'une fiche utile s'ouvre. Elle ne dit pas que c'est la bonne. Relu, le même relevé donne ceci, au centre de la cellule : une fois sur onze, la fiche d'une forme voisine, jusqu'à cinq cellules plus loin. Et 140 aperçus de [Rétracter] sur 3 076 rendaient une autre partie du corps que celle touchée. Sur v2 aussi : 140 sur 2 423.
+
+**Pourquoi.** Une forme de ton corps se prend à 14 px du doigt. À 390, une cellule fait moins de 4 px. Cet aimant passait avant la cellule que le doigt touche en plein.
+
+**La règle.**
+- **La cellule de ton corps que le doigt touche passe avant une forme voisine.** Tout contre un bras, sur le sol, aussi.
+- **Deux choses sous le doigt**, une forme à 4 px ou à la cellule d'à côté : si cette forme emporte la cellule touchée, sa fiche est la bonne. Sinon la loupe demande, et dedans la cellule touchée répond.
+- À la souris, quand la carte est assez grande pour viser, la cellule sous le pointeur répond, sans loupe.
+- **La fiche du bras garde en puces** ce que l'aimant tient d'autre, comme celle d'une forme : un second toucher ouvre la forme, ou la rivale, que le doigt visait peut-être.
+- **L'appui long reste le geste des formes** (91 a) : il ouvre celle qui est à l'aimant.
+- Le cœur, un site, une épingle gardent leur priorité.
+
+| 6 912 touchers à chaque ligne, cinq lieux, trois téléphones | avant (b28e2ff4) | maintenant | borne |
+|---|---|---|---|
+| au centre : aperçus de [Rétracter] sans la cellule touchée | 140 sur 3 076 | **0 sur 3 172** | 0 |
+| au centre : la fiche d'une forme qui n'a pas la cellule | 608, jusqu'à cinq cellules et plus | 272, toutes à une cellule : la forme l'emporte avec elle | |
+| au centre : la loupe s'ouvre | 762 | **618** | pas plus de 5 % en plus |
+| à 4 px : aperçus à deux cellules ou plus de celle visée | 106 sur 3 210, jusqu'à six | **5 sur 3 283**, à deux cellules | **0 : manquée de 5** |
+| à 4 px : la loupe s'ouvre | 684 | 544 | |
+
+(`tools/sondes/bon-bras-254.mjs`, relevé `releves/t2b24-bras.jsonl` ; ce que [Rétracter] rend est relu dans la règle du jeu, pas à l'écran.)
+
+**La borne à 4 px est manquée de cinq, et reste ainsi** (acceptée). Le doigt est alors sur le sol, et une autre cellule de ton corps est plus proche de lui que celle visée. Les corriger ouvrirait plus de loupes que ces cinq-là n'en valent. À une cellule de distance, 279 aperçus (224 avant) : c'est l'erreur du doigt.
+
+**Ton cœur prend plus large que lui, et c'est voulu.** 490 touchers au centre d'une cellule de ton corps ouvrent la fiche du cœur alors que la cellule est à plus de deux pas de lui. À combien de cellules :
+
+| | 2 | 3 | 4 | 5 | au-delà |
+|---|---|---|---|---|---|
+| 390 × 844 | 3 | 114 | 34 | 11 | 0 |
+| 360 × 740 | 3 | 111 | 38 | 22 | 0 |
+| 412 × 915 | 3 | 114 | 36 | 1 | 0 |
+| **les trois, au centre** | **9** | **339** | **108** | **34** | **0** |
+| les trois, à 4 px | 9 | 333 | 101 | 48 | 8, à six cellules |
+
+Jusqu'à trois ou quatre cellules, le doigt est sur le dessin du cœur lui-même.
+
+**Et pour le sol ? Ce lot n'y change presque rien.** À 390, un doigt exact, sur une case de sol à côté de ton corps, trente parties (`sol-260.mjs --corps`, relevé `releves/t2b24-sol.jsonl`) :
+
+| la case est à | l'Appel voulu part du premier coup | en deux touchers | il est perdu |
+|---|---|---|---|
+| 4 à 12 px d'une forme | 5 sur 935 | 28 | **902 : la fiche de la forme s'ouvre** |
+| 12 à 16 px d'une forme | 414 sur 475 | 1 | 60 |
+| 4 à 12 px d'un bras sans forme | 390 sur 965 | 15 | 560 : une forme un peu plus loin (314), ou un Appel qui part ailleurs (246) |
+| 16 px et plus, forme ou bras | 1 999 sur 2 007 | 0 | 8 |
+
+Les mêmes comptes sur v2. **Une forme de ton corps prend donc toujours le sol à moins de 14 px d'elle, et sa fiche n'offre pas [Appel ici]** ; celle d'un bras l'offre. Pour appeler là, il faut grossir la carte. C'est à trancher, ce lot n'y touche pas.
+
+**Les bornes au doigt tiennent.** Mêmes parties, mêmes touchers que l'état d'avant (b28e2ff4) ; relevés `t2b24-deux.jsonl` et `t2b24-loupe.jsonl` :
+
+| | avant | maintenant |
+|---|---|---|
+| Poussée par la tête de l'épingle, reprise, coupe proposée, parade (§ 10) | tenues | identiques à l'octet, 40 parties |
+| feuille d'Azur en un ou deux touchers, à 390, 8 px d'erreur | 16 004 sur 17 238, 812 perdus | **les mêmes** |
+| la même, à 823 | 16 630 sur 17 354, 472 perdus | **les mêmes** |
+| têtes d'épingle et cœurs, aux trois tailles, en un, deux ou trois touchers | | au toucher près |
+| **une forme de ton corps, à 390**, doigt exact : du premier coup | 5 306 sur 8 653 | **5 683** |
+| la même, à 8 px près : du premier coup, puis en deux | 5 794, puis 2 160 | 5 876, puis 2 192 |
+| la même, à 8 px près : la fiche d'une autre forme d'abord, la bonne en puce | 355 | 491 : la loupe s'ouvre moins |
+| le sol à côté d'une épingle ou d'Azur (§ 7) ; un Appel parti en fermant une fiche | 0 Appel | identiques à l'octet |
+| J2-55, parties du Scripté, 1 000 touchers à 12 px près, paysage puis portrait ; la borne est 950 | 978 et 968 du premier coup | 975 et 965 ; 1 000 atteints des deux côtés, par la puce ou la loupe |
+
+**Une fiche montre toujours ses boutons**, sur la vraie page, aux trois téléphones : 856 fiches, 2 897 boutons sur 2 898 (`releves/t2b24-fiches.jsonl`). Le dernier, à 360 × 740, a un coin pris pendant une seconde par la place de la croix d'une bulle tout juste partie (172 b, 3).
+
+**Trois défauts trouvés en vérifiant**, chacun avec son essai vu échouer :
+- **Une bulle étroite couvrait le haut des puces d'une fiche**, à 360 × 740 (« L'épingle 1 passe d'abord : ce bras pousse lentement. »). C'était déjà en ligne : la bulle se croyait haute de deux lignes, elle en fait trois. Elle compte maintenant ses mots entiers et la place de sa croix (c30a4c8f, fe6e294f). Sur 615 phrases du jeu mesurées sur la page, à 270 px, cinq se croyaient trop basses ; une reste, d'une ligne : « Le cœur d'Azur mange de nouveau ».
+- **Un toucher pouvait s'arrêter sur une erreur**, sans rien ouvrir : quand toutes les cellules d'une forme sont données à une autre. Le défaut venait de ce lot, jamais en ligne (eafcbbc0, b35143b3). Ma sonde perdait ces parties sans le dire, deux sur vingt au plan `vivres` ; je les ai vues au compte.
+- **Dans la loupe, toucher un bras sur un flocon ouvrait la fiche d'une épingle**, sans puce pour revenir : huit touchers vers ton cœur se perdaient à 390. De ce lot aussi (3de5739e, fe6e294f).
+
+**Essais et mutations.**
+- Essais neufs, dix-huit : `bon-bras-t2b24` (11), `bulle-lignes-t2b24` (2), `sondes-t2b24` (5), qui relit les relevés et les bornes. Aucun essai d'avant n'est changé.
+- `tools/sondes/mutations-t2b24.mjs`, une par règle : **37 sur 37 prises** (`releves/t2b24-mutations.jsonl`). Trois motifs d'avant ont bougé et sont remis : G4 et G12 de T2b-1b, A12 de 163 (a) ; rejoués, pris.
+- La suite entière, au banc distant : sur b35143b3, 5 531 essais verts sur 5 552. Les 21 rouges : les six dettes connues et les quinze essais que le banc ne peut pas jouer.
+- 821 mutations d'avant, des tables dont un fichier a bougé, rejouées sur le même code : 819 prises. K3 et K6 d'i1 ne se jouent pas au banc, qui n'a pas les images des cartes ; c'était déjà le cas.
