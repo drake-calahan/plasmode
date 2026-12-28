@@ -31,7 +31,7 @@ export const CONCENTRATION_PUITS = 0.6;
 /** (T2b-12, 5) Ce que vaut une unité de biomasse, en S (parametres.js, composition) : le tissu que la trame porte se lit en biomasse. */
 export const TISSU_S = 1.5;
 /** Un flocon est vide quand la carte y écrit « 0 S ». */
-const VIDE_ECRIT = 0.5, ECART_BILAN = 3.2, ECART_FLOCONS = 0.5, RELEVE = 20, NEUTRE = 0.5, MEME_COTE = 5, PLUS_LOIN = 8;
+const VIDE_ECRIT = 0.5, ECART_BILAN = 3.2, ECART_FLOCONS = 0.5, RELEVE = 20, NEUTRE = 0.5, MEME_COTE = 5, PLUS_LOIN = 8, AU_MILIEU = 10;
 /** Le tissu d'une cellule disparue sous lequel c'est la faim qui l'a prise ; au-dessus, c'est une coupe, l'observateur, l'usure : elles ont leur ligne. */
 const MOURANTE = 0.3;
 /** En deçà de ce que la feuille écrit « 2 S », une perte n'a pas de côté : c'est une cellule ou deux. */
@@ -96,12 +96,14 @@ export function creerGain({ flocons: lieu = null } = {}) {
   }
   function nomParmi(vue, numero, b, L) {
     const h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
-    // (249 c, 8) « lequel ? » : le flocon du départ se nomme d'où il est, comme les autres ; « de départ » ne lui reste que si aucun côté ne le montre. Forme d'avant : « Flocon de départ » toujours
+    // (249 c, 8) « lequel ? » : le flocon du départ se nomme d'où il est, comme les autres ; « de départ » ne lui reste que si rien d'autre ne le montre. Forme d'avant : « Flocon de départ » toujours
     const dessous = lieu === null && h >= 0 ? floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]) : VIDE; if (dessous === numero) return NOMS_FLOCON.sous;
     const sans = numero === depart ? NOMS_FLOCON.depart : b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
     const cx = vue.W / 2, cy = vue.H / 2, dx = q => q.x - cx, dy = q => q.y - cy, loin = q => Math.hypot(dx(q), dy(q)), cote = x => (Math.abs(x) >= MEME_COTE ? Math.sign(x) : 0);
     if (b.riche && !L.some(q => q !== b && q.numero !== dessous && q.riche)) return NOMS_FLOCON.riche;
-    const autres = L.filter(q => q !== b && q.numero !== dessous && loin(q) >= MEME_COTE), seul = f => !autres.some(q => f(q) === f(b));   // (au milieu, un flocon n'est d'aucun côté)
+    // (T2b-2) « du milieu » : à dix cases au plus du centre, en largeur et en hauteur, s'il est le seul ; il n'est alors d'aucun côté pour les autres. À Premier contact, « de gauche » s'y disait d'un flocon vu au milieu, et « tout à gauche » de celui du départ
+    const auMilieu = L.filter(q => q.numero !== dessous && Math.abs(dx(q)) <= AU_MILIEU && Math.abs(dy(q)) <= AU_MILIEU), central = auMilieu.length === 1 ? auMilieu[0] : null; if (b === central) return NOMS_FLOCON.milieu;
+    const autres = L.filter(q => q !== b && q.numero !== dessous && loin(q) >= MEME_COTE && q !== central), seul = f => !autres.some(q => f(q) === f(b));   // (au centre même, un flocon n'est d'aucun côté)
     if (loin(b) < MEME_COTE) return sans;
     // la direction k montre ce flocon-ci mieux que tout autre ; sinon le joueur y lirait un autre flocon
     const vers = (q, k) => (dx(q) * Math.cos(k * Math.PI / 4) + dy(q) * Math.sin(k * Math.PI / 4)) / loin(q), montre = k => !autres.some(q => vers(q, k) >= vers(b, k));

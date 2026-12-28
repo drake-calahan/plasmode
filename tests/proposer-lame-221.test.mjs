@@ -1,6 +1,7 @@
 // Décision 221 (b) du J3 (cahier, § 0.103), lot T2b-10 : quand l'écran sait qu'une coupe à portée affame son cœur (« ne mangera plus »), il la propose, et le joueur simulé `ordres` la joue.
 // Le trait se cherche sur ce que la trame montre, et rien d'autre : le chemin de ce qui nourrit son cœur (champ 57), les cellules vues d'Azur, où la Lame porte (champ 53), un Appel libre.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

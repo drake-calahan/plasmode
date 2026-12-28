@@ -65,7 +65,7 @@ import { seuilTenue, tenuesDe } from './tenue.js';
 import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
 import { installerRoute, champDeRoute, jugerRoute, nbJalons, JALONS_MAX } from './route.js';
 import { installerCheminPoussee } from './chemin-poussee.js';
-import { installerRelier, jugerRelier, noterTetes, plaieDevant, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
+import { installerRelier, jugerRelier, partRecousue, noterTetes, plaieDevant, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
 import { PORTEE_MORSURE, PL_SANS_APPEL } from './trame-format.js';
 import { viseeDuJeton } from './viser-coeur.js';
 import { installerPassage, appelDroit, tracerPassage, cellulesDuPassage, etatDuPassage, facteursHorsPassage, quiSeRetracte, DU_CORPS, COORDONNEES, CELLULES_MAX } from './passage.js';
@@ -687,17 +687,42 @@ function avancerRoute(monde, org, a, relatif) {
 
 /**
  * Pose un Relier de `org` par le passage `chemin` (jugerRelier, cause 0), avec son premier jeton libre : une épingle, un numéro, un jeton
- * jusqu'à [Lever] (164 f). @returns son numéro, ou -1 sans jeton libre (rien ne change).
+ * jusqu'à [Lever] (164 f). (Décision 249 b) Sans jeton libre, celui d'une épingle posée sur la part que ce passage recoud (epingleARecoudre) : elle s'en va, son jeton change de travail sans se
+ * libérer, donc sans verrou. @returns son numéro, ou -1 sans jeton libre ni épingle à reprendre (rien ne change).
  */
 export function poserRelier(monde, org, chemin) {
+  if (jetonDans(org, LIBRE) < 0) {
+    const a = epingleARecoudre(monde, org, chemin);
+    if (a < 0) return -1;
+    retirerEpingle(org, a);
+    org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;
+  }
   const j = jetonDans(org, LIBRE);
-  if (j < 0) return -1;
   const E = org.etat, n = ++E.numeroIntention, r = E.intentions.length, t = { n, x: 0, y: 0, type: TYPE_RELIER, t0: monde.tic, x2: 0, y2: 0, chemin, tenu: 0 };
   suivreChemin(monde, org, t, r, chemin);
   E.jetons[j].etat = PRIS;
   E.intentions.push(t);
   recalculerAttrait(monde, org);
   return n;
+}
+/**
+ * (Décision 249 b) Le rang de l'épingle dont un Relier par `chemin` prend l'Appel, -1 si aucune : un flocon, une étendue, une Route ou un Tenir dont la cible est au-delà de la coupe. Par le chemin, murs
+ * contournés, sans le bruit de longueur de la maille, la cellule du corps la plus proche d'elle est sur la part que ce passage recoud, plus près que tout le reste du corps. Entre plusieurs, la plus proche
+ * du milieu du passage ; à égalité, la première posée. L'écran la dit avant le geste (src/interface/recoudre.js).
+ */
+function epingleARecoudre(monde, org, chemin) {
+  const T = monde.travail, liste = org.etat.intentions, part = partRecousue(monde, org, chemin), milieu = chemin[chemin.length >> 1];
+  let mieux = -1, d = LOIN;
+  for (let a = 0; a < liste.length && part !== null; a++) {
+    const t = liste[a];
+    if (t.type !== TYPE_GISEMENT && t.type !== TYPE_ETENDUE && t.type !== TYPE_ROUTE && t.type !== TYPE_TENIR) continue;
+    T.cibles[0] = t.y * monde.L + t.x; T.distances.calculer(monde.mur, T.cibles, 1);
+    const de = T.distances.de;
+    let dedans = LOIN, dehors = LOIN;
+    for (let k = 0; k < org.n; k++) { const i = org.liste[k]; if (part[i] === 2) dedans = Math.min(dedans, de[i]); else dehors = Math.min(dehors, de[i]); }
+    if (dedans < dehors && de[milieu] < d) { mieux = a; d = de[milieu]; }
+  }
+  return mieux;
 }
 // le passage `chemin` devient celui de l'épingle t, de rang r : ses deux bouts la placent, et ses compteurs repartent ; il se pousse
 function suivreChemin(monde, org, t, r, chemin) {

@@ -3,6 +3,7 @@
 // que l'ordre fera ; docs/v2/s1/SPEC.md § 2.2 : la commande pose « d'abord », et le retire si l'épingle le porte déjà.
 // Trames fabriquées (tests/aides/ordres-s2c1.mjs) et vraies parties (tests/aides/partie-s2c1.mjs), où la règle répond.
 // D3 (les allocations d'une Route) : tests/ecran-allocations.test.mjs. Mutations : tools/sondes/mutations-s2c1.mjs, F, G et X.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

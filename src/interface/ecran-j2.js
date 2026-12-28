@@ -13,6 +13,7 @@
 //     et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
+import { presser } from './appui-bouton.js';
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGEE, placeRefus, surDisque, zoneFantome, placeAlerte } from './hud.js';
 export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, soucheDe, tracerMenace } from './lentilles.js';
@@ -30,7 +31,7 @@ import { nomLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
 import { releverFin } from './fin-azur.js';
 import { blocsFin, cellulesAuPlus, sansMarque, phrasesFin, ligneStockFin, COEUR_DEVORE, TON_PROFIL } from './textes/fins.js';
-import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
+import { ligneMarque, ligneProfilFin, lireReglage } from './textes/ressenti.js';
 import { insecable } from './textes/typographie.js';
 import { pageDesSignes } from './legende-signes.js';
 
@@ -126,7 +127,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     b.setAttribute('type', 'button'); b.tabIndex = -1;
     if (nom) b.setAttribute('data-nom', nom);
     b.textContent = insecable(texte);
-    b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
+    presser(b, controle, action);
     return b;
   };
   const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
@@ -143,12 +144,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const px = n => `${Math.round(n)}px`;
   // (lot S1-1d) la réponse d'un geste raté ; la page l'appelle aussi à l'Éveil, dont les places sont celles du J1
   // (contre-s1-1d.md, D1) `economie` et `monte` : la largeur vraie de l'Économie, le panneau Pouls monté (placeRefus de hud.js)
-  function placerRefus(disposee, largeur, economie = 0, monte = false, haut = undefined) {
-    const r = placeRefus(disposee, largeur, economie, monte, haut); placer(refusLigne, r); ligneDite.x = r.x; ligneDite.y = r.y; ligneDite.l = r.l; ligneDite.h = r.h; refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
-    refusEconomie = economie; refusMonte = monte; refusHaut = haut; refusAlerte = disposee.alerte ?? null; refusPortrait = disposee.portrait === true;
+  function placerRefus(disposee, largeur, economie = 0, monte = false, haut = undefined, pris = 0, ecarte = null) {
+    const r = placeRefus(disposee, largeur, economie, monte, haut, pris, ecarte); placer(refusLigne, r); ligneDite.x = r.x; ligneDite.y = r.y; ligneDite.l = r.l; ligneDite.h = r.h; refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
+    refusEconomie = economie; refusMonte = monte; refusHaut = haut; refusAlerte = disposee.alerte ?? null; refusPortrait = disposee.portrait === true; refusPris = pris; refusEcarte = ecarte;
   }
   const ligneDite = { x: 0, y: 0, l: 0, h: 0 };   // sa place, donnée à la page tant qu'elle se voit (d.ligneDite)
-  let refusEconomie = 0, refusMonte = false, refusPortrait = false, refusHaut = undefined, refusAlerte = null;
+  let refusEconomie = 0, refusMonte = false, refusPortrait = false, refusHaut = undefined, refusAlerte = null, refusPris = 0, refusEcarte = null;
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
     e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
@@ -640,7 +641,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           // (lot U1e, 138 c) ce que fait le cran et ce qu'il risque, puis « en cours » en haut à droite du cran tenu
           if (d.u1 && cr.nom && cr.effet) creer('span', 'effet', null, b).textContent = insecable(cr.effet);
           if (d.u1 && cr.nom && cr.etat) creer('span', 'etat', null, b).textContent = insecable(cr.etat);
-          b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
+          b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0'); b.lireHud = lireReglage(cr.nom, cr.fait || cr.detail);
           placer(b, c); enfants.push(b);
         }
         crans.replaceChildren(...enfants);
@@ -671,19 +672,20 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel
-    const dit = m.refus ?? (refusPortrait ? m.etatCorps ?? null : null);
+    // (T2b-17, 245 c) l'état du corps se tait tant qu'une feuille, le carnet, une bulle ou une consigne se lit au bas du téléphone ; un refus s'écrit à côté (placeRefus)
+    const pris = d.portrait && d.panneaux ? m.basPris ?? 0 : 0, dit = m.refus ?? (refusPortrait && pris === 0 ? m.etatCorps ?? null : null);
     // (S1-1e, vu aux captures de T1) ni l'un ni l'autre sous une carte pleine : un refus vit 90 tics, et la partie finie les arrête
     montrer(refusLigne, dit !== null && montree === null);
     // (164 h) la bulle dit déjà la cause sous le doigt : la ligne se tait à l'œil et reste dans la page, qu'un lecteur d'écran la lise (WCAG 4.1.3)
     const muet = m.refusMuet === true;
-    if (muet !== refusMuet) { refusMuet = muet; refusLigne.style.clipPath = muet ? 'inset(50%)' : ''; refusTexte.style.pointerEvents = muet ? 'none' : ''; }
+    if (muet !== refusMuet) { refusMuet = muet; refusLigne.style.clipPath = muet ? 'inset(50%)' : ''; }
     // (décision 211, vu aux images à 390 px) sa place tant qu'elle se voit : elle s'écrit sur la table, et les mots de la carte et de l'aperçu ne vont pas dessous (principal.js)
     d.ligneDite = dit !== null && montree === null && !muet ? ligneDite : null;
     const ton = m.refus == null || m.nouvelle === true ? COULEUR_ETAT : COULEUR_REFUS;   // (décision 154 c) un état n'est pas un refus ; (161 g) un ordre servi non plus
     if (ton !== refusTon) { refusTon = ton; refusLigne.style.color = ton; }
     if (dit !== null) {
       const eco = d.u1 && duHud.economie && !duHud.economie.hidden && duHud.economie.offsetWidth > 0 ? duHud.economie.offsetWidth : 0, monte = surDisque(d, m.pouls ?? null);
-      if (eco !== refusEconomie || monte !== refusMonte || m.hautRefus !== refusHaut || refusAlerte !== (d.alerte ?? null)) placerRefus(d, d.largeur, eco, monte, m.hautRefus);   // (154 q.5) hors des menaces
+      if (eco !== refusEconomie || monte !== refusMonte || m.hautRefus !== refusHaut || refusAlerte !== (d.alerte ?? null) || refusPris !== pris || refusEcarte !== (m.refusEcarte ?? null)) placerRefus(d, d.largeur, eco, monte, m.hautRefus, pris, m.refusEcarte ?? null);   // (154 q.5, 260 a 2) hors des menaces
       texte(refusTexte, dit.texte);
     }
     // la pioche ; (lot P1, décision 122 c) jamais sous une carte pleine (fin, acte, titre, aide, page) : la pioche vient

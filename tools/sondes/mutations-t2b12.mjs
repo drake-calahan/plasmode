@@ -49,7 +49,7 @@ const MUTATIONS = [
   ['H3', 'la place des puces ne la suit pas', VF, 'd.portrait ? T.puces : T.puces + F.y - T.y;', 'T.puces;', feu],
   ['H4', 'les puces ne bougent pas à l\'écran', VF, 'if (puces !== null) puces.style.top = px(d.places.puces.y);', '', feu],
   ['H5', 'la bande de l\'aperçu reste en haut', VF, 'bande.style.top = px(B.y);', '', feu],
-  ['H6', 'trop longue, elle déborde au lieu de défiler', VF, 'S.maxHeight = px(placeOuverte(d, !!m.fantome, B).h);', '', feu],
+  ['H6', 'trop longue, elle déborde au lieu de défiler', VF, 'S.maxHeight = px(monte ? hautMonte(d) : placeOuverte(d, !!m.fantome, B).h);', '', feu],
   ['H7', 'au portrait, elle passe sous la bande de l\'aperçu', VF, 'o.y = d.portrait && bande ?', 'o.y = false ?', feu],
   ['H8', 'une hauteur neuve ne demande pas l\'image qui suit', VF, 'cle = neuve; return change;', 'cle = neuve; return false;', feu],
   ['H9', 'fermée, la place entière ne revient pas', VF, 'avant(d, etat) { if (!ouverte(etat)) resserrer(d, Infinity); },', 'avant() {},', feu],

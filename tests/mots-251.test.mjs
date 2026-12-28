@@ -60,21 +60,21 @@ test('251 b : la souris là où il serait dit la phrase, avec ou sans le mot', (
   assert.notEqual(net(repas().signes.phraseSous(...['x', 'y'].map(k => repas().s.taches[1][k]))), DIT, 'une autre tache');
 });
 
-// ---------------------------------------------------------------- (c) 1. « 216 de sucre »
-test('251 c, 1 : l\'Objectif écrit le sucre en toutes lettres, au panneau et à la barre du téléphone ; le nombre ne quitte pas son mot', () => {
-  const V = (mange, cache = false) => A1.voiesRivale(0, 6, 47, 12, false, mange, 0, cache).condition;
-  dit(V(216), 'Prive-la de flocons, 6 s de suite. Son cœur mange : 216 de sucre.', 'forme d\'avant : « encore 216 S. »'); dit(V(216, true), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange : 216 de sucre.');
-  // aucune ligne de plus au panneau (249 c) : « encore 216 de sucre » en ajoutait une à 823, et une à 1400 quand son cœur n'est pas en vue ; mesuré dans la vraie page. La phrase n'est pas plus longue que celle d'avant
-  for (const [cache, avant] of [[false, 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 216 S.'], [true, 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange : encore 216 S.']]) assert.ok(net(V(216, cache)).length <= avant.length, net(V(216, cache)));
-  dit(A1.conditionBreve(0, 6, false, 216), 'Son cœur mange : 216 de sucre', 'la même phrase qu\'au panneau (246)'); dit(A1.conditionBreve(0, 6, false, 216, 0, true), 'Cœur hors de vue, il mange : 216 de sucre', 'forme d\'avant : « Cœur hors de vue, il mange : encore 216 S » ; avec « encore » et « de sucre », trois lignes');
-  dit(A1.FLOCON_DE_PLUS(216), 'Son cœur a un flocon de plus : 216 de sucre'); dit(A1.MANGE_DE_NOUVEAU(216), 'Son cœur mange de nouveau : 216 de sucre');
-  dit(A1.SUCRE_DE_PLUS(445), 'Azur s\'étend où elle mange : 445 de sucre', 'forme d\'avant : « Azur couvre plus de sucre : encore 445 S » ; « sucre » s\'y disait deux fois');
-  const brefs = n => [A1.conditionBreve(0, 6, false, n), A1.conditionBreve(0, 6, false, n, 0, true), A1.FLOCON_DE_PLUS(n), A1.MANGE_DE_NOUVEAU(n), A1.SUCRE_DE_PLUS(n)];
+// ---------------------------------------------------------------- (c) 1. à côté de « 6 s de suite », aucun nombre ne se lit en secondes
+// (refondu à la réunion avec T2b-2, décision 253 d : l'Objectif dit l'état d'Azur, plus son sucre. Formes d'avant : « Son cœur mange : 216 de sucre », « Cœur hors de vue, il mange : 216 de sucre »,
+// « Son cœur a un flocon de plus : 216 de sucre », « Son cœur mange de nouveau : 216 de sucre », « Azur s'étend où elle mange : 445 de sucre ». Ce que l'essai gardait reste : rien ne s'y lit en secondes qui
+// n'en soit pas, un nombre ne quitte pas son mot, et la longueur des phrases reste comptée)
+test('251 c, 1 : l\'Objectif n\'écrit ni sucre ni « S », au panneau et à la barre du téléphone ; un nombre ne quitte pas son mot, et la barre du téléphone tient en deux lignes', () => {
+  const V = (n, cache = false, avant = false) => A1.voiesRivale(0, 6, 47, 12, false, n, 0, cache, avant).condition;
+  dit(V(2), 'Prive-la de flocons, 6 s de suite. Son cœur mange sur 2 flocons.'); dit(V(2, true), 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Il mange sur 2 flocons.');
+  // les lignes du panneau, mesurées dans la vraie page contre celles d'avant 251 (« encore 216 S ») : autant, trois à 1400 et deux à 823, trois quand il est caché. En vue, trente-deux signes après « 6 s de suite. »
+  // tiennent encore ; trente-quatre (« Son cœur mange sur un seul flocon. », la première forme de 253 d) prenaient une ligne de plus à 823. Caché, quarante-neuf tiennent ; cinquante-cinq, quatre lignes à 1400
+  for (const [cache, signes] of [[false, 32], [true, 49]]) for (const [n, avant] of [[1, false], [1, true], [2, true], [5, true]]) { const t = net(V(n, cache, avant)).slice(35); assert.ok(t.length <= signes, `${t.length} : ${t}`); }
+  const brefs = n => [A1.conditionBreve(0, 6, false, n), A1.conditionBreve(0, 6, false, n, 0, true), A1.conditionBreve(0, 6, false, n, 0, false, true, true), A1.FLOCON_DE_PLUS_BREF(n), A1.MANGE_DE_NOUVEAU_BREF];
   // mesuré dans la vraie page à 390 : jusqu'à quarante-quatre signes, deux lignes ; quarante-six, trois
-  for (const t of [...brefs(216), ...brefs(1216)]) { assert.ok(t.length <= 44, `${t.length} : ${t}`); assert.match(t, /\d\u00a0de\u00a0sucre$/); }
-  for (const t of [V(216), V(216, true)]) assert.match(t, /216\u00a0de\u00a0sucre\.$/);
-  // rien d'autre à l'Objectif ne garde « S » : un compte y est en secondes, avec son « s »
-  for (const t of [V(216), V(216, true), ...brefs(216), A1.voiesRivale(3, 6, 47, 12, false, 216).condition, A1.voiesRivale(0, 6, 47, 12, true, 0).condition]) assert.doesNotMatch(net(t), /\d S\b/, t);
+  for (const t of [1, 2, 5].flatMap(brefs)) assert.ok(t.length <= 44, `${t.length} : ${t}`);
+  for (const t of [V(2), V(2, true), ...brefs(2).slice(0, 3)]) assert.match(t, /2\u00a0flocons/, t);
+  for (const t of [V(1), V(2), V(2, true), ...[1, 2, 5].flatMap(brefs), A1.FLOCON_DE_PLUS(2), A1.MANGE_DE_NOUVEAU, A1.TABLE_JUSQU_A_LA_FIN, A1.voiesRivale(3, 6, 47, 12, false, 2).condition, A1.voiesRivale(0, 6, 47, 12, true, 0).condition]) assert.doesNotMatch(net(t), /\d S\b|sucre/, t);
 });
 
 // ---------------------------------------------------------------- (c) 2. « perd ici dans 1 s »

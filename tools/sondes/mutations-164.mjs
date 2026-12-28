@@ -23,7 +23,7 @@ const ANNONCES = '  suivreAnnonces(monde);   // (décision 215 d, avant ses éch
 const DECIDER = '  // (dès l\'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivales ne joue que les rivales)\n  if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);\n';
 // (S1-2c2, réunies à la barre : la question que l'un ou l'autre recouvre revient ; forme d'avant : `return` seul)
 const MOT_QUESTION = '      if (m !== null && m.c !== null) { questionGardee = q; toucherEtiquette(x, y, w); return; }\n', DOUTE_QUESTION = '      if (toucherDouteux(w, camera.echelle, choisir(vue, w, camera.echelle, aimant()).candidats, dansAnneau(x, y))) { questionGardee = q; return; }   // (164 a)\n';
-const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) return;\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }\n',
+const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) { if (feuille === null) direFermeture(sx, sy, mot, false); return; }\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) ouvrirFeuille(c, [c]); else direFermeture(sx, sy, mot, false); return; }\n',
   DUE_FEUILLE = '    const due = attendueSous(w); if (due !== null) { ouvrirAttendue(due); return; }   // (T2b-11)\n', DOUTE_FEUILLE = '    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)\n';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -69,7 +69,7 @@ const MUTATIONS = [
   ['E8', '« couvert par » nomme toujours Azur (Z11)', VI, 'return REFUS_ECRAN.couvert + soucheDe(vue, org);', 'return REFUS_ECRAN.couvert + 2;', gardes],
   ['E9', 'un site ne passe plus avant elle (Z16)', VI, "'coeur', 'site', 'organe'", "'coeur', 'organe'", gardes],
   // (S1-2c3, 172 b, 2) forme d'avant de E10 : « la carte d'un mot ne se dit plus tenue (Z14) » (m.tenue de hud.js, retiré avec cette carte)
-  ['E10', 'la carte de lecture du survol prend le doigt', HU, '.hud .refus > span { pointer-events: auto; touch-action: none; }', '.hud .refus > span, .hud .carte { pointer-events: auto; touch-action: none; }', gardes],
+  ['E10', 'la carte de lecture du survol prend le doigt', HU, '.hud .menace.u1 { pointer-events: auto; touch-action: none; }', '.hud .menace.u1, .hud .carte { pointer-events: auto; touch-action: none; }', gardes],
   ['E11', 'l\'automate n\'essaie plus [Appel au flocon] (Z15)', EC, "&& !bouton('appel') && !bouton('appelFlocon'))", "&& !bouton('appel'))", gardes],
   ['E12', 'dans l\'anneau, le mot d\'une épingle nomme l\'anneau (Z18)', RS, 'a.r, alerte, true, null, court, p);', 'a.r, alerte, true, null, court);', gardes],
   ['F1', 'm1 : ses vivres notés après sa décision', RE, SUIVRE + ANNONCES + DECIDER, ANNONCES + DECIDER + SUIVRE, gardesB],
@@ -87,7 +87,7 @@ const MUTATIONS = [
   ['F13', '165 b : une cellule suffit à le tenir', CQ, 'return n >= TENU_MIN;', 'return n >= 1;', compte163],
   ['F14', '165 b : à égalité, la carte dit que tu en tenais plus', FI, 'if (compte.tiens <= compte.siens)', 'if (compte.tiens < compte.siens)', compte163],
   ['F15', '168 a : le conseil dit 10 s, quoi que dise la donnée', A1, 'dansSecondes(g.morsure)', 'dansSecondes(100)', delais],
-  ['F16', '168 a : l\'annonce tombée, il compte encore', CN, 'Math.ceil(v.morsure / 10) : 0),', 'Math.ceil(v.morsure / 10) : -1),', delais],
+  ['F16', '168 a : l\'annonce tombée, il compte encore', CN, 'if (!lue(couranteDef, g) && !couranteDef.grandeurs.includes(\'morsure\')) { courante = null; return; }', 'if (!lue(couranteDef, g)) { if (!couranteDef.grandeurs.includes(\'morsure\')) courante = null; return; }', delais],
   ['F17', '168 a : de deux Morsures annoncées, il dit la dernière', CN, 'if (reste === null || t < reste) reste = t;', 'if (reste === null || t > reste) reste = t;', delais],
   ['F18', '168 b : un bout délié se dit « ton corps ne la touche pas »', PM, "R.delie ? 'delie' : R.presque ? 'presque' : 'loin'", "R.presque ? 'presque' : 'loin'", portee],
   ['F19', '168 b : un bout délié qui ne la touche pas se dit délié', PM, 'R.delie = !R.touche && approche(vue, org, i => P[i] === JOUEUR, R.couloir) < relie;', 'R.delie = !R.touche && R.couloir.some((d, i) => d !== 0 && P[i] === JOUEUR);', portee],

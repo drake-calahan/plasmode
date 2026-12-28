@@ -19,7 +19,7 @@ const ordres = ['tests/ordres-155.test.mjs'], coeur = ['tests/coeur-155.test.mjs
 const lame = ['tests/lame-155.test.mjs'], cercle = ['tests/cercle-azur-155.test.mjs'], fin = ['tests/fin-detour-155.test.mjs'], mots = ['tests/ressenti-s1.test.mjs'], noms = ['tests/noms-libres-155.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
-  ['D1a', 'un flocon touché sous une feuille ne fait que la fermer', CT, 'if (v.nette) appelTouche(v.cible); else dire(mot);', 'dire(mot);', ordres],
+  ['D1a', 'un flocon touché sous une feuille ne fait que la fermer', CT, 'if (v !== null && v.nette) appelTouche(v.cible); else direFermeture(sx, sy, mot, v !== null);', 'direFermeture(sx, sy, mot, v !== null);', ordres],
   ['D1b', 'un glisser du corps laisse l\'état ouvert', CT, 'consomme = false; if (ouvert()) fermerTout();', 'consomme = false;', ordres],
   ['D1c', 'l\'Appel retenu par la pioche se perd sans un mot', CT, "        else if (consomme && pioche) dire('piocheDabord');\n", '', ordres],   // (S1-2c3 : le relâcher a sa fonction ; avant, la fin de son bloc)
   ['D1d', 'une lecture qui finit sur une cible ne dit rien', CT, "viseeSous(lecture.x, lecture.y) !== null) dire('lecture');", 'viseeSous(lecture.x, lecture.y) !== null) ;', ordres],
@@ -41,7 +41,7 @@ const MUTATIONS = [
   ['D5b', 'une épingle atteinte ne dit pas le trou qui reste', RE, 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) { if (!routeFinie(vue, a1)) trou(vue, a3); }', 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) routeFinie(vue, a1);', arrivee],   // (motif refondu, T2b-11 : une Route finie par un autre bras se dit ici, et n'a pas de trou à dire)
   ['D5c', 'un trou comblé reste dit', RE, 'if (o === null) L.splice(k, 1); else', 'if (o !== null)', arrivee],
   ['D6a', 'la coupe hors du territoire n\'est pas refusée au tracé', OF, 'return pasEncorePrise(vue, c) || RAISONS.horsTerritoire;', 'return 0;', lame],   // (motif revu, S1-2e : la portée de la Lame se lit au champ 53)
-  ['D6b', 'le trait refusé reste plein', CT, 'valide: c === null || auCompte(refusCoupe(vue, c), c) === 0,', 'valide: true,', lame],
+  ['D6b', 'le trait refusé reste plein', CT, 'return { valide: auCompte(refusCoupe(vue, c), c) === 0,', 'return { valide: true,', lame],
   ['D6c', 'un mur ne ferme plus la diagonale', 'src/logique/coupe.js', 'for (let d = 0; d < 4; d++) {\n    const j = i + voisin[d]; if (j < 0 || j >= N || mur[j]) continue;', 'for (let d = 0; d < 8; d++) {\n    const j = i + voisin[d]; if (j < 0 || j >= N || mur[j]) continue;', [...lame, 'tests/coupe-etrangere.test.mjs']],   // (motif revu, S1-2e : l'écran n'a plus sa copie de la mesure, la règle seule la fait ; S1-2d, 189 e : elle lit les voisines, et deux pas droits lui suffisent)
   ['D6d', 'un mur se traverse', 'src/logique/coupe.js', ' || mur[j]) continue;', ') continue;', [...lame, 'tests/coupe-etrangere.test.mjs']],   // (motif revu, S1-2e et S1-2d : de même)
   ['D7a', 'dans le cercle d\'Azur, entre ses fils, un Appel', CT, '=> azurToile !== null && !azurToile.repere && Math', '=> false && Math', cercle],   // (D7a à D7c : motifs refondus, décision 163 a, visee.js décide ; forme d'avant : « if (a === null || a.repere || … > a.r) return null; » ; puis 164 a, dansAnneau : « anneau = a !== null && !a.repere && Math »)

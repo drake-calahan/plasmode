@@ -47,6 +47,8 @@
 //    chaque jeton rendu y repartait ; décision 224 a : jamais là où une épingle va déjà, ni là où l'une vient de s'user) ; prendre les flocons qu'elle visera, du plus proche d'elle au plus loin ; et si aucun trait ne peut
 //    l'affamer (posée sur son flocon, ou perdue de vue), aller au bord de
 //    son cœur et mordre ses voisines. Avant, il attendait à la brèche : il gagnait parce qu'elle mourait de faim toute seule.
+//    (décision 253 a, lot T2b-2) Le flocon sous son cœur porte 65 S par cellule : elle y tient jusqu'à 0:00. Dès qu'il ne lui reste qu'un flocon, ou quand aucun trait ne
+//    s'est offert depuis SANS_TRAIT tics, il force avant tout le reste : l'Appel au bord de son cœur, une Poussée dessus, une Morsure à ce qui barre la route (forcer).
 // 0 bis (décision 158 e du J3, tâche S1-2a2). au même endroit, son propre cœur : affamé depuis FAIM_COEUR pouls (la faim où il marcherait seul),
 //    il l'envoie (deplacerCoeur, aucun jeton) le long de son corps vers le flocon tenu le plus proche par le corps, jusqu'au bout : affamé, ses pas sont
 //    gratuits (décision 164 g). (Décision 191 a, lot T2b-1a) Avant, d'autant de pas que son trésor en paie (2 S le pas), un choix gardé tant que le cœur
@@ -63,6 +65,7 @@ import { LOIN, coeurAzur, coeurPourAutomate } from '../vue-ecran.js';
 import { LOIN_DU_FLOCON } from '../propositions.js';
 import { coupeQuiAffame, coupeQuiPrive } from './coupe-affame.js';
 import { traitQuiAffame } from '../coupe-proposee.js';
+import { floconsDuCoeur } from '../vivres-azur.js';
 import {
   decide, jetonsLibres, tacheProche, creerSuivi, suivreAtteintes, finDecision, centreTache, centreGisement, ligneGisement, tenu,
   distanceBloquee, MOYENNE, RICHE, gisementLePlusRiche, lever,
@@ -83,6 +86,8 @@ export const DEBUT_BOUCHE = 2400;
 export const DELAI_REPOS = 180, DELAI_REPOSE = 1200;
 /** Décision 162, étape 0 : les tics avant de redemander un même flocon, ou de s'approcher encore du bras ; le flocon où elle est posée (cellules de son cœur : une odeur se montre à 6 au plus de son flocon). (décision 224 a) DELAI_VAINE : un endroit du bras où un Appel s'est usé n'est plus visé pendant ce temps. */
 export const DELAI_VIVRES = 180, DELAI_BRAS = 240, DELAI_VAINE = 1200, CHEZ_ELLE = 6;
+/** Décision 253, étape 0 : sa pression sur le dernier flocon : une Poussée à 20 cellules de son cœur au plus, une Morsure à 32 (à 20, son corps restait devant elle sans mordre : la graine 1 à l'écran), et combien de tics entre deux Poussées. */
+export const PRES_DU_COEUR = 20, MORD_DE_LOIN = 32, DELAI_POUSSEE = 360, SANS_TRAIT = 1200;
 /** Décision 158 (e), étape 0 bis : les pouls de faim avant de déplacer son cœur (coeur.js, pasGratuit : la faim où ses pas ne coûtent rien). */
 export const FAIM_COEUR = 3;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
@@ -96,7 +101,7 @@ export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 57 });
  */
 export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE, sansCoupe = false } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, sansCoupe, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, demandes: {}, coeurVers: -1, coeurDe: -1, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, attendues: { bouche: null, entree: null }, f2t: -1, f2r: -1, mordF2: {}, repos: -1, reposes: {}, approches: [] };
+  return { sort, sansCoupe, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, demandes: {}, coeurVers: -1, coeurDe: -1, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, attendues: { bouche: null, entree: null }, f2t: -1, f2r: -1, mordF2: {}, repos: -1, reposes: {}, approches: [], plusieurs: false, poussee: -Infinity, trait: 1200 };
 }
 
 // une cellule du joueur parmi les 8 voisines de (x, y) ?
@@ -216,6 +221,24 @@ function presser(vue, distances, sortie, memoire, coeur, libres) {
   if (i >= 0 && demander(vue, sortie, memoire, etendue(i, W), DELAI_BRAS)) libres--;
   return libres;
 }
+// (décision 253) son dernier flocon est sous son cœur, et ses cellules barrent la route : l'Appel au bord de ce cœur, une Poussée dessus, et une Morsure à celle qui, au contact du corps, en est la plus proche ; rend les jetons qui restent
+function forcer(vue, distances, sortie, memoire, coeur, libres) {
+  const W = vue.W, H = vue.H, P = vue.proprio, E = vue.epingles, R = PRES_DU_COEUR, M = MORD_DE_LOIN;
+  let i = -1, dm = Infinity;
+  for (let y = Math.max(0, coeur.y - M); y <= Math.min(H - 1, coeur.y + M); y++) for (let x = Math.max(0, coeur.x - M); x <= Math.min(W - 1, coeur.x + M); x++) {
+    const j = y * W + x, d = (x - coeur.x) ** 2 + (y - coeur.y) ** 2;
+    if (P[j] === AZUR && d > 0 && d < dm && auContact(P, W, H, x, y) && vue.tic - (memoire.mordF2[j] ?? -Infinity) >= DELAI_MORSURE_F2) { i = j; dm = d; }
+  }
+  if (i >= 0 && libres > 0) { memoire.mordF2[i] = vue.tic; sortie.push({ type: 'mordre', cible: AZUR, x: i % W, y: (i - (i % W)) / W }); libres--; }
+  for (let p = 0; p < EP_LIGNES && libres > 0; p++) {
+    const b = p * EP_LARGEUR;
+    if (E[b + EP_NUMERO] === VIDE || Math.max(Math.abs(E[b + EP_X] - coeur.x), Math.abs(E[b + EP_Y] - coeur.y)) > R || vue.tic - memoire.poussee < DELAI_POUSSEE) continue;
+    memoire.poussee = vue.tic; sortie.push({ type: 'pousser', epingle: E[b + EP_NUMERO] }); libres--;
+  }
+  const bord = libres > 0 ? bordDuCoeur(vue, distances, coeur) : -1;
+  if (bord >= 0 && demander(vue, sortie, memoire, etendue(bord, W), DELAI_BRAS)) libres--;
+  return libres;
+}
 // (décision 224 a) s'approcher d'un bras prend plusieurs Appels : un endroit qu'une épingle vise déjà, ou d'où l'épingle est partie usée depuis moins de DELAI_VAINE tics, ne se demande pas ;
 // il vise le même bras un peu plus loin
 function approcheVaine(vue, memoire) {
@@ -232,6 +255,7 @@ function approcheVaine(vue, memoire) {
 const propose = vue => { const t = traitQuiAffame(vue); return t === null ? {} : { coupe: t.coupe, lieu: -1 }; };
 // l'étape 0, avec `libres` jetons ; le cœur perdu de vue reste au dernier endroit où il l'a vu
 function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
+  const flocons = floconsDuCoeur(vue); if (flocons > 1) memoire.plusieurs = true;   // (décision 253 d) compté sans jeton aussi
   if (libres <= 0) return;
   const W = vue.W, vu = coeurAzur(vue);
   if (vu >= 0) memoire.coeurAzur = { x: vu % W, y: (vu - (vu % W)) / W };
@@ -244,6 +268,9 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }
   // (décision 224 a) une approche s'est usée : il va aussi à son cœur, d'abord ; viser le même bras plus loin, encore et encore, laissait passer le temps (J2-38, graine 3)
   if (bras.etat === 'nourri' && bras.coupe === null && memoire.approches.some(a => a.finie >= 0)) libres = presser(vue, distances, sortie, memoire, coeur, libres);
+  // (décision 253 a et d) « Il ne lui reste qu'un flocon » : plus rien à lui prendre au loin, la pression d'abord. Avant, il prenait encore les flocons où elle ne mangeait pas, et elle tenait jusqu'à 0:00 sur celui de son cœur, à 65 S par cellule (J2-38, graines 4 et 5)
+  if (bras.coupe !== null) memoire.trait = vue.tic;
+  if (bras.coupe === null && ((flocons === 1 && memoire.plusieurs) || vue.tic - memoire.trait >= SANS_TRAIT)) libres = forcer(vue, distances, sortie, memoire, coeur, libres);
   if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) { libres--; memoire.approches.push({ i: bras.lieu, vue: false, finie: -1 }); }
   for (const v of vivresAPrendre(vue, coeur)) if (libres > 0 && demander(vue, sortie, memoire, v, DELAI_VIVRES)) libres--;
   if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser(vue, distances, sortie, memoire, coeur, libres);

@@ -1,6 +1,7 @@
 // Décisions 237 (b) et 238 (d) du J3 (cahier, § 0.119 et 0.120), lot T2b-15 : la croix d'un corps coupé. Le test « qu'est-ce que c'est ? » l'a montré : à l'instant I2, la croix disait « plus relié à ton cœur »
 // sur un corps d'un seul morceau, quatre secondes après que la part détachée était morte ou recousue. Elle part au même tic que la dernière cellule détachée ; tant qu'une part l'est, elle porte « Bras coupé »,
 // comme celle d'un Appel. Un signe, un mot, un seul à la fois, l'Appel d'abord. Et c'est le seul signe où le joueur pose le doigt : les autres lui laissent la place.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerSignes, COULEURS_SIGNES } from '../src/interface/signes.js';

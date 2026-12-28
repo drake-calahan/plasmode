@@ -57,9 +57,9 @@ test('216 b : au doigt posé, la même phrase ; un toucher bref ouvre sa feuille
   assert.equal(net(m.lecture?.lignes[0]), PERDU); assert.equal(a.repere, false, 'ce n\'est pas son départ : le toucher ouvre la feuille d\'Azur (controle.js, choisirAzur)');
 });
 test('216 b, 232 d : son cœur jamais vu : rien au milieu de ce que tu vois d\'elle, et son corps ne dit pas « vu ici »', () => {
-  const voir = partie(), q = voir(300, [-1, -1]), i = celluleSouche(q.vue, 2), x = i % q.vue.W, y = (i - x) / q.vue.W; assert.deepEqual(q.anneaux, []); assert.equal(q.creux, null); assert.equal(net(q.au(x, y)), 'Azur. Son cœur n\'est pas en vue.', '(228 d) forme d\'avant : « Azur. », et rien de ses tirets');
+  const voir = partie(), q = voir(300, [-1, -1]), i = celluleSouche(q.vue, 2), x = i % q.vue.W, y = (i - x) / q.vue.W; assert.deepEqual(q.anneaux, []); assert.equal(q.creux, null); assert.equal(net(q.au(x, y)), 'Azur. Son cœur est caché.', '(228 d) forme d\'avant : « Azur. », et rien de ses tirets');
   // tu as vu un de ses cœurs, et c'est un autre, jamais vu, dont la trame parle
-  const autre = partie(); autre(300, [84, 60]); const r = autre(310, [-1, -1], { rang: 1 }); assert.deepEqual(r.anneaux, []); assert.equal(r.creux, null); assert.equal(net(r.au(84, 60)), 'Azur. Son cœur n\'est pas en vue.', '(232 d) forme d\'avant : rien'); assert.equal(net(autre(320, [-1, -1], { rang: 0 }).au(84, 60)), perduDe(2));
+  const autre = partie(); autre(300, [84, 60]); const r = autre(310, [-1, -1], { rang: 1 }); assert.deepEqual(r.anneaux, []); assert.equal(r.creux, null); assert.equal(net(r.au(84, 60)), 'Azur. Son cœur est caché.', '(232 d) forme d\'avant : rien'); assert.equal(net(autre(320, [-1, -1], { rang: 0 }).au(84, 60)), perduDe(2));
 });
 test('216 b : ni une autre partie, ni un cœur mort ne gardent ce losange ; là où la trame ne parle pas de son cœur, rien n\'est au milieu d\'elle', () => {
   const voir = partie(); voir(500, [84, 60]); let q = voir(20, [-1, -1]); assert.equal(q.creux, null); assert.doesNotMatch(net(q.au(84, 60)), /Vu ici/, 'une autre partie');

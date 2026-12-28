@@ -1,6 +1,7 @@
 // Décision 194 (a, b, c) du J3 (cahier, § 0.76) : le gain dit où il va, et pourquoi il baisse ; au panneau Économie, sur la feuille qu'il ouvre, et nulle part sur la carte. Les parties sont
 // jugées par tools/sondes/juger-194.mjs, qui lit le texte écrit à l'écran et le compare au livre de comptes tenu dans le monde (gain-194.mjs) ; les phrases, une à une, sur des pouls
 // fabriqués (tests/aides/gain-194.mjs). Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b3a.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -137,9 +138,11 @@ test('194 (b) : un flocon a le nom qui ne va qu\'à lui : celui sous ton cœur, 
   // (refondu, décision 249 c, T2b-19 : « Flocon de départ » ? lequel ? ; forme d'avant : « Flocon de départ donne moins », et « sous ton cœur » pour une partie reprise seulement)
   assert.equal(nom(0), 'Flocon sous ton cœur donne moins : − 9 S'); assert.equal(nom(1), 'Flocon riche donne moins : − 9 S'); assert.equal(nom(2), 'Flocon de gauche donne moins : − 9 S'); assert.equal(nom(3), 'Flocon du bas donne moins : − 9 S');
   assert.equal(nom(0, {}, { debut: 40 }), 'Flocon sous ton cœur donne moins : − 9 S');
-  // (réunion de T3-3 et T2b-19 : ajouté) ton cœur l'a quitté, et il est au milieu de la boîte : aucun côté ne le montre. Vu depuis le premier pouls, il est « de départ » ; repris en route, rien ne dit d'où tu es parti
-  const quitte = o => { const a = pouls({ flocons: { 0: 14 } }); return chute(a, { ...a, flocons: { 0: 5 }, coeurs: [{ x: 68, y: 52, tresor: [6, 0, 0], plafond: [15, 0, 0] }], corps: corpsSur([1]) }, o).texte; };
-  assert.equal(quitte(), 'Flocon de départ donne moins : − 9 S'); assert.equal(quitte({ debut: 40 }), 'Un flocon donne moins : − 9 S', 'jamais « de départ » : on ne l\'a pas vu partir');
+  // (réunion de T3-3 et T2b-19 : ajouté) ton cœur l'a quitté, et il est au milieu de la boîte. (T2b-2) Il y est « du milieu », repris en route ou non ; forme d'avant : « de départ », ou « un flocon ». Avec un autre au milieu,
+  // aucun des deux ne l'est : vu depuis le premier pouls, il est « de départ » ; repris en route, rien ne dit d'où tu es parti
+  const quitte = (o, P = {}) => { const a = pouls({ flocons: { 0: 14 }, ...P }); return chute(a, { ...a, flocons: { 0: 5 }, coeurs: [{ x: 68, y: 52, tresor: [6, 0, 0], plafond: [15, 0, 0] }], corps: corpsSur([1]) }, o).texte; };
+  for (const o of [undefined, { debut: 40 }]) assert.equal(quitte(o), 'Flocon du milieu donne moins : − 9 S'); const voisins = { gisements: G(3, { x: 56, y: 58 }) };
+  assert.equal(quitte(undefined, voisins), 'Flocon de départ donne moins : − 9 S'); assert.equal(quitte({ debut: 40 }, voisins), 'Un flocon donne moins : − 9 S', 'jamais « de départ » : on ne l\'a pas vu partir');
   // deux flocons riches : aucun n'est « le » riche
   assert.equal(nom(1, { gisements: G(3, { resteInitial: 1300, reste: 1300 }) }), 'Flocon de droite donne moins : − 9 S');
   // deux flocons à gauche : ils se distinguent par leur coin

@@ -20,15 +20,15 @@ const MUTATIONS = [
   // C : son cœur, un losange sur sa cellule
   ['C1', 'le grand anneau bleu reste, sous le losange (la forme d\'avant)', LE, 'if (a.repere) cercleAzur(a);', 'if (a.repere || a.signe) cercleAzur(a);', [...azu, 'tests/azur-u1.test.mjs']],
   ['C2', 'l\'anneau de la pression et ses parts vides restent', RE, 'if (p && muets === null && p.x >= 0', 'if (p && p.x >= 0', pre],
-  ['C3', 'trois signes au contact le font taire', SI, 'if (o.proche && !gardee) pres++;', 'if (o.proche && pres >= SIGNES_MAX) { o.montree = false; return; } if (o.proche) pres++;', par],
+  ['C3', 'il prend deux des trois places du contact', SI, 'if (o.proche && !gardee) pres++;', 'if (o.proche) pres++;', par],   // (refondue, 260 a, 4 ; forme d'avant : « trois signes au contact le font taire » ; il se pose maintenant le premier)
   ['C4', 'sa place n\'est pas gardée : ils sont quatre au contact', SI, 'if (gardee) pres = 1;', '', par],
   ['C5', 'un flocon le fait fuir de sa cellule', SI, 'return k >= rondC ? d < 1 : r >= o.demi && d <= r;', 'return k >= rondC && d < 1;', par],
   ['C6', 'un petit flocon disparaît dessous', SI, 'r >= o.demi && d <= r', 'd <= r', par],
   ['C7', 'il couvre le cœur d\'un autre', SI, 'k >= rondC ? d < 1 :', 'k >= rondC ? true :', par],
-  ['C8', 'pressé, aucun mot : ses parts seules', SI, 'mot = pressee() ? motMerci(q) : null;', 'mot = pressee() ? \'\' : null;', par],
-  ['C9', 'pressé, sans place pour le mot, les parts restent', SI, 'if (dite) { o.compte = compte; o.pas = pas; } else {', 'o.compte = compte; o.pas = pas; if (!dite) {', par],
-  ['C10', 'sans place pour le mot, son cœur n\'a plus de marque', SI, 'o.h = 2 * o.demi; poserCompte(o, null, 0, surElle, ECART_CONTACT); }', 'o.h = 2 * o.demi; o.montree = false; }', par],
-  ['C11', 'son mot passe après celui d\'un combat', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'azurAnnonce(0); combats(); azurAnnonce(1); coeurs(2);\n    motsCourts(); if (pressee()) sonCoeur();', par],   // (motif refondu, décision 247)
+  ['C8', 'pressé, aucun mot : ses parts seules', SI, 'texte = vu ? motMerci(q) : motAge(s);', 'texte = vu ? \'\' : motAge(s);', par],
+  ['C9', 'pressé, sans place pour le mot, les parts restent', SI, 'if (vu && o.montree) { lui.compte', 'if (vu) { lui.compte', par],
+  ['C10', 'sans place pour le mot, son cœur n\'a plus de marque', SI, 'if (vu && o.montree) { lui.compte = q.compte; lui.pas = q.pas; }', 'if (vu && o.montree) { lui.compte = q.compte; lui.pas = q.pas; } else lui.montree = false;', par],
+  ['C11', 'son mot passe après celui d\'un combat', SI, 'azurAnnonce(0); combats(); if (pressee()) motDeLui(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'azurAnnonce(0); combats(); azurAnnonce(1); coeurs(2);\n    motsCourts(); if (pressee()) motDeLui();', par],   // (motif refondu, décision 247)
   ['C12', 'le compte redescend, et « dans 3 s » reste', TS, 'p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.pas - p.compte) : null', 'versMerci(p.pas - p.compte)', par],
   ['C13', 'il mange de nouveau, et le compte à rebours court encore', PR, 'siege && M[VI_RESTE] > 0 ? 0 : 1; }', '1; }', par],
   ['C14', 'une seconde de trop', TS, 'versMerci(p.pas - p.compte)', 'versMerci(p.pas - p.compte + 1)', par],
@@ -36,15 +36,15 @@ const MUTATIONS = [
   ['C16', 'la première fois d\'un cœur pressé ne trouve plus son signe', SI, 'if (o.compte > 0) premiers[PRESSE] = o;', '', sec],
   ['C17', 'ses coins sont autour de sa cellule, et non du signe', SI, 'encadrer(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e); }', 'encadrer(ctx, o.ax, o.ay, 30 * e, 30 * e); }', ['tests/premiere-206.test.mjs']],   // (motif refondu, T3-2)
   // V : son cœur vu plus tôt
-  ['V1', 'le losange évidé passe sous une épingle (la forme d\'avant)', SI, 'if (!perdu()) return;', 'return;', azu],
-  ['V2', 'son âge ne se dit jamais', SI, 'losange(o, motAge(s), longueur(', 'losange(o, null, longueur(', par],   // (motif refondu, décision 249 a, 4)
+  ['V1', 'le losange évidé passe sous une épingle (la forme d\'avant)', SI, 'if (i < 0 && !perdu()) return;', 'if (i < 0) return;', azu],
+  ['V2', 'son âge ne se dit jamais', SI, 'texte = vu ? motMerci(q) : motAge(s);', 'texte = vu ? motMerci(q) : null;', par],   // (motif refondu, décision 249 a, 4)
   // (décision 249 a, 4) V3 et V4, formes d'avant : « son âge se dit toujours » et « six cases comprises » ; il se dit maintenant dès qu'il y a la place
-  ['V3', 'son âge ne se dit qu\'à moins de six cases d\'un ordre à toi', SI, 'losange(o, motAge(s), longueur(', 'losange(o, [...Array(EP_LIGNES).keys()].some(k => vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE && Math.hypot(vue.epingles[k * EP_LARGEUR + EP_X] - o.wx, vue.epingles[k * EP_LARGEUR + EP_Y] - o.wy) < PRES_SIGNE) ? motAge(s) : null, longueur(', par],
-  ['V4', 'il quitte sa cellule pour dire son âge', SI, ' && !(seul && !colle(o))', '', ['tests/coeur-azur-232.test.mjs', 'tests/mots-249.test.mjs']],
-  ['V5', 'vu et perdu, deux marques : l\'une chasse l\'autre de sa place', SI, 'demander(\'coeurPerdu\', CLE_PERDU,', 'demander(\'coeurPerdu\', CLE_PERDU + 1,', azu],   // (motif refondu, décision 247)
+  ['V3', 'son âge ne se dit qu\'à moins de six cases d\'un ordre à toi', SI, 'texte = vu ? motMerci(q) : motAge(s);', 'texte = vu ? motMerci(q) : [...Array(EP_LIGNES).keys()].some(k => vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE && Math.hypot(vue.epingles[k * EP_LARGEUR + EP_X] - lui.wx, vue.epingles[k * EP_LARGEUR + EP_Y] - lui.wy) < PRES_SIGNE) ? motAge(s) : null;', par],
+  ['V4', 'il quitte sa cellule pour dire son âge', SI, 'o.dx = o.dy = 0; o.x = o.ax;', 'o.dx = i < 0 ? 40 * e : 0; o.dy = 0; o.x = o.ax + o.dx;', ['tests/coeur-azur-232.test.mjs', 'tests/mots-249.test.mjs']],
+  ['V5', 'vu plus tôt, il est à trois cases de là où tu l\'as vu', SI, '\'creux\', scene.azur.wx, scene.azur.wy)', '\'creux\', scene.azur.wx + 3, scene.azur.wy)', azu],   // (refondue, décision 260 a, 4 : sa place ne dépend plus d'aucune autre marque ; forme d'avant : « vu et perdu, deux marques : l'une chasse l'autre de sa place »)
   ['V6', 'son cœur hors de vue et sans flocon, le panneau ne le dit pas', TA, '`${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} ne mange plus', '`Son cœur ne mange plus', par],   // (motif refondu, décision 246 : « Azur a faim » n'y est plus)
-  ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue, il\' : \'Son cœur\'} mange', '`Son cœur mange', par],   // (motif refondu, décision 246)
-  ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur hors de vue, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
+  ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur d\\\'Azur caché, il\' : \'Le cœur d\\\'Azur\'} mange', '`Le cœur d\\\'Azur mange', par],   // (motif refondu, décisions 246 et 253 d)
+  ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur d\\\'Azur caché, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
   ['V9', 'le toucher n\'ouvre pas sa feuille', ET, 'coeurPerdu: \'rivale\', ', '', par],
   ['V10', 'l\'écran sans page ne sait pas où il a été vu', 'tools/sondes/carte-204.mjs', ' coeurPerdu: azur.perdu.ou,', '', ['tests/carte-204.test.mjs']],
   ['V11', 'ni quand : son âge y est toujours d\'une seconde', 'tools/sondes/carte-204.mjs', ', vuAu: azur.perdu.au', '', ['tests/carte-204.test.mjs']],

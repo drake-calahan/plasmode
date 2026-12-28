@@ -32,6 +32,7 @@ import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, trace
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { demiPastille } from './dessins-signes.js';
+import { placerGoutte } from './ecarts.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
 export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
@@ -94,8 +95,9 @@ function travail(sortie) {
 // Un objet que la scène réutilise naît avec sa forme à lui, ses coordonnées en nombres à virgule. Né de `{}`, son champ `x` aurait celle de tous les objets vides du programme : un seul qui y range autre chose
 // qu'un nombre, et chaque `o.x = p.x` alloue 16 octets (244 : 155 octets de plus par redessin, pour un module de plus ailleurs). Leur prototype reste celui d'un objet simple.
 function Disque() { this.x = 0.5; this.y = 0.5; this.r = 0.5; }
+function Fil() { this.x0 = 0.5; this.y0 = 0.5; this.x1 = 0.5; this.y1 = 0.5; this.trace = false; }
 function Boite() { this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5; }
-Disque.prototype = Boite.prototype = Object.prototype;
+Disque.prototype = Boite.prototype = Fil.prototype = Object.prototype;
 // l'objet de rang n de la liste l, pris dans sa réserve
 function objet(reserve, l, n, Forme = Object) {
   let o = reserve[n];
@@ -523,11 +525,12 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const b = r * EP_LARGEUR;
     if (P[b + EP_NUMERO] === VIDE || tetesDe(vue, r, TETES).route) continue;   // (S1-2c1) une Route a ses jalons (trace-ordres.js)
     centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
-    const o = objet(R.epingles, epingles, n++, Disque);
-    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false; o.chiffre = numerotees ? CHIFFRES[r + 1] : ''; o.suit = suitCoeur(vue, r) === 1;
     if (P[b + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, P[b + EP_X], P[b + EP_Y])) {
       const z = objet(R.zones, zones, nz++, Disque); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
     }
+    if (camera.ecarts) placerGoutte(camera, P[b + EP_X], P[b + EP_Y], p);   // (260 a, 4) après sa zone, qui reste autour de sa cellule ; sans écart, pas d'appel : il coûterait 32 octets par image (essai des allocations)
+    const o = objet(R.epingles, epingles, n++, Disque);
+    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false; o.chiffre = numerotees ? CHIFFRES[r + 1] : ''; o.suit = suitCoeur(vue, r) === 1;
   }
   tronquer(zones, nz);
   // (S1-1b) pendant un glisser qui porte Tenir, le disque de la cellule du corps visée
@@ -539,7 +542,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   const j = jetonsVus(vue, sortie.jetons ??= { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] });
   for (let a = 0; a < j.attentes.length; a++) {
     const w = j.attentes[a];
-    centreDans(camera, w.x, w.y, p);
+    placerGoutte(camera, w.x, w.y, centreDans(camera, w.x, w.y, p));
     const o = objet(R.epingles, epingles, n++, Disque);
     o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true; o.chiffre = ''; o.suit = false;
   }
@@ -548,8 +551,12 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   const attendus = (sortie.attendus ??= []), A = e.attendus ?? AUCUNE_PLACE;
   n = 0;
   // (S1-2c1) une Route partie a son chemin et ses jalons (trace-ordres.js)
-  for (let a = 0; a < A.length; a++) if (A[a].jalons === undefined) { const o = objet(R.attendus ??= [], attendus, n++); centreDans(camera, A[a].x, A[a].y, p); o.x = p.x; o.y = p.y; o.genre = A[a].genre; }
+  for (let a = 0; a < A.length; a++) if (A[a].jalons === undefined) { const o = objet(R.attendus ??= [], attendus, n++); placerGoutte(camera, A[a].x, A[a].y, centreDans(camera, A[a].x, A[a].y, p)); o.x = p.x; o.y = p.y; o.genre = A[a].genre; }
   tronquer(attendus, n);
+  // (260 a, 4) de la cellule d'une goutte que le cœur d'Azur a écartée à sa pointe : un fil, sauf sur ce cœur même, où elle se tient debout
+  const fils = (sortie.fils ??= []), K = camera.ecarts ?? null; n = 0;
+  for (let k = 0; K !== null && k < K.n; k++) { const o = objet(R.fils ??= [], fils, n++, Fil); centreDans(camera, K.x[k], K.y[k], p); o.x0 = p.x; o.y0 = p.y; o.x1 = p.x + K.dx[k]; o.y1 = p.y + K.dy[k]; o.trace = K.x[k] !== K.cx || K.y[k] !== K.cy; }
+  tronquer(fils, n);
   // la question ouverte : le rang de chaque épingle dans ses choix (la plus ancienne d'abord, comme questionDe de hud.js)
   const marques = (sortie.marques ??= []);
   n = 0;
@@ -570,7 +577,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     for (let k = 0; k < m; k++) {
       // (S1-2c2, 164 h) une Poussée en cours écrit son reste sur la tête : le numéro monte d'une étiquette
       const b = choix[k] * EP_LARGEUR, sommet = (tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE) + (aPoussee(vue, P[b + EP_NUMERO]) ? HAUTEUR_ETIQUETTE * echelle + 2 : 0);
-      centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
+      placerGoutte(camera, P[b + EP_X], P[b + EP_Y], centreDans(camera, P[b + EP_X], P[b + EP_Y], p));
       const o = objet(R.marques, marques, n++, Boite);
       // (le rang posé au pixel entier : des nombres à virgule passés à la toile y seraient mis en boîte à chaque image ;
       // troisième contrôle du lot C, arbitrage 2, la question ouverte)
@@ -1691,6 +1698,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
       if (c.second) { ctx.fillStyle = COULEURS.coeurBord; ctx.beginPath(); ctx.arc(c.x, c.y, 0.55 * c.r, 0, 2 * Math.PI); ctx.fill(); }   // (T2b-4, 206 b) un second cœur est creux
     }
+    for (let q = 0; q < 2; q++) for (let k = 0; k < s.fils.length; k++) { const f = s.fils[k]; if (!f.trace) continue; ctx.setLineDash(PLEIN); ctx.strokeStyle = q === 0 ? COULEURS.fond : COULEURS.epingle; ctx.lineWidth = q === 0 ? 4 : 1.5; ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke(); }   // (260 a, 4)
     tracerJalons(ctx, s.ordres, echelleToile, police, policeGrasse);
     if (s.azur) anneauAzur(s.azur);
     if (s.ressenti) { tracerRessenti(ctx, s.ressenti, echelleToile); ctx.setLineDash(PLEIN); }

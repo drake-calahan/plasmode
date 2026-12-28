@@ -1,6 +1,7 @@
 // Sprint S1, lot S1-1d : ce que l'écran dit d'une partie entière (tools/sondes/ecran-s1.mjs) — S1-07, aucun mot du code dans
 // les textes rendus sur les trames des six lieux ; S1-06, une seule grandeur de P à Carmin, la perte affichée ; S1-03, chaque
 // coup subi a son lieu et sa cause dans les 10 tics (docs/v2/s1/SPEC.md § 5). Les parties sont celles des Scriptés.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

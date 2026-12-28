@@ -115,9 +115,10 @@ const TABLE = {
     lame: [[], 'repos', 'lameRangee'], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(NU)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
     relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
+  // (refondu, T2b-2, décision 260 a 3 : aucun toucher ne se perd sans un mot ; ce qui ne fait que fermer le dit. Forme d'avant, ici et à « toucher son corps » : null aux états feuille, apercu, lame et pioche)
   'toucher une épingle': {
-    repos: [[], 'feuille epingle', null], feuille: [[], 'repos', null], question: [[{ type: 'remplacer', epingle: 3, x: 40, y: 30 }], 'repos', null], loupe: [[], 'feuille epingle', null], apercu: [[], 'repos', null],
-    lame: [[], 'repos', null], tenir: [[], 'tenir', `refus ${C.remplacer}/${R.ordreInvalide}`], dabord: [[{ type: 'prioriser', epingle: 3 }], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', null],
+    repos: [[], 'feuille epingle', null], feuille: [[], 'repos', 'feuilleFermeeIci'], question: [[{ type: 'remplacer', epingle: 3, x: 40, y: 30 }], 'repos', null], loupe: [[], 'feuille epingle', null], apercu: [[], 'repos', 'apercuFermeIci'],
+    lame: [[], 'repos', 'lameRangeeIci'], tenir: [[], 'tenir', `refus ${C.remplacer}/${R.ordreInvalide}`], dabord: [[{ type: 'prioriser', epingle: 3 }], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
     relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
   'glisser gauche de la souris, hors du corps': {
@@ -161,8 +162,8 @@ const TABLE = {
   },
   'toucher son corps': {
     // dans la loupe, le toucher choisit la forme agrandie sous le doigt (cahier du J1, § 6.4)
-    repos: [[], 'feuille structure', null], feuille: [[], 'repos', null], question: [[], 'repos', 'questionFermee'], loupe: [[], 'feuille structure', null], apercu: [[], 'repos', null],
-    lame: [[], 'repos', null], tenir: [[appeler(CORPS_NU, 'etendue', 'tenir')], 'repos', null], dabord: [[], 'dabord', 'dabordCible'], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', null],
+    repos: [[], 'feuille structure', null], feuille: [[], 'repos', 'feuilleFermeeIci'], question: [[], 'repos', 'questionFermee'], loupe: [[], 'feuille structure', null], apercu: [[], 'repos', 'apercuFermeIci'],
+    lame: [[], 'repos', 'lameRangeeIci'], tenir: [[appeler(CORPS_NU, 'etendue', 'tenir')], 'repos', null], dabord: [[], 'dabord', 'dabordCible'], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
     // le premier bras, puis le même, qui n'en fait pas deux ; Cœur ouvre l'aperçu, avec son prix
     relier: [[], 'relier 1', null], bras: [[], 'relier 1', 'relier'], coeur: [[], 'apercu + feuille coeur', null],
   },

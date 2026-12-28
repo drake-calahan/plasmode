@@ -39,12 +39,12 @@ const MUTATIONS = [
   ['G10', 'deux touchers sur une épingle ferment sa feuille', CT, 'instant - d.t <= DOUBLE_TOUCHER &&', 'instant - d.t < 0 &&', gestes],
   ['G11', 'Maj ralentit encore', GE, "KeyB: 'lent',", "KeyB: 'lent', ShiftLeft: 'lent',", gestes],
   ['G12', 'le cran de la Retenue attend la trame', HU, 'tenu: k === (feuille.cranChoisi ?? l.cran) };', 'tenu: k === l.cran };', ['tests/gestes-acte2.test.mjs']],
-  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, ': d.panneaux ? P.carnet.y - h - 4 : d.alerte', ': d.alerte', fenetre],
+  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, ': d.panneaux ? hautAuPortrait(P, h, pris) : d.alerte', ': d.alerte', fenetre],
   // S1-03, les coups subis
   // (motif refondu, décision 205 e ; forme d'avant : « if (delie && t - ticRupture > APPARIEMENT) { »)
   ['X1', 'une séparation sans mort reste muette', RE, 'if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) separe(vue, delie);', '', ressenti],
   ['X2', 'une séparation dite en plus de sa rupture', RE, 'export const APPARIEMENT = 10;', 'export const APPARIEMENT = 0;', ressenti],
-  ['X3', 'Azur morte ne se dit pas', RE, "annonces.push({ cle: 'rivaleMorte', texte: ligneRivaleMorte(v.souche) });", '', ressenti],
+  ['X3', 'Azur morte ne se dit pas', RE, "annonces.push({ cle: 'rivaleMorte', texte: ligneRivaleMorte(v.souche), grave: true, tient: () => modele.ruptures.includes(croix) });", '', ressenti],
   ['X4', 'Azur dite morte dès que sa voie est à zéro', RE, 'vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0)', 'vue.voies[VO_RESTE] === 0', ressenti],
   // (motif refondu, décision 155 c ; forme d'avant : « k <= FAIM_MORTELLE && !repuEn(vue, x, y) », mis à « k <= FAIM_MORTELLE »)
   ['X5', 'un cœur repu dit affamé', RE, 'C[b + CO_X] < 0 || (C[b + CO_REPU] & 1) === 1 ? null', 'C[b + CO_X] < 0 ? null', ressenti],
@@ -77,13 +77,13 @@ const MUTATIONS = [
   ['C2', 'une partie neuve garde les croix de l\'autre', RE, 'modele.ruptures.length = 0; ', '', ressenti],
   ['C3', 'une partie neuve garde les marques de l\'autre', RE, 'modele.marques.length = 0; ', '', ressenti],
   ['C4', 'l\'étape de La lampe reste cochée quand le tic recule', HU, 'p.cacheTrouve === undefined || vue.tic < p.cacheTic', 'p.cacheTrouve === undefined', ressenti],
-  ['C5', 'un refus de réglage garde le cran choisi', CT, 'if (a1 === COMMANDES.regler) reglages = null;', '', gestes],
+  ['C5', 'un refus de réglage garde le cran choisi', CT, 'if (a1 === COMMANDES.regler) reglages = reglagesTenus;', '', gestes],
   ['C6', 'le relais du cœur d\'une rivale dit au joueur', RE, 'type === EVENEMENTS.coeurSuccede && a3 === JOUEUR', 'type === EVENEMENTS.coeurSuccede', ressenti],
   ['C7', 'l\'épingle usée d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0', 'type === EVENEMENTS.morsureUsee) && a3 >= 0', ressenti],
   ['C8', 'la rupture d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.rupture && a1 === JOUEUR', 'type === EVENEMENTS.rupture', ressenti],
   ['C9', 'la séparation d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.delie && a1 === JOUEUR', 'type === EVENEMENTS.delie', ressenti],
   ['C10', 'le carnet lit les annonces avant la trame', RE, '  ressenti.trame(vue);\n  for (const a of ressenti.annonces()) carnet.annoncer(a, temps);\n', '  for (const a of ressenti.annonces()) carnet.annoncer(a, temps);\n  ressenti.trame(vue);\n', ressenti],
-  ['C11', 'Échap ne lâche plus une Morsure due', CT, 'else if (morsureDue) { morsureDue = null; message = null; }', '', gestes],
+  ['C11', 'Échap ne lâche plus une Morsure due', CT, 'else if (morsureDue) { reprendre(morsureDue.leve); morsureDue = null; message = null; }', '', gestes],
   ['C12', 'un sort gardé un tic de trop', RE, 'modele.sorts[0].tEffet <= vue.tic', 'modele.sorts[0].tEffet < vue.tic', ressenti],
   // D1 et D2, le panneau Pouls
   ['C13', 'le panneau Pouls dans une feuille trop basse au portrait de l\'acte II', HU, 'if (h <= f.h) return f;', 'return f;', fenetre],

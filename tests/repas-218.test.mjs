@@ -2,6 +2,7 @@
 // cœur le long du plus court chemin de chaque flocon qui le nourrit (4 bits : ce qui est ; 4 bits : ce qui resterait après la coupe de l'aperçu) ; `repasFlocons`, ces flocons ;
 // `repasPhrase`, ce que l'aperçu de la Lame annonce. Écrit par la règle : l'écran ne devine rien. Hors de ces chemins, rien de caché ne change la trame (217-2).
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -218,10 +219,14 @@ test('217-2 : l\'annonce ne se sert que des cellules vues et des chemins montré
   assert.ok(compte >= 2, `${compte} coupes`);
 });
 
-test('218 (c) : un trait qui va jusqu\'à son cœur s\'arrête devant lui (raison « cœur »), et coupe : l\'aperçu l\'annonce aussi', () => {
+test('218 (c), 260 (a, 5) : un trait qui va jusqu\'à son cœur s\'arrête devant lui, et coupe : il n\'est pas refusé, et l\'aperçu dit ce qu\'il fait', () => {
+  // (260 a, 5) forme d'avant : la raison « cœur », alors que la coupe avait lieu ; « Coupe arrêtée au cœur » se lisait donc sur une coupe réussie
   const s = contact(1300, () => true, [4]), L = s.m.L, chemin = lue(s, brasDe), c = chemin.at(-6), x = c % L, y = (c / L) | 0;
   const r = apercu(s, x, y, false, relevee, { type: 'couper', x0: x, y0: y, x1: s.coeur % L, y1: (s.coeur / L) | 0, cible: AZUR });
-  assert.equal(r.refus, F.RAISONS.coeur); assert.equal(r.tot.phrase, F.PHRASES_LAME.plus);
+  assert.equal(r.refus, 0); assert.equal(r.tot.phrase, F.PHRASES_LAME.plus);
+  // posé sur le cœur même, il ne coupe rien : la raison reste, l'aperçu la dit, et il ne promet rien de ses repas
+  const h = s.coeur % L, v = (s.coeur / L) | 0, n = apercu(s, h, v, false, t => ({ phrase: t.repasPhrase[0], acte: Array.from(t.apercuActe) }), { type: 'couper', x0: h, y0: v, x1: h, y1: v, cible: AZUR });
+  assert.equal(n.refus, F.RAISONS.coeur); assert.equal(n.tot.phrase, F.PHRASES_LAME.rien); assert.equal(n.tot.acte[7], F.RAISONS.coeur, 'forme d\'avant : rien');
 });
 
 test('218 : une autre commande que la Lame, ou un trait refusé, ne dit rien de son cœur', () => {

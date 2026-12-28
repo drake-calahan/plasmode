@@ -6,7 +6,7 @@
 // place seule, sa règle d'écran vient avec une autre tâche), `prix` (en jetons), `aide` (la ligne au-dessus de la barre, textes/ordres.js)
 // et `viser`. (S1-2c3) Un ordre de plusieurs touchers a `points` : `{ min, max, envoi (vrai : sa case devient [Envoyer] au premier point,
 // et c'est elle qui l'envoie ; faux : il part au dernier), maj (vrai : Maj + clic le commence sans la barre), corps (vrai : ses points sont
-// des cellules de ton corps, oubliées si elles meurent), apercu (vue, points) (le passage entre eux : le contrôle le garde en mémoire),
+// des cellules de ton corps, oubliées si elles meurent), reprend (249 b ; vrai : sans Appel libre, il prend celui d'une épingle : recoudre.js), apercu (vue, points) (le passage entre eux : le contrôle le garde en mémoire),
 // chemin (vue, points, liste) (ses
 // cellules, écrites dans `liste`, pour la toile), commande (points) (ce qu'il soumet), mots : { range, garde, perdu, courte } (textes/ressenti.js) }`. `eclaire` : les cellules où l'ordre
 // va s'éclairent. Forme d'avant : cinq champs, et le contrôle avait dix cas « route » : une case de plusieurs touchers n'était pas une ligne.
@@ -242,7 +242,7 @@ export const CASES = Object.freeze([
     points: { min: JALONS_MIN, max: JALONS_MAX, envoi: true, maj: true, corps: false, apercu: apercuRoute, chemin: cheminRouteDans, vaut: null, commande: jalons => ({ type: 'appeler', ordre: 'route', jalons }), mots: { range: 'routeRangee', garde: 'routeGardee', remplace: 'routeRemplacee', perdu: null, courte: 'routeCourte' } },
     signe: [{ d: 'M4 19 L10 11 L15 14 L20 5', trait: 2, tirets: '3 2.2' }, { d: 'M1.2 19 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 M7.2 11 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 M17.2 5 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0' }] }),
   ligne({ nom: 'relier', mot: 'Relier', notion: 'relier', code: 'KeyR', lettre: 'R', reserve: ['relier', 'route'], viser: viserRelier,
-    points: { min: 2, max: 2, envoi: false, maj: false, corps: true, apercu: relie, chemin: cheminRelie, vaut: passageLibre, commande: ([a, b]) => ({ type: 'appeler', ordre: 'relier', x: a[0], y: a[1], x2: b[0], y2: b[1] }), mots: { range: 'relierRange', garde: 'relierGarde', remplace: 'relierRemplace', perdu: 'relierPerdu', courte: null } },
+    points: { min: 2, max: 2, envoi: false, maj: false, corps: true, reprend: true, apercu: relie, chemin: cheminRelie, vaut: passageLibre, commande: ([a, b]) => ({ type: 'appeler', ordre: 'relier', x: a[0], y: a[1], x2: b[0], y2: b[1] }), mots: { range: 'relierRange', garde: 'relierGarde', remplace: 'relierRemplace', perdu: 'relierPerdu', courte: null } },
     signe: [{ d: 'M5 3 V21 M19 3 V21', trait: 3 }, { d: 'M5 9 H19 M5 15 H19', trait: 2 }] }),
   ligne({ nom: 'coeur', mot: 'Cœur', notion: 'deplacerCoeur', reserve: ['deplacerCoeur', 'tenir'], prix: 0, viser: viserCoeur, eclaire: eclairerCoeur,
     signe: [{ d: 'M12 21 C4 14.5 2.5 10.5 4 7.4 C5.6 4 10 4 12 7.8 C14 4 18.4 4 20 7.4 C21.5 10.5 20 14.5 12 21 Z' }] }),

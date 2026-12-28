@@ -3,8 +3,10 @@
 // pour que tout le trait et son épingle soient hors de la feuille, de la bande de l'aperçu, des panneaux et des boutons ; elle revient où elle était quand la feuille se ferme, sauf si le joueur l'a
 // bougée ou agrandie entre-temps (creerVueFeuille). La page seule les joue (principal.js) : ni le contrôle ni le modèle du HUD n'en savent rien. Relevé avant et après : docs/v2/s1/lot-t2b-12.md.
 import { versEcranDans } from './camera.js';
-import { zoneFantome } from './hud.js';
-import { RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
+import { zoneFantome, revenuMonte } from './hud.js';
+import { RAYON_TETE, SOMMET_EPINGLE, RAYON_COEUR_GONFLE } from './selection.js';
+import { ordreEnCours } from './ordres.js';
+import { rangEcart } from './ecarts.js';
 import { CO_X, CO_Y, CO_LARGEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y } from './lecteur-trame.js';
 
 // ---------------------------------------------------------------- la hauteur
@@ -15,6 +17,10 @@ const RESSERREE = 8;   // px : en dessous, une ligne qui change, rien à garder
 const pleine = d => d.feuillePleine ??= { y: d.places.feuille.y, h: d.places.feuille.h, puces: d.places.puces.y };
 /** Le haut de la feuille ouverte et la hauteur qu'elle ne passe pas ; `bande` : l'aperçu d'un acte est montré, et au portrait il prend le haut de la place. */
 function placeOuverte(d, bande, o) { const T = pleine(d); o.y = d.portrait && bande ? Math.max(T.y, zoneFantome(d, o).y + o.h) : T.y; o.h = Math.max(0, T.y + T.h - o.y); return o; }
+const ECART_MONTE = 4;   // px entre le panneau du revenu monté et les boutons
+/** (Lot T2b-17, 245 c) Au téléphone du dédale (revenuMonte), le panneau du revenu, de `h` px de contenu : au bas du disque, au-dessus des boutons, et dans le disque. Rend son haut. */
+function monter(d, h) { const F = d.places.feuille, bas = d.places.pouls.y - ECART_MONTE; pleine(d); F.h = Math.min(h, hautMonte(d)); F.y = bas - F.h; return F.y; }
+const hautMonte = d => d.places.pouls.y - ECART_MONTE - Math.ceil(d.disque.cy - d.disque.rayon);
 /** Réécrit `d.places.feuille` et `d.places.puces` pour une feuille de `h` px de contenu (Infinity : la place entière) ; au paysage son bas ne bouge pas, au portrait c'est son haut. Rend son haut. */
 export function resserrer(d, h, bande = false) {
   const T = pleine(d), F = d.places.feuille, o = placeOuverte(d, bande, { x: 0, y: 0, l: 0, h: 0 }), n = Math.min(h, o.h), y = d.portrait ? o.y : T.y + T.h - n;
@@ -40,8 +46,9 @@ export function creerHauteurFeuille({ racine, document = globalThis.document }) 
       if (!ouverte(etat) || (m.feuille ?? null) === null) { cle = null; return false; }
       feuille ??= un('feuille'); puces ??= un('puces'); bande ??= un('fantome'); if (feuille === null) return false;
       const F = d.places.feuille, S = feuille.style, y0 = F.y, h0 = F.h;
-      S.height = 'auto'; S.maxHeight = px(placeOuverte(d, !!m.fantome, B).h);
-      const n = feuille.offsetHeight; S.top = px(resserrer(d, Number.isFinite(n) && n > 0 ? Math.ceil(n) : Infinity, !!m.fantome));
+      const monte = etat.feuille.genre === 'bilan' && revenuMonte(d);
+      S.height = 'auto'; S.maxHeight = px(monte ? hautMonte(d) : placeOuverte(d, !!m.fantome, B).h);
+      const n = feuille.offsetHeight, h = Number.isFinite(n) && n > 0 ? Math.ceil(n) : Infinity; S.top = px(monte ? monter(d, h) : resserrer(d, h, !!m.fantome));
       if (!d.portrait) { if (puces !== null) puces.style.top = px(d.places.puces.y); if (m.fantome && bande !== null) { zoneFantome(d, B); bande.style.top = px(B.y); bande.style.height = px(B.h); } }
       // pressé, un bouton de la feuille en change le contenu : elle se resserre sous le doigt, et ce qui est dessous ou la remplace ne prend pas le second clic
       const neuve = `${etat.feuille.genre} ${etat.feuille.numero ?? ''} ${etat.feuille.cible ?? ''} ${etat.fantome?.type ?? ''}`, change = F.y !== y0 || F.h !== h0;
@@ -121,6 +128,22 @@ export function couvrants(d, m, L = []) {
 }
 /** Là où un trait se lit : la fenêtre au-dessus de la barre ; au portrait, le disque. */
 export const zoneCarte = d => ({ x0: 0, y0: d.portrait ? d.marges.haut : 0, x1: d.largeur, y1: d.hauteur - d.marges.bas });
+// (lot T2b-17, 245 c) les boutons posés sur la carte
+const FLOTTANTS = Object.freeze(['lentille', 'pouls', 'moins', 'plus', 'pause', 'vitesse']), RAYON_VU = 12, SOUS = { trait: null, rects: [], zone: null };
+/**
+ * (Décision 245 c, lot T2b-17 ; un joueur au doigt a touché son cœur sous [Pouls], et le panneau s'est ouvert) Ton premier cœur, s'il est même un peu sous un bouton flottant : ce que `voir` prend pour l'en sortir,
+ * `{ trait, rects, zone }`, repris d'une image à l'autre ; null sinon, et tant qu'une feuille, une question, un aperçu, une loupe ou un ordre armé est là. Un cœur que le joueur a laissé hors de la carte y reste.
+ */
+export function coeurCouvert(d, vue, camera, etat) {
+  if (etat.feuille || etat.question || etat.fantome || etat.loupe || etat.ruban || ordreEnCours(etat) || !(vue.coeurs[CO_X] >= 0)) return null;
+  const p = versEcranDans(camera, 2 * vue.coeurs[CO_X] + 1, 2 * vue.coeurs[CO_Y] + 1, POINT, 0.5), r = Math.max(RAYON_VU, RAYON_COEUR_GONFLE * camera.echelle); let sous = false;
+  for (let k = 0; k < FLOTTANTS.length && !sous; k++) { const b = d.places[FLOTTANTS[k]]; sous = b !== undefined && p.x > b.x - r && p.x < b.x + b.l + r && p.y > b.y - r && p.y < b.y + b.h + r; }
+  if (!sous) return null;
+  const x = p.x, y = p.y; SOUS.trait = semer([], [[x, y], [x - r, y - r], [x + r, y - r], [x - r, y + r], [x + r, y + r]], SOUS.trait ?? undefined);
+  couvrants(d, RIEN_OUVERT, SOUS.rects); for (const nom of FLOTTANTS) if (d.places[nom]) SOUS.rects.push(d.places[nom]);
+  SOUS.zone = zoneCarte(d); return SOUS;
+}
+const RIEN_OUVERT = Object.freeze({ question: null, feuille: null, fantome: null, menace: null, puces: Object.freeze([]) });
 /**
  * Le trait que l'écran annonce et ce qui passe d'abord, `{ cle, trait }` en px à la vue du moment, null si rien n'est ouvert sur la carte : le chemin d'une épingle (celui d'une Route ou d'un Relier, sinon son trait
  * de service) et le tour que sa Poussée propose, le cœur et où il ira, la Lame, l'ordre qui attend la réponse à une question ; une autre feuille garde visible la cellule qu'elle lit, et la feuille
@@ -131,7 +154,7 @@ export function traitAnnonce({ etat, vue, scene, services, camera }) {
   if (q === null && f === null && a === null) return null;
   const point = (x, y) => { if (Number.isFinite(x) && Number.isFinite(y)) { const p = cellule(camera, x, y); cles.push(p); return p; } return null; };
   const autour = (x, y) => { const p = point(x, y); if (p !== null) cles.push([p[0], p[1] - AUTOUR], [p[0], p[1] + AUTOUR]); };
-  const tete = (x, y) => { const p = point(x, y); if (p !== null) cles.push([p[0] - RAYON_TETE, p[1] - SOMMET_EPINGLE], [p[0] + RAYON_TETE, p[1] - SOMMET_EPINGLE]); };
+  const tete = (x, y) => { const p = point(x, y), k = rangEcart(camera.ecarts, x, y); if (p !== null && k >= 0) { p[0] += camera.ecarts.dx[k]; p[1] += camera.ecarts.dy[k]; } if (p !== null) cles.push([p[0] - RAYON_TETE, p[1] - SOMMET_EPINGLE], [p[0] + RAYON_TETE, p[1] - SOMMET_EPINGLE]); };
   const chemin = c => { const l = []; for (let k = 0; k < c.n; k++) l.push([c.xs[k], c.ys[k]]); lignes.push(l); return l; };
   const epingle = n => {
     let r = -1; for (let k = 0; k < EP_LIGNES; k++) if (vue.epingles[k * EP_LARGEUR + EP_NUMERO] === n) r = k;
@@ -163,10 +186,12 @@ export function eviterTrait(T, liste) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = k; i <= Math.min(k + 4, T.n - 1); i++) { x0 = Math.min(x0, T.x[i]); y0 = Math.min(y0, T.y[i]); x1 = Math.max(x1, T.x[i]); y1 = Math.max(y1, T.y[i]); }
     liste.push({ x: x0 - LARGE, y: y0 - LARGE, l: x1 - x0 + 2 * LARGE, h: y1 - y0 + 2 * LARGE });
   }
+  // (lot T2b-17, vu à 390 × 844) une feuille qui lit une cellule n'a pas de trait : la bulle couvrait le cœur dont la feuille venait de s'ouvrir
+  if (T.n === 0) for (let k = 0; k < T.nc; k++) liste.push({ x: T.cx[k] - AUTOUR, y: T.cy[k] - AUTOUR, l: 2 * AUTOUR, h: 2 * AUTOUR });
   return liste;
 }
 const LARGE = 6;
-const surTrait = (T, b) => { for (let k = 0; k < T.n; k++) if (T.x[k] > b.x && T.x[k] < b.x + b.l && T.y[k] > b.y && T.y[k] < b.y + b.h) return true; return false; };
+const surTrait = (T, b) => { if (T.n === 0) for (let k = 0; k < T.nc; k++) if (T.cx[k] > b.x && T.cx[k] < b.x + b.l && T.cy[k] > b.y && T.cy[k] < b.y + b.h) return true; for (let k = 0; k < T.n; k++) if (T.x[k] > b.x && T.x[k] < b.x + b.l && T.y[k] > b.y && T.y[k] < b.y + b.h) return true; return false; };
 /**
  * La bulle et le trait qu'une feuille annonce (`A` : traitAnnonce, null si rien n'est ouvert). `avant(A, bulle, datees)`, avant le modèle du HUD : la bulle à montrer, et dans `datees` ce qu'elle évite.
  * `apres(A, m)`, après lui : si elle n'a trouvé de place que sur le trait, elle attend que la feuille se ferme ; `cede()` : vrai pendant ce temps, qui ne compte pas pour elle (rencontres.js).
@@ -188,14 +213,21 @@ const doux = u => 1 - (1 - u) ** 3;
  * La carte pendant qu'une feuille est ouverte. `image(t)`, avant le dessin : un pas du mouvement. `voir(A)`, après lui : ce que l'écran annonce, null si rien n'est ouvert ; `A` : { cle : ce qu'annonce
  * la feuille, trait (semer, à la vue du moment), rects, zone }. `suivre(gestes)` : les gestes du contrôle, que la page nourrit ; un doigt posé arrête la carte, et le toucher vise ce que le joueur voyait.
  * `reduit()` : le joueur demande moins de mouvement, la carte se place d'un coup.
+ * (Lot T2b-17, 245 c) `voir(A, C)`, rien d'ouvert : `C`, coeurCouvert, son cœur sous un bouton : la carte glisse au plus court pour l'en sortir, une fois le doigt levé, et ne revient pas ; une fois par place.
  */
 export function creerVueFeuille({ camera, reduit = () => false }) {
   const doigts = new Set(), pose = { cx: camera.cx, cy: camera.cy, echelle: camera.echelle }, va = { cx: 0, cy: 0, x0: 0, y0: 0, t0: 0, duree: 0, reste: false };
   // depart : où revenir ; laissee : la feuille sous laquelle le joueur a pris la carte ; neuf : un trait qu'aucun glissement n'a encore jugé ; perdu : ce que le dernier n'a pas pu montrer
-  let instant = 0, avant = 0, depart = null, cle = null, laissee = null, neuf = false, perdu = 0;
+  let instant = 0, avant = 0, depart = null, cle = null, laissee = null, neuf = false, perdu = 0, jugeX = NaN, jugeY = 0;
   const noter = () => { pose.cx = camera.cx; pose.cy = camera.cy; pose.echelle = camera.echelle; };
   const bougee = () => camera.cible !== null || camera.cx !== pose.cx || camera.cy !== pose.cy || camera.echelle !== pose.echelle;
   function partir(cx, cy) { if (cx === camera.cx && cy === camera.cy) { va.reste = false; return; } va.cx = cx; va.cy = cy; va.x0 = camera.cx; va.y0 = camera.cy; va.t0 = instant; va.duree = reduit() ? 0 : DUREE_GLISSE; va.reste = true; }
+  // son cœur sous un bouton : jugé une fois à chaque place, la carte arrêtée ; un doigt posé retient le mouvement (image)
+  function sortir({ trait, rects, zone }) {
+    if (va.reste || camera.cible !== null || (trait.cx[0] === jugeX && trait.cy[0] === jugeY)) return;
+    jugeX = trait.cx[0]; jugeY = trait.cy[0]; const e = camera.echelle, q = glissePour(trait, rects, zone, { x0: (camera.cx - camera.largeur) * e, x1: camera.cx * e, y0: (camera.cy - camera.hauteur) * e, y1: camera.cy * e });
+    if (q.dx !== 0 || q.dy !== 0) partir(camera.cx - q.dx / e, camera.cy - q.dy / e);
+  }
   return {
     suivre(gestes) {
       const { pointeur, annuler } = gestes;
@@ -210,9 +242,9 @@ export function creerVueFeuille({ camera, reduit = () => false }) {
       camera.cx = u === 1 ? va.cx : va.x0 + (va.cx - va.x0) * u; camera.cy = u === 1 ? va.cy : va.y0 + (va.cy - va.y0) * u; if (u === 1) va.reste = false;
       noter(); return true;
     },
-    voir(A) {
+    voir(A, C = null) {
       const prise = bougee(); if (prise) va.reste = false;
-      if (A === null) { if (depart !== null && !prise && laissee === null && camera.echelle === depart.echelle) partir(depart.cx, depart.cy); depart = null; cle = null; laissee = null; neuf = false; noter(); return; }
+      if (A === null) { if (depart !== null && !prise && laissee === null && camera.echelle === depart.echelle) partir(depart.cx, depart.cy); depart = null; cle = null; laissee = null; neuf = false; noter(); if (C !== null) sortir(C); else jugeX = NaN; return; }
       if (A.cle !== cle) { cle = A.cle; neuf = true; }
       if (camera.cible !== null) { if (depart !== null) { depart = null; laissee = cle; } noter(); return; }   // elle va ailleurs : attendre qu'elle y soit
       if (prise && depart !== null) { depart = null; laissee = cle; }

@@ -202,16 +202,11 @@ test('J1-17 : dans la loupe, le toucher choisit sous le doigt (la forme la plus 
   ferme(b, 'loupe');
   assert.equal(b.etat().feuille.numero, 7);
   assert.deepEqual(b.etat().feuille.puces.map(c => c.numero), [7, 9], 'le choix d\'abord, puis les autres candidats de la loupe');
-  // près du cœur : la loupe s'ouvre sur le cœur et le Tronc ; le doigt sur le Tronc, à une cellule du cœur, choisit le Tronc
+  // (refondu, T2b-17, décision 245 c : « toucher son cœur ouvre sa feuille, pas une loupe sans mot ». Forme d'avant : à une cellule du cœur, la loupe s'ouvrait sur le cœur et le Tronc, et un
+  // second toucher y choisissait l'un ou l'autre ; ce choix, dans la loupe, se lit toujours sur sousLeDoigt, tests/selection.test.mjs)
   b = banc();
   b.toucher(b.ecran(53, 52));
-  assert.deepEqual(b.etat().loupe.candidats.map(c => c.genre), ['coeur', 'structure']);
-  b.toucher(dansLoupe(b, 53, 52));
-  assert.equal(b.etat().feuille.genre, 'structure'); assert.equal(b.etat().feuille.numero, 7);
-  // sur le centre du cœur, que le Tronc couvre aussi : la priorité départage, le cœur
-  b = banc();
-  b.toucher(b.ecran(53, 52));
-  b.toucher(dansLoupe(b, 52, 52));
+  assert.equal(b.etat().loupe, null); assert.deepEqual(b.etat().feuille.puces.map(c => c.genre), ['coeur', 'structure'], 'le Tronc reste en puce');
   assert.equal(b.etat().feuille.genre, 'coeur');
   assert.deepEqual(b.soumis, []);
 });

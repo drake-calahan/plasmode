@@ -1,4 +1,5 @@
 // Lot T2b-1d (docs/v2/s1/lot-t2b-1d.md) : la fumée de ses sondes, et ses relevés relus.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -30,11 +31,12 @@ test('fumée : tools/sondes/plaie-211.mjs (critère 211-5) — il coupe un bras 
   assert.equal(noeud(['tools/sondes/plaie-211.mjs']).status, 2);
 });
 
-test('fumée : tools/sondes/boucles-211.mjs (critère 211-6) — un trou du corps est une part du dehors, un coin tenu par une rivale le ferme ; au Détour, graine 3, la boucle perdue a sa croix ; usage refusé', () => {
+test('fumée : tools/sondes/boucles-211.mjs (critère 211-6) — un trou du corps est une part du dehors, un coin tenu par une rivale le ferme ; au Détour, graine 29, la boucle perdue a sa croix ; usage refusé', () => {
   const carte = L => { const P = Uint8Array.from(L.join(''), c => ({ '.': 0, o: 1, a: 2 })[c]), { nom, taille } = parts(P, L[0].length, L.length); return [...taille].sort((a, b) => a - b).concat(new Set(nom).size - 1); };
   assert.deepEqual(carte(['......', '.oooo.', '.o..o.', '.oooo.', '......']), [2, 18, 2]); assert.deepEqual(carte(['......', '.oooo.', '.o....', '.oooo.', '......']), [21, 1]);
   assert.deepEqual(carte(['.....', '.oo..', '.o.o.', '..o..', '.....']).at(-1), 2, 'fermé par ses coins');
-  const b = bouclesDe('detour', 3, { fin: 2700 }), c = compter(b); assert.ok(c.croix > 0 && b.L.some(o => o.trou >= GRAND), JSON.stringify(c)); assert.deepEqual([c.vraies, c.dites, c.fausses], [c.croix, c.perdues, 0]);
+  // (refait en partie, lot T2b-17, décision 240 c : la loupe s'ouvre moins, l'automate touche moins et sa main tire d'autres nombres. Forme d'avant : la graine 3)
+  const b = bouclesDe('detour', 29, { fin: 2700 }), c = compter(b); assert.ok(c.croix > 0 && b.L.some(o => o.trou >= GRAND), JSON.stringify(c)); assert.deepEqual([c.vraies, c.dites, c.fausses], [c.croix, c.perdues, 0]);
   assert.equal(noeud(['tools/sondes/boucles-211.mjs', 'detour']).status, 2);
 });
 

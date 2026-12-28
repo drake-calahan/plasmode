@@ -35,17 +35,16 @@ const MUTATIONS = [
   ['G7', 'l\'usure ne nomme plus la rivale', RS, 'cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, c) : 0', '0', usure],
   ['G8', 'une Morsure à plus de 6 cellules à l\'ouest est la cause', CT, 'dx >= -MORSURE_PRES && ', '', usure],
   ['G9', 'une Morsure à plus de 6 cellules au nord est la cause', CT, ' && dy >= -MORSURE_PRES', '', usure],
-  ['H1', 'la barre ne montre que le compte', VI, 'return haut > 0 ? Math.round(', 'return false ? Math.round(', barre],
-  ['H2', 'le plus haut oublié d\'une trame à l\'autre', VI, 'if (reste > s.haut) s.haut = reste;', 's.haut = reste;', barre],
+  // (décision 253 d : H1 et H2 ôtées, la barre ne part plus de ses vivres ; elle montre les secondes tenues sur 6, B1 et B2 de mutations-t2b2.mjs)
   ['H3', 'son premier repas dit comme un flocon de plus', VI, 'if (neufs !== 0 && s.vus !== 0 &&', 'if (neufs !== 0 &&', barre],
   ['H4', 'un flocon repris écrit la ligne du carnet', VI, 'if ((neufs & ~s.vus) !== 0) s.autre = true;', 's.autre = true;', barre],   // (décision 244 ; avant : if (!s.retrouve))
-  ['H5', 'le flocon d\'un autre cœur dit de plus', VI, '&& M[VI_COEUR] === s.coeur) {', ') {', barre],
+  ['H5', 'le flocon d\'un autre cœur dit de plus', VI, 'if (neufs !== 0 && s.vus !== 0 && meme) {', 'if (neufs !== 0 && s.vus !== 0) {', barre],
   ['H6', 'le flocon de plus dit plus de 6 s', VI, 'export const DUREE_DE_PLUS = 60;', 'export const DUREE_DE_PLUS = 90;', barre],
-  ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0) return;\n  if (vientDeTrouver', 'if (vientDeTrouver', barre],
+  ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0 || s.flocons === 0) return;', 'if (s.flocons === 0) return;', barre],
   ['H8', 'la couleur d\'alerte tue', HU, "attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');", "attribut(obCondition, 'data-alerte', '0');", barre],
   // (motif refondu, T2b-4 : l'entrée du panneau porte aussi les signes ; forme d'avant : « placeLigne: null, suiviAzur }; »)
   ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur, signes: null, versSortie', 'placeLigne: null, signes: null, versSortie', barre],
-  ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.flocons & s.deplus) !== 0;', ';', barre],
+  ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.montres & s.deplus) !== 0;', ';', barre],
   ['H11', 'une partie recommencée se souvient des flocons d\'avant', VI, 's.flocons = 0; s.vus = 0; s.deplus = 0;', 's.flocons = 0; s.deplus = 0;', barre],
   ['I1', 'aucun lambeau ne s\'éteint', TA, 'if (org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);\n', '', lambeau],   // (règle refondue, décision 258 a : le lambeau de toute rivale s'éteint ; avant, « le lambeau éteint dans tous les lieux » : sous `conduite: 1` seulement)
   ['I2', 'une cellule cachée du lambeau marquée', TA, 'tDelie[i] >= 0 && revele[i] === 1', 'tDelie[i] >= 0', lambeau],

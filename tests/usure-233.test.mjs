@@ -3,6 +3,7 @@
 //   le plus souvent vrai des deux, d'un bras dont la voie s'ouvrait à chaque mort (L42 et L48 du cinquième test de lecture ; docs/v2/s1/lot-t2b-13.md).
 //   (a) L'écran : un pas libre dans le dernier pouls, et une de ses cellules y est morte contre elle : « ce bras s'use contre Azur ». « Lui barre le passage » reste au bras qui n'a pas eu de pas libre.
 //   (b) Le juge du test : une cellule née vers l'épingle et tuée par Azur dans les dix secondes : Azur le retient ; il n'attend pas.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';

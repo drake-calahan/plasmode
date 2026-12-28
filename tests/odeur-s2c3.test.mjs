@@ -7,6 +7,7 @@
 // - rien d'autre ne change : hors de la tache, posée après la révélation (l'Appel à côté d'un flocon connu reste un Appel vers le sol),
 //   et les rivales ; une partie enregistrée où l'on ne touche aucune tache se rejoue au bit près (empreintes prises à c0c2d318).
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2c3.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerCorps } from '../src/logique/corps.js';

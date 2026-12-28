@@ -2,6 +2,7 @@
 // panneau « Azur t'a coupé : − 8 S », et la ligne du bas, cinq secondes après, « Pas de coupe : Azur a perdu ce bout de bras. » : c'était sa coupe suivante, annulée. On lisait le contraire au pire
 // moment. Pendant dix secondes, elle dit de laquelle elle parle : « Pas d'autre coupe : Azur a perdu ce bout de bras. »
 // Mutations : tools/sondes/mutations-t2b14.mjs, A1 à A8.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerRessenti } from '../src/interface/ressenti.js';

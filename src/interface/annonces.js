@@ -10,6 +10,7 @@ import { SOMMET_EPINGLE, SOMMET_JALON, tetesDe, tetesNeuves } from './selection.
 import { epingleDans, vientManger, avancePoussee } from './textes/acte1.js';
 import { pastilleTroc, epingleRaid } from './textes/acte2.js';
 import { tronquer } from './garde.js';
+import { placerGoutte } from './ecarts.js';
 
 /** Un mot de rivale s'écrit à HAUT_ANNONCE px au-dessus de son épingle, dans un cadre de HAUTEUR_MOT px × l'échelle de l'écran. */
 export const HAUT_ANNONCE = 18, HAUTEUR_MOT = 18;
@@ -41,7 +42,7 @@ export function motPoussee(vue, camera, echelle, l, sortie) {
     const b = r * EP_LARGEUR;
     if (vue.epingles[b + EP_NUMERO] !== l.epingle) continue;
     const route = tetesDe(vue, r, TETES).route;
-    versEcranDans(camera, (route ? 2 * TETES.xy[0] : 2 * vue.epingles[b + EP_X]) + 1, (route ? 2 * TETES.xy[1] : 2 * vue.epingles[b + EP_Y]) + 1, sortie, 0.5);
+    versEcranDans(camera, (route ? 2 * TETES.xy[0] : 2 * vue.epingles[b + EP_X]) + 1, (route ? 2 * TETES.xy[1] : 2 * vue.epingles[b + EP_Y]) + 1, sortie, 0.5); placerGoutte(camera, route ? TETES.xy[0] : vue.epingles[b + EP_X], route ? TETES.xy[1] : vue.epingles[b + EP_Y], sortie);
     sortie.y -= (route ? SOMMET_JALON * echelle : SOMMET_EPINGLE) + HAUTEUR_MOT * echelle / 2 + 2; sortie.texte = avancePoussee(vue.cheminsPoussee[PP_FAITES], vue.cheminsPoussee[PP_N]);
     return true;
   }

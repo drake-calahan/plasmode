@@ -375,6 +375,24 @@ export function epinglesRivales(vue, sortie) {
 }
 
 /**
+ * (Décision 260 a, 2) Une menace datée est-elle arrivée depuis la dernière lecture ? Le geste d'une rivale que l'écran date (champ 24, un Troc proposé excepté), un scalpel, une lampe. `memoire` : `{ n, dates }`
+ * (la même d'une trame à l'autre) garde les siennes : quatre nombres par menace, qui, quoi, où, quand. Celle qui change de cellule, ou de date, reste la même menace. Rien n'est alloué.
+ */
+export function menaceArrivee(vue, memoire) {
+  const T = vue.intentionsAutres, A = vue.annonces, D = memoire.dates ??= [new Int32Array(4 * (IA_LIGNES + AN_LIGNES)), new Int32Array(4 * (IA_LIGNES + AN_LIGNES))], avant = D[0], ici = D[1];
+  let n = 0, neuve = false;
+  const lire = (qui, quoi, ou, quand) => {
+    const b = 4 * n++; ici[b] = qui; ici[b + 1] = quoi; ici[b + 2] = ou; ici[b + 3] = quand;
+    for (let k = 0; k < memoire.n; k++) if (avant[4 * k] === qui && avant[4 * k + 1] === quoi && (avant[4 * k + 2] === ou || Math.abs(avant[4 * k + 3] - quand) <= 1)) return;
+    neuve = true;
+  };
+  if (T !== undefined) for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) if (T[b] > 0 && T[b + 5] >= vue.tic && T[b + 1] !== GENRES_INTENTION.trocPropose) lire(T[b], T[b + 1], T[b + 3] * vue.W + T[b + 2], T[b + 5]);
+  if (A !== undefined) for (let b = 0; b < AN_LIGNES * AN_LARGEUR; b += AN_LARGEUR) if (A[b] > 0 && A[b + 11] !== 2) lire(-1, A[b], A[b + 6] * vue.W + A[b + 5], A[b + 2]);
+  D[0] = ici; D[1] = avant; memoire.n = n;
+  return neuve;
+}
+
+/**
  * (Lot I4c, décision 141 c) L'écart de l'épingle avec proposition hors de la case de contact, en px de l'écran : une
  * largeur de cible, le disque de l'épingle que le doigt vise (2 × RAYON_EPINGLE de selection.js, 16 px).
  */
@@ -545,7 +563,7 @@ export function coeurAzur(vue) { const V = vue.vivres; return V !== undefined &&
  * où rien ne le disait et où la règle ne compte pas la faim de ce cœur (champ 47, VO_FAIMS) : leurs joueurs gardent leur plan. Le jeu livré n'a pas ce lieu, et l'écran ne lit pas ceci.
  */
 export const coeurPourAutomate = vue => vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && !(vue.objectif?.[0] === OBJECTIFS.rivale && vue.voies?.[VO_PAS] > 0 && faimsDe(vue.voies[VO_SIEGE]) < 0);
-/** (Décision 232 d) Azur a un cœur, et tu ne le vois pas : « Son cœur n'est pas en vue. » */
+/** (Décision 232 d) Azur a un cœur, et tu ne le vois pas : « Son cœur est caché. » */
 export const coeurCache = vue => vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;
 /**
  * (Lot I5-carmin) La cellule montrée d'une rivale de souche `souche` (celle de son corps la plus proche de son centre ;

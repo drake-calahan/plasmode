@@ -35,7 +35,7 @@ test('206 c et 244 : à la souris, sur elle et sur son signe, son nom et rien de
   const dit = (o, x = 84, y = 60) => net(pageDe(vue(o)).au(x, y));
   assert.equal(dit({ humeur: -10 }), 'Cœur d\'Azur.'); assert.equal(dit({ humeur: 3 }), 'Cœur d\'Azur.'); assert.equal(dit({ humeur: 0 }), 'Cœur d\'Azur.');
   const q = pageDe(vue({ humeur: -10 })), [o] = signe(q, 'coeurAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), 'Cœur d\'Azur.');
-  const cache = pageDe(vue({ coeur: [-1, -1], humeur: -10 })); assert.equal(cache.s.azur, null, '(232 d) plus aucun cercle au milieu d\'elle'); assert.equal(net(cache.au(84, 60)), 'Azur. Son cœur n\'est pas en vue.', '(232 d) dit sur son corps ; formes d\'avant : la même phrase sur un cercle en tirets (228 d), « Azur. Humeur − 10 envers toi. » avant elle');
+  const cache = pageDe(vue({ coeur: [-1, -1], humeur: -10 })); assert.equal(cache.s.azur, null, '(232 d) plus aucun cercle au milieu d\'elle'); assert.equal(net(cache.au(84, 60)), 'Azur. Son cœur est caché.', '(232 d) dit sur son corps ; formes d\'avant : la même phrase sur un cercle en tirets (228 d), « Azur. Humeur − 10 envers toi. » avant elle');
 });
 test('204 c, 241 c : « Azur vient manger ici » est à la souris, sur son épingle bleue, là où elle va, avec quoi faire', () => {
   const ICI = [2, G.appelGisement, 60, 40, 0, -1], q = pageDe(vue({ faim: 1, annonces: [ICI] })), [o] = signe(q, 'ordreAzur'); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte, o.wx, o.wy], ['epingle', BLEU, true, null, 60, 40], '(décision 241 c) forme d\'avant : une goutte pleine dans un losange, le même ordre d\'elle sous un autre dessin');
@@ -75,7 +75,7 @@ test('204 c : plus un de ces mots sur les deux toiles, aux trois tailles ; un ra
 test('206 b, 3 : au plus trois signes près du contact ; la coupe d\'Azur d\'abord, puis tes bras, sa Morsure, et ce qui est à elle en dernier', () => {
   const contacts = [[66, 52, 1], [67, 52, 2]], L = [[2, G.morsure, 66, 54, 1, 330], [2, G.coupeEtrangere, 64, 52, 1, 350], [2, G.appelGisement, 69, 50, 0, -1]];
   const q = pageDe(vue({ coeur: [70, 54], faim: 1, annonces: L, contacts })), T = tous(q).filter(g => g !== 'combat' && g !== 'perte');   // (208 b, 2) la flèche du combat est à part, et son mot (225)
-  assert.equal(T[0], 'coupeAzur'); assert.equal(T[1], 'morsureAzur'); assert.ok(T.length <= 3, T.join());
+  assert.equal(T.shift(), 'coeurAzur', '(260 a, 4) son cœur est toujours là, sur sa cellule ; forme d\'avant : en dernier, s\'il restait une place'); assert.equal(T[0], 'coupeAzur'); assert.equal(T[1], 'morsureAzur'); assert.ok(T.length <= 2, T.join());
 });
 test('163 c : au doigt, chacun ouvre la feuille de ce qu\'il nomme ; et chaque dessin existe', () => {
   assert.deepEqual(['coeurAzur', 'coeurPerdu', 'morsureAzur', 'ordreAzur', 'secondAzur'].map(g => SUJETS[g]), ['rivale', 'rivale', 'epingleRivale', 'epingleRivale', 'rivale'], '(décision 241 c) forme d\'avant : « mange » aussi'); for (const n of ['coeur', 'creux', 'epingle']) assert.equal(typeof DESSINS[n], 'function', n);

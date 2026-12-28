@@ -2,6 +2,7 @@
 // « N'avance plus : il attend du sucre » s'écrivait à 0:05 pendant que le bras avançait, et quand la vraie cause était son propre [D'abord].
 // (c) Une bulle posée sur « Poussée d'Azur dans 2 s » cachait le temps de l'adversaire.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2i.mjs. Mesure contre le monde : tools/sondes/sucre-190.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -238,10 +239,10 @@ test('190 (c) : seul un temps daté pèse ainsi — ni le reste de ta Poussée n
   const a = pose([]), q = { x: a.x + 20, y: a.y + 10, l: 150, h: 18 }; assert.equal(couvert(pose([q]), q), 0);
 });
 
-test('190 (c) : la page donne au HUD les places des étiquettes datées à chaque image où une bulle se montre', async () => {
+test('190 (c) : la page donne au HUD les places des étiquettes datées à chaque image où une bulle, un refus ou un message se montre', async () => {
   const { readFileSync } = await import('node:fs');
   // (la suite n'ouvre pas principal.js : sa ligne s'y lit)
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud\.datees = entreeHud\.bulle === null \? AUCUNE_DATEE : placesDatees\(vue, camera, d\.e, datees\)/);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud\.datees = entreeHud\.bulle === null && entreeHud\.etat\.refus === null && entreeHud\.etat\.message === null \? AUCUNE_DATEE : placesDatees\(vue, camera, d\.e, datees\)/);   // (refondu, T2b-2, décision 260 a 2 : le bandeau d'un refus aussi s'en écarte. Forme d'avant : « entreeHud.bulle === null ? »)
 });
 
 test('190-3 : dans une vraie partie, Le détour joué par l\'automate à l\'écran, graine 2, jusqu\'à 3:12 : aucune image où une bulle couvre une étiquette datée, aux trois tailles (à 3:00, en 823 × 707, la bulle « Menace » mordait sur « Scalpel 2:59 »)', async () => {
@@ -439,12 +440,12 @@ test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en 
 
 // ---------------------------------------------------------------- (h) quatre lignes
 
-test('190 (h) : toucher son cœur là où il est fixe répond « Ton cœur est fixe dans ce lieu. », par sa feuille, par la loupe et par l\'appui long', async () => {
+test('190 (h) : toucher son cœur là où il est fixe répond « Ton cœur est fixe dans ce lieu. », par sa feuille et par l\'appui long', async () => {
   const { banc, resume, TOUT } = await import('./aides/ordres-s2c1.mjs'), FIXE = 'Ton cœur est fixe dans ce lieu.', FERME = TOUT.filter(n => n !== 'deplacerCoeur'), COEUR = [52.1, 52.1];
   const ligne = b => { const l = b.ligne(); return l === null ? null : net(l); }, toucher = o => { const b = banc(o); b.clic(COEUR); return b; };
   const d = toucher({ notions: FERME, coeurFixe: true }); assert.equal(ligne(d), FIXE); assert.notEqual(resume(d), 'repos', 'la feuille ou la loupe s\'ouvre comme avant'); conforme(FIXE);
-  // dans la loupe, le cœur choisi ; et l'appui long, qui l'ouvre aussi
-  const g = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); g.clic(COEUR); assert.equal(resume(g), 'loupe'); assert.equal(ligne(g), FIXE); g.clic(COEUR); assert.equal(resume(g), 'feuille coeur'); assert.equal(ligne(g), FIXE);
+  // au doigt, sa feuille aussi, du premier coup (refondu, lot T2b-17, décision 245 c ; forme d'avant : une loupe d'abord, et le cœur choisi dedans) ; et l'appui long
+  const g = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); g.clic(COEUR); assert.equal(resume(g), 'feuille coeur'); assert.equal(ligne(g), FIXE);
   const l = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); l.p('bas', l.ecran(COEUR)); for (let k = 0; k < 8; k++) l.attendre(100); assert.notEqual(resume(l), 'repos'); assert.equal(ligne(l), FIXE); l.p('haut', l.ecran(COEUR));
   // à côté du cœur, là où il se déplace (La lampe, Premier contact, même fixe), et là où il marche de lui-même (Carmin) : pas un mot de plus
   const autre = banc({ notions: FERME, coeurFixe: true }); autre.clic([62, 52]); assert.notEqual(ligne(autre), FIXE);

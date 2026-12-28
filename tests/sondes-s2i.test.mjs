@@ -1,4 +1,5 @@
 // Tâche S1-2i (décision 190, docs/v2/s1/lot-s1-2i.md) : les fumées de ses sondes.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
