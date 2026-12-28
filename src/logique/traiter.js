@@ -20,6 +20,8 @@
 // la brèche n'est plus une condition (siegeOuvert) ; « breche », ou sans donnée, la phrase d'avant vaut.
 // La merci tient parole (décision 260 d, lot T2b-23) : un cœur de rivale que la pression du joueur tuerait à ce pas se rend au lieu de mourir, à sa merci tout de suite, quel que soit le compte
 // (seRend) ; et tant qu'il est à sa merci, sa cellule ne perd rien au contact (garder), dès le pas qui l'y met. Seulement là où le joueur pourrait choisir (choixOuvert), pour un cœur qui compte.
+// Et rien d'autre ne le tue jusqu'à la fin de la merci (décision 274 ; tenu) : ni l'usure, ni la faim, ni le Phage (coeur.js, refugierCoeurs), ni une troisième rivale (evaluerMercis,
+// traiter), ni la fonte d'un cœur provisoire (coeur.js, coeursProvisoires). La coupe, le scalpel et la lampe ne prennent jamais un cœur. Forme d'avant : un cœur affamé mourait trois secondes après s'être rendu.
 // Fin (finirMercis, étape 3 du tic, effets datés du lieu) : une merci dont la fin est venue (tic ≥ fin) est levée sans
 // traitement (merciLeve { coeur, org, attaquant }, ligne libérée, compte 0) ; une ligne dont le cœur est mort (rang −1 :
 // tuerCoeur, coeur.js, tient le rang des lignes quand un cœur quitte coeurs[]) ou dont l'organisme n'a plus de cellule
@@ -142,10 +144,15 @@ function choixOuvert(monde, org) { return notionOuverte(monde, 'traiter') && (ac
 function seRend(monde, o, q, c) {
   const dm = monde.travail.cDm[c]; return o.joueur && !q.joueur && dm > 0 && monde.m[c] - dm <= q.P.mMort && choixOuvert(monde, q);
 }
-/** (Décision 260 d) Le cœur `c` de la rivale `q`, à la merci du joueur `o`, attend son choix : sa cellule ne perd rien à ce pas, et l'écran (champ 21) n'annonce pas sa mort. */
-function garder(monde, o, q, c) {
-  const T = monde.travail; if (!o.joueur || q.joueur || !(T.cDm[c] > 0) || !choixOuvert(monde, q)) return;
-  T.cDm[c] = 0; monde.contactN[c] = 255;
+/** (Décision 274) Le cœur de rang `h` de `org` est-il à la merci du joueur, qui peut encore choisir ? Rien d'autre que ce choix ne le tue. */
+export function tenu(monde, org, h) {
+  const M = monde.etatJ2.mercis; let t = false;
+  for (let a = 0; a < M.length; a++) t = t || (M[a].org === org.id && M[a].coeur === h && M[a].fin >= 0 && monde.organismes[M[a].attaquant].joueur);
+  return t && choixOuvert(monde, org);
+}
+/** (Décision 260 d) Le cœur `c`, de rang `h` de `org`, attend le choix du joueur : qui que ce soit qui le presse, sa cellule ne perd rien à ce pas, et l'écran (champ 21) n'annonce pas sa mort. */
+function garder(monde, org, h, c) {
+  const T = monde.travail; if (T.cDm[c] > 0 && tenu(monde, org, h)) { T.cDm[c] = 0; monde.contactN[c] = 255; }
 }
 
 /**
@@ -194,7 +201,7 @@ export function evaluerMercis(monde, sansK) {
         presse |= siege;
         const a = ligne(M, q, h, o);
         // à merci : le contact continue, la merci court jusqu'à sa fin ; celle d'une rivale sur le joueur tombe sans pression
-        if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); garder(monde, O[o], O[q], c); continue; }
+        if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); continue; }
         if (presse === 0) { if (a >= 0) redescendre(monde, a, compte); continue; }
         let l = null, r = a;
         if (a >= 0) l = M[a];
@@ -203,8 +210,9 @@ export function evaluerMercis(monde, sansK) {
           if (l === null) continue;
         }
         const reel = l.compte + 1; l.compte = reel > rendu ? reel : rendu; l.siege += siege; l.redescend = 0; noterPas(monde, r, reel, siege === 0);
-        if (l.compte >= MERCI.pas) { garder(monde, O[o], O[q], c); l.fin = tic + MERCI.duree; publier(monde, 'coeurAMerci', { coeur: h, org: q, attaquant: o }); }
+        if (l.compte >= MERCI.pas) { l.fin = tic + MERCI.duree; publier(monde, 'coeurAMerci', { coeur: h, org: q, attaquant: o }); }
       }
+      garder(monde, O[q], h, c);   // (274 : après toutes les attaquantes, dès le pas qui l'y met ; une troisième rivale compte aussi, même quand un Pacte saute le joueur)
     }
   }
 }
@@ -256,6 +264,8 @@ export function traiter(monde, commande) {
   if (!aMerci(monde, q, o)) { refuser(monde, commande, o, 'pas à merci'); return; }
   if (!acteOuvert(monde, acte)) { refuser(monde, commande, o, 'notion fermée'); return; }
   if (acte === 'epargner' && cible.etatJ2.epargnee === true) { refuser(monde, commande, o, 'déjà épargnée'); return; }
+  // (274) une troisième rivale ne dévore pas celle qui attend ton choix
+  if (acte === 'devorer' && !monde.organismes[o].joueur && choixAttendu(monde, q, monde.tic)) { refuser(monde, commande, o, 'pas à merci'); return; }
   if (acte === 'devorer') devorer(monde, o, cible); else epargner(monde, o, cible);
   if (o === 1) monde.travail.acteJoueur[0] = 1;
 }
