@@ -10,6 +10,8 @@ import { creerHud, disposition, feuilleDe, modeleHud } from '../src/interface/hu
 import { carteFinLieuModele, creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { LIEUX_CAMPAGNE } from '../src/jeu/campagne.js';
 import { relever } from './aides/lexique.mjs';
+import { casesBarre } from '../src/interface/ordres.js';
+import { STYLE_DOIGT } from '../src/interface/feuille-doigt.js';
 import { creerCamera, redimensionner } from '../src/interface/camera.js';
 import { ecranDuLieu } from '../src/jeu/page.js';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
@@ -86,6 +88,14 @@ test('267 (b) : le stock du dernier pouls, d\'un autre nombre, ne s\'écrit plus
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /ecranJ2\.fin\(\{ \.\.\.carte, .*stock: ressenti\.modele\.fin/, 'la page le passe à la carte');
   // (sans le suivi, la phrase du lieu, sans nombre : une partie reprise à sa carte)
   assert.match(carte('stockInsuffisant', null)[0], /^À 0:00, tu avais moins de \d+ P en stock\.$/); assert.match(carte('colonieSousSeuil', null)[0], /^À 0:00, une colonie/);
+});
+
+// (vu à 390 × 844 : une seconde après [Piller], la ligne passait à deux lignes à côté de la pause, la fiche montait, et les trois boutons changeaient de rangée sous le doigt)
+test('267 (d) : au téléphone, le haut de la fiche d\'une colonie garde ses deux lignes, que la ligne soit là ou non : presser [Piller] ne déplace aucun bouton ; ailleurs, rien ne change', () => {
+  const haut = (v, o = {}, numero = 7) => { const e = ecran([v], { taille: [390, 844], etat: { feuille: { genre: 'gisement', numero } }, ...o }), page = creerEcranJ2({ document: e.document, hud: e.hud.racine, controle: { bouton: () => true, etat: () => ({}) } }); page.disposer(390, 844, { j2: true, u1: true, portraitU1: true, barre: casesBarre(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter']) }); page.image(e.m, e.vue, e.camera, { jalons: [] }, {}); return e.r('fiche-titre'); };
+  const rien = haut(vue(3000, 70, [90, 80])), la = haut(vue(3000, 70, [90, 80], { crans: [2, 1] })); assert.match(net(rien.textContent), /^Gisement de P/); assert.match(net(la.textContent), /^La plus basse/);
+  assert.deepEqual([rien.getAttribute('data-haut'), la.getAttribute('data-haut')], ['2', '2']); assert.equal(haut(vue(3000, 70, [90, 80]), { lieuEcran: lieu({}) }).getAttribute('data-haut'), '1');
+  assert.match(STYLE_DOIGT, /\.fiche-titre\[data-haut="2"\] \{ min-height: calc\(34px \* var\(--e, 1\)\); \}/);
 });
 
 // (vu à l'écran : « Pillersans plafondaucun équilibre : pour presser, un toucher bref. »)
