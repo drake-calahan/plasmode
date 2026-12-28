@@ -58,6 +58,11 @@ class Distances {
     this.dist.set(this.de);
     return atteintes;
   }
+  /**
+   * (lot T2b-22) Les distances entières à la cellule `source` seule, dans `de`, sans plus chercher que `marge` au-delà de la première cellule de `cible` (Uint8Array) atteinte, dont elle rend la distance ;
+   * LOIN : aucune ne l'est. Une distance plus grande que ces deux-là ensemble est à lire comme LOIN. `dist` n'est pas écrit.
+   */
+  jusqua(bloque, source, cible, marge) { this.de.fill(LOIN); this.taille.fill(0); return dialJusqua(this, bloque, source, cible, marge); }
 }
 
 const avant = (dist, a, b) => dist[a] < dist[b] || (dist[a] === dist[b] && a < b);
@@ -99,6 +104,25 @@ function relacher(D, i, bloque, max, facteur) {
     dist[j] = nd;
     if (place[j] < 0) { tas[D.nTas] = j; monter(D, D.nTas++); } else monter(D, place[j]);
   }
+}
+// dial, d'une source, arrêté `marge` après la première cellule de `cible` : à part de lui, qui ne paie pas cette question à chaque cellule
+function dialJusqua(D, bloque, source, cible, marge) {
+  const de = D.de, seaux = D.seaux, taille = D.taille, decalage = D.decalage, coinX = D.coinX, coinY = D.coinY, cout = D.cout;
+  let attente = 0, premiere = LOIN, max = LOIN;
+  if (bloque[source] === 0) { de[source] = 0; seaux[0][taille[0]++] = source; attente = 1; }
+  for (let d = 0; attente > 0 && d <= max; d++) {
+    const s = d & 7, seau = seaux[s], n = taille[s]; taille[s] = 0; attente -= n;
+    for (let a = 0; a < n; a++) {
+      const i = seau[a]; if (de[i] !== d) continue;
+      if (cible[i] !== 0 && premiere === LOIN) { premiere = d; max = d + marge; }
+      for (let v = 0; v < 8; v++) {
+        const j = i + decalage[v], nd = d + cout[v];
+        if ((bloque[j] | bloque[i + coinX[v]] | bloque[i + coinY[v]]) !== 0 || nd >= de[j] || nd > max) continue;
+        de[j] = nd; const t = nd & 7; seaux[t][taille[t]++] = j; attente++;
+      }
+    }
+  }
+  return premiere;
 }
 // l'algorithme de Dial sur les distances entières `de` (à part de calculer : le code optimisé en cours de boucle n'a
 // rien d'autre à faire après elle, il ne bute pas sur une instruction jamais exécutée)
