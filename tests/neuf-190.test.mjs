@@ -139,7 +139,7 @@ test('190 (b) : la septième cause vient après l\'usure et avant le sucre', () 
   assert.deepEqual(mots([[300, DEUX], [380, { ...DEUX, visent: [TETE], plaies: [[...TETE, 3, 900]] }]], 390).at(-1), [385, PLAIE_DIT]);
   // (décision 233 a) la voie barrée, après un pouls sans pas libre : le dernier est au tic 379. Forme d'avant : au tic 385
   assert.deepEqual(mots([[300, DEUX], [380, { ...DEUX, etrangers: BARRE }]], 460).at(-1), [439, BARRE_DIT]);
-  assert.deepEqual(mots([[300, DEUX], [355, { ...DEUX, ordres: [ordre({ servie: 5 }), ordre({ servie: 40 })] }]], 482).slice(-2), [[370, null], [480, SUCRE_DIT]]);
+  assert.deepEqual(mots([[300, DEUX], [355, { ...DEUX, ordres: [ordre({ servie: 5 }), ordre({ servie: 40 })] }]], 482).slice(-2), [[355, null], [480, SUCRE_DIT]]);   // (décision 278 b) il part au tic où plus rien ne passe avant lui ; forme d'avant : au tic 370
 });
 
 test('190 (b) : le numéro est celui des feuilles à cet instant ; la carte, la feuille et le carnet le disent, avec quoi faire, une seule fois', () => {
