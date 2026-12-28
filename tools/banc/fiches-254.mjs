@@ -30,6 +30,9 @@ const LIRE = `(() => {
   const t = q('temps').querySelector('button'), r = t.getBoundingClientRect(); o.pause = [[.5, .5], [.1, .1], [.9, .1], [.1, .9], [.9, .9]].filter(([a, b]) => sous(t, r, r.left + a * r.width, r.top + b * r.height)).length;
   o.texte = vu(q('feuille')) ? [...q('feuille').querySelectorAll('.ligne')].map(x => x.textContent).join(' / ').slice(0, 160) : vu(q('question')) ? q('question').textContent.slice(0, 80) : '';
   return o; })()`;
+// Dans la page, la demi-seconde où la place d'une fiche garde le second toucher (vue-feuille.js) : combien des cinq points de la pause répondent ; null, hors d'elle. Une machine chargée la fait durer : la fiche se lit après
+const GARDE = `(() => { if (document.querySelector('.hud')?.getAttribute('data-garde') !== '1') return null; const t = document.querySelector('.hud [data-role="temps"] button'), r = t.getBoundingClientRect();
+  return [[.5, .5], [.1, .1], [.9, .1], [.1, .9], [.9, .9]].filter(([a, b]) => { const p = document.elementFromPoint(r.left + a * r.width, r.top + b * r.height); return p !== null && (p === t || t.contains(p)); }).length; })()`;
 // Dans la page : ce qu'un doigt peut toucher, en px, hors des panneaux ; [quoi, x, y]
 const CIBLES = n => `(async () => {
   const V = window.__v2, vue = V.vue(), T = await import('/src/interface/lecteur-trame.js'), E = await import('/src/interface/vue-ecran.js'), S = await import('/src/interface/selection.js'), l = [];
@@ -73,7 +76,7 @@ export default async function (a) {
           for (const b of o.boutons) if (b.dans === 'feuille' && !b.inactif && PLUS_LOIN.includes(b.nom) && !vus.has(`${o.genre} ${b.nom}`)) {
             vus.add(`${o.genre} ${b.nom}`); await fermer(); await a.click(x, y); await a.sleep(60); await images(2);
             const press = await a.eval(`(() => { const b = [...document.querySelectorAll('.hud [data-role="feuille"] button')].find(b => b.getClientRects().length && b.getAttribute('data-nom') === '${b.nom}'); if (!b) return false; b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-            if (press) { await a.click(press[0], press[1]); await a.sleep(500); await images(6); const p = await a.eval(LIRE); if (p.genre !== null || p.question || p.devis) await noter(tic, T, quoi, [b.nom], p); }
+            if (press) { await a.click(press[0], press[1]); await images(2); const garde = await a.eval(GARDE); await a.sleep(500); for (let k = 0; k < 40 && (await a.eval(GARDE)) !== null; k++) await a.sleep(100); await images(6); const p = await a.eval(LIRE); if (garde !== null) p.garde = garde; if (p.genre !== null || p.question || p.devis) await noter(tic, T, quoi, [b.nom], p); }
           }
         }
         await fermer();
@@ -87,12 +90,12 @@ export default async function (a) {
 export const seVoit = b => b.entier && b.points === 5 && b.h >= HAUT_DOIGT && !b.dessus;
 /** Le nom d'une fiche dans la table : son genre, son étape, ce qu'elle attend, ou son devis. */
 export const nomFiche = o => (o.question ? 'question' : o.devis ? `devis ${o.devis}${o.genre && o.boutons.some(b => b.dans === 'feuille') ? ` sur ${o.genre}` : ''}` : o.pouls ? 'pouls' : `${o.genre}${o.etape ? ` ${o.etape}` : ''}${o.attente ? ', cible attendue' : ''}`);
-/** La table, par taille : { fiches, boutons, vus, pause (fiches où elle se touche partout), ouvertes en haut, par nom : { fiches, boutons, vus, manquent: { nom: combien } } }. */
+/** La table, par taille : { fiches, boutons, vus, pause (fiches où elle se touche partout, la garde comprise), ouvertes en haut, par nom : { fiches, boutons, vus, manquent: { nom: combien } } }. */
 export function table(lignes) {
   const R = {};
   for (const o of lignes) {
     const t = R[o.taille] ??= { fiches: 0, entieres: 0, boutons: 0, vus: 0, pause: 0, enHaut: 0, par: {} }, p = t.par[nomFiche(o)] ??= { fiches: 0, entieres: 0, boutons: 0, vus: 0, pause: 0, manquent: {} }, m = o.boutons.filter(b => !seVoit(b));
-    for (const q of [t, p]) { q.fiches++; q.boutons += o.boutons.length; q.vus += o.boutons.length - m.length; if (m.length === 0) q.entieres++; if (o.pause === 5) q.pause++; } if (o.boites.every(b => b.defile === 0)) t.enHaut++;
+    for (const q of [t, p]) { q.fiches++; q.boutons += o.boutons.length; q.vus += o.boutons.length - m.length; if (m.length === 0) q.entieres++; if (o.pause === 5 && (o.garde ?? 5) === 5) q.pause++; } if (o.boites.every(b => b.defile === 0)) t.enHaut++;
     for (const b of m) { const c = `${b.nom || b.texte.replace(/ ·.*/, '')}${b.dessus ? ` (sous ${b.dessus})` : ''}`; p.manquent[c] = (p.manquent[c] ?? 0) + 1; }
   }
   return R;
