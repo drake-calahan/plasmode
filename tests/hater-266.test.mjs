@@ -3,7 +3,7 @@
 // - le prix est en S entiers, comme le Trésor s'écrit : ce que l'écran dit est ce qui part ;
 // - un Trésor qui n'en paie qu'une part en ôte une part ; jamais plus que ce que le bouton disait (`s`) ;
 // - une rivale ne hâte jamais ; ce qui n'a pas de compte à rebours se refuse, l'état intact ;
-// - et Premier contact commence avec 8 S de Trésor (266 b), aucun autre lieu.
+// - et le Trésor part de 0 à Premier contact comme ailleurs (277 a ; 266 b, 8 S, est retirée).
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b22.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
