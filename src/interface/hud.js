@@ -500,7 +500,7 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false, portrait
   }
   if (barre !== null && barre.length > 0) ({ disque, marges } = barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, u1, j2, carnetPage }));
   // panneaux : les panneaux Objectif et Menace d'U1 (le paysage sous u1 ; le portrait avec portraitU1)
-  return { largeur: L, hauteur: H, portrait, u1: u1 && !portrait, panneaux: u1 && (!portrait || portraitU1), e, tailles, disque, marges, places };
+  return { largeur: L, hauteur: H, portrait, u1: u1 && !portrait, panneaux: u1 && (!portrait || portraitU1), serre: u1 && !portrait && H < COUCHE, e, tailles, disque, marges, places };
 }
 
 // ---------------------------------------------------------------- le bandeau
@@ -2964,8 +2964,12 @@ function longueurLigne(t) {
 // (décision 194 c) « Détail › », son bord et l'écart avec le gain ; (194 a) la jauge du Trésor, après ses mots ; la largeur la plus petite du panneau tient « Trésor baisse à
 // 10 / 15 S » et sa jauge : il ne change pas de largeur d'un pouls à l'autre, sauf pour une cause plus longue
 const LARGEUR_DETAIL = 74, JAUGE_TRESOR = 52, LARGEUR_ECONOMIE = 246;
-function largeurEconomie(ec, e, l) {
+// (T2b-20) au téléphone couché, la carte n'a que la hauteur de l'écran : une longue phrase élargissait le panneau jusque sur le cœur d'Azur. Là, il garde sa largeur (`serre`), et sa phrase va à la ligne
+const COUCHE = 480, TEXTE_SERRE = LARGEUR_ECONOMIE - 26, PUCE_SERREE = TEXTE_SERRE - 22;
+const enPlus = (l, large) => Math.max(0, Math.ceil(l / large) - 1);
+function largeurEconomie(ec, e, l, serre = false) {
   if (!ec) return l;
+  if (serre) return Math.max(l, LARGEUR_ECONOMIE * e);
   const s = 7.4 * e;
   let w = longueur(ec.surplus) * s * 18 / 14 + LARGEUR_DETAIL * e;
   w = Math.max(w, longueurLigne(ec.addition) * s, longueur(ec.appels) * s + 40 * e);
@@ -2979,14 +2983,16 @@ function largeurEconomie(ec, e, l) {
 // (lot S1-1f) « Trésor plein » et la ligne d'état vont à la ligne dans la largeur de la place (212 px moins 24 de marge et 2 de bord) :
 // à 260 px, elles élargissaient le panneau sous une bulle qui le croyait à sa place
 const LIGNE_ETAT = 186;
-function hauteurEconomie(ec, e) {
+function hauteurEconomie(ec, e, serre = false) {
   if (!ec) return 0;
   let n = 5;
   if (ec.stockP) n++;
   if (ec.cause) n++;   // (décision 194) une rangée, jamais deux ; forme d'avant : à la ligne dans LIGNE_ETAT
-  if (ec.plein) n += Math.ceil(longueur(ec.plein) * 7.4 / LIGNE_ETAT);
-  if (ec.corps) n += Math.ceil(longueur(ec.corps) * 7.4 / LIGNE_ETAT);
-  return (24 + 19 * n + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
+  if (serre) n += enPlus(longueur(ec.cause) * 7, TEXTE_SERRE) + enPlus((longueur(ec.puces.delie) + 2) * 7, PUCE_SERREE);
+  const large = serre ? TEXTE_SERRE : LIGNE_ETAT;
+  if (ec.plein) n += Math.ceil(longueur(ec.plein) * 7.4 / large);
+  if (ec.corps) n += Math.ceil(longueur(ec.corps) * 7.4 / large);
+  return (24 + (serre ? 17 : 19) * n + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
 }
 // (corrections d'u1d, M1 de contre-u1d.md ; décision 127 a) le poids d'un px² de panneau fixe : plus que tout le reste
 // qu'une bulle peut couvrir (le point ×100 sur 24 × 24 px × e², les épingles), pour qu'une place qui coupe un panneau ne
@@ -3026,10 +3032,10 @@ function couvertureBulle(x, y, l, h, p, e, P, camera, Eco, zones, epingles) {
   return couvre + Math.min(EPINGLES_MAX, cachees);
 }
 // l'Économie à la largeur et à la hauteur que ses lignes lui donnent (`economie` : le modèle du panneau), écrite dans `o.economie` ; null sans elle
-function placeEconomie(o, P, economie, e) {
-  if (!P.economie) return null;
-  const E = P.economie, w = largeurEconomie(economie, e, E.l), Eco = o.economie ??= { x: 0, y: 0, l: 0, h: 0 };
-  Eco.x = E.x + E.l - w; Eco.y = E.y; Eco.l = w; Eco.h = Math.max(E.h, hauteurEconomie(economie, e));
+function placeEconomie(o, d, economie, e) {
+  const E = d.places.economie, serre = d.serre; if (!E) return null;
+  const w = largeurEconomie(economie, e, E.l, serre), Eco = o.economie ??= { x: 0, y: 0, l: 0, h: 0 };
+  Eco.x = E.x + E.l - w; Eco.y = E.y; Eco.l = w; Eco.h = Math.max(E.h, hauteurEconomie(economie, e, serre));
   return Eco;
 }
 // (S1-1f, m6 ; commune depuis S1-1e, n3) la place de l'écran entier, au pas PAS_GRILLE, qui couvre le moins de panneaux, d'épingles et du point `point`,
@@ -3052,7 +3058,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', vise: null, p: { x: 0
   o.largeur = L; o.hauteur = H;
   o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.partante = bulle.partante === true; o.bouton = bulle.bouton ?? null; o.numero = bulle.numero ?? 0; o.signe = bulle.signe ?? -1;
   const a = bulle.ancre; o.vise = a.genre === 'place' ? null : versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, o.p, 0.5);
-  const p = o.vise ?? SANS_POINT, Eco = placeEconomie(o, P, economie, e), x = Math.max(marge, C.x), bas = C.y + C.h - h;
+  const p = o.vise ?? SANS_POINT, Eco = placeEconomie(o, d, economie, e), x = Math.max(marge, C.x), bas = C.y + C.h - h;
   if (meme && couvertureBulle(o.x, o.y, o.l, o.h, p, e, P, camera, Eco, zones, epingles) === 0) return o;
   // la ligne du carnet, puis de plus en plus haut ; aucune libre : plus étroite, la plus proche de l'écran entier
   o.l = l; o.h = h; o.x = x;
@@ -3412,6 +3418,7 @@ export const STYLE = `
 .hud .legende .ech { flex: none; padding: 0 4px; border: 1px solid rgba(241, 234, 214, 0.5); border-radius: 3px; background: rgba(10, 9, 7, 0.9); font-weight: 700; white-space: nowrap; }
 .hud .economie.u1 { box-sizing: border-box; width: max-content !important; height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: right; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .hud .economie.u1 [data-role="economie-addition"] { white-space: pre-line; }
+.hud .economie.u1[data-serre="1"] { line-height: 1.2; } .hud .economie.u1[data-serre="1"] :is(.cause, .puceEtat) { white-space: normal; text-wrap: balance; } .hud .economie.u1[data-serre="1"] :is(.plein, .corps) { max-width: none; }
 /* (décision 163 c) une plaque cache la carte : le doigt posé dessus n'y ordonne rien ; (260 a, 2) sauf un refus, qui ne prend jamais le doigt : il le cachait à ce qui pressait dessous ; (163 d) la Lame armée, les panneaux de texte laissent passer le trait */
 .hud .objectif.u1, .hud .carnet.u1 > span, .hud .menace.u1 { pointer-events: auto; touch-action: none; }
 .hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit, .etage2) { pointer-events: none; }
@@ -3865,6 +3872,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (P.economie) {
       const E = P.economie;
       economie.style.right = px(Math.round(d.largeur - E.x - E.l)); economie.style.top = px(E.y); economie.style.minWidth = px(Math.max(E.l, Math.round(LARGEUR_ECONOMIE * d.e)));   // (décision 194) voir LARGEUR_ECONOMIE
+      economie.setAttribute('data-serre', d.serre ? '1' : '0'); economie.style.maxWidth = d.serre ? economie.style.minWidth : '';   // (T2b-20) voir COUCHE
     }
     placer(lentille, P.lentille); placer(temps, P.temps); placer(plus, P.plus); placer(moins, P.moins);
     // (lot U1d, U1-14) le signe et le mot sous u1 (le bouton Pause et celui du temps les reçoivent à l'image)

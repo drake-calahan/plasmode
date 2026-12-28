@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-20, « les fiches au doigt » (décision 254 b du cahier du J3 ; docs/v2/s1/lot-t2b-20.md), sur le modèle de mutations-t2b17.mjs.
 // H : la hauteur et la place d'une fiche au téléphone (point 1). F : le toucher qui ferme (point 2). B : le bras vivant, la règle et sa feuille (point 3, décision 257). A : un ordre donné à l'arrêt (point 4).
-// D : le devis qui se refuse (point 5). S : « Sortie » ne quitte pas sa place (point 6). T : le titre d'une bulle (point 7). Z : deux choses se disputent le doigt, la marge des boutons, l'aide (décision 260 e).
+// D : le devis qui se refuse (point 5). S : « Sortie » ne quitte pas sa place (point 6). T : le titre d'une bulle (point 7). Z : deux choses se disputent le doigt, la marge des boutons, l'aide (décision 260 e). E : le panneau de droite au téléphone couché.
 // Relevé : docs/v2/s1/releves/t2b20-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b20.mjs <copie> [--json] [--seules=H1,H2…]
@@ -16,7 +16,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const FD = 'src/interface/feuille-doigt.js', VF = 'src/interface/vue-feuille.js', HU = 'src/interface/hud.js', EC = 'src/interface/ecran-j2.js', PR = 'src/jeu/principal.js', CT = 'src/interface/controle.js';
 const BR = 'src/logique/branche.js', RE = 'src/logique/rendre.js', RT = 'src/interface/retrait.js', TO = 'src/interface/textes/ordres.js', RS = 'src/interface/textes/ressenti.js', A1 = 'src/interface/textes/acte1.js', A2 = 'src/interface/textes/acte2.js', RP = 'src/interface/reperes.js',
   DI = 'src/interface/dispute.js', FA = 'src/jeu/fantome.js', PA = 'src/jeu/page.js', TI = 'src/interface/textes/titres.js', PF = 'src/interface/premieres.js', SI = 'src/interface/signes.js', RI = 'src/interface/ressenti.js';
-const fiches = ['tests/fiches-t2b20.test.mjs'], fermer = ['tests/fermer-t2b20.test.mjs'], regle = ['tests/bras-vivant-257.test.mjs'], bras = ['tests/bras-ecran-257.test.mjs'], arret = ['tests/arret-t2b20.test.mjs'], sortie = ['tests/sortie-t2b20.test.mjs'], doigt = ['tests/doigt-260.test.mjs'], titres = ['tests/titres-t2b20.test.mjs'];
+const fiches = ['tests/fiches-t2b20.test.mjs'], fermer = ['tests/fermer-t2b20.test.mjs'], regle = ['tests/bras-vivant-257.test.mjs'], bras = ['tests/bras-ecran-257.test.mjs'], arret = ['tests/arret-t2b20.test.mjs'], sortie = ['tests/sortie-t2b20.test.mjs'], doigt = ['tests/doigt-260.test.mjs'], titres = ['tests/titres-t2b20.test.mjs'], couche = ['tests/panneau-couche-t2b20.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // H : au téléphone, une fiche montre ses boutons (254 b 1)
@@ -122,6 +122,13 @@ const MUTATIONS = [
   ['Z17', 'elle prend la couleur d\'un refus', RS, ", 'acteDu', 'loupe']", ", 'acteDu']", doigt],
   ['Z18', 'une fiche qui se ferme à côté d\'une autre épingle ouvre la sienne', CT, '(lireDispute(sx, sy, w, { candidats }, null) ?? effet(() => ouvrirFeuille(c, [c]))).faire()', 'ouvrirFeuille(c, [c])', doigt],
   ['Z19', 'dans la loupe du sol disputé, la structure d\'Azur prend le doigt posé sur son fil', CT, " || (choisi.genre === 'structureAutre' && l.candidats[0].genre === 'rivale')", '', doigt],
+  // E : le panneau de droite au téléphone couché (vu à la passe T2b-2)
+  ['E1', 'une longue phrase élargit le panneau, comme avant', HU, "if (serre) return Math.max(l, LARGEUR_ECONOMIE * e);", '', couche],
+  ['E2', 'il s\'élargit à l\'écran', HU, "economie.style.maxWidth = d.serre ? economie.style.minWidth : '';", "economie.style.maxWidth = '';", couche],
+  ['E3', 'la règle tient à toute taille', HU, 'serre: u1 && !portrait && H < COUCHE,', 'serre: u1 && !portrait,', couche],
+  ['E4', 'sa phrase ne passe pas à la ligne', HU, ':is(.cause, .puceEtat) { white-space: normal; text-wrap: balance; }', ':is(.cause, .puceEtat) { text-wrap: balance; }', couche],
+  ['E5', 'la bulle ignore la rangée de plus', HU, 'if (serre) n += enPlus(longueur(ec.cause) * 7, TEXTE_SERRE) + enPlus((longueur(ec.puces.delie) + 2) * 7, PUCE_SERREE);', '', couche],
+  ['E6', 'ses rangées gardent leur hauteur : il descend sur le zoom', HU, '.hud .economie.u1[data-serre="1"] { line-height: 1.2; } ', '', couche],
   ['Z9', 'le vide d\'une fiche appuie sur le bouton d\'à côté', FD, 'if (Math.max(r.left - x, x - r.right, r.top - y, y - r.bottom) > MARGE) { e.stopImmediatePropagation(); e.preventDefault(); }', '', doigt],
   ['Z10', 'la zone neutre prend le bord du bouton', FD, 'const MARGE = 4,', 'const MARGE = 0,', doigt],
   ['Z11', 'elle prend aussi la souris', FD, "doigt = e.pointerType === 'touch';", 'doigt = true;', doigt],
