@@ -177,7 +177,7 @@ export function lieuDe(regle) { const d = structuredClone(lieuCarmin()); REGLES[
 
 /**
  * Ce que le Scripté (et la politique à l'écran) fait de plus : `moisson`, [Piller] sur ses deux colonies pendant les k derniers pouls ; `garde`, il revient à [Cueillir] sur une colonie qui n'a plus ce P
- * (`g5` : 68 ; `g5v70` : 70 ; `g5v70u` : une fois revenu, il n'y touche plus, comme le dit la phrase du lieu) ;
+ * (`g5` : 68 ; `g5v70` : 70 ; `g5v70u` : une fois revenu, il n'y touche plus, comme le dit la phrase du lieu ; `g5v70uk` : il revient à [Récolter]) ;
  * `cran`, son réglage avant ; `sansCiterne` ; `scelle` et `raid`, les deux règles de rustines-t34.mjs.
  */
 const M = (moisson, plus = {}) => ({ moisson, ...plus });
@@ -200,7 +200,7 @@ export const JEUX = Object.freeze({
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)(?:v(\d+))?(u?)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = Number(q[3] ?? 68); if (q[4] === 'u') J.unefois = true; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste' || f === 'aveugle' || GESTES.includes(f)) J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)(?:v(\d+))?(u?)(k?)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = Number(q[3] ?? 68); if (q[4] === 'u') J.unefois = true; if (q[5] === 'k') J.retour = 1; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste' || f === 'aveugle' || GESTES.includes(f)) J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
   return J;
 }
 // (la date de l'examen : celle de l'objectif du lieu de la partie, 12:00 dans le jeu)
@@ -355,7 +355,7 @@ function politique(vue, distances, sortie, m) {
     for (const c of CARMIN_COLONIES) {
       const g = ligneGisement(vue, c); if (g < 0 || !tenu(vue, g)) continue;
       const bas = J.garde !== undefined && vue.gisements[g * GI_LARGEUR + GI_RESTE] <= J.garde; if (bas && J.unefois === true) (m.lachees ??= new Set()).add(c);
-      const voulu = m.antibiotique.has(c) || bas || m.lachees?.has(c) ? 0 : 2;
+      const voulu = m.antibiotique.has(c) ? 0 : bas || m.lachees?.has(c) ? J.retour ?? 0 : 2;
       if (vue.retenue[g * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
     }
   }
