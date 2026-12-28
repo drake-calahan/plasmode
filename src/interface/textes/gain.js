@@ -81,7 +81,9 @@ export const ligneCause = c => I(c.famille === FAMILLES.flocon && c.etat === ETA
 /** (251 c, 4) Ce que lit un lecteur d'écran sur cette rangée quand elle se touche (hud.js, controle.js) : elle mène à l'endroit. */
 export const montrerOu = ligne => `${ligne}. Montrer où`;
 /** (249 c, 8) La même rangée au téléphone, deux lignes : mesuré à 390, « Flocon de gauche vide : vises-en un autre » (quarante et un signes) en prend trois. Le geste reste, et le détail que la rangée ouvre dit lequel. */
-export const causeAuTelephone = (ligne, c) => (c !== null && c.famille === FAMILLES.flocon && c.etat === ETATS_FLOCON.vide && !c.hausse && ligne.length > 40 ? (estColonie(c.nom) ? COLONIE_VIDE : FLOCON_VIDE) : ligne);
+export const causeAuTelephone = (ligne, c) => (c === null || c.famille !== FAMILLES.flocon ? ligne : c.etat === ETATS_FLOCON.vide && !c.hausse ? (ligne.length > 40 ? (estColonie(c.nom) ? COLONIE_VIDE : FLOCON_VIDE) : ligne) : ligne.length > DEUX_LIGNES ? sansSonNom(c) : ligne);
+/** (T3-6) Une chute ou une hausse d'un flocon tient deux lignes jusqu'à ce nombre de signes, mesuré à 390 ; au-delà, elle perd son nom (« Flocon moins tenu : − 4 S »). Forme d'avant : trois lignes, sur les puces. */
+const DEUX_LIGNES = 36, sansSonNom = c => { const elle = estColonie(c.nom), n = elle ? 'Colonie' : 'Flocon'; return I(c.hausse ? `${n} te nourrit : +\u00a0${c.part}\u00a0S` : `${n} ${(elle ? FL_ELLE : FL)[c.etat]} : ${N}\u00a0${c.part}\u00a0S`); };
 const FLOCON_VIDE = I('Flocon vide : vises-en un autre'), COLONIE_VIDE = I('Colonie vide : vise un flocon');
 /** La rangée se touche-t-elle ? Une usure a un endroit, et de quoi l'expliquer : ce qui use est là. */
 export const seMontre = c => c !== null && c.famille === FAMILLES.combat;
