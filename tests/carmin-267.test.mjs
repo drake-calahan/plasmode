@@ -6,10 +6,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { chargerLieu, verifierLieu } from '../src/logique/lieux/charger.js';
 import * as S1 from '../tools/moteurs/lieux-s1.js';
-import { BULLES_ACTE_II, LIGNES_ACTE_II, LIGNES_ISSUE } from '../src/interface/textes/acte2.js';
+import { BULLES_ACTE_II, LIGNES_ACTE_II, LIGNES_ISSUE, feuilleObjectif } from '../src/interface/textes/acte2.js';
 import { POUR_GAGNER, ligneStockFin } from '../src/interface/textes/fins.js';
 import { creerCarnetActe1, creerCarnetActe2, dureeOuverture, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { EVENEMENTS, creerLecteur } from '../src/interface/lecteur-trame.js';
@@ -68,4 +68,12 @@ test('une ouverture reste le temps de la lire : trois mots par seconde, 6 s au m
   // la suivante attend qu'elle finisse, et part à cet instant, même si l'image d'après vient tard ; elle, 6 s, ses 22 mots compris
   const c = creerCarnetActe2({ lieu: 'carmin' }); c.trame(trame([{ type: EVENEMENTS.gisementAtteint, a1: 7, a2: 1, a3: 0 }]), 0, { notions: ['retenue'] }); c.avancer(23.9);
   assert.deepEqual(c.historique.slice(0, 3).map(h => [h.id, h.debut]), [['carmin.debut', 0], ['carmin.colonie.aparte', 12], ['carmin.colonie.conseil', 18]]); assert.equal(c.ligne().id, 'carmin.colonie.conseil'); c.avancer(24); assert.equal(c.ligne(), null);
+});
+
+// ---------------------------------------------------------------- (6) l'Objectif touché redit l'ouverture (vu sur la vraie page : sa fiche disait encore « À la fin : un stock d'au moins 75 dans ton corps », ce qui est faux depuis 267 b)
+test('267 (b) : l\'Objectif touché dit la règle de La moisson, celle de son ouverture, et plus « À la fin »', () => {
+  const debut = LIGNES_ACTE_II.find(l => l.id === 'carmin.debut').texte, f = feuilleObjectif({ type: 7, progres: 480, seuil: 75, reste: 3000 });
+  assert.equal(f.pourquoi[0], debut); assert.doesNotMatch(f.pourquoi.join(' '), /À la fin/); assert.deepEqual([f.vu.length, f.pourquoi.length], [2, 2]);
+  // la phrase est celle de La moisson : aucun autre lieu n'a un objectif de stock
+  assert.deepEqual(readdirSync(new URL('../src/logique/lieux/', import.meta.url)).filter(n => n.endsWith('.json')).filter(n => lire(n.slice(0, -5)).objectif?.type === 'stock'), ['carmin.json']);
 });
