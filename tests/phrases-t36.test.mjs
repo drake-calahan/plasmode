@@ -15,7 +15,7 @@ const REGLE = 'endant la dernière minute, il te faut en même temps 75 P en sto
 
 test('276 (c) : la règle de La moisson s\'écrit d\'une seule façon : à l\'ouverture, à l\'Objectif touché, à la carte de fin ; « dès 1:00 » n\'est plus écrit nulle part', () => {
   for (const [ou, t] of [['ouverture', carmin('debut')], ['Objectif touché', feuilleObjectif({ type: 7, progres: 480, seuil: 75, reste: 3000 }).pourquoi[0]], ['carte de fin', POUR_GAGNER.carmin]]) assert.ok(t.includes(REGLE), `${ou} : ${t}`);
-  assert.equal(PANNEAU_STOCK.etape(0, 'P', '1:00'), 'Jugé à la dernière minute');
+  assert.equal(PANNEAU_STOCK.etape(0, 'P', '1:20'), 'Jugé dans 1:20');   // (refondu avant la poussée : « Jugé à la dernière minute », 25 signes, ne tient pas à côté des pastilles)
   const D = new URL('../src/interface/textes/', import.meta.url); for (const f of readdirSync(D)) for (const l of readFileSync(new URL(f, D), 'utf8').split('\n')) if (!/^\s*(\/\/|\*|\/\*)/.test(l)) assert.doesNotMatch(l.replace(/\/\/.*$/, ''), /dès 1:00|Dès 1:00|Jugé dès/, f);
 });
 

@@ -62,8 +62,9 @@ test('269 : l\'ouverture de La moisson dit les deux chemins, garder tôt ou pill
 test('une ouverture reste le temps de la lire : trois mots par seconde, 6 s au moins, 12 s au plus, dans tous les lieux ; les autres lignes gardent leurs 6 s', () => {
   const trame = (evenements = []) => creerLecteur().lire(fabriquerTrame({ W: 8, H: 8, tic: 0, evenements }));
   const reste = (creer, lieu) => { const c = creer({ lieu }); c.trame(trame(), 0); let k = 0; const l = c.ligne(); while (k < 600 && c.ligne()?.id === l.id) c.avancer(++k / 10); return [l.id, l.texte.split(/\s+/).filter(m => /[\p{L}\p{N}]/u.test(m)).length, k / 10]; };
+  // (décision 276 c : « Pendant la dernière minute » pour « Dès 1:00 », 37 mots au lieu de 35, 12 s toujours)
   assert.deepEqual([...['detour', 'contact', 'lampe'].map(l => reste(creerCarnetActe1, l)), ...['dedale', 'carmin'].map(l => reste(creerCarnetActe2, l))],
-    [['detour.debut', 16, 6], ['contact.debut', 27, 9], ['lampe.debut', 15, 6], ['dedale.debut', 18, 6], ['carmin.debut', 35, 12]]);
+    [['detour.debut', 16, 6], ['contact.debut', 27, 9], ['lampe.debut', 15, 6], ['dedale.debut', 18, 6], ['carmin.debut', 37, 12]]);
   assert.deepEqual([dureeOuverture('Un'), dureeOuverture(Array(19).fill('mot').join(' ')), dureeOuverture(Array(60).fill('mot').join(' ')), dureeOuverture('un : deux ' + Array(16).fill('mot').join(' '))], [DUREE_LIGNE, 7, 12, 6]);
   // la suivante attend qu'elle finisse, et part à cet instant, même si l'image d'après vient tard ; elle, 6 s, ses 22 mots compris
   const c = creerCarnetActe2({ lieu: 'carmin' }); c.trame(trame([{ type: EVENEMENTS.gisementAtteint, a1: 7, a2: 1, a3: 0 }]), 0, { notions: ['retenue'] }); c.avancer(23.9);

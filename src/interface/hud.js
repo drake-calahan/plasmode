@@ -751,16 +751,13 @@ export function marqueurMenace(vue, datees = AUCUNE) {
   // (lot I4, § 5.1 de la partie 5) le raid d'une rivale (épingle de genre 10, champ 24) : « Raid · 0:18 » jusqu'à son
   // effet, puis « Raid en cours » tant que l'épingle reste ; après le Scalpel, la Lampe et les menaces datées, avant la Vigilance
   const I = epinglesRivales(vue, travailRaid);
+  // (lot T3-6) sa coupe annoncée, à l'heure de la carte et avec son geste, avant tout ce qui vient plus tard : un raid porte la sienne
+  if (coupes) { const c = coupeAnnoncee(vue); if (c !== null) { const reste = Math.max(0, c.tEffet - vue.tic), t = motCoupe(coupeDatee(datees), Math.ceil(reste / 10)); return { genre: 'coupe', texte: t, mot: MOT_MENACE, titre: t, ligne: `${motParade(parade(vue, c.org, c.x, c.y).raison).texte}.`, reste }; } }
   // (fusion d'ui-u1, 129 b) le marqueur du raid porte aussi le mot, le titre et la ligne du panneau Menace d'U1
   // (lot I5-carmin) la ligne de la parade seulement au lieu qui date ses raids (Carmin à la grammaire d'U1) ; ailleurs, ''
   for (let k = 0; k < I.n; k++) if (I.lignes[k].genre === GENRES_INTENTION.raid) return marqueurRaid(menaceRaid(I.lignes[k].decompte), raidDate(datees));
-  // (lot T3-6) au lieu où la rivale annonce ses coupes (ecranDuLieu) : celle qui vient, à l'heure de la carte et avec son geste ; sinon, ce qu'elle cherche, et quoi garder pour y répondre. Forme d'avant (144 c) : l'heure
-  // où ses raids sont permis
-  if (coupes) {
-    const c = coupeAnnoncee(vue), reste = c === null ? 0 : Math.max(0, c.tEffet - vue.tic), souche = coupeDatee(datees), t = c === null ? titreCoupePrevue(souche) : motCoupe(souche, Math.ceil(reste / 10));
-    return c === null ? { genre: 'coupe', texte: t, mot: MOT_MENACE, titre: t, ligne: LIGNE_COUPE_PREVUE, reste, prevue: true }
-      : { genre: 'coupe', texte: t, mot: MOT_MENACE, titre: t, ligne: `${motParade(parade(vue, c.org, c.x, c.y).raison).texte}.`, reste };
-  }
+  // (lot T3-6) au lieu où la rivale annonce ses coupes (ecranDuLieu), tant que rien n'est annoncé : ce qu'elle cherche, et quoi garder pour y répondre. Forme d'avant (144 c) : l'heure où ses raids sont permis
+  if (coupes) { const t = titreCoupePrevue(coupeDatee(datees)); return { genre: 'coupe', texte: t, mot: MOT_MENACE, titre: t, ligne: LIGNE_COUPE_PREVUE, reste: 0, prevue: true }; }
   // (S1-2d, décision 189) `vigilance`, au champ 26, est celle du départ du lieu : elle dit s'il t'observe ici, pas où il en est ; ses points d'aujourd'hui
   // sont `points`. Forme d'avant : la vigilance du départ, « 8 » jusqu'à la fin de La lampe, même après un relevé à 5 où il n'agit pas
   if (!(o.vigilance > 0)) return null;
@@ -1153,7 +1150,7 @@ function panneauStock(vue, ob, p, venues = null, fin = null) {
   const reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
   p.but = PANNEAU_STOCK.but(q, ob.lettre); p.condition = PANNEAU_STOCK.condition(ob.nombre, ob.colonies, ob.lettre);
   const ouverte = fin !== null && fin.ouvert, derniere = ouverte && fin.texte !== '', manque = ouverte ? fin.manque : Math.ceil(q - stock);
-  p.etape = derniere ? PANNEAU_STOCK.derniere : PANNEAU_STOCK.etape(manque, ob.lettre, ob.ouvre === undefined || vue.tic >= ob.ouvre ? '' : duree(OA[OA_FIN] - ob.ouvre));
+  p.etape = derniere ? PANNEAU_STOCK.derniere : PANNEAU_STOCK.etape(manque, ob.lettre, ob.ouvre === undefined || vue.tic >= ob.ouvre ? '' : duree(ob.ouvre - vue.tic));
   p.temps = reste < 0 || derniere ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
   p.conseil = derniere ? fin.texte : ''; p.colonie = derniere ? fin.ouvrir : -1;
   p.issue = PANNEAU_STOCK.issue;

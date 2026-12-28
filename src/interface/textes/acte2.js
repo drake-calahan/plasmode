@@ -323,18 +323,21 @@ export const LIGNES_ACTE_II = gele([
   // Le P pourrit : garde-le dans une Citerne, et [Piller] dans les 30 dernières secondes. », faux : pressé à 0:30 et tenu, il perdait toutes les parties)
   // (décision 269 : deux chemins, mesurés sur 100 parties chacun. Garder tôt : qui ne presse jamais [Piller] à la fin en gagne 60 avec une Citerne, 0 sans. Piller tard : qui le presse en gagne 82 avec, 83 sans. Forme
   // d'avant : « … Le P pourrit : garde-le dans une Citerne. À 1:00, [Piller] remplit ton stock. », qui ordonnait les deux)
-  ligne('carmin.debut', 'conseil', 'Dès 1:00, il te faut en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P. Le P pourrit : garde-le dans une Citerne, ou remplis ton stock à 1:00 avec [Piller].'),
-  ligne('carmin.colonie.aparte', 'aparte', 'Elle a trouvé la colonie. Elle y boit.'),
+  // (décision 276 c : lue « à 1:00 pile » par un joueur neuf ; la même phrase à l'Objectif touché et à la carte de fin. Forme d'avant : « Dès 1:00, il te faut en même temps… »)
+  ligne('carmin.debut', 'conseil', 'Pendant la dernière minute, il te faut en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P. Le P pourrit : garde-le dans une Citerne, ou remplis ton stock à 1:00 avec [Piller].'),
+  // (décision 276 : « Elle » disait tantôt ton corps, tantôt Carmin. Formes d'avant des apartés d'ici : « Elle a trouvé la colonie. Elle y boit. », « Elle a fait une poche. Ce qu'elle y garde tourne moins vite. », « L'autre
+  // culture se masse contre son pont. », « Elle a gardé de quoi bâtir, et ses deux colonies vivent. », « Ce qu'elle gardait n'a pas tenu. »)
+  ligne('carmin.colonie.aparte', 'aparte', 'Une colonie est trouvée. Ce qui y reste repousse.'),
   ligne('carmin.colonie.conseil', 'conseil', 'Une colonie repousse si tu lui en laisses. Touche-la : [Récolter] la garde au-dessus de 60 P ; [Piller] la vide pour de bon.'),
   // (décision 269 : elle ne sert que l'un des deux chemins ; l'écran dit ce qu'elle fait et comment en faire une, il ne l'ordonne plus. Forme d'avant : « Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le
   // site, la carte Citerne, puis [Confirmer]. » ; la bulle de même, plus bas)
   ligne('carmin.siteMur', 'conseil', 'Un site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Pour en faire une : touche-le, la carte Citerne, puis [Confirmer].'),
-  ligne('carmin.citerne', 'aparte', 'Elle a fait une poche. Ce qu\'elle y garde tourne moins vite.'),
-  ligne('carmin.raid.aparte', 'aparte', "L'autre culture se masse contre son pont."),
+  ligne('carmin.citerne', 'aparte', 'Une poche s\'est formée. Ce qui y est gardé tourne moins vite.'),
+  ligne('carmin.raid.aparte', 'aparte', 'Carmin se masse contre un pont.'),
   ligne('carmin.raid.conseil', 'conseil', 'Raid de Carmin sur ton pont : un second chemin te garde la colonie.'),
   ligne('carmin.lysat', 'aparte', 'Une colonie est vide. Elle ne repoussera pas.'),
-  ligne('carmin.gagne', 'aparte', 'Elle a gardé de quoi bâtir, et ses deux colonies vivent.'),
-  ligne('carmin.perdu', 'aparte', "Ce qu'elle gardait n'a pas tenu."),
+  ligne('carmin.gagne', 'aparte', 'De quoi bâtir est gardé, et les deux colonies vivent.'),
+  ligne('carmin.perdu', 'aparte', 'La réserve n\'a pas tenu.'),
 ]);
 
 /** (Lot I5-dédale) Les titres de la carte de fin des causes de l'acte II qu'Éveil et le J2 n'ont pas (ISSUES, ISSUES_J2). */
@@ -455,7 +458,8 @@ export const LIGNE_SORT = 'Dégage-le : tranche à la Lame ce qui le presse.';
 /** (Décision 169 b) La même là où le cœur se déplace : affamé et pressé, il court, gratuitement (décision 165 e, critère 165-2). */
 export const LIGNE_SORT_PART = 'Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le.';
 // (lot T2b-1a) avant : « Sur ton pont : Poussée vers lui, Morsure sur elle. »
-export const LIGNE_RAID = 'Elle coupera ce pont. Un second chemin te garde la colonie.';
+// (lot T3-6) elle se nomme, et sa coupe se pare comme les autres (256 a) : le troisième joueur neuf l'a fait. Forme d'avant : « Elle coupera ce pont. Un second chemin te garde la colonie. »
+export const LIGNE_RAID = 'Carmin coupera ce pont. Garde un Appel libre pour parer sa coupe, ou un second chemin.';
 /**
  * (Lot I5-carmin, 144 c ; proposés au directeur) Le panneau Objectif du type stock (7), en lignes de 29 signes au plus
  * (une ligne chacune en 1400 × 966, la règle du panneau d'U1e) : le but (la quantité et la lettre du lieu, décision 96 e),
@@ -495,8 +499,9 @@ export const PANNEAU_STOCK = gele({
   but: (q, lettre) => `Stocke ${entier(q)} ${lettre}`,
   // (vu au banc, tic 4 300 : « 2 colonies au-dessus de 60 P », 28 signes, passait à la ligne en 1400 × 966)
   condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)}\u00a0${lettre}`,
-  // (décision 267 d, lot T3-6) `juge` : l'heure où la dernière minute s'ouvre, « 1:00 », '' sans elle ; jusque-là, un stock atteint ne gagne pas encore, et la barre est pleine : « Jugé dès 1:00 », à la place de « Stock tenu »
-  etape: (manque, lettre, juge = '') => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : juge === '' ? 'Stock tenu' : `Jugé dès ${juge}`),
+  // (décision 267 d, lot T3-6) `juge` : le temps qui reste avant la dernière minute, « 1:20 », '' sans elle ou une fois ouverte ; jusque-là, un stock atteint ne gagne pas encore, et la barre est pleine : « Jugé dans 1:20 », à la
+  // place de « Stock tenu » (276 c : « dès 1:00 » se lisait de deux façons ; 16 signes au plus, à côté des pastilles. Forme d'avant : « Jugé dès 1:00 », l'heure où elle s'ouvre)
+  etape: (manque, lettre, juge = '') => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : juge === '' ? 'Stock tenu' : `Jugé dans ${juge}`),
   derniere: 'Dernière minute',
   // (vu au banc, relevé carmin-1400-g2 : cinq lignes débordaient de 11 px sur la Menace) quatre lignes, comme à l'acte I :
   // le temps restant dit quand le stock est jugé ; 0:00 est dit au carnet (carmin.debut) et sur la carte

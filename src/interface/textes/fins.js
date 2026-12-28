@@ -38,7 +38,8 @@ export const POUR_GAGNER = gele({
   dedale: 'mène ton cœur de départ hors du dernier cercle de murs.',
   // (T3-6, décision 264 e : jugé à 0:00, et à 0:00 seulement ; le geste que toutes les parties gagnées du jugement ont fait. Forme d'avant : « garde 100 P en stock et tes 2 colonies au-dessus de 60 P jusqu'à la fin de la ronde 4 sur 4. »)
   // (décision 267 b : les deux ensemble, dès 1:00. Forme d'avant : « à 0:00, aie 90 P en stock et tes 2 colonies au-dessus de 60 P. [Piller] dans les 30 dernières secondes remplit ton stock. »)
-  carmin: `dès 1:00, aie en même temps ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P. À 1:00, [Piller] remplit ton stock.`,
+  // (276 c : la phrase de l'ouverture. Forme d'avant : « dès 1:00, aie en même temps 75 P… »)
+  carmin: `pendant la dernière minute, il te faut en même temps ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P. À 1:00, [Piller] remplit ton stock.`,
 });
 
 /**
