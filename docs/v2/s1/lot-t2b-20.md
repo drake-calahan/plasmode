@@ -4,10 +4,13 @@ Trois joueurs neufs ont joué au doigt, à 390 × 844. Ce lot corrige ce qui leu
 Une règle change : **un bras vivant se rétracte** (257). Tout le reste est à l'écran.
 
 **Verdict.**
+- **Un Appel visé près de ton corps ne se perd plus.** Sur 29 390 touchers tirés au sol, à moins de 24 px du corps, le jeu en refusait **7 547**, un sur quatre : « Ton corps y est déjà ». **Maintenant, 0 sur 29 388.** C'est le reproche du joueur : « les Appels ne marchent plus sans explication » (T2b-27, § 18).
+- **Ce que valent ces nombres.** Un joueur simulé joue 54 parties dans les six lieux, dont 30 à Premier contact. Toutes les vingt secondes, le doigt essaie des cases de sol libres autour du corps, à trois tailles de téléphone, au centre de la case. C'est la part des touchers près du corps, pas de tous ceux d'une partie. Un doigt qui se trompe de 4 px a encore 187 refus : il est alors tombé sur le flocon ou sur ton corps, et la réponse est vraie.
 - **Une fiche montre tous ses boutons**, aux trois tailles de téléphone : 853 fiches et 2 833 boutons sur la vraie page, 100 %. Avant, un bouton sur dix se voyait mal à 390, un sur quatre à 360.
 - **Aucun bras touché ne reste muet, et aucun toucher sur ton corps n'envoie un Appel** hors d'un flocon montré : 0 sur 13 824 touchers, dans cinq lieux.
 - **Ce n'était pas toujours la fiche du bon bras.** Une fois sur onze, au centre de la cellule, elle était celle d'une forme voisine. T2b-24 le corrige : [Rétracter] ne propose plus jamais une partie qui n'a pas la cellule touchée, 0 sur 3 172 au centre, contre 140 sur 3 076 (§ 15).
-- **Un Appel visé sur le sol ne se perd plus dans une fiche.** À côté d'une forme de ton corps, à 390, 902 Appels se perdaient sur 935, sans un mot. T2b-25 le corrige : la fiche s'ouvre toujours, et son premier bouton est [Appel ici] (§ 16).
+- **Un Appel visé sur le sol ne se perd plus dans une fiche.** À côté d'une forme de ton corps, à 390, 902 Appels se perdaient sur 935, sans un mot. T2b-25 le corrige : la fiche s'ouvre toujours, et son premier bouton est [Appel ici] (§ 16). T2b-26 l'étend à l'Éveil, et sans Appel libre il demande quelle épingle remplacer (§ 17).
+- **Au téléphone, le nom d'une forme neuve se pose à côté du corps**, plus jamais dessus (T2b-29, § 19).
 - **Fermer une fiche n'envoie rien** que tu n'aies visé : 0 sur 20 728 touchers, contre 704.
 - **Rétracter ne rapporte pas de sucre** : `vivres` gagne 32 parties sur 100 ; en rentrant tout à chaque pouls, aucune.
 - **Un prix, au téléphone, près du fil d'Azur** : viser ce fil à 8 px près ouvre sa feuille du premier coup 50 fois sur cent, contre 63 avant ; en deux touchers, le compte est le même (§ 7).
@@ -359,7 +362,7 @@ Un joueur : « les Appels ne marchent plus sans explication ». Il touchait le s
 - **Ton cœur, un site, une colonie** suivent la même règle.
 - **À côté d'une colonie, [Appel ici] part du doigt.** Avant, son [Appel] partait vers la colonie : 103 fois sur 144, à plus de trois cases du doigt. Ce bouton reste, en dernier, et la nomme : « Appel au flocon ».
 - **Ton corps prend la case entre-temps** : l'Appel et sa goutte vont à la case libre la plus proche.
-- **Sans Appel libre, le bouton est grisé**, et la fiche commence par : « Appel ici : aucun Appel libre, lève une épingle, son Appel revient en 6 s. » **Cela change au lot suivant** (T2b-26, décision 271 c) : le bouton y ouvrira « Remplacer quelle épingle ? », comme le sol nu.
+- **Sans Appel libre, le bouton est grisé**, et la fiche commence par : « Appel ici : aucun Appel libre, lève une épingle, son Appel revient en 6 s. » **T2b-26 l'a changé** (décision 271 c, § 17) : le bouton y ouvre « Remplacer quelle épingle ? », comme le sol nu.
 
 À 390, un doigt exact sur le sol, trente parties pour ton corps, à Premier contact, et vingt pour le cœur, les sites et les colonies, dans trois lieux (`sol-260.mjs --corps` et `--lieux`, relevé `releves/t2b25-sol.jsonl`) :
 
@@ -372,9 +375,9 @@ Un joueur : « les Appels ne marchent plus sans explication ». Il touchait le s
 | un site, à moins de 12 px | 372 | 0 | 5 | **316** | 366 | **0** |
 | une colonie, à moins de 12 px | 174 | 0 | 42 | **164** | 29, et 103 partaient ailleurs | **0** |
 
-**Des 935, 169 ne partent pas là en deux touchers.** 56 fois, aucun Appel n'est libre : le bouton est grisé et dit pourquoi. 113 fois, un flocon est à l'aimant : le bouton le nomme, comme le sol nu.
+**Des 935, 169 ne partent pas là en deux touchers.** 56 fois, aucun Appel n'est libre : le bouton était grisé et disait pourquoi, T2b-26 le rend actif. 113 fois, un flocon est à l'aimant : le bouton le nomme, comme le sol nu.
 
-**Ces 113 cachent un défaut du sol nu lui-même, trouvé en vérifiant.** 110 fois, ton corps tient déjà ce flocon : le jeu refuse l'Appel, « Ton corps y est déjà : vise un endroit qu'il n'a pas atteint. », alors que le doigt visait une case libre. Le sol nu fait pareil : à côté d'un bras sans forme, les 246 Appels « partis ailleurs » du § 15 visaient un flocon, tenu 245 fois. Ce lot n'y touche pas. **À trancher** : un flocon que tu tiens déjà ne devrait plus attirer l'Appel (relu dans la règle du jeu, trente parties, à 390, doigt exact).
+**Ces 113 cachent un défaut du sol nu lui-même, trouvé en vérifiant.** 110 fois, ton corps tient déjà ce flocon : le jeu refuse l'Appel, « Ton corps y est déjà : vise un endroit qu'il n'a pas atteint. », alors que le doigt visait une case libre. Le sol nu fait pareil : à côté d'un bras sans forme, les 246 Appels « partis ailleurs » du § 15 visaient un flocon, tenu 245 fois. Relu dans la règle du jeu, trente parties, à 390, doigt exact. **T2b-27 le corrige** (décision 272, § 18) : un flocon que tu tiens déjà n'attire plus l'Appel.
 
 **Aux trois tailles, 26 850 touchers exacts** : aucune fiche sans son Appel, aucun Appel envoyé ailleurs sans le dire. À 4 px d'erreur, le doigt tombe parfois sur ton corps, et la fiche n'a alors pas ce bouton : c'est voulu. **Au premier toucher, il part autant d'Appels qu'avant, partout, au toucher près.**
 
@@ -398,4 +401,93 @@ La pause reste libre à chaque fois. Neuf fois, au Dédale, la tête de la goutt
 - La suite entière, au banc distant : 5 552 essais verts sur 5 573. Les 21 rouges sont ceux de T2b-24 : les six dettes connues et les quinze essais que le banc ne peut pas jouer.
 - 1 057 mutations d'avant, des tables dont un fichier a bougé, rejouées sur le même code : 1 047 prises. Neuf survivent, et survivaient déjà sur v2 sans ce lot, rejouées là aussi : 157 T2, s1d E5 et E11, s2c2 E9, s2c3 C5, T2b-14 P6, T2b-1b A2, T2b-3a I6 et I8, à reprendre. La dernière, i1 K3, ne se joue pas au banc.
 
-**Laissé.** À l'Éveil, le premier lieu, les fiches n'ont pas encore ce bouton : 51 Appels perdus sur 51 à moins de 4 px de ton corps. C'est T2b-26 (décision 271). Un joueur neuf reste à juger ce geste.
+**Laissé par T2b-25, fait par T2b-26** : à l'Éveil, le premier lieu, les fiches n'avaient pas ce bouton, et 51 Appels se perdaient sur 51 à moins de 4 px de ton corps (§ 17). Un joueur neuf reste à juger ce geste.
+
+## 17. [Appel ici] fait ce qu'aurait fait le doigt sur le sol nu (T2b-26, décision 271)
+
+![À l'Éveil, 390 × 844, au bout d'une minute, sans Appel libre. Le doigt (le rond rouge) est sur le sol, à côté d'un bras. Avant : la fiche de l'Artère, sans bouton. Maintenant : [Appel ici], et sa goutte. Pressé, il demande « Remplacer quelle épingle ? », comme le sol nu](captures/t2b-20/minute-eveil-390.jpg)
+
+**Une seule règle, dans les six lieux.** Le bouton fait ce qu'aurait fait le doigt sur le sol nu, au même endroit, au même instant.
+
+- **À l'Éveil aussi.** C'est le premier lieu, et 51 Appels s'y perdaient sur 51, à moins de 4 px du corps. Le § 5.6 du cahier du J1 dit « Aucun bouton » à la fiche du cœur et à celle d'une structure. Il reçoit cette exception : « sauf ouverte par un doigt posé sur le sol : [Appel ici] ». Une fiche ouverte sur ton corps reste celle du J1.
+- **Sans Appel libre, le bouton reste actif** et ouvre « Remplacer quelle épingle ? ». T2b-25 le grisait.
+- **Il n'est gris que là où le sol nu refuse** : tous tes Appels sont en train de partir, ou la règle refuse cette case. La fiche dit alors pourquoi, avec les mots du sol nu.
+- **[Appel au flocon] d'un flocon qu'une épingle appelle déjà** ouvre cette épingle, comme le sol nu.
+
+**Un essai compare les deux chemins, lieu par lieu** : même commande, ou même refus. Il joue de vraies parties des six lieux et touche le sol à côté du corps.
+
+**Une phrase change.** Sans Appel libre et sans épingle à remplacer, un Appel disait « …, puis mords ». C'était la phrase de la Morsure. Il dit maintenant : « Aucun Appel libre : attends qu'un Appel se libère. » La Morsure garde la sienne.
+
+**Le coût.** Pour savoir si le bouton doit être gris, la page demande à la règle du jeu. Elle le fait une fois par seconde de jeu et à chaque Appel qui se libère, pas à chaque image.
+
+**J1-19, les vrais événements de l'Éveil**, à la souris, à 823 × 707 et à 390 × 844 : les gestes donnent leurs commandes, 1, 1, 1, 1, 0, 0, et aucune erreur. La sonde attend maintenant 20 s une page lente, au lieu de 6 : sans carte graphique, [+], [−] et la vitesse répondaient trop tard, avant ce lot aussi. Sur une page très lente, un toucher bref compte parfois comme un appui long, et le bouton ne répond pas : au téléphone, [−] et la vitesse sont donc vérifiés à la main, sur la vraie page, 9 fois sur 9.
+
+**Une limite.** Un nom de forme sous le doigt ouvre sa forme, sans [Appel ici] : c'est le nom que le doigt touche.
+
+
+## 18. Un flocon que ton corps tient n'attire plus l'Appel (T2b-27, décisions 272 et 274 c)
+
+**Le défaut.** Le doigt vise une case libre, près d'un flocon que ton corps tient déjà. L'aimant y menait l'Appel, et le jeu répondait : « Ton corps y est déjà : vise un endroit qu'il n'a pas atteint. » Avec [Appel au flocon], T2b-25 mettait même ce refus sous le doigt.
+
+**La règle.**
+- **L'Appel part de la case visée** quand le flocon voisin est tenu. Même règle pour le toucher, le glisser, la Route, [D'abord], [Appel ici] et l'aperçu.
+- **Le compte des cases est celui de la règle du jeu**, pas un compte à part : ce que l'aimant ignore est exactement ce que le jeu refuserait.
+- **Un flocon tenu en partie seulement** attire encore, vers sa case libre la plus proche.
+- **Une part détachée de ton cœur ne tient pas un flocon** : il attire comme avant. Un flocon libre, vide ou tenu par une rivale aussi.
+- **[Tenir] garde son aimant** : un flocon tenu est justement sa cible.
+- **Le doigt sur le flocon même**, c'est-à-dire sur ses cases, garde sa réponse, qui est vraie.
+
+**[Appel] d'une colonie, à Carmin.** Il partait toujours vers son centre (82 f), même quand ton corps y était, et le jeu le refusait. Il va maintenant à la case libre de la colonie la plus proche de ce centre. Quand la règle le refuserait encore, il est gris et dit pourquoi. **C'est un changement à 82 (f).**
+
+**La borne : aucun bouton offert en clair que le jeu refuserait à cet instant.** Chaque Appel est demandé à la vraie règle, dans la partie elle-même (`sol-260.mjs`, relevé `releves/t2b27-sol.jsonl`) :
+
+| où vise le doigt | touchers, avant puis maintenant | refusés avant | refusés maintenant |
+|---|---|---|---|
+| le sol, à moins de 24 px de ton corps, exact | 29 390, 29 388 | **7 547** | **0** |
+| le même, à 4 px | 29 390, 29 388 | 7 404 | 187, tous vrais |
+| près de ton cœur, d'un site ou d'une colonie, exact | 13 249, 13 281 | 5 311 | 0 |
+| le même, à 4 px | 13 249, 13 281 | 4 528 | 6, tous vrais |
+| le sol près d'Azur, exact et à 8 px | 28 098, 28 098 | 914 | 38, les mêmes qu'avant |
+| le bouton [Appel] d'une colonie, dans les deux premières familles | tous | 1 263 | 0 |
+
+**Comment ces touchers sont tirés.** Ce sont de vraies parties, jouées par un joueur simulé dans les six lieux (54 pour le sol, 30 à Premier contact, 8 à l'Éveil, 4 dans chaque autre lieu ; 36 pour le cœur, les sites et les colonies), et arrêtées toutes les vingt secondes, toutes les dix à l'Éveil. À chaque arrêt, le doigt essaie des cases de sol libres et vues, à moins de 24 px de ton corps : une par tranche de 4 px. « Exact » : au centre de la case. « À 4 px » : il se trompe de 4 px, dans une direction qui tourne. La carte est entière à l'écran. Le toucher passe par le code de la page, sans navigateur.
+
+**Ce que ça vaut pour un vrai doigt.** Ces nombres disent ce qui arrive quand on vise le sol près de son corps, pas la part de tous les touchers d'une partie. Un vrai doigt se trompe plutôt de 4 à 8 px. À 4 px, il reste 193 refus sur 42 669 : à chaque fois, le doigt est tombé sur le flocon ou sur ton corps, où la réponse est vraie.
+
+**Ce que le doigt obtient maintenant** : près de ton corps, l'Appel voulu part en un ou deux touchers 99 fois sur 100 au centre d'une case, et 95 fois sur 100 à 4 px. Avant, 73 et 70.
+
+**Les flocons libres sont touchés aussi souvent qu'avant.** J2-55 : 980 fois sur 1 000 en paysage et 970 en portrait, contre 975 et 965 ; par la puce ou la loupe, 1 000 sur 1 000 des deux côtés.
+
+**Les gestes d'avant.** Mêmes parties, mêmes touchers : l'aperçu de [Rétracter] sur le bon bras, dans six lieux, et les gestes des bras, dans cinq, répondent comme avant la réunion avec v2, à l'octet. Les autres gestes d'avant (Poussée, coupe, loupe, fermer) ne sont pas rejoués sur la tête réunie.
+
+**Les dix-huit joueurs simulés, graines 501 à 600, par paires.** Treize joueurs sur dix-huit, 1 300 paires : 515 parties gagnées avant, 511 après. Une est gagnée en plus et cinq sont perdues en plus : -0,31 point, marge à 95 % : 0,37. **C'est dans la marge.** 60 parties changent. **Il manque cinq joueurs** : `prendreUn`, `raid`, `trancher`, `trancherSuit` et `vivres`.
+
+**Laissé.** Deux flocons à une case l'un de l'autre, le doigt sur le cercle du libre : la fiche s'ouvre sans [Appel ici]. Près d'Azur, 38 touchers sur 28 098 sont encore refusés, comme avant, pour une autre raison : le doigt est tombé sur des ciseaux qu'on ne peut pas parer, faute d'Appel libre (24) ou trop loin de ton corps (14), et le jeu le dit.
+
+
+## 19. Au téléphone, un nom se pose à côté du corps (T2b-29, décision 274 d)
+
+![Le détour, 390 × 844, trois instants, avant puis maintenant. « Artère » couvrait la forme qu'il nomme et l'épingle 1 ; il se pose à côté](captures/t2b-20/noms-390.jpg)
+
+À 390, une case fait 4 px et le nom d'une forme neuve 48 px de haut. Il se posait à 6 px de la forme, donc sur elle, sur le flocon et sur le bout du bras.
+
+**La règle, au téléphone.**
+- **Le nom prend la place libre la plus proche**, hors de ton corps. Un fil le relie à sa forme quand il ne la touche pas.
+- **Un flocon ou une épingle à toi**, il ne les couvre que s'il n'y a pas d'autre place.
+- **Il garde sa place** tant qu'elle est libre : un corps qui pousse ne le fait pas danser.
+- **Sans place, il n'est pas dessiné.** La forme garde son contour.
+- **Un grand écran garde la règle d'avant.**
+
+**Compté** sur trois lieux, graine 1, trois tailles de téléphone (`noms-corps-274.mjs`) : 156 noms passaient sur ton corps avant ; maintenant 0 sur 192. La mesure plus large, six lieux et huit graines, n'est pas lue.
+
+**Un défaut trouvé par un essai d'avant.** Le bouton du nom faisait allouer 32 octets à chaque image. Corrigé avant de sortir : le compte est celui de v2.
+
+## 20. Essais, mutations et ce qui reste (T2b-26, T2b-27, T2b-29)
+
+- **Essais neufs** : `appel-ici-t2b26`, `flocon-tenu-t2b27`, `nom-a-cote-t2b29`, et `sondes-t2b27`, qui relit les relevés et les bornes.
+- **Mutations** : T2b-26, 25 sur 25 prises ; T2b-27, 20 sur 20 ; T2b-29, 19 sur 19 (`releves/t2b26-`, `t2b27-` et `t2b29-mutations.jsonl`), sur la tête réunie.
+- **Des parties rechoisies**, forme d'avant citée. Le doigt des joueurs simulés passe par le contrôle, donc leurs parties changent : `sondes-t2b3b` (graine 305, puis 313), `verite-194`, `automate-ecran-lieux-j2`.
+- **Une partie perdue** : le joueur scripté, joué par le doigt, perd au temps la graine 1 de Premier contact ; sur v2, il la gagne à 6:24. Des graines 2 à 10, les neuf sont gagnées des deux côtés, huit au même tic, et la graine 8 plus tôt (5:30 au lieu de 6:42). Ce n'est pas réglé, c'est dit.
+- **Allocations**, machine calme, ordre A B B A, trois fois contre v2 : 90,6 octets par image sur v2, 90,8 sur la tête ; avec une lecture ouverte, 32 de moins (`releves/t2b27-allocations.jsonl`).
+- **Pas mesuré sur la tête qui sort** : les silences du combat (237, 247 c), les cinq derniers joueurs simulés, et les noms dans les six lieux.
+- **La suite** : T2b-31, mesuré et pas codé, est dans [a-reprendre-t2b-31.md](a-reprendre-t2b-31.md).
