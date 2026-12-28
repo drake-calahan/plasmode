@@ -6,7 +6,7 @@
 // entre deux causes qui ont le même remède. (Décision 187 a, § 0.69) Dès que la cause vraie demande autre chose au joueur, elle n'attend plus qu'une demi-seconde.
 // (Décision 190 a et b, § 0.72) Un bras qui pousse lentement n'est pas arrêté : le sucre, dit quand rien d'autre n'arrête le bras, attend dix secondes, et non cinq ;
 // si une de ses pointes est servie (OR_SERVIE), une cellule vient, et il en attend dix-huit. Une épingle que rien ne sert, ou qui l'est moins que celle qui porte
-// « d'abord », ne manque pas de sucre : elle passe après, et le dit. (Décision 208, lot T2b-4) De même quand aucune ne le porte et qu'une autre reçoit dix fois plus (ARRET_PLACE) :
+// « d'abord », ne manque pas de sucre : elle passe après, et le dit. (Décision 208, lot T2b-4) De même quand aucune ne le porte et qu'une autre reçoit dix fois plus (décision 278 b : la logique le juge, champ 50, attendDe ; ce module le répète, et se tait au tic même où la marque s'en va) :
 // ses pointes sont mieux placées (`place`). Dans le monde, 9 de ces bras sur 10 ont du sucre à leur pointe : « il attend du sucre » y était faux (tools/sondes/causes-208.mjs).
 // (Décision 208, lot T2b-4) `causes` : ce qui retient chaque bras à cet instant, avant que ces délais courent : la souris, le doigt et la feuille répondent tout de suite, la carte attend.
 // Un bras arrivé par une part qui vit d'un second cœur (`seule`) ne tient pas son flocon : il ne manque de rien, et ne finit jamais.
@@ -19,7 +19,7 @@
 // Mesure contre le monde : tools/sondes/arret-183.mjs, arret-187.mjs et sucre-190.mjs ; la plaie, plaie-211.mjs ; un bras lent, bras-233.mjs.
 import { finPlaie } from './plaies.js';
 import {
-  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, PL_SOL_EN_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
+  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL, OR_LARGEUR, attendDe, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, PL_SOL_EN_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
 } from './lecteur-trame.js';
 import { corpsMarque, corpsQuiTient, distancesVers, casesVers, INATTEIGNABLE } from './route.js';
 import { estReste } from './vue-ecran.js';
@@ -54,8 +54,8 @@ export const ARRET_COUPE = 20;
  * une demi-seconde, 2,04 % (1,20 %). docs/v2/s1/lot-s1-2g.md, § 3.
  */
 export const ARRET_SURE = 5, ARRET_LU = 20;
-/** (Décision 208) Sans [D'abord], une épingle passe après celle qui reçoit autant de fois plus de pointes qu'elle : à dix fois, 9 fois sur 10, aucune des siennes n'est à portée de la meilleure. */
-export const ARRET_PLACE = 10;
+/** (Décision 278 e) Tics sans progrès : à la moitié de ses trente secondes, un bras dont rien n'est encore dit dit sa cause sans attendre qu'elle soit la plus fréquente. */
+export const ARRET_PRESSE = 150;
 // (187 a) ce que le joueur peut faire contre chaque cause : une rivale se mord ou se contourne, qu'elle barre le bras ou qu'elle l'use
 const REMEDES = Object.freeze({ coupe: 'recoudre', plaie: 'attendre', rivale: 'mordre', mur: 'contourner', usure: 'mordre', dabord: 'servir', sucre: 'nourrir' });
 // (208) derrière une épingle mieux placée, comme sans sucre, c'est « garde moins d'Appels à la fois »
@@ -176,7 +176,7 @@ export function creerArrets() {
   }
   const rangDe = (vue, numero) => { for (let r = 0; r < EP_LIGNES; r++) if (numero >= 0 && vue.epingles[r * EP_LARGEUR + EP_NUMERO] === numero) return r + 1; return 0; };
   function retenir(vue, p, l, apres) {
-    const tic = vue.tic; if (p.cause === 'dabord') { p.rang = rangDe(vue, l.qui); if (p.rang === 0) p.cause = null; }   // (245 d) gardée un moment sous une cause plus rare, elle se nomme par son numéro du moment
+    const tic = vue.tic; if (p.cause === 'dabord') { p.rang = apres >= 0 ? rangDe(vue, l.qui) : 0; if (p.rang === 0) p.cause = null; }   // (245 d) gardée un moment sous une cause plus rare, elle se nomme par son numéro du moment
     if (S.cause !== p.cause && S.cause !== null && p.cause !== null && S.tete !== 0 && !(duSucre(S.cause) && duSucre(p.cause)) && !frequente(l, tic, S.cause)) return;
     p.cause = S.cause; p.fin = S.fin; p.org = S.org; p.rang = S.rang; p.reste = S.reste; p.place = S.place; l.qui = apres;
   }
@@ -196,12 +196,15 @@ export function creerArrets() {
   // (245 d) `apres` : le numéro de l'épingle qui passe d'abord, −1 sans elle. Son nom suit le rang de l'épingle nommée ; levée ou arrivée, plus rien ne la nomme
   function dire(vue, l, sans, servie, apres) {
     const d = l.dit, tic = vue.tic; d.neuf = false;
-    if (d.cause === 'dabord') { if (apres >= 0) { l.apres = apres; d.place = S.place; } d.rang = rangDe(vue, l.apres); if (d.rang === 0) d.cause = null; }
+    if (d.cause === 'dabord') { if (apres >= 0) { l.apres = apres; d.place = S.place; } d.rang = apres >= 0 ? rangDe(vue, l.apres) : 0; if (d.rang === 0) d.cause = null; }
+    // (278 d) arrivé par une part qui vit seule : dit au tic même, et tant que c'est vrai
+    if (S.cause === 'seule' || d.cause === 'seule') { if (S.cause !== d.cause) { d.cause = S.cause === 'seule' ? 'seule' : null; d.fin = 0; d.org = 0; d.rang = 0; d.reste = false; d.place = false; d.t0 = tic; d.neuf = d.cause !== null; } if (d.cause !== null) return; }
     // (233 a) sa voie vient de se fermer : la souris le dit, la carte attend un pouls sans pas libre ; dix secondes au plus, si la voie s'ouvre et se ferme sans qu'il avance ; restée ouverte un pouls entier, elle en commence une autre
-    if (!S.tot) { if (S.cause === 'rivale') l.ferme = -1; } else { if (l.ferme < 0 || tic - l.tot > ARRET_PAS) l.ferme = tic; l.tot = tic; if (tic - l.ferme < ARRET_SUCRE && (d.cause === null || d.cause === 'rivale' || d.cause === 'usure' || duSucre(d.cause))) { if (l.vraie !== 'rivale') { l.vraie = 'rivale'; l.depuis = tic; } return; } }
+    if (!S.tot) { if (S.cause === 'rivale') l.ferme = -1; } else { if (l.ferme < 0 || tic - l.tot > ARRET_PAS) l.ferme = tic; l.tot = tic; if (sans < ARRET_PRESSE && tic - l.ferme < ARRET_SUCRE && (d.cause === null || d.cause === 'rivale' || d.cause === 'usure' || duSucre(d.cause))) { if (l.vraie !== 'rivale') { l.vraie = 'rivale'; l.depuis = tic; } return; } }
     const arrete = S.cause === 'sucre' || (S.cause === 'dabord' && S.place) ? tic - l.t0 >= (servie > 0 && d.cause !== 'sucre' ? ARRET_SERVIE : ARRET_SUCRE) : sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT;
     let cause = arrete || (S.cause === 'coupe' && tic - l.coupee >= ARRET_COUPE) ? S.cause : null;
     if (cause !== l.vraie) { l.vraie = cause; l.depuis = tic; }
+    if (d.cause === null && S.cause !== null && sans >= ARRET_PRESSE) { d.cause = S.cause; d.fin = S.fin; d.org = S.org; d.rang = S.rang; d.reste = S.reste; d.place = S.place; d.t0 = tic; d.neuf = true; l.apres = apres; return; }
     if (d.cause === 'plaie' && S.bute) d.fin = S.fin;   // relu à chaque tic : une plaie neuve a pu s'ouvrir sur l'ancienne
     if (d.cause === 'usure' && S.cause === 'usure' && S.org === d.org) d.reste = S.reste;   // (203 d) de même : le reste a repris vie, ou l'inverse
     // (233 a) « lui barre le passage » n'est plus vrai d'un bras qui a un pas libre : il cède à « s'use » comme à un autre remède
@@ -219,8 +222,8 @@ export function creerArrets() {
     const E = vue.epingles, O = vue.ordres;
     // (190 b) le numéro, celui des feuilles, de l'épingle qui porte « d'abord », et ce qu'elle reçoit. La décision écrivait « que rien ne sert » : derrière elle, une épingle
     // reçoit encore 1 à 15 pointes par pouls contre 80 à 200, et l'écran disait toujours « il attend du sucre »
-    let relie = null, tient = null, premiere = 0, part = 0, servi = 0, plus = 0;   // `servi` : la plus servie
-    for (let r = 0; O !== undefined && r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE) { const n = O[r * OR_LARGEUR + OR_SERVIE]; if (O[r * OR_LARGEUR + OR_DABORD] === 1) { premiere = r + 1; part = n; } if (n > plus) { plus = n; servi = r + 1; } }
+    let relie = null, tient = null, premiere = 0, part = 0;
+    for (let r = 0; O !== undefined && r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE) { const n = O[r * OR_LARGEUR + OR_SERVIE]; if (O[r * OR_LARGEUR + OR_DABORD] === 1) { premiere = r + 1; part = n; } }
     dits.length = 0; causes.length = 0;
     for (const l of L) { let vit = false; for (let r = 0; r < EP_LIGNES && !vit; r++) vit = E[r * EP_LARGEUR + EP_NUMERO] === l.numero; if (!vit) { l.numero = VIDE; l.dit.cause = null; l.fond.cause = null; oublier(l.etat); } }
     for (let r = 0; O !== undefined && r < EP_LIGNES; r++) {
@@ -233,13 +236,15 @@ export function creerArrets() {
         distancesVers(vue, y * vue.W + x, l.dist); l.compte = false;
         if (!dites.has(numero)) dites.set(numero, { cause: null, org: 0, rang: 0, reste: false, route: l.dit.route });
       }
-      const servie = O[b + OR_SERVIE], apres = premiere === 0 ? (servie >= 0 && ARRET_PLACE * servie < plus ? servi : 0) : premiere !== r + 1 && (servie === 0 || (servie > 0 && servie < part)) ? premiere : 0;
+      const servie = O[b + OR_SERVIE], qui = attendDe(O[b + OR_DABORD]), apres = qui !== 0 && (premiere === 0 || servie === 0 || (servie > 0 && servie < part)) ? rangDe(vue, qui) : 0;
       S.place = premiere === 0; const devant = apres === 0 ? -1 : E[(apres - 1) * EP_LARGEUR + EP_NUMERO];
-      juger(vue, l, relie ??= corpsMarque(vue), apres); l.dit.rompu = S.cause === 'coupe' && brasRompu(vue, l, relie); noter(l, vue.tic, O[b + OR_TENUES], O[b + OR_SANS_PROGRES]); dire(vue, l, O[b + OR_SANS_PROGRES], servie, devant);
+      juger(vue, l, relie ??= corpsMarque(vue), apres); l.dit.rompu = S.cause === 'coupe' && brasRompu(vue, l, relie); 
       // arrivé, sans toutes ses cellules : une part qui vit d'un second cœur n'en tient aucune ; une autre attend du sucre, ou son tour, quand rien ne la sert
       if (o === PRENDRE && S.tete === 0) {
         if ((tient ??= corpsQuiTient(vue))[y * vue.W + x] === 0) S.cause = 'seule'; else if (servie === 0 && O[b + OR_TENUES] < O[b + OR_SEUIL]) { S.cause = apres !== 0 ? 'dabord' : 'sucre'; S.rang = apres; }
       }
+      // (278 e) après ce qui retient un Appel arrivé : l'arrêt dit le sait aussi. Forme d'avant : dit avant lui, il se taisait jusqu'à la fin
+      noter(l, vue.tic, O[b + OR_TENUES], O[b + OR_SANS_PROGRES]); dire(vue, l, O[b + OR_SANS_PROGRES], servie, devant);
       penser(vue, l, devant); ecrire(vue, l, devant);
       if (l.dit.cause !== null) dits.push(l.dit);
       if (l.fond.cause !== null) causes.push(l.fond);

@@ -53,7 +53,7 @@ import {
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { cheminsDuRepas } from './repas.js';
 import { vivres, affamee } from './rivales/rivale.js';
-import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, cellulesSansAppel, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, cellulesSansAppel, passeAvant, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { nbJalons } from './route.js';
 import { pousseesDe } from './relier.js';
 import { seuilTenue } from './tenue.js';
@@ -642,7 +642,7 @@ function ecrireOrdres(monde, org, t, tic) {
     const g = relatif && (type === TYPE_GISEMENT || type === TYPE_TENIR && attireTenir(monde, e) || type === TYPE_ROUTE && routePrend(monde, org, e)) ? monde.gisement[e.y * monde.L + e.x] : 0;
     let servie = 0;
     for (let c = 0; c < SERVIES_CASES; c++) servie += org.serviesEpingles[SERVIES_LARGEUR * c + r + 1];
-    t[b + OR_ORDRE] = type; t[b + OR_DABORD] = org.epingleDabord[0] === e.n ? 1 : 0; t[b + OR_SERVIE] = relatif ? servie : -1;
+    t[b + OR_ORDRE] = type; t[b + OR_DABORD] = org.epingleDabord[0] === e.n ? 1 : -passeAvant(org, r) | 0; t[b + OR_SERVIE] = relatif ? servie : -1;
     t[b + OR_TENUES] = org.tenuesEpingles[r]; t[b + OR_SANS_PROGRES] = org.sansProgres[r];
     t[b + OR_SEUIL] = g !== 0 ? seuilTenue(monde, g) : appel ? 1 : 0;
     t[b + OR_RESTE] = usure > 0 && appel && !(type === TYPE_RELIER && e.tenu === 1) ? usure - org.sansProgres[r] : -1;

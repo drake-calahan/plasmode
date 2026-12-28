@@ -409,9 +409,11 @@ const faits = P => evenements(P).filter(e => ['intentionAtteinte', 'epingleUsee'
 
 test('S1 § 2.3 et § 2.4 : une partie restaurée au tic ≡ 5 libère l\'épingle Prendre et use l\'épingle au même tic que l\'originale (instantané et état creux)', () => {
   for (const dabord of [false, true]) {
-    const { P, l, pas } = partieS1(1, { dabord }), releve = [], empreintes = new Map();
+    const { P, l, pas } = partieS1(1, { dabord }), releve = [], empreintes = new Map(), comptees = [], o1 = mondeDe(P).organismes[1];
     for (let t = 0; t < 1400; t++) {
+      const r3 = o1.etat.intentions.findIndex(e => e.n === 3), libre = r3 >= 0 && o1.etatJ2.attentes[r3] === 0;
       pas(t);
+      if (t % 10 === 9 && libre && o1.epingleDabord[0] === 0) comptees.push(t);
       for (const f of faits(P)) releve.push([t, ...f]);
       if (t % 10 === 9) empreintes.set(t, empreintePartie(P));
     }
@@ -423,7 +425,9 @@ test('S1 § 2.3 et § 2.4 : une partie restaurée au tic ≡ 5 libère l\'éping
     // est tenue et perd « d'abord » (la libération passe avant l'usure), donc 280 tics après lui.
     const tenue2 = releve.find(r => r[1] === 'intentionAtteinte' && r[2] === 2);
     assert.equal(usure[2], 3, 'l\'épingle de l\'enclos');
-    assert.equal(usure[0], dabord ? tenue2[0] + 280 : 379, `l'épingle de l'enclos, posée au tic 80 (${JSON.stringify(releve)})`);
+    // Refondu au lot T2b-28 (décision 278 a : l'usure attend aussi, sans « d'abord », tant qu'une autre épingle reçoit plus de dix fois ses pointes). Forme d'avant, sans « d'abord » : « 379 », trente secondes après la pose,
+    // pendant que les deux autres épingles se servaient. Elle compte maintenant ses trente secondes à elle : celles où, à la fin de la seconde d'avant, rien ne passait devant elle.
+    assert.equal(usure[0], comptees[29], `l'épingle de l'enclos, posée au tic 80 (${JSON.stringify(releve)})`); assert.ok(usure[0] > (dabord ? tenue2[0] + 280 : 379), `${usure[0]}`);
     assert.equal(prise[0] % 10, 9);
     // (même refonte : à l'usure, « d'abord » est déjà tombé ; une troisième reprise, au tic 375, pendant que l'usure attend, garde l'exigence
     // d'avant, un drapeau posé et sauvé jusqu'à l'usure. Forme d'avant : « [['prise', prise[0]], ['usure', usure[0]]] », tR = tFait − 4)

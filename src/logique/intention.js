@@ -104,6 +104,8 @@ export const MARGE_DABORD = 1;
 export const EPINGLES_MAX = 6;
 /** Les pointes servies par épingle (champ 50) : 6 cases de 10 tics, 7 valeurs par case (rang + 1 ; 0, sans épingle). */
 export const SERVIES_CASES = 6, SERVIES_TICS = 10, SERVIES_LARGEUR = 7;
+/** (Décisions 208 et 278 a) Une épingle attend son tour derrière celle qui reçoit plus de tant de fois ses pointes : à dix fois, 9 fois sur 10, aucune des siennes n'est à portée de la meilleure. */
+export const ATTENTE_FOIS = 10;
 
 /** Pose la règle de service du monde (charger.js) : `service` « max » ou « relatif », `usure` en tics (absente : aucune). */
 export function installerService(monde, { service, usure }) {
@@ -475,6 +477,7 @@ function retirerEpingle(org, a) {
   decaler(org.tenuesEpingles, a, EPINGLES_MAX); decaler(org.sansProgres, a, EPINGLES_MAX);
   decaler(org.meilleureDist, a, EPINGLES_MAX); decaler(org.meilleuresTenues, a, EPINGLES_MAX);
   for (let c = 1; c <= SERVIES_CASES; c++) decaler(org.serviesEpingles, (c - 1) * SERVIES_LARGEUR + 1 + a, c * SERVIES_LARGEUR);
+  const A = org.etatJ2.attentes; for (let b = a + 1; b < EPINGLES_MAX; b++) A[b - 1] = A[b]; A[EPINGLES_MAX - 1] = 0;
 }
 // ôte la valeur a de t (jusqu'à fin, non comprise) : les suivantes avancent d'un rang, la dernière vaut 0
 function decaler(t, a, fin) { t.copyWithin(a, a + 1, fin); t[fin - 1] = 0; }
@@ -990,6 +993,29 @@ function suspendue(org, n) {
   const dabord = org.epingleDabord[0];
   return dabord !== 0 && dabord !== n;
 }
+/**
+ * (Décision 278 a et b du J3, lot T2b-28) L'épingle du joueur qui passe avant celle de rang r, par son numéro ; 0 sans elle. C'est celle qui porte « d'abord », sinon celle que le relevé de la seconde
+ * (releverAttentes) a trouvée, tant qu'elle est posée. Le champ 50 la porte (OR_DABORD, négatif), et l'écran ne dit « passe d'abord » que d'elle : il le calculait de son côté, et le disait encore quand ce n'était plus vrai.
+ */
+export function passeAvant(org, r) {
+  const dabord = org.epingleDabord[0], qui = dabord !== 0 ? dabord : org.etatJ2.attentes[r];
+  return qui === 0 || qui === org.etat.intentions[r].n || rangEpingle(org, qui) < 0 ? 0 : qui;
+}
+// les pointes qui ont servi l'épingle de rang r pendant le dernier pouls
+function servieDe(org, r) { const S = org.serviesEpingles; let n = 0; for (let c = 0; c < SERVIES_CASES; c++) n += S[SERVIES_LARGEUR * c + r + 1]; return n; }
+/**
+ * (Décision 278 a) Une fois par seconde, après le compte : qui attend son tour, et derrière laquelle ; le compte de la seconde suivante attend pour elle, quelle que soit l'autre cause, une plaie ou un bras coupé : une épingle qui
+ * n'est pas servie ne peut rien prouver. Le relevé vient après le compte, qui suit donc ce que l'écran a montré pendant cette seconde : aucune épingle ne s'éteint sous « passe d'abord ». Celle qui porte « d'abord » n'attend pas ; ni
+ * (278 d) l'Appel arrivé par une part qui vit seule : sa tête est sur sa cible, et aucune de ses cellules ne la tient ; ni une Morsure, qui n'attire rien. Le joueur seul : Azur garde sa règle.
+ */
+function releverAttentes(monde, org, E) {
+  const liste = org.etat.intentions, A = org.etatJ2.attentes, dabord = org.epingleDabord[0]; let plus = 0, qui = 0;
+  for (let r = 0; r < liste.length; r++) { const n = servieDe(org, r); if (n > plus) { plus = n; qui = liste[r].n; } }
+  for (let r = 0; r < liste.length; r++) {
+    const t = liste[r], s = t.type === TYPE_RELIER ? -1 : caseDe(E, t, monde.L), arrivee = s >= 0 && E.dmin[s] === 0 && org.tenuesEpingles[r] === 0;
+    A[r] = !attire(monde, t) || t.n === dabord || arrivee || ATTENTE_FOIS * servieDe(org, r) >= plus ? 0 : qui;
+  }
+}
 
 /**
  * Étape d'une fois par seconde : les épingles dont une cellule de l'organisme occupe la cible sont retirées (événement
@@ -1044,14 +1070,14 @@ function prise(monde, org, a) {
 }
 // le progrès de chaque épingle de `org`, puis les usées (`usure` tics sans progrès ; 0 : aucune ne s'use, le compteur va)
 // (décision 154 g du J3 : tant qu'une épingle porte « d'abord », le compteur des autres attend, comme sous une Poussée ; le
-// sien va)
+// sien va ; décision 278 a : de même tant qu'une autre reçoit bien plus qu'elles, releverAttentes)
 function user(monde, org, usure) {
-  const liste = org.etat.intentions, E = travailEpingles(monde, org.id);
+  const liste = org.etat.intentions, E = travailEpingles(monde, org.id), A = org.etatJ2.attentes;
   for (let r = 0; r < liste.length; r++) {
     const t = liste[r];
     // (158 d du J3 : le progrès d'un Relier, ses cellules poussées ; 164 f : tenu, il ne s'use plus ; T2b-1b : une plaie devant ses deux têtes, il attend)
-    if (t.type === TYPE_RELIER) { if (t.tenu === 0) progresserRelier(org, r, pousseesDe(monde, org.id, t), pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) || plaieDevant(monde, org.id, t) ? 0 : 10); }
-    else if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseDe(E, t, monde.L), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10);
+    if (t.type === TYPE_RELIER) { if (t.tenu === 0) progresserRelier(org, r, pousseesDe(monde, org.id, t), pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) || A[r] !== 0 || plaieDevant(monde, org.id, t) ? 0 : 10); }
+    else if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseDe(E, t, monde.L), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) || A[r] !== 0 ? 0 : 10);
   }
   for (let r = 0; r < liste.length;) {
     const t = liste[r];
@@ -1060,4 +1086,5 @@ function user(monde, org, usure) {
     org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;
     publier(monde, 'epingleUsee', { org: org.id, epingle: t.n, x: t.x, y: t.y });
   }
+  if (org.id === 1) releverAttentes(monde, org, E);
 }

@@ -5,7 +5,7 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  PL_BOUT, PL_BRAS, PL_RENDUE, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  PL_BOUT, PL_BRAS, PL_PLAIE, PL_SOL_EN_PLAIE, PL_RENDUE, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, morceauAPortee, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
   SC_ORG, SC_ETAT, SC_X, SC_Y, SC_LARGEUR, SC_LIGNES, ETATS_SECOND,
@@ -14,6 +14,7 @@ import { coeurAzur, passageDe, tenirAttire, tenirConvient } from './vue-ecran.js
 import { corpsAtteint } from './selection.js';
 import { porteeMorsure } from './portee-morsure.js';
 import { corpsMarque } from './route.js';
+import { finPlaie } from './plaies.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
 
 /** Une décision qui n'a pas de sens sur cette cible : elle n'est pas offerte du tout. */
@@ -53,6 +54,16 @@ function brasDejaLa(vue, b) {
   return libre(x0, y0) && pas(x0, y0, POUSSEE_CELLULES_MIN - 1);
 }
 
+// (Décision 276 d, lot T2b-28) à deux pas de l'épingle, une plaie arrête ton bras : elle est sur la case de l'épingle, ou une de tes cellules bute sur elle. Forme d'avant : « ton bras y arrive », qui n'avançait plus
+function finDevant(vue, b) {
+  const x0 = vue.epingles[b + EP_X], y0 = vue.epingles[b + EP_Y]; let fin = 0;
+  for (let y = Math.max(0, y0 - 2); y <= Math.min(vue.H - 1, y0 + 2); y++) for (let x = Math.max(0, x0 - 2); x <= Math.min(vue.W - 1, x0 + 2); x++) {
+    const i = y * vue.W + x, d = vue.porteeLame[i];
+    if ((vue.proprio[i] === JOUEUR && (d & PL_PLAIE) !== 0) || (x === x0 && y === y0 && vue.proprio[i] === 0 && (d & PL_SOL_EN_PLAIE) !== 0)) fin = Math.max(fin, finPlaie(vue, x, y));
+  }
+  return fin;
+}
+
 /** [Poussée] vers l'épingle `numero`, au seuil de trésor `seuil` du lieu : JAMAIS sur une Morsure ou une épingle qui tient le corps. */
 export function refusPoussee(vue, numero, seuil = 5) {
   const b = ligneDe(vue, numero);
@@ -66,8 +77,10 @@ export function refusPoussee(vue, numero, seuil = 5) {
     if (vue.coeurs[c + CO_X] < 0 || (vue.coeurs[c + CO_REPU] & REPU_PROVISOIRE) !== 0) continue;
     coeurs++; if (vue.coeurs[c + CO_TRESOR] >= Math.max(seuil, POUSSEE_CELLULES_MIN * PRIX_CELLULE)) riche++;   // (182 b) de quoi payer trois cellules
   }
-  return coeurs === 0 ? RAISONS.invalide : riche === 0 ? RAISONS.tresorVide : vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.relier && brasDejaLa(vue, b) ? RAISONS.brasDejaLa : 0;
+  return coeurs === 0 ? RAISONS.invalide : riche === 0 ? RAISONS.tresorVide : vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.relier && brasDejaLa(vue, b) ? (finDevant(vue, b) > vue.tic ? RAISONS.plaieFraiche : RAISONS.brasDejaLa) : 0;
 }
+/** (276 d) Le tic où se ferme la plaie qui arrête le bras de l'épingle `numero` tout près d'elle ; 0 sans elle. Pour le temps que dit le refus. */
+export function plaieDevant(vue, numero) { const b = ligneDe(vue, numero); return b < 0 ? 0 : finDevant(vue, b); }
 
 /** Une épingle posée peut-elle recevoir une Poussée maintenant ? (la ligne « Trésor plein : dépense-le ») */
 export function pousseePossible(vue, seuil = 5) {

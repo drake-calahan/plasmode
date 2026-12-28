@@ -368,6 +368,7 @@ export function motArret({ cause, fin = 0, org = 0, rang = 0, reste = false, rou
 export function motArretPasse({ cause, org = 0, reste = false, route = false }, souche = org) {
   const nom = souche > 0 ? nomSouche(souche) : 'une rivale';
   switch (cause) {
+    case 'seule': return 'cette part de ton corps vivait seule';   // (278 d) forme d'avant : « rien n'y mène »
     case 'coupe': return 'ce bras était coupé de ton cœur';
     case 'plaie': return 'une plaie l\'arrêtait';
     case 'rivale': return `${nom} lui barrait le passage`;
@@ -422,8 +423,10 @@ function texteChemin(raison, quoi) {
   const { mot, cause, remede } = CHEMIN_BOUCHE[raison];
   return `Elle n'y poussera rien : ${mot ? mot(quoi?.souche ?? 0) : motArret({ cause, fin: quoi?.detail ?? 0 }, quoi?.tic ?? 0)}. ${remede}`;
 }
+/** (278 d) Un Appel arrivé par une part coupée, au tic où il arrive. */
+export const LIGNE_SEULE = 'Cette part vit seule : touche-la pour la recoudre.';
 /** Au carnet, une fois par Appel : lequel, par son côté, et ce qui l'arrête. */
-export function ligneArret(arret, tic, dx, dy, souche) { const d = direction(dx, dy); return `${arret.route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} n'avance plus : ${motArret(arret, tic, souche)}.`; }
+export function ligneArret(arret, tic, dx, dy, souche) { if (arret.cause === 'seule') return LIGNE_SEULE; const d = direction(dx, dy); return `${arret.route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} n'avance plus : ${motArret(arret, tic, souche)}.`; }
 /**
  * L'étiquette d'une épingle arrêtée ou qui s'éteint, du plus long au plus court : une seule par épingle (décision 183), donc le rang, « d'abord » et les cellules
  * tenues y entrent (`rang` : 0 sans lui ; `garde` : le mot de service à garder, ou null). `mot` : motArret, ou null ; `use` : les tics avant qu'elle s'éteigne, null

@@ -36,6 +36,7 @@ export function suivreEtat(m, tic, vrai, arrete, apres, la) {
   if (vrai !== m.vrai) { m.vrai = vrai; m.depuis = tic; }
   if (vrai >= 0) m.vus[vrai] = tic;
   if (!arrete || vrai === RIEN) { m.etat = RIEN; m.suite = false; return null; }
+  if (m.etat === DABORD && apres < 0) m.etat = RIEN;   // (278 b) la logique ne le dit plus : la carte non plus, au tic même
   if (m.etat === DABORD) { if (apres === m.apres) m.vue = tic; else if (!la(m.apres)) m.etat = RIEN; else if (vrai === DABORD && tic - m.vue >= ETAT_GARDE) nommer(m, apres, tic); }
   if (m.etat >= 0 && tic - m.t0 < ETAT_LU && (m.etat !== USURE || vrai === USURE)) return ETATS_BRAS[m.etat];   // « il s'use » a déjà eu son pouls : écrit tard, il n'attend pas ses deux secondes
   if (m.etat >= 0 && vrai !== m.etat && tic - m.vus[m.etat] >= garde(m.etat, vrai === ENTRE)) m.etat = RIEN;

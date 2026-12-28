@@ -7,7 +7,7 @@
 import {
   JOUEUR, VIDE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE,
   EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES,
-  OR_SEUIL, OR_RESTE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
+  OR_SEUIL, OR_RESTE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE, attendDe,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
   IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, coupeurDe,
@@ -405,14 +405,13 @@ export function creerRessenti(lieu = null) {
     const O = vue.ordres, E = vue.epingles, L = modele.services;
     L.length = 0; arrets.suivre(vue);
     if (O === undefined) return;
-    let n = 0, premiere = -1;
-    for (let r = 0; r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE && O[r * OR_LARGEUR + OR_DABORD] === 1) premiere = r;
+    let n = 0;
     for (let r = 0; r < EP_LIGNES; r++) {
       const e = r * EP_LARGEUR, b = r * OR_LARGEUR, o = O[b + OR_ORDRE], numero = E[e + EP_NUMERO], type = E[e + EP_TYPE];
       if (numero !== VIDE) n++;
       if (numero === VIDE || !(o > 0)) continue;
-      // (190 b) tant qu'une autre épingle passe d'abord, le temps de celle-ci ne court pas (intention.js, suspendue ; 154 g) : rien ne dit qu'elle s'éteint
-      const x = E[e + EP_X], y = E[e + EP_Y], court = premiere < 0 || premiere === r, dans = court && O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? O[b + OR_RESTE] : null;
+      // (190 b) tant qu'une autre épingle passe d'abord, le temps de celle-ci ne court pas (intention.js, suspendue et releverAttentes ; 154 g, 278 a) : rien ne dit qu'elle s'éteint
+      const x = E[e + EP_X], y = E[e + EP_Y], court = attendDe(O[b + OR_DABORD]) === 0, dans = court && O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? O[b + OR_RESTE] : null;
       // (décision 154 e) une Morsure n'attire rien : sans trait ni mot de service, elle ne dit que le temps avant de s'user
       if (o === ORDRE_MORSURE) { if (dans !== null) L.push({ numero, x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, use: suse(dans, type), dans, type, garde: null, mot: null, mots: null, motsNus: null, reste: false }); continue; }
       // (158 d, 164 f) un Relier dit ce qu'il a poussé de son passage, puis qu'il est ouvert ; son tracé est sur la carte (trace-ordres.js) :

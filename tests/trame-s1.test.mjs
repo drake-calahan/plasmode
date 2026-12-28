@@ -9,7 +9,7 @@ import * as F from '../src/logique/trame-format.js';
 import { COMMANDES } from '../src/logique/commandes.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerPartie, avancerPartie, soumettreJoueur, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
-import { appelerEpingle } from '../src/logique/intention.js';
+import { appelerEpingle, passeAvant } from '../src/logique/intention.js';
 import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { lireLieu, avecS1, champDistance } from './aides/s1.mjs';
@@ -67,7 +67,8 @@ test('S1 § 3.1 : Éveil sous S1, graine 1 — ordre, dabord, tenues, sansProgre
   avancerPartie(P, 1); v = trameDe(P, lecteur);
   // (corrigé avec le code : (72, 30) n'est pas encore révélé au tic 300, l'Appel y est une Exploration, ordre 2 ; forme
   // d'avant, fausse dès l'écriture : « ligne(v, 1).slice(0, 2), [1, 1] »)
-  assert.deepEqual(ligne(v, 0).slice(0, 2), [1, 0]); assert.deepEqual(ligne(v, 1).slice(0, 2), [2, 1], 'd\'abord, à la trame de la commande');
+  // (refondu au lot T2b-28, décision 278 b : la colonne dit aussi qui attend derrière qui, −n ; forme d'avant : « [1, 0] » pour la première)
+  assert.deepEqual(ligne(v, 0).slice(0, 2), [1, -2]); assert.deepEqual(ligne(v, 1).slice(0, 2), [2, 1], 'd\'abord, à la trame de la commande');
   assert.deepEqual([ligne(v, 0)[F.OR_SEUIL], ligne(v, 0)[F.OR_RESTE]], [8, 300]);
   let vuTenues = 0, vuProgres = 0; const servies = [0, 0], total = [];
   // (corrigé avec le code : « d'abord » est ôté au tic 330 ; gardé, l'épingle 1 n'est plus servie et s'use au tic 739, sans une
@@ -80,7 +81,7 @@ test('S1 § 3.1 : Éveil sous S1, graine 1 — ordre, dabord, tenues, sansProgre
     total.push(org.etat.pointes);
     for (let r = 0; r < org.etat.intentions.length; r++) {
       const l = ligne(v, r), p = org.etat.intentions[r];
-      assert.deepEqual([l[0], l[1], l[3], l[4], l[16]], [p.type, org.epingleDabord[0] === p.n ? 1 : 0, org.tenuesEpingles[r], org.sansProgres[r], 300 - org.sansProgres[r]], `tic ${t}, ligne ${r}`);
+      assert.deepEqual([l[0], l[1], l[3], l[4], l[16]], [p.type, org.epingleDabord[0] === p.n ? 1 : 0 - passeAvant(org, r), org.tenuesEpingles[r], org.sansProgres[r], 300 - org.sansProgres[r]], `tic ${t}, ligne ${r}`);
       vuTenues = Math.max(vuTenues, l[3]); vuProgres = Math.max(vuProgres, l[4]); servies[p.n - 1] = Math.max(servies[p.n - 1], l[2]);
     }
     // la somme des lignes est celle des pointes servies par le transport sur les derniers tics (50 à 60), une épingle partie en moins

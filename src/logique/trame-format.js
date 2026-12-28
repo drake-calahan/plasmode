@@ -397,7 +397,8 @@ export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR
 export const faimsDe = siege => (siege < 0 ? -1 : ((siege & (VO_REDESCEND - 1)) >> VO_FAIMS) - 1);
 /** Champ 50, ordres et routes (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; écrit par trame.js) : une ligne par épingle du joueur,
  * dans l'ordre du champ 9 (0 partout sans épingle, sauf les jalons et OR_RESTE à −1). OR_ORDRE le type de l'épingle (1
- * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure, 6 Tenir, 7 Relier) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
+ * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure, 6 Tenir, 7 Relier) ; OR_DABORD 1 pour l'épingle « d'abord », et −n pour celle qui attend son
+ * tour derrière l'épingle n (décision 278 b, lot T2b-28 ; intention.js, passeAvant ; lu par attendDe) : tant qu'elle attend, OR_SANS_PROGRES ne bouge pas ; OR_SERVIE les pointes servies
  * vers elle, tic par tic, sur les 51 à 60 derniers tics (6 cases de 10 tics ; −1 sous le service « max », qui ne les
  * compte pas) ; OR_TENUES les cellules tenues sur sa cible (Prendre, dernier relevé) ; OR_SANS_PROGRES les tics sans
  * progrès ; OR_JALON et OR_NB_JALONS, puis OR_X1 à OR_X1 + 7 (x1, y1 … x4, y4), les jalons d'une Route (tâche S1-2a1) : le rang
@@ -413,6 +414,8 @@ export const faimsDe = siege => (siege < 0 ? -1 : ((siege & (VO_REDESCEND - 1)) 
  * (viser-coeur.js) : 1, l'épingle le suit ; 0, il est sorti de la vue du joueur, elle reste où il l'a vu ; −1, elle ne vise aucun cœur. Le type (OR_ORDRE) se lit d'abord. */
 export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_PROGRES = 4, OR_JALON = 5, OR_NB_JALONS = 6,
   OR_X1 = 7, OR_SUIT = 13, OR_TENU = 14, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
+/** (278 b) Le numéro de l'épingle qui passe avant celle dont OR_DABORD vaut `d` ; 0 sans elle. */
+export const attendDe = d => (d < 0 ? -d : 0);
 /** Champ 48, échéances (sprint S1, docs/v2/s1/SPEC.md § 2.11 et § 2.16 ; écrit par trame.js) : ce qui est daté, le plus tôt
  * d'abord (puis genre, puis x) ; une ligne vide a le genre 0, et 0 partout. EC_GENRE (GENRES_ECHEANCE), EC_DEBUT et EC_EFFET
  * des tics, EC_X et EC_Y la cellule, EC_ETAT selon le genre. Faim (4, le seul écrit au lot S1-1c) : une ligne par cœur

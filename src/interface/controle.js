@@ -110,7 +110,7 @@ import { brancheMorte, partTouchee } from './branche.js';
 import { lireBras, lireRetrait } from './retrait.js';
 import { coupeAnnoncee, parade, paradeTracee, seTranche } from './parer.js';
 import { nomDuBouton } from './appui-bouton.js';
-import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, autreCorps, coupeDuTrait, segmentCoupe, traitALaPortee } from './offre.js';
+import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, plaieDevant, refusTenir, autreCorps, coupeDuTrait, segmentCoupe, traitALaPortee } from './offre.js';
 import { appelerIci, jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, menaceArrivee, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
@@ -2359,7 +2359,7 @@ export function creerControle({
         if (fantome || !vue || !ouverte('poussee') || !feuille || feuille.genre !== 'epingle') return false;
         const c = { type: 'pousser', epingle: feuille.numero }, raison = auCompte(refusPoussee(vue, feuille.numero, seuilPoussee), c);
         if (raison === JAMAIS) return false;
-        if (raison !== 0) return refuserIci(COMMANDES.pousser, raison);
+        if (raison !== 0) return refuserIci(COMMANDES.pousser, raison, raison === RAISONS.plaieFraiche ? plaieDevant(vue, feuille.numero) : 0);
         lancer(c);
         return true;
       }

@@ -74,6 +74,7 @@ import {
   TYPES_EPINGLE, CLASSES_TACHE, CLASSES_TRONCON, TYPES_STRUCTURE, CLASSES_STRUCTURE, NUTRIMENTS, coderTenu, coderStructure, coderEtat,
 } from '../../src/logique/trame-format.js';
 
+import { ATTENTE_FOIS } from '../../src/logique/intention.js';
 import { porteeLameDe } from './portee-lame.mjs';
 import { cellulesDuChemin, ligneDuChemin } from './chemin-coeur.mjs';
 
@@ -377,7 +378,7 @@ export function fabriquerTrame(d, tampon) {
   // 50. Ordres et routes (sprint S1, lot S1-1a).
   for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages', 'trajets', 'repas', 'repasFlocons', 'repasPhrase', 'traitsAnnonces'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
-    const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
+    const lignes = attentesDe(liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres'), d);
     for (let r = 0; r < P.ordres.lignes; r++) {
       const l = lignes[r] ?? [];
       if (l.length > P.ordres.largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans ordres, ${P.ordres.largeur} au plus`);
@@ -444,4 +445,18 @@ export function descriptionDuMonde(monde) {
     if (proprio[i] === JOUEUR) for (let k = 0; k < 4; k++) veines[8 * i + VE_D + k] = monde.D[4 * i + k];
   }
   return { W, H, tic: monde.tic, proprio, veines };
+}
+
+/**
+ * (Décision 278 b, lot T2b-28) Qui attend son tour, là où la description ne le dit pas : la règle de la logique (intention.js, releverAttentes), sur les parts servies que la description donne. `s1.attentes: false` : personne.
+ */
+function attentesDe(lignes, d) {
+  if (d.s1?.attentes === false) return lignes;
+  const E = d.epingles ?? [], attire = l => l !== undefined && l !== null && l[0] > 0 && l[0] !== 3 && l[0] !== 5, r0 = lignes.findIndex(l => l?.[1] === 1); let plus = 0, qui = -1;
+  lignes.forEach((l, r) => { if (attire(l) && (l[2] ?? 0) > plus) { plus = l[2]; qui = r; } });
+  return lignes.map((l, r) => {
+    if (l === undefined || l === null || (l[1] ?? 0) !== 0 || !(l[0] > 0)) return l;
+    const v = r0 >= 0 ? r0 : attire(l) && (l[2] ?? 0) >= 0 && ATTENTE_FOIS * (l[2] ?? 0) < plus ? qui : -1; if (v < 0 || v === r || E[v]?.numero === undefined) return l;
+    const m = [...l]; m[1] = -E[v].numero; return m;
+  });
 }
