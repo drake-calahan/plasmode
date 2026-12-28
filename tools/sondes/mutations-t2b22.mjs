@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-22 (docs/v2/s1/lot-t2b-22.md), sur le modèle de mutations-t35.mjs.
-// H : la règle de [Hâter] (266 a) ; L : la donnée du lieu (266 a, 277) ; P : [Poussée] dit vrai, champ 63 (266 c) ; C : la même réponse, moins chère ; O : ce que l'écran offre (266 d) ; B : le bouton, ses mots et son appui ; D : le bouton au téléphone debout (270 d) ; G : le prix au bilan et au détail du gain.
+// H : la règle de [Hâter] (266 a) ; L : la donnée du lieu (266 a, 277) ; P : [Poussée] dit vrai, champ 63 (266 c) ; C : la même réponse, moins chère ; O : ce que l'écran offre (266 d) ; B : le bouton, ses mots et son appui ; D : le bouton au téléphone debout (270 d) ; G : le prix au bilan et au détail du gain ; F : la fiche de la plaie (266 d, 271) et le cadre de « 1 coupé » (277 e).
 // Relevé : docs/v2/s1/releves/t2b22-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b22.mjs <copie> [--json] [--seules=H1,P2,…]
@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const HA = 'src/logique/hater.js', TF = 'src/logique/trame-format.js', TR = 'src/logique/trame.js', PO = 'src/logique/poussee.js', CP = 'src/logique/chemin-poussee.js', DI = 'src/logique/distances.js', CH = 'src/logique/lieux/charger.js', CJ = 'src/logique/lieux/contact.json',
   OF = 'src/interface/offre.js', IH = 'src/interface/hater.js', TH = 'src/interface/textes/hater.js', HU = 'src/interface/hud.js', CT = 'src/interface/controle.js', GA = 'src/interface/gain.js', RT = 'src/interface/textes/ressenti.js',
-  regle = ['tests/hater-266.test.mjs'], vraie = ['tests/poussee-vraie-266.test.mjs'], ecran = ['tests/hater-ecran-266.test.mjs'], loin = ['tests/distances.test.mjs'];
+  regle = ['tests/hater-266.test.mjs'], vraie = ['tests/poussee-vraie-266.test.mjs'], ecran = ['tests/hater-ecran-266.test.mjs'], loin = ['tests/distances.test.mjs'], fiche = ['tests/hater-plaie-266.test.mjs'], cadre = ['tests/coupe-cadre-277.test.mjs'], EJ = 'src/interface/ecran-j2.js';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // H : la règle
@@ -94,7 +94,7 @@ const MUTATIONS = [
   ['B12', 'deux appuis, deux prix', CT, 'pioche || vue === null || hateParti() ? null', 'pioche || vue === null ? null', ecran],
   ['B13', 'la garde ne finit pas', CT, 'vue.tic >= hateAu && vue.tic < hateAu + GARDE_HATE', 'vue.tic >= hateAu', ecran],
   ['B14', 'un aperçu ouvert garde son vieux prix', CT, 'if (fantome) annuler();\n        if (!soumettre({ type: \'hater\'', 'if (!soumettre({ type: \'hater\'', ecran],
-  ['B15', 'vide, il part quand même', CT, 'if (o.s === 0) return refuserIci(COMMANDES.hater, RAISONS.tresorVide);', '', ecran],
+  ['B15', 'vide, il part quand même', CT, '        if (o.s === 0) return refuserIci(COMMANDES.hater, RAISONS.tresorVide);\n        if (fantome) annuler();', '        if (fantome) annuler();', ecran],
   ['B16', 'le prix lu ne part pas', CT, 'jeton: o.jeton, s: o.s })', 'jeton: o.jeton })', ecran],
   ['B17', 'à l\'arrêt, il ne dit pas ce qui part', RT, 'hater: I(`Ton Trésor paie ${DES_QUE}`), ', '', ecran],
   ['B18', 'vide, il ne dit pas pourquoi', RT, '[R.tresorVide]: \'Trésor vide : il faut 1 S au moins pour hâter.\', ', '', ecran],
@@ -123,6 +123,19 @@ const MUTATIONS = [
   ['G1', 'le détail ne dit pas que le Trésor a payé', GA, 'if (a.hate > 0) vu.push(TRESOR_HATE);', '', ecran],
   ['G2', 'un pouls hâté se lit « Ton corps puise dans son sucre »', GA, 'a.tresors + a.hate - b.tresors', 'a.tresors - b.tresors', ecran],
   ['G3', 'payé une fois, il se dit à chaque pouls', GA, 'phi = 0; hate = 0; frappe = false; pousse = false; fonte.fill(0);\n      }', 'phi = 0; frappe = false; pousse = false; fonte.fill(0);\n      }', ecran],
+  ['F1', 'une plaie que ton corps ne touche pas s\'offre à hâter', IH, 'c = r < 0 ? -1 : vue.plaiesTouchees[r]', 'c = r < 0 ? -1 : i', fiche],
+  ['F2', 'la fiche s\'ouvre sur un sol jamais vu', IH, ' || vue.revele[i] !== 1) return null;', ') return null;', fiche],
+  ['F3', 'la commande nomme la case du doigt, pas celle que le corps touche', CT, 'x: o.c % vue.W, y: Math.floor(o.c / vue.W), s: o.s', 'x: feuille.x, y: feuille.y, s: o.s', fiche],
+  ['F4', 'un flocon dessiné sur la plaie cède la place à la fiche', CT, ' || gisementDe(vue, y * vue.W + x) >= 0 || floconDessine(vue, w.x, w.y, w) !== null) return null;', ') return null;', fiche],
+  ['F5', 'la fiche reste quand la plaie s\'est fermée', CT, 'if (offrePlaie(v, feuille.x, feuille.y, PLAIE) === null) feuille = null;', '', fiche],
+  ['F6', 'un double appui paie deux fois', CT, "|| hateParti() ? null : offrePlaie(", "? null : offrePlaie(", fiche],
+  ['F13', 'sur une plaie, trésor vide, il part quand même', CT, '        if (o.s === 0) return refuserIci(COMMANDES.hater, RAISONS.tresorVide);\n        if (!soumettre({ type: \'hater\', x: o.c % vue.W, y: Math.floor(o.c / vue.W), s: o.s })) return false;', '        if (!soumettre({ type: \'hater\', x: o.c % vue.W, y: Math.floor(o.c / vue.W), s: o.s })) return false;', fiche],
+  ['F7', '[Hâter] passe avant [Appel ici]', HU, "decisions.push({ nom: 'haterIci'", "decisions.unshift({ nom: 'haterIci'", fiche],
+  ['F8', 'Trésor vide, le bouton de la plaie reste vif', HU, 'inactif: o.s === 0 || hate, vif: true', 'inactif: hate, vif: true', fiche],
+  ['F9', 'le bouton est refait à chaque seconde', HU, 'inactif: o.s === 0 || hate, vif: true', 'inactif: o.s === 0 || hate', fiche],
+  ['F10', 'le texte du bouton ne court plus', EJ, "texte(b, D[k].texte); attribut(b, 'aria-disabled', i", "attribut(b, 'aria-disabled', i", fiche],
+  ['F11', 'la fiche de la croix n\'offre pas [Hâter]', HU, 'feuilleCouture(n), haterPlaie([', 'feuilleCouture(n), (x => x)([', fiche],
+  ['F12', '« 1 coupé, −1 S » flotte sans cadre', HU, '.hud .etage2[data-touche="1"] { pointer-events: auto; background: rgba(22, 19, 14, 0.74); border: 1px solid rgba(236, 229, 208, 0.32);', '.hud .etage2[data-touche="1"] { pointer-events: auto;', cadre],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

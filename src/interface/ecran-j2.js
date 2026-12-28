@@ -588,6 +588,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     ouvrir(cleDecisions);
     let grille = false;
     for (let k = 0; k < D.length; k++) {
+      if (D[k].vif === true) { poser(cleDecisions, D[k].nom); continue; }   // (266 d) ses nombres courent : un bouton refait à chaque seconde perdait l'appui commencé avant elle
       poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].apercuEquilibre); poser(cleDecisions, D[k].tenu); poser(cleDecisions, D[k].k); poser(cleDecisions, D[k].inactif);
       poser(cleDecisions, D[k].signe); poser(cleDecisions, D[k].mot);
       if (D[k].apercu !== undefined) grille = true;
@@ -599,6 +600,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       if (ap !== null) listeDecisions.replaceChildren(...D.map(decisionDe), decisionDe(ap));
       else listeDecisions.replaceChildren(...D.map(decisionDe));
     }
+    for (let k = 0; k < D.length; k++) if (D[k].vif === true) { const b = listeDecisions.children[k], i = D[k].inactif; texte(b, D[k].texte); attribut(b, 'aria-disabled', i ? 'true' : 'false'); attribut(b, 'data-inactif', i ? '1' : '0'); }
     // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
     // (lot I4) plus de 3 boutons sans aperçu (la feuille de la rivale de l'acte II) : la grille de 2 colonnes ; au portrait, ce que la largeur en tient, 3 à 390 px
     // (lot I4c, décision 141 d) une feuille d'I4 sous la grammaire d'U1 : data-u1, ses boutons en ligne (sans grille)

@@ -28,7 +28,7 @@ const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decri
 /** Une plaie de la trame `v` au rang `r` : son rond haché autour de (x, y), sa fin, et la case que tu touches (`touche`, un rang de cellule ; −1 : aucune). */
 function blesser(v, [x, y], { r = 0, fin = v.tic + 181, touche = 1000 + r, tresor = 15, taux = 75 } = {}) {
   v.tauxHate[0] = taux; v.coeurs[F.CO_TRESOR] = tresor; v.coeurs[F.CO_PLAFOND] = 15; v.mercisCicatrices.set([x, y, 3, fin], (F.CI_PREMIERE + r) * F.MC_LARGEUR); v.plaiesTouchees[r] = touche;
-  for (let b = y - 2; b <= y + 2; b++) for (let a = x - 2; a <= x + 2; a++) if (v.proprio[b * v.W + a] === 0) v.porteeLame[b * v.W + a] |= F.PL_SOL_EN_PLAIE;
+  for (let b = y - 2; b <= y + 2; b++) for (let a = x - 2; a <= x + 2; a++) { const i = b * v.W + a; v.revele[i] = 1; if (v.proprio[i] === 0) v.porteeLame[i] |= F.PL_SOL_EN_PLAIE; }
   return v;
 }
 const modele = (b, l = 1400, h = 966) => modeleHud({ vue: b.vue, etat: b.ctl.etat(), camera: b.camera, disposition: disposition(l, h, { j2: true, u1: true, portraitU1: false }), notions: TOUT });
@@ -43,7 +43,7 @@ test('266 (d) : ce qu\'une plaie offre : sa case, son prix et son compte ; rien 
   const i = y * v.W + x; v.proprio[i] = 1; assert.equal(lu(), null, 'ta cellule'); v.proprio[i] = 0; v.revele[i] = 0; assert.equal(lu(), null, 'dans le noir'); v.revele[i] = 1;
   v.plaiesTouchees[0] = -1; assert.equal(lu(), null, 'loin de ton corps'); v.plaiesTouchees[0] = 0; assert.equal(lu()[0], 0, 'la première case de la maille en est une');
   // deux plaies l'une sur l'autre : la dernière à se fermer (plaies.js, rangPlaie)
-  blesser(v, [x + 1, y], { r: 3, fin: v.tic + 361 }); assert.deepEqual(lu(), [1003, 15, 37, 17, false]); v.mercisCicatrices[(F.CI_PREMIERE + 3) * F.MC_LARGEUR] = F.VIDE;
+  blesser(v, [x + 1, y], { r: 3, fin: v.tic + 361 }); assert.deepEqual(lu(), [1003, 15, 37, 16, false]); v.mercisCicatrices[(F.CI_PREMIERE + 3) * F.MC_LARGEUR] = F.VIDE;
   v.mercisCicatrices[F.CI_PREMIERE * F.MC_LARGEUR + 3] = v.tic + 1; assert.equal(lu(), null, 'elle se ferme au tic suivant'); v.mercisCicatrices[F.CI_PREMIERE * F.MC_LARGEUR + 3] = v.tic + 181;
   v.tauxHate[0] = 0; assert.equal(lu(), null, 'un autre lieu');
 });
@@ -57,7 +57,7 @@ test('266 (d) : toucher le sol haché ouvre la fiche de la plaie, aux quatre tai
 
 test('266 (d) : le Trésor qui n\'en paie qu\'une part le dit ; vide, le bouton est grisé et la fiche dit pourquoi', () => {
   const b = banc(); blesser(b.vue, NU, { tresor: 7 }); b.clic(NU); let f = fiche(b); assert.deepEqual([f.dit[2], f.boutons[1]], ['Hâter : plaie fermée dans 19 s → 9 s.', 'Hâter − 7 S, tout ton Trésor']); f.dit.forEach(conforme); conforme(f.boutons[1]);
-  b.vue.coeurs[F.CO_TRESOR] = 0; f = fiche(b); assert.deepEqual([f.dit.length, f.boutons[1]], [3, '(Hâter)']); assert.equal(f.dit[2], '[Hâter] : Trésor vide, il faut 1 S au moins pour hâter.'); conforme(f.dit[2]);
+  b.vue.coeurs[F.CO_TRESOR] = 0; f = fiche(b); assert.deepEqual([f.dit.length, f.boutons[1]], [3, '(Hâter)']); assert.equal(f.dit[2], 'Hâter : trésor vide, il faut 1 S au moins pour hâter.'); conforme(f.dit[2]);
   assert.equal(b.ctl.bouton('haterIci'), false); assert.deepEqual(b.soumis, []); assert.equal(net(b.ligne()), 'Trésor vide : il faut 1 S au moins pour hâter.'); assert.equal(resume(b), 'feuille plaie', 'la fiche reste');
 });
 
@@ -108,7 +108,7 @@ test('266 (d) : ce que la fiche dit est ce que la règle fait, dans une vraie pa
       const q = seance(), m = q.monde, W = m.L, libre = i => m.proprio[i] === 0; let c = -1;
       // une case libre contre ton corps : la coupe d'un trait y a tué ce qui y vivait
       for (let i = 0; i < m.proprio.length && c < 0; i++) if (libre(i) && m.proprio[i + 1] === 1 && libre(i - 1) && libre(i - W) && libre(i + W)) c = i;
-      assert.ok(c >= 0); m.travail.coupees.set([c, c - 1, c - 2]); cicatriser(m, 3); const l = m.etatJ2.cicatrices.at(-1); l.fin = m.tic + tics; for (let i = 0; i < m.cicatrice.length; i++) if (m.cicatrice[i] > 0) m.cicatrice[i] = l.fin; q.ligne = l;
+      assert.ok(c >= 0); m.travail.coupees.set([c, c - 1, c - 2]); cicatriser(m, 3); const l = m.etatJ2.cicatrices.find(q => q.fin === m.tic + 360); l.fin = m.tic + tics; for (let i = 0; i < m.cicatrice.length; i++) if (m.cicatrice[i] > 0) m.cicatrice[i] = l.fin; q.ligne = l;
       m.organismes[1].etat.coeurs[0].tresor[0] = tresor; q.jouer(1); q.case = [c % W, (c - (c % W)) / W]; return q;
     });
     const cas = `${tresor} S, ${tics} tics`; b.toucher(b.case); const f = b.fiche(); assert.equal(f?.dit[0], 'Une plaie', cas); const s = Number(/− (\d+) S/.exec(f.boutons.at(-1))[1]), [, avant, apres] = /(\d+) s → (\d+) s/.exec(f.dit[2]).map(Number);

@@ -12,5 +12,8 @@ export const compteHater = (avant, apres, pose) => I(`${majuscule((pose ? decomp
 /** Le bouton entier, pour un lecteur d'écran. */
 export const etiquetteHater = (avant, apres, pose, s) => I(s === 0 ? `${HATER} : ${prixHater(0, true).toLowerCase()}. ${compteHater(avant, avant, pose)}.`
   : `${HATER} : ${pose ? 'ton Appel se pose' : 'Appel libre'} dans ${apres} s au lieu de ${avant} s, pour ${s} S.`);
+/** Sur la fiche d'une plaie : son bouton, qui dit ce qu'il prend, « Hâter − 14 S » (vide, la fiche dit pourquoi), et la ligne qui dit ce qu'il ôte, « Hâter : plaie fermée dans 18 s → 0 s. » ; `mot`, celui de la carte (textes/signes.js, motPlaie) */
+export const boutonPlaie = (s, entier) => (s === 0 ? HATER : `${HATER}\u00a0${prixHater(s, entier)}`);
+export const lignePlaie = (mot, apres) => I(`${HATER} : ${mot.charAt(0).toLowerCase()}${mot.slice(1)}\u00a0→\u00a0${apres}\u00a0s.`);
 /** Dans le détail du gain : ta dépense, pas une perte (comme celle d'une Poussée, 198 c). */
 export const TRESOR_HATE = I('Ton Trésor a payé pour hâter.');

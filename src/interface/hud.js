@@ -78,8 +78,10 @@ import { ligneForme } from './formes.js';
 import { conseilDe } from './conseil.js';
 import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCorps, coeurCoupe, auDelaApercu, coeurRepu, coeurCache, estReste, resteUse, lireTresor, seuleRivale } from './vue-ecran.js';
-import { offreHate } from './hater.js';
-import { compteHater, etiquetteHater, HATER, prixHater } from './textes/hater.js';
+import { offreHate, offrePlaie } from './hater.js';
+import { boutonPlaie, compteHater, etiquetteHater, HATER, lignePlaie, prixHater } from './textes/hater.js';
+import { motPlaie, phrasePlaie } from './textes/signes.js';
+import { phraseSousTitre, titreBulle } from './textes/titres.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, detailPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { lireRetrait } from './retrait.js';
 import { appelDuSol, refusCouvert, soucheDe, surSonCoeur, PORTEE_COEUR } from './visee.js';
@@ -1604,8 +1606,8 @@ function contactRivale(vue, org, x, y) {
   }
   return l < 0 ? null : { pression: F[l * CT_LARGEUR + CT_PRESSION], tenue: F[l * CT_LARGEUR + CT_TENUE], ici: false };
 }
-const travailContact = {};
-function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE, causes: retenus = AUCUNE, gain = null, coeurCourt = false, versSortie = null, reglages = null, verrous = null }) {
+const travailContact = {}, PLAIE_HATEE = {};
+function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE, causes: retenus = AUCUNE, gain = null, coeurCourt = false, versSortie = null, reglages = null, verrous = null, hate = false }) {
   const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
   // (décision 155 d) l'offre lit le même refus que la commande (offre.js) : la décision `nom` est offerte, grisée avec sa cause
   // écrite dans `causes`, ou absente (JAMAIS)
@@ -1617,6 +1619,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
     // (décision 172 c) le bras d'une Morsure ne se conseille que s'il y en a un
     const cause = causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue), null, detailRefus(vue, { raison, detail })));
     if (!causes.includes(cause)) causes.push(cause);
+  };
+  // (266 d) [Hâter] la plaie de la case de la fiche : le bouton dit ce qu'il prend, la ligne ce qu'il ôte ; ses nombres courent dans le bouton même (`vif` : ecran-j2.js). Grisé : le Trésor vide, et pourquoi, ou un [Hâter] qui vient de partir
+  const haterPlaie = decisions => {
+    const o = offrePlaie(vue, feuille.x, feuille.y, PLAIE_HATEE); if (o === null) return decisions;
+    causes.push(o.s === 0 ? causeBouton(HATER, texteRefus(COMMANDES.hater, RAISONS.tresorVide)) : lignePlaie(motPlaie(o.avant), o.apres));
+    decisions.push({ nom: 'haterIci', texte: boutonPlaie(o.s, o.entier), inactif: o.s === 0 || hate, vif: true }); return decisions;
   };
   const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi, causes].flat(), decision: decisions[0] ?? null, decisions });
   switch (feuille.genre) {
@@ -1689,7 +1697,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const a = ouverte('appel') ? appelDuSol(vue, feuille.sol ?? null) : null;
       // (249 b) sans Appel libre : l'Appel qu'il reprend, ou les Morsures qui les tiennent tous ; à la question, rien ne change
       const n = feuille.couture.cellules, q = feuille.prise ?? null, mordent = q !== null && q.mordent > 0; if (mordent) causes.push(`${appelsMordent(q.mordent)}.`);
-      return avec(q !== null && !mordent ? feuilleReprise(n, q.rang) : feuilleCouture(n), [mordent ? { ...decision('recoudre'), inactif: true } : decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]);
+      return avec(q !== null && !mordent ? feuilleReprise(n, q.rang) : feuilleCouture(n), haterPlaie([mordent ? { ...decision('recoudre'), inactif: true } : decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]));   // (266 d) les deux attendraient sa plaie
+    }
+    // (266 d) la plaie d'une coupe : son temps ; [Appel ici] d'abord (271), c'est ce que ce toucher faisait
+    case 'plaie': {
+      const o = offrePlaie(vue, feuille.x, feuille.y, PLAIE_HATEE), a = ouverte('appel') ? appelDuSol(vue, feuille.sol ?? null) : null; if (o === null) return null;
+      return avec({ vu: titreBulle('plaie'), pourquoi: phraseSousTitre('plaie', 0, phrasePlaie(o.avant)) }, haterPlaie(a !== null && a.cible !== null ? [decision(a.nom)] : []));
     }
     // (T2b-1b, 5) un bras de ton corps, sans forme sous le doigt
     case 'branche': {
@@ -3374,7 +3387,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const besoins = (e.lentille | 0) === LENTILLE_BESOINS;
   const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain };
   options.versSortie = versSortie; options.reglages = e.reglages ?? null; options.verrous = e.verrous ?? null;   // (décision 243) l'allure de ton cœur, celle de l'Objectif ; (254 c, 2) la Garde que tu as choisie, et son verrou
-  options.coeurCourt = e.coeurCourt === true;   // (décision 230 c) la règle du lieu, de l'état du contrôle
+  options.hate = e.hate === true; options.coeurCourt = e.coeurCourt === true;   // (décision 230 c) la règle du lieu, de l'état du contrôle
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null, e.reglagesTenus ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)
@@ -3530,7 +3543,7 @@ export const STYLE = `
 /* (T2b-15) elle se touche, et cela se voit (194 c) : « › », et une cible de 44 px sans grandir la rangée */
 .hud .economie .puceEtat[data-etat="delie"] { cursor: pointer; touch-action: manipulation; border: calc(10px * var(--e, 1)) solid transparent; margin: calc(-10px * var(--e, 1)); border-radius: calc(14px + 10px * var(--e, 1)); background-clip: padding-box; box-shadow: inset 0 0 0 1px #ff9a86; }
 .hud .economie .puceEtat[data-etat="delie"]::after { content: "›"; margin-left: 6px; color: #ffd27a; font-weight: 700; }
-.hud .etage2[data-touche="1"] { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.hud .etage2[data-touche="1"] { pointer-events: auto; background: rgba(22, 19, 14, 0.74); border: 1px solid rgba(236, 229, 208, 0.32); border-radius: 8px; cursor: pointer; touch-action: manipulation; }
 .hud .etage2[data-touche="1"]::after { content: "›"; margin-left: 6px; color: #ffd27a; font-weight: 700; }
 .hud .jetons { margin-left: 8px; }
 .hud .jeton { display: inline-block; box-sizing: border-box; width: 11px; height: 14px; margin-left: 4px; vertical-align: -2px; border: 2px solid currentColor; border-radius: 6px 6px 6px 0; }
