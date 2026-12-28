@@ -8,7 +8,7 @@
 - **Jouable du début à la fin** : L'éveil, Le détour, Premier contact et La lampe (acte I), puis Carmin (acte II) à la suite. Le dédale (acte II) se joue seul, par l'adresse `?lieu=dedale`.
 - **Carmin** : ouvert à la clôture. Jugé une fois sur 100 parties : le joueur neuf simulé en gagne 88 (borne : 60 à 90, donc près du plafond), attendre n'en gagne aucune. Répondre à Carmin sur le terrain ne rapporte toujours rien, et le lieu vit trop peu : c'est T3-7. L'acte II ne se sauve pas : fermer la page à Carmin ramène à la fin de La lampe.
 - **Pas encore faits** : les quatre autres lieux de l'acte II (La mer de sel, La fièvre, Les trois cœurs, L'étau), les actes III à VI, le manuel de la v2. La version 2.0 n'est donc pas livrée.
-- Le paquet à télécharger est une avant-version de [la page des versions](https://github.com/drake-calahan/plasmode/releases) : on décompresse, puis `Jouer.bat` ou `./jouer.sh`. Le manuel qu'il contient est encore celui de la 1.5.
+- **Le paquet** `plasmode-2.0.0-avant.1.zip` est dans le dossier du projet, `plasmode-v2/paquet/` : on décompresse, puis `Jouer.bat` ou `./jouer.sh`. Il se refait avec `PLASMODE_VERSION=2.0.0-avant.1 node tools/construire.mjs --zip`. Le manuel qu'il contient est encore celui de la 1.5. Il n'est pas sur la page des versions : l'étiquette `v2.0.0-avant.1` n'a pas pu être poussée à la clôture ; la pousser crée l'avant-version.
 
 ## Les branches
 
@@ -20,7 +20,7 @@
 | `j4` | L'acte III commencé puis arrêté le 21 décembre (Le noir). Très en retard sur `v2` : y fusionner `v2` d'abord (demande de fusion 5, en brouillon). |
 | `reprise/…` | Un travail commencé, pas au niveau, gardé pour la suite. Voir plus bas. |
 
-Les autres branches ont été supprimées après une sauvegarde complète (un « bundle » git vérifié, dans le dossier du projet, `plasmode-v2/archives/`). Un rapport ancien peut nommer une branche `essais/…`, `batteries/…` ou `claude/…` : elle est dans cette sauvegarde. Pour la relire : `git clone <fichier>.bundle ancien`.
+Les branches `essais/…`, `batteries/…`, `claude/…`, `j1-…`, `j2…`, `j3-murs`, `ui-u1`, `apercu-v2` et `v2-…` ne servent plus. Elles sont toutes dans une sauvegarde complète (un « bundle » git vérifié, dans le dossier du projet, `plasmode-v2/archives/`). Leur suppression sur GitHub a été refusée à la session qui a fait la clôture : `finir-le-rangement.sh`, dans `plasmode-v2/paquet/`, la fait et pousse l'étiquette du paquet, avec un compte qui en a le droit. Une fois supprimées, on les relit par `git clone <fichier>.bundle ancien`.
 
 ## Commencé, pas mis en ligne
 
