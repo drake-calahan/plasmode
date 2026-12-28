@@ -155,7 +155,7 @@ export function creerRessenti(lieu = null) {
   function rompu(vue, c, cause) {
     const W = vue.W, t = vue.tic, souche = cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, c) : 0, reste = souche > 0 && resteAutour(vue, c);   // (décisions 163 g et 172 c)
     ticRupture = t;
-    modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), dit: ligneRupture(cause, souche, reste), t0: t, soi: true, coupe: true });
+    modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), dit: ligneRupture(cause, souche, reste), t0: t, soi: true, coupe: true, cause, par: 0 });
     if (seDit(t, cause, cause)) annonces.push({ cle: `rupture.${cause}`, texte: conseilDe(vue, ligneRupture(cause, souche, reste)), presse: cause === CAUSES_RUPTURE.coupeEtrangere });
   }
   // (décision 211-6) une boucle perdue : sa croix, qui se touche comme celle d'une rupture, et sa ligne, avec la cause que la règle donne si une cellule s'est détachée là au même tic. La rupture
@@ -259,6 +259,8 @@ export function creerRessenti(lieu = null) {
     }
     while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();
     if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) separe(vue, delie);   // (190 e, 205 e) une part de moins de cinq cellules ne coupe rien. Forme d'avant : une croix pour une cellule
+    // (254 b 7) la croix d'une coupe qu'une rivale a faite sait laquelle : « Azur t'a coupé »
+    for (const q of modele.ruptures) if (q.t0 === t && q.cause === CAUSES_RUPTURE.coupeEtrangere && t - coupeA <= APPARIEMENT) q.par = rivales.get(coupePar)?.souche ?? soucheDe(vue, coupePar);
     attendre(vue);
     const perdue = boucles.suivre(vue); if (perdue !== null) boucle(vue, perdue); detour.trame(vue, perdue);
     // (215 d) une coupe annoncée a toujours une fin dite : ce qu'elle t'a pris, si rien d'autre ne l'a dite

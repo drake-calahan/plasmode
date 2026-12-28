@@ -37,7 +37,8 @@ test('T2b-12, 4, et 249 c, 5 : « Cœur repu » n\'est à côté d\'aucun Tréso
 });
 
 test('T2b-12, 4 : une partie du Détour, un joueur qui suit l\'alerte et donne sa Poussée : à aucune trame elle ne contredit la ligne du Trésor', () => {
-  const r = E.mesurer('detour+pousse', 1, null, 2000); assert.ok(r.poussees >= 1 && r.plein > 50, `témoin : ${JSON.stringify(r)}`); assert.equal(r.pleinSous, 0, `« Trésor plein » à côté d'un Trésor écrit moins plein : ${r.pleinSous} trames`);
+  // (tâche T2b-20, décision 257 ; forme d'avant : la graine 1. L'automate y touchait son propre corps, et ce toucher n'appelle plus : sa partie change, l'alerte n'y tient plus que 40 tics. À la graine 3, 165)
+  const r = E.mesurer('detour+pousse', 3, null, 2000); assert.ok(r.poussees >= 1 && r.plein > 50, `témoin : ${JSON.stringify(r)}`); assert.equal(r.pleinSous, 0, `« Trésor plein » à côté d'un Trésor écrit moins plein : ${r.pleinSous} trames`);
 });
 
 // (relevé du point 4, docs/v2/s1/releves/t2b12-panneau.jsonl : une partie sur cinq) la cause de la baisse se choisit une fois par pouls, et « Flocon riche coupé de toi » restait jusqu'à onze secondes après que

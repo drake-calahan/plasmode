@@ -37,15 +37,15 @@ function scene(corps, { droit = 1, murs = [] } = {}) {
 // un tronc vers l'est ; un bras au nord, en x = 30 ; un autre au sud, en x = 50
 const TRONC = segment(10, 34, 60, 34), NORD = segment(30, 20, 30, 33), SUD = segment(50, 35, 50, 48);
 
-test('réunion : le bras qui sert un Appel ne se rétracte pas, même si un autre est devenu plus proche de l\'épingle — la règle le refuse, l\'écran ne dit pas qu\'il ne mène à rien ; l\'Appel levé, si', () => {
+// (refondu, décision 257, lot T2b-20 : tout bras se rétracte ; celui qui sert, de l'endroit touché seulement. Forme d'avant : « le bras qui sert un Appel ne se rétracte pas », la règle répondait 18)
+test('réunion : le bras qui sert un Appel n\'est pas mort, même si un autre est devenu plus proche de l\'épingle — la règle n\'en rend que ce qui est au-delà de l\'endroit touché, l\'écran ne dit pas qu\'il ne mène à rien ; l\'Appel levé, il part entier', () => {
   const s = scene([...TRONC, ...NORD]), { monde: m, org } = s, e = s.appeler(30, 8);
-  assert.equal(e.tete, i([30, 20])); assert.deepEqual(s.commander({ type: 'rendre', x: 30, y: 24 }), [['refus', 18]], 'il sert, il est aussi le plus proche');
+  const vif = (x, y, haut, ou) => { assert.deepEqual(s.commander({ type: 'rendre', x, y }), [['retracte', undefined]], ou); assert.deepEqual(s.rendues(), segment(30, 20, 30, haut).map(i), ou); m.rendue.fill(0); };
+  assert.equal(e.tete, i([30, 20])); vif(30, 24, 24, 'il sert, il est aussi le plus proche');
   // un autre bras passe à neuf cases de l'épingle, à côté du passage : une case y coûte deux fois plus, le bras du passage reste celui de l'Appel
   poser(m, org, [...segment(40, 10, 40, 33), [39, 9]]); s.seconde();
   assert.equal(e.tete, i([30, 20]), 'la règle lui garde son bras'); const v = s.vue(); assert.deepEqual([v.passages[PS_TETE_X], v.passages[PS_TETE_Y]], [30, 20]);
-  for (const [x, y] of [[30, 20], [30, 24], [30, 31]]) {
-    assert.equal(brancheMorte(v, x, y), null, `l'écran, (${x}, ${y})`); assert.deepEqual(s.commander({ type: 'rendre', x, y }), [['refus', 18]], `la règle, (${x}, ${y})`);
-  }
+  for (const [x, y, haut] of [[30, 20, 24], [30, 24, 24], [30, 31, 31]]) { assert.equal(brancheMorte(v, x, y), null, `l'écran, (${x}, ${y})`); vif(x, y, haut, `la règle, (${x}, ${y})`); }
   assert.deepEqual(s.rendues(), []);
   INTENTION.leverEpingle(m, org, e.n); s.seconde(); const mort = brancheMorte(s.vue(), 30, 24); assert.ok(mort.length >= 12, `${mort?.length}`);
   assert.deepEqual(s.commander({ type: 'rendre', x: 30, y: 24 }), [['retracte', undefined]]); assert.deepEqual(s.rendues(), [...mort].sort((a, b) => a - b), 'l\'écran et la règle, la même branche');

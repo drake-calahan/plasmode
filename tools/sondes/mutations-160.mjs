@@ -26,7 +26,7 @@ const MUTATIONS = [
   ['J8', 'une Poussée est offerte sur un jeton déjà parti', CT, 'raison = auCompte(refusPoussee(vue, feuille.numero, seuilPoussee), c);', 'raison = refusPoussee(vue, feuille.numero, seuilPoussee);', ordres],
   ['J9', 'une Lame chez Azur aussi', CT, 'raison = c === null ? RAISONS.invalide : auCompte(refusCoupe(vue, c), c);', 'raison = c === null ? RAISONS.invalide : refusCoupe(vue, c);', ordres],
   ['L1', 'l\'aperçu refusé laisse la Lame rangée', CT, '+ PP_DETAIL] : 0); rearmer(A[AA_CODE], A[AA_RAISON]);', '+ PP_DETAIL] : 0);', lame],
-  ['L2', 'la règle qui refuse laisse la Lame rangée', CT, '        rearmer(a1, raison);\n', '', lame],
+  ['L2', 'la règle qui refuse laisse la Lame rangée', CT, '    rearmer(a1, raison);\n', '', lame],   // (motif refondu, T2b-20)
   ['L3', 'tout refus d\'une coupe arme la Lame', CT, 'tracee && malPlacee(raison) && feuille', 'tracee && feuille', lame],
   ['L4', 'un [Trancher] refusé l\'arme aussi', CT, 'tracee = false; lancer(segmentCoupe(px, py, n[0], n[1], 0));', 'tracee = true; lancer(segmentCoupe(px, py, n[0], n[1], 0));', lame],
   ['L5', 'la ligne dit la Lame armée sans lire son état', HU, 'texteCoupeRefusee(e.refus.raison, e.lame, ', 'texteCoupeRefusee(e.refus.raison, true, ', lame],

@@ -23,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_LARGEUR, TJ_APERCU, ETATS_TRAJET, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, RI_SOUCHE, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, OBJECTIFS, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, PROPRIO_LIBRE, EP_X, EP_Y, OR_X1, PAS_X, PAS_Y, PAS_PAR_ENTIER, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_CHEMIN, TJ_LARGEUR, TJ_APERCU, ETATS_TRAJET, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, RI_SOUCHE, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, OBJECTIFS, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerCoeurPerdu } from './coeur-perdu.js';
@@ -1284,6 +1284,24 @@ export function coeurCoupe(vue, r) {
   if (coupure.vue !== vue || coupure.tic !== vue.tic || coupure.r !== r) { coupure.vue = vue; coupure.tic = vue.tic; coupure.r = r; coupure.dit = lireCoupure(vue, celluleCoeur(vue, r)); }
   return coupure.dit;
 }
+/** (Décision 261 b) L'Appel qui le fait repartir : là où il va, à APPEL_LOIN pas au plus de son bras ; un ordre à APPEL_PRES cases ou moins de là, ton corps y vient déjà. Posé, il repart dans la minute (docs/v2/s1/lot-t3-5.md, § 7). */
+export const APPEL_LOIN = 12, APPEL_PRES = 5;
+/** Où appeler ton corps pour ton cœur du rang `r`, qui l'attend au bout de son bras : `{ x, y }` ; null s'il n'attend pas, s'il en est coupé (Relier, ou l'autre part), sans un Appel libre, ou si un ordre y tire déjà. */
+export function ouAppeler(vue, r) {
+  if (!coeurAttendCorps(vue, r) || !(vue.jetons[JE_LIBRES] > 0) || coeurCoupe(vue, r) !== 0) return null;
+  const T = vue.trajets, t = r * TJ_LARGEUR, n = Math.min(APPEL_LOIN, T[t + TJ_AU_DELA], TJ_CHEMIN), E = vue.epingles, O = vue.ordres; let x = vue.coeurs[r * CO_LARGEUR + CO_X], y = vue.coeurs[r * CO_LARGEUR + CO_Y];
+  for (let k = 0; k < n; k++) { const d = (T[t + TJ_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] >> (3 * (k % PAS_PAR_ENTIER))) & 7; x += PAS_X[d]; y += PAS_Y[d]; }
+  if (n <= 0 || vue.proprio[y * vue.W + x] !== PROPRIO_LIBRE) return null;
+  const pres = (u, v) => Math.abs(u - x) <= APPEL_PRES && Math.abs(v - y) <= APPEL_PRES;
+  for (let e = 0; e < EP_LIGNES; e++) {
+    const b = e * EP_LARGEUR, o = e * OR_LARGEUR; if (E[b + EP_NUMERO] === VIDE || E[b + EP_TYPE] === TYPE_MORSURE) continue;
+    if (pres(E[b + EP_X], E[b + EP_Y])) return null;
+    if (E[b + EP_TYPE] === TYPES_EPINGLE.route) for (let j = 0; j < O[o + OR_NB_JALONS]; j++) if (pres(O[o + OR_X1 + 2 * j], O[o + OR_X1 + 2 * j + 1])) return null;
+  }
+  return { x, y };
+}
+/** Le premier de tes cœurs qui attend ton corps : où l'appeler, ou null. */
+export function appelerIci(vue) { for (let r = 0; vue.trajets !== undefined && r < CO_LIGNES; r++) { const c = ouAppeler(vue, r); if (c !== null) return c; } return null; }
 const PART_MIN = 5;
 function lireCoupure(vue, h) {
   if (h < 0 || !vue.veines) return 0;

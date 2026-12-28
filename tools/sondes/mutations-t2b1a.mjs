@@ -93,7 +93,7 @@ const MUTATIONS = [
   ['F3', 'elle remonte de la fenêtre, pas de la barre d\'ordres', HU, 'const bas = d.places.barre ? d.places.barre.y - ECART_CASE : d.hauteur;', 'const bas = d.hauteur;', fenetre],
   ['F4', 'le disque ne compte pas la barre d\'ordres', HU, '? BOUTON + ECART_CASE + hauteurBarre(', '? 0 * hauteurBarre(', fenetre],
   ['F5', 'le disque cède au téléphone où tout tenait', HU, 'const FEUILLE_PORTRAIT = 150,', 'const FEUILLE_PORTRAIT = 350,', fenetre],
-  ['F6', 'la feuille ouverte se pose comme si la bande n\'avait pas bougé', EJ, 'feuilleSousFantome.y = Math.max(f.y, q.y + q.h);', 'feuilleSousFantome.y = f.y + q.h;', fenetre],
+  ['F6', 'la feuille ouverte se lit sous l\'aperçu', EJ, "attribut(hud, 'data-devis', m.fantome ? '1' : '0');", '', fenetre],   // (motif refondu, décision 254 b 1 : elle se cache)
   ['F7', 'la vérification écrit sous un nom fixe', 'tools/construire.mjs', "path.join(dossierVerif, 'verif.mjs')", "path.join(tmpdir(), 'plasmode-verif.mjs')", verifie],
   ['F8', 'son dossier temporaire reste', 'tools/construire.mjs', "process.on('exit', () => rmSync(dossierVerif, { recursive: true, force: true }));", '', verifie],
   ['F9', 'celui des documents reste', 'tools/docs.mjs', "process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));", '', verifie],

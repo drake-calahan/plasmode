@@ -40,9 +40,9 @@ export const BOUTONS = gele({
   appelFlocon: 'Appel au flocon',   // (décision 163 b) un flocon qu'elle couvre
   appelCoeur: 'Appel au cœur',   // (décision 212 a) il suit son cœur
   // (décision 164 b) l'aperçu d'une Morsure que le corps ne peut pas mener d'ici : l'Appel d'abord, la Morsure voulue ensuite
-  appelJusquici: 'Appel jusqu\'ici', mordreQuandMeme: 'Mordre quand même', mordre: 'Mordre',
+  appelJusquici: 'Appel jusqu\'ici', repartir: 'Repartir', appelCorps: 'Appel ici', mordreQuandMeme: 'Mordre quand même', mordre: 'Mordre',
   remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
-  devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
+  devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', leverRetracter: 'Lever et rétracter', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
   // (décision 93 a du J2, dette du premier lot d'interface du J3) le bouton de la carte de titre qui ouvre l'aide des gestes
   gestes: 'Gestes',
@@ -110,6 +110,8 @@ export const RACCOURCIS = gele({
 });
 export const AIDE_GESTES = gele({
   appel: 'Glisse depuis ton corps et relâche ailleurs que sur une rivale : un Appel. Toucher le sol libre ou une tache appelle aussi. Tab va d\'une épingle à l\'autre. F la met d\'abord. Suppr la lève.',
+  // (décision 260 e, tâche T2b-20) forme d'avant : « Le bouton du milieu ou les flèches déplacent la vue », à la fin de `lire` ; rien n'en disait le geste au doigt
+  vue: 'Déplacer la vue : au doigt, glisse depuis le sol vide ; à la souris, glisse avec le bouton du milieu ; au clavier, les flèches. La grossir : deux doigts, ou la molette.',
   appelFlocon: 'Un flocon que tu sens, sous ton corps ou à son bord : touche-le, c\'est un Appel, même sur un de tes chemins.',
   feuille: 'Appui long sur une de tes structures : sa feuille, même sur un flocon. Hors des flocons, un toucher l\'ouvre aussi.',
   morsure: 'Le même glisser, relâché sur une rivale : une Morsure.',
@@ -120,7 +122,7 @@ export const AIDE_GESTES = gele({
   pouls: 'Le bouton Pouls ouvre les crans ; chacun montre son effet chiffré avant le choix.',
   // (le bouton de la pioche garde son nom provisoire tant que la décision 49 n'est pas appliquée : rapport du lot d92)
   pioche: 'Touche une carte pour l\'ouvrir en grand, puis son bouton pour la choisir.',
-  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V ou le bouton Lentille l\'allume et l\'éteint ; éteinte à l\'instant, un appui de plus ouvre la suivante, s\'il y en a une. B tenue ralentit le temps. Le bouton du milieu ou les flèches déplacent la vue.',
+  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V ou le bouton Lentille l\'allume et l\'éteint ; éteinte à l\'instant, un appui de plus ouvre la suivante, s\'il y en a une. B tenue ralentit le temps.',
   croix: 'C pose une croix sur ton cœur, les flèches la mènent. Entrée donne l\'ordre, comme un toucher. Deux fois sur ton cœur : [Déplacer le cœur], là où il s\'ouvre. Échap range la croix.',
 });
 
@@ -499,6 +501,9 @@ export const CRAN_EN_COURS = 'en cours';
 export const EFFETS_CURIOSITE = gele(['ne pousse jamais seul', 'suit l\'odeur des flocons', 'explore partout']);
 /** (Décision 243) Ce que fait chaque Garde, dans l'ordre de REGLAGES.garde (Forte, Moyenne, Faible) : les cartes n'en donnaient que le chiffre, et deux joueurs neufs sur trois l'ont trouvée par accident. */
 export const EFFETS_GARDE = gele(['ton cœur d\'abord', 'partage', 'ton corps d\'abord']);
+/** (Décision 259, lot T3-5) Ce que dit Garde Forte tant qu'un Tenir est posé, un ou plusieurs : à elle, leurs pointes et ton cœur puisent au même seuil (transport.js, phiEpingle). Forme d'avant : « ton cœur d'abord », pendant qu'un joueur
+ *  neuf voyait le sien s'arrêter ; Tenir passait avant lui. */
+export const PARTAGE_TENIR = gele(['partage avec ton Tenir', 'partage avec tes Tenir']);
 export const nomCuriosite = k => `Curiosité ${k}`;
 export const detailTissu = tissu => `tissu ${virgule(tissu)} S par pouls`;
 export const detailCuriosite = (tissu, exploratrices) => `${detailTissu(tissu)} · ${Math.round(exploratrices)} cellules en quête`;

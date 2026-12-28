@@ -1,7 +1,7 @@
 // J3, lot T3-1 (décisions 242 a 4 et 243) : trois joueurs neufs ont gagné le dédale, et aucun n'a su par l'écran que son cœur était trop lent, ni pourquoi. Dès que ton premier cœur a son ordre :
 //   (1) un seul compte de pas : celui du chemin qu'il suit, jusqu'à la première cellule de dehors, à l'Objectif, à sa flèche, à sa feuille et à l'aperçu ; avant, le plus court chemin à pied (137 affichés, 152 à marcher) ;
 //   (2) l'Objectif dit son allure et sa cause : « Cœur lent : ton bras prend le sucre… », « Ton bras est arrivé… », « Ton cœur court : 1 pas par seconde. », ou qu'il attend, ou qu'il est coupé ; plié, au moins son début ;
-//   (3) « Sorti dans 1 min 20 », au rythme de ses trois derniers pouls, quand ton corps tient tout son chemin jusqu'à la sortie depuis cinq pouls ; avant, l'heure se trompe (39 fausses alertes sur 39) et ne se dit pas ;
+//   (3) (retiré, décision 254 c, 3, lot T3-5 : « Sorti dans 1 min 20 », au rythme de ses trois derniers pouls, n'était juste que 47 fois sur cent ; tests/verite-t35.test.mjs dit que l'heure ne s'écrit plus) ;
 //   (4) sa feuille dit la même chose, et le choix avec son prix : [Garde Forte] ; au menu Pouls, chaque Garde dit ce qu'elle fait.
 // Mutations qui doivent faire échouer ces essais : tools/sondes/mutations-t31.mjs (S, A, H et G).
 import test from 'node:test';
@@ -58,7 +58,7 @@ test('242 (a) 4 : un seul compte de pas, celui du chemin que ton cœur suit : à
   const d = vue({ x: 50 }); assert.equal(creerSortie(ZONE).lire(d).pas, 31, 'tout droit : de (50, 52) à (81, 52)'); assert.equal(ordreDuCoeur(d, 0), 31, 'les neuf cellules d\'après ne se feront pas : la partie est gagnée');
   // la cible est encore dedans : son trajet, puis le plus court chemin de là
   const c = vue({ x: 50, cible: 74, detour: 6 }); q = S.lire(c); assert.equal(ordreDuCoeur(c, 0), 24, 'là où tu l\'envoies'); assert.equal(q.pas, 24 + 6, 'puis de (74, 52) à la sortie, au plus court');
-  const nu = vue({ x: 50 }); nu.trajets.fill(0); q = S.lire(nu); assert.equal(q.pas, 23, 'en biais : l\'ancien compte'); assert.equal(q.allure, L.rien); assert.equal(ordreDuCoeur(nu, 0), 0); assert.equal(q.dans, -1);
+  const nu = vue({ x: 50 }); nu.trajets.fill(0); q = S.lire(nu); assert.equal(q.pas, 23, 'en biais : l\'ancien compte'); assert.equal(q.allure, L.rien); assert.equal(ordreDuCoeur(nu, 0), 0);
   const a = creerSortie(ZONE).lire(nu), b = creerSortie(ZONE).lire(c); assert.deepEqual([b.x, b.y, b.ux, b.uy], [a.x, a.y, a.ux, a.uy], 'sa flèche reste à la brèche : seul le compte change');
   // le compte n'est qu'à cette trame, et qu'à ton premier cœur : ailleurs, le trajet entier
   S.lire(d); d.trajets[F.TJ_LARGEUR + F.TJ_ETAT] = VA; d.trajets[F.TJ_LARGEUR + F.TJ_PAS] = 50; d.trajets[F.TJ_LARGEUR + F.TJ_AU_DELA] = 10; assert.deepEqual([ordreDuCoeur(d, 0), ordreDuCoeur(d, 1)], [31, 60]);
@@ -104,46 +104,43 @@ test('243 (1) : une partie reprise en route attend six secondes de le savoir ; i
   // son ordre fini, plus d'allure à dire
   const E = creerSortie(ZONE); assert.equal(marche(E, 600, 700, t => Math.floor(t / 10), { bout: 80 }).q.allure, L.vite); const fini = vue({ x: 60, tic: 701 }); fini.trajets.fill(0); assert.equal(E.lire(fini).allure, L.rien);
   // (vu à 823 × 707, derrière la carte de fin) sorti, il n'est plus ni lent ni pressé, et n'a plus à sortir
-  const D = creerSortie(ZONE); const q = marche(D, 600, 1100, t => 24 + Math.floor(t / 60), { bout: 90 }).q, v = vue({ x: 82, tic: 1101, bout: 90 }); assert.deepEqual([q.pas, q.allure, q.dans], [0, L.rien, -1]); assert.equal(ecran(v, q).bandeau.panneau.condition, '');
+  const D = creerSortie(ZONE); const q = marche(D, 600, 1100, t => 24 + Math.floor(t / 60), { bout: 90 }).q, v = vue({ x: 82, tic: 1101, bout: 90 }); assert.deepEqual([q.pas, q.allure, q.garde], [0, L.rien, 0]);   /* (T3-5) forme d'avant : q.dans, − 1 ; l'heure n'est plus */ assert.equal(ecran(v, q).bandeau.panneau.condition, '');
   // un tic d'avant (une partie rejouée) : on ne garde rien
   assert.equal(S.lire(vue({ tic: 300 })).allure, L.rien);
 });
 
-test('243 (2) : « Sorti dans » : ton corps tient tout son chemin jusqu\'à la sortie depuis cinq pouls, au rythme des trois derniers', () => {
-  const S = creerSortie(ZONE); let r = marche(S, 600, 899, t => Math.floor(t / 60), { bout: 90, route: null }); assert.equal(r.q.dans, -1, 'pas encore cinq pouls');
-  r = marche(S, 900, 1020, t => 5 + Math.floor(t / 60), { bout: 90, route: null }); assert.ok(r.q.dans >= 24 * 6 - 6 && r.q.dans <= 24 * 6 + 6, `24 pas, un par pouls : ${r.q.dans} s`);
-  r = marche(S, 1021, 1260, t => 7 + Math.floor(t / 20), { bout: 90, route: null }); assert.ok(r.q.dans >= 18 && r.q.dans <= 30, `douze pas, un toutes les deux secondes : ${r.q.dans} s`);
-  assert.equal(S.lire(vue({ x: 70, bout: 78, tic: 1261 })).dans, -1, 'un trou devant : l\'heure se tait'); assert.equal(marche(S, 1262, 1500, () => 20, { bout: 90 }).q.dans, -1);
-  // trois pouls, pas un : trois pas, puis un, puis un, cinq en dix-huit secondes ; et tant qu'un bras prend le sucre, l'allure va changer : pas d'heure
-  const R = creerSortie(ZONE), o = { bout: 90, route: null }; marche(R, 600, 899, t => Math.floor(t / 60), o); marche(R, 900, 959, t => 5 + Math.floor(t / 20), o); r = marche(R, 960, 1080, t => 8 + Math.floor(t / 60), o); assert.ok(r.q.dans >= 65 && r.q.dans <= 95, `21 pas, cinq en dix-huit secondes : ${r.q.dans} s`);
-  assert.deepEqual((({ allure, dans }) => [allure, dans])(marche(creerSortie(ZONE), 600, 1100, t => Math.floor(t / 60), { bout: 90 }).q), [L.bras, -1]);
-  const D = creerSortie(ZONE); assert.equal(marche(D, 600, 1100, t => Math.floor(t / 60), { cible: 74, bout: 74, route: null }).q.dans, -1, 'sa cible est encore dedans');
-});
+// (retiré, lot T3-5, décision 254 c, 3) Ici se tenait « 243 (2) : « Sorti dans » : ton corps tient tout son chemin jusqu'à la sortie depuis cinq pouls, au rythme des trois derniers ». L'écran disait 6 min 10 pour 68 secondes, et le
+// joueur a cru perdre ; sur des graines neuves, aucune formule n'est juste à 30 % près neuf fois sur dix pour un joueur (docs/v2/s1/lot-t3-5.md, § 3). Ce qui le remplace : « 254 (c) 3 » de tests/verite-t35.test.mjs.
 
 test('243 : ce que dit l\'Objectif, ouvert et plié ; ses mots', () => {
-  const v = vue(), dire = (allure, dans = -1, o = {}) => ecran(v, { pas: 31, x: 81, y: 52, ux: 1, uy: 0, allure, dans }, o), p = (...a) => dire(...a).bandeau.panneau;
+  const v = vue(), dire = (allure, o = {}) => ecran(v, { pas: 31, x: 81, y: 52, ux: 1, uy: 0, allure }, o);
   const PHRASES = { rien: 'Mène-le hors du dernier cercle de murs.', bras: 'Cœur lent : ton bras prend le sucre. Il courra quand ton bras sera arrivé.', vide: 'Cœur lent : ton Trésor est presque vide, et chaque pas coûte 2 S.',
     revient: 'Ton bras est arrivé : ton cœur va courir.', court: 'Ton cœur court : 1 pas toutes les 2 secondes.', vite: 'Ton cœur court : 1 pas par seconde.', attend: 'Ton cœur attend que ton corps avance.',
-    coupe: 'Ton cœur est coupé de ton corps. [Relier] : touche les deux bords du trou.', loin: 'Ton cœur est coupé de ton corps. Touche l\'autre part pour la recoudre.' };
+    coupe: 'Ton cœur est coupé de ton corps. [Relier] : touche les deux bords du trou.', loin: 'Ton cœur est coupé de ton corps. Touche l\'autre part pour la recoudre.',
+    tenir: 'Cœur lent : ton Tenir prend le sucre.', tenirs: 'Cœur lent : tes Tenir prennent le sucre.' };   // (les deux dernières : T3-5, décision 254 c, 1)
   const COURTS = { rien: '', bras: 'Cœur lent : ton bras prend le sucre', vide: 'Cœur lent : ton Trésor est presque vide', revient: 'Ton bras est arrivé : ton cœur va courir', court: 'Ton cœur court : 1 pas toutes les 2 s',
-    vite: 'Ton cœur court : 1 pas par seconde', attend: 'Ton cœur attend que ton corps avance', coupe: 'Ton cœur est coupé de ton corps', loin: 'Ton cœur est coupé de ton corps' };
+    vite: 'Ton cœur court : 1 pas par seconde', attend: 'Ton cœur attend que ton corps avance', coupe: 'Ton cœur est coupé de ton corps', loin: 'Ton cœur est coupé de ton corps', tenir: 'Cœur lent : ton Tenir prend le sucre', tenirs: 'Cœur lent : tes Tenir prennent le sucre' };
   assert.deepEqual(Object.keys(L), Object.keys(PHRASES));
   // (refondu, lot T3-3, décision 245 b : le remède du cœur lent suit sa cause, à l'Objectif aussi, tant que la Garde n'est pas Forte. Forme d'avant : la phrase seule, à toute Garde)
-  const forte = vue({ garde: REGLAGES.garde[0] }), CHOIX = '[Garde Forte] : il va plus vite tout de suite, ton bras pousse moins.', BOUT = '[Garde Forte] : ton bras est à la sortie, ton cœur ira plus vite.';
-  const condition = (allure, tenu, w = v) => net(ecran(w, { pas: 31, x: 81, y: 52, ux: 1, uy: 0, allure, dans: -1, tenu }).bandeau.panneau.condition).split('\n');
+  // (refondu, lot T3-5, décision 254 c, 2 : le conseil a sa ligne à lui, qui se touche, et ses chiffres. Formes d'avant, à la suite de la cause et sans chiffre : « [Garde Forte] : il va plus vite tout de suite, ton bras
+  // pousse moins. », et « [Garde Forte] : ton bras est à la sortie, ton cœur ira plus vite. » ; sans promesse, il se tait : tests/verite-t35.test.mjs)
+  const forte = vue({ garde: REGLAGES.garde[0] }), CHOIX = '[Garde Forte] : 1 pas toutes les 3 s au moins, au lieu de 6. Ton bras pousse moins.', BOUT = '[Garde Forte] : 1 pas toutes les 3 s au moins, au lieu de 6. Ton bras est arrivé.';
+  const condition = (allure, tenu, w = v) => { const p = ecran(w, { pas: 31, x: 81, y: 52, ux: 1, uy: 0, allure, garde: 3, va: 6, tenu }).bandeau.panneau; return [net(p.condition), ...(p.conseil === '' ? [] : [net(p.conseil)])]; };
   for (const [k, t] of Object.entries(PHRASES)) {
-    assert.deepEqual(condition(L[k], false), k === 'bras' ? [t, CHOIX] : [t], k); assert.deepEqual(condition(L[k], true), k === 'bras' ? [t, CHOIX] : ['vide', 'revient', 'court'].includes(k) ? [t, BOUT] : [t], `${k}, ton bras à la sortie`);
+    assert.deepEqual(condition(L[k], false), k === 'bras' ? [t, CHOIX] : [t], k); assert.deepEqual(condition(L[k], true), k === 'bras' ? [t, BOUT] : ['vide', 'revient', 'court', 'tenir', 'tenirs'].includes(k) ? [t, BOUT] : [t], `${k}, ton bras à la sortie`);
     for (const tenu of [true, false]) assert.deepEqual(condition(L[k], tenu, forte), [t], `${k}, déjà Forte`);
   }
-  conforme(CHOIX); conforme(BOUT); assert.equal(ecran(v, { pas: 0, x: 81, y: 52, ux: 1, uy: 0, allure: L.bras, dans: -1, tenu: true }).bandeau.panneau.condition, '', 'sorti, plus rien à faire');
+  conforme(CHOIX); conforme(BOUT); assert.equal(ecran(v, { pas: 0, x: 81, y: 52, ux: 1, uy: 0, allure: L.bras, garde: 3, va: 6, tenu: true }).bandeau.panneau.condition, '', 'sorti, plus rien à faire');
+  // (refondu, lot T3-5, décision 259 b : le geste ne se dit que quand il a tenu à la mesure, avec son chiffre. Forme d'avant, à toute heure : « Lève-le, ton cœur ira plus vite. », « Lève-les, ton cœur ira plus vite. »)
+  for (const [k, geste] of [['tenir', 'Lève-le : au moins 2 pas de plus en 30 s.'], ['tenirs', 'Lève-les : au moins 2 pas de plus en 30 s.'], ['court', '']]) {
+    const t = net(ecran(v, { pas: 31, x: 81, y: 52, ux: 1, uy: 0, allure: L[k], leve: true }).bandeau.panneau.condition); assert.equal(t, geste === '' ? PHRASES[k] : `${PHRASES[k]} ${geste}`); conforme(t);
+  }
   for (const [k, t] of Object.entries(PHRASES)) { conforme(t);
-    const court = net(dire(L[k], -1, { taille: [390, 844], plie: true }).objectifCourt); assert.equal(court, `Encore 31 pas · 11:00${COURTS[k] ? `\n${COURTS[k]}` : ''}`); for (const x of court.split('\n')) conforme(x); }
-  assert.equal(net(p(L.vite, 78).issue), 'Sorti dans 1 min 20'); assert.equal(net(p(L.vite, 34).issue), 'Sorti dans 30 s'); assert.equal(net(p(L.vite, 2).issue), 'Sorti dans 10 s'); assert.equal(net(p(L.vite, 118).issue), 'Sorti dans 2 min'); assert.equal(p(L.vite).issue, '');
-  conforme('Sorti dans 1 min 20');
+    const court = net(dire(L[k], { taille: [390, 844], plie: true }).objectifCourt); assert.equal(court, `Encore 31 pas · 11:00${COURTS[k] ? `\n${COURTS[k]}` : ''}`); for (const x of court.split('\n')) conforme(x); }
 });
 
 test('243 (1) : la feuille du cœur dit la même chose, et le choix avec son prix tant que ton bras prend le sucre et que la Garde n\'est pas Forte ; un autre cœur, et un autre lieu, ne le disent pas', () => {
-  const v = vue(), CHOIX = '[Garde Forte] : il va plus vite tout de suite, ton bras pousse moins.', de = (allure, w = v, o = {}) => ecran(w, { pas: 31, x: 81, y: 52, ux: 1, uy: 0, allure, dans: -1 }, { feuille: { genre: 'coeur', rang: 0 }, ...o }).feuille.pourquoi.flat().map(net);
+  const v = vue(), CHOIX = '[Garde Forte] : 1 pas toutes les 3 s au moins, au lieu de 6. Ton bras pousse moins.', de = (allure, w = v, o = {}) => ecran(w, { pas: 31, x: 81, y: 52, ux: 1, uy: 0, allure, garde: 3, va: 6 }, { feuille: { genre: 'coeur', rang: 0 }, ...o }).feuille.pourquoi.flat().map(net);
   const l = de(L.bras); assert.deepEqual(l.slice(0, 3), ['Ton cœur va où tu l\'envoies : 40 pas.', 'Cœur lent : ton bras prend le sucre. Il courra quand ton bras sera arrivé.', CHOIX]); conforme(CHOIX);
   assert.ok(!de(L.bras, vue({ garde: REGLAGES.garde[0] })).includes(CHOIX), 'elle l\'est déjà'); assert.ok(de(L.bras, vue({ garde: REGLAGES.garde[2] })).includes(CHOIX));
   for (const k of ['vide', 'revient', 'court', 'vite']) { const t = de(L[k]); assert.match(t[1], /^(Cœur lent|Ton cœur court|Ton bras est arrivé)/); assert.ok(!t.includes(CHOIX), k); }

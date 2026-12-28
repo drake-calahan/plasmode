@@ -91,7 +91,7 @@ export function texteJalon(rang, cause) {
 /** (161 h, 168 e) Les propositions de l'écran : le problème, puis l'ordre, par ligne de la table de propositions.js. Mot pour mot ceux des décisions. */
 export const TEXTES_PROPOSITIONS = Object.freeze({
   mordre: I('Ton corps la touche : mords maintenant'), relier: prix('Le scalpel va couper ce bras : relie-le à l\'autre'),
-  route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'), lame: prix('Coupe ici : son cœur ne mangera plus'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
+  route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'), lame: prix('Coupe ici : son cœur ne mangera plus'), arrete: I('Ton cœur s\'arrête ici'), attend: prix('Ton cœur attend ton corps : appelle-le ici'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
 });
 const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
 /** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */
@@ -112,9 +112,10 @@ export const feuilleReprise = (n, rang) => ({ vu: [`${bulleReprise(rang)}.`], po
 /** (249 b) Tous tes Appels tiennent des Morsures, `n` : Relier n'en prend aucune ; quoi lever. */
 const NOMBRES = Object.freeze(['', '', 'deux', 'trois', 'quatre', 'cinq', 'six']);
 export const appelsMordent = n => I(n > 1 ? `Tes ${NOMBRES[n]} Appels mordent : lève une Morsure` : 'Ton seul Appel mord : lève ta Morsure');
-/** (T2b-1b, 5) La feuille d'un bras qui ne mène à rien (branche.js), `n` cellules ; sa ligne vient aussi en tête de la feuille d'une forme qu'il porte. */
+/** (T2b-1b, 5) La feuille d'un bras qui ne mène à rien (branche.js), `n` cellules ; sa ligne vient aussi en tête de la feuille d'une forme qu'il porte. (T2b-20) « pas à ton Trésor » : le joueur y cherchait les 32 S
+ * promis, et le Trésor restait à 0. */
 export const ligneBrasMort = n => I(`Ce bras ne mène à rien : ${cellules(n)}`);
-export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps. Laissé, il s\'amincit seul, le plus souvent.')] });
+export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps, pas à ton Trésor. Laissé, il s\'amincit seul, le plus souvent.')] });
 /** (T2b-11) La feuille d'une épingle en route, que la carte montre en pointillés : ce qu'elle attend ; `flocon` : elle va à un flocon ; `levee` : tu l'as levée, elle doit encore se poser. */
 export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
   vu: [I(flocon ? 'Un Appel part déjà vers ce flocon.' : 'Cette épingle n\'est pas encore posée.')],
@@ -123,8 +124,28 @@ export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
 /**
  * (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend ; (T3-2) `cote` : la forme touchée va des deux côtés de ton cœur, un seul se rend.
  * Forme d'avant : « Rétracter · Pertes : 3 S de plus », puis « 22 cellules rendent 18 S en 18 s » ; ces 3 S sont la chair qui brûle au premier pouls de la fonte, déjà ôtée des 18.
+ * (Décision 254 c, 4, lot T3-5) Où va ce S : dans ton corps, qui le boit ; ton Trésor n'en voit presque rien en 18 s (docs/v2/s1/lot-t3-5.md, § 4). Forme d'avant : « 26 cellules te rendent 11 S en 18 s ».
  */
-export const effetRetracter = (n, s, cote = false) => I(`Rétracter : ${cellules(n)} te rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s${cote ? ', de ce côté de ton cœur' : ''}`);
+// (Décisions 254 b 3 et 257 b) `cote` (retrait.js) : de quel côté de ton cœur, toujours ; un retrait qui emporte tout le dit en premier. Forme d'avant : « Rétracter : 26 cellules te rendent 11 S en 18 s », et
+// « , de ce côté de ton cœur » quand un seul côté d'une forme partait
+const COTES = Object.freeze({ '': '', droite: ' à droite de ton cœur', gauche: ' à gauche de ton cœur', haut: ' au-dessus de ton cœur', bas: ' au-dessous de ton cœur', deux: ' des deux côtés de ton cœur', tout: '' });
+export const TOUT_TON_CORPS = 'Tout ton corps, sauf le cœur';
+export const effetRetracter = (n, s, cote = '') => I(`${cote === 'tout' ? TOUT_TON_CORPS : 'Rétracter'} : ${cellules(n)}${COTES[cote]}, ${Math.round(s)} S revien${Math.round(s) > 1 ? 'nent' : 't'} dans ton corps en 18 s`);
+const tesAppels = l => (l.length === 1 ? `ton Appel ${l[0]}` : `tes Appels ${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
+/** (257 b) L'Appel qui renverrait ce bras au même endroit, posé encore ; `l` : son numéro sur la carte, ou les leurs. */
+export const renverra = l => I(`${tesAppels(l).replace('t', 'T')} le ${l.length > 1 ? 'renverront : lève-les' : 'renverra : lève-le'} aussi.`);
+/** (257 a) La feuille d'un bras vivant, de l'endroit touché à son bout : `n` cellules ; `mange`, `appels` : ce qu'il nourrit, et les Appels où il mène ; `tout` : il ne resterait que ton cœur. */
+export const feuilleBras = ({ n, mange = false, appels = [], tout = false }) => ({
+  vu: [I(`${tout ? TOUT_TON_CORPS : 'Ton bras, d\'ici au bout'} : ${cellules(n)}`)],
+  pourquoi: [I(`${mange && appels.length > 0 ? `Il mange à un flocon et mène à ${tesAppels(appels)}. ` : mange ? 'Il mange à un flocon. ' : appels.length > 0 ? `Il mène à ${tesAppels(appels)}. ` : ''}Rétracté, il rend une part de sa matière à ton corps, pas à ton Trésor.`)],
+});
+/** (257 c) Pourquoi l'endroit touché ne se rétracte pas (retrait.js, `refus`), et ce qui le ferait. */
+export const REFUS_BRAS = Object.freeze({
+  boucle: { vu: [I('Ton corps fait une boucle ici')], pourquoi: [I('Un bras se rétracte par son bout, et une boucle n\'en a pas : elle tient à ton corps des deux côtés. Touche plus loin un bras qui a un bout.')] },
+  moignon: { vu: [I('Ce bout de bras est trop court')], pourquoi: [I('Un bras se rétracte dès qu\'il a 5 cellules.')] },
+  coeur: { vu: [I('Ton cœur est juste là')], pourquoi: [I('Ce qui le touche ne se rétracte pas. Pour rétracter un bras, touche-le plus loin de lui.')] },
+  deja: { vu: [I('Ce bras se rétracte déjà')], pourquoi: [I('Il fond par le bout, et rend une part de sa matière à ton corps.')] },
+});
 /** (T3-2) Sous elle, quand le bras rendu mange : ce qui change ensuite. Le Revenu, pas le gain : un pouls après la fonte, l'un baisse 123 fois sur 125, l'autre 115 (docs/v2/s1/lot-t3-2.md). */
 export const BRAS_NOURRIT = I('Ce bras te nourrit : ton Revenu baissera.');
 /** (T3-3) À sa place dès que l'aperçu le sait (fantome.js, suivreRendu) : ce que le gain d'un pouls perd après la fonte, et pourquoi si ce bras mangeait. */
@@ -159,7 +180,9 @@ export function tousLesTextesDOrdre() {
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
   for (const n of [1, 5]) { const f = feuilleCouture(n), r = feuilleReprise(n, 3); t.push(...f.vu, ...f.pourquoi, ...r.vu, ...r.pourquoi); }
   t.push(bulleReprise(1)); for (let n = 1; n <= 6; n++) t.push(appelsMordent(n), `${appelsMordent(n)}.`);
-  for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, effetRetracter(n, n / 2), effetRetracter(n, n / 2, true)); }
+  for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, ...Object.keys(COTES).map(c => effetRetracter(n, n / 2, c))); }
+  for (const appels of [[], [2], [1, 2], [1, 2, 4]]) { for (const mange of [true, false]) for (const tout of [true, false]) { const f = feuilleBras({ n: 22, mange, appels, tout }); t.push(...f.vu, ...f.pourquoi); } if (appels.length > 0) t.push(renverra(appels)); }
+  for (const f of Object.values(REFUS_BRAS)) t.push(...f.vu, ...f.pourquoi);
   t.push(BRAS_NOURRIT, apresRendu(7, true), apresRendu(3, false));
   t.push(UN_COTE, SUR_TON_COEUR);
   for (const etat of ['part', 'attend']) for (const levee of [true, false]) { const f = feuilleAttendue({ etat, levee, flocon: levee }); t.push(...f.vu, ...f.pourquoi); }

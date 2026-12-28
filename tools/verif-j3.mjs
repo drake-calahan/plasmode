@@ -232,7 +232,8 @@ export function verdictLieu(lieu, releves) {
 
 // --------------------------------------------------------------------------------------- git (tête de j3)
 
-const git = (args, depot = RACINE) => spawnSync('git', args, { cwd: depot, encoding: 'utf8', maxBuffer: 1 << 28 });   // (le journal du J3 passe 1 Mio, le tampon d'office : git s'arrêtait là, sans message)
+// `maxBuffer` : le journal lu depuis b63cc08 a passé un mébioctet, la borne par défaut de Node (réunion de T2b-20 et T3-5)
+const git = (args, depot = RACINE) => spawnSync('git', args, { cwd: depot, encoding: 'utf8', maxBuffer: 1 << 28 });
 export const estAncetre = commit => git(['merge-base', '--is-ancestor', commit, 'HEAD']).status === 0;
 /**
  * Les clés que des décisions retirent des données des lieux sans changer aucune partie : leur retrait n'est pas un

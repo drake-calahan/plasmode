@@ -12,6 +12,9 @@ import { teteAppel } from './passage-appel.js';
 export const BRANCHE_MIN = 5;
 /** (T3-2) Au-delà de tant de pas de ton cœur, une cellule de ton corps est d'un côté de lui (src/logique/branche.js). */
 export const RAYON_COEUR = 2;
+/** (257) Le jeu d'une coupe et ce qu'un bout de bras prend au plus (src/logique/branche.js). */
+export const TROU_BRAS = 4;
+export const BOUT_MAX = 2 * BRANCHE_MIN;
 
 let tampons = null;
 function tamponsDe(N) {
@@ -71,7 +74,7 @@ function coeursDe(vue) {
   return l;
 }
 /** (T3-2) Les pas de chaque cellule de ton corps à ton cœur le plus proche (−1 : pas reliée), dans le tableau de travail. */
-function pasDuCoeur(vue) { const t = tamponsDe(vue.N); t.pas.fill(-1); t.boule.fill(0); parcourir(vue, coeursDe(vue), t, t.pas); return t.pas; }
+export function pasDuCoeur(vue) { const t = tamponsDe(vue.N); t.pas.fill(-1); t.boule.fill(0); parcourir(vue, coeursDe(vue), t, t.pas); return t.pas; }
 /** (T3-2) La cellule (x, y) de ton corps est-elle assez loin de ton cœur pour n'être que d'un côté de lui ? */
 export const loinDuCoeur = (vue, x, y) => pasDuCoeur(vue)[y * vue.W + x] > RAYON_COEUR;
 /**
@@ -116,4 +119,32 @@ export function brancheMorte(vue, x, y) {
     p = s;
   }
   return mieux !== null && mieux.length >= BRANCHE_MIN ? mieux : null;
+}
+
+/**
+ * (Décision 257) Le bras vivant qui porte la cellule (x, y) de ton corps, de l'endroit touché jusqu'à son bout : `{ cellules, refus }`. Sans lui, `cellules` est null et `refus` dit pourquoi : 'coeur' (contre
+ * lui), 'moignon' (moins de BRANCHE_MIN cellules), 'boucle' (il tient à ton corps par deux endroits, ou à deux cœurs), 'part' (elle n'est pas à toi, ou n'est reliée à aucun de tes cœurs). La même recherche
+ * que la règle (src/logique/branche.js, brancheVive) ; à n'appeler que sans bras mort là (brancheMorte), qui passe d'abord.
+ */
+export function brancheVive(vue, x, y) {
+  const { W, H, N, proprio } = vue, c = y * W + x, sans = refus => ({ cellules: null, refus });
+  if (!(x >= 0 && y >= 0 && x < W && y < H) || proprio[c] !== JOUEUR) return sans('part');
+  const pas = pasDuCoeur(vue), { file, vu, boule } = tamponsDe(N);
+  if (pas[c] < 0) return sans('part');
+  if (pas[c] <= RAYON_COEUR) return sans('coeur');
+  for (let s = c; pas[s] > RAYON_COEUR;) {
+    const p = pas[s]; let n = 1, k = 1;
+    vu.fill(0); vu[s] = 1; file[0] = s;
+    for (let q = 0; q < n; q++) for (let d = 0; d < 8; d++) { const j = voisine(vue, file[q], d); if (j >= 0 && vu[j] === 0 && pas[j] >= p) { vu[j] = 1; file[n++] = j; } }
+    if (n >= BRANCHE_MIN) {
+      if (s !== c && n > BOUT_MAX) return sans('moignon');
+      boule.fill(0); boule[s] = 1; file[0] = s;
+      for (let q = 0; q < k; q++) for (let d = 0; d < 8; d++) { const j = voisine(vue, file[q], d); if (j >= 0 && boule[j] === 0 && pas[j] >= Math.max(0, p - TROU_BRAS) && pas[j] <= p) { boule[j] = 1; file[k++] = j; } }
+      const cellules = []; for (let i = 0; i < N; i++) if (vu[i] === 1) { cellules.push(i); if (pas[i] === p && boule[i] === 0) return sans('boucle'); }
+      return { cellules, refus: null };
+    }
+    let m = -1; for (let d = 0; d < 8; d++) { const j = voisine(vue, s, d); if (j >= 0 && pas[j] === p - 1 && (m < 0 || j < m)) m = j; }
+    s = m;
+  }
+  return sans('moignon');
 }

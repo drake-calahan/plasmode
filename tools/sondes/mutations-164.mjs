@@ -23,7 +23,7 @@ const ANNONCES = '  suivreAnnonces(monde);   // (décision 215 d, avant ses éch
 const DECIDER = '  // (dès l\'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivales ne joue que les rivales)\n  if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);\n';
 // (S1-2c2, réunies à la barre : la question que l'un ou l'autre recouvre revient ; forme d'avant : `return` seul)
 const MOT_QUESTION = '      if (m !== null && m.c !== null) { questionGardee = q; toucherEtiquette(x, y, w); return; }\n', DOUTE_QUESTION = '      if (toucherDouteux(w, camera.echelle, choisir(vue, w, camera.echelle, aimant()).candidats, dansAnneau(x, y))) { questionGardee = q; return; }   // (164 a)\n';
-const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) { if (feuille === null) direFermeture(sx, sy, mot, false); return; }\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) ouvrirFeuille(c, [c]); else direFermeture(sx, sy, mot, false); return; }\n',
+const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) { if (feuille === null) direFermeture(sx, sy, mot, false); return; }\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) (lireDispute(sx, sy, w, { candidats }, null) ?? effet(() => ouvrirFeuille(c, [c]))).faire(); else direFermeture(sx, sy, mot, false); return; }   // (260 e) le sol à côté d\'une autre : la loupe, comme au repos\n',
   DUE_FEUILLE = '    const due = attendueSous(w); if (due !== null) { ouvrirAttendue(due); return; }   // (T2b-11)\n', DOUTE_FEUILLE = '    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)\n';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -63,7 +63,7 @@ const MUTATIONS = [
   ['E2', 'la page ne donne pas les mots de l\'écran du J2 (Z12)', PR, 'controle.etiquettes(s.azur ?? null, s, ecranJ2 ? ecranJ2.mots() : null);', 'controle.etiquettes(s.azur ?? null, s, null);', gardes],
   ['E3', 'la page ne dit pas la pause aux puces (Z13)', PR, 'emergences.actives(vue, temps, ligne, etat.pause)', 'emergences.actives(vue, temps, ligne)', gardes],
   ['E4', 'un flocon couvert envoie l\'Appel vers un autre (Z23)', VI, '!== PROPRIO_LIBRE || gisementDe(vue, i) !== r) continue;', '!== PROPRIO_LIBRE || gisementDe(vue, i) < 0) continue;', gardes],
-  ['E5', 'sous la loupe, la visée d\'avant (Z7)', CT, "const r = j2 && (!choisi || choisi.genre === 'rivale') ? rivaleVisee(vue, w, echelle, aimant(), selection.candidats) : null;", 'const r = null;', gardes],
+  ['E5', 'sous la loupe, la visée d\'avant (Z7)', CT, 'r = j2 && cede ? rivaleVisee(vue, w, echelle, aimant(), selection.candidats) : null;', 'r = null;', gardes],
   ['E6', 'pendant la question, le mot d\'autre chose ne répond pas (Z8)', CT, '      if (m !== null && m.c !== null) { questionGardee = q; toucherEtiquette(x, y, w); return; }\n', '', gardes],   // (S1-2c2 : la question y est gardée ; avant, `if (toucherEtiquette(x, y, w)) return;`)
   ['E7', 'un cœur provisoire paie la Poussée (Z10)', OF, ' && (C[c + CO_REPU] & REPU_PROVISOIRE) === 0) coeurs.push(c);', ') coeurs.push(c);', gardes],
   ['E8', '« couvert par » nomme toujours Azur (Z11)', VI, 'return REFUS_ECRAN.couvert + soucheDe(vue, org);', 'return REFUS_ECRAN.couvert + 2;', gardes],

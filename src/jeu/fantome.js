@@ -17,14 +17,14 @@
 // publiés sont la différence des deux. Une seconde jumelle épargnerait une copie (2 ms) et en coûterait 45 au premier aperçu. La partie est en
 // pause tant que l'aperçu se calcule (page.js, ticsPermis) : les deux copies partent du même état. Sans commande, il n'y a rien à ôter.
 
-import { A_LA_DEMANDE, soumettre, ouverte } from '../logique/monde.js';
+import { A_LA_DEMANDE, soumettre, retirerCommande, ouverte } from '../logique/monde.js';
 import { COMMANDES, RAISONS } from '../logique/commandes.js';
 import { FANTOME_SAUVEE } from '../logique/trame-format.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
 import { TYPE_MORSURE } from '../logique/intention.js';
 import { coeurAttend, pasGratuit, PRIX_PAS_COEUR, TICS_PAS, partsPromises, PROMESSES, DELAI_SECOND } from '../logique/coeur.js';
-import { ecrireTrajet } from '../logique/trame.js';
+import { ecrireTrajet, detailRefus } from '../logique/trame.js';
 import { trocRendu } from '../logique/troc.js';
 import { apercuRendre, brancheRendre, parCellule } from '../logique/rendre.js';
 import { RENDRE_MANGE, RENDRE_SU } from '../logique/trame-format.js';
@@ -147,10 +147,11 @@ function etapes(m, a, b) {
 
 // copie la partie dans la jumelle (avec la région en mode local) et applique la commande : les étapes du tic jusqu'aux
 // commandes comprises
-function copierEtAppliquer(C, P, commande, region) {
+function copierEtAppliquer(C, P, commande, region, sans = null) {
   const J = C.J, m = J.monde;
   C.copie.region = region; C.suivi[1] = 0; C.suivi[2] = 0;
   copierDans(J, P, C.copie);
+  if (sans !== null) retirerCommande(m, sans);
   if (commande !== null) soumettre(m, commande);
   etapes(m, 0, C.iCommandes + 1);
 }
@@ -340,6 +341,18 @@ function refusDuJoueur(m, c) {
     if (e.type === 'refus' && (e.org === 1 || (e.org === 0 && e.commande === type))) return e.code | 0;
   }
   return 0;
+}
+
+/**
+ * (Décision 254 b 4, lot T2b-20) La réponse que la règle donnera à la commande `commande` du joueur au tic suivant, après celles qui attendent déjà (`sans` : une d'elles que l'écran reprend, celle que `commande` remplace) : null si elle la prend, ou `{ raison, detail }`, comme la trame les
+ * porte (champ 17, a2 et a3). Jouée dans la jumelle de l'aperçu, jusqu'aux commandes du tic : la partie n'en change pas. À n'appeler que sans aperçu en attente (la jumelle est la sienne).
+ */
+export function refusPrevu(P, commande, sans = null) {
+  const C = contexte(P), m = C.J.monde; if (commande === null || typeof commande !== 'object') return null;
+  const refus = c => { copierEtAppliquer(C, P, c, null, sans === null ? null : { ...sans, org: 1 }); return m.evenements.filter(e => e.type === 'refus' && (e.org === 1 || (e.org === 0 && e.commande === commande.type))); };
+  C.suivi[0] = 0; const avant = P.monde.attente.length > 0 ? refus(null).length : 0, l = refus({ ...commande, org: 1 });   // (un ordre d'avant, refusé lui aussi, n'est pas le sien)
+  if (l.length <= avant) return null;
+  const e = l[l.length - 1], raison = e.code | 0; return { raison, detail: detailRefus(e, raison) };
 }
 
 // (décision 182 c) la ligne de l'aperçu du champ 56 : le chemin que la commande vient de prendre dans la jumelle ; refusée pour son chemin, la raison et son détail
