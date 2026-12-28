@@ -34,6 +34,7 @@ import {
 } from '../src/jeu/partie.js';
 import { creerExpert, evaluerExpert, choisirExpert } from '../src/jeu/automates/expert.js';
 import { goal } from '../src/logique/lieux/objectifs.js';
+import { MERCI } from '../src/logique/traiter.js';
 import { creerScripteLieu } from './automates/scriptes.mjs';
 import { sansS1 } from './moteurs/lieux-s1.js';
 import { wilson, regleD13 } from './arene.mjs';
@@ -46,7 +47,7 @@ const FINS = Object.fromEntries(['eveil', 'detour', 'contact', 'lampe'].map(n =>
 
 /** Le score de lieu (§ 2.1) : 1 + (fin − t_v)/fin pour une victoire, sinon l'avancement borné à 0,999 (décision 77 c). */
 export function scoreLieu({ gagne, ticGagne, fin, avancement }) {
-  if (gagne && ticGagne !== null && ticGagne !== undefined) return 1 + (fin - ticGagne) / fin;
+  if (gagne && ticGagne !== null && ticGagne !== undefined) return 1 + Math.max(0, fin - ticGagne) / fin;   // (décision 262 : gagné après 0:00, par une merci qui retenait la fin)
   return Math.min(avancement ?? 0, 0.999);
 }
 
@@ -111,7 +112,7 @@ export function jouerLieu({ lieu, graine, automate, options = {}, fermees = [], 
   const A = automate === 'scripte' ? creerScripteLieu(lieu, options)
     : expert ? (fermees.length ? creerExpertPrive(H, fermees) : creerExpert(1, { horizon: H, ...options }))
       : automate === 'inerte' ? null : (() => { throw new RangeError(`arène J2 : automate « ${automate} »`); })();
-  const fin = duree ?? source.fin + 10;
+  const fin = duree ?? source.fin + MERCI.duree + 10;   // (décision 262 : une merci ouverte à 0:00 retient la fin, jusqu'à sa propre fin)
   let ticGagne = null;
   evenements(P);
   if (A !== null) A.avant(P);

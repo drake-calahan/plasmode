@@ -49,7 +49,7 @@ import { E_INIT, E_TB, M, entierEtat, negatifEtat } from '../structures/etat.js'
 import { COUPE } from '../coupe.js';
 import { DONNEES_RIVALES } from '../rivales/donnees.js';
 import { ouverte } from '../monde.js';
-import { aMerci, assiegee, siegeSansBreche } from '../traiter.js';
+import { aMerci, assiegee, choixAttendu, siegeSansBreche } from '../traiter.js';
 import { brancheRendre } from '../rendre.js';
 import { estActeII, declarerActeII, preparerActeII, evaluerActeII, avancementActeII, estimerActeII } from './objectifs-acte2.js';
 
@@ -115,6 +115,17 @@ function organismeDeSouche(monde, s) {
   const O = monde.organismes;
   for (let q = 2; q < O.length; q++) if (O[q] && O[q].etatJ2 && O[q].etatJ2.souche === s) return O[q];
   return null;
+}
+
+// la rivale visée (ou null) est-elle vaincue : partie, sans cellule, épargnée, ou sans cœur vivant
+const vaincue = az => az === null || az.n === 0 || az.etatJ2.epargnee === true || sansCoeur(az);
+/**
+ * (Décision 262) L'objectif du lieu à 0:00, sous l'objectif rivale : 1, la rivale visée est vaincue et l'évaluation (tic ≡ 0) ne l'a pas encore lu ; 2, le joueur a l'un de ses cœurs à sa merci depuis 0:00 (tic `t`) ou avant, et peut
+ * encore choisir ; 0 sinon, et sous tout autre objectif. N'écrit rien.
+ */
+export function objectifAZero(monde, L, t) {
+  const o = L.objectif; if (o === null || o.type !== 'rivale') return 0;
+  const az = organismeDeSouche(monde, o.souche); return vaincue(az) ? 1 : choixAttendu(monde, az.id, t) ? 2 : 0;
 }
 
 /**
@@ -188,7 +199,7 @@ export function evaluerObjectif(monde, L, org) {
     progres = issue === 1 ? 1000 : millièmesRelie(o, tic, tenu);
   } else if (t === 'rivale') {
     const az = organismeDeSouche(monde, o.souche);
-    if (az === null || az.n === 0 || az.etatJ2.epargnee === true || sansCoeur(az)) { issue = 1; progres = 1000; }
+    if (vaincue(az)) { issue = 1; progres = 1000; }
     else progres = milliemesRivale(monde, L, org.id, az);
   } else if (t === 'tenir') {
     // (décision 88 c : avec `apres`, le flocon tenu ne gagne qu'à partir de ce tic ; tenu avant, l'avancement s'arrête à
