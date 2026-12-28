@@ -34,16 +34,19 @@ const MUTATIONS = [
   ['E4', 'une forme emporte aussi une part détachée', BR, 'return pas[i] >= 0 && vu[i] === 0;', 'return vu[i] === 0;', bon],
   ['E5', 'une forme emporte tout ce qui est de son côté', BR, 'if (!reste || vu[j] === 1) boule[j] = 1;\n', 'if (!reste || vu[j] === 1) boule[j] = 1;\n  if (part.loin) return vu[i] === 1;\n', bon],
   // L : qui le demande
-  ['L11', 'dans la loupe, une rivale à l\'aimant n\'est plus en puce', CT, "    if (!sel.candidats.every(c => c.genre === 'structure')) return false;\n", '', bon],
+  ['L11', 'la fiche d\'un bras n\'a pas de puces', CT, 'ouvrirBras(m, w, enPuces(sel, tout, w))', 'ouvrirBras(m, w)', bon],
+  ['L12', 'dans la loupe non plus', CT, 'lireSol(w, echelle, false, selection.candidats).faire()', 'lireSol(w, echelle, false).faire()', bon],
+  ['L14', 'sur le sol, la fiche d\'une forme perd la puce d\'Azur', CT, 'effet(() => ouvrirSous(sx, sy, w, sel, tout))', 'effet(() => ouvrirSous(sx, sy, w, sel))', bon],
+  ['L13', 'la puce d\'une forme oublie de quel côté était le doigt', CT, ' if (C.length > 0) garderSol(w, camera.echelle);', '', bon],
   ['L1', 'au toucher, une forme à l\'aimant passe avant ton bras, comme avant', CT, 'return lireFormes(sx, sy, w, sel, tout) ?? (', 'return (', bon],
-  ['L2', 'à l\'appui long aussi', CT, '    const e = lireFormes(sx, sy, w, sel, sel); if (e !== null) { e.faire(); return true; }   // (T2b-24)\n', '', bon],
+  ['L2', 'l\'appui long ouvre le bras aussi, et plus la forme', CT, "    if (!sel.candidats.some(c => c.genre === 'structure' || c.genre === 'epingleRivale')) return false;", "    const e = lireFormes(sx, sy, w, sel, sel); if (e !== null) { e.faire(); return true; }\n    if (!sel.candidats.some(c => c.genre === 'structure' || c.genre === 'epingleRivale')) return false;", bon],
   ['L3', 'dans la loupe, la forme d\'à côté répond pour la cellule touchée', CT, " && brasSous(w, echelle, selection)) lireSol", " && false) lireSol", bon],
   ['L4', 'dans la loupe, une part détachée compte pour un bras', CT, "const m = celluleDuBras(w, 0); return m >= 0 && relireBras(vue, m % vue.W, Math.floor(m / vue.W)).refus !== 'part' && ", 'const m = celluleDuBras(w, 0); return m >= 0 && ', bon],
   ['L5', 'la croix passe par la loupe', CT, "m, genre === 'croix' ? true : undefined)", 'm)', bon],
   ['L6', 'un flocon à l\'aimant rend le doigt à une forme plus loin', CT, 'const m = brasPres(w, true);', 'const m = brasPres(w);', bon],
   ['L7', 'une part détachée compte pour un bras', CT, ".refus !== 'part' ? m : -1; }", ".refus !== 'x' ? m : -1; }", bon],
   ['L8', 'une épingle à l\'aimant cède aussi à ton bras', CT, "sel.candidats.length === 0 || !sel.candidats.every(", "sel.candidats.length === 0 || !sel.candidats.some(", bon],
-  ['L9', 'sans forme sous le doigt, rien ne s\'ouvre', CT, 'if (q.candidats.length === 0) return effet(() => ouvrirBras(m, w));', 'if (q.candidats.length === 0) return effet(() => {});', bon],
+  ['L9', 'sans forme sous le doigt, rien ne s\'ouvre', CT, 'if (q.candidats.length === 0) return effet(() => ouvrirBras(m, w, enPuces(sel, tout, w)));', 'if (q.candidats.length === 0) return effet(() => {});', bon],
   ['L10', 'une forme à l\'aimant seul n\'est plus en puce', CT, 'ouvrirSous(sx, sy, w, { ...sel, candidats: q.candidats }, tout);', 'ouvrirSous(sx, sy, w, { ...sel, candidats: q.candidats }, { ...sel, candidats: q.candidats });', bon],
 ];
 

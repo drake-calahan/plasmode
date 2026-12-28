@@ -1124,10 +1124,12 @@ export function creerControle({
   // [Appel ici] reste offert. Relu au plus une fois par dizaine de tics
   let brasLu = null, brasCle = '';
   function relireBras(v, x, y) { const cle = `${Math.floor(v.tic / 10)} ${x} ${y}`; if (cle !== brasCle) { brasCle = cle; brasLu = lireBras(v, x, y); } return brasLu; }
-  function ouvrirBras(m, w) {
+  // (T2b-24) `C` : ce que l'aimant tient d'autre là, en puces, comme à la fiche d'une forme : le doigt visait peut-être l'un d'eux (J2-55)
+  function ouvrirBras(m, w, C = []) {
     const x = m % vue.W, y = (m - x) / vue.W, b = relireBras(vue, x, y); if (b.refus === 'part') { dire('corps'); return; }
     const u = Math.floor(w.x), v = Math.floor(w.y), c = vue.proprio[v * vue.W + u] === JOUEUR ? recoudreIci(w, camera.echelle) : cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
-    ouvrirFeuille({ genre: 'branche', x, y }, []); feuille = { ...feuille, ...b, ...(c === null ? null : { sol: { x: u, y: v, cible: c, flocon: -1, proche: true } }) };
+    ouvrirFeuille({ genre: 'branche', x, y }, C.slice(0, PUCES)); if (C.length > 0) garderSol(w, camera.echelle);
+    feuille = { ...feuille, ...b, ...(c === null ? null : { sol: { x: u, y: v, cible: c, flocon: -1, proche: true } }) };
   }
   // (172 b, 1) la rivale d'un glisser douteux, sa peau et la tienne sous le doigt `w` ; null sans doute, ou là où la Morsure est fermée
   const doute = w => (j2 && ouverte('morsure') ? glisserDouteux(vue, w, camera.echelle, aimant()) : null);
@@ -1447,7 +1449,7 @@ export function creerControle({
   // Un toucher hors de toute forme, au point du monde w : l'Appel sur le sol, la tache ou le flocon révélé ; rien dehors, sur
   // un mur, ni sur son corps, sauf sur un flocon révélé : une cellule de son disque, ou le cercle que la lentille dessine
   // (rayon + ½, floconDessine) ; sans l'aimant, qui n'attire que depuis le dehors.
-  function lireSol(w, echelle, croix = false) {
+  function lireSol(w, echelle, croix = false, C = []) {
     const x = Math.floor(w.x), y = Math.floor(w.y);
     if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H)) return effet(() => dire('dehors'));
     const i = y * vue.W + x, p = vue.proprio[i];
@@ -1456,7 +1458,7 @@ export function creerControle({
       // (257) un flocon vide n'appelle plus rien, et tout ton corps relié ouvre la feuille de son bras. Forme d'avant : l'Appel y partait, au milieu d'un trou étroit aussi, et le reste disait « C'est ton corps »
       const c = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w);
       if (c !== null && montre(c)) return lireAppel(c);
-      return lireRecoudre(w) ?? (celluleDuBras(w, 0) < 0 ? effet(() => dire('corps')) : effet(() => ouvrirBras(i, w)));
+      return lireRecoudre(w) ?? (celluleDuBras(w, 0) < 0 ? effet(() => dire('corps')) : effet(() => ouvrirBras(i, w, C)));
     }
     const pres = croix ? -1 : brasPres(w); if (pres >= 0) return effet(() => ouvrirBras(pres, w));   // tout contre un bras, sous un doigt
     return lireAppel(cibleAppel(vue, w.x, w.y, echelle, aimant(), w));
@@ -1482,7 +1484,6 @@ export function creerControle({
     const w = pointVise(camera, sx, sy), sel = j2 ? choisirTout(vue, w, camera.echelle, aimant()) : choisir(vue, w, camera.echelle, aimant());
     const b = sel.candidats.length === 0 ? brasMort(w, Math.max(PORTEE_BRAS, aimant() / camera.echelle)) : null, m = b !== null ? b.y * vue.W + b.x : sel.candidats.length === 0 ? celluleDuBras(w, 0) : -1;
     if (m >= 0 && relireBras(vue, m % vue.W, Math.floor(m / vue.W)).refus !== 'part') { ouvrirBras(m, w); return true; }   // (T2b-1b, 5) un bras fin, sous un doigt ; (257) un bras vivant, sous lui
-    const e = lireFormes(sx, sy, w, sel, sel); if (e !== null) { e.faire(); return true; }   // (T2b-24)
     if (!sel.candidats.some(c => c.genre === 'structure' || c.genre === 'epingleRivale')) return false;   // (T2b-1b) l'épingle d'une rivale : le toucher, sur un flocon, y pose ton Appel
     ouvrirSous(sx, sy, w, sel);
     return true;
@@ -1496,13 +1497,12 @@ export function creerControle({
     if (!j2 || sel.candidats.length === 0 || !sel.candidats.every(c => c.genre === 'structure')) return null;
     const m = brasRelie(w); if (m < 0) return null;
     const q = formesSousLeDoigt(vue, w, camera.echelle, sel.candidats, m, genre === 'croix' ? true : undefined);
-    if (q.candidats.length === 0) return effet(() => ouvrirBras(m, w));
+    if (q.candidats.length === 0) return effet(() => ouvrirBras(m, w, enPuces(sel, tout, w)));
     return effet(() => { if (q.loupe) ouvrirLoupe(sx, sy, q.candidats); else ouvrirSous(sx, sy, w, { ...sel, candidats: q.candidats }, tout); });
   }
-  // dans la loupe, à son échelle : le doigt est-il sur une cellule d'un bras, sans rien d'autre à l'aimant que des formes de ton corps, et sur aucune d'elles ? (une rivale à l'aimant reste en puce, à la fiche de la forme)
+  // dans la loupe, à son échelle : le doigt est-il sur une cellule d'un bras, et sur aucune des formes de ton corps ?
   function brasSous(w, echelle, sel) {
-    if (!sel.candidats.every(c => c.genre === 'structure')) return false;
-    const m = celluleDuBras(w, 0); return m >= 0 && relireBras(vue, m % vue.W, Math.floor(m / vue.W)).refus !== 'part' && formesSousLeDoigt(vue, w, echelle, sel.candidats, m, true).candidats.length === 0;
+    const m = celluleDuBras(w, 0); return m >= 0 && relireBras(vue, m % vue.W, Math.floor(m / vue.W)).refus !== 'part' && formesSousLeDoigt(vue, w, echelle, sel.candidats.filter(c => c.genre === 'structure'), m, true).candidats.length === 0;
   }
   // la cellule de brasPres, si elle tient à un de tes cœurs ; −1 sinon
   // (un flocon ou une tache à l'aimant n'y change rien : la forme passait déjà avant eux, et la fiche du bras a [Appel ici])
@@ -1554,6 +1554,7 @@ export function creerControle({
     for (let k = C.length - 1; k > 0 && C.length > PUCES; k--) if (C[k].genre === 'structure') C.splice(k, 1);
     return C.slice(0, PUCES);
   }
+  const enPuces = (sel, tout, w) => tenirEnPuces([...sel.candidats, ...tout.candidats.filter(q => !sel.candidats.includes(q)), ...cedees(w, camera.echelle, tout.candidats)]);
   function ouvrirLoupe(sx, sy, candidats) {
     const r = LOUPE_RAYON;
     loupe = { x: sx, y: sy, cx: Math.min(Math.max(sx, r), Math.max(r, camera.largeurEcran - r)), cy: Math.min(Math.max(sy, r), Math.max(r, camera.hauteurEcran - r)), rayon: r, facteur: facteurLoupe(camera, j2), candidats: candidats.map(puceDe) };
@@ -1570,7 +1571,7 @@ export function creerControle({
     if (!sansLoupe && genre !== 'croix' && loupeOuverte(sel, camera.echelle)) { ouvrirLoupe(sx, sy, sel.candidats); direCoeurTenu(sel.candidats[0]); return true; }
     if (sel.candidats.length > 0) {
       const c = sel.candidats[0];
-      ouvrirFeuille(c, tenirEnPuces([...sel.candidats, ...tout.candidats.filter(q => !sel.candidats.includes(q)), ...cedees(w, camera.echelle, tout.candidats)])); garderSol(w, camera.echelle);
+      ouvrirFeuille(c, enPuces(sel, tout, w)); garderSol(w, camera.echelle);
       dernierToucher = c.genre === 'epingle' ? { numero: c.numero, x: sx, y: sy, t: instant } : null;   // (S1-1d) deux touchers : d'abord
       direCoeurTenu(c); return true;
     }
@@ -1614,7 +1615,7 @@ export function creerControle({
       if (tranchable(choisi) && ouverte('coupe')) { parer(choisi); return; }   // (215 d)
       if (k !== null) { k.faire(); dernierToucher = null; } else if (r !== null) ouvrirRivale(r, w, echelle, selection.candidats);
       else if ((!choisi || choisi.genre === 'rivale') && toucherDouteux(w, echelle, selection.candidats, false)) return;   // (164 a)
-      else if (j2 && choisi?.genre === 'structure' && brasSous(w, echelle, selection)) lireSol(w, echelle).faire();   // (T2b-24) la cellule touchée, et non la forme d'à côté
+      else if (j2 && choisi?.genre === 'structure' && brasSous(w, echelle, selection)) lireSol(w, echelle, false, selection.candidats).faire();   // (T2b-24) la cellule touchée, et non la forme d'à côté
       else if (choisi) { ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES)); garderSol(w, echelle); direCoeurTenu(choisi); }
       else lireSol(w, echelle).faire();
       return;

@@ -24,6 +24,9 @@ const rendre = (b, c, m) => { assert.equal(b.ctl.bouton('retracter'), true, m); 
 
 test('T2b-24 : le doigt en plein sur un bras ouvre la fiche de ce bras, pas celle d\'une forme à l\'aimant ; [Rétracter] part de la cellule touchée ; aux cinq tailles', () => {
   for (const t of TAILLES) for (const x of [60, 61, 63, 66, 70]) { const b = jouer(t, [x, 52]); assert.equal(resume(b), 'feuille branche', ou(t, x)); rendre(b, [x, 52], ou(t, x)); }
+  // la forme à l'aimant y est en puce, comme à la fiche d'une forme : le doigt la visait peut-être (J2-55). Sa puce l'ouvre, et [Rétracter] y part du bout le plus proche du doigt
+  for (const t of DOIGTS) { const b = jouer(t, [60, 52]); assert.deepEqual(b.etat().feuille.puces.map(p => [p.genre, p.numero]), [['structure', 7]], t[0]); assert.equal(b.ctl.bouton('puce', 0), true); const f = b.etat().feuille; assert.deepEqual([resume(b), f.numero, f.part.x, f.part.y], ['feuille structure', 7, 58, 50], t[0]); }
+  assert.deepEqual(jouer(DOIGTS[0], [70, 52]).etat().feuille.puces, [], 'rien à l\'aimant, aucune puce');
   // la forme elle-même s'ouvre toujours du premier toucher
   for (const t of TAILLES) for (const c of ARTERE.slice(2, -2)) { const b = jouer(t, c); assert.equal(resume(b), 'feuille structure', ou(t, c)); assert.deepEqual([b.etat().feuille.numero, b.etat().feuille.part.x, b.etat().feuille.part.y], [7, ...c]); }
 });
@@ -63,21 +66,23 @@ test('T2b-24 : le doigt en plein sur une forme ouvre la sienne ; une autre, à l
   const pres = { structures: [forme(7, 'tronc', ARTERE), forme(9, 'delta', segment(58, 52, 70, 52))] }; for (const t of DOIGTS) assert.equal(resume(jouer(t, [58, 52], pres)), 'loupe', t[0]);
 });
 
-test('T2b-24 : tout contre un bras, sur le sol, sous un doigt : ce bras, avec [Appel ici], et non une forme à trois cellules de là ; l\'appui long choisit pareil', () => {
+test('T2b-24 : tout contre un bras, sur le sol, sous un doigt : ce bras, avec [Appel ici], et non une forme à trois cellules de là ; l\'appui long, le geste des formes (91 a), ouvre toujours la forme', () => {
   for (const t of DOIGTS) {
     const b = jouer(t, [66, 53]); assert.equal(resume(b), 'feuille branche', t[0]); assert.deepEqual([b.etat().feuille.x, b.etat().feuille.y, b.etat().feuille.sol !== undefined], [66, 52, true]);
     // un flocon à l'aimant n'y change rien : il se demande par [Appel ici]
     const f = jouer(t, [60, 53], { gisements: [F0, F1, { numero: 2, x: 61, y: 55, reste: 200, resteInitial: 200 }] }); assert.equal(resume(f), 'feuille branche', `${t[0]}, flocon`); assert.equal(f.etat().feuille.sol.cible.typeAppel, 'gisement'); assert.deepEqual(f.soumis, []);
-    const l = bancNu({ largeur: t[0], hauteur: t[1], genre: 'doigt', notions: TOUT, monde: scene() }); l.p('bas', l.ecran([61, 52])); for (let k = 0; k < 8; k++) l.attendre(100); assert.equal(resume(l), 'feuille branche', `${t[0]}, appui long`); assert.deepEqual([l.etat().feuille.x, l.etat().feuille.y], [61, 52]); l.p('haut', l.ecran([61, 52]));
+    // plus loin de ton corps, la forme à l'aimant prend encore le doigt, et une rivale y reste en puce : rien n'y change
+    const z = jouer(t, [63, 49], { etrangers: [[66, 50, 2]] }); assert.deepEqual([resume(z), z.etat().feuille.puces.map(p => p.genre)], ['feuille structure', ['structure', 'rivale']], `${t[0]}, le sol`);
+    const l = bancNu({ largeur: t[0], hauteur: t[1], genre: 'doigt', notions: TOUT, monde: scene() }); l.p('bas', l.ecran([61, 52])); for (let k = 0; k < 8; k++) l.attendre(100); assert.equal(resume(l), 'feuille structure', `${t[0]}, appui long`); l.p('haut', l.ecran([61, 52]));
   }
 });
 
-test('T2b-24 : ce qui passait avant passe encore : un flocon montré sous la cellule touchée appelle ; ton cœur, une épingle à l\'aimant gardent leur fiche ; dans la loupe, une rivale reste en puce', () => {
+test('T2b-24 : ce qui passait avant passe encore : un flocon montré sous la cellule touchée appelle ; ton cœur, une épingle à l\'aimant gardent leur fiche ; dans la loupe, ce qui est à l\'aimant reste en puce', () => {
   for (const t of DOIGTS) {
     const g = jouer(t, [61, 52], { gisements: [F0, F1, { numero: 2, x: 61, y: 52, reste: 200, resteInitial: 200 }] }); assert.deepEqual(g.soumis.map(c => [c.type, c.typeAppel]), [['appeler', 'gisement']], t[0]);
     assert.equal(resume(jouer(t, [55, 52])), 'feuille coeur', t[0]); assert.equal(resume(jouer(t, [61, 52], { epingles: [{ numero: 3, x: 61, y: 51, t0: 100 }] })), 'feuille epingle', t[0]);
-    // dans la loupe, une rivale à l'aimant : la fiche de la forme, comme avant, où la rivale est en puce ; celle du bras n'en a pas
-    const r = jouer(t, [58, 52], { etrangers: [[57, 53, 2]] }); assert.equal(resume(r), 'loupe', t[0]); dedans(r, [58.4, 52.02]); assert.deepEqual([resume(r), r.etat().feuille.puces.map(p => p.genre)], ['feuille structure', ['structure', 'rivale']], t[0]);
+    // dans la loupe, la forme et une rivale à l'aimant restent en puce, à la fiche du bras
+    const r = jouer(t, [58, 52], { etrangers: [[57, 53, 2]] }); assert.equal(resume(r), 'loupe', t[0]); dedans(r, [58.4, 52.02]); assert.deepEqual([resume(r), r.etat().feuille.puces.map(p => p.genre)], ['feuille branche', ['structure', 'rivale']], t[0]);
   }
 });
 
@@ -94,6 +99,7 @@ test('T2b-24 : ce qu\'une forme emporte, lu à l\'écran : ses cellules du côt�
   const D = [{ genre: 'structure', rang: 0, distance: 0 }]; assert.deepEqual(formesSousLeDoigt(v, { x: 53.5, y: 52.5 }, 4, D, i([53, 52])), { candidats: D, loupe: false });
 });
 
-test('T2b-24 : une part détachée, à côté d\'une forme : l\'appui long ouvre toujours la forme, elle n\'est sur aucun bras', () => {
-  for (const t of DOIGTS) { const l = bancNu({ largeur: t[0], hauteur: t[1], genre: 'doigt', notions: TOUT, monde: scene({ corps: [...goutte(52, 52), ...BRAS, ...ARTERE, [61, 44], [60, 44]] }) }); l.p('bas', l.ecran([61, 44])); for (let k = 0; k < 8; k++) l.attendre(100); assert.equal(resume(l), 'feuille structure', t[0]); l.p('haut', l.ecran([61, 44])); }
+test('T2b-24 : une part détachée, à côté d\'une forme : le toucher et l\'appui long ouvrent toujours la forme, elle n\'est sur aucun bras', () => {
+  const part = { corps: [...goutte(52, 52), ...BRAS, ...ARTERE, [61, 44], [60, 44]] }; for (const t of DOIGTS) assert.equal(resume(jouer(t, [61, 44], part)), 'feuille structure', t[0]);
+  for (const t of DOIGTS) { const l = bancNu({ largeur: t[0], hauteur: t[1], genre: 'doigt', notions: TOUT, monde: scene(part) }); l.p('bas', l.ecran([61, 44])); for (let k = 0; k < 8; k++) l.attendre(100); assert.equal(resume(l), 'feuille structure', t[0]); l.p('haut', l.ecran([61, 44])); }
 });

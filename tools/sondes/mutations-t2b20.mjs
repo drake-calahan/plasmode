@@ -59,7 +59,7 @@ const MUTATIONS = [
   ['B4', 'toucher un moignon rétracte le bras qui le porte', BR, '(s !== c && n > BOUT_MAX) || ', '', regle],
   ['B5', 'le bout d\'un bras ne se rétracte pas', BR, 's = m;', 's = -1; break;', regle],
   ['B6', 'il prend aussi ce qui est plus près du cœur', BR, 'vu[j] === 0 && pas[j] >= p && ouvert', 'vu[j] === 0 && pas[j] >= p - 6 && ouvert', regle],
-  ['B7', 'un bras vivant touché dit « C\'est ton corps »', CT, "(celluleDuBras(w, 0) < 0 ? effet(() => dire('corps')) : effet(() => ouvrirBras(i, w)));", "effet(() => dire('corps'));", bras],
+  ['B7', 'un bras vivant touché dit « C\'est ton corps »', CT, "(celluleDuBras(w, 0) < 0 ? effet(() => dire('corps')) : effet(() => ouvrirBras(i, w, C)));", "effet(() => dire('corps'));", bras],   // (motif refondu, T2b-24)
   ['B8', 'tout contre un bras, un doigt pose un Appel', CT, 'const pres = croix ? -1 : brasPres(w);', 'const pres = -1;', bras],
   ['B9', 'dans un grand lieu, à 4 px d\'un bras, un doigt pose un Appel', CT, 'Math.max(PORTEE_BRAS, PRES_BRAS / camera.echelle)', 'PORTEE_BRAS', bras],
   ['B10', 'à côté d\'un bras, l\'aimant mène à un flocon vide', CT, 'const g = c !== null ? gisementDe(vue, c.y * W + c.x) : -1, vide', 'const g = c !== null && gisementDe(vue, y * W + x) >= 0 ? gisementDe(vue, c.y * W + c.x) : -1, vide', bras],
