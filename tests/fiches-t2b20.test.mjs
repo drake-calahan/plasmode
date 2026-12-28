@@ -122,6 +122,14 @@ test('254 b 1 : une fiche s\'ouvre par le haut, même après une autre que le do
   p.image(COEUR, FICHES.coeur); assert.equal(f.scrollTop, 0, 'une autre'); f.scrollTop = 70; p.image({ feuille: null }, FICHES.coeur); p.image(COEUR, FICHES.coeur); assert.equal(f.scrollTop, 0, 'rouverte');
 });
 
+// (vu sur la vraie page, à la réunion avec T3-5) Une fiche qui couvre la rangée relève la pause d'une règle plus précise que celle de la garde : pendant la demi-seconde, la garde prenait la pause. Ici, la règle que le navigateur choisit
+test('254 b 1 : la garde d\'un second toucher ne prend pas la pause, même sous une fiche qui couvre la rangée', () => {
+  const poids = s => (s.match(/\.[a-zA-Z]|\[/g) ?? []).length, regles = [...STYLE.matchAll(/^(\.hud[^{}\n]*) > \.temps \{ z-index: (\d+); \}/gm)].map(m => ({ sel: m[1], z: Number(m[2]) }));
+  const choisie = (haute, garde) => regles.filter(r => (haute || !r.sel.includes('data-fiche="haute"')) && (garde || !r.sel.includes('data-garde="1"'))).reduce((a, r) => (a === null || poids(r.sel) >= poids(a.sel) ? r : a), null)?.z ?? 0;
+  const p = page([390, 844], BARRES.contact); p.image(ETATS.feuille, FICHES.epingle); p.image(ETATS.fantome, BOITES.at(-2)[2], DEVIS); const garde = Number(/z-index:(\d+)/.exec(p.un('feuille-garde').style.cssText)[1]);
+  assert.ok(regles.length >= 2); assert.ok(garde > choisie(true, false), 'sans la garde, elle est sous elle'); for (const haute of [false, true]) assert.ok(choisie(haute, true) > garde, `${haute ? 'une fiche haute' : 'une fiche basse'} : ${choisie(haute, true)} contre ${garde}`);
+});
+
 test('254 b 1 : au portrait, un devis prend la place de la fiche dont il vient ; un second toucher au même endroit, dans la demi-seconde, n\'atteint pas [Confirmer]', () => {
   const p = page([390, 844], BARRES.contact), garde = () => p.un('feuille-garde'); const avant = p.image(ETATS.feuille, FICHES.epingle).F; const r = p.image(ETATS.fantome, BOITES.at(-2)[2], DEVIS), z = zoneFantome(p.d, { x: 0, y: 0, l: 0, h: 0 });
   assert.equal(p.un('hud').getAttribute('data-devis'), '1'); assert.match(STYLE, /\.hud\[data-devis="1"\] > \.feuille-j2\[data-forme="portrait"\] \{ display: none; \}/); assert.deepEqual([z.y, z.h], [r.F.y, r.F.h], 'la place que tout l\'écran lit');
