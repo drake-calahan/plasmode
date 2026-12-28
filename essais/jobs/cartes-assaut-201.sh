@@ -1,0 +1,6 @@
+cat > tools/sondes/cartes-tmp.mjs <<'FIN_JS'
+await import('../../tests/aides/contact-avant-253.mjs');
+const { jouer, juger } = await import('./verite-194.mjs');
+const [plan, a, b] = process.argv.slice(2); for (let g = +a; g <= +b; g++) { const p = jouer(plan, g), F = p.faits; console.log(JSON.stringify({ plan, g, faux: juger(p).length, carte: p.carte, vaines: F.vaines.slice(-4), k: F.pas[F.faim.lastIndexOf(0) + 1] })); }
+FIN_JS
+mkdir -p out; seq 201 240 | xargs -P 4 -I{} bash -c 'node tools/sondes/cartes-tmp.mjs assaut {} {} > out/l-{}.txt'; cat out/l-*.txt > out/c-e2-cartes-assaut-201.jsonl; wc -l out/c-e2-cartes-assaut-201.jsonl
