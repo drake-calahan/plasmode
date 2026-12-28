@@ -2,12 +2,14 @@
 //   hate   : 'jamais' (le témoin) ; 'utile' : sans Appel libre, quand son plan, l'écran qu'il suit ou des ciseaux annoncés lui demandent un geste, il hâte l'Appel qui revient le plus tôt, si le Trésor affiché
 //            le paie, REACTION tics après l'avoir vu ; et la plaie qui ferme la pointe d'un de ses bras ; 'toujours' : il hâte dès qu'il peut payer, qu'il en ait besoin ou non ;
 //   pousse : 'plein' : la Poussée sur le bras le plus loin de son Appel, quand « Trésor plein » s'affiche ; 'debut' : la même dès qu'elle s'allume, dans les trente premières secondes (« pres » en plus : sur le bras le plus près du sien) ;
+//            « juste » en plus : le bouton dit vrai (le point 2 de 260 b, à faire) : il ne s'allume que si la règle accepterait (pousseeUtile, en attendant que l'écran le porte) ;
 //   plaie  : false : il ne hâte jamais une plaie.
 import { soumettreJoueur } from '../../src/jeu/partie.js';
 import { jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coupeAnnoncee, parade } from '../../src/interface/parer.js';
 import { traitQuiAffame } from '../../src/interface/coupe-proposee.js';
 import { refusPoussee } from '../../src/interface/offre.js';
+import { pousseeUtile } from '../../src/logique/poussee.js';
 import { lireTresor, distancesCorps } from '../../src/interface/vue-ecran.js';
 import {
   EJ_LARGEUR, JJ_ETAT, JJ_FIN, JJ_CAUSE, JJ_PREMIERE, JJ_LIGNES, JE_PREMIER, JE_LARGEUR, JE_X, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, CO_LIGNES, CO_LARGEUR, CO_X, MC_LARGEUR, CI_PREMIERE, CI_LIGNES,
@@ -50,15 +52,18 @@ export function plaieQuiFerme(v) {
 export function creerHater(source, { hate = 'jamais', pousse = null, plaie = true } = {}, { memoire = {}, propositions = [] } = {}) {
   const cent = source?.hater ?? null, sansAppel = source?.pousseeLibre === 1, prix = reste => cent * reste / 1000, seuil = source?.tresorMinJoueur ?? 5;
   let P = null, vu = null, vuP = null, dernierP = -Infinity, D = new Int32Array(0), plaieIci = null, lameVeut = false, poussable = null;
-  const m = { tics: 0, plein: 0, sansAppel: 0, pleinSans: 0, liees: 0, riches: 0, plaies: 0, payable: null, hates: [], poussees: [], depenseHate: 0, tresor: [], rev: 0 }, refus = {};
+  const m = { tics: 0, plein: 0, sansAppel: 0, pleinSans: 0, liees: 0, riches: 0, plaies: 0, payable: null, hates: [], poussees: [], depenseHate: 0, tresor: [], rev: 0, choix: [0, 0, 0], choixPlein: [0, 0, 0], choixSans: [0, 0, 0], premier: [null, null] }, refus = {};
   const envoyer = c => { soumettreJoueur(P, c); };
   // la Poussée allumée (son bouton dit oui) sur le bras le plus loin de son Appel ; sans Appel libre, si le lieu la rend sans Appel
+  let vraies = 0;   // les Poussées que la règle accepterait à cet instant (la mesure des choix, et le bouton qui dit vrai)
+  const accepte = n => { const org = P.monde.organismes[JOUEUR], e = org.etat.intentions.find(q => q.n === n); return e !== undefined && pousseeUtile(P.monde, org, e); };
   function aPousser(v) {
-    let mieux = null, d = 0; if (D.length !== v.N) D = new Int32Array(v.N);
+    vraies = 0; let mieux = null, d = 0; if (D.length !== v.N) D = new Int32Array(v.N);
     let calcule = false;
     for (let r = 0; r < EP_LIGNES; r++) {
       const b = r * EP_LARGEUR, n = v.epingles[b + EP_NUMERO]; if (n === VIDE) continue;
       const non = refus1(v, n); if (non !== 0) continue;
+      if (P !== null) { const oui = accepte(n); if (oui) vraies++; else if (pousse !== null && pousse.includes('juste')) continue; }
       if (!calcule) { distancesCorps(v, D); calcule = true; }
       const e = D[v.epingles[b + EP_Y] * v.W + v.epingles[b + EP_X]]; if (mieux === null || (pousse !== null && pousse.includes('pres') ? e < d : e > d)) { mieux = n; d = e; }
     }
@@ -81,12 +86,15 @@ export function creerHater(source, { hate = 'jamais', pousse = null, plaie = tru
     voir(v) {
       const r = coeurJ(v), T = r < 0 ? { t: 0, plein: false } : lireTresor(v, r), tresor = T.t, plein = T.plein, libres = jetonsLibres(v), dix = v.tic % 10 === 0;
       const C = comptes(v), payables = cent === null ? [] : C.filter(c => c.reste >= COURT && prix(c.reste) <= tresor);
-      if (dix) { plaieIci = plaieQuiFerme(v); lameVeut = libres === 0 && hate === 'utile' && memoire.trait === true && traitQuiAffame(v) !== null; poussable = tresor >= seuil && (libres > 0 || sansAppel) ? aPousser(v) : null; }
+      if (dix) { plaieIci = plaieQuiFerme(v); lameVeut = libres === 0 && hate === 'utile' && memoire.trait === true && traitQuiAffame(v) !== null; vraies = 0; poussable = tresor >= seuil && (libres > 0 || sansAppel) ? aPousser(v) : null; }
       const plaiePaye = cent !== null && plaie && plaieIci !== null && plaieIci.reste >= COURT_PLAIE && prix(plaieIci.reste) <= tresor;
       m.tics++; if (plein) m.plein++; if (libres === 0) m.sansAppel++; if (plein && libres === 0) m.pleinSans++; if (plaieIci !== null) m.plaies++;
       const depense = payables.length > 0 || plaiePaye || poussable !== null;
       if (libres === 0 && !depense) { m.liees++; if (plein) m.riches++; }
       if (depense && m.payable === null) m.payable = v.tic;
+      // les choix vrais de l'instant : les Poussées que la règle accepterait, les comptes à rebours qu'il peut payer, la plaie
+      const nc = Math.min(2, vraies + payables.length + (plaiePaye ? 1 : 0)); m.choix[nc]++; if (plein) m.choixPlein[nc]++; if (libres === 0) m.choixSans[nc]++;
+      if (nc >= 1 && m.premier[0] === null) m.premier[0] = v.tic; if (nc >= 2 && m.premier[1] === null) m.premier[1] = v.tic;
       if (v.tic % 100 === 0) m.tresor.push(tresor);
       // hâter
       if (cent !== null && hate !== 'jamais') {
