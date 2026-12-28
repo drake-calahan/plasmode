@@ -14,7 +14,7 @@ import {
   BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE, TJ_ETAT, TJ_X, TJ_Y, TJ_LARGEUR, ETATS_TRAJET,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
-import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste, coeurCoupe, soucheMontree } from './vue-ecran.js';
+import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste, coeurCoupe, soucheDe, soucheMontree } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets, ARRET_COUPE } from './arret.js';
 import { creerFils } from './fil-coupe.js';
@@ -343,7 +343,6 @@ export function creerRessenti(lieu = null) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * vue.W + dx, o = vue.proprio[j]; if (o > JOUEUR && o <= SO_LIGNES) n += estReste(vue, j) ? 1 : -1; }
     return n > 0;
   }
-  const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return soucheMontree(vue); };
   // une rivale que le joueur a vue et qui n'a plus une cellule : une croix là où était la dernière, une fois. Dévorée ou épargnée par
   // le joueur, fusionnée : la feuille, le carnet et la carte de fin le disent déjà
   function finsRivales(vue, neuve) {

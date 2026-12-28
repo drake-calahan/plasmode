@@ -12,7 +12,7 @@
 import { COULEURS_LAME, tracerTraitLame } from './trace-lame.js';
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, soucheMontree, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurCoupe, suitCoeur } from './vue-ecran.js';
+import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, soucheDe, soucheMontree, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurCoupe, suitCoeur } from './vue-ecran.js';
 import { insecable } from './textes/typographie.js';
 import { partFrontCommun } from './textes/acte2.js';
 import { motEpingleRivale, motPoussee, aPoussee, boitesAnnonces } from './annonces.js';
@@ -22,9 +22,9 @@ import {
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_TRESOR, REPU_PROVISOIRE, CM_PAS, CM_PREMIER, CM_LARGEUR, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, PAS_X, PAS_Y, PAS_PAR_ENTIER,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, BI_SURPLUS, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
-  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
+  CP_SAT, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
-import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, COEUR_ATTEND, COEUR_ATTEND_COURT, COEUR_COUPE, COEUR_COUPE_COURT, aFaim, COEUR_SANS_SUCRE, COEUR_PEU, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
+import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteColonie, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, COEUR_ATTEND, COEUR_ATTEND_COURT, COEUR_COUPE, COEUR_COUPE_COURT, aFaim, COEUR_SANS_SUCRE, COEUR_PEU, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, etiquetteRivale, coeurDe, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
@@ -69,7 +69,7 @@ const MOTS_ORDRE = [], MOTS_ORDRE_COURTS = [];
 const motOrdre = pas => (MOTS_ORDRE[pas] ??= etiquetteOrdre(pas)), motOrdreCourt = pas => (MOTS_ORDRE_COURTS[pas] ??= ordreCourt(pas));
 const TEXTE_FAIM = etiquetteFaim(''), TEXTE_CHERCHE = etiquetteFaim('', false), TEXTE_FAIM_VERS = etiquetteFaim('corps'), TEXTE_PART_VERS = etiquetteFaim('corps', false);
 // les restes et les débits de la lentille Flux, écrits d'avance jusqu'à 4 095 S
-const RESTES = tableEntiers(etiquetteReste, 4095, GI_LIGNES), DEBITS = tableEntiers(etiquetteDebit, 4095, TR_LIGNES);
+const RESTES = tableEntiers(etiquetteReste, 4095, GI_LIGNES), COLONIES = tableEntiers(etiquetteColonie, 511, GI_LIGNES), DEBITS = tableEntiers(etiquetteDebit, 4095, TR_LIGNES);
 
 function travail(sortie) {
   let t = TRAVAUX.get(sortie);
@@ -127,11 +127,11 @@ function etiquettesDans(vue, camera, mesurer, t) {
   const posees = t.etiquettes.posees, cachees = t.etiquettes.cachees, L = camera.largeurEcran, H = camera.hauteurEcran;
   let np = 0, nc = 0;
   t.nEtiquettes = 0;
-  const G = vue.gisements;
+  const G = vue.gisements, R = vue.retenue;   // (lot T3-6) une colonie se compte en P
   for (let r = 0; r < GI_LIGNES; r++) {
     const b = r * GI_LARGEUR;
     if (G[b + GI_NUMERO] < 0) continue;
-    const e = etiquetteDans(t, camera, mesurer, 'gisement', RESTES(Math.round(G[b + GI_RESTE]) | 0, r), 2 * G[b + GI_X] + 1, 2 * G[b + GI_Y] + 1);
+    const e = etiquetteDans(t, camera, mesurer, 'gisement', (R !== undefined && R[r * RE_LARGEUR + RE_COLONIE] >= 0 ? COLONIES : RESTES)(Math.round(G[b + GI_RESTE]) | 0, r), 2 * G[b + GI_X] + 1, 2 * G[b + GI_Y] + 1);
     if (visibleDans(e, L, H)) posees[np++] = e; else t.nEtiquettes--;
   }
   const C = vue.coeurs;
@@ -893,12 +893,7 @@ const etroit = camera => camera.j2 === true && estPortrait(camera) && !(camera.p
 // contour de leur face, les autres un contour plein
 const SOLIDITE_REDUITE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle];
 const SOLIDITE_COMPLETE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle, TYPES_STRUCTURE.charniere, TYPES_STRUCTURE.isthme];
-// la souche de l'organisme `org` (champ des souches) ; 0 s'il n'y est pas
-export function soucheDe(vue, org) {
-  const S = vue.souches;
-  for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE] | 0;
-  return 0;
-}
+export { soucheDe };
 // une épingle du joueur est-elle sur la cellule (x, y) ?
 function sousEpingle(vue, x, y) {
   const P = vue.epingles;

@@ -1014,7 +1014,7 @@ export function creerSignes() {
       if (o.genre === 'part') { const q = partDe(o); return q === null || q.mien ? 0 : soucheDe(vue, q.org); }
       if (o === griseVue) return soucheDe(vue, vue.proprio[o.wy * vue.W + o.wx]);
       if (o.genre === 'ordreAzur') { epinglesRivales(vue, annonces); for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; if (l.x === o.wx && l.y === o.wy) return soucheDe(vue, l.org); } }
-      return (o.org > 0 ? soucheDe(vue, o.org) : 0) || SOUCHE_AZUR;
+      return (o.org > 0 ? soucheDe(vue, o.org) : 0) || soucheMontree(vue);   // (lot T3-6 ; forme d'avant : Azur)
     },
     /** Ce que dit un signe de `premiers` : la phrase de la souris ; null s'il ne montre plus ce que le monde dit maintenant. */
     phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === odeur ? phraseOdeur(odeur.prise) : o === repasVu ? (filetDit(vue) ? PHRASE_REPAS : null) : o === murVu ? MESSAGES_GESTE.mur : o === griseVue ? resteLa(o.wx, o.wy) : o.genre === 'secondCoeur' && !change(o) ? BULLE_SECOND : change(o) ? null : phraseDe(o)),

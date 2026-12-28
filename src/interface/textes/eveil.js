@@ -241,6 +241,8 @@ export function dixieme(x) {
 export const etiquetteDebit = debit => entier(debit);
 /** Le reste d'un gisement révélé, écrit sur son centre. */
 export const etiquetteReste = reste => `${entier(reste)} S`;
+/** (Lot T3-6) Celui d'une colonie, en P (forme d'avant : « 87 S » sur la carte, « 87 P » dans sa fiche). */
+export const etiquetteColonie = reste => `${entier(reste)} P`;
 /** Le Revenu du dernier pouls près du cœur, suivi de « repu » tant que le cœur l'est. */
 export const etiquetteRevenu = (revenu, repu) => `${signe(rnd(revenu))} S${repu ? ` ${ETIQUETTES.repu}` : ''}`;
 

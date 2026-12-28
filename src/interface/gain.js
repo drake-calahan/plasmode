@@ -8,14 +8,14 @@
 import {
   JOUEUR, VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, CE_M, CE_LARGEUR, CO_X, CO_Y, CO_TRESOR, CO_LARGEUR, CO_LIGNES,
   BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RUPTURE, EP_NUMERO, EP_X, EP_Y,
-  EP_TYPE, EP_LARGEUR, EP_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, CONTACT_SANS_PERTE, CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR,
+  EP_TYPE, EP_LARGEUR, EP_LIGNES, SO_NUMERO, SO_LARGEUR, SO_LIGNES, CONTACT_SANS_PERTE, CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR,
   CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE, AN_GENRE, AN_T_EFFET, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, PP_PAYE, JE_LIBRES,
 } from './lecteur-trame.js';
 import { classeDe, rnd } from './textes/eveil.js';
 import { ligneAutodigestion } from './textes/acte2.js';
 import { corpsMarque } from './route.js';
 import { nombreEpingles } from './numeros.js';
-import { estReste, lireTresor } from './vue-ecran.js';
+import { estReste, lireTresor, soucheDe } from './vue-ecran.js';
 import {
   ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, TOUT_AU_BORD, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, COLONIE, COTES, NOMS_REVENU,
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
@@ -71,7 +71,6 @@ export function creerGain({ flocons: lieu = null } = {}) {
     modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
   }
   const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
-  const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE] | 0; return 0; };
   const octant = (dx, dy) => (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
   // la ligne du champ 7 du flocon `numero`, ou − 1
   function ligneDe(G, numero) { for (let r = 0; r < GI_LIGNES; r++) if (G[r * GI_LARGEUR + GI_NUMERO] === numero) return r * GI_LARGEUR; return -1; }

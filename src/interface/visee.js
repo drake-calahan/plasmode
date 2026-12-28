@@ -3,10 +3,10 @@
 // le doigt posé sur le bleu, à côté de la cellule, donnait un Appel. Une rivale se vise là où on la voit. Une seule fonction le
 // décide, lue par le glisser (Morsure), par le ruban qui l'annonce et par le toucher (sa feuille) : l'écran ne peut pas annoncer
 // une chose et en faire une autre. Fonctions pures, sans état ni navigateur.
-import { gisementDe, tacheDe, estReste, coeurAzur } from './vue-ecran.js';
+import { gisementDe, tacheDe, estReste, coeurAzur, soucheDe } from './vue-ecran.js';
 import { floconDessine, cibleAppel, RAYON_EPINGLE } from './selection.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
-import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, IA_GENRE, IA_LARGEUR, GENRES_INTENTION, ME_ORG, ME_FIN, ME_ATTAQUANT, ME_LIGNES, MC_LARGEUR } from './lecteur-trame.js';
+import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, IA_GENRE, IA_LARGEUR, GENRES_INTENTION, ME_ORG, ME_FIN, ME_ATTAQUANT, ME_LIGNES, MC_LARGEUR } from './lecteur-trame.js';
 
 /**
  * La demi-largeur d'un fil d'une rivale telle que la peau la dessine, en cellules : jusqu'à cette distance d'une de ses cellules
@@ -256,9 +256,4 @@ export function appelDuSol(vue, sol) {
 export function refusCouvert(vue, org) {
   return REFUS_ECRAN.couvert + soucheDe(vue, org);
 }
-/** La souche (champ 23) de l'organisme `org` ; son numéro sans sa ligne. */
-export function soucheDe(vue, org) {
-  const S = vue.souches;
-  for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE];
-  return org;
-}
+export { soucheDe };
