@@ -570,13 +570,13 @@ export function celluleAzur(vue) { const i = coeurAzur(vue); return i >= 0 ? i :
  */
 export const soucheMontree = vue => (vue.rivale !== undefined && vue.rivale[RI_SOUCHE] > 0 ? vue.rivale[RI_SOUCHE] : SOUCHE_AZUR);
 /**
- * La souche de l'organisme `org` (champ 23) ; celle de la rivale dont parle l'écran tant que la liste ne le connaît pas (lot T3-6) ; 0 pour ton corps, ou personne. Forme d'avant : quatre copies, qui finissaient par le numéro
+ * La souche de l'organisme `org` (champ 23) ; celle de la rivale dont parle l'écran tant que la liste ne connaît ni lui ni elle (lot T3-6) ; 0 pour ton corps, personne, ou une autre rivale pas encore nommée. Forme d'avant : quatre copies, qui finissaient par le numéro
  * de l'organisme, par 0, lu « Azur », ou par Azur : à Carmin, « Ordre d'Azur » et « Cœur d'Azur. Cœur de Carmin. ».
  */
 export function soucheDe(vue, org) {
-  const S = vue.souches;
-  for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE] | 0;
-  return org > JOUEUR ? soucheMontree(vue) : 0;
+  const S = vue.souches, montree = soucheMontree(vue); let ailleurs = false;
+  for (let r = 0; S && r < SO_LIGNES; r++) { const n = S[r * SO_LARGEUR + SO_NUMERO], s = S[r * SO_LARGEUR + SO_SOUCHE] | 0; if (n === org) return s; if (n > JOUEUR && s === montree) ailleurs = true; }
+  return org > JOUEUR && !ailleurs ? montree : 0;
 }
 /**
  * (Décision 162 e) La cellule du cœur d'Azur, dès qu'il est vu (champ 51), ou −1 : l'anneau, la bulle et le toucher d'Azur vont à lui,
