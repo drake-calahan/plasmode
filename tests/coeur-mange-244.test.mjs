@@ -3,6 +3,7 @@
 // (proposer-lame-221), il ne passe pas sur ton corps quand il peut l'éviter, la carte de lecture de son cœur se pose contre lui, et la ligne de la Lame dit le geste et ses deux prix.
 // Décision 246 (§ 0.128) : le second test, 32 sur 32, et une phrase encore.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs.
+import './aides/contact-avant-266.mjs';   // (décision 266 : les parties qu'il rejoue ont été vues sur le lieu d'avant, sans [Hâter], le Trésor à 0)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

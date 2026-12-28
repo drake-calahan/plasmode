@@ -7,6 +7,7 @@
 //   3. « en sauve 3 à toi » (181 d) : l'aperçu ôte ce qui mourrait sans l'acte (172 c) ; il dit maintenant ce que l'acte garde en vie.
 //   4. [D'abord] prévient que les autres bras ralentiront (tools/sondes/dabord-194.mjs : 311 fois sur 313 quand l'autre épingle recevait 20 pointes ou plus).
 // Mutations : tools/sondes/mutations-t2b3b.mjs.
+import './aides/contact-avant-266.mjs';   // (décision 266 : les parties qu'il rejoue ont été vues sur le lieu d'avant, sans [Hâter], le Trésor à 0)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

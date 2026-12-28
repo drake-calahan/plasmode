@@ -64,7 +64,7 @@ const MUTATIONS = [
   ['B13', 'la carte d\'une autre souche passe pour la tienne', GA, 'type === EVENEMENTS.expression && E[b + EV_A1] === JOUEUR', 'type === EVENEMENTS.expression', dits],
   ['B14', 'au pouls d\'après, ce qu\'il a pris passe pour du sucre bu', GA, 'if (a.frappe || b.frappe) return', 'if (a.frappe) return', dits],
   ['B15', 'au pouls du scalpel, « tes S gagnés restent dans ton corps »', GA, 'if (suite && !a.frappe && a.s', 'if (suite && a.s', dits],
-  ['B16', 'un prélèvement compte pour toujours', GA, 'phi = 0; frappe = false; pousse', 'phi = 0; pousse', dits],
+  ['B16', 'un prélèvement compte pour toujours', GA, 'hate = 0; frappe = false; pousse', 'hate = 0; pousse', dits],
   ['B17', 'au pouls du scalpel, le corps ne fait que grandir ou maigrir', GA, 'etatGain(E.grandit, n) : etatGain(E.epaissit)) : etatGain(m < -NEUTRE ? E.maigrit : E.tient)', 'etatGain(E.grandit, n) : etatGain(E.tient)) : etatGain(E.maigrit)', dits],
   ['B18', 'il tient avec des cellules de moins', GA, 'm < -NEUTRE || (n < 0 && m < 0) ?', 'm < -NEUTRE ?', dits],
   // C : la ligne du Trésor (194 a)
