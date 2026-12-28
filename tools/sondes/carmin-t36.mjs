@@ -7,6 +7,7 @@
 //   coupes : une par coupe annoncée, { t, x, y, sort, libres, touches, refus, perdues, stock } ;
 //     sort     'lame' : sa Lame l'a fait tomber ; 'seule' : tombée sans lui ; 'coupe' : elle est partie ; 'attend' : la partie finit avant ;
 //     libres   ses Appels libres au tic de l'annonce ; touches : ce que l'écran répond à son toucher, [tic, raison], 0 si la Lame part ; refus : la Lame est partie et le jeu l'a refusée ;
+//     vise     ce que la coupe annoncée séparerait de son cœur, au tic de l'annonce : 'colonie', 'flocon', 'pont' (deux des siens ou plus d'un coup), 'rien' (un bras qui ne tient rien), et combien de cellules ;
 //     perdues  de combien baissent ses cellules reliées au cœur dans les trois pouls qui suivent (au plus bas) ; stock : de même pour le P que l'Objectif compte ;
 //   raids : les siens, [tic, issue] ; ruptures : par cause, [combien de tics avec rupture, cellules reliées perdues au tic même] ;
 //   enDeux : une par fois où une colonie qu'il touche sort du corps que l'Objectif compte, [colonie, tic, tic du retour ou 0, cause] : 'coupe', la sienne à elle ; 'contact', usée ; 'faim', un arc sans sucre ;
@@ -34,14 +35,23 @@ const APRES = 180, JOUEUR = 1, r1 = x => Math.round(10 * x) / 10;
 const reliees = m => { let n = 0; const O = m.organismes[JOUEUR]; if (!O) return 0; for (let a = 0; a < O.n; a++) if (m.tDelie[O.liste[a]] < 0) n++; return n; };
 // (ses flocons de sucre : ceux dont il touche trois cases et où il reste du sucre)
 const tenus = (m, o) => { const n = new Array(7).fill(0); for (const i of m.organismes[o]?.liste.subarray(0, m.organismes[o].n) ?? []) { const g = m.gisement[i]; if (g > 0 && g <= 7 && m.reserve[0][i] > 0) n[g - 1]++; } return n.filter(q => q >= 3).length; };
+// (ce que perdrait le joueur si le trait x, y → x1, y1 partait maintenant : ses cases reliées à son premier cœur, sans celles du trait)
+function viser(m, l) {
+  const O = m.organismes[JOUEUR], L = m.L, u = l.x1 - l.x, v = l.y1 - l.y, d = u * u + v * v, sous = i => { const x = i % L, y = (i - x) / L, t = d > 0 ? Math.max(0, Math.min(1, ((x - l.x) * u + (y - l.y) * v) / d)) : 0; return (x - l.x - t * u) ** 2 + (y - l.y - t * v) ** 2 <= 2.25; };
+  const marche = sauf => { const h = O.etat.coeurs[0]?.cellule ?? -1, vu = new Set(); if (h < 0 || (sauf && sous(h))) return vu; const f = [h]; vu.add(h); for (const i of f) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const j = i + b * L + a; if (m.proprio[j] === JOUEUR && !vu.has(j) && !(sauf && sous(j))) { vu.add(j); f.push(j); } } return vu; };
+  const avant = marche(false), apres = marche(true), n = new Map(); for (const i of avant) { const g = m.gisement[i]; if (g > 0 && m.etat.gisements[g].reste > 0) { const q = n.get(g) ?? [0, 0]; q[0]++; if (apres.has(i)) q[1]++; n.set(g, q); } }
+  const perdus = [...n].filter(([, q]) => q[0] >= 3 && q[1] < 3).map(([g]) => g - 1), C = perdus.filter(g => g >= T34.C1);
+  return [perdus.length >= 2 ? 'pont' : C.length > 0 ? 'colonie' : perdus.length > 0 ? 'flocon' : 'rien', avant.size - apres.size];
+}
 const compte = m => (m.organismes[JOUEUR] ? stockCompte(m, m.organismes[JOUEUR], T34.P_) : 0);
+const vises = (m, e) => { const l = m.organismes[2].etatJ2.telegraphes.find(q => q.genre === 6 && q.x === e.x && q.y === e.y); return l === undefined ? null : viser(m, l); };
 /** Une partie, lue tic par tic : sa ligne. */
 export function lirePartie(joueur, place, jeu, graine, { duree = null } = {}) {
   const p = placeDe(place), coupes = [], ruptures = {}, fil = [], enDeux = [], seconds = [], hors = new Map(); let avant = 0, derniere = ['mort', -999];
   const voirChaque = (P, m, ev) => {
     const n = reliees(m), s = ev.length > 0 || coupes.length > 0 || m.tic % 300 === 0 ? compte(m) : 0, vives = coupes.filter(c => c.sort === 'attend');
     for (const e of ev) {
-      if (e.type === 'telegraphe' && e.org === 2 && e.genre === 6 && e.cible === JOUEUR) coupes.push({ t: e.tic, x: e.x, y: e.y, fin: e.tEffet, sort: 'attend', libres: m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === LIBRE).length, touches: [], refus: 0, n0: n, s0: s, bas: n, basS: s });
+      if (e.type === 'telegraphe' && e.org === 2 && e.genre === 6 && e.cible === JOUEUR) coupes.push({ t: e.tic, x: e.x, y: e.y, fin: e.tEffet, sort: 'attend', libres: m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === LIBRE).length, touches: [], refus: 0, vise: vises(m, e), n0: n, s0: s, bas: n, basS: s });
       else if (e.type === 'coupe' && e.attaquant === JOUEUR && e.org === 2) { for (const c of vives) c.lame = e.tic; }
       else if (e.type === 'annonceTombee' && e.org === 2 && e.genre === 6 && vives.length > 0) { const c = vives.reduce((a, b) => (Math.abs(a.x - e.x) + Math.abs(a.y - e.y) <= Math.abs(b.x - e.x) + Math.abs(b.y - e.y) ? a : b)); c.sort = c.lame !== undefined && e.tic - c.lame <= 1 ? 'lame' : 'seule'; c.issue = e.tic; }
       else if (e.type === 'coupe' && e.attaquant === 2 && e.org === JOUEUR) { const c = vives.find(q => q.sort === 'attend' && e.tic >= q.fin - 1 && e.tic <= q.fin + 1); if (c !== undefined) { c.sort = 'coupe'; c.issue = e.tic; c.n0 = avant; } else coupes.push({ t: e.tic, x: e.x0, y: e.y0, fin: e.tic, sort: 'muette', libres: -1, touches: [], refus: 0, n0: avant, s0: s, bas: n, basS: s, issue: e.tic }); }
