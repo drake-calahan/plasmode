@@ -116,6 +116,8 @@ function verifierObjectif(o, nom, d) {
   const K = d.nutriments ?? 1;
   if (o.k !== undefined && !(o.k < K)) throw new RangeError(`${p}k ${o.k} (un nutriment du lieu, 0 à ${K - 1})`);
   for (const c of ['a', 'duree', 'cellules', 'n', 'rayon', 'rondeRef']) if (o[c] !== undefined && o[c] < 1) throw new RangeError(`${p}${c} ${o[c]} (au moins 1)`);
+  // (décision 267 b, lot T3-6) `ouvre` : la dernière part du lieu, où le stock et les colonies se jugent ensemble à chaque évaluation (une par seconde) ; absent, à `a` seulement
+  if (t === 'stock' && o.ouvre !== undefined && !(entier(o.ouvre) && o.ouvre >= 1 && o.ouvre < o.a && o.ouvre % 10 === 0)) throw new RangeError(`${p}ouvre ${JSON.stringify(o.ouvre)} (un tic multiple de 10, avant a)`);
   if (t === 'sain' && o.iota1000 > 1000) throw new RangeError(`${p}iota1000 ${o.iota1000} (1 à 1 000)`);
   if (t === 'rive' && !dansMaille(o.zone, W, H)) throw new RangeError(`${p}zone ${JSON.stringify(o.zone)} hors de la maille ({ x0, y0, x1, y1 }, bornes comprises)`);
   if (t === 'poles' && o.exclus !== undefined && !(Array.isArray(o.exclus) && o.exclus.every(g => entier(g) && g >= 0 && g < d.gisements.length)))

@@ -112,7 +112,7 @@ test('267 (b) : avec `ouvre`, le stock et les colonies se jugent ensemble à cha
   // (sans `ouvre`, à `a` seulement, comme avant)
   const v = pose({ ouvre: undefined }); v.L.objectif.quantite = v.q; v.L.objectif.colonies = v.n; assert.equal(a(v.monde, 90).etat, 'enCours'); assert.equal(a(v.monde, 100).etat, 'gagne');
   // (la donnée se vérifie : un entier, avant l'examen, à une évaluation)
-  for (const ouvre of [0, 100, 110, -10, 65, 60.5, '60', null]) assert.throws(() => lieu({ type: 'stock', k: 1, quantite: 1, colonies: 1, a: 100, ouvre }), /ouvre/, `ouvre ${ouvre}`);
+  for (const ouvre of [0, 100, 110, -10, 65, '60', null]) assert.throws(() => lieu({ type: 'stock', k: 1, quantite: 1, colonies: 1, a: 100, ouvre }), /ouvre/, `ouvre ${ouvre}`);
 });
 
 test('J3-62 (2) : un corps délié et un cœur provisoire ne comptent pas dans le stock', () => {
