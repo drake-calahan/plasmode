@@ -115,6 +115,9 @@ const MUTATIONS = [
   ['H21', 'la carte de fin ne dit pas 0:00', FI, 'azur.retenue === true ?', 'false ?', montre],
   ['H22', 'toute merci passée se dit à 0:00', VE, 's.retenue = vue.objectif[OB_FIN] >= 0 && vue.tic >= vue.objectif[OB_FIN];', 's.retenue = true;', montre],
   ['H23', 'la partie dure plus que son lieu', EJ, 'fini >= 0 ? Math.min(carte.tic + 1, fini) : carte.tic + 1', 'carte.tic + 1', montre],
+  ['H25', 'au téléphone couché, le panneau couvre [Dévorer]', EJ, 'montrer(menace, !!m.menace && !repond);', 'montrer(menace, !!m.menace);', montre],
+  ['H26', 'son aperçu ouvert, le panneau revient dessus', EJ, " || etat?.fantome?.acte === 'devorer' || etat?.fantome?.acte === 'epargner');", ');', montre],
+  ['H27', 'la feuille de la merci cache toute menace', EJ, "m.menace && m.menace.genre === 'merci' && ((", 'm.menace && ((', montre],
   ['H24', 'au téléphone, le doigt traverse la barre', HU, '.hud .menace[data-genre="merci"] { pointer-events: auto; ', '.hud .menace[data-genre="merci"] { ', montre],
 ];
 

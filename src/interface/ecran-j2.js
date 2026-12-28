@@ -557,7 +557,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
-    montrer(menace, !!m.menace); poserAlerte(!!m.menace && m.menace.genre === 'sort' && d.portrait && !d.panneaux);
+    // (décision 262) « Dévorer ou épargner ? » ouverte, ou son aperçu, dit la merci et son compte : le panneau, qui la rouvre, se tait. Au téléphone couché, il couvrait [Dévorer]
+    const repond = m.menace && m.menace.genre === 'merci' && ((m.feuille && m.feuille.genre === 'traiter') || etat?.fantome?.acte === 'devorer' || etat?.fantome?.acte === 'epargner');
+    montrer(menace, !!m.menace && !repond); poserAlerte(!!m.menace && m.menace.genre === 'sort' && d.portrait && !d.panneaux);
     if (m.menace && (d.panneaux || alerte)) {
       // (lot U1a, U1-4) le panneau Menace : mot, titre (le temps qui reste, lu par resteMenace comme la toile) et ligne
       if (menaceMot.parentNode !== menace) { menace.textContent = ''; menace.texteJ2 = undefined; menace.appendChild(menaceMot); menace.appendChild(menaceTitre); menace.appendChild(menaceLigne); }

@@ -114,6 +114,8 @@ test('260 d : une parade qui lui ôte de quoi manger le dit, à sa place', () =>
   const fort = [PARADE, 2280, 271];
   assert.equal(dites({ coupes: 3, tuees: 9, utiles: 1, parades: [1, 2, 1], fort }), 'Tes 2 coupes ont tué 7 cellules d\'Azur, sans rien lui ôter à manger. Tu as aussi paré une coupe d\'Azur, et lui as ôté de quoi manger, quand il restait 6:12 (− 271 S).');
   assert.equal(dites({ coupes: 3, tuees: 9, utiles: 2, parades: [1, 2, 1], ...FIN }), 'Tes 2 coupes ont tué 7 cellules d\'Azur. Une seule lui a ôté de quoi manger, quand il restait 6:12 (− 271 S). Tu as aussi paré une coupe d\'Azur, et lui as ôté de quoi manger.');
+  // l'heure est celle de ta parade : ta coupe, qui lui a pris moins, ne la prend pas
+  assert.equal(dites({ coupes: 2, tuees: 9, utiles: 2, parades: [1, 2, 1], fort }), 'Ta coupe a tué 7 cellules d\'Azur et lui a ôté de quoi manger. Tu as aussi paré une coupe d\'Azur, et lui as ôté de quoi manger, quand il restait 6:12 (− 271 S).');
   // ses derniers S, pris par une parade
   const u = { dernier: [PARADE, 2990, 98], fort: [PARADE, 2990, 98] }, l = dites({ coupes: 1, tuees: 2, utiles: 1, parades: [1, 2, 1], ...u }, { merci: FAIM, tout: true });
   assert.deepEqual(l.slice(1), ['Ce qui a compté : ta parade, quand il restait 5:01 (− 98 S pour Azur).', 'Tu as paré une coupe d\'Azur, et lui as ôté de quoi manger.']);
@@ -135,5 +137,7 @@ test('260 d : la première ligne d\'une victoire dit ta pression, ta Morsure si 
   assert.equal(ligne(F.CJ_CEDE, { choix: 'devoree' }), 'Le cœur d\'Azur a cédé à ta pression : à ta merci, tu l\'as dévorée.'); assert.equal(ligne(F.CJ_CEDE | F.CJ_MORD), 'Le cœur d\'Azur a cédé à la pression de ta Morsure : à ta merci, tu l\'as épargnée.');
   // affamée et pressée à la fois, il a cédé : « 6 s sans flocon » y serait faux, et la faim n'a pas compté
   const l = dites({ merci: F.CJ_CEDE, dernier: [COUPE, 2990, 98], fort: [COUPE, 2990, 98] }, { tout: true, merci: [6, F.VO_ASSIEGEE, 3] }); assert.equal(l[0], 'Le cœur d\'Azur a cédé à ta pression : à ta merci, tu l\'as épargnée.'); assert.ok(!l.some(t => t.startsWith('Ce qui a compté')));
+  // le compte courait déjà dans une sauvegarde d'avant : ses pas de faim sont inconnus, et la carte ne crédite pas la faim pour autant
+  const v = dites({ merci: F.CJ_CEDE, dernier: [COUPE, 2990, 98], fort: [COUPE, 2990, 98] }, { tout: true, merci: [6, F.VO_ASSIEGEE] }); assert.equal(v[0], l[0]); assert.ok(!v.some(t => t.startsWith('Ce qui a compté')), v.join(' '));
   assert.equal(dites({}, { tout: true, merci: FAIM })[0], 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.');
 });

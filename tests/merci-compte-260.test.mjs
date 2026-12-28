@@ -37,7 +37,7 @@ test('260 d, 1 : le compte à rebours dit la plus proche des deux fins : six pas
 
 test('260 d, 1 : seule la cellule de son cœur compte ; affamé sans être touché, les pas qui manquent ; un compte qui redescend n\'a pas de compte à rebours', () => {
   assert.equal(mot({ compte: 2, tient: 1, cellule: 53 * W + 72 }), 'À ta merci dans 4 s', 'une autre cellule d\'Azur qui tombe ne le livre pas');
-  assert.equal(mot({ compte: 3, siege: F.VO_ASSIEGEE, reste: 0 }), 'À ta merci dans 3 s'); assert.equal(mot({ compte: 3, siege: F.VO_REDESCEND, tient: 2 }), 'Le compte redescend');
+  assert.equal(mot({ compte: 3, siege: F.VO_ASSIEGEE, reste: 0 }), 'À ta merci dans 3 s'); assert.equal(mot({ compte: 3, siege: F.VO_REDESCEND, tient: 2 }), 'Le compte redescend'); assert.equal(etat({ compte: 3, siege: F.VO_REDESCEND, tient: 2 }).dans, 0, 'il redescend : aucune fin à dire');
   assert.equal(etat({ compte: 0 }).dans, 0); assert.equal(etat({ compte: 2, tient: 1 }, { tic: 102, vu: false }).dans, 0, 'hors de vue, rien');
 });
 

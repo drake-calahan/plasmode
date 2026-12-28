@@ -42,6 +42,7 @@ test('260 d, 3 : le panneau dit les deux voies, chacune avec son état : ce qui 
   dit({ presse: [2, 3, 9] }, DEUX, `${PRESSE} : ta force 3, il en faut 10.`, 'tes cellules le touchent, trop faibles : les mots de son étiquette');
   dit({ presse: [3, 40, 9] }, DEUX, `${PRESSE} : tu le presses.`, 'avant le premier pas compté');
   dit({ flocons: 0, compte: 2 }, 'Son cœur ne mange plus : 6 s de suite (2/6)', `${PRESSE} : tu ne le touches pas.`, 'affamé : l\'autre voie reste ouverte');
+  assert.match(A1.etatDuCoeur(2, 6, true, 0), /: 6\u00a0s de suite/, '« 6 » ne finit pas une ligne sans son « s »');
 });
 
 test('260 d, 3 : son cœur pressé, sa ligne vient la première, avec la plus proche des deux fins ; l\'autre voie suit, son état avec elle', () => {

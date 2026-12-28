@@ -38,7 +38,7 @@ function page(trames, [L, H] = TAILLES[0], etat = {}) {
   const e = { jalons: [], ...etat }, m = modeleHud({ vue: v, etat: e, camera, disposition: d, notions: NOTIONS, actes: ACTES, suiviAzur: s, pression: p.etat }); hud.image(m); j2.image(m, v, camera, e);
   const tout = []; const lireTout = n => { if (n.hidden === true) return; if ((n.children ?? []).length === 0 && n.textContent) tout.push(net(n.textContent)); for (const c of n.children ?? []) lireTout(c); }; lireTout(hud.racine);
   const barre = () => role(hud.racine, 'objectif').children.filter(c => c.className === 'ligne' && c.hidden !== true).map(c => net(c.textContent));
-  return { m, s, hud, clics, tout, barre, dit: n => { const x = role(hud.racine, n); return x !== null && x !== undefined && visible(x) ? net(x.textContent) : null; } };
+  return { m, s, hud, clics, tout, barre, refaire: f => { f(m); j2.image(m, v, camera, e); }, dit: n => { const x = role(hud.racine, n); return x !== null && x !== undefined && visible(x) ? net(x.textContent) : null; } };
 }
 const LIGNES = ['objectif-but', 'objectif-condition', 'objectif-etape', 'objectif-temps', 'objectif-issue'];
 
@@ -68,6 +68,17 @@ test('262 : la feuille « Dévorer ou épargner ? » fermée se rouvre d\'un tou
   }
   assert.match(STYLE, /\.menace\[data-genre="merci"\] \{ pointer-events: auto; cursor: pointer/, 'au téléphone, la barre laissait passer le doigt');
   const autre = page([{ merci: null, sienne: FIN + 100 }]), n = role(autre.hud.racine, 'menace'); n.declencher('click'); assert.deepEqual(autre.clics.filter(c => c[0] === 'merci'), [], 'un autre panneau de menace ne l\'ouvre pas');
+});
+
+test('262 : la feuille ouverte, ou son aperçu, le panneau de la merci se tait : au téléphone couché il couvrait [Dévorer] et lui prenait le doigt ; elle fermée, il revient', () => {
+  const TRAITER = { feuille: { genre: 'traiter', org: 2, puces: [] } }, menace = q => visible(role(q.hud.racine, 'menace'));
+  for (const taille of TAILLES) {
+    for (const [nom, etat] of Object.entries({ feuille: TRAITER, apercu: { fantome: { type: 'traiter', cible: 2, acte: 'devorer' } } })) { const q = page([{}], taille, etat); assert.equal(menace(q), false, `${taille}, ${nom}`); if (nom === 'feuille') assert.ok(q.tout.some(t => /à (ta )?merci · \d+:\d\d/i.test(t)), `${taille} : la feuille dit son compte`); }
+    assert.equal(menace(page([{}], taille)), true, `${taille} : fermée`); assert.equal(menace(page([{}], taille, { feuille: { genre: 'rivale', org: 2, puces: [] } })), true, `${taille} : une autre feuille`);
+    assert.equal(menace(page([{}], taille, { fantome: { type: 'couper', x0: 40, y0: 40, x1: 60, y1: 60 } })), true, `${taille} : l'aperçu d'un autre geste`);
+  }
+  // une autre menace reste, la même feuille ouverte
+  const q = page([{}], TAILLES[0], TRAITER); q.refaire(m => { m.menace = { ...m.menace, genre: 'scalpel' }; }); assert.equal(menace(q), true);
 });
 
 /** Le contrôle seul, à l'image où son cœur tombe à ta merci, l'horloge à 0:00. */
