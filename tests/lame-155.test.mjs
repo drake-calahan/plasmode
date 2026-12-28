@@ -99,9 +99,9 @@ test('155 (g), D6 : à la brèche d\'Azur, un bout à 2 cellules de ton corps ma
   // qu'avant à l'octet. Forme d'avant : le lieu livré) (refondu, lot T2b-1a, décision 191 a : sans `coeurFixe` non plus, elle est encore la même ; avec elle, 8 coupes permises
   // seulement sur 204 tracés. Forme d'avant : « const { conduite, ...source } »)
   // (refondu, lot T2b-1c, décision 199 b : sans `appelDroit` non plus, elle est encore la même. Forme d'avant : « const { conduite, coeurFixe, ...source } »)
-  // (refondu, lot T2b-22, décision 266 : sans `hater` ni `tresorDepart` non plus, elle est encore la même. Forme d'avant : « const { conduite, coeurFixe, appelDroit, ...source } »)
-  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0, courts = 0; const ecarts = [], { conduite, coeurFixe, appelDroit, hater, tresorDepart, ...source } = lireLieu('contact');
-  assert.deepEqual([conduite, coeurFixe, appelDroit, hater, tresorDepart], [1, 1, 1, 75, 8]);
+  // (refondu, lot T2b-22, décision 266 : sans `hater` non plus, elle est encore la même. Forme d'avant : « const { conduite, coeurFixe, appelDroit, ...source } »)
+  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0, courts = 0; const ecarts = [], { conduite, coeurFixe, appelDroit, hater, ...source } = lireLieu('contact');
+  assert.deepEqual([conduite, coeurFixe, appelDroit, hater], [1, 1, 1, 75]);
   jouerScripte('contact', { graine: 7, duree: 3100, source, suivre(P, ev, tic) {
     if (tic < 1739 || tic % 240 !== 59) return;
     const L = mondeDe(P).L, t = prendreTrame(P); if (t === null) return;

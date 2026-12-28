@@ -139,20 +139,6 @@ test('266 : ce qui n\'a pas de compte à rebours, ou n\'est pas à toi, se refus
   }
 });
 
-// (décision 270 a, § 0.152) les plaies prenaient 98 [Hâter] sur 100, au prix d'un Appel : leur prix se règle à part
-test('270 (a) : une plaie a son prix à elle, `haterPlaie`, et l\'Appel garde le sien ; sans cette donnée, elle se paie comme lui', () => {
-  for (const [haterPlaie, prix, part] of [[undefined, 27, 200], [100, 36, 150], [125, 45, 120]]) {
-    const s = scene({ tresor: 60 }), m = s.monde, L = m.etatJ2.lieu; if (haterPlaie !== undefined) L.haterPlaie = haterPlaie; bloquer(s, 1, 180); plaie(s, ix(15, 20));
-    exec(s, { jeton: 1 }); assert.deepEqual(hates(s), [{ org: 1, sorte: 3, tics: 180, prix: 14 }], 'l\'Appel');
-    exec(s, { x: 15, y: 20 }); assert.deepEqual(hates(s), [{ org: 1, sorte: 9, tics: 360, prix }]); pres(s.T(), 60 - 14 - prix); assert.equal(m.cicatrice[ix(15, 20)], 0);
-    const p = scene({ tresor: 15 }); if (haterPlaie !== undefined) p.monde.etatJ2.lieu.haterPlaie = haterPlaie; plaie(p, ix(15, 20)); exec(p, { x: 15, y: 20 }); assert.deepEqual(hates(p), [{ org: 1, sorte: 9, tics: part, prix: 15 }], 'une part');
-  }
-  const d = lireLieu('contact'), m = chargerLieu({ ...d, haterPlaie: 125 }, { graine: 1 }); assert.deepEqual([m.etatJ2.lieu.hater, m.etatJ2.lieu.haterPlaie], [75, 125]);
-  for (const v of [1, 100, 1000]) assert.equal(verifierLieu({ ...d, haterPlaie: v }), true, String(v));
-  for (const v of [0, -1, 7.5, 1001, '75', null]) assert.throws(() => verifierLieu({ ...d, haterPlaie: v }), /haterPlaie/, String(v));
-  const { hater, haterPlaie, ...sans } = d; assert.throws(() => verifierLieu({ ...sans, haterPlaie: 100 }), /haterPlaie/, 'sans [Hâter], aucun prix de plaie');
-});
-
 test('266 : le Trésor qui paie est celui que l\'écran montre, celui de ton premier cœur', () => {
   const s = scene({ tresor: 15 }); bloquer(s, 1, 60); s.a.etat.coeurs.push({ ...JSON.parse(JSON.stringify(s.a.etat.coeurs[0])), cellule: ix(11, 20), tresor: [9, 0, 0] });
   exec(s, { jeton: 1 }); pres(s.a.etat.coeurs[0].tresor[0], 10); pres(s.a.etat.coeurs[1].tresor[0], 9);
@@ -160,15 +146,22 @@ test('266 : le Trésor qui paie est celui que l\'écran montre, celui de ton pre
   s.a.etat.coeurs[0].cellule = -1; bloquer(s, 1, 60); exec(s, { jeton: 1 }); assert.equal(hates(s).length, 1); pres(s.a.etat.coeurs[0].tresor[0], 10); pres(s.a.etat.coeurs[1].tresor[0], 4);
 });
 
-test('266 (a) et (b) : Premier contact hâte à 75 et commence à 8 S, sous le plafond de son cœur ; aucun autre lieu ; le chargeur refuse le reste en le nommant', () => {
-  const d = lireLieu('contact'), m = chargerLieu(d, { graine: 1 }), o = m.organismes[1], az = m.organismes[2];
-  assert.deepEqual([d.hater, d.tresorDepart], [75, 8]); assert.equal(m.etatJ2.lieu.hater, 75); assert.equal(o.etat.coeurs[0].tresor[0], 8); assert.equal(az.etat.coeurs[0].tresor[0], 0, 'Azur n\'en reçoit pas');
-  for (const f of readdirSync(new URL('../src/logique/lieux/', import.meta.url))) { if (!f.endsWith('.json') || f === 'contact.json') continue; const q = lireLieu(f.slice(0, -5)); assert.ok(!('hater' in q) && !('tresorDepart' in q), f); }
-  const sans = { ...d }; delete sans.hater; delete sans.tresorDepart; const n = chargerLieu(sans, { graine: 1 }); assert.ok(!('hater' in n.etatJ2.lieu)); assert.equal(n.organismes[1].etat.coeurs[0].tresor[0], 0);
+test('266 (a) et 277 (a) : Premier contact hâte à 75, plaie comprise, et commence sans Trésor ; aucun autre lieu ; le chargeur refuse le reste en le nommant', () => {
+  const d = lireLieu('contact'), m = chargerLieu(d, { graine: 1 });
+  assert.equal(d.hater, 75); assert.equal(m.etatJ2.lieu.hater, 75);
+  for (const f of readdirSync(new URL('../src/logique/lieux/', import.meta.url))) { if (!f.endsWith('.json') || f === 'contact.json') continue; assert.ok(!('hater' in lireLieu(f.slice(0, -5))), f); }
+  const { hater, ...sans } = d; assert.ok(!('hater' in chargerLieu(sans, { graine: 1 }).etatJ2.lieu));
   for (const v of [1, 75, 1000]) assert.equal(verifierLieu({ ...d, hater: v }), true, String(v));
   for (const v of [0, -1, 7.5, 1001, '75', null]) assert.throws(() => verifierLieu({ ...d, hater: v }), /hater/, String(v));
-  for (const v of [1, 8, 15]) assert.equal(verifierLieu({ ...d, tresorDepart: v }), true, String(v));
-  for (const v of [0, -1, 2.5, 16, '8', null]) assert.throws(() => verifierLieu({ ...d, tresorDepart: v }), /tresorDepart/, String(v));
+});
+
+// (décision 277 a et b, § 0.159) les 8 S du départ (266 b) et un prix de plaie à part (270 a) ont été essayés sur 5001 à 5100, puis retirés : un réglage que rien n'utilise n'entre pas
+test('277 (a) et (b) : le Trésor part de 0, et ni `tresorDepart` ni `haterPlaie` ne sont plus des données', () => {
+  for (const f of readdirSync(new URL('../src/logique/lieux/', import.meta.url))) { if (!f.endsWith('.json')) continue; const q = lireLieu(f.slice(0, -5)); assert.ok(!('tresorDepart' in q) && !('haterPlaie' in q), f); }
+  const d = lireLieu('contact');
+  for (const lieu of [d, { ...d, tresorDepart: 8, haterPlaie: 125 }]) {
+    const m = chargerLieu(lieu, { graine: 1 }); assert.deepEqual([1, 2].map(o => m.organismes[o].etat.coeurs[0].tresor[0]), [0, 0]); assert.ok(!('haterPlaie' in m.etatJ2.lieu));
+  }
 });
 
 test('266 : la commande et son événement ont leur code, le même des deux côtés de la trame', async () => {
