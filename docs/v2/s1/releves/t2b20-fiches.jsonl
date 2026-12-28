@@ -1,0 +1,107 @@
+{"regle":"avant","taille":"390x844","fiche":"epingle","fiches":27,"entieres":16,"boutons":150,"vus":119,"pause":27,"manquent":{"poussee (sous carnet-page)":5,"lever":1,"remplacerEpingle":1,"lever (sous ordre-appel)":4,"remplacerEpingle (sous ordre-dabord)":4,"dabord (sous ordre-tenir)":4,"tenir (sous ordre-appel)":5,"poussee (sous ordre-dabord)":5,"tenir (sous ordre-relier)":1,"poussee (sous ordre-coeur)":1}}
+{"regle":"avant","taille":"390x844","fiche":"epingle, cible attendue","fiches":10,"entieres":5,"boutons":58,"vus":50,"pause":10,"manquent":{"poussee (sous carnet-page)":2,"tenir (sous ordre-appel)":3,"poussee (sous ordre-dabord)":3}}
+{"regle":"avant","taille":"390x844","fiche":"coeur","fiches":38,"entieres":34,"boutons":117,"vus":113,"pause":38,"manquent":{"deplacerCoeur (sous pause)":1,"deplacerCoeur":3}}
+{"regle":"avant","taille":"390x844","fiche":"site","fiches":15,"entieres":5,"boutons":54,"vus":40,"pause":15,"manquent":{"nourrir":1,"lever (sous ordre-appel)":3,"nourrir (sous ordre-relier)":3,"vouer (sous ordre-appel)":1,"nourrir (sous ordre-dabord)":1,"nourrir (sous ordre-appel)":5}}
+{"regle":"avant","taille":"390x844","fiche":"structure","fiches":43,"entieres":35,"boutons":118,"vus":107,"pause":43,"manquent":{"trancher":5,"retracter":6}}
+{"regle":"avant","taille":"390x844","fiche":"devis rendre","fiches":7,"entieres":7,"boutons":13,"vus":13,"pause":7,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"devis couper","fiches":5,"entieres":5,"boutons":10,"vus":10,"pause":5,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"objectif","fiches":2,"entieres":2,"boutons":0,"vus":0,"pause":2,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"bilan","fiches":11,"entieres":11,"boutons":0,"vus":0,"pause":11,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"pouls","fiches":10,"entieres":10,"boutons":72,"vus":72,"pause":10,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"gisement","fiches":1,"entieres":0,"boutons":5,"vus":1,"pause":1,"manquent":{"cueillir":1,"recolter":1,"piller (sous ordre-appel)":1,"appel (sous lame)":1}}
+{"regle":"avant","taille":"390x844","fiche":"attendue","fiches":5,"entieres":5,"boutons":5,"vus":5,"pause":5,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"coeur, cible attendue","fiches":7,"entieres":7,"boutons":24,"vus":24,"pause":7,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"epingleRivale","fiches":3,"entieres":3,"boutons":3,"vus":3,"pause":3,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"rivale","fiches":17,"entieres":17,"boutons":39,"vus":39,"pause":17,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"question","fiches":5,"entieres":3,"boutons":12,"vus":10,"pause":5,"manquent":{"Cible 3 : flocon de classe moyenne (sous ordre-appel)":2}}
+{"regle":"avant","taille":"390x844","fiche":"devis pousser","fiches":2,"entieres":2,"boutons":5,"vus":5,"pause":2,"manquent":{}}
+{"regle":"avant","taille":"390x844","fiche":"branche","fiches":1,"entieres":1,"boutons":1,"vus":1,"pause":1,"manquent":{}}
+{"regle":"avant","taille":"360x740","fiche":"epingle","fiches":34,"entieres":5,"boutons":192,"vus":106,"pause":31,"manquent":{"lever (sous carnet-page)":2,"remplacerEpingle (sous carnet-page)":2,"poussee":7,"lever":3,"remplacerEpingle":3,"poussee (sous pause)":2,"tenir (sous ordre-appel)":15,"poussee (sous ordre-dabord)":15,"lever (sous ordre-relier)":3,"remplacerEpingle (sous ordre-coeur)":3,"dabord (sous lame)":3,"tenir":3,"lever (sous ordre-appel)":5,"remplacerEpingle (sous ordre-dabord)":5,"dabord (sous ordre-tenir)":5,"tenir (sous ordre-relier)":5,"poussee (sous ordre-coeur)":5}}
+{"regle":"avant","taille":"360x740","fiche":"epingle, cible attendue","fiches":7,"entieres":0,"boutons":40,"vus":27,"pause":7,"manquent":{"lever (sous pause)":2,"poussee (sous carnet-page)":2,"tenir (sous ordre-appel)":4,"poussee (sous ordre-dabord)":4,"poussee":1}}
+{"regle":"avant","taille":"360x740","fiche":"coeur","fiches":37,"entieres":28,"boutons":113,"vus":104,"pause":34,"manquent":{"deplacerCoeur (sous pause)":9}}
+{"regle":"avant","taille":"360x740","fiche":"site","fiches":11,"entieres":5,"boutons":33,"vus":26,"pause":11,"manquent":{"nourrir (sous ordre-appel)":6,"lever (sous pouls)":1}}
+{"regle":"avant","taille":"360x740","fiche":"gisement","fiches":3,"entieres":0,"boutons":18,"vus":6,"pause":3,"manquent":{"cueillir (sous puces)":3,"recolter (sous puces)":3,"piller (sous pouls)":1,"appel (sous plus)":1,"piller (sous puces)":2,"appel (sous puces)":2}}
+{"regle":"avant","taille":"360x740","fiche":"structure","fiches":41,"entieres":35,"boutons":110,"vus":100,"pause":36,"manquent":{"retracter":2,"trancher (sous pause)":2,"trancher (sous carnet-page)":1,"retracter (sous pause)":3,"trancher (sous ordre-route)":2}}
+{"regle":"avant","taille":"360x740","fiche":"devis rendre","fiches":1,"entieres":1,"boutons":2,"vus":2,"pause":0,"manquent":{}}
+{"regle":"avant","taille":"360x740","fiche":"devis couper","fiches":1,"entieres":1,"boutons":2,"vus":2,"pause":0,"manquent":{}}
+{"regle":"avant","taille":"360x740","fiche":"objectif","fiches":2,"entieres":2,"boutons":0,"vus":0,"pause":2,"manquent":{}}
+{"regle":"avant","taille":"360x740","fiche":"bilan","fiches":11,"entieres":11,"boutons":0,"vus":0,"pause":10,"manquent":{}}
+{"regle":"avant","taille":"360x740","fiche":"pouls","fiches":10,"entieres":10,"boutons":72,"vus":72,"pause":10,"manquent":{}}
+{"regle":"avant","taille":"360x740","fiche":"attendue","fiches":15,"entieres":9,"boutons":15,"vus":9,"pause":15,"manquent":{"lever (sous pause)":6}}
+{"regle":"avant","taille":"360x740","fiche":"coeur, cible attendue","fiches":4,"entieres":4,"boutons":14,"vus":14,"pause":4,"manquent":{}}
+{"regle":"avant","taille":"360x740","fiche":"epingleRivale","fiches":3,"entieres":3,"boutons":3,"vus":3,"pause":3,"manquent":{}}
+{"regle":"avant","taille":"360x740","fiche":"rivale","fiches":13,"entieres":13,"boutons":30,"vus":30,"pause":13,"manquent":{}}
+{"regle":"avant","taille":"360x740","fiche":"question","fiches":9,"entieres":2,"boutons":20,"vus":9,"pause":7,"manquent":{"Cible 2 : tache moyenne (sous ordre-appel)":1,"Cible 3 : flocon de classe moyenne (sous ordre-appel)":2,"Cible 2 : tache moyenne":4,"Cible 1 : tache moyenne (sous ordre-relier)":1,"Cible 2 : flocon de classe moyenne (sous ordre-relier)":1,"Cible 1 : sol (sous ordre-relier)":1,"Cible 2 : tache riche (sous ordre-relier)":1}}
+{"regle":"avant","taille":"360x740","fiche":"branche","fiches":2,"entieres":0,"boutons":2,"vus":0,"pause":2,"manquent":{"retracter (sous pause)":2}}
+{"regle":"avant","taille":"360x740","fiche":"forme","fiches":2,"entieres":2,"boutons":0,"vus":0,"pause":2,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"epingle","fiches":33,"entieres":20,"boutons":184,"vus":163,"pause":33,"manquent":{"poussee (sous carnet-page)":5,"tenir (sous ordre-appel)":8,"poussee (sous ordre-dabord)":8}}
+{"regle":"avant","taille":"412x915","fiche":"epingle, cible attendue","fiches":10,"entieres":5,"boutons":57,"vus":49,"pause":10,"manquent":{"poussee (sous carnet-page)":2,"tenir (sous ordre-appel)":3,"poussee (sous ordre-dabord)":3}}
+{"regle":"avant","taille":"412x915","fiche":"coeur","fiches":35,"entieres":32,"boutons":113,"vus":110,"pause":35,"manquent":{"deplacerCoeur":3}}
+{"regle":"avant","taille":"412x915","fiche":"site","fiches":14,"entieres":12,"boutons":49,"vus":47,"pause":14,"manquent":{"nourrir (sous ordre-appel)":2}}
+{"regle":"avant","taille":"412x915","fiche":"gisement","fiches":4,"entieres":0,"boutons":23,"vus":7,"pause":4,"manquent":{"cueillir":4,"recolter":4,"piller (sous ordre-appel)":4,"appel (sous lame)":4}}
+{"regle":"avant","taille":"412x915","fiche":"structure","fiches":53,"entieres":52,"boutons":144,"vus":142,"pause":53,"manquent":{"retracter":1,"trancher":1}}
+{"regle":"avant","taille":"412x915","fiche":"devis rendre","fiches":3,"entieres":3,"boutons":6,"vus":6,"pause":3,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"devis couper","fiches":3,"entieres":3,"boutons":6,"vus":6,"pause":3,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"objectif","fiches":2,"entieres":2,"boutons":0,"vus":0,"pause":2,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"bilan","fiches":11,"entieres":11,"boutons":0,"vus":0,"pause":11,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"pouls","fiches":10,"entieres":10,"boutons":72,"vus":72,"pause":10,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"attendue","fiches":17,"entieres":17,"boutons":17,"vus":17,"pause":17,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"coeur, cible attendue","fiches":7,"entieres":7,"boutons":25,"vus":25,"pause":7,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"epingleRivale","fiches":3,"entieres":3,"boutons":3,"vus":3,"pause":3,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"rivale","fiches":16,"entieres":16,"boutons":37,"vus":37,"pause":16,"manquent":{}}
+{"regle":"avant","taille":"412x915","fiche":"question","fiches":6,"entieres":5,"boutons":14,"vus":12,"pause":6,"manquent":{"Cible 1 : tache moyenne (sous bulle-titre)":1,"Cible 2 : flocon de classe moyenne (sous bulle-texte)":1}}
+{"regle":"avant","taille":"412x915","fiche":"forme","fiches":3,"entieres":3,"boutons":0,"vus":0,"pause":3,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"epingle","fiches":35,"entieres":35,"boutons":203,"vus":203,"pause":35,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"epingle, cible attendue","fiches":10,"entieres":10,"boutons":57,"vus":57,"pause":10,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"coeur","fiches":36,"entieres":36,"boutons":106,"vus":106,"pause":36,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"site","fiches":15,"entieres":15,"boutons":46,"vus":46,"pause":15,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"structure","fiches":38,"entieres":38,"boutons":103,"vus":103,"pause":38,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"devis rendre","fiches":11,"entieres":11,"boutons":35,"vus":35,"pause":11,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"devis couper","fiches":7,"entieres":7,"boutons":21,"vus":21,"pause":7,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"objectif","fiches":2,"entieres":2,"boutons":0,"vus":0,"pause":2,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"bilan","fiches":12,"entieres":12,"boutons":0,"vus":0,"pause":12,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"pouls","fiches":11,"entieres":11,"boutons":75,"vus":75,"pause":11,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"gisement","fiches":1,"entieres":1,"boutons":5,"vus":5,"pause":1,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"coeur, cible attendue","fiches":7,"entieres":7,"boutons":22,"vus":22,"pause":7,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"epingleRivale","fiches":1,"entieres":1,"boutons":1,"vus":1,"pause":1,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"rivale","fiches":20,"entieres":20,"boutons":51,"vus":51,"pause":20,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"question","fiches":6,"entieres":6,"boutons":15,"vus":15,"pause":6,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"branche","fiches":5,"entieres":5,"boutons":5,"vus":5,"pause":5,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"rupture","fiches":1,"entieres":1,"boutons":2,"vus":2,"pause":1,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"attendue","fiches":6,"entieres":6,"boutons":6,"vus":6,"pause":6,"manquent":{}}
+{"regle":"apres","taille":"390x844","fiche":"devis pousser","fiches":1,"entieres":1,"boutons":3,"vus":3,"pause":1,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"epingle","fiches":36,"entieres":36,"boutons":210,"vus":210,"pause":36,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"epingle, cible attendue","fiches":10,"entieres":10,"boutons":58,"vus":58,"pause":10,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"coeur","fiches":36,"entieres":36,"boutons":109,"vus":109,"pause":36,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"site","fiches":19,"entieres":19,"boutons":61,"vus":61,"pause":19,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"gisement","fiches":3,"entieres":3,"boutons":18,"vus":18,"pause":3,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"structure","fiches":38,"entieres":38,"boutons":101,"vus":101,"pause":38,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"devis rendre","fiches":9,"entieres":9,"boutons":29,"vus":29,"pause":9,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"devis couper","fiches":6,"entieres":6,"boutons":18,"vus":18,"pause":6,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"objectif","fiches":2,"entieres":2,"boutons":0,"vus":0,"pause":2,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"bilan","fiches":12,"entieres":12,"boutons":0,"vus":0,"pause":12,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"pouls","fiches":11,"entieres":11,"boutons":75,"vus":75,"pause":11,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"coeur, cible attendue","fiches":7,"entieres":7,"boutons":22,"vus":22,"pause":7,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"epingleRivale","fiches":1,"entieres":1,"boutons":1,"vus":1,"pause":1,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"rivale","fiches":19,"entieres":19,"boutons":48,"vus":48,"pause":19,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"question","fiches":4,"entieres":4,"boutons":9,"vus":9,"pause":4,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"attendue","fiches":15,"entieres":15,"boutons":15,"vus":15,"pause":15,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"branche","fiches":6,"entieres":6,"boutons":7,"vus":7,"pause":6,"manquent":{}}
+{"regle":"apres","taille":"360x740","fiche":"structureAutre","fiches":1,"entieres":1,"boutons":3,"vus":3,"pause":1,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"epingle","fiches":35,"entieres":35,"boutons":197,"vus":197,"pause":35,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"epingle, cible attendue","fiches":10,"entieres":10,"boutons":57,"vus":57,"pause":10,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"coeur","fiches":34,"entieres":34,"boutons":99,"vus":99,"pause":34,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"site","fiches":18,"entieres":18,"boutons":60,"vus":60,"pause":18,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"gisement","fiches":4,"entieres":4,"boutons":23,"vus":23,"pause":4,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"structure","fiches":40,"entieres":40,"boutons":110,"vus":110,"pause":40,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"devis rendre","fiches":12,"entieres":12,"boutons":40,"vus":40,"pause":12,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"devis couper","fiches":8,"entieres":8,"boutons":24,"vus":24,"pause":8,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"objectif","fiches":2,"entieres":2,"boutons":0,"vus":0,"pause":2,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"bilan","fiches":12,"entieres":12,"boutons":0,"vus":0,"pause":12,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"pouls","fiches":11,"entieres":11,"boutons":75,"vus":75,"pause":11,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"coeur, cible attendue","fiches":7,"entieres":7,"boutons":22,"vus":22,"pause":7,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"epingleRivale","fiches":1,"entieres":1,"boutons":1,"vus":1,"pause":1,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"rivale","fiches":21,"entieres":21,"boutons":52,"vus":52,"pause":21,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"question","fiches":5,"entieres":5,"boutons":11,"vus":11,"pause":5,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"attendue","fiches":14,"entieres":14,"boutons":14,"vus":14,"pause":14,"manquent":{}}
+{"regle":"apres","taille":"412x915","fiche":"branche","fiches":6,"entieres":6,"boutons":6,"vus":6,"pause":6,"manquent":{}}

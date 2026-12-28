@@ -1,0 +1,12 @@
+{"regle":"apres","fiche":"coeur","ecart":0,"n":3792,"dit":{"feuilleFermee":3328,"feuilleFermeeIci":353,"feuille":48,"loupe":4,"ordre flocon":56,"question flocon":3}}
+{"regle":"apres","fiche":"coeur","ecart":8,"n":3792,"dit":{"mur":177,"feuilleFermee":3132,"loupe":22,"feuilleFermeeIci":364,"ordre flocon":61,"feuille":35,"question flocon":1}}
+{"regle":"apres","fiche":"epingle","ecart":0,"n":2696,"dit":{"feuilleFermee":2354,"feuilleFermeeIci":291,"ordre flocon":35,"feuille":11,"question flocon":3,"mur":1,"loupe":1}}
+{"regle":"apres","fiche":"epingle","ecart":8,"n":2696,"dit":{"mur":146,"feuilleFermee":2191,"feuilleFermeeIci":305,"ordre flocon":38,"feuille":9,"loupe":6,"question flocon":1}}
+{"regle":"apres","fiche":"pouls","ecart":0,"n":3876,"dit":{"feuilleFermee":3394,"feuilleFermeeIci":368,"feuille":48,"loupe":4,"ordre flocon":59,"question flocon":3}}
+{"regle":"apres","fiche":"pouls","ecart":8,"n":3876,"dit":{"mur":187,"feuilleFermee":3185,"loupe":22,"feuilleFermeeIci":381,"ordre flocon":64,"feuille":36,"question flocon":1}}
+{"regle":"avant","fiche":"coeur","ecart":0,"n":3792,"dit":{"feuilleFermee":3192,"fermée":347,"ordre tache":114,"feuille":52,"ordre flocon vide":14,"ordre flocon":56,"question flocon":3,"question tache":14}}
+{"regle":"avant","fiche":"coeur","ecart":8,"n":3792,"dit":{"fermée":541,"feuilleFermee":3008,"feuille":57,"ordre tache":94,"ordre flocon":61,"ordre flocon vide":16,"question tache":14,"question flocon":1}}
+{"regle":"avant","fiche":"epingle","ecart":0,"n":2696,"dit":{"feuilleFermee":2274,"fermée":289,"ordre tache":63,"ordre flocon vide":6,"ordre flocon":35,"feuille":12,"question flocon":3,"question tache":14}}
+{"regle":"avant","fiche":"epingle","ecart":8,"n":2696,"dit":{"fermée":451,"feuilleFermee":2102,"ordre tache":66,"ordre flocon":38,"feuille":15,"ordre flocon vide":9,"question tache":14,"question flocon":1}}
+{"regle":"avant","fiche":"pouls","ecart":0,"n":3876,"dit":{"feuilleFermee":3258,"fermée":362,"ordre tache":114,"feuille":52,"ordre flocon vide":14,"ordre flocon":59,"question flocon":3,"question tache":14}}
+{"regle":"avant","fiche":"pouls","ecart":8,"n":3876,"dit":{"fermée":568,"feuilleFermee":3061,"feuille":58,"ordre tache":94,"ordre flocon":64,"ordre flocon vide":16,"question tache":14,"question flocon":1}}

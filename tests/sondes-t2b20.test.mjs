@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { mesurer as bras, resumer as resumerBras } from '../tools/sondes/bras-254.mjs';
 import { comparer, jouer } from '../tools/sondes/retrait-257.mjs';
 import { mesurer as sol, resumer as resumerSol } from '../tools/sondes/sol-260.mjs';
+import { mesurer as fermer, nonVises, resumer as resumerFermer } from '../tools/sondes/fermer-254.mjs';
 import { seVoit, table } from '../tools/banc/fiches-254.mjs';
 import { resumer as marge } from '../tools/banc/marge-260.mjs';
 
@@ -43,6 +44,14 @@ test('la borne de 254 (b), 1 : aux trois tailles de téléphone, tous les bouton
     assert.ok(somme(b, 'vus') / somme(b, 'boutons') < (t === '412x915' ? 0.95 : 0.9), `avant, ${t}`); assert.ok(somme(b, 'entieres') < somme(b, 'fiches'));
     for (const n of ['epingle', 'coeur', 'structure', 'branche', 'rivale', 'question', 'pouls']) assert.ok(a.some(l => l.fiche === n), `${t} : ${n}`);
   }
+});
+test('fumée : fermer-254.mjs ouvre une fiche, touche ailleurs, et compte les Appels que personne n\'a visés', () => {
+  const r = resumerFermer([fermer('assaut', 4481, { fin: 1000, pas: 200, par: 2 })]); assert.deepEqual(Object.keys(r), ['apres coeur 0', 'apres epingle 0', 'apres pouls 0']); for (const [k, q] of Object.entries(r)) { assert.ok(q.n >= 12, `${k} : ${q.n}`); assert.equal(Object.values(q.dit).reduce((x, y) => x + y, 0), q.n, k); }
+  assert.equal(nonVises({ n: 9, dit: { 'ordre tache': 1, 'question sol': 2, 'ordre corps': 1, 'ordre flocon vide': 1, 'ordre flocon': 2, feuille: 2 } }), 5);
+});
+test('la borne de 254 (b), 2 : dans de vraies parties, aucun toucher qui ferme une fiche n\'envoie ni ne demande un Appel hors d\'un flocon montré ; avant, un sur trente', () => {
+  const L = releve('t2b20-fermer'), de = r => L.filter(l => l.regle === r); assert.ok(somme(de('apres'), 'n') >= 10000); assert.deepEqual(de('apres').filter(l => nonVises(l) > 0), []);
+  assert.ok(de('avant').reduce((a, l) => a + nonVises(l), 0) / somme(de('avant'), 'n') > 0.03); assert.ok(de('apres').some(l => l.dit['ordre flocon'] > 0), 'un flocon montré appelle toujours');
 });
 test('la borne de 254 (b), 3 : dans cinq lieux, aucun toucher sur ton corps relié ne reste sans réponse, et aucun n\'envoie un Appel hors d\'un flocon montré ; avant, un sur dix', () => {
   const B = releve('t2b20-bras').filter(l => l.cellule === 'tout'), RIEN = /^(corps|rien|ordre (sol|corps|flocon vide)|question (sol|flocon vide)|feuille \w+, tait)$/, rates = l => Object.entries(l.dit).filter(([d]) => RIEN.test(d)).reduce((a, [, n]) => a + n, 0), de = r => B.filter(l => l.regle === r);
