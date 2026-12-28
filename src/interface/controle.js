@@ -311,6 +311,8 @@ export function creerControle({
   const SE_VOIENT = new Set(['appeler', 'remplacer', 'prioriser', 'rappeler']);
   function montrerEnvoi(c) {
     if (vitesse !== 0 || vue === null || SE_VOIENT.has(c.type) || REGLAGES.has(c.type) || (c.type === 'traiter' && arretDeLaPage)) return;
+    // (réunion avec T3-5, 261 f) sa propre case : l'ordre qui court, ou qui partait à cet arrêt du temps, s'efface ; sans lui, rien ne part
+    const h = (c.coeur | 0) * CO_LARGEUR; if (c.type === 'deplacerCoeur' && vue.coeurs[h + CO_X] === c.x && vue.coeurs[h + CO_Y] === c.y) { if (arrete !== null || (envoye !== null && envoye.trajet !== null)) envoye = { type: 'arreter', tic: vue.tic, trajet: null, rang: 0, x: 0, y: 0 }; return; }
     const S = vue.trajets, s0 = TJ_APERCU * TJ_LARGEUR, coeur = c.type === 'deplacerCoeur' && S !== undefined && S[s0 + TJ_ETAT] !== 0;
     envoye = coeur ? { type: c.type, tic: vue.tic, trajet: S.slice(s0, s0 + TJ_LARGEUR), rang: c.coeur | 0, x: c.x, y: c.y } : { trajet: null, rang: 0, x: 0, y: 0, ...envoye, type: c.type, tic: vue.tic };
   }

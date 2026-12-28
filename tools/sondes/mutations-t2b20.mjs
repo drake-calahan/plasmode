@@ -87,6 +87,9 @@ const MUTATIONS = [
   ['A8', 'le refus se tait', CT, 'poserRefus(COMMANDES[c.type] ?? COMMANDES.autre, r.raison, r.detail, vue.tic); causeDite = false;', 'causeDite = false;', arret],
   ['A9', 'un second ordre sur la même épingle se juge comme si le premier partait aussi', FA, 'if (sans !== null) retirerCommande(m, sans);', '', arret],
   ['A10', 'le contrôle ne dit pas quel ordre est remplacé', CT, 'change ? remplacementDe(c.epingle)?.c : null', 'null', arret],
+  ['A11', 'un cœur que l\'on arrête « part »', CT, '; return; }\n    const S = vue.trajets, s0', '; }\n    const S = vue.trajets, s0', arret],   // (réunion avec T3-5, 261 f)
+  ['A12', 'sans ordre à effacer, il se dit arrêté', CT, 'if (arrete !== null || (envoye !== null && envoye.trajet !== null)) envoye', 'envoye', arret],
+  ['A13', 'envoyé puis arrêté au même arrêt, il part encore', CT, ' || (envoye !== null && envoye.trajet !== null)) envoye', ') envoye', arret],
   // D : un devis se refuse (254 b 5)
   ['D1', 'un devis n\'a pas [Annuler]', EC, "  bouton('action', 'annulerDevis', fantome, ANNULER, () => controle.bouton('annulerDevis'));", '', fermer],
   ['D2', '[Annuler] ne fait rien', CT, 'fantome = null; annulerFantome(); return true;', 'return true;', fermer],
