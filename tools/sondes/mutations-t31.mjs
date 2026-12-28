@@ -175,7 +175,7 @@ const MUTATIONS = [
   ['A24', 'sorti, il doit encore sortir', HU, 'sortie.pas === 0 ? \'\' : sortie.allure', 'sortie.allure', allure],
   // H : l'heure de sortie (243, 2)
   // (décision 254 c, 3, lot T3-5) H1 à H5 sont retirées avec l'heure de sortie, qu'elles gardaient : « l'heure dès la sortie tenue », « au rythme d'un seul pouls », « un trou devant lui, l'heure reste », « pendant qu'il est encore lent », « à la seconde près »
-  ['H6', 'sa cible dedans, son bras passe pour arrivé à la sortie', RP, 'let tenu = false; o.pas = court;', 'let tenu = T !== undefined && T[TJ_AU_DELA] === 0; o.pas = court;', allure],
+  ['H6', 'sa cible dedans, son bras passe pour arrivé à la sortie', RP, 'let tenu = false; o.pas = court;', 'let tenu = T !== undefined && T[TJ_AU_DELA] === 0; o.pas = court;', ['tests/verite-t35.test.mjs']],
   // T : les deux défauts du téléphone (245 a), et la place que ton cœur garde à son signe
   ['T1', 'aux tailles du téléphone, un réglage ne dit plus ce qu\'il fait', EC, 'if (cr.fait) { t.style.whiteSpace', 'if (false) { t.style.whiteSpace', panneau],
   ['T2', 'le cran tenu tait le sien, à la Garde', HU, 'fait: faitDe(k)', 'fait: effetDe(\'garde\', k, c, faitDe(k))', panneau],

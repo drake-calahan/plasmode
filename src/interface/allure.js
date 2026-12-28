@@ -1,7 +1,7 @@
 // PLASMODE v2 — l'allure de ton premier cœur en route vers la sortie, et sa cause (décisions 242 et 243, lot T3-1). Trois joueurs neufs ont gagné le dédale sans que l'écran leur ait dit que leur cœur était
 // trop lent, ni pourquoi : tant que ton bras pousse, il boit le sucre ; quand il est arrivé, ton cœur court. L'Objectif et la feuille du cœur le disent, d'après ce que l'écran montre : les pas de ton cœur,
 // ton Trésor, tes Appels, tes Routes et tes Tenir, et ce que [Garde Forte] lui donnerait. Rien n'est alloué par image.
-// (Décision 254 c, lot T3-5) L'heure de sortie ne s'écrit plus : au rythme de ses derniers pas, elle était juste à 30 % près 41 à 56 fois sur cent, et la meilleure formule des automates (90 sur cent) se trompait 13 fois sur
+// (Décision 254 c, lot T3-5) L'heure de sortie ne s'écrit plus : au rythme de ses derniers pas, elle était juste à 30 % près moins d'une fois sur deux (47 sur cent), et la meilleure formule des automates (90 sur cent) se trompait 13 fois sur
 // 19 dans la partie d'un joueur neuf (docs/v2/s1/lot-t3-5.md, § 3). Forme d'avant : « Sorti dans 6 min 10 », pour 68 secondes ; il a cru perdre.
 import { CO_X, CO_Y, CO_TRESOR, TJ_ETAT, TJ_AU_DELA, TB_APERCU_GARDE, TB_PHI_COEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_TYPE, EP_T0, OR_ORDRE, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE, VIDE } from './lecteur-trame.js';
 import { coeurAttendCorps, coeurCoupe } from './vue-ecran.js';

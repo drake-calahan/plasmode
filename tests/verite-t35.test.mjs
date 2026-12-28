@@ -112,6 +112,8 @@ test('254 (c) 2 : le conseil dit ce qu\'il change, et son prix ; il se donne qua
   for (const [k, a] of Object.entries(L)) assert.equal(dit({ allure: a, tenu: true }), ['bras', 'vide', 'revient', 'court', 'tenir', 'tenirs'].includes(k) ? BOUT : '', `${k}, tout tenu`);
   const o = { allure: L.bras }; assert.equal(dit({ ...o, garde: 0 }), ''); assert.equal(dit({ ...o, pas: 0 }), ''); assert.equal(dit(o, vue({ garde: FORTE })), ''); assert.equal(dit(o, vue({ garde: FAIBLE })), PRIX);
   assert.equal(dit(o, v, { reglages: { garde: FORTE } }), '', 'choisie, elle attend le prochain pouls'); assert.equal(dit(o, v, { reglages: { garde: FAIBLE } }), PRIX);
+  // « Ton bras est arrivé » : ton corps tient tout son chemin jusqu'à la première cellule de dehors, (81, 52) ; une cible dedans, atteinte, n'est pas la sortie
+  const tenu = q => creerSortie(ZONE).lire(vue(q)).tenu; assert.deepEqual([tenu({ bout: 90 }), tenu({ bout: 81 }), tenu({ bout: 80 }), tenu({ cible: 70, bout: 78 })], [true, true, false, false]);
 });
 
 test('254 (c) 2 : toucher le conseil mène à son bouton : il ouvre le panneau Pouls, le laisse ouvert, et ne touche pas à l\'Objectif', () => {

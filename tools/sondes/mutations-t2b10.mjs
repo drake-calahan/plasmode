@@ -62,7 +62,7 @@ const MUTATIONS = [
   ['P7', 'un mur ne ferme plus la diagonale', CP, '      if (PAS_X[d] !== 0 && PAS_Y[d] !== 0 && (P[y * W + a] === PROPRIO_MUR || P[b * W + x] === PROPRIO_MUR)) continue;\n', '', propose],
   ['P8', 'le trait proposé se casse en route', CP, 'traitALaPortee(vue, c) !== c || ', '', propose],
   ['P9', 'l\'ombre de son corps se lit', CP, 'if (P[j] !== org && (repas[j] & RP_MASQUE) === 0', 'if (P[j] !== org', propose],
-  ['P10', 'sa ligne n\'est pas la dernière', PR, 'const MORDRE = 0, LAME = PROPOSITIONS.length - 1', 'const MORDRE = 0, LAME = PROPOSITIONS.length - 2', propose],
+  ['P10', 'sa ligne n\'est pas la dernière', PR, 'const MORDRE = 0, LAME = 7,', 'const MORDRE = 0, LAME = 6,', propose],
   ['P11', 'la Lame armée, la bulle reste', PR, "arme = etat.lame === true ? 'lame' : etat.arme;", 'arme = etat.arme;', propose],
   ['P12', 'elle ne revient jamais', PR, 'cause: traitQuiAffame, revient: REVIENT_LAME,', 'cause: traitQuiAffame, revient: 0,', propose],
   ['P13', 'elle se redit au même trait', PR, 'calme: (vue, etat, echelle) => traitQuiAffame(vue, etat, echelle) === null }', 'calme: () => true }', propose],
