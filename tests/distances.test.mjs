@@ -58,6 +58,25 @@ test('distances : deux calculs de suite sur le même calculateur ne se mélangen
   assert.deepEqual(Array.from(calc.dist), a);
 });
 
+// (lot T2b-22) l'oracle est le calcul entier, sans arrêt
+test('distances : arrêtées une marge après la première cellule cherchée, elles sont celles du calcul entier jusque là, et plus grandes au-delà ; aucune atteinte, tout est calculé', () => {
+  let arretees = 0;
+  for (let graine = 1; graine <= 12; graine++) {
+    const L = 40 + graine, H = 31, bloque = maille(L, H, graine, 0.2), alea = creerAlea(200 + graine), calc = creerDistances(L, H), entier = creerDistances(L, H);
+    const libres = []; for (let i = 0; i < L * H; i++) if (!bloque[i]) libres.push(i);
+    const au = () => libres[Math.floor(alea.suivant() * libres.length)], cible = new Uint8Array(L * H);
+    for (const [n, marge] of [[3, 0], [1, 2 * DIAGONALE], [6, 5 * PAS + 1], [0, 0]]) {
+      const source = au(); cible.fill(0); for (let k = 0; k < n; k++) cible[au()] = 1; cible[0] = 1;   // (un mur du bord : jamais atteint)
+      entier.calculer(bloque, [source]); let premiere = LOIN; for (const i of libres) if (cible[i] && entier.de[i] < premiere) premiere = entier.de[i];
+      assert.equal(calc.jusqua(bloque, source, cible, marge), premiere, `graine ${graine}, ${n} cherchées`); const max = premiere === LOIN ? LOIN - 1 : premiere + marge;
+      for (let i = 0; i < L * H; i++) if (entier.de[i] <= max) assert.equal(calc.de[i], entier.de[i]); else assert.ok(calc.de[i] > max);
+      const vues = libres.filter(i => calc.de[i] !== LOIN).length, toutes = libres.filter(i => entier.de[i] !== LOIN).length; if (n === 0) assert.equal(vues, toutes); else if (vues < toutes / 2) arretees++;
+    }
+    assert.equal(calc.jusqua(bloque, 0, cible, 9), LOIN, 'une source bloquée'); assert.ok(calc.de.every(d => d === LOIN));
+  }
+  assert.ok(arretees >= 6, `${arretees} recherches arrêtées avant la moitié de la maille`);
+});
+
 // référence lente à pas pondérés : facteur de longueur par arête (arête 4·i + k : Est, Sud, Sud-Est, Sud-Ouest)
 function referencePonderee(L, H, bloque, sources, facteur) {
   const d = new Float64Array(L * H).fill(LOIN); for (const s of sources) if (!bloque[s]) d[s] = 0;

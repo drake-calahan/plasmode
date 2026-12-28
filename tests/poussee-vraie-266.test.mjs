@@ -8,11 +8,13 @@ import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre } from '../src/logique/corps.js';
+import { creerCorps, naitre, mourir } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { appelerEpingle, TYPE_ETENDUE } from '../src/logique/intention.js';
 import { cicatriser } from '../src/logique/coupe.js';
 import { creerEcrivain, ecrireTrame, PERIODE_REFUS } from '../src/logique/trame.js';
+import { creerDistances, DIAGONALE, LOIN } from '../src/logique/distances.js';
+import { jugerChemin, parLesMurs } from '../src/logique/chemin-poussee.js';
 import { creerPartie, avancerPartie, mondeDe, prendreTrame, rendreTrame, soumettreJoueur, empreintePartie } from '../src/jeu/partie.js';
 import { refusPoussee, detailPoussee, pousseePossible } from '../src/interface/offre.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
@@ -94,6 +96,31 @@ test('266 (a) : le taux du lieu, et par plaie du champ 28 une case qui la touche
   assert.equal(v.plaiesTouchees.filter(x => x >= 0).length, 1);
   m.evenements.length = 0; m.executeurs.hater(m, { type: 'hater', org: 1, x: i % W, y: Math.floor(i / W) }); assert.equal(m.evenements[0].type, 'hate'); assert.equal(m.evenements[0].tics, 360);
   const ferme = scene(); delete ferme.monde.etatJ2.lieu.hater; plaie(ferme.monde, ix(15, 20)); const w = ferme.lire(); assert.equal(w.tauxHate[0], 0); assert.ok(w.plaiesTouchees.every(x => x === -1), 'un lieu sans [Hâter] ne montre rien à toucher');
+});
+
+// La réponse se redit deux fois par seconde : ses deux recherches coûtaient plus d'un tic entier de la partie. L'oracle est le calcul entier, sans rien garder ni arrêter.
+test('266 (c), le coût : les distances par les murs seuls se gardent par épingle, et se refont dès qu\'un mur change ; elles sont celles du calcul entier', () => {
+  const m = scene({ murs: bloc(16, 16, 1, 30) }).monde, D = m.travail.distances, vrai = D.calculer, oracle = creerDistances(W, H); let calculs = 0; D.calculer = function (...a) { calculs++; return vrai.apply(this, a); };
+  const juste = c => { oracle.calculer(m.mur, [c]); assert.deepEqual(Array.from(parLesMurs(m, c)), Array.from(oracle.de), `vers ${c}`); }, C = [ix(30, 20), ix(40, 10), ix(20, 35), ix(45, 30)];
+  C.forEach(juste); assert.equal(calculs, 4); C.forEach(juste); juste(C[1]); assert.equal(calculs, 4, 'gardées');
+  juste(ix(50, 5)); assert.equal(calculs, 5); [C[1], C[2], C[3], ix(50, 5)].forEach(juste); assert.equal(calculs, 5, 'la cinquième prend la place de la plus ancienne'); juste(C[0]); assert.equal(calculs, 6);
+  m.mur[ix(16, 31)] = 1; juste(C[2]); juste(C[2]); assert.equal(calculs, 7, 'un mur de plus : refaites, une fois'); m.mur[ix(16, 12)] = 0; juste(C[2]); juste(C[3]); assert.equal(calculs, 9, 'un mur de moins');
+});
+
+test('266 (c), le coût : la recherche du passage ouvert s\'arrête où aucun chemin ne va ; jusque là, et pour le corps d\'aujourd\'hui, elle est celle du calcul entier', () => {
+  const max = 9, gain = 15, oracle = creerDistances(W, H), ferme = new Uint8Array(W * H); let arretees = 0;
+  function juste(m, a, e, nom) {
+    jugerChemin(m, a, e, m.corps[a.etat.coeurs[0].cellule], max, gain, false); const T = m.travail.cheminPoussee, c = e.y * W + e.x;
+    for (let i = 0; i < W * H; i++) ferme[i] = m.mur[i] || (m.proprio[i] !== 0 && m.proprio[i] !== a.id) ? 1 : 0; ferme[c] = 0; oracle.calculer(ferme, [c]);
+    let d = LOIN; for (let k = 0; k < a.n; k++) d = Math.min(d, oracle.de[a.liste[k]]); assert.equal(T.dOuvert, d, `${nom} : le corps`); const borne = d === LOIN ? LOIN - 1 : d + DIAGONALE * max - gain;
+    for (let i = 0; i < W * H; i++) if (oracle.de[i] <= borne) assert.equal(T.ouvert[i], oracle.de[i], `${nom}, cellule ${i}`); else assert.ok(T.ouvert[i] > borne, `${nom}, cellule ${i}`);
+    if (T.ouvert.filter(v => v !== LOIN).length < oracle.de.filter(v => v !== LOIN).length) arretees++;
+  }
+  for (const [nom, o] of [['libre', {}], ['une rivale', { rival: bloc(16, 18, 5, 38) }], ['l\'épingle chez elle', { rival: bloc(28, 34, 16, 24) }], ['un mur', { murs: bloc(16, 16, 1, 30) }], ['fermé', { murs: bloc(16, 16, 1, 38) }], ['tout près', { cibles: [[14, 20]] }]]) { const s = scene(o); juste(s.monde, s.a, s.a.etat.intentions[0], nom); }
+  // un bras de dix cellules meurt : la recherche suivante part du corps qui reste
+  const s = scene({ cibles: [[40, 20]] }), m = s.monde, bras = bloc(13, 22, 20, 20); for (const [u, v] of bras) naitre(m, s.a, ix(u, v), 1); composerCorps(m); juste(m, s.a, s.a.etat.intentions[0], 'avec un bras'); assert.equal(m.travail.cheminPoussee.dOuvert, 18 * 5);
+  for (const [u, v] of bras) mourir(m, s.a, ix(u, v)); composerCorps(m); juste(m, s.a, s.a.etat.intentions[0], 'sans lui'); assert.equal(m.travail.cheminPoussee.dOuvert, 28 * 5);
+  assert.ok(arretees >= 5, `${arretees} arrêtées`);
 });
 
 // ---------------------------------------------------------------- l'écran
