@@ -112,6 +112,9 @@ test('258 (b) : sur la carte, le mot de la ligne est au flocon qu\'elle nomme, u
   const mots = p => p.N.mots.filter(t => /Carmin/.test(t)); assert.deepEqual(mots(vient1).map(t => t.replace(/\u00a0/g, ' ')), ['Carmin vient ici']); assert.deepEqual(mots(mange).map(t => t.replace(/\u00a0/g, ' ')), ['Carmin mange ici']); assert.deepEqual(mots(rien), []);
   const sous = p => { const o = p.signes.pose.find(q => q.genre === 'venue'); return p.signes.phraseSous(o.x, o.y); };
   assert.equal(sous(vient1), 'Carmin s\'approche d\'ici. Un Appel posé là y mène ton corps.'); assert.equal(sous(mange), 'Des cellules de Carmin mangent ici. Coupe leur bras avec la Lame : elles ne nourrissent plus son cœur.');
+  // là où ton corps est déjà, l'Appel se refuse (« déjà là », 154 f) : la phrase n'en propose pas ; sous TENU_MIN cases, huit, il y part
+  assert.equal(sous(page(vue(110, [[S, vient, 9, 0, 1]], undefined, o))), 'Carmin s\'approche d\'ici. Ton corps y est déjà : garde un Appel libre pour ta Lame.');
+  assert.equal(sous(page(vue(110, [[S, vient, 7, 0, 1]], undefined, o))), 'Carmin s\'approche d\'ici. Un Appel posé là y mène ton corps.');
   // hors d'un objectif de stock, rien
   assert.deepEqual(mots(page(vue(110, deux, undefined, { ...o, type: F.OBJECTIFS.rivale }))), []);
 });
