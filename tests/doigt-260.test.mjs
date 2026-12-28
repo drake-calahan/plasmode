@@ -54,6 +54,18 @@ test('260 (e) : le sol à côté du fil d\'Azur : la loupe, le sol dedans appell
   }
 });
 
+test('260 (e) : une fiche ouverte, le doigt sur le sol à côté d\'une autre épingle : la fiche se ferme et la loupe s\'ouvre, comme au repos ; sur cette épingle, sa feuille ; à côté de la sienne, elle se ferme seulement', () => {
+  for (const [L, H] of PETITS) {
+    const ouverte = () => { const b = banc(L, H, { epingles: [{ numero: 3, x: 60, y: 60, t0: 100 }, { numero: 5, x: 36, y: 60, t0: 100 }] }); autour(b, [36, 60], 0, -TETE_EPINGLE); assert.equal(b.etat().feuille?.numero, 5, `${L} : ${resume(b)}`); b.attendre(600); return b; };
+    for (const [dx, dy] of [[16, -TETE_EPINGLE], [-16, -TETE_EPINGLE], [17, 0]]) {
+      const b = ouverte(); autour(b, [60, 60], dx, dy); const ou = `${L}, à (${dx}, ${dy}) : ${resume(b)}`; assert.deepEqual(b.soumis, [], ou); assert.equal(b.etat().feuille, null, ou); assert.ok(b.etat().loupe, ou); assert.match(net(b.ligne()), /loupe.*sol.*appeler.*épingle/i, ou);
+      dansLaLoupe(b, [60, 60], dx, dy); assert.deepEqual(b.soumis.map(c => c.type), ['appeler'], ou);
+      const g = ouverte(); autour(g, [36, 60], dx, dy); assert.deepEqual([g.soumis, resume(g)], [[], 'repos'], `${L}, à côté de la sienne`);
+    }
+    const c = ouverte(); autour(c, [60, 60], 0, -TETE_EPINGLE); assert.equal(c.etat().feuille?.numero, 3); assert.equal(c.etat().loupe, null);
+  }
+});
+
 test('260 (e) : rien n\'est disputé, rien ne change : un mur sous le doigt ; le flocon où l\'épingle est déjà posée ; à la souris ; une carte assez grande pour viser', () => {
   const [L, H] = PETITS[0], e = banc(L, H).camera.echelle;
   // une épingle posée sur son flocon : à côté d'elle, c'est ce flocon, qu'elle appelle déjà
