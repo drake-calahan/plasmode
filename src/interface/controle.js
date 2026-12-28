@@ -110,7 +110,7 @@ import { brancheMorte, partTouchee } from './branche.js';
 import { lireBras, lireRetrait } from './retrait.js';
 import { coupeAnnoncee, parade, paradeTracee, seTranche } from './parer.js';
 import { nomDuBouton } from './appui-bouton.js';
-import { GARDE_HATE, offreHate } from './hater.js';
+import { GARDE_HATE, offreHate, offrePlaie } from './hater.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, detailPoussee, refusTenir, autreCorps, coupeDuTrait, segmentCoupe, traitALaPortee } from './offre.js';
 import { appelerIci, jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, menaceArrivee, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
@@ -1450,6 +1450,12 @@ export function creerControle({
   // Un toucher hors de toute forme, au point du monde w : l'Appel sur le sol, la tache ou le flocon révélé ; rien dehors, sur
   // un mur, ni sur son corps, sauf sur un flocon révélé : une cellule de son disque, ou le cercle que la lentille dessine
   // (rayon + ½, floconDessine) ; sans l'aimant, qui n'attire que depuis le dehors.
+  // (266 d) Le sol haché d'une plaie que ton corps touche : sa fiche, [Appel ici] puis [Hâter]. Un flocon dessiné là passe avant ; ailleurs, ou sans [Hâter] dans ce lieu, le sol répond comme avant
+  const PLAIE = {};
+  function lirePlaie(w) {
+    const x = Math.floor(w.x), y = Math.floor(w.y); if (!j2 || offrePlaie(vue, x, y, PLAIE) === null || gisementDe(vue, y * vue.W + x) >= 0 || floconDessine(vue, w.x, w.y, w) !== null) return null;
+    return effet(() => { ouvrirFeuille({ genre: 'plaie', x, y }, []); feuille = { ...feuille, sol: { x, y, cible: cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w), flocon: -1, proche: true } }; });
+  }
   function lireSol(w, echelle, croix = false) {
     const x = Math.floor(w.x), y = Math.floor(w.y);
     if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H)) return effet(() => dire('dehors'));
@@ -1526,6 +1532,7 @@ export function creerControle({
     const d = douteuse(w, camera.echelle, tout.candidats, dansAnneau(sx, sy)); if (d !== null) return effet(() => ouvrirDouteuse(d, w, camera.echelle, tout.candidats));   // (164 a)
     const formes = sel.candidats.every(c => c.genre === 'structure'), croisee = formes ? lireCroix(sx, sy, w) : null;   // (T2b-1b, 4)
     if (croisee !== null) return croisee;
+    if (formes) { const h = lirePlaie(w); if (h !== null) return h; }   // (266 d) le sol haché, sous le doigt même : avant le bras d'à côté, que l'aimant prendrait
     if (j2 && azurToile !== null && azurToile.repere && surAzur(sx, sy, g !== 'epingle' && g !== 'epingleRivale' && g !== 'coeur')) return effet(choisirAzur);
     const mort = formes ? brasMort(w) : null;   // (T2b-1b, 5) sur un flocon vide aussi : il n'y a plus rien à y appeler
     if (mort !== null && sel.candidats.length === 0) return effet(() => ouvrirBras(mort.y * vue.W + mort.x, w));
@@ -1977,6 +1984,7 @@ export function creerControle({
       else if (feuille.genre === 'rupture') { const c = v.proprio[feuille.y * v.W + feuille.x] === JOUEUR ? null : coutureMemo(feuille); if (c === null || c.refus !== null) feuille = null; else if (c !== feuille.couture) feuille = { ...feuille, couture: c }; }
       // (T2b-1b, 5) le bras est parti : sa feuille se ferme ; (257) il mène de nouveau quelque part, il pousse : elle le dit. Celle d'une forme garde la forme
       else if (feuille.genre === 'branche') { const b = relireBras(v, feuille.x, feuille.y); if (b.refus === 'part') feuille = null; else if (b.appels !== feuille.appels) feuille = { ...feuille, ...b }; }
+      else if (feuille.genre === 'plaie') { if (offrePlaie(v, feuille.x, feuille.y, PLAIE) === null) feuille = null; }   // (266 d) fermée, ou ton corps ne la touche plus
       else if (feuille.genre === 'structure' && (feuille.branche ?? null) === null) poserPart();   // (T3-2) ton cœur a marché
       else if (feuille.genre === 'structure') { const b = feuille.branche, n = longueurMorte(v, b.x, b.y); if (n !== b.n) feuille = { ...feuille, branche: n === 0 ? null : { ...b, n } }; }
       // (lot I3) le site disparu, ou une autre piste sur sa ligne : la feuille se ferme ; voué, il passe à la feuille de l'organe
@@ -2323,6 +2331,13 @@ export function creerControle({
         if (!soumettre({ type: 'hater', jeton: o.jeton, s: o.s })) return false;
         hateAu = vue.tic; return true;
       }
+      // [Hâter] la plaie de la fiche ouverte, la sienne ou celle de la croix d'un bras coupé
+      case 'haterIci': {
+        const o = pioche || fantome || vue === null || (feuille?.genre !== 'plaie' && feuille?.genre !== 'rupture') || hateParti() ? null : offrePlaie(vue, feuille.x, feuille.y, PLAIE); if (o === null) return false;
+        if (o.s === 0) return refuserIci(COMMANDES.hater, RAISONS.tresorVide);
+        if (!soumettre({ type: 'hater', x: o.c % vue.W, y: Math.floor(o.c / vue.W), s: o.s })) return false;
+        hateAu = vue.tic; return true;
+      }
       // (décision 254 c, 2) le conseil de l'Objectif mène à son bouton : le panneau Pouls s'ouvre, l'aperçu en cours s'en va ; déjà ouvert, il le reste
       case 'conseilGarde':
         if (!ouverte('garde')) return false;
@@ -2413,7 +2428,7 @@ export function creerControle({
         return true;
       }
       case 'appel': case 'appelFlocon': case 'appelCoeur': {
-        if (!fantome && vue && feuille && (feuilleDAutrui(feuille.genre) || feuille.genre === 'rupture' || feuille.genre === 'branche')) {
+        if (!fantome && vue && feuille && (feuilleDAutrui(feuille.genre) || feuille.genre === 'rupture' || feuille.genre === 'branche' || feuille.genre === 'plaie')) {
           const s = appelDuSol(vue, feuille.sol);
           if (s === null || s.nom !== nom) return false;
           // (163 b) un flocon qu'elle couvre tout entier : l'écran dit pourquoi, et la feuille reste
