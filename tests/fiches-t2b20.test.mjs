@@ -73,7 +73,8 @@ const DEVIS = { nom: 'Poussée', texte: 'Pousser', confirmer: 'Confirmer', inact
 const croise = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
 const BOITES = [...Object.entries(FICHES).map(([nom, c]) => [nom, ETATS.feuille, c, null]),
   ['question', ETATS.question, [texte(26), texte(60), bouton('un', 226, 48), bouton('deux', 226, 48), bouton('trois', 226, 48)], null],
-  ...[60, 170, 330].map(n => [`devis de ${n} lettres`, ETATS.fantome, [texte(n), bouton('annuler', 96), bouton('confirmer', 97)], DEVIS])];
+  ...[60, 170, 330].map(n => [`devis de ${n} lettres`, ETATS.fantome, [texte(n), bouton('annuler', 96), bouton('confirmer', 97)], DEVIS]),
+  ['devis d\'un bras que son Appel renverrait', ETATS.fantome, [texte(77), texte(50), texte(45), bouton('annuler', 96), bouton('leverRetracter', 145), bouton('confirmer', 97)], DEVIS]];
 
 test('254 b 1 : au téléphone, à l\'ouverture, chaque bouton de chaque fiche, de la question et d\'un devis est entier dans sa boîte, haut de 44 px, et jamais sous la pause ; la boîte tient au-dessus de la barre', () => {
   for (const [lieu, barre] of Object.entries(BARRES)) for (const taille of TELEPHONES) for (const [nom, etat, contenu, fantome] of BOITES) {
@@ -122,12 +123,17 @@ test('254 b 1 : une fiche s\'ouvre par le haut, même après une autre que le do
 });
 
 test('254 b 1 : au portrait, un devis prend la place de la fiche dont il vient ; un second toucher au même endroit, dans la demi-seconde, n\'atteint pas [Confirmer]', () => {
-  const p = page([390, 844], BARRES.contact), garde = () => p.un('feuille-garde'); const avant = p.image(ETATS.feuille, FICHES.epingle).F; const r = p.image(ETATS.fantome, BOITES.at(-1)[2], DEVIS), z = zoneFantome(p.d, { x: 0, y: 0, l: 0, h: 0 });
+  const p = page([390, 844], BARRES.contact), garde = () => p.un('feuille-garde'); const avant = p.image(ETATS.feuille, FICHES.epingle).F; const r = p.image(ETATS.fantome, BOITES.at(-2)[2], DEVIS), z = zoneFantome(p.d, { x: 0, y: 0, l: 0, h: 0 });
   assert.equal(p.un('hud').getAttribute('data-devis'), '1'); assert.match(STYLE, /\.hud\[data-devis="1"\] > \.feuille-j2\[data-forme="portrait"\] \{ display: none; \}/); assert.deepEqual([z.y, z.h], [r.F.y, r.F.h], 'la place que tout l\'écran lit');
   assert.ok(garde() !== null && !garde().hidden, 'gardée'); assert.equal(p.un('hud').getAttribute('data-garde'), '1'); assert.match(STYLE, /\.hud\[data-garde="1"\] > \.temps \{ z-index: 6; \}/, 'la pause, elle, répond toujours'); assert.deepEqual([parseFloat(garde().style.top), parseFloat(garde().style.height)], [Math.min(avant.y, r.F.y), Math.max(avant.y + avant.h, r.F.y + r.F.h) - Math.min(avant.y, r.F.y)]);
-  p.image(ETATS.fantome, BOITES.at(-1)[2], DEVIS, GARDE_FEUILLE + 20); assert.ok(garde().hidden, 'une demi-seconde après, [Confirmer] répond'); assert.equal(p.un('hud').getAttribute('data-garde'), '0');
+  p.image(ETATS.fantome, BOITES.at(-2)[2], DEVIS, GARDE_FEUILLE + 20); assert.ok(garde().hidden, 'une demi-seconde après, [Confirmer] répond'); assert.equal(p.un('hud').getAttribute('data-garde'), '0');
   p.image({ feuille: null }, []); assert.notEqual(p.un('hud').getAttribute('data-devis'), '1');
-  const q = page([390, 844], BARRES.contact); q.image({ feuille: null, fantome: ETATS.fantome.fantome }, BOITES.at(-1)[2], DEVIS); assert.ok(q.un('feuille-garde') === null || q.un('feuille-garde').hidden, 'le devis d\'un trait tiré sur la carte : rien à garder');
+  const q = page([390, 844], BARRES.contact); q.image({ feuille: null, fantome: ETATS.fantome.fantome }, BOITES.at(-2)[2], DEVIS); assert.ok(q.un('feuille-garde') === null || q.un('feuille-garde').hidden, 'le devis d\'un trait tiré sur la carte : rien à garder');
+});
+
+test('254 b 1 : au portrait, un aperçu s\'écrit depuis le haut de sa boîte ; centré, il descendait de 22 px dans une boîte plus haute que lui, et [Lever et rétracter] passait sous la pause (Carmin, 360 × 740)', () => {
+  // (vu à la table des fiches de la tête réunie : un navigateur récent centre aussi un bloc ; au paysage, l'aperçu est une rangée, centrée comme avant)
+  for (const [taille, attendu] of [...TELEPHONES.map(t => [t, 'normal']), [[1400, 966], 'center'], [[823, 412], 'center']]) assert.equal(page(taille, BARRES.contact).un('fantome').style.alignContent, attendu, taille.join(' × '));
 });
 
 test('254 b 1 : ni une bulle ni un refus ne s\'écrivent sur une fiche ouverte : la bulle s\'en écarte, la question comprise, ou attend qu\'elle se ferme ; le refus passe au-dessus des puces, qui montent avec la fiche', () => {
