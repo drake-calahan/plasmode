@@ -6,6 +6,7 @@ import * as F from '../src/logique/trame-format.js';
 import { creerVenuesRivale, SILENCE_VENUE } from '../src/interface/venues-rivale.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerGain } from '../src/interface/gain.js';
+import { ligneCause, phraseCause, nomFlocon, COLONIE, FAMILLES, ETATS_FLOCON } from '../src/interface/textes/gain.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
 import { creerCamera, redimensionner } from '../src/interface/camera.js';
 import { ecranDuLieu } from '../src/jeu/page.js';
@@ -32,6 +33,8 @@ test('258 (b) : elle vient à un flocon de ton côté, ou au tien : une ligne, u
   assert.deepEqual(suivi().dire(vue(100), vue(110, [[N, vient, 4, 0, 1]])).at(-1), ['Carmin vient à ton flocon du haut à gauche.']);
   assert.deepEqual(suivi().dire(vue(100), vue(110, [[C1, vient, 4, 1, 1]])).at(-1), ['Carmin vient à ta colonie de gauche.']); assert.deepEqual(suivi().dire(vue(100), vue(110, [[C2, bord, 0, 1, 1]])).at(-1), ['Carmin vient à la colonie du bas.']);
   assert.deepEqual(suivi().dire(vue(100), vue(110, [[N, vient, 4, 0, 1]], undefined, { souche: 2 })).at(-1), ['Azur vient à ton flocon du haut à gauche.']);
+  // de deux, le tien d'abord, même si elle est au bord de l'autre
+  assert.deepEqual(suivi().dire(vue(100), vue(110, [[N, bord, 0, 0, 1], [S, vient, 5, 0, 1]])).at(-1), ['Carmin vient à ton flocon du bas à gauche.']);
   // un flocon de son côté, où tu n'as rien : c'est chez elle
   assert.deepEqual(suivi().dire(vue(100), vue(110, [[5, vient, 0, 0, 0]])).at(-1), []); assert.deepEqual(suivi().dire(vue(100), vue(110, [[5, vient, 2, 0, 0]])).at(-1), ['Carmin vient à ton flocon du haut à droite.']);
 });
@@ -93,8 +96,8 @@ test('258 (b) : le ressenti les porte au carnet ; la coupe qui l\'a causée se d
   r.trame(vue(111, [], [[C1, coupee, 5], [C2, reliee, 5]])); assert.equal(r.annonces().at(-1).texte, 'Ta colonie de gauche est coupée de ton corps : ton stock ne la compte plus.');
 });
 
-/** Le panneau Objectif de la page, après ces vues. */
-function panneau(...vs) { const r = creerRessenti(LIEU), d = disposition(1400, 966, { j2: true, u1: true }), camera = creerCamera({ largeur: 114, hauteur: 114, j2: true }); redimensionner(camera, 1400, 966); let m = null; for (const v of vs) { r.trame(v); m = modeleHud({ vue: v, camera, disposition: d, lieuEcran: LIEU, venues: r.modele.venues }); } return m.bandeau.panneau; }
+/** Le panneau Objectif de la page, après ces vues, sur le même modèle, comme elle. */
+function panneau(...vs) { const r = creerRessenti(LIEU), d = disposition(1400, 966, { j2: true, u1: true }), camera = creerCamera({ largeur: 114, hauteur: 114, j2: true }); redimensionner(camera, 1400, 966); const sortie = {}; let m = null; for (const v of vs) { r.trame(v); m = modeleHud({ vue: v, camera, disposition: d, lieuEcran: LIEU, venues: v.reprise ? null : r.modele.venues }, sortie); } return m.bandeau.panneau; }
 
 test('258 (c) : l\'Objectif montre la colonie partie, sa pastille grisée et son mot, jusqu\'à ce qu\'elle revienne', () => {
   const avant = panneau(vue(100)); assert.equal(avant.condition, '2 colonies à plus de 60 P'); assert.deepEqual([avant.pastilles.total, avant.pastilles.grises], [2, 0]);
@@ -102,6 +105,8 @@ test('258 (c) : l\'Objectif montre la colonie partie, sa pastille grisée et son
   const q = panneau(vue(100), vue(101, [], [[C1, reliee, 5], [C2, coupee, 5]]), vue(900, [], [[C1, reliee, 5], [C2, sans, 0]])); assert.equal(q.condition, 'Colonie du bas perdue'); assert.equal(q.pastilles.grises, 2);
   const deux = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, sans, 0]])); assert.equal(deux.condition, '2 colonies parties'); assert.equal(deux.pastilles.grises, 3);
   const retour = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]]), vue(160)); assert.equal(retour.condition, '2 colonies à plus de 60 P'); assert.equal(retour.pastilles.grises, 0);
+  // le panneau se réemploie d'un lieu à l'autre : sans le suivi des colonies, aucune pastille ne reste grisée
+  const neuf = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]]), Object.assign(vue(1), { reprise: true })); assert.deepEqual([neuf.condition, neuf.pastilles.grises, neuf.pastilles.pleines], ['2 colonies à plus de 60 P', 0, -1]);
   // une colonie que tu n'as jamais eue n'est pas partie
   assert.equal(panneau(vue(100, [], [[C1, reliee, 5], [C2, sans, 0]])).condition, '2 colonies à plus de 60 P');
 });
@@ -117,4 +122,11 @@ test('258 (b) : sur la carte, le mot de la ligne est au flocon qu\'elle nomme, u
   assert.equal(sous(page(vue(110, [[S, vient, 7, 0, 1]], undefined, o))), 'Carmin s\'approche d\'ici. Un Appel posé là y mène ton corps.');
   // hors d'un objectif de stock, rien
   assert.deepEqual(mots(page(vue(110, deux, undefined, { ...o, type: F.OBJECTIFS.rivale }))), []);
+});
+
+test('258 (b) : au panneau des gains, une colonie est coupée, pas « coupé » ; vide, elle ne se remplace pas par une autre colonie', () => {
+  const C = [...Array(16).keys()].map(d => COLONIE + d).find(n => nomFlocon(n) === 'colonie de gauche'), F0 = [...Array(16).keys()].find(n => nomFlocon(n) === 'flocon de gauche'), dit = (nom, etat) => ligneCause({ famille: FAMILLES.flocon, etat, nom, part: 6, hausse: false }).replace(/\u00a0/g, ' ');
+  assert.match(dit(C, ETATS_FLOCON.coupe), /^Colonie de gauche coupée de toi : . 6 S$/); assert.match(dit(F0, ETATS_FLOCON.coupe), /^Flocon de gauche coupé de toi : . 6 S$/);
+  assert.equal(dit(C, ETATS_FLOCON.vide), 'Colonie de gauche vide : vise un flocon'); assert.equal(dit(F0, ETATS_FLOCON.vide), 'Flocon de gauche vide : vises-en un autre');
+  assert.equal(phraseCause({ famille: FAMILLES.flocon, etat: ETATS_FLOCON.coupe, nom: C, part: 6, hausse: false })[0].replace(/\u00a0/g, ' '), 'La colonie de gauche est coupée de ton cœur : 6 S de moins');
 });
