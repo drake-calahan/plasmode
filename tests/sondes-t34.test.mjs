@@ -123,13 +123,14 @@ test('fumée : `sud`, le flocon du sud avant le centre et la seconde colonie', (
   const [sans, avec] = ['relais', 'sud-relais'].map(jeu => T34.jouer('scripte', 'course', 3802, { duree: 2600, jeu }).prises); const quand = p => p[2][0] || 99;
   assert.ok(quand(avec) <= 36 && quand(sans) > quand(avec) + 3, JSON.stringify([sans, avec])); assert.ok(avec[7][0] < quand(avec) && avec[1][0] < quand(avec), 'C1 et le nord d\'abord');
 });
-test('fumée : son raid se pare, son corps se recoud, son cœur s\'écarte (graines 3810, 3804 et 3806) : sans le geste, le stock compté tombe de moitié', () => {
-  const jeu = 'sud-phrase-relais-t78-d30-l70-pare-coud-fuit-juste-s90', a = [[3810, '4200'], [3804, '4400'], [3806, '4400']].map(([g, d]) => jouerPlace(g, jeu, {}, '--joueurs', 'ecran', '--duree', d));
+test('fumée : son raid se pare, son corps se recoud, son cœur s\'écarte (graines 3810, 3835 et 3806) : sans le geste, le stock compté tombe de moitié', () => {
+  const jeu = 'sud-phrase-relais-t78-d30-l70-pare-coud-fuit-juste-s90', a = [[3810, '4200'], [3835, '4400'], [3806, '4400']].map(([g, d]) => jouerPlace(g, jeu, {}, '--joueurs', 'ecran', '--duree', d));
   // (le raid : une coupe annoncée, tombée, aucune passée ; sans la Lame il coupe deux fois, et si sa coupe ne s'annonce pas aussi : 36 et 35 P)
   assert.deepEqual([a[0].raids.map(r => r[1]), a[0].lames.slice(0, 3), a[0].pares.map(q => q[1])], [[1], [1, 1, 0], [0]]); assert.ok(a[0].stock > 65, `${a[0].stock}`);
   // (et cette coupe est la sienne : annoncée 180 tics après le raid, elle partirait à 240 ; une mutation du 27/12 laissait passer une coupe ordinaire à sa place)
   const t = a[0].pares[0][0] - (a[0].raids[0][0] - 420); assert.ok(t >= 180 && t < 240, `${t}`);
-  // (rompu au pouls 70, trois cases de trou ; sans [Relier], 54 P au pouls 73)
+  // (rompu au tic 2 519, trois cases de trou ; sans [Relier], 37 P au pouls 73)
+  // (réuni avec T2b-27, décision 272 : un doigt à côté d'un flocon tenu vise la case touchée, et le bras de la graine 3804 ne se rompt plus, 73 P. Formes d'avant : graine 3804, rompu au pouls 70 ; sans [Relier], 54 P)
   assert.ok(a[1].couds.some(q => q[2] === 0) && a[1].stock > 65, JSON.stringify([a[1].couds, a[1].stock]));
   // (elle presse son cœur au pouls 71 ; s'il reste là, 40 P au pouls 73)
   assert.ok(a[2].stock > 65, `${a[2].stock}`);
