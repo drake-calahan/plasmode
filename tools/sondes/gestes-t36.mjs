@@ -5,7 +5,7 @@
 // La partie se joue une fois ; son journal se rejoue ensuite sans un geste, un par un (un geste : les ordres d'un même tic), et tout le reste tel quel. Le geste compte si, sans lui, le stock à l'examen baisse
 // de 5 P ou si la partie gagnée se perd. Rejoué en entier, le journal rend la partie jouée (`rejoue` = `stock`, `tombes` = 0) : les épingles y gardent leur numéro. Un geste ôté décale les numéros : une épingle
 // se reconnaît alors à sa place (une case près) et à sa naissance (un pouls près : [Remplacer] pose la sienne un pouls après l'ordre) ; un ordre qui vise une épingle qui n'est pas née tombe avec elle.
-// `--temoin` : le journal entier seul, sans rien ôter.
+// `blanc` : [stock, tenu, ordres tombés] de la partie reprise au premier geste après 3:00 sans rien ôter, la même encore. `--temoin` : ces deux reprises seules.
 // Une ligne par partie : place, graine, gagne, stock, gestes : [[tic, ordres, P perdus sans lui, 1 s'il fait perdre la partie, ordres tombés avec lui]], trou : le plus long moment sans geste qui compte, en secondes, et son début.
 import { pathToFileURL } from 'node:url';
 import { avancerPartie, choisirCarte, creerPartie, etatPartie, evenements, instantanePartie, journal, mondeDe, restaurerPartie, soumettreJoueur } from '../../src/jeu/partie.js';
@@ -53,8 +53,9 @@ export function gestesDe(place, jeu, graine, temoinSeul = false) {
   const p = placeDe(place); process.env.PLACES = JSON.stringify(p); let partie = null; const but = p.but ?? 100;
   T34.jouer('ecran', 'course', graine, { jeu, voirChaque: P => { partie = P; } });
   const J = journal(partie), lieu = T34.lieuDe('course'), fin = lieu.objectif.a, vrai = lire(partie, but), nees = [], points = [];
-  const temoin = rejouer(creerPartie(lieu, { graine }), J, fin, but, { nees, voir: temoinSeul ? null : (P, t) => { if (t >= DEBUT) points.push([t, instantanePartie(P)]); } });
-  const base = { place, jeu, graine, gagne: vrai.gagne, stock: dixieme(vrai.stock), rejoue: dixieme(temoin.stock), rejoueGagne: temoin.gagne, tombes: temoin.tombes }; if (temoinSeul) return base;
+  const temoin = rejouer(creerPartie(lieu, { graine }), J, fin, but, { nees, voir: (P, t) => { if (t >= DEBUT && (!temoinSeul || points.length === 0)) points.push([t, instantanePartie(P)]); } });
+  const b = points.length > 0 ? rejouer(restaurerPartie(lieu, points[0][1]), J, fin, but, { sans: 0, nees }) : temoin;
+  const base = { place, jeu, graine, gagne: vrai.gagne, stock: dixieme(vrai.stock), rejoue: dixieme(temoin.stock), rejoueGagne: temoin.gagne, tombes: temoin.tombes, blanc: [dixieme(b.stock), b.gagne, b.tombes] }; if (temoinSeul) return base;
   const gestes = points.map(([t, I]) => {
     const r = rejouer(restaurerPartie(lieu, I), J, fin, but, { sans: t, nees }), types = J.filter(q => q.tic === t).map(q => q.commande.type);
     return [t, types.join('+'), dixieme(temoin.stock - r.stock), temoin.gagne === 1 && r.gagne === 0 ? 1 : 0, r.tombes];
