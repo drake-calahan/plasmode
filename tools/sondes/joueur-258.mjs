@@ -3,7 +3,7 @@
 // portée de la Lame, ses Appels et ses chiffres. Rien du jeu ne change.
 //   va        elle vient à un flocon qu'il ne tient pas de TENU_MIN cases : un Appel y part, et une Poussée si le Trésor en a de quoi ;
 //   tranche   elle mange là où il est, ou là où il allait : un trait de Lame qui sépare ce flocon du reste d'elle, sur ce qu'il en voit ;
-//   choisit   une coupe annoncée dont le trait, dessiné sur son corps, ne séparerait de son cœur aucun flocon ni colonie qu'il tient : il la laisse tomber et garde son Appel ;
+//   choisit   une coupe annoncée dont le trait, dessiné sur son corps, ne séparerait de son cœur aucun flocon ni colonie qu'il tient : il la laisse tomber et garde son Appel. Mesuré et éteint : 287 parties gagnées avec, 296 sans, sur 400 paires ;
 //   relie     une colonie coupée : [Relier] de sa part à celle du cœur, jamais lâché avant d'avoir joint ;
 //   aveugle   les mêmes gestes devant l'écran d'avant la décision 258 : aucun de ces signes n'y est.
 import { creerVenuesRivale } from '../../src/interface/venues-rivale.js';

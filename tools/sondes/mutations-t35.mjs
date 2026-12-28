@@ -54,7 +54,7 @@ const MUTATIONS = [
   ['P13', 'son bras arrivé, le prix se dit encore', HU, 'CONSEIL_SORTIE(sortie.garde, sortie.va, sortie.tenu ? 1 : 0)', 'CONSEIL_SORTIE(sortie.garde, sortie.va, 0)', verite],
   ['P14', 'l\'allure promise et celle d\'aujourd\'hui échangées', HU, 'CONSEIL_SORTIE(sortie.garde, sortie.va,', 'CONSEIL_SORTIE(sortie.va, sortie.garde,', verite],
   // B : le conseil mène à son bouton
-  ['B1', 'toucher le conseil plie l\'Objectif', HU, 'obConseil.addEventListener(\'click\', ev => { if (ev && typeof ev.stopPropagation === \'function\') ev.stopPropagation(); controle', 'obConseil.addEventListener(\'click\', () => { controle', verite],
+  ['B1', 'toucher le conseil plie l\'Objectif', HU, 'obConseil.addEventListener(\'click\', ev => { if (ev && typeof ev.stopPropagation === \'function\') ev.stopPropagation(); const n', 'obConseil.addEventListener(\'click\', () => { const n', verite],   // (motif refondu, T3-6 : la ligne de la dernière minute mène à sa colonie)
   ['B2', 'il ne se touche pas', HU, 'controle.bouton(\'conseilGarde\'); });', '});', verite],
   ['B3', 'sans conseil, sa ligne reste', HU, 'montrer(obConseil, vu && !!p.conseil);', 'montrer(obConseil, vu);', verite],
   ['B4', 'le toucher deux fois referme le panneau', CT, 'if (feuille !== null && feuille.genre === \'pouls\') return true;', '', verite],

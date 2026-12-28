@@ -60,9 +60,9 @@ const MUTATIONS = [
   ['R11', 'un bras maigri d\'une cellule est dit mort', RO, 'const BRAS_PRES = 2,', 'const BRAS_PRES = 0,', rou],
   ['R12', 'ton corps n\'y passe plus, elle donne quand même un compte', TX, '${n > 0 ? ` Celle-ci reste ${courte(n)}.` : \'\'}`', '${` Celle-ci reste ${courte(n)}.`}`', rou],
   // D : la carte de fin du Détour
-  ['D1', 'la carte ne dit rien des coupes, comme avant', FI, '[...(dite ?? [raison]), ...coupes];', '[...(dite ?? [raison])];', car],
+  ['D1', 'la carte ne dit rien des coupes, comme avant', FI, '|| raison]), ...coupes];', '|| raison])];', car],   // (motif refondu, T3-6 : la cause de la dernière minute s'écrit au même endroit)
   ['D2', 'gagnée, elle ne dit rien des coupes', FI, 'ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter', 'ligneCoupes(azur.compte, parLaFaim) : null].filter', car],
-  ['D3', 'la carte de fin ne reçoit pas le suivi', EJ, 'azur, fin, carte.detour ?? null, ', 'azur, fin, null, ', car],
+  ['D3', 'la carte de fin ne reçoit pas le suivi', EJ, 'azur, fin ?? stock, carte.detour ?? null, ', 'azur, fin ?? stock, null, ', car],   // (motif refondu, T3-6 : la carte reçoit aussi le stock de fin)
   ['D4', 'un petit bout détaché se dit', CD, 'export const PART_MIN = 5;', 'export const PART_MIN = 1;', car],
   ['D5', 'le flocon riche emporté ne se dit pas', CD, 'const flocon = pris > 0 && garde === 0;', 'const flocon = false;', car],
   ['D6', 'tout Relier d\'avant la coupe passe pour son détour', CD, 'if (long >= DETOUR_BOUCLE && long - court > gain)', 'if (long >= DETOUR_BOUCLE && long - court >= gain)', car],

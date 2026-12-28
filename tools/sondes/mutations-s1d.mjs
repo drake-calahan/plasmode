@@ -59,7 +59,7 @@ const MUTATIONS = [
   ['P1', 'le P stocké arrondi vers le haut au bandeau', HU, 'ec.stockP = aP ? STOCK_P(Math.floor(', 'ec.stockP = aP ? STOCK_P(Math.ceil(', ressenti],
   ['P2', 'les petites pertes de P tues', HU, 'aP && Math.abs(G[BP_POURRI_P]) > 0 ?', 'aP && Math.abs(G[BP_POURRI_P]) >= 0.5 ?', ressenti],
   ['P3', 'le portrait sans P stocké', HU, 'if (portrait && K === 2 && places.menaceEtage != null && eco !== null && eco.stockP !== null) {', 'if (false) {', ressenti],
-  ['P4', 'la carte de fin sans P stocké', EJ, 'if (Number.isFinite(carte.stockP)) phrases.push(ligneStockFin(carte.stockP));', '', ressenti],
+  ['P4', 'la carte de fin sans P stocké', EJ, 'if (Number.isFinite(carte.stockP) && (stock === null || !JUGEES.has(carte.cause))) phrases.push(ligneStockFin(carte.stockP));', '', ressenti],   // (motif refondu, T3-6 : une cause de la dernière minute dit déjà le stock)
   // § 3.4 et § 3.5, les textes et la place
   ['E1', '« ronde » de retour dans les faits des marques', TR, 'organe actif 3:00 de suite', 'organe actif toute une ronde', essai('S1-07 : carmin', 'tests/ecran-s1.test.mjs')],
   ['E2', 'une cellule d\'Azur dite « de ton corps »', HU, 'return org > 0 && org !== JOUEUR ? MOTS_AUTRE', 'return false ? MOTS_AUTRE', ressenti],
