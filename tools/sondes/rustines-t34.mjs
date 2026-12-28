@@ -7,12 +7,13 @@
 //   raid     quand Carmin peut lancer un raid, elle le lance, avant toute autre action (docs/v2/s1/SPEC.md § 2.12).
 //   annonce  ses coupes annoncées se parent : une de ses cellules les porte, et la Lame du joueur sur les ciseaux les fait tomber (décision 215 d, sans le reste de la conduite d'Azur) ;
 //   raidParable  la coupe de son raid s'annonce de même, six secondes avant (t_A + 180), et il n'y en a plus qu'une ; parée, elle tombe.
+//   ecarts, garde (lot T3-6)  deux règles d'Azur sans le reste de sa conduite : ni étendue ni flair près d'une de ses épingles (décision 162 b) ; elle n'en pose que s'il lui reste un autre Appel (171 c).
 //   parfaite (lot T3-6)  toute coupe annoncée contre le joueur tombe à son échéance, comme parée, sans qu'il y mette un Appel.
-// Les cinq se lisent à chaque partie dans globalThis.T34 ; éteintes, le jeu est au bit près celui du dépôt. Et un champ du lieu, lu sans drapeau : `rivales[].curiositeDepart`, la Curiosité de départ
+// Les sept se lisent à chaque partie dans globalThis.T34 ; éteintes, le jeu est au bit près celui du dépôt. Et un champ du lieu, lu sans drapeau : `rivales[].curiositeDepart`, la Curiosité de départ
 // de cette rivale ; absent, c'est celle du lieu, comme aujourd'hui.
 import { registerHooks } from 'node:module';
 
-globalThis.T34 = { scelle: false, raid: false, annonce: false, raidParable: false, parfaite: false };
+globalThis.T34 = { scelle: false, raid: false, annonce: false, raidParable: false, parfaite: false, ecarts: false, garde: false };
 export const MOTIFS = Object.freeze([
   ['/src/logique/lieux/charger.js', 'poserRivale(monde, d, r, curiosite, ouvertes);', 'poserRivale(monde, d, r, r.curiositeDepart ?? curiosite, ouvertes);'],
   ['/src/logique/rivales/rivale.js', ': reglee ? jetonsDisponibles(org) > 0 :', ': (reglee || globalThis.T34.annonce) ? jetonsDisponibles(org) > 0 :'],
@@ -20,6 +21,9 @@ export const MOTIFS = Object.freeze([
   ['/src/logique/rivales/rivale.js', '  if (!conduite(monde)) return;\n  const O = monde.organismes;\n  for (let o = 1; o < O.length; o++) {', '  if (!conduite(monde) && !globalThis.T34.annonce) return;\n  const O = monde.organismes;\n  for (let o = 1; o < O.length; o++) {'],
   ['/src/logique/rivales/rivale.js', 'if (conduite(monde) && genre !== G.sort && refuseDepuis', 'if ((conduite(monde) || globalThis.T34.annonce) && genre !== G.sort && refuseDepuis'],
   ['/src/logique/rivales/rivale.js', '    } else if (genre === G.coupeEtrangere) {\n', '    } else if (genre === G.coupeEtrangere && globalThis.T34.parfaite && cible === 1) {\n      const C = org.etatJ2.coupe; C.paree = Math.round((y + y1) / 2) * L + Math.round((x + x1) / 2); C.fin = payerCoupe(monde, org); publier(monde, \'annonceTombee\', { org: o, x, y, genre });\n    } else if (genre === G.coupeEtrangere) {\n'],
+  ['/src/logique/rivales/rivale.js', 'if (!(reglee && dejaAppele(I, x, y))) ajouter(', 'if (!((reglee || globalThis.T34.ecarts) && dejaAppele(I, x, y))) ajouter('],
+  ['/src/logique/rivales/rivale.js', 'if (reglee && dejaAppele(I, t.cx, t.cy)) {', 'if ((reglee || globalThis.T34.ecarts) && dejaAppele(I, t.cx, t.cy)) {'],
+  ['/src/logique/rivales/rivale.js', 'const garde = reglee && !faim', 'const garde = globalThis.T34.garde && jetonsDisponibles(org) < 2 || reglee && !faim'],
   ['/src/logique/rivales/rivale.js', 'const lacher = C => {', 'globalThis.T34.telegraphier = telegraphier;\nconst lacher = C => {'],
   ['/src/logique/rivales/carmin.js', 'R.phase = 2;', 'R.phase = 2; if (globalThis.T34.raidParable) globalThis.T34.telegraphier(monde, org, G.coupeEtrangere, R.x0, R.y0, 1, R.x1, R.y1, 0);'],
   ['/src/logique/rivales/carmin.js', 'function couperRaid(monde, r, R, T, pacte) {', 'function couperRaid(monde, r, R, T, pacte) {\n  if (globalThis.T34.raidParable) return;'],
