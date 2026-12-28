@@ -49,6 +49,14 @@ test('T2b-24 : deux choses sous le doigt, une cellule de ton bras et une forme t
   const c = jouer([823, 707, 'croix'], [58, 52]); assert.equal(resume(c), 'feuille branche', 'croix'); rendre(c, [58, 52], 'croix');
 });
 
+test('T2b-24 : dans la loupe, la cellule touchée d\'un bras ouvre sa fiche, la forme d\'à côté en puce, même sur un flocon montré : ni un Appel, ni la fiche de l\'épingle qui l\'appelle déjà', () => {
+  // graine 509, plan vivres, à 390 : le doigt visait ton cœur, la loupe demandait, et le second toucher ouvrait la fiche d'une épingle, sans puce pour ton cœur
+  for (const t of DOIGTS) for (const reste of [200, 0]) {
+    const b = jouer(t, [56, 52], { epingles: [{ numero: 1, type: 1, x: 60, y: 52 }], gisements: [F0, F1, { numero: 2, x: 58, y: 52, reste, resteInitial: 200 }] }); assert.equal(resume(b), 'loupe', ou(t, reste));
+    dedans(b, [57, 52]); assert.equal(resume(b), 'feuille branche', ou(t, reste)); assert.deepEqual([b.soumis, b.lances], [[], []], ou(t, reste)); assert.ok(b.etat().feuille.puces.some(p => p.genre === 'structure' && p.numero === 7), ou(t, reste));
+  }
+});
+
 test('T2b-24 : une cellule que la forme emporte ouvre la fiche de la forme, comme avant : la loupe ne prend pas la place d\'une réponse juste', () => {
   // un bras épais : la forme en est l'âme, la cellule d'à côté tombe avec elle
   const epais = { corps: [...goutte(52, 52), ...BRAS, ...segment(60, 53, 70, 53)], structures: [forme(7, 'tronc', segment(57, 52, 78, 52))] };
