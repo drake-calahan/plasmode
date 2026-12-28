@@ -1,6 +1,6 @@
 { "nom": "carmin", "rang": 4, "refLieu": 300, "acte": 2, "nutriments": 2, "largeur": 114, "hauteur": 114,
   "murs": { "boiteRonde": { "cx": 57, "cy": 57, "rayon": 55 } },
-  "depart": { "x": 22, "y": 57 }, "goutte": 40, "jetonsJoueur": 4, "coeurFixe": 1, "coeurCourt": 1,
+  "depart": { "x": 22, "y": 57 }, "goutte": 40, "jetonsJoueur": 4, "service": "relatif", "usure": 300, "usureMorsure": 300, "appelDroit": 1, "tresorMinJoueur": 5, "coeurFixe": 1, "coeurCourt": 1,
   "gisements": [
     { "numero": 0, "x": 22, "y": 57, "rayon": 2, "parCellule": 85, "richesse10": 15, "odorat": 6 },
     { "numero": 1, "x": 34, "y": 30, "rayon": 2, "parCellule": 85, "richesse10": 15, "odorat": 6 },

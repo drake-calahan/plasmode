@@ -158,12 +158,16 @@ function placer(d, p) {
     relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, delai: v => { d.delaiCoupe = v; }, rendue: v => { d.lameRendue = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.appelDeCoupe = v; }, approche: v => { d.approche = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); }, livre: v => { REGLES[v === 264 ? 'juge264' : 'livre'](d); } };
   for (const k in p) if (faire[k] !== undefined) faire[k](p[k]); else Object.assign(d.gisements[k], p[k]);
 }
+/** Les règles de commande que Carmin tient de Premier contact (décision 279 a). */
+export const COMMANDE_279 = Object.freeze(['service', 'usure', 'usureMorsure', 'appelDroit', 'tresorMinJoueur']);
 /**
  * Les règles : ce qu'elles changent aux données du lieu. `usure`, `usureMorsure`, `appelDroit` et « D'abord » ne valent que sous le service relatif : elles le portent.
  * `coeur` ouvre [Cœur] ; `coeurFixe` et `coeurCourt` le portent, parce que sans lui le cœur qui attend un ordre n'en recevrait jamais.
  */
 export const REGLES = Object.freeze({
   base: () => {}, livre: d => { Object.assign(d, lieuCarminLivre()); }, juge264: d => { Object.assign(d, avant267(lieuCarminLivre())); }, service, usure, usureMorsure, appelDroit, priorite, tenir, coeur, coeurFixe: d => { coeur(d); coeurFixe(d); }, coeurCourt: d => { coeur(d); coeurFixe(d); coeurCourt(d); }, route, relier, curiosite, tresor,
+  // (décision 279 a, lot T3-6) le lieu livré sous ses règles de commande d'avant, ou privé d'une seule des cinq ; `troisAppels` : avec les trois de l'acte II
+  avant279: d => { REGLES.livre(d); for (const c of COMMANDE_279) delete d[c]; }, ...Object.fromEntries(COMMANDE_279.slice(1).map(c => [`sans-${c}`, d => { REGLES.livre(d); delete d[c]; }])), troisAppels: d => { REGLES.livre(d); d.jetonsJoueur = 3; },
   toutes: d => { usure(d); usureMorsure(d); appelDroit(d); priorite(d); tenir(d); coeur(d); coeurFixe(d); coeurCourt(d); route(d); relier(d); curiosite(d); tresor(d); },
   sansDroit: d => { REGLES.toutes(d); delete d.appelDroit; },   // (décision 239 : l'Appel droit fait perdre au dédale)
   calme: d => { REGLES.coeurCourt(d); curiosite(d); },   // rien ne part sans ordre, et le partage du sucre reste celui du lieu
