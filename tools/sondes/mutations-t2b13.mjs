@@ -71,7 +71,7 @@ const MUTATIONS = [
   ['L1', '« Les signes » décrivent encore un losange', TS, 'nom: \'Épingle bleue\'', 'nom: \'Épingle à tête en losange\'', signes],
   ['L2', 'ils ne montrent pas l\'épingle qu\'on voit', LS, 'tracerEpingle(c, L / 2, H / 2 + 14, 28, C.bleu, 1.2)', 'tracerEpingle(c, L / 2, H / 2 + 14, 28, C.or, 1.2)', [...signes, ...coeur]],
   ['L3', 'un cœur vu plus tôt y est plein', LS, 'coeurPerdu: losange(\'creux\', C.bleu)', 'coeurPerdu: losange(\'coeur\', C.bleu)', signes],
-  ['L4', 'la première fois d\'un second cœur n\'a pas de titre', PR, 'cle === \'secondAzur\' ? \'coeurAzur\' : cle', 'cle', [...coeur, 'tests/premiere-206.test.mjs']],
+  ['L4', 'la première fois d\'un second cœur n\'a pas de titre', 'src/interface/textes/titres.js', 'secondAzur: titreSecond', 'secondAzur: () => null', ['tests/titres-t2b20.test.mjs', 'tests/premiere-206.test.mjs']],   // (motif refondu, T2b-20, 254 b 7)
   ['U1', 'le pas libre et la mort ne comptent que dix tics', AR, 'ARRET_PAS = 60', 'ARRET_PAS = 10', usure],
   ['U2', 'un pas libre ne se note pas', AR, ' if (libres > 0) l.libre = tic;', '', usure],
   ['U3', 'voie fermée, une mort compte dix secondes', AR, '(S.ferme ? ARRET_PAS : ARRET_USURE)', 'ARRET_USURE', usure],

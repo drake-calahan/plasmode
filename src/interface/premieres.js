@@ -1,5 +1,6 @@
 // PLASMODE v2 — la première fois de chaque signe (décision 206 b, 5 du cahier du J3, § 0.88 ; lot T2b-4) : le signe se montre sur la carte, et sa phrase s'écrit à la ligne du
 // bas, ses quatre coins crème autour de lui (signes.js) ; une seule fois dans la campagne. C'est la phrase que dit la souris au repos : la même chose ne se dit pas de deux façons.
+//   (254 b 7) Son titre nomme ce qui arrive au joueur, et la rivale (textes/titres.js) ; la phrase ne le redit pas dessous.
 //   (241 a, b) L'état d'un bras, et celui d'un cœur sans sucre, est un mot : il est le titre de sa phrase.
 //   Le signe est là depuis une seconde. Sa phrase prend la place de la ligne du carnet, qui attend (206 d) ; les bulles de première rencontre et les propositions passent devant elle, et
 //   son temps s'arrête alors. Plusieurs signes neufs ensemble : ce qui menace ton corps se dit d'abord (URGENCE).
@@ -7,7 +8,7 @@
 //   quatre ont cherché la flèche). Partie avant qu'on ait pu la lire, elle revient à la fois suivante.
 // Rien n'est alloué à une trame : la bulle rendue est un objet repris.
 import { DUREE_BULLE, DUREE_EFFACEMENT, LUE } from './rencontres.js';
-import { LEGENDE_SIGNES } from './textes/signes.js';
+import { phraseSousTitre, titreBulle } from './textes/titres.js';
 
 /** Les signes qui ont une première fois ; le bit k du masque des vus est SIGNES_DITS[k] : un signe neuf va à la fin. */
 export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur', 'coeurPerdu', 'repas', 'mur', 'grise']);
@@ -21,7 +22,7 @@ const dureeDe = k => (k === SIGNE_REPAS ? DUREE_REPAS : DUREE_PREMIERE), lueDe =
 const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'presse', 'nait', 'second', 'mange', 'repas', 'coeurAzur', 'secondAzur', 'coeurPerdu', 'ordreAzur', 'grise', 'odeur', 'mur'].map(cle => SIGNES_DITS.indexOf(cle));
 /** (219 d) Une odeur ne presse pas : elle attend que le carnet se taise. Les premières lignes de L'éveil montrent le premier geste, et une tache est là dès la première image. */
 const ODEUR = SIGNES_DITS.indexOf('odeur'), MUR = SIGNES_DITS.indexOf('mur');   // (249 c, 6) l'enceinte non plus : elle est là toute la partie
-const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGENDE_SIGNES.find(s => s.cle === (cle === 'secondAzur' ? 'coeurAzur' : cle))?.nom ?? '');   // (232 d) un second cœur d'une rivale a le signe d'un cœur ; sa première fois dit que c'en est un second
+const TOUS = (1 << SIGNES_DITS.length) - 1;
 
 /**
  * Les premières fois d'une campagne ; `vus` : le masque des signes déjà dits (enregistrement.js, signes()).
@@ -36,9 +37,9 @@ export function creerPremieres({ vus = 0 } = {}) {
   // son signe n'est plus là : elle non plus
   function orpheline(signes) { if (courante < 0 || signes.premiers[courante] !== null) return false; noter(); finir(); return true; }
   function finir() { courante = -1; efface = -1; version++; }
-  const titreDe = (k, o) => (o.nom === 'mot' ? o.texte : NOMS[k]);
   function suivre(o, signes) {
-    const dit = signes.phraseDuSigne(o), titre = signes.titreDuSigne?.(o) ?? titreDe(courante, o);   // (relecture du 27/12, 249 c) un second cœur dit à qui il est
+    // (254 b 7) le titre dit ce qui arrive, et à qui ; sa phrase, celle de la souris, ne le redit pas. Forme d'avant : le nom du dessin
+    const cle = SIGNES_DITS[courante], souche = signes.soucheDuSigne?.(o) ?? 0, dit = phraseSousTitre(cle, souche, signes.phraseDuSigne(o)), titre = o.nom === 'mot' ? o.texte : titreBulle(cle, souche);
     retard = dit === null; if (retard) return;
     if (dit !== sortie.texte || titre !== sortie.titre) version++;
     sortie.titre = titre;

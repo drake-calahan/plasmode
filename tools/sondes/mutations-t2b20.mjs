@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-20, « les fiches au doigt » (décision 254 b du cahier du J3 ; docs/v2/s1/lot-t2b-20.md), sur le modèle de mutations-t2b17.mjs.
 // H : la hauteur et la place d'une fiche au téléphone (point 1). F : le toucher qui ferme (point 2). B : le bras vivant, la règle et sa feuille (point 3, décision 257). A : un ordre donné à l'arrêt (point 4).
-// D : le devis qui se refuse (point 5). S : « Sortie » ne quitte pas sa place (point 6). Z : deux choses se disputent le doigt, la marge des boutons, l'aide (décision 260 e).
+// D : le devis qui se refuse (point 5). S : « Sortie » ne quitte pas sa place (point 6). T : le titre d'une bulle (point 7). Z : deux choses se disputent le doigt, la marge des boutons, l'aide (décision 260 e).
 // Relevé : docs/v2/s1/releves/t2b20-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b20.mjs <copie> [--json] [--seules=H1,H2…]
@@ -15,8 +15,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const FD = 'src/interface/feuille-doigt.js', VF = 'src/interface/vue-feuille.js', HU = 'src/interface/hud.js', EC = 'src/interface/ecran-j2.js', PR = 'src/jeu/principal.js', CT = 'src/interface/controle.js';
 const BR = 'src/logique/branche.js', RE = 'src/logique/rendre.js', RT = 'src/interface/retrait.js', TO = 'src/interface/textes/ordres.js', RS = 'src/interface/textes/ressenti.js', A1 = 'src/interface/textes/acte1.js', A2 = 'src/interface/textes/acte2.js', RP = 'src/interface/reperes.js',
-  DI = 'src/interface/dispute.js', FA = 'src/jeu/fantome.js', PA = 'src/jeu/page.js';
-const fiches = ['tests/fiches-t2b20.test.mjs'], fermer = ['tests/fermer-t2b20.test.mjs'], regle = ['tests/bras-vivant-257.test.mjs'], bras = ['tests/bras-ecran-257.test.mjs'], arret = ['tests/arret-t2b20.test.mjs'], sortie = ['tests/sortie-t2b20.test.mjs'], doigt = ['tests/doigt-260.test.mjs'];
+  DI = 'src/interface/dispute.js', FA = 'src/jeu/fantome.js', PA = 'src/jeu/page.js', TI = 'src/interface/textes/titres.js', PF = 'src/interface/premieres.js', SI = 'src/interface/signes.js', RI = 'src/interface/ressenti.js';
+const fiches = ['tests/fiches-t2b20.test.mjs'], fermer = ['tests/fermer-t2b20.test.mjs'], regle = ['tests/bras-vivant-257.test.mjs'], bras = ['tests/bras-ecran-257.test.mjs'], arret = ['tests/arret-t2b20.test.mjs'], sortie = ['tests/sortie-t2b20.test.mjs'], doigt = ['tests/doigt-260.test.mjs'], titres = ['tests/titres-t2b20.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // H : au téléphone, une fiche montre ses boutons (254 b 1)
@@ -74,14 +74,16 @@ const MUTATIONS = [
   ['B24', 'le bouton [Lever et rétracter] reste caché', EC, 'montrer(lever, leve);', '', bras],
   ['B25', 'la feuille ne suit pas le bras qui pousse', CT, 'else if (b.appels !== feuille.appels) feuille = { ...feuille, ...b }; }', '}', bras],
   // A : à l'arrêt, la réponse qu'il aurait en marche (254 b 4)
-  ['A1', 'l\'ordre refusé part quand même', CT, 'if (!REGLAGES.has(c.type) && refusee(c)) return false;', '', arret],
-  ['A2', 'la séance ne juge rien', PA, "refusPrevu(P, c)),", 'null),', arret],
+  ['A1', 'l\'ordre refusé part quand même', CT, 'if (!REGLAGES.has(c.type) && refusee(c, 0, change ? remplacementDe(c.epingle)?.c : null)) return false;', '', arret],
+  ['A2', 'la séance ne juge rien', PA, 'refusPrevu(P, c, sans)),', 'null),', arret],
   ['A3', 'le refus d\'un ordre d\'avant passe pour le sien', FA, 'if (l.length <= avant) return null;', 'if (l.length === 0) return null;', arret],
   ['A4', 'l\'acte pris à l\'arrêt ne se dit pas', CT, 'accepter(); montrerEnvoi(c); sortir(c); return true;', 'accepter(); sortir(c); return true;', arret],
-  ['A5', 'il se dit encore quand le temps avance', CT, 'attendus = AUCUN_ATTENDU; envoye = null;', 'attendus = AUCUN_ATTENDU;', arret],
+  ['A5', 'il se dit encore quand le temps avance', CT, 'partis = AUCUN_ATTENDU; envoye = null;', 'partis = AUCUN_ATTENDU;', arret],
   ['A6', 'le trajet du cœur s\'efface à la confirmation', CT, 'trajet: S.slice(s0, s0 + TJ_LARGEUR)', 'trajet: null', arret],
   ['A7', 'une question s\'ouvre pour un Appel que la règle refuserait', CT, "if (sort !== 'part' && refusee(commandeAppel(auCoeur(c)), RAISONS.aucunJeton)) return;", '', arret],
   ['A8', 'le refus se tait', CT, 'poserRefus(COMMANDES[c.type] ?? COMMANDES.autre, r.raison, r.detail, vue.tic); causeDite = false;', 'causeDite = false;', arret],
+  ['A9', 'un second ordre sur la même épingle se juge comme si le premier partait aussi', FA, 'if (sans !== null) retirerCommande(m, sans);', '', arret],
+  ['A10', 'le contrôle ne dit pas quel ordre est remplacé', CT, 'change ? remplacementDe(c.epingle)?.c : null', 'null', arret],
   // D : un devis se refuse (254 b 5)
   ['D1', 'un devis n\'a pas [Annuler]', EC, "  bouton('action', 'annulerDevis', fantome, ANNULER, () => controle.bouton('annulerDevis'));", '', fermer],
   ['D2', '[Annuler] ne fait rien', CT, 'fantome = null; annulerFantome(); return true;', 'return true;', fermer],
@@ -96,6 +98,18 @@ const MUTATIONS = [
   ['S6', 'la garde oublie l\'ouverture, elle ne tient que la flèche', RP, 'if (!fleche.ici) return garde;', 'return garde;', sortie],
   ['S7', 'couverte par un panneau, elle s\'éloigne du mur', RP, 'if (longerMur(q, milieu, r, o, L, H, e, durs, tetes, Infinity) || longerMur(q, milieu, r, o, L, H, e, durs, null, Infinity)) return tourner(o, x, y);', '', sortie],
   ['S8', 'faute de place contre le mur, elle se pose dans le dédale', RP, '(r === 0 || horsDisque(i, j, milieu, r, e)) && ', '', sortie],
+  // T : le titre d'une bulle nomme ce qui arrive, et à qui (254 b 7)
+  ['T1', 'un titre nomme encore le dessin', TI, "avance: () => 'Tu avances ici'", "avance: () => 'Flèche jaune'", titres],
+  ['T2', 'le second cœur a le titre du premier', TI, 'secondAzur: titreSecond', 'secondAzur: duCoeur', titres],
+  ['T3', 'le cœur que tu ne vois plus a le titre du premier', TI, '`${duCoeur(s)}, hors de vue`', 'duCoeur(s)', titres],
+  ['T4', 'la phrase redit son titre', PF, 'dit = phraseSousTitre(cle, souche, signes.phraseDuSigne(o))', 'dit = signes.phraseDuSigne(o)', titres],
+  ['T5', 'le titre seul reste sans phrase', TI, "RIEN_DE_PLUS[cle] ?? dit", "''", titres],
+  ['T6', 'la phrase qui suit commence par une minuscule', TI, 'suite[1][0].toUpperCase()', 'suite[1][0]', titres],
+  ['T7', 'toute rivale s\'appelle Azur : son épingle', SI, 'if (l.x === o.wx && l.y === o.wy) return soucheDe(vue, l.org); } }\n      return', 'if (l.x === o.wx && l.y === o.wy) return SOUCHE_AZUR; } }\n      return', titres],
+  ['T8', 'toute rivale s\'appelle Azur : son bras coupé', SI, 'if (o === griseVue) return soucheDe(', 'if (o === griseVue) return SOUCHE_AZUR || soucheDe(', titres],
+  ['T9', 'toute rivale s\'appelle Azur : sa coupe, son second cœur', SI, 'return (o.org > 0 ? soucheDe(vue, o.org) : 0) || SOUCHE_AZUR;', 'return SOUCHE_AZUR;', titres],
+  ['T10', 'l\'écran ne sait plus qui t\'a coupé', RI, 'q.par = rivales.get(coupePar)', 'q.par = 0 * rivales.get(coupePar)', titres],
+  ['T11', 'toute rupture est la sienne', RI, 'q.t0 === t && q.cause === CAUSES_RUPTURE.coupeEtrangere && t - coupeA <= APPARIEMENT', 'q.t0 === t', titres],
   // Z : deux choses se disputent le doigt, la marge des boutons, l'aide (260 e)
   ['Z1', 'l\'aimant de l\'épingle prend le sol', DI, "return c.bord > DESSUS && (g < 0 || g !== gisementDe(vue, c.y * vue.W + c.x)) ? sel.candidats : null; }", 'return null; }', doigt],
   ['Z2', 'l\'aimant d\'Azur prend le sol', DI, 'return rivale.distance > PORTEE_PEAU ? ', 'return false ? ', doigt],
@@ -106,6 +120,8 @@ const MUTATIONS = [
   ['Z7', 'la loupe s\'ouvre sans dire comment choisir', CT, "dire('loupe', { souche: C[0].genre === 'epingle' ? 0 : soucheDe(vue, C[0].org) });", '', doigt],
   ['Z8', 'elle nomme l\'épingle pour Azur', RS, "message.souche > 0 ? nomSouche(message.souche) : 'l\\'épingle'", "'l\\'épingle'", doigt],
   ['Z17', 'elle prend la couleur d\'un refus', RS, ", 'acteDu', 'loupe']", ", 'acteDu']", doigt],
+  ['Z18', 'une fiche qui se ferme à côté d\'une autre épingle ouvre la sienne', CT, '(lireDispute(sx, sy, w, { candidats }, null) ?? effet(() => ouvrirFeuille(c, [c]))).faire()', 'ouvrirFeuille(c, [c])', doigt],
+  ['Z19', 'dans la loupe du sol disputé, la structure d\'Azur prend le doigt posé sur son fil', CT, " || (choisi.genre === 'structureAutre' && l.candidats[0].genre === 'rivale')", '', doigt],
   ['Z9', 'le vide d\'une fiche appuie sur le bouton d\'à côté', FD, 'if (Math.max(r.left - x, x - r.right, r.top - y, y - r.bottom) > MARGE) { e.stopImmediatePropagation(); e.preventDefault(); }', '', doigt],
   ['Z10', 'la zone neutre prend le bord du bouton', FD, 'const MARGE = 4,', 'const MARGE = 0,', doigt],
   ['Z11', 'elle prend aussi la souris', FD, "doigt = e.pointerType === 'touch';", 'doigt = true;', doigt],
