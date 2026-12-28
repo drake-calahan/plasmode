@@ -6,7 +6,7 @@
 //       conseils au lexique ; le carnet nourri de trames fabriquées sort chaque ligne à son événement, une fois ;
 //   (3) la carte de fin de Carmin (108 i) : une ligne par cause du lieu (objectif, stockInsuffisant, colonieSousSeuil) ;
 //   (4) l'aide des gestes : la Retenue quand la notion est ouverte, et seulement alors ;
-//   (5) 144 (c) la ligne d'objectif chiffrée : le panneau Objectif du type stock dit le but (90 P ; 100 avant la décision 263), la condition (les deux
+//   (5) 144 (c) la ligne d'objectif chiffrée : le panneau Objectif du type stock dit le but (75 P ; 100 avant la décision 263, 90 avant la 267), la condition (les deux
 //       colonies au-dessus de 60 P), ce qu'il reste (P qui manquent, colonies à tenir) et le temps restant ; l'issue est
 //       vide (depuis 49d959f, m3 de contre-i5-carmin) ; la barre ne montre que le stock rapporté à ce but (145 h) ;
 //   (6) 144 (c) le panneau Menace du raid daté : dès le tic 0, « Carmin : raids dans 6:00 » (raids.desRonde de
@@ -90,10 +90,10 @@ test('I5-carmin (2) : les lignes de Carmin — un identifiant et un ancrage par 
   }
   for (const id of ['carmin.debut', 'carmin.colonie.aparte', 'carmin.colonie.conseil', 'carmin.siteMur', 'carmin.citerne',
     'carmin.raid.aparte', 'carmin.raid.conseil', 'carmin.lysat', 'carmin.gagne', 'carmin.perdu']) assert.ok(ids.includes(id), id);
-  // (décision 264 e, lot T3-6 : 90 P à 0:00, et [Piller] à la fin ; avant, « 100 P … à la fin de la ronde 4 sur 4 »)
-  // le début dit la mission (90 P, les deux colonies, 60, l'heure) ; la colonie dit la Retenue et ses boutons ; le raid, la parade
+  // (décision 267, lot T3-6 : 75 P dès 1:00, et [Piller] à 1:00 ; avant, « 90 P à 0:00 » (264 e), et « 100 P … à la fin de la ronde 4 sur 4 »)
+  // le début dit la mission (75 P, les deux colonies, 60, l'heure) ; la colonie dit la Retenue et ses boutons ; le raid, la parade
   const texte = id => texteLigne(L.find(l => l.id === id), {});
-  assert.match(texte('carmin.debut'), /90 P/); assert.match(texte('carmin.debut'), /0:00/); assert.match(texte('carmin.debut'), /\[Piller\]/);
+  assert.match(texte('carmin.debut'), /75 P/); assert.match(texte('carmin.debut'), /1:00/); assert.match(texte('carmin.debut'), /\[Piller\]/);
   assert.match(texte('carmin.debut'), /60/);
   assert.match(texte('carmin.colonie.conseil'), /\[Récolter\]/);
   assert.match(texte('carmin.colonie.conseil'), /\[Piller\]/);
@@ -147,8 +147,8 @@ test('I5-carmin (2) : les lignes de Carmin — un identifiant et un ancrage par 
 
 test('I5-carmin (3) : la carte de fin de Carmin — une ligne par cause du lieu (108 i)', () => {
   // (décision 264 e ; avant, /100 P/ deux fois)
-  assert.match(ligneIssue('carmin', 'objectif'), /90 P/);
-  assert.match(ligneIssue('carmin', 'stockInsuffisant'), /90 P/);
+  assert.match(ligneIssue('carmin', 'objectif'), /75 P/);   // (décision 267 b ; avant, 90)
+  assert.match(ligneIssue('carmin', 'stockInsuffisant'), /75 P/);
   assert.match(ligneIssue('carmin', 'colonieSousSeuil'), /60 P/);
   for (const c of ['objectif', 'stockInsuffisant', 'colonieSousSeuil']) conforme(ligneIssue('carmin', c));
   for (const [cause, attendue] of [['stockInsuffisant', ligneIssue('carmin', 'stockInsuffisant')], ['colonieSousSeuil', ligneIssue('carmin', 'colonieSousSeuil')]]) {
@@ -181,7 +181,7 @@ function vueStock({ colonies = [80, 50], stock = 2, tresorP = 12, tic = 600, pro
     carte: CARTE, tic, revele: true, gisements: gis, coeurs: [{ x: 1, y: 1, tresor: [10, tresorP, 0], plafond: [120, 60, 0] }],
     j3: {
       cellulesP: () => [0, 0, stock], retenue: [null, ...colonies.map(n => [1, 4, n, 80, -1, 4])],
-      objectifActe: [7, progres, 0, 90, 0, 0, 0, 5400],   // (décision 263 ; avant, 100 et 7 200)
+      objectifActe: [7, progres, 0, 75, 0, 0, 0, 5400],   // (décision 267 ; avant, 90, et 100 et 7 200 avant la 263)
     },
     // (refondu au lot S1-1d, S1-06 : le panneau lit la grandeur de l'objectif au champ 49 ; forme d'avant : sans `s1`, l'écran
     // refaisait la somme des cellules et du cœur)
@@ -194,17 +194,17 @@ function modele(v, { largeur = 823, hauteur = 707, lieuEcran = ecranDuLieu(CARMI
   return modeleHud({ vue: v, etat, camera: c, disposition: d, notions: NOTIONS, lieuEcran, bulle }, undefined);
 }
 
-test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 90 P, les deux colonies au-dessus de 60 P, ce qu\'il reste, le temps', () => {
+test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 75 P, les deux colonies au-dessus de 60 P, ce qu\'il reste, le temps', () => {
   const e = ecranDuLieu(CARMIN);
-  assert.deepEqual({ ...e.objectif }, { type: 'stock', lettre: 'P', quantite: 90, colonies: 60, nombre: 2 });   // (décisions 256 et 263, lot T3-6 : 90 P à 9:00 ; avant, 100 P à 12:00, et ce qui s'en déduit plus bas : il manque 58 P au lieu de 68, 356 ‰ au lieu de 320, 8:00 et 9:00 au lieu de 11:00 et 12:00)
+  assert.deepEqual({ ...e.objectif }, { type: 'stock', lettre: 'P', quantite: 75, colonies: 60, ouvre: 4800, nombre: 2 });   // (décision 267, lot T3-6 : 75 P dès 1:00 ; il en manque 43 au lieu de 58, 427 ‰ au lieu de 356. Avant, décisions 256 et 263 : 90 P à 9:00 ; et avant elles, 100 P à 12:00, et ce qui s'en déduit plus bas : il manque 58 P au lieu de 68, 356 ‰ au lieu de 320, 8:00 et 9:00 au lieu de 11:00 et 12:00)
   assert.equal(ecranDuLieu(LIEUX.dedale).objectif, null, 'le Dédale n\'a pas d\'objectif de stock');
   const p = modele(vueStock()).bandeau.panneau;
   assert.ok(p, 'un panneau Objectif');
-  assert.match(p.but, /90 P/);
+  assert.match(p.but, /75 P/);
   assert.match(p.condition, /2 colonies/);
   assert.match(p.condition, /60 P/);
-  // 10 cellules × 2 P + 12 P au cœur = 32 P : il en manque 58 ; une colonie à 80, l'autre à 50 : une à tenir
-  assert.match(p.etape, /58 P/);
+  // 10 cellules × 2 P + 12 P au cœur = 32 P : il en manque 43 ; une colonie à 80, l'autre à 50 : une à tenir
+  assert.match(p.etape, /43 P/);
   // (vu au banc d'I5-carmin, carmin-1400-g26-02-debut : en 1400 × 966, le but sur deux lignes et l'étape sur deux lignes à
   // côté des pastilles faisaient passer le panneau sous la Menace) ; les colonies à tenir sont les pastilles vides, l'étape
   // tient à côté d'elles (16 signes au plus) et chaque autre ligne en une ligne de 1400 × 966 (29 signes, décision 138 c,
@@ -215,9 +215,9 @@ test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 90 
   // 966 et cachait l'issue sous la Menace) la condition en 25 signes au plus
   assert.ok(p.condition.length <= 25, `${p.condition} : ${p.condition.length} signes (la condition, une ligne en 1400 × 966)`);
   assert.deepEqual({ ...p.pastilles }, { faites: 1, total: 2 });
-  // (décision 145 h, lot I5-carmin-b) la barre ne montre que le stock rapporté à 90 P : 32 P, 356 ‰ ; les colonies restent
+  // (décision 145 h, lot I5-carmin-b) la barre ne montre que le stock rapporté à 75 P : 32 P, 427 ‰ ; les colonies restent
   // en pastilles. Forme d'avant : « assert.equal(p.progres, 457); » (OA_PROGRES, 0,5·S/100 + 0,5·N/60).
-  assert.equal(p.progres, 356);
+  assert.equal(p.progres, 427);
   assert.equal(p.temps, 'Temps restant 8:00');
   // (vu au banc d'I5-carmin, relevé carmin-1400-g2-releve.json : le panneau à cinq lignes, but, condition, étape, temps et
   // issue, débordait de 11 px sur la Menace, 300 × 11 à chaque capture) quatre lignes au plus, comme les panneaux de
@@ -230,7 +230,7 @@ test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 90 
   // la colonie à 50 passe à 61 : les deux sont tenues ; le stock à 100 : rien ne manque
   const q = modele(vueStock({ colonies: [80, 61], stock: 8.8 })).bandeau.panneau;
   assert.deepEqual({ ...q.pastilles }, { faites: 2, total: 2 });
-  assert.doesNotMatch(q.etape, /manque/i);
+  assert.doesNotMatch(q.etape, /manque/i); assert.ok(q.etape.length <= 16, q.etape);
   // une colonie à 60 tout juste n'est pas au-dessus (évaluation : N > 60)
   assert.deepEqual({ ...modele(vueStock({ colonies: [60, 90] })).bandeau.panneau.pastilles }, { faites: 1, total: 2 });
   // une seule colonie vue (la seconde cachée) : elle compte parmi celles à tenir
@@ -245,7 +245,7 @@ test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 90 
   const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
   rendreTrame(P, T.buffer);
   const r = modele(v).bandeau.panneau;
-  assert.ok(r && /90 P/.test(r.but), JSON.stringify(r));
+  assert.ok(r && /75 P/.test(r.but), JSON.stringify(r));
   assert.equal(r.temps, 'Temps restant 9:00');
 });
 

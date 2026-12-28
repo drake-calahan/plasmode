@@ -581,7 +581,7 @@ test('S1-06 : une perte de P sous 0,5 se dit aussi (« moins de 1 P pourri ») ;
 test('S1-06 : 99,7 P ne se lit ni « 100 » ni « Stock tenu » : le bandeau et le panneau arrondissent vers le bas, comme l\'examen', () => {
   const m = enCarmin({ p: 99.7 });
   assert.equal(m.bandeau.economie.stockP, 'P stocké 99'); assert.equal(m.bandeau.panneau.etape, 'Manque 1 P');
-  assert.equal(enCarmin({ p: 100 }).bandeau.panneau.etape, 'Stock tenu');
+  assert.equal(enCarmin({ p: 100 }).bandeau.panneau.etape, 'Jugé dès 4:00');   // (décision 267 d, lot T3-6 : atteint avant l'heure, il ne gagne pas encore ; cette trame finit au tic 7 200. Forme d'avant : « Stock tenu »)
 });
 
 // (vu à verifier-ecran --fenetre, La lampe, 369 × 905 : « Observé : 8, agit dès 7 », 57 px de haut pour 40) la case de la Menace en

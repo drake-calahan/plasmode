@@ -383,7 +383,7 @@ test('J3-60 (1) et (8), Carmin : carmin.json se charge aux graines 1 et 2 (même
     assert.deepEqual([c.etatJ2.souche, c.n, c.etat.jetons.length], [3, 40, 3]);
     assert.ok(c.retenue.every(x => x === 1), `Carmin au cran du lieu, Récolter (${Array.from(c.retenue)})`);
     assert.deepEqual(a.etatJ2.lieu.raids, { desRonde: 3 });
-    assert.deepEqual([a.etat.lieu.objectif.type, a.etat.lieu.objectif.quantite, a.etat.lieu.objectif.colonies], ['stock', 90, 60]);
+    assert.deepEqual([a.etat.lieu.objectif.type, a.etat.lieu.objectif.quantite, a.etat.lieu.objectif.colonies], ['stock', 75, 60]);   // (décision 267 b ; forme d'avant : 90)
   }
   assert.notEqual(e[0], e[1]);
 });

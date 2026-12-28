@@ -1147,8 +1147,8 @@ function panneauStock(vue, ob, p, venues = null, fin = null) {
   if (tenues > ob.nombre) tenues = ob.nombre;
   const reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
   p.but = PANNEAU_STOCK.but(q, ob.lettre); p.condition = PANNEAU_STOCK.condition(ob.nombre, ob.colonies, ob.lettre);
-  const derniere = fin !== null && fin.ouvert && fin.texte !== '', manque = derniere ? fin.manque : Math.ceil(q - stock);
-  p.etape = derniere ? PANNEAU_STOCK.derniere : PANNEAU_STOCK.etape(manque, ob.lettre, ob.ouvre === undefined ? '' : duree(OA[OA_FIN] - ob.ouvre));
+  const ouverte = fin !== null && fin.ouvert, derniere = ouverte && fin.texte !== '', manque = ouverte ? fin.manque : Math.ceil(q - stock);
+  p.etape = derniere ? PANNEAU_STOCK.derniere : PANNEAU_STOCK.etape(manque, ob.lettre, ob.ouvre === undefined || vue.tic >= ob.ouvre ? '' : duree(OA[OA_FIN] - ob.ouvre));
   p.temps = reste < 0 || derniere ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
   p.conseil = derniere ? fin.texte : ''; p.colonie = derniere ? fin.ouvrir : -1;
   p.issue = PANNEAU_STOCK.issue;

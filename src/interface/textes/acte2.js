@@ -317,7 +317,9 @@ export const LIGNES_ACTE_II = gele([
   // (lysat) ; la fin.
   // (T3-6, décision 264 e : le but de 263, à l'heure que l'écran montre, et ce que les 71 parties gagnées du jugement ont toutes fait : une Citerne, et [Piller] après 0:30. Forme d'avant : « Il te faut 100 P en
   // stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4 sur 4. Le P pourrit : garde-le dans une Citerne. »)
-  ligne('carmin.debut', 'conseil', 'À 0:00, il te faut 90 P en stock et tes 2 colonies au-dessus de 60 P. Le P pourrit : garde-le dans une Citerne, et [Piller] dans les 30 dernières secondes.'),
+  // (décision 267, lot T3-6 : les deux ensemble, dès 1:00, et le cran pressé à 1:00, qui a gagné des parties sans en perdre. Forme d'avant : « À 0:00, il te faut 90 P en stock et tes 2 colonies au-dessus de 60 P.
+  // Le P pourrit : garde-le dans une Citerne, et [Piller] dans les 30 dernières secondes. », faux : pressé à 0:30 et tenu, il perdait toutes les parties)
+  ligne('carmin.debut', 'conseil', 'Dès 1:00, il te faut en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P. Le P pourrit : garde-le dans une Citerne. À 1:00, [Piller] remplit ton stock.'),
   ligne('carmin.colonie.aparte', 'aparte', 'Elle a trouvé la colonie. Elle y boit.'),
   ligne('carmin.colonie.conseil', 'conseil', 'Une colonie repousse si tu lui en laisses. Touche-la : [Récolter] la garde au-dessus de 60 P ; [Piller] la vide pour de bon.'),
   ligne('carmin.siteMur', 'conseil', 'Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le site, la carte Citerne, puis [Confirmer].'),
@@ -351,8 +353,10 @@ export const LIGNES_ISSUE = gele({
   // (Lot I5-carmin) Carmin : les causes 5 et 6 de son objectif (stock, partie 4 § 3.1), jugé à 0:00. (T3-6, décision 264 e : le seuil de 263, et l'heure de l'écran. Formes d'avant : « Tu as gardé 100 P, et tes 2
   // colonies au-dessus de 60 P. », « Moins de 100 P en stock à la fin de la ronde 4 sur 4. », « Une colonie sous 60 P à la fin de la ronde 4 sur 4. »)
   carmin: gele({
-    objectif: 'À 0:00, tu avais tes 90 P en stock, et tes 2 colonies au-dessus de 60 P.',
-    stockInsuffisant: 'À 0:00, tu avais moins de 90 P en stock.',
+    // (décision 267 b) gagnée dès que les deux sont vrais, dans la dernière minute ; perdue, la carte dit ce qui manquait (causeFin, fin-stock.js) ; ces deux phrases, sans le suivi de la partie. Avant : « À 0:00, tu
+    // avais tes 90 P en stock, et tes 2 colonies au-dessus de 60 P. », « À 0:00, tu avais moins de 90 P en stock. »
+    objectif: 'Tu as eu en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P.',
+    stockInsuffisant: 'À 0:00, tu avais moins de 75 P en stock.',
     colonieSousSeuil: 'À 0:00, une colonie était sous 60 P.',
   }),
 });
@@ -487,8 +491,8 @@ export const PANNEAU_STOCK = gele({
   but: (q, lettre) => `Stocke ${entier(q)} ${lettre}`,
   // (vu au banc, tic 4 300 : « 2 colonies au-dessus de 60 P », 28 signes, passait à la ligne en 1400 × 966)
   condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)} ${lettre}`,
-  // (décision 267 d, lot T3-6) `juge` : l'heure où la dernière minute s'ouvre, « 1:00 », '' sans elle ; jusque-là, un stock atteint ne gagne pas encore. Forme d'avant : « Stock tenu », seul
-  etape: (manque, lettre, juge = '') => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : juge === '' ? 'Stock tenu' : `Stock tenu, jugé dès ${juge}`),
+  // (décision 267 d, lot T3-6) `juge` : l'heure où la dernière minute s'ouvre, « 1:00 », '' sans elle ; jusque-là, un stock atteint ne gagne pas encore, et la barre est pleine : « Jugé dès 1:00 », à la place de « Stock tenu »
+  etape: (manque, lettre, juge = '') => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : juge === '' ? 'Stock tenu' : `Jugé dès ${juge}`),
   derniere: 'Dernière minute',
   // (vu au banc, relevé carmin-1400-g2 : cinq lignes débordaient de 11 px sur la Menace) quatre lignes, comme à l'acte I :
   // le temps restant dit quand le stock est jugé ; 0:00 est dit au carnet (carmin.debut) et sur la carte
