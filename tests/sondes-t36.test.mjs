@@ -37,4 +37,6 @@ test('tools/sondes/gestes-t36.mjs : le journal rejoué en entier rend la partie 
   const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/gestes-t36.mjs', '4827,4836', '--places', 'unmi+garde+prix0', '--temoin'], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr);
   const L = r.stdout.trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual(L.map(x => x.graine), [4827, 4836]);
   for (const x of L) assert.deepEqual([x.rejoue, x.rejoueGagne, x.tombes], [x.stock, x.gagne, 0], JSON.stringify(x)); assert.ok(L[0].gagne === 1 && L[0].stock > 90 && L[1].gagne === 0 && L[1].stock > 40, JSON.stringify(L));
+  // (et reprise à 3:00 sans rien ôter, chaque ordre retrouve son épingle par sa place et sa naissance : la même partie encore)
+  for (const x of L) assert.deepEqual(x.blanc, [x.stock, x.gagne, 0], JSON.stringify(x));
 });
