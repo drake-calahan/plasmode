@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chargerLieu, verifierLieu } from '../src/logique/lieux/charger.js';
 import * as S1 from '../tools/moteurs/lieux-s1.js';
-import { LIGNES_ACTE_II, LIGNES_ISSUE } from '../src/interface/textes/acte2.js';
+import { AIDE_GESTES_ACTE_II, BULLES_ACTE_II, LIGNES_ACTE_II, LIGNES_ISSUE } from '../src/interface/textes/acte2.js';
 import { POUR_GAGNER, ligneStockFin } from '../src/interface/textes/fins.js';
 
 const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8')), avec = plus => ({ ...lire('carmin'), ...plus });
@@ -41,4 +41,13 @@ test('267 : les phrases du lieu disent ses nombres et 1:00 ; plus rien de 90 P, 
   for (const t of [debut, POUR_GAGNER.carmin]) for (const mot of [`${quantite} P`, `${colonies} P`, '2 colonies', heure, 'en même temps', '[Piller]']) assert.ok(t.includes(mot), `« ${t} » dit ${mot}`);
   // (gagnée, la partie s'arrête à cet instant : « à 0:00 » serait faux)
   assert.ok(LIGNES_ISSUE.carmin.objectif.includes(`${quantite} P`) && !LIGNES_ISSUE.carmin.objectif.includes('0:00'));
+});
+
+// ---------------------------------------------------------------- (4) la Citerne (décision 269 : qui n'en construit jamais gagne autant, 83 parties contre 82 ; l'écran n'ordonne pas une dépense qui ne rapporte rien)
+test('269 : aucune phrase de La moisson n\'ordonne une Citerne, ni l\'ouverture, ni le conseil du site mûr, ni sa bulle ; ce qu\'elle fait se dit encore', () => {
+  const lignes = LIGNES_ACTE_II.filter(l => l.id.startsWith('carmin.')).map(l => [l.id, l.texte]), dits = [...lignes, ['bulle', BULLES_ACTE_II.citerne.texte()], ['gagner', POUR_GAGNER.carmin], ...Object.entries(LIGNES_ISSUE.carmin)];
+  for (const [id, t] of dits.filter(([, t]) => /Citerne/.test(t))) assert.doesNotMatch(t, /garde-le|Touche|Bâtis|Fais|Voue|\[Confirmer\]/, `${id} : ${t}`);
+  // (formes d'avant : « Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le site, la carte Citerne, puis [Confirmer]. », « Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Touche-le, la carte Citerne, puis [Confirmer]. »)
+  assert.equal(Object.fromEntries(lignes)['carmin.siteMur'], 'Un site mûr peut devenir une Citerne : P perdu ÷ 2 dedans.'); assert.equal(BULLES_ACTE_II.citerne.texte(), 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans.');
+  assert.match(AIDE_GESTES_ACTE_II.citerne, /Touche un site mûr de ton corps/, 'et l\'aide dit toujours comment en faire un organe');
 });
