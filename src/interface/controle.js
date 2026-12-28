@@ -1584,7 +1584,8 @@ export function creerControle({
       // (lot I4c, 141 c) la loupe grossit la carte : l'épingle avec proposition y garde la place qu'elle a sur la carte
       const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2, echelleCarte: camera.echelle, vise: w });
       const k = coeurDessous(x, y, w, echelle, selection.candidats);   // (220 d)
-      const r = j2 && (!choisi || choisi.genre === 'rivale') ? rivaleVisee(vue, w, echelle, aimant(), selection.candidats) : null;   // (163 a) comme hors d'elle
+      // (163 a) comme hors d'elle ; (260 e) ouverte entre le sol et une rivale, c'est elle, sa structure en puce : sans la loupe, le premier toucher ouvrait sa feuille
+      const cede = !choisi || choisi.genre === 'rivale' || (choisi.genre === 'structureAutre' && l.candidats[0].genre === 'rivale'), r = j2 && cede ? rivaleVisee(vue, w, echelle, aimant(), selection.candidats) : null;
       if (tranchable(choisi) && ouverte('coupe')) { parer(choisi); return; }   // (215 d)
       if (k !== null) { k.faire(); dernierToucher = null; } else if (r !== null) ouvrirRivale(r, w, echelle, selection.candidats);
       else if ((!choisi || choisi.genre === 'rivale') && toucherDouteux(w, echelle, selection.candidats, false)) return;   // (164 a)
