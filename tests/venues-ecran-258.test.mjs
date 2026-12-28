@@ -42,6 +42,20 @@ test('258 (b) : la même venue ne se redit pas avant une minute ; la ligne part 
   assert.deepEqual(V.trame(vue(400, [[S, vient, 0, 0, 1]])), []); assert.equal(V.trame(vue(110 + SILENCE_VENUE, [[S, vient, 0, 0, 1]])).length, 1);
 });
 
+test('258 (b) : une venue se dit une fois : tant qu\'elle reste au bord, la ligne ne revient pas, même après une minute ; elle s\'en va et revient, si', () => {
+  const { V } = suivi(); V.trame(vue(100)); let n = 0; for (let t = 110; t <= 1510; t += 20) n += V.trame(vue(t, [[S, t < 200 ? vient : bord, 5, 0, 1]])).length; assert.equal(n, 1);
+  // le mot de la carte, lui, dit « vient » : vingt secondes, pas toute sa halte
+  const W = suivi().V; W.trame(vue(100)); W.trame(vue(110, [[S, vient, 5, 0, 1]])); assert.equal(W.modele.ici.numero, S); for (let t = 130; t <= 330; t += 20) W.trame(vue(t, [[S, bord, 5, 0, 1]])); assert.equal(W.modele.ici.numero, -1);
+  for (let t = 1530; t <= 1610; t += 20) V.trame(vue(t)); assert.equal(V.trame(vue(1630, [[S, vient, 5, 0, 1]])).length, 1);
+});
+
+test('258 (b) : la ligne d\'une colonie s\'en va quand elle revient ; repartie dans les six secondes, elle se dit encore', () => {
+  const { V } = suivi(), partie = [[C1, coupee, 5], [C2, reliee, 5]]; V.trame(vue(100)); const [a] = V.trame(vue(101, [], partie)); assert.equal(a.tient(), true); V.trame(vue(120)); assert.equal(a.tient(), false);
+  const [b] = V.trame(vue(130, [], partie)); assert.deepEqual([b.texte, b.tient(), a.tient()], [a.texte, true, false]);
+  // deux parties ensemble : la phrase tient tant qu'aucune n'est revenue
+  const W = suivi().V; W.trame(vue(100)); const [c] = W.trame(vue(101, [], [[C1, coupee, 5], [C2, sans, 0]])); assert.equal(c.tient(), true); W.trame(vue(120, [], [[C1, coupee, 5], [C2, reliee, 5]])); assert.equal(c.tient(), false);
+});
+
 test('258 (b) : elle mange ton flocon, à son premier contact ; pas celui où tu n\'as rien, sauf de ton côté', () => {
   assert.deepEqual(suivi().dire(vue(100), vue(110, [[S, dessus, 5, 0, 1]]), vue(120, [[S, dessus, 5, 0, 1]])), [[], ['Carmin mange ton flocon du bas à gauche.'], []]);
   assert.deepEqual(suivi().dire(vue(100), vue(110, [[S, dessus, 0, 0, 1]])).at(-1), ['Carmin mange le flocon du bas à gauche.']); assert.deepEqual(suivi().dire(vue(100), vue(110, [[5, dessus, 0, 0, 0]])).at(-1), []);
