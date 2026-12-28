@@ -2952,10 +2952,20 @@ const PAS_GRILLE = 24;
 export const LARGEUR_BULLE = 270;
 /** (S1-2c3, décision 172 b, 3) La place de la croix d'une bulle partie prend encore les touchers ces ms-là. */
 export const DUREE_GARDE = 1000;
+// (T2b-24) les lignes que font des mots entiers, à `n` signes par ligne : sans la croix (12 px à gauche, 28 à droite) et avec ses mots coupés, une bulle étroite se croyait plus basse d'une ligne et couvrait les puces d'une fiche
+function lignesDeMots(texte, n) {
+  let lignes = 1, x = 0, mot = 0;
+  for (let i = 0; i <= texte.length; i++) {
+    if (i < texte.length && texte.charCodeAt(i) !== 32) { mot++; continue; }
+    if (x > 0 && x + 1 + mot > n) { lignes++; x = mot; } else x += (x > 0 ? 1 : 0) + mot;
+    mot = 0;
+  }
+  return lignes;
+}
 /** La hauteur estimée d'une bulle de largeur `l` (px) pour `texte`, à l'échelle `e` ; (S1-2c3, 161 h) sans titre, avec un bouton : une proposition. */
 export function hauteurBulle(texte, l, e, titre = true, bouton = false) {
   const interieur = l - 24 * e, signe = 7.4 * e, ligne = 14 * 1.35 * e;
-  const n = Math.max(1, Math.ceil(((texte || '').length * signe) / Math.max(1, interieur)));
+  const n = Math.max(1, Math.ceil(((texte || '').length * signe) / Math.max(1, interieur)), lignesDeMots(texte || '', Math.max(1, l - 40 * e) / (6.8 * e)));
   return 16 * e + ((titre ? 1 : 0) + n) * ligne + 4 * e + (bouton ? HAUT_ACTION * e : 0);
 }
 const HAUT_ACTION = 50;   // le bouton d'une proposition : 44 px, et 6 au-dessus
