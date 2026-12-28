@@ -487,7 +487,9 @@ export const PANNEAU_STOCK = gele({
   but: (q, lettre) => `Stocke ${entier(q)} ${lettre}`,
   // (vu au banc, tic 4 300 : « 2 colonies au-dessus de 60 P », 28 signes, passait à la ligne en 1400 × 966)
   condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)} ${lettre}`,
-  etape: (manque, lettre) => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : 'Stock tenu'),
+  // (décision 267 d, lot T3-6) `juge` : l'heure où la dernière minute s'ouvre, « 1:00 », '' sans elle ; jusque-là, un stock atteint ne gagne pas encore. Forme d'avant : « Stock tenu », seul
+  etape: (manque, lettre, juge = '') => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : juge === '' ? 'Stock tenu' : `Stock tenu, jugé dès ${juge}`),
+  derniere: 'Dernière minute',
   // (vu au banc, relevé carmin-1400-g2 : cinq lignes débordaient de 11 px sur la Menace) quatre lignes, comme à l'acte I :
   // le temps restant dit quand le stock est jugé ; 0:00 est dit au carnet (carmin.debut) et sur la carte
   // de fin (264 e ; avant, « la fin de la ronde 4 sur 4 »). Forme d'avant : issue « Jugé à la fin de la ronde 4. »

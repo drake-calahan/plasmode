@@ -1126,7 +1126,9 @@ function panneauDans(vue, id, p) {
  */
 // (décision 258 c) `venues` : celles du ressenti (venues-rivale.js) ; tant qu'une colonie est partie, son mot à la place de la condition, et sa pastille grisée : `grises`, `pleines`, un bit par colonie, dans
 // l'ordre du lieu ; la pastille k est la colonie k. Sans elles, les premières pastilles sont pleines, comme avant.
-function panneauStock(vue, ob, p, venues = null) {
+// (décision 267 d) `fin` : celle du ressenti (fin-stock.js) ; la dernière minute ouverte, sa ligne se touche à la place du conseil (`colonie` : celle dont elle ouvre la feuille), elle porte le compte à rebours et ce
+// qui manque, et la barre suit le même stock qu'elle, celui de la seconde : le champ 49, écrit au pouls, dirait un autre nombre à côté.
+function panneauStock(vue, ob, p, venues = null, fin = null) {
   const OA = vue.objectifActe, q = OA[OA_SEUIL], k = Math.max(0, NUTRIMENTS.indexOf(ob.lettre));
   // (sprint S1, lot S1-1d, S1-06) une seule grandeur de P : celle du champ 49, écrite par la logique au dernier pouls et lue
   // aussi au bandeau (« P stocké 58 »). Avant : les stocks des cellules du joueur (champ 36) et ses trésors, additionnés ici
@@ -1145,9 +1147,10 @@ function panneauStock(vue, ob, p, venues = null) {
   if (tenues > ob.nombre) tenues = ob.nombre;
   const reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
   p.but = PANNEAU_STOCK.but(q, ob.lettre); p.condition = PANNEAU_STOCK.condition(ob.nombre, ob.colonies, ob.lettre);
-  const manque = Math.ceil(q - stock);
-  p.etape = PANNEAU_STOCK.etape(manque, ob.lettre);
-  p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
+  const derniere = fin !== null && fin.ouvert && fin.texte !== '', manque = derniere ? fin.manque : Math.ceil(q - stock);
+  p.etape = derniere ? PANNEAU_STOCK.derniere : PANNEAU_STOCK.etape(manque, ob.lettre, ob.ouvre === undefined ? '' : duree(OA[OA_FIN] - ob.ouvre));
+  p.temps = reste < 0 || derniere ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
+  p.conseil = derniere ? fin.texte : ''; p.colonie = derniere ? fin.ouvrir : -1;
   p.issue = PANNEAU_STOCK.issue;
   p.pastilles.faites = tenues; p.pastilles.total = ob.nombre; sansGrises(p.pastilles);
   if (venues !== null && venues.colonies.length > 0) {
@@ -1183,7 +1186,7 @@ function conseilSortie(vue, sortie, reglages) {
 }
 function panneauSortie(vue, p, sortie, reglages) {
   const OA = vue.objectifActe, mil = Math.max(0, Math.min(1000, Math.round(OA[OA_PROGRES]))) | 0, reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
-  p.but = PANNEAU_SORTIE.but; p.condition = conditionSortie(sortie); p.conseil = conseilSortie(vue, sortie, reglages); p.etape = sortie && sortie.pas > 0 ? ETAPE_SORTIE(sortie.pas, sortie.plus | 0) : ''; p.issue = '';
+  p.but = PANNEAU_SORTIE.but; p.condition = conditionSortie(sortie); p.conseil = conseilSortie(vue, sortie, reglages); p.colonie = -1; p.etape = sortie && sortie.pas > 0 ? ETAPE_SORTIE(sortie.pas, sortie.plus | 0) : ''; p.issue = '';
   p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
   p.pastilles.faites = 0; p.pastilles.total = 0; sansGrises(p.pastilles); p.progres = mil;
   return p;
@@ -1603,7 +1606,7 @@ function contactRivale(vue, org, x, y) {
   return l < 0 ? null : { pression: F[l * CT_LARGEUR + CT_PRESSION], tenue: F[l * CT_LARGEUR + CT_TENUE], ici: false };
 }
 const travailContact = {};
-function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE, causes: retenus = AUCUNE, gain = null, coeurCourt = false, versSortie = null, reglages = null, verrous = null }) {
+function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE, causes: retenus = AUCUNE, gain = null, coeurCourt = false, versSortie = null, reglages = null, verrous = null, fin = null }) {
   const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
   // (décision 155 d) l'offre lit le même refus que la commande (offre.js) : la décision `nom` est offerte, grisée avec sa cause
   // écrite dans `causes`, ou absente (JAMAIS)
@@ -1798,7 +1801,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
         return { nom, texte: BOUTONS_RETENUE[nom], cran: k, plafond: RE_POULS[k], apercu: apercuRetenue(RE_POULS[k]), equilibre, apercuEquilibre: equilibreRetenue(equilibre), tenu: k === (feuille.cranChoisi ?? l.cran) };
       }) : [];
       // (décision 82 f) [Appel] pose l'Appel sur le gisement : le geste du J2 à un toucher de plus, avec ou sans la Retenue
-      return { ...avec(feuilleGisement(g), decisions), gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre }, appel: { nom: 'appel', texte: BOUTON_APPEL } };
+      // (décision 267 d) sous [Piller], la plus basse de tes colonies, et quand elle passera sous son seuil
+      const f = feuilleGisement(g); if (fin !== null && fin.feuille !== '') f.vu.push(fin.feuille);
+      return { ...avec(f, decisions), gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre }, appel: { nom: 'appel', texte: BOUTON_APPEL } };
     }
     case 'coeur': {
       // (J3, lot I2b, partie 5 § 2.3 et § 3.3) la feuille du cœur : trésor, repu, faim (champ 11) ; [Déplacer le cœur] avec
@@ -3121,7 +3126,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, causes = AUCUNE, datees = AUCUNE, signes = null, pression = null, versSortie = null, venues = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, causes = AUCUNE, datees = AUCUNE, signes = null, pression = null, versSortie = null, venues = null, fin = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   bandeauDans(vue, d.portrait, m.bandeau, e.enVol | 0, gain !== null ? gain.tresor : 0);
@@ -3144,7 +3149,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (lieuEcran !== null && lieuEcran.toucher > 0) cacheTrouve(vue, lieuEcran.toucher, travailBandeau(m.bandeau).panneau, m.bandeau.panneau);
   // (lot I5-carmin, décision 144 c) le panneau Objectif chiffré d'un objectif de stock de l'acte II, avec les données du
   // lieu que la trame ne porte pas (lieuEcran.objectif : la lettre, le seuil et le nombre des colonies)
-  if (lieuEcran !== null && lieuEcran.objectif && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 7) m.bandeau.panneau = panneauStock(vue, lieuEcran.objectif, travailBandeau(m.bandeau).panneau, venues);
+  if (lieuEcran !== null && lieuEcran.objectif && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 7) m.bandeau.panneau = panneauStock(vue, lieuEcran.objectif, travailBandeau(m.bandeau).panneau, venues, fin);
   // (lot S1-1d, § 3.5) Le Dédale à la grammaire d'U1 : son objectif de sortie (type 11) au panneau aussi
   else if (lieuEcran !== null && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 11) m.bandeau.panneau = panneauSortie(vue, travailBandeau(m.bandeau).panneau, versSortie, e.reglages);
   m.temps.pause = pause; m.passer = e.passer === true && !pause;   // (T3-3, 242 c)
@@ -3198,7 +3203,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     m.legende = o;
   }
   // (corrections de S1-1f, m6 : avant la bulle, qui évite le panneau que ceci ouvre)
-  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, causes, gain, versSortie);
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, causes, gain, versSortie, fin);
   m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null;
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : m.question ? d.places.question ?? d.places.feuille : null;   // (254 b 1) la question aussi : une bulle couvrait ses choix
   m.basPris = e.question || e.fantome || (m.feuille && !(m.feuille.genre === 'bilan' && revenuMonte(d))) ? 2 : m.carnet !== null || bulle || ordreEnCours(e) ? 1 : 0;   // (T2b-17, 245 c) placeRefus
@@ -3312,7 +3317,7 @@ function cacheTrouve(vue, numero, p, montre) {
 // (Lame armée), la feuille avec ses décisions (la feuille neuve d'une rivale, Traiter…), le panneau Pouls quand sa feuille
 // est ouverte, l'écran de la pioche quand elle est ouverte. Refaits à chaque image (Divergence au rapport du lot I : le
 // modèle gardé sans allocation du J1-21 ne couvre pas encore ces places).
-function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null, sorts = AUCUNE, seuilPoussee = 5, arrets = AUCUNE, causes = AUCUNE, gain = null, versSortie = null) {
+function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null, sorts = AUCUNE, seuilPoussee = 5, arrets = AUCUNE, causes = AUCUNE, gain = null, versSortie = null, fin = null) {
   immobilisesDans(vue, m.bandeau);
   // (lot U1e, décision 138 a) les menaces datées du lieu (lieuEcran : ecranDuLieu de la page)
   // (sprint S1, lot S1-1d, S1-03) le sort annoncé d'une rivale sur un cœur du joueur passe avant tout : il ne dure que 6 s
@@ -3324,6 +3329,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const besoins = (e.lentille | 0) === LENTILLE_BESOINS;
   const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain };
   options.versSortie = versSortie; options.reglages = e.reglages ?? null; options.verrous = e.verrous ?? null;   // (décision 243) l'allure de ton cœur, celle de l'Objectif ; (254 c, 2) la Garde que tu as choisie, et son verrou
+  options.fin = fin;   // (267 d) sous [Piller], la colonie la plus basse
   options.coeurCourt = e.coeurCourt === true;   // (décision 230 c) la règle du lieu, de l'état du contrôle
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null, e.reglagesTenus ?? null) : null;
@@ -3806,7 +3812,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const obCondition = creer('div', 'doux', 'objectif-condition', objectif), obConseil = creer('div', 'conseil', 'objectif-conseil', objectif), obEtapes = creer('div', 'etapes', 'objectif-etapes', objectif);
   // (décision 254 c, 2) le conseil se touche : il ouvre le panneau Pouls, où est sa Garde, et ne plie ni n'ouvre l'Objectif
   obConseil.setAttribute('role', 'button'); obConseil.setAttribute('data-touche', '1');
-  obConseil.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); controle.bouton('conseilGarde'); });
+  obConseil.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); const n = dernier?.bandeau.panneau?.colonie ?? -1; if (n >= 0) controle.bouton('conseilColonie', n); else controle.bouton('conseilGarde'); });
   const obPastilles = creer('span', 'pastilles', 'objectif-pastilles', obEtapes), obEtape = creer('span', null, 'objectif-etape', obEtapes);
   const obTemps = creer('div', 'doux', 'objectif-temps', objectif), obIssue = creer('div', 'doux', 'objectif-issue', objectif), obBarre = creer('div', 'barre', 'objectif-barre', objectif);
   const obCourt = creer('div', 'court', 'objectif-court', objectif);

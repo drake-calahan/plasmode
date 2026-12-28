@@ -2299,6 +2299,14 @@ export function creerControle({
         if (feuille !== null && feuille.genre === 'pouls') return true;
         if (fantome) annuler();
         return boutonJ2('pouls');
+      // (décision 267 d) la ligne de la dernière minute mène au cran : la feuille de la colonie `k` s'ouvre, du même toucher si un aperçu était là ; déjà ouverte, elle le reste
+      case 'conseilColonie': {
+        if (vue === null || pioche || fantomeTroc() || colonieDe(vue, k) < 0) return false;
+        if (feuille !== null && feuille.genre === 'gisement' && feuille.numero === k) return true;
+        if (fantome) annuler();
+        rangerLame(); const c = trouver({ genre: 'gisement', numero: k }); ouvrirFeuille(c, [c]);
+        return true;
+      }
       // (254 c, 2) [Garde Forte] de la feuille du cœur : le même réglage qu'au panneau Pouls
       case 'gardeForte': return !fantome && vue !== null && feuille !== null && feuille.genre === 'coeur' && ouverte('garde') && choisirReglage('garde', RANGEES.garde[0]);
       case 'cran': {

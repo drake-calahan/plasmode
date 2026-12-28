@@ -78,7 +78,7 @@ export function ecranDuLieu(lieu) {
   // la lettre du nutriment, la quantité, le seuil des colonies et leur nombre (les gisements à colonie du lieu)
   const ob = lieu && lieu.objectif && lieu.objectif.type === 'stock' ? lieu.objectif : null;
   const objectif = ob ? Object.freeze({
-    type: 'stock', lettre: LETTRES_STOCK[ob.k] ?? '', quantite: ob.quantite, colonies: ob.colonies ?? 0,
+    type: 'stock', lettre: LETTRES_STOCK[ob.k] ?? '', quantite: ob.quantite, colonies: ob.colonies ?? 0, ...(ob.ouvre === undefined ? null : { ouvre: ob.ouvre }),   // (267 d) le tic où sa dernière minute s'ouvre
     nombre: Array.isArray(lieu.gisements) ? lieu.gisements.filter(g => g && g.colonie).length : 0,
   }) : null;
   // (sprint S1, lot S1-1d, § 3.4) La lampe : le gisement caché à toucher d'abord (objectif `tenir`, `toucher`) ; la trame ne porte
