@@ -49,6 +49,8 @@ const MUTATIONS = [
   ['V9', 'au téléphone, le compte dit six', VI, '| (pression !== null ? pression.dans << 8 : 0)', '', voies],
   ['V10', 'ce qui la mène à 0:00 ne se dit plus', TX, 'export const etatFlocons = (n, avant = false, table = false) => (table ?', 'export const etatFlocons = (n, avant = false, table = false) => (false ?', voies],
   ['V11', '« 6 » finit une ligne et « s » commence l\'autre', TX, 'ne mange plus : ${pas}\\u00a0s de suite', 'ne mange plus : ${pas} s de suite', voies],
+  ['V12', 'elle a assez, et il ne lui en « reste » plus qu\'un ne se dit pas', TX, '(n === 1 ? (avant ?', '(n === 1 ? (false ?', voies],
+  ['V13', 'elle n\'en a jamais eu qu\'un, et il lui en « reste » un', TX, '(n === 1 ? (avant ?', '(n === 1 ? (true ?', voies],
   // L : la plaie
   ['L1', 'une plaie ne se voit pas', SI, 'plaies.tracer(ctx, camera, e, C.plaie);', '', plaie],
   ['L2', 'le sol sous une cellule est haché', PL, '|| proprio[i] !== 0 ||', '||', plaie],

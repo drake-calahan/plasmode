@@ -220,7 +220,9 @@ export const COEUR_PAS_EN_VUE = 'Son cœur est caché.';
 // (Décision 246) tant qu'un flocon le nourrit, il mange, même quand il reste peu
 /** (Décision 253 d) L'état d'Azur au panneau : sur combien de flocons son cœur mange. (Suite de 255) Un seul : autant de lignes qu'avant 251, à 1400 comme à 823 ; forme d'avant : « Son cœur mange sur un seul flocon. » `avant` : elle en a eu plus d'un.
  * `table` : ce qu'elle a sous elle la mène à la fin du lieu, au train de la dernière minute (vivres-azur.js). (260 d) Dit à la voie que cela ferme, avec leur nombre ; forme d'avant : « Elle a de quoi manger jusqu'à 0:00. », à la place de l'autre voie, celle qui restait. */
-export const etatFlocons = (n, avant = false, table = false) => (table ? (n === 1 ? 'Un seul lui suffit jusqu\'à 0:00.' : `Elle en a ${n}, assez jusqu'à 0:00.`)
+// (suite de 265) Elle en a eu plus d'un : « Il ne lui reste qu'un flocon », les mots qui envoient à son cœur, restent à l'identique, et la suite tient dans la même ligne : quarante signes étroits, 226 px sur 233 à 823, mesurés dans
+// la vraie page. Trop longs d'une ligne : « …, assez jusqu'à 0:00. », « …, assez jusqu'au bout. ». Forme d'avant, dans ce cas aussi : « Un seul lui suffit jusqu'à 0:00. »
+export const etatFlocons = (n, avant = false, table = false) => (table ? (n === 1 ? (avant ? 'Il ne lui reste qu\'un flocon, il durera.' : 'Un seul lui suffit jusqu\'à 0:00.') : `Elle en a ${n}, assez jusqu'à 0:00.`)
   : n === 1 ? (avant ? 'Il ne lui reste qu\'un flocon.' : 'Un seul flocon nourrit son cœur.') : `Son cœur mange sur ${n}\u00a0flocons.`);
 /** (Décision 241 e) Il faut plus de force que sa tenue : une de plus, dans l'unité de l'écran ; tant que tu ne le presses pas, ta force n'est jamais plus haute que sa tenue. */
 export const ilEnFaut = (force, tenue) => `ta force ${force}, il en faut ${tenue + 1}`;

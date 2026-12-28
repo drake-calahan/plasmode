@@ -18,7 +18,7 @@ const TX = 'src/interface/textes/acte1.js', VI = 'src/interface/vivres-azur.js',
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // P : les phrases
-  ['P1', '« il ne lui reste » dès le départ', TX, 'n === 1 ? (avant ? \'Il ne lui', 'n === 1 ? (true ? \'Il ne lui', etat],   // (motif refondu, décision 260 d)
+  ['P1', '« il ne lui reste » dès le départ', TX, ': n === 1 ? (avant ? \'Il ne lui', ': n === 1 ? (true ? \'Il ne lui', etat],   // (motif refondu, décisions 260 d et 265)
   ['P2', 'hors de vue, le panneau ne le dit plus', 'src/interface/vivres-azur.js', 'if (coeurCache(vue)) return PRESSER(1);', '', etat],   // (motif refondu, décision 260 d)
   ['P3', 'au téléphone, 0:00 ne se dit pas', TX, ': table ? (loin ?', ': false ? (loin ?', etat],   // (motif refondu, décision 260 d)
   ['P4', 'le flocon de plus sans le compte', TX, 'export const FLOCON_DE_PLUS = n => `Son cœur a un flocon de plus : ${n} en tout`,', "export const FLOCON_DE_PLUS = n => 'Son cœur a un flocon de plus',", etat],

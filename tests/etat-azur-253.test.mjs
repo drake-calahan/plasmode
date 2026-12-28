@@ -32,7 +32,7 @@ const suite = (trames, taille) => { const s = creerSuiviAzur(); return trames.ma
 const long = (a, b, reste, flocons) => { const l = []; for (let t = a; t <= b; t += 100) l.push([t, [reste(t), typeof flocons === 'function' ? flocons(t) : flocons]]); return l; };
 const PRIVE = 'Prive-la de flocons, 6 s de suite.', TABLE = `${PRIVE} Elle en a 2, assez jusqu'à 0:00.`;
 // (refondu, décision 260 d : la phrase se dit à la voie qu'elle ferme, avec leur nombre, et l'autre reste écrite. Forme d'avant : « Elle a de quoi manger jusqu'à 0:00. », à la place de l'autre voie)
-const dite = x => /assez jusqu'à 0:00\.$|lui suffit jusqu'à 0:00\.$/.test(x.condition);
+const dite = x => /assez jusqu'à 0:00\.$|lui suffit jusqu'à 0:00\.$|, il durera\.$/.test(x.condition);
 
 test('253 (d) : le panneau dit sur combien de flocons son cœur mange, et quand il ne lui en reste qu\'un ; plus aucun sucre, à aucune taille', () => {
   const dites = suite([[1300, [800, A | B | C]], [1310, [500, A | B]], [1340, [500, A | B]], [1350, [300, A]], [1380, [298, A]]]).map(e => e.condition);

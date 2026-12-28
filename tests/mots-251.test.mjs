@@ -70,7 +70,7 @@ test('251 c, 1 : l\'Objectif n\'écrit ni sucre ni « S », au panneau et à la 
   // (refondu, décision 260 d, formes d'avant : « Son cœur est caché. Il mange sur 2 flocons. », quarante-neuf signes, une ligne de plus ; qu'il soit caché se dit à l'autre voie. « Elle a de quoi manger jusqu'à 0:00. », trente-six, était à la place de l'autre voie)
   // les lignes du panneau, mesurées dans la vraie page contre celles d'avant 251 (« encore 216 S ») : autant, trois à 1400 et deux à 823. trente-deux signes après « 6 s de suite. »
   // tiennent encore ; trente-quatre (« Son cœur mange sur un seul flocon. », la première forme de 253 d) prenaient une ligne de plus à 823
-  for (const table of [false, true]) for (const [n, avant] of [[1, false], [1, true], [2, true], [5, true]]) { const t = net(V(n, avant, table)).slice(35); assert.ok(t.length <= 32, `${t.length} : ${t}`); }
+  for (const table of [false, true]) for (const [n, avant] of [[1, false], [1, true], [2, true], [5, true]]) { const t = net(V(n, avant, table)).slice(35); assert.ok(t.length <= 32 || (n === 1 && avant && table && t.length <= 40), `${t.length} : ${t}`); }   // (suite de 265) la seule plus longue, mesurée : deux lignes à 823
   const brefs = n => [A1.conditionBreve(0, 6, false, n), A1.conditionBreve(0, 6, false, n, 0, true), A1.conditionBreve(0, 6, false, n, 0, false, true, true), A1.conditionBreve(0, 6, false, n, 0, false, true, true, true), ...[false, true].map(avant => A1.conditionBreve(0, 6, false, n, 0, false, avant, false, true)), A1.FLOCON_DE_PLUS_BREF(n), A1.MANGE_DE_NOUVEAU_BREF];
   // mesuré dans la vraie page à 390 : jusqu'à quarante-quatre signes, deux lignes ; quarante-six, trois
   for (const t of [1, 2, 5].flatMap(brefs)) assert.ok(t.length <= 44, `${t.length} : ${t}`);

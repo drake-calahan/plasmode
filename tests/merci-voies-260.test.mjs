@@ -69,7 +69,9 @@ test('260 d, 3 : à ta merci, il n\'y a plus qu\'à choisir : ni « 6 s sur 6 »
 const long = (flocons, vu = true) => { const l = []; for (let tic = 601; tic <= 1501; tic += 100) l.push({ tic, flocons, vu, reste: 800 - Math.floor(tic / 100) }); return l; };
 test('260 d, 3 : ce qui la mène à 0:00 se dit à la voie que cela ferme, avec le compte de ses flocons ; presser reste écrit dessous', () => {
   dit(long(A | B), `${PRIVE} Elle en a 2, assez jusqu'à 0:00.`, `${PRESSE} : tu ne le touches pas.`, 'forme d\'avant : « Elle a de quoi manger jusqu\'à 0:00. », à la place de l\'autre voie');
-  dit(long(A), `${PRIVE} Un seul lui suffit jusqu'à 0:00.`, `${PRESSE} : tu ne le touches pas.`); dit(long(A | B, false), `${PRIVE} Elle en a 2, assez jusqu'à 0:00.`, `${PRESSE} : il est caché.`);
+  // (suite de 265) Il lui en restait deux : les mots qui envoient à son cœur restent, à l'identique, et la suite dit ce qu'il lui vaut. Forme d'avant : « Un seul lui suffit jusqu'à 0:00. », qui les ôtait ; un joueur qui les guette y perdait 4 parties sur 100.
+  dit([{ tic: 501 }, ...long(A)], `${PRIVE} Il ne lui reste qu'un flocon, il durera.`, `${PRESSE} : tu ne le touches pas.`, 'elle en a eu deux'); assert.ok(A1.etatFlocons(1, true, true).startsWith(A1.etatFlocons(1, true, false).slice(0, -1)), 'les mêmes mots, puis la suite');
+  dit(long(A), `${PRIVE} Un seul lui suffit jusqu'à 0:00.`, `${PRESSE} : tu ne le touches pas.`, 'elle n\'en a jamais eu qu\'un : il ne lui en « reste » pas un'); dit(long(A | B, false), `${PRIVE} Elle en a 2, assez jusqu'à 0:00.`, `${PRESSE} : il est caché.`);
 });
 
 test('260 d, 3 : au téléphone, une seule phrase dit les deux ; tes cellules contre lui, elle dit ta force ; quarante-quatre signes au plus', () => {
@@ -85,7 +87,7 @@ test('260 d, 3 : au téléphone, une seule phrase dit les deux ; tes cellules co
 test('260 d, 3 : pas une ligne de plus : chaque phrase tient dans la place de celle qu\'elle remplace ; les mots du lexique ; plus rien ne dit de tuer toutes ses cellules', () => {
   const etapes = [A1.OBJECTIFS_PANNEAU.rivale.etape, ...['cache', 'loin', 'presse'].map(q => A1.voiePresser(q)), A1.voiePresser('faible', 28, 40), A1.voiePresser('cede', 5), A1.voieAffamer(5), A1.voieAffamer(1)].map(net);
   for (const t of etapes) { conforme(t); assert.ok(t.length <= 55, `${t.length} : ${t}`); assert.doesNotMatch(t, /cellules/); }   // « ou tue toutes ses cellules (reste 47, dont 12 visibles) » : cinquante-cinq
-  for (const n of [1, 2, 5]) for (const avant of [false, true]) for (const table of [false, true]) { const t = net(A1.etatFlocons(n, avant, table)); conforme(t); assert.ok(t.length <= 32, `${t.length} : ${t}`); }
+  for (const n of [1, 2, 5]) for (const avant of [false, true]) for (const table of [false, true]) { const t = net(A1.etatFlocons(n, avant, table)); conforme(t); assert.ok(t.length <= 32 || (n === 1 && avant && table && t.length <= 40), `${t.length} : ${t}`); }   // quarante, des lettres étroites : 226 px sur 233, mesuré dans la vraie page à 823 ; quarante-neuf (« …, assez jusqu'à 0:00. »), une ligne de plus
   assert.equal(A1.OBJECTIFS_ABREGES.rivale, 'Azur : sans flocon ou cœur pressé, 6 s'); conforme(A1.OBJECTIFS_ABREGES.rivale);
   for (const taille of TAILLES) for (const t of [{}, { compte: 2, presse: [3, 40, 9] }, { vu: false }]) { const o = objectif([t], taille); for (const x of [o.condition, o.etape, o.bref ?? '']) assert.doesNotMatch(x, /tue toutes|reste 47/); }
 });
