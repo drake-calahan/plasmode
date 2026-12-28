@@ -44,7 +44,7 @@ const MUTATIONS = [
   // (motif refondu, décision 205 e ; forme d'avant : « if (delie && t - ticRupture > APPARIEMENT) { »)
   ['X1', 'une séparation sans mort reste muette', RE, 'if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) separe(vue, delie);', '', ressenti],
   ['X2', 'une séparation dite en plus de sa rupture', RE, 'export const APPARIEMENT = 10;', 'export const APPARIEMENT = 0;', ressenti],
-  ['X3', 'Azur morte ne se dit pas', RE, "annonces.push({ cle: 'rivaleMorte', texte: ligneRivaleMorte(v.souche) });", '', ressenti],
+  ['X3', 'Azur morte ne se dit pas', RE, "annonces.push({ cle: 'rivaleMorte', texte: ligneRivaleMorte(v.souche), grave: true, tient: () => modele.ruptures.includes(croix) });", '', ressenti],
   ['X4', 'Azur dite morte dès que sa voie est à zéro', RE, 'vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0)', 'vue.voies[VO_RESTE] === 0', ressenti],
   // (motif refondu, décision 155 c ; forme d'avant : « k <= FAIM_MORTELLE && !repuEn(vue, x, y) », mis à « k <= FAIM_MORTELLE »)
   ['X5', 'un cœur repu dit affamé', RE, 'C[b + CO_X] < 0 || (C[b + CO_REPU] & 1) === 1 ? null', 'C[b + CO_X] < 0 ? null', ressenti],
@@ -83,7 +83,7 @@ const MUTATIONS = [
   ['C8', 'la rupture d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.rupture && a1 === JOUEUR', 'type === EVENEMENTS.rupture', ressenti],
   ['C9', 'la séparation d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.delie && a1 === JOUEUR', 'type === EVENEMENTS.delie', ressenti],
   ['C10', 'le carnet lit les annonces avant la trame', RE, '  ressenti.trame(vue);\n  for (const a of ressenti.annonces()) carnet.annoncer(a, temps);\n', '  for (const a of ressenti.annonces()) carnet.annoncer(a, temps);\n  ressenti.trame(vue);\n', ressenti],
-  ['C11', 'Échap ne lâche plus une Morsure due', CT, 'else if (morsureDue) { morsureDue = null; message = null; }', '', gestes],
+  ['C11', 'Échap ne lâche plus une Morsure due', CT, 'else if (morsureDue) { reprendre(morsureDue.leve); morsureDue = null; message = null; }', '', gestes],
   ['C12', 'un sort gardé un tic de trop', RE, 'modele.sorts[0].tEffet <= vue.tic', 'modele.sorts[0].tEffet < vue.tic', ressenti],
   // D1 et D2, le panneau Pouls
   ['C13', 'le panneau Pouls dans une feuille trop basse au portrait de l\'acte II', HU, 'if (h <= f.h) return f;', 'return f;', fenetre],
