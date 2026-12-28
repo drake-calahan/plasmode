@@ -504,6 +504,7 @@ function notionsNommees(texte) {
 const vueObjectif = o => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [COEUR], j3: { objectifActe: o } }));
 const textesObjectif = f => [...f.vu, ...f.pourquoi, ...f.decisions.map(d => d.texte)];
 
+const OUVERTURE_MOISSON = A2.LIGNES_ACTE_II.find(l => l.id === 'carmin.debut').texte;
 test('J3-88 (objectif) : chaque chiffre de la fiche des types 7 à 12 égale le champ 44 ; aucune fiche pour un type 0 ou de l\'acte I', () => {
   for (const o of OBJECTIFS_ACTE2) {
     const v = vueObjectif(o), A = v.objectifActe;
@@ -513,11 +514,14 @@ test('J3-88 (objectif) : chaque chiffre de la fiche des types 7 à 12 égale le 
       rRonde: A[F.OA_R_RONDE], iotaMax: A[F.OA_IOTA_MAX], fin: A[F.OA_FIN] }, `type ${o[0]} : les nombres du champ 44`);
     assert.deepEqual(f.decisions, [], 'aucun bouton');
     const t = [...f.vu, ...f.pourquoi].join('\n');
-    assert.ok(t.includes(`${Math.round(A[F.OA_PROGRES] / 10)} %`), `type ${o[0]} : l'avancement (${t})`);
+    // (refondu, lot T3-6 : au stock, l'avancement compte pour moitié des colonies que personne n'a entamées, 56 % à 0:26 sans une colonie prise ; la fiche ne le dit plus, le panneau dit ce qui manque. Forme d'avant : les six types)
+    assert.equal(t.includes(`${Math.round(A[F.OA_PROGRES] / 10)} %`), A[F.OA_TYPE] !== F.OBJECTIFS.stock, `type ${o[0]} : l'avancement (${t})`);
     assert.ok(t.includes(duree(A[F.OA_FIN] - v.tic)), `type ${o[0]} : le temps restant (${t})`);
     const T = A[F.OA_TYPE];
     if (T === F.OBJECTIFS.rive || T === F.OBJECTIFS.poles) assert.ok(t.includes(duree(A[F.OA_TENUS])) && t.includes(duree(A[F.OA_SEUIL])), `tenus et durée (${t})`);
-    if (T === F.OBJECTIFS.stock || T === F.OBJECTIFS.sain) assert.ok(t.includes(`${A[F.OA_SEUIL]}`), `le seuil (${t})`);
+    // (refondu, lot T3-6, décision 267 b : la fiche du stock redit l'ouverture de La moisson, le seul lieu qui en a un, avec ses 75 P ; tests/carmin-267.test.mjs les tient égaux au lieu. Forme d'avant : « T === stock || T === sain »)
+    if (T === F.OBJECTIFS.stock) assert.ok(f.pourquoi.includes(OUVERTURE_MOISSON), `la règle du lieu (${t})`);
+    if (T === F.OBJECTIFS.sain) assert.ok(t.includes(`${A[F.OA_SEUIL]}`), `le seuil (${t})`);
     if (T === F.OBJECTIFS.sain) assert.ok(t.includes(virguleN(A[F.OA_IOTA_MAX] / 1000, 2)), `ι max au cœur (${t})`);
     if (T === F.OBJECTIFS.sortie) assert.ok(t.includes(`${A[F.OA_SEUIL]} pas`), `L0 en pas (${t})`);
     if (T === F.OBJECTIFS.revenu) assert.ok(t.includes(dixieme(A[F.OA_R_RONDE] / 1000)) && t.includes(dixieme(A[F.OA_R_REF] / 1000)) && t.includes(`${A[F.OA_SEUIL] / 10} %`), `R et part (${t})`);
@@ -542,7 +546,8 @@ test('J3-88 (objectif) : les fiches 7 à 12 ne nomment aucune notion, passent le
     // comme au point 4 de J3-60 (charger.js) ; ces débuts de phrase exacts sont mis à part, le reste est lu comme avant. Forme
     // d'avant : « assert.deepEqual(textes.flatMap(notionsNommees), [], … »)
     const sansVerbe = t => t.replace(/^Tenir (?=l.autre rive|des pôles|des gisements|le revenu)/, '');
-    assert.deepEqual(textes.map(sansVerbe).flatMap(notionsNommees), [], `type ${o[0]} : ${JSON.stringify(textes)}`);
+    // (refondu, lot T3-6 : l'ouverture de La moisson nomme la Citerne et [Piller], que ce lieu ouvre ; elle est mise à part, mot pour mot. Forme d'avant : sans exception)
+    assert.deepEqual(textes.filter(x => x !== OUVERTURE_MOISSON).map(sansVerbe).flatMap(notionsNommees), [], `type ${o[0]} : ${JSON.stringify(textes)}`);
     assert.deepEqual(textes.flatMap(t => relever(t)), [], `lexique, type ${o[0]} : ${JSON.stringify(textes)}`);
     for (const [forme, L, Hc] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
       const p = disposition(L, Hc, { j2: true }).places.feuille, utile = p.l - 2 * MARGE_H;

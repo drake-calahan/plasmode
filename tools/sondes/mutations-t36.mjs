@@ -159,6 +159,8 @@ const MUTATIONS = [
   ['K47', 'la ligne d\'après se croit partie six secondes plus tôt', 'src/interface/carnet.js', 'const fin = courante.debut + duree;', 'const fin = courante.debut + DUREE_LIGNE;', lieu267],
   ['K48', 'une ouverture sans fin', 'src/interface/carnet.js', 'Math.min(DUREE_OUVERTURE, Math.max(', 'Math.min(60, Math.max(', lieu267],
   ['K49', 'la ponctuation compte pour un mot', 'src/interface/carnet.js', '.filter(m => MOT.test(m))', '', lieu267],
+  ['K50', 'l\'Objectif touché redit l\'ancienne fin', 'src/interface/textes/acte2.js', "pourquoi.push(LIGNES_ACTE_II.find(l => l.id === 'carmin.debut').texte)", 'pourquoi.push(`À la fin : un stock d’au moins ${entier(seuil)} dans ton corps.`)', lieu267],
+  ['K51', 'la fiche dit un avancement que la barre contredit', 'src/interface/textes/acte2.js', 'vu: type === 7 ? [TITRES_OBJECTIF[type]] : [', 'vu: [', lieu267],
   ['K40', 'presser [Piller] déplace les boutons sous le doigt', HU, 'fin !== null && fin.suit ? 2 : 1', '1', ecran267],
 ];
 

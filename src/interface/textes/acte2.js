@@ -147,7 +147,8 @@ export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
 export function feuilleObjectif({ type, progres = 0, tenus = 0, seuil = 0, rRef = 0, rRonde = 0, iotaMax = 0, reste = -1 }) {
   const pourquoi = [];
   switch (type) {
-    case 7: pourquoi.push(`À la fin : un stock d’au moins ${entier(seuil)} dans ton corps, et chaque colonie au-dessus de son seuil.`); break;
+    // (lot T3-6, décision 267 b) la règle de La moisson, le seul lieu au stock, redite par son ouverture : elle se retrouve ici après être partie. Forme d'avant : « À la fin : un stock d’au moins 75 dans ton corps, et chaque colonie au-dessus de son seuil. », fausse depuis
+    case 7: pourquoi.push(LIGNES_ACTE_II.find(l => l.id === 'carmin.debut').texte); break;
     case 8: pourquoi.push(`Garder assez de cellules dans la zone, ${duree(seuil)} de suite : tenu ${duree(tenus)}.`); break;
     case 9: pourquoi.push(`Le cœur de départ reste sain jusqu’à la fin, puis un stock d’au moins ${entier(seuil)}.`, `ι la plus haute au cœur : ${virgule(iotaMax / 1000, 2)}`); break;
     case 10: pourquoi.push(`Tenir des gisements reliés au cœur par des veines larges, ${duree(seuil)} de suite : tenu ${duree(tenus)}.`); break;
@@ -155,7 +156,8 @@ export function feuilleObjectif({ type, progres = 0, tenus = 0, seuil = 0, rRef 
     case 12: pourquoi.push(`Revenu de la ronde : ${dixieme(rRonde / 1000)} par pouls, pour ${entier(seuil / 10)} % de celui de la ronde de référence, ${dixieme(rRef / 1000)}.`); break;
   }
   if (reste >= 0) pourquoi.push(tempsRestant(reste));
-  return { vu: [TITRES_OBJECTIF[type] ?? '', `Avancement ${entier(progres / 10)} %`], pourquoi };
+  // (lot T3-6) au stock, pas d'avancement : il compte pour moitié des colonies que personne n'a entamées, et disait 56 % à 0:26, sans une colonie prise ; le panneau dit ce qui manque
+  return { vu: type === 7 ? [TITRES_OBJECTIF[type]] : [TITRES_OBJECTIF[type] ?? '', `Avancement ${entier(progres / 10)} %`], pourquoi };
 }
 
 // ---------------------------------------------------------------- (lot I3, partie 5 § 2.3) les sites et les organes
