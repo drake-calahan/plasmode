@@ -105,6 +105,15 @@ test('fumée : tools/sondes/fin-t36.mjs — sur le lieu jugé en 264, la même p
 
 // ---------------------------------------------------------------- le rejugement et les mutations, relus dans leurs relevés
 const releve = n => readFileSync(new URL(`../docs/v2/s1/releves/${n}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+test('279 (c) : le jugement du lieu d\'aujourd\'hui tient chaque borne de 268 ; et une de ses parties, rejouée, finit au même tic avec le même stock (graine 5612)', () => {
+  const L = releve('t36-jugement-279'), [nouveau, temoin, pare, cran, presse, attend] = L, V = releve('t36-rejugement'); assert.equal(L.length, 6); assert.deepEqual(L.map(l => [l.quoi, l.joueur, l.jeu]), V.map(l => [l.quoi, l.joueur, l.jeu]), 'les mêmes joueurs qu\'en 268');
+  for (const l of L) { assert.deepEqual([l.graines, l.gagne.length, [...l.gagne].filter(c => c === '1').length], ['5601-5700', 100, l.gagnees], l.quoi); }
+  assert.deepEqual(L.map(l => l.gagnees), [88, 90, 57, 62, 57, 0]); assert.match(temoin.quoi, /sans borne/);
+  assert.ok(nouveau.gagnees >= 60 && nouveau.gagnees <= 90); assert.equal(attend.gagnees, 0); assert.ok(nouveau.gagnees - pare.gagnees >= 10 && nouveau.gagnees - cran.gagnees >= 10); assert.ok(presse.gagnees >= 40);
+  assert.ok([...presse.gagne].every((c, k) => c === '0' || nouveau.gagne[k] === '1'), 'presser [Piller] ne perd aucune partie que ne pas le presser gagne');
+  const q = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/fin-t36.mjs', '5612-5612', '--jeux', nouveau.jeu], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(q.status, 0, q.stderr); const x = JSON.parse(q.stdout.trim().split('\n')[0]);
+  assert.deepEqual([String(x.gagne), x.tic, ...x.fil.at(-1).slice(1)], [nouveau.gagne[11], nouveau.tic[11], nouveau.stock[11], nouveau.basse[11]]);
+});
 test('268 (b) : le relevé du rejugement tient chaque borne écrite avant sa lecture ; et une de ses parties, rejouée au lieu de ce jour-là, finit au même tic avec le même stock (graine 5512)', () => {
   const L = releve('t36-rejugement'), [nouveau, temoin, pare, cran, presse, attend] = L; assert.equal(L.length, 6);
   for (const l of L) { assert.deepEqual([l.graines, l.depart, l.gagne.length], ['5501-5600', '[Récolter]', 100], l.quoi); assert.equal([...l.gagne].filter(c => c === '1').length, l.gagnees, l.quoi); }

@@ -1,25 +1,27 @@
-# Lot T3-6 : « Carmin vient », et la dernière minute de La moisson (décisions 256, 258, 263, 264, 267, 268 et 269 du cahier du J3)
+# Lot T3-6 : « Carmin vient », et la dernière minute de La moisson (décisions 256, 258, 263, 264, 267, 268, 269, 276 et 279 du cahier du J3)
 
-Tête : `claude/t3-6`, avec v2 (75969081). Pas de PR.
+Tête : `claude/t3-6`, avec v2 (c2386c43). Pas de PR. **Carmin n'est pas ouvert** : § 21 dit comment.
 
 **En bref.** Carmin vient enfin prendre tes flocons, l'écran le dit, et le lieu se gagne à la dernière minute en regardant l'écran. Pendant la dernière minute, il te faut en même temps 75 P en stock et tes deux colonies au-dessus de 60 P ; la partie est gagnée à la seconde où c'est vrai. Deux chemins y mènent : garder ton P tôt dans une Citerne, ou piller tard.
 
-| cent parties neuves, graines 5501 à 5600, lues une fois | gagne | borne |
+| cent parties neuves, graines 5601 à 5700, lues une fois | gagne | borne |
 |---|---|---|
-| le nouveau, qui répond à tout ce que dit l'écran | **86** | 60 à 90, tenu |
+| le nouveau, qui répond à tout ce que dit l'écran | **88** | 60 à 90, tenu |
 | attendre | **0** | 0, tenu |
-| ne pare jamais | **49** | 10 de moins, tenu |
-| ne touche jamais au cran | **64** | 10 de moins, tenu |
-| ne presse jamais [Piller] à la fin | **64** | 40 au moins, et presser ne perd rien, tenu |
-| le témoin, qui ne répond pas aux trois faits | 84 | aucune |
+| ne pare jamais | **57** | 10 de moins, tenu |
+| ne touche jamais au cran | **62** | 10 de moins, tenu |
+| ne presse jamais [Piller] à la fin | **57** | 40 au moins, et presser ne perd rien, tenu |
+| le témoin, qui ne répond pas aux trois faits | 90 | aucune |
+
+Ce jugement est celui du lieu d'aujourd'hui, avec ses règles de commande (§ 20). Celui des graines 5501 à 5600 (§ 13) portait sur le lieu d'avant et ne vaut plus.
 
 **Ce qui manque, et reste écrit ainsi :**
 
-1. **Le lieu ne vit pas encore.** Carmin annonce sa première coupe avant 4:00 dans 54 parties pour 70 voulues ; l'attente tient dans 15 pour 80 (§ 5). Ces bornes ne se relisent pas sur ces graines.
-2. **Répondre à Carmin sur le terrain ne rapporte rien.** Relier une colonie coupée, aller où elle vient, trancher où elle mange : le témoin ne le fait pas et gagne 84 parties, contre 86 (§ 15).
-3. **61 victoires sur 86 tombent à 1:00**, à la première seconde où le lieu peut se gagner. Pour ce joueur, la dernière minute est jouée avant de commencer (§ 13).
+1. **Le lieu ne vit pas encore.** Sur les graines 4901 à 5000, Carmin annonce sa première coupe avant 4:00 dans 54 parties pour 70 voulues ; l'attente tient dans 15 pour 80 (§ 5). Ces bornes ne se relisent pas sur ces graines.
+2. **Répondre à Carmin sur le terrain ne rapporte rien.** Relier une colonie coupée, aller où elle vient, trancher où elle mange : le témoin ne le fait pas et gagne 90 parties, contre 88 (§ 20).
+3. **46 victoires sur 88 tombent à 1:00**, à la première seconde où le lieu peut se gagner, et 82 dans les trois premières. Pour ce joueur, la dernière minute est presque jouée avant de commencer (§ 20).
 
-La Citerne est un des deux chemins : qui ne presse jamais [Piller] gagne 60 parties avec elle, aucune sans ; qui ne touche jamais au cran, 65 et 1. Elle n'est inutile qu'à celui qui pille à la fin (§ 16).
+La Citerne est un des deux chemins, mesuré au lieu d'avant 279 : qui ne presse jamais [Piller] gagne 60 parties avec elle, aucune sans ; qui ne touche jamais au cran, 65 et 1. Elle n'est inutile qu'à celui qui pille à la fin (§ 16).
 
 ## 1. Ce que l'écran dit de Carmin (décision 258)
 
@@ -305,7 +307,7 @@ Relevé des § 9, 15 et 16 : `releves/t36-fin.jsonl`.
 
 ## 17. Mutations, suite, et ouvrir le lieu
 
-- **124 mutations, toutes prises**, au code final : `releves/t36-mutations.jsonl`. Huit mutations de listes voisines, dont le motif ou l'essai a bougé, rejouées : prises.
+- **157 mutations, toutes prises**, au code final : `releves/t36-mutations.jsonl`. Huit mutations de listes voisines, dont le motif ou l'essai a bougé, rejouées : prises.
 - **Deux essais d'avant changent avec le départ à [Récolter]**, l'ancienne forme citée : le Scripté n'a plus à régler le cran, et la partie de la graine 1 a une petite part séparée de plus. La politique à l'écran presse une fois [Récolter], déjà choisi, sur chaque colonie : ce toucher ne change rien.
 - **Ouvrir le lieu dans la page** : `node server.js`, puis `http://127.0.0.1:47821/index.html?banc&campagne=1&lieu=carmin&graine=7`. Sans `banc`, la page refuse encore Carmin : il attend sa sortie (`LIEUX_BANC_ACTE_II`, src/jeu/page.js).
 
@@ -377,3 +379,65 @@ Graines 5201 à 5300, par paires :
 - **À trancher** : [D'abord] et [Route] sont ouverts ailleurs, pas ici. La décision 256 a fixé les ordres du lieu ; je n'ai rien ajouté.
 
 Relevé : `releves/t36-commande.jsonl`.
+
+## 20. Le jugement du lieu d'aujourd'hui (graines 5601 à 5700, lues une fois ; décision 279 c)
+
+Mêmes joueurs, mêmes bornes qu'au § 12. Il porte sur la tête réunie avec v2 c2386c43 : un doigt à côté d'un flocon tenu y vise la case touchée (272), ce qui change un peu les parties. Les nombres du § 19 datent d'avant cette réunion.
+
+| joueur, sur 100 parties | gagne | ce qui était demandé | par paires, face au nouveau | |
+|---|---|---|---|---|
+| le nouveau | **88** | de 60 à 90 | | tenu |
+| attendre | **0** | 0 | +0 −88 | tenu |
+| ne pare jamais | **57** | 10 de moins | +5 −36 | tenu, 31 de moins |
+| ne touche jamais au cran | **62** | 10 de moins | +4 −30 | tenu, 26 de moins |
+| ne presse jamais [Piller] à la fin | **57** | 40 au moins ; presser ne perd rien | +0 −31 | tenu |
+| le témoin | 90 | aucune borne | +8 −6 | |
+
+**Toutes les bornes sont tenues.**
+
+- **Le nouveau est à deux parties du plafond.** Le lieu est presque trop facile pour lui.
+- **Les 12 défaites manquent toutes de stock**, de 41 à 72 P, avec les deux colonies au-dessus de 60 P.
+- 46 victoires sur 88 tombent à la première seconde de la dernière minute, 82 dans les trois premières.
+- « Le lieu vit » n'est pas rejugé.
+
+Relevé : `releves/t36-jugement-279.jsonl` (null : le joueur n'avait plus rien à relever dans la dernière minute).
+
+**Ce que la réunion a montré.**
+
+- À La moisson, l'[Appel] d'une colonie que ton corps tient est grisé même s'il lui reste une case libre : le service relatif refuse cet Appel. Le bouton dit donc vrai.
+- Une rivale absente de la liste prenait le nom de celle que l'écran montre : corrigé, avec sa mutation (L23).
+- La sonde du gain comptait pour rien une cellule disputée quand un reste tombait sur elle, de 0,02 à 0,07 S par pouls : corrigée. L'écran avait raison.
+
+## 21. Ouvrir Carmin : prêt, pas fait
+
+Rien n'est activé. À faire, en un commit à part :
+
+1. `src/jeu/page.js` : `LIEUX_ECRAN_ACTE_II` devient `['carmin', 'dedale']`, `LIEUX_BANC_ACTE_II` devient `[]`. La lampe gagnée mène alors à Carmin, sans autre code.
+2. `src/jeu/principal.js`, à la carte de fin de l'acte : `if (carte.genre === 'acte') { ecranJ2.finActe(carte); if (!carte.boutons.includes('continuer')) enreg.effacer(); }`. Sinon, fermer la page à Carmin renvoie à l'Éveil.
+3. Porter les essais qui disent Carmin fermé : `tests/page-acte2.test.mjs` (l'adresse, et 144 d), `tests/carmin-i5.test.mjs` (144 d), `tests/verifier-ecran.test.mjs` (J3-100), les mutations S1 et S2 de `mutations-l34.mjs`, et `mutations-i5d.mjs`.
+4. Ouvrir la vraie page sans `banc`, à 1400 × 966 et à 390 × 844. **Cet essai reste à écrire.**
+
+Ce que le joueur doit savoir : l'acte II ne se sauve pas (Choix C5). Qui a déjà fini l'acte I n'a plus de sauvegarde : il rejoue l'acte, ou ouvre `?lieu=carmin`.
+
+L'essai à poser d'abord, `tests/carmin-ouvert.test.mjs`. Il n'a pas été joué :
+
+```js
+// Lot T3-6, ouverture de La moisson (décisions 264, 276 h et 279 c du J3) : le lieu sort du banc. La lampe gagnée y mène ; l'adresse l'ouvre sans &banc ; la sauvegarde de La lampe reste tant que [Continuer] y mène, puisque
+// l'acte II ne se sauve pas (Choix C5) : sans elle, fermer la page à Carmin renvoyait à Éveil.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { lireAdresse, creerSeance, LIEUX_ECRAN_ACTE_II, LIEUX_BANC_ACTE_II } from '../src/jeu/page.js';
+const lieux = Object.fromEntries(['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale'].map(n => [n, JSON.parse(readFileSync(new URL(`../src/logique/lieux/${n}.json`, import.meta.url), 'utf8'))]));
+
+test('La moisson est ouverte : dans la liste de l\'écran, plus dans celle du banc ; l\'adresse la prend sans &banc, et la séance la joue', () => {
+  assert.deepEqual([[...LIEUX_ECRAN_ACTE_II], [...LIEUX_BANC_ACTE_II]], [['carmin', 'dedale'], []]);
+  const a = lireAdresse('?lieu=carmin'); assert.equal(a.lieu, 'carmin'); assert.equal(a.banc, false);
+  const S = creerSeance({ lieux, lieu: 'carmin', campagne: false, titre: true }); assert.equal(S.rang(), 4); assert.equal(S.carteTitre().lieu, 'carmin');
+});
+test('la page garde la sauvegarde de La lampe quand la carte de fin de l\'acte I mène à Carmin, et ne l\'efface qu\'avec [Rejouer l\'acte]', () => {
+  const p = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(p, /if \(carte\.genre === 'acte'\) \{ ecranJ2\.finActe\(carte\); if \(!carte\.boutons\.includes\('continuer'\)\) enreg\.effacer\(\); \}/);
+  assert.match(p, /rejouerActe: \(\) => \{ seance\.rejouerActe\(\); enreg\.effacer\(\);/);
+});
+```
