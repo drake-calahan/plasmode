@@ -69,3 +69,9 @@ test('267 (b) : à 0:00, ce qui manquait reste lisible pour la carte de fin, à 
   const F = suivi(), M = F.modele; F.trame(vue(5390, 70, [80, 57.3])); F.trame(vue(5400, 66.6, [80, 56.2])); assert.deepEqual([M.ouvert, M.texte, M.ouvrir], [false, '', -1]);
   assert.deepEqual([M.manque, M.sous, M.basse.p, M.basse.nom], [9, true, 56, 'colonie du bas']);
 });
+
+test('267 (d) : gagné, plus rien ne manque ; et entre deux jugements, une par seconde, une colonie qui baisse sous 60 P ne change pas le stock dit', () => {
+  const F = suivi(), M = F.modele, g = vue(4810, 75, [60.4, 90]); g.objectifActe[OA_PROGRES] = 1000; F.trame(g); assert.deepEqual([M.manque, M.sous, M.texte], [0, false, '']);
+  // (à 57,3 P au jugement du tic 4 860, il manque 5 P ; au tic 4 867, la colonie est à 55,9 P, et le progrès est encore celui du tic 4 860)
+  const G = suivi(), v = vue(4860, 70, [80, 57.3]), w = vue(4867, 70, [80, 55.9]); w.objectifActe[OA_PROGRES] = v.objectifActe[OA_PROGRES]; G.trame(v); assert.equal(G.modele.manque, 5); G.trame(w); assert.deepEqual([G.modele.manque, G.modele.basse.p], [5, 55]);
+});

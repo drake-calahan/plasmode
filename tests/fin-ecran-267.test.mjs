@@ -38,7 +38,7 @@ test('267 (d) : la page donne à l\'écran l\'heure où la dernière minute s\'o
 
 test('267 (d) : avant 1:00, l\'Objectif dit ce qui manque au stock, et quand il est jugé ; dès 1:00, sa ligne remplace l\'étape et le temps', () => {
   const a = ecran([vue(4000, 67.2, [80, 81])]); assert.deepEqual([net(a.p.but), net(a.p.etape), a.p.conseil ?? ''], ['Stocke 75 P', 'Manque 8 P', '']); assert.match(net(a.p.temps), /2:20/);
-  assert.equal(net(ecran([vue(4000, 76, [80, 81])]).p.etape), 'Stock tenu, jugé dès 1:00'); assert.equal(net(ecran([vue(4000, 76, [80, 81])], { lieuEcran: lieu({}) }).p.etape), 'Stock tenu', 'sans dernière minute, la phrase d\'avant');
+  assert.equal(net(ecran([vue(4000, 76, [80, 81])]).p.etape), 'Jugé dès 1:00'); assert.equal(net(ecran([vue(4000, 76, [80, 81])], { lieuEcran: lieu({}) }).p.etape), 'Stock tenu', 'sans dernière minute, la phrase d\'avant'); const g = vue(4800, 76, [80, 81]); g.objectifActe[F.OA_PROGRES] = 1000; const q = ecran([g]).p; assert.deepEqual([net(q.etape), q.conseil, q.progres], ['Stock tenu', '', 1000], 'gagné : plus rien à attendre, plus rien qui manque');
   const b = ecran([vue(4000, 67.2, [80, 81]), vue(4800, 67.2, [80, 81])]); assert.deepEqual([net(b.p.conseil), net(b.p.etape), b.p.temps], ['Encore 1:00 : il te manque 8 P. Presse [Piller].', 'Dernière minute', '']);
   assert.ok(visible(b.r('objectif-conseil'))); assert.equal(net(b.r('objectif-conseil').textContent), 'Encore 1:00 : il te manque 8 P. Presse [Piller].'); assert.ok(!visible(b.r('objectif-temps')));
   assert.equal(net(ecran([vue(5000, 70, [80, 57.5])]).p.conseil), 'Encore 0:40 : il te manque 5 P, et ta colonie du bas a 57 P, il lui en faut plus de 60.');
@@ -58,7 +58,7 @@ test('267 (d) : la feuille s\'ouvre sur cette colonie, du même toucher si un ap
   const monde = { gisements: [{ ...G7, x: 40, y: 40 }, { ...G8, x: 62, y: 62 }], j3: { retenue: [[1, 4, 80, 80, -1, 3], [1, 4, 85, 80, -1, 3]] } }, b = banc({ notions: [...TOUT, 'retenue'], monde }); b.trame();
   const f = () => { const q = b.ctl.etat().feuille; return q && [q.genre, q.numero]; };
   assert.equal(b.ctl.bouton('conseilColonie', 8), true); assert.deepEqual(f(), ['gisement', 8]); assert.equal(b.ctl.bouton('conseilColonie', 8), true); assert.deepEqual(f(), ['gisement', 8], 'elle ne se referme pas');
-  assert.equal(b.ctl.bouton('piller'), true); assert.deepEqual(b.soumis.at(-1), { type: 'retenue', gisement: 8, cran: 2 }); assert.equal(b.ctl.bouton('conseilColonie', 7), true); assert.deepEqual(f(), ['gisement', 7]);
+  assert.equal(b.ctl.bouton('piller'), true); assert.deepEqual(b.soumis.at(-1), { type: 'retenue', gisement: 8, cran: 2 }); b.ctl.bouton('conseilColonie', 8); assert.equal(b.ctl.etat().feuille.cranChoisi, 2, 'et garde le cran qui vient d\'être pressé'); assert.equal(b.ctl.bouton('conseilColonie', 7), true); assert.deepEqual(f(), ['gisement', 7]);
   assert.equal(b.ctl.bouton('conseilColonie', 5), false); assert.deepEqual(f(), ['gisement', 7]);
   const g = banc({ notions: [...TOUT, 'retenue'], monde }); g.trame(); g.ordre('coeur'); g.clic([60, 52]); assert.ok(g.ctl.etat().fantome, 'un aperçu est là'); g.ctl.bouton('conseilColonie', 7); assert.deepEqual([g.ctl.etat().fantome, g.ctl.etat().feuille?.numero], [null, 7]);
 });
