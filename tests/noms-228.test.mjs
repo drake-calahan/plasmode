@@ -28,11 +28,12 @@ const calme = (o = {}) => lire([], { taches: [], gisements: [], ...o }), couvre 
 /** De la boîte d'un nom à la cellule d'Azur que tu vois la plus proche, en cases. */
 const vues = v => AZUR.filter(([x, y]) => v.revele[y * v.W + x] === 1), loinDAzur = (q, b) => Math.min(...vues(q.v).map(([x, y]) => { const p = versEcran(q.camera, x + 0.5, y + 0.5); return Math.hypot(Math.max(0, b.x - p.x, p.x - b.x - b.l), Math.max(0, b.y - p.y, p.y - b.y - b.h)) / q.camera.echelle; }));
 
+// (T2b-29) un nom posé à côté du corps tombe pile à six cases d'elle, 5,999999999999994 à l'arrondi de la machine ; forme d'avant : « >= 6 »
 test('228 c : Azur en vue à moins de six cases de lui, le nom d\'une structure se tait ; plus loin, il s\'écrit ; la carte d\'avant n\'en savait rien', () => {
   const v = calme(); let tus = 0, dits = 0;
   for (const [l, h] of TAILLES) for (const [x, y] of [[66, 52], [62, 50], [64, 44], [84, 56], [76, 66], [30, 30], [40, 80], [48, 74]]) {
     const q = pageDe(v, [nom(x, y)], { l, h }), pres = Math.min(...vues(v).map(([a, b]) => Math.hypot(a - x, b - y))) < 6, ou = `${l}, ${x}, ${y}`; assert.equal(pageDe(v, [nom(x, y)], { l, h, signes: null }).noms.length, 1, `${ou} : la carte d'avant l'écrivait`);
-    if (pres) { assert.deepEqual(q.noms, [], `${ou} : dans la mêlée`); tus++; } for (const p of q.noms) { assert.ok(loinDAzur(q, p.boite) >= 6, `${ou} : ${loinDAzur(q, p.boite)}`); dits++; }
+    if (pres) { assert.deepEqual(q.noms, [], `${ou} : dans la mêlée`); tus++; } for (const p of q.noms) { assert.ok(loinDAzur(q, p.boite) >= 6 - 1e-9, `${ou} : ${loinDAzur(q, p.boite)}`); dits++; }
   }
   assert.ok(tus >= 9 && dits >= 6, `${tus}, ${dits}`); for (const [l, h] of TAILLES) assert.equal(pageDe(v, [nom(30, 30)], { l, h }).noms.length, 1, `${l} : loin d'elle`);
   // le HUD ne l'écrit pas même une image : rien à ôter ensuite. Et ce que tu ne vois pas ne se devine pas à son silence

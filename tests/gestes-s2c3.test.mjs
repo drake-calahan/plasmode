@@ -217,7 +217,8 @@ test('172 (b) 1 : les ordres du cinquième joueur neuf, rejoués à leur trame e
     if (libres === 0 && r.etat.question !== null) { assert.equal(r.etat.question.type, 'mordre', ou); continue; }   // loin de ton corps : l'épingle à lever d'abord, puis l'aperçu et ses deux boutons
     assert.deepEqual(r.soumis, [], `${ou} : ${r.ruban}`);
     // hors du doute (ton corps à plus de PORTEE_PEAU du doigt), ni Appel libre ni épingle à lever : rien ne peut partir, et l'écran le dit
-    if (libres === 0 && offerts(r.hud()).length === 0) { assert.equal(r.etat.message?.cle, 'sansJeton', ou); loin.push(`${e.graine} ${e.tic}`); continue; }
+    if (libres === 0 && offerts(r.hud()).length === 0) { assert.equal(r.etat.message?.cle, 'sansMorsure', ou);   // (T2b-26, 271 c ; forme d'avant : 'sansJeton', la même phrase ; un Appel a maintenant la sienne)
+      loin.push(`${e.graine} ${e.tic}`); continue; }
     lesDeux(offerts(r.hud()), r.ruban, ou);
   }
   assert.deepEqual(loin, ['21 3560', '22 2670']);

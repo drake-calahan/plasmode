@@ -212,7 +212,8 @@ test('S1 § 3.3 point 8, proposition 19 : toucher une colonie couverte ouvre la 
     b.clic([63, 52], genre);
     assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero, b.etat().loupe], ['gisement', 5, null], `échelle ${b.camera.echelle.toFixed(1)}, ${genre}`);
     assert.deepEqual(b.soumis, [], 'aucun Appel posé');
-    assert.equal(b.ctl.bouton('appel'), true); assert.deepEqual(b.soumis, [{ type: 'appeler', x: 63, y: 52, typeAppel: 'gisement' }], '[Appel] de la feuille');
+    // (refondu, lot T2b-27, décisions 272 et 274 c : le Tronc tient le centre de la colonie, le jeu y refuserait l'Appel ; il part de la case libre la plus proche. Forme d'avant : y: 52, son centre, 82 f)
+    assert.equal(b.ctl.bouton('appel'), true); assert.deepEqual(b.soumis, [{ type: 'appeler', x: 63, y: 51, typeAppel: 'gisement' }], '[Appel] de la feuille');
     const g = banc({ zoom, monde }); g.clic([63, 52], genre);
     assert.deepEqual(g.soumis, [{ type: 'appeler', x: 63, y: 52, typeAppel: 'gisement' }]); assert.equal(g.etat().feuille, null);
   }

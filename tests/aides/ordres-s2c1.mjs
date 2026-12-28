@@ -31,11 +31,11 @@ export const SECONDE = [30, 84];
  * (refondu à la fusion de la décision 163 dans la barre de 161 : « d'abord » sur un Appel seul se refuse, 163 e, et les essais de la case
  * [D'abord] y donnent un ordre servi. Forme d'avant : la seule épingle 3) `reprise` : la page sait reprendre une commande que rien n'a jouée (T2b-2, défaut 4).
  */
-export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 823, hauteur = 707, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = undefined, solidite = 0, reprise = false } = {}) {
+export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 823, hauteur = 707, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = undefined, solidite = 0, reprise = false, juger = null } = {}) {   // (T2b-26) `juger` : la réponse de la règle, au contrôle
   const camera = creerCamera({ largeur: 104, hauteur: 104, j2: notions !== null });
   redimensionner(camera, largeur, hauteur); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
   const soumis = [], lances = [], annules = [];
-  const ctl = creerControle({ camera, notions, priorite: true, coeurFixe, coeurCourt, appelDroit, motSous, solidite, soumettre: c => soumis.push(c), ...(reprise ? { retirer: c => { const k = soumis.lastIndexOf(c); if (k >= 0) soumis.splice(k, 1); return k >= 0; } } : null), lancerFantome: c => lances.push(c), annulerFantome: () => annules.push(1) });
+  const ctl = creerControle({ camera, notions, priorite: true, coeurFixe, coeurCourt, appelDroit, motSous, solidite, soumettre: c => soumis.push(c), ...(juger ? { juger } : null), ...(reprise ? { retirer: c => { const k = soumis.lastIndexOf(c); if (k >= 0) soumis.splice(k, 1); return k >= 0; } } : null), lancerFantome: c => lances.push(c), annulerFantome: () => annules.push(1) });
   const lecteur = creerLecteur();
   let t = 1000, tic = 300, maj = false, forme = genre;
   const b = {

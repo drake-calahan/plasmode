@@ -13,7 +13,7 @@ import {
   TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, TYPE_MORSURE, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
   JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, RL_HUMEUR, RL_PACTE, RL_PACTE_ROMPU, RL_FC_ACTIF,
   RL_FC_SEUIL, RL_FC_PART, RL_K1, RL_X, RL_K2, RL_Y, RL_FIN, RL_DONS, RL_RAID_PHASE, RL_RAID_PONT, RL_RAID_TA, RL_CONTACT_AMI, RL_V,
-  RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, PROPRIO_MUR, VIDE, OB_PROGRES, OB_CIBLE, OB_FIN, rayonDe,
+  RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, PROPRIO_MUR, VIDE, OB_PROGRES, OB_CIBLE, OB_FIN, rayonDe, TENU_MIN,
   BI_SURPLUS, CO_CIBLE_X, CO_FAIM, EC_GENRE, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE,
   CONTACT_SANS_PERTE, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, IA_LARGEUR, IA_LIGNES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_ALLELES, SO_GREFFES,
   SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI, FE_LARGEUR, FE_LIGNES, FE_GENRE, FE_X, FE_Y, FE_U, FE_PRIX, AN_LARGEUR, AN_LIGNES,
@@ -143,6 +143,22 @@ export function tenirConvient(vue, x, y) {
   }
   return false;
 }
+
+/**
+ * (T2b-27, décision 272) Ton corps tient-il le flocon de la ligne `r` (champ 7) ? Le compte même par lequel la règle refuse un Appel, « ton corps y est déjà » (tenue.js, intention.js) : TENU_MIN de ses cases, ou toutes
+ * s'il en a moins, reliées à un cœur qui n'est pas provisoire. Le champ « tenu » ne suffit pas : il est faux pour un flocon vide, et pour un petit.
+ */
+export function corpsTient(vue, r) {
+  const b = r * GI_LARGEUR, G = vue.gisements, P = vue.proprio, W = vue.W, gx = G[b + GI_X], gy = G[b + GI_Y], R = Math.ceil(rayonDe(G[b + GI_TENU_RAYON])), x0 = Math.max(0, gx - R), x1 = Math.min(W - 1, gx + R), y1 = Math.min(vue.H - 1, gy + R);
+  let n = 0, toi = 0;
+  for (let y = Math.max(0, gy - R); y <= y1; y++) for (let x = x0; x <= x1; x++) if (gisementDe(vue, y * W + x) === r) { n++; if (P[y * W + x] === JOUEUR) toi++; }
+  const seuil = Math.min(TENU_MIN, n); if (toi === 0 || toi < seuil) return false;
+  if (!(vue.delieN >= 1) && !coeurProvisoire(vue)) return true;   // d'un seul tenant : toutes tes cases sont reliées
+  const g0 = marquerRelies(vue, false); if (g0 === 0) return false;
+  toi = 0; for (let y = Math.max(0, gy - R); y <= y1; y++) for (let x = x0; x <= x1; x++) if (P[y * W + x] === JOUEUR && marques[y * W + x] >= g0 && gisementDe(vue, y * W + x) === r) toi++;
+  return toi >= seuil;
+}
+const coeurProvisoire = vue => { for (let c = 0; c < CO_LIGNES; c++) if (vue.coeurs[c * CO_LARGEUR + CO_X] >= 0 && (vue.coeurs[c * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) !== 0) return true; return false; };
 
 /** La tache floue sous la cellule i (champ 8, disque de centre (cx, cy) et de rayon r + 6) : le rang de sa ligne, ou -1
  * (mêmes règles que gisementDe). */
@@ -714,15 +730,15 @@ export function repereAzur(vue, s, depart) {
 }
 
 // marque les corps des cœurs du joueur (arêtes D > 0) ; rend la première marque de l'appel (les cellules reliées la portent, ou
-// une plus haute), 0 sans veines ni cœur
-function marquerRelies(vue) {
+// une plus haute), 0 sans veines ni cœur. (T2b-27) `provisoires` faux : sans ceux des cœurs nés d'une coupe
+function marquerRelies(vue, provisoires = true) {
   if (!vue.veines || !vue.coeurs || !vue.proprio) return 0;
   preparer(vue.N);
   // (les marques de cet appel restent au-dessus de g0 : pas de remise à zéro entre deux cœurs)
   if (generation[0] >= 0x3fffffff - CO_LIGNES) { marques.fill(0); generation[0] = 0; }
   let g0 = 0, n = 0;
   for (let c = 0; c < CO_LIGNES; c++) {
-    const h = celluleCoeur(vue, c);
+    const h = provisoires || (vue.coeurs[c * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) === 0 ? celluleCoeur(vue, c) : -1;
     if (h < 0 || (g0 > 0 && marques[h] >= g0)) continue;
     const g = marquerCorps(vue, h);
     if (g0 === 0) g0 = g;
