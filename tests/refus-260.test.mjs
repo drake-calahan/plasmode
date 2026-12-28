@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
-import { STYLE, creerHud, modeleHud, disposition, placeRefus } from '../src/interface/hud.js';
+import { STYLE, creerHud, modeleHud, disposition, placeRefus, surDisque } from '../src/interface/hud.js';
+import { casesBarre } from '../src/interface/ordres.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { placesDatees } from '../src/interface/lentilles.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
@@ -60,6 +61,19 @@ test('260 (a, 2) : un refus né pendant une menace ne la couvre jamais, ni ses c
     n++; const coupe = r.x < q.x + q.l && r.x + r.l > q.x && r.y < Math.max(q.y + q.h, c.y + 16) && r.y + r.h > q.y; assert.equal(coupe, false, `${L} × ${H}, u1 ${u1}, y ${y}, ${Object.keys(etat)} : refus ${r.y} à ${r.y + r.h}, menace ${q.y} à ${c.y + 16}`);
   }
   assert.ok(n > 60, `${n} places`);
+});
+
+// (ajouté, lot T2b-20, vu à la table des fiches du dédale, à 390 : la menace sur la place du refus l'envoyait sur les crans du panneau Pouls, monté sur le disque)
+test('254 (b, 1) : le panneau Pouls ouvert au téléphone, un refus ne s\'écrit jamais dessus, où que soit la menace', () => {
+  let n = 0;
+  for (const [L, H] of [[390, 844], [360, 740], [412, 915]]) for (const portraitU1 of [false, true]) for (const ligne of [null, { texte: 'Peu de sucre arrive à ton cœur.', jusqua: 9999 }]) for (const y of [8, 20, 32, 40, 52, 60, 70, 80, 90, 98]) {
+    const d = disposition(L, H, { j2: true, u1: true, portraitU1, barre: casesBarre(['appel', 'cran', 'coupe', 'morsure', 'curiosite']) }), camera = cam(d), vue = lire({ intentions: [COUPE([52, y])] }), datees = placesDatees(vue, camera, d.e, []);
+    const m = modeleHud({ vue, etat: { jalons: [], refus: { commande: F.COMMANDES.pousser, raison: F.RAISONS.plaieFraiche, detail: 480, tic: 300 }, feuille: { genre: 'pouls', puces: [] }, message: null }, camera, disposition: d, notions: ['appel', 'cran', 'curiosite'], datees, ligne });
+    if (!surDisque(d, m.pouls)) continue;
+    const P = m.pouls.place, r = placeRefus(d, L, 0, true, m.hautRefus, m.basPris, m.refusEcarte ?? null);
+    n++; assert.ok(r.y >= P.y + P.h || r.y + r.h <= P.y, `${L} × ${H}, y ${y} : refus ${r.y} à ${r.y + r.h}, panneau ${P.y} à ${P.y + P.h}`);
+  }
+  assert.ok(n >= 30, `${n} panneaux sur le disque`);
 });
 
 test('260 (a, 2) : un refus déjà écrit change de place quand une menace vient sur la sienne ; elle partie, il la reprend', () => {
