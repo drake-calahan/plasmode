@@ -26,7 +26,7 @@ const MUTATIONS = [
   ['P6', 'au téléphone, « Il ne lui reste » : à qui ?', TX, "'Azur n\\'a plus qu\\'un flocon'", "'Il ne lui reste qu\\'un flocon'", etat],
   ['P7', 'caché, il en a perdu et la barre ne le dit pas', TX, "${avant ? 'plus qu\\'un' : 'un seul'} flocon`", 'un seul flocon`', etat],
   ['P8', 'un seul flocon : la forme longue, une ligne de plus à 823', TX, "'Un seul flocon nourrit son cœur.'", "'Son cœur mange sur un seul flocon.'", etat],
-  ['P9', 'caché : la forme longue, une ligne de plus à 1400', TX, "COEUR_PAS_EN_VUE = 'Son cœur est caché.'", "COEUR_PAS_EN_VUE = 'Son cœur n\\'est pas en vue.'", etat],
+  ['P9', 'caché : la forme longue, une ligne de plus à 1400', TX, "{ cache: ' : il est caché.'", "{ cache: ' : il n\\'est pas en vue.'", etat],   // (motif refondu, décision 260 d : l'état passe à l'autre voie)
   // S : le suivi
   ['S1', 'le compte des flocons à l\'instant, il clignote', VI, 'tic - s.nourri[g] <= PERTE_SURE) montres |=', 'false) montres |=', etat],
   ['S2', 'un flocon perdu compte encore dix secondes', VI, 'export const PERTE_SURE = 30;', 'export const PERTE_SURE = 100;', etat],

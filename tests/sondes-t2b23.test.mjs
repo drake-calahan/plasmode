@@ -10,7 +10,7 @@ const releve = nom => readFileSync(new URL(`../docs/v2/s1/releves/t2b-23-${nom}.
 
 test('fumée : tools/sondes/mutations-t2b23.mjs porte la règle (R), le compte à rebours (D), les deux voies (V), la plaie (L), la carte de fin (C, F) et l\'horloge retenue (H) ; chaque motif une fois ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t2b23.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
-  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = l.map(m => m.id).sort(); assert.deepEqual(ids, [...rangs('R', 8), ...rangs('D', 7), ...rangs('V', 11), ...rangs('L', 15), ...rangs('C', 14), ...rangs('F', 11), ...rangs('H', 27)].sort());
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = l.map(m => m.id).sort(); assert.deepEqual(ids, [...rangs('R', 8), ...rangs('D', 7), ...rangs('V', 15), ...rangs('L', 17), ...rangs('C', 14), ...rangs('F', 11), ...rangs('H', 30)].sort());
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile))); assert.equal(noeud(['tools/sondes/mutations-t2b23.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const M = releve('mutations'); assert.deepEqual(M.filter(m => m.table === 't2b23').map(m => m.id).sort(), ids); assert.ok(M.every(m => m.prise && !m.invalide), JSON.stringify(M.filter(m => !m.prise || m.invalide)));
 });
@@ -19,4 +19,11 @@ test('260 (d) et 262 : sur 1 800 parties, aucune des deux règles ne change une 
   const P = releve('parties').filter(o => o.avant !== undefined), de = nom => P.filter(o => o.regle === nom);
   assert.deepEqual([de('260 d').length, de('262').length], [46, 27]); assert.deepEqual(P.filter(o => o.avant.etat === 'gagne' && o.apres.etat !== 'gagne'), []);
   assert.equal(de('260 d').filter(o => o.avant.etat !== 'gagne' && o.apres.etat === 'gagne').length, 5); assert.ok(de('262').every(o => o.avant.etat === 'perdu' && o.avant.tic === 5999 && o.apres.etat === 'gagne'), JSON.stringify(de('262')[0]));
+});
+
+test('265 : rejouées sur l\'état réuni avec v2, le panneau compris, aucune des deux règles ne perd une victoire ; la phrase d\'avant en perdait quatre, et trois avant la réunion', () => {
+  const P = releve('parties-reunie'), de = nom => P.filter(o => o.regle === nom && o.avant !== undefined), total = nom => P.find(o => o.regle === nom && o.gagnees !== undefined), perdues = L => L.filter(o => o.avant.etat === 'gagne' && o.apres.etat !== 'gagne').map(o => `${o.plan} ${o.graine}`);
+  for (const nom of ['260 d', '262']) { const t = total(nom); assert.equal(t.parties, 1800); assert.equal(de(nom).length, t.changees); assert.deepEqual(perdues(de(nom)), [], nom); assert.ok(t.total[1] > t.total[0]); }
+  assert.ok(de('262').every(o => o.avant.etat === 'perdu' && o.avant.tic === 5999 && o.apres.etat === 'gagne')); const G = total('262').gagnees; for (const p of ['vivres', 'trancher', 'assaut', 'trancherSuit', 'assautSuit']) assert.ok(G[p][1] <= 60, p); for (const p of ['attendre', 'attendre3']) assert.ok(G[p][1] <= 10, p);
+  assert.deepEqual(perdues(de('phrase, réunie')), [506, 567, 575, 591].map(g => `ordresEtat ${g}`)); assert.deepEqual(perdues(de('phrase, 925de001')), [506, 567, 591].map(g => `ordresEtat ${g}`));
 });
