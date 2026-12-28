@@ -23,3 +23,22 @@ Dans la sonde, `unmi+garde+prix0`. Ni « jamais deux Appels au même endroit »,
 - L'attente tient si, de 3:00 à 9:00, il ne passe jamais plus de 60 s sans un geste qui change la suite : ôté, il coûte 5 P à l'examen, ou la partie.
 - Une partie qu'un banc interrompu n'a pas rendue se rejoue sur sa graine. Rien d'autre ne se relit.
 - Si le premier étage tient et que le second manque, le lieu sort après ses deux joueurs neufs, et la borne est écrite manquée. Si le premier manque, il ne sort pas.
+
+## 12. La règle du rejugement, écrite avant d'ouvrir les graines (décision 268 b)
+
+Le lieu change de fin (décision 267) : dès 1:00, il se gagne à la première seconde où tu as 75 P en stock et tes deux colonies au-dessus de 60 P. Le joueur part à [Récolter].
+
+**La lecture** : graines 5501 à 5600, une fois, 100 parties par joueur, au code du lieu.
+
+| joueur | ce qui doit être vrai, sur 100 |
+|---|---|
+| le nouveau, qui répond à tout ce que dit l'écran | gagne de 60 à 90 |
+| attendre | 0 |
+| le nouveau, qui ne pare jamais | au moins 10 de moins |
+| le nouveau, qui ne touche jamais au cran | au moins 10 de moins |
+| le nouveau, qui ne presse jamais [Piller] à la fin | 40 au moins ; le presser ne perd rien par paires |
+| le témoin, qui ne répond pas aux trois faits (relier, aller où elle vient, trancher) | aucune borne, son nombre est écrit tel quel |
+
+- Une seule borne manquée, et le lieu ne sort pas.
+- Une partie qu'un banc interrompu n'a pas rendue se rejoue sur sa graine. Rien d'autre ne se relit.
+- « Le lieu vit » (264 b) reste manqué, et n'est pas rejugé.
