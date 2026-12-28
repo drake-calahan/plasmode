@@ -284,7 +284,7 @@ const MUTATIONS = [
   ['P47', 'écrit « Ton cœur a payé , () »', TG, '() => \'Ton cœur s\\\'est déplacé\', ()', '() => \'Ton cœur a payé\', ()', dits],
   ['P48', 'écrit « Cellules mortes »', TG, '() => \'Cellules isolées mortes\'', '() => \'Cellules mortes\'', dits],
   ['P49', 'écrit « Second cœur perdu »', TG, '() => \'Second cœur fondu\'', '() => \'Second cœur perdu\'', dits],
-  ['P50', 'écrit « te nourrit : c.part S »', TG, 'te nourrit : +\\u00a0${c.part}\\u00a0S`', 'te nourrit : ${c.part} S`', dits],
+  ['P50', 'écrit « te nourrit : c.part S »', TG, 'nomFlocon(c.nom))} te nourrit : +\\u00a0${c.part}\\u00a0S`', 'nomFlocon(c.nom))} te nourrit : ${c.part} S`', dits],   // (motif refondu, lot T3-6 : la forme courte du téléphone le dit aussi)
   ['P51', 'écrit « : 9 S », sans dire que c\'est de moins', TG, '(c)} : ${N}\\u00a0${c.part}\\u00a0S`', '(c)} : ${c.part} S`', dits],
   ['P52', 'écrit « Ton corps le recoud. »', TG, '\'Pose un Appel dessus : ton corps le recoud.\'', '\'Ton corps le recoud.\'', dits],
   ['P53', 'écrit « est vide , Attends. »', TG, 'est vide`, \'Pose un Appel sur un autre flocon.\'', 'est vide`, \'Attends.\'', dits],
