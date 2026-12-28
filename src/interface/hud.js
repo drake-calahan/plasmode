@@ -76,7 +76,7 @@ import { deliesDits } from './delies.js';
 import { phraseForme } from './textes/formes.js';
 import { ligneForme } from './formes.js';
 import { conseilDe } from './conseil.js';
-import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
+import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, attendDe, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCorps, coeurCoupe, auDelaApercu, coeurRepu, coeurCache, estReste, resteUse, lireTresor, seuleRivale } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, plaieDevant, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { lireRetrait } from './retrait.js';
@@ -1572,9 +1572,8 @@ function sansService(vue, numero, dite = false) {
   const type = vue.epingles[r * EP_LARGEUR + EP_TYPE];
   if (type === TYPES_EPINGLE.relier && passageDe(vue, r).ouvert) return null;   // (164 f) un passage ouvert ne pousse plus : il n'attend rien
   if (type === TYPE_MORSURE || (type === TYPES_EPINGLE.tenir && !tenirAttire(vue, vue.epingles[r * EP_LARGEUR + EP_X], vue.epingles[r * EP_LARGEUR + EP_Y]))) return null;
-  // (décision 157 l) celle qui porte « d'abord » passe la première, servie ou non ; sinon la première servie
-  let premiere = 0;
-  for (const c of [OR_DABORD, OR_SERVIE]) for (let k = 0; k < EP_LIGNES && premiere === 0; k++) if (vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE && T[k * OR_LARGEUR + c] > 0) premiere = k + 1;
+  // (décision 157 l) celle qui porte « d'abord » passe la première, servie ou non ; sinon (278 b) celle que la logique dit passer avant. Forme d'avant : la première servie, même quand elle ne lui prenait rien
+  const d = T[r * OR_LARGEUR + OR_DABORD], qui = attendDe(d), premiere = d === 1 ? r + 1 : qui === 0 ? 0 : ligneEpingle(vue, qui) + 1;
   return dite && (premiere === 0 || premiere === r + 1) ? null : ligneSansService(r + 1, premiere);
 }
 // (241 a) une autre épingle que celle de la ligne `r` attire-t-elle ton corps ?

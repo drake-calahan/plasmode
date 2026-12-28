@@ -58,7 +58,7 @@ const MUTATIONS = [
   ['B1', 'la puce d\'une rivale, de ses formes et de ses épingles est vide', HU, 'p.org > JOUEUR ? puceAutrui(vue, p) : \'\'', '\'\'', boutons],
   ['B2', 'le bouton qui pose un Appel ici n\'a plus de nom', T1, 'appel: \'Appel ici\',', '', boutons],
   ['B3', 'un bouton refusé garde le style d\'un bouton permis', HU, '.hud .action[data-inactif="1"] {', '.hud .action[data-inactif="x"] {', boutons],
-  ['B4', 'la cause d\'un bouton grisé ne dit plus lequel', HU, 'causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue)))', 'texteRefus(commande, raison, seuilPoussee, true)', boutons],
+  ['B4', 'la cause d\'un bouton grisé ne dit plus lequel', HU, 'causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue), null, quoi))', 'texteRefus(commande, raison, seuilPoussee, true)', boutons],
   ['B5', 'sans contact, la feuille d\'Azur n\'explique pas la Morsure', T1, 'contact === undefined ? []', 'contact == null ? []', boutons],
   ['P1', 'la bulle s\'use pendant la pause', RE, 'if (pause && efface < 0) depuis +=', 'if (false) depuis +=', bulles],
   ['P2', 'la bulle échue disparaît d\'un coup', RE, '{ efface = temps; version++; }', '{ return true; }', bulles],
@@ -71,7 +71,7 @@ const MUTATIONS = [
   ['K5', 'le service se compte sans unité', TR, '`${k} cellule${k > 1 ? \'s\' : \'\'} sur ${n}`', '`${k} sur ${n}`', textes],
   ['N1', 'les épingles qui attendent n\'ont pas de numéro sur la carte', RS, 'const rangs = n > 1 && L.some(', 'const rangs = false && L.some(', textes],
   ['N2', 'une épingle mise d\'abord se dit en attente', RS, 'const garde = dabord ? (prend', 'const garde = dabord && servie ? (prend', textes],
-  ['N3', 'la feuille nomme la première servie, pas celle qui passe d\'abord', HU, 'for (const c of [OR_DABORD, OR_SERVIE])', 'for (const c of [OR_SERVIE])', textes],
+  // (T2b-28, 278 b) N3, « la feuille nomme la première servie » : elle ne nomme plus que celle que la logique dit passer avant, mutations-t2b28.mjs, E9
   ['S1', 'le second cœur naît sans un mot', RS, 'texte: SECOND_NE, grave', 'texte: \'\', grave', second],
   ['S2', 'le second cœur se fond sans un mot', RS, 'texte: SECOND_FONDU, grave', 'texte: \'\', grave', second],
   ['S3', 'le second cœur disparaît sans un mot', RS, 'texte: SECOND_PERDU, grave', 'texte: \'\', grave', second],

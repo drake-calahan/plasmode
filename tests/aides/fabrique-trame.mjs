@@ -376,7 +376,7 @@ export function fabriquerTrame(d, tampon) {
     });
   }
   // 50. Ordres et routes (sprint S1, lot S1-1a).
-  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages', 'trajets', 'repas', 'repasFlocons', 'repasPhrase', 'traitsAnnonces'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages', 'trajets', 'repas', 'repasFlocons', 'repasPhrase', 'traitsAnnonces', 'attentes'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
     const lignes = attentesDe(liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres'), d);
     for (let r = 0; r < P.ordres.lignes; r++) {

@@ -77,7 +77,7 @@ const MUTATIONS = [
   ['U3', 'voie fermée, une mort compte dix secondes', AR, '(S.ferme ? ARRET_PAS : ARRET_USURE)', 'ARRET_USURE', usure],
   ['U4', 'une mort sans pas libre compte aussi', AR, 'if (!ferme || tic - l.libre < ARRET_PAS) S.org = org;', 'S.org = org;', usure],
   ['U5', 'la carte écrit « lui barre le passage » dès que sa voie se ferme', AR, ' S.tot = tic - l.libre < ARRET_PAS;', '', usure],
-  ['U6', 'sa voie s\'ouvre et se ferme sans qu\'il avance : la carte attend sans fin', AR, 'if (tic - l.ferme < ARRET_SUCRE && (', 'if ((', usure],
+  ['U6', 'sa voie s\'ouvre et se ferme sans qu\'il avance : la carte attend sans fin', AR, 'if (sans < ARRET_PRESSE && tic - l.ferme < ARRET_SUCRE && (', 'if ((', usure],
   ['U7', 'il a avancé, et l\'attente d\'avant compte encore', AR, 'l.ferme = -1; if (S.tete < l.record)', 'if (S.tete < l.record)', usure],
   ['U8', 'l\'Appel posé ailleurs garde le pas libre d\'avant', AR, 'l.libre = -Infinity; l.ferme = -1; l.record', 'l.ferme = -1; l.record', usure],
   ['U9', 'pendant l\'attente, « Bras coupé » reste sur un bras recousu', AR, ' && (d.cause === null || d.cause === \'rivale\' || d.cause === \'usure\' || duSucre(d.cause))) {', ') {', usure],

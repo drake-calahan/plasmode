@@ -54,7 +54,7 @@ const MUTATIONS = [
   ['E6', 'les cellules nées ne se remplissent pas', TO, 'c.faites = T[b + PP_FAITES];', 'c.faites = 0;', ecran],
   ['E7', 'aucun prix au bout du chemin', TO, 'if (v === null && T !== undefined && T[A1 + PP_N] > 0) {', 'if (false) {', ecran],
   ['E8', 'le devis dit un prix de quinze cellules', HU, "c.type === 'pousser' ? vue.cheminsPoussee[P + PP_N] : 0;", "c.type === 'pousser' ? 15 : 0;", ecran],
-  ['E9', '[Poussée] active quand ton bras y est', OF, "brasDejaLa(vue, b) ? RAISONS.brasDejaLa : 0;", '0;', ecran],
+  ['E9', '[Poussée] active quand ton bras y est', OF, "brasDejaLa(vue, b) ? (finDevant(vue, b) > vue.tic ? RAISONS.plaieFraiche : RAISONS.brasDejaLa) : 0;", '0;', ecran],
   ['E10', '[Poussée] grise sur un bras coupé que la règle rejoint', OF, '(relie ??= corpsMarque(vue))[y * W + x] === 1', 'true', ecran],
   ['E11', 'elle se grise à travers un mur', OF, 'vue.proprio[y * W + x] !== PROPRIO_MUR;', 'true;', ecran],
   ['E12', '[Poussée] active sous trois cellules de Trésor', OF, 'Math.max(seuil, POUSSEE_CELLULES_MIN * PRIX_CELLULE)', 'seuil', ecran],

@@ -28,13 +28,13 @@ const MUTATIONS = [
   ['A8', 'servie, elle ne dit jamais « sucre »', AR, 'ARRET_SERVIE = 180', 'ARRET_SERVIE = 1800', neuf],
   // B : [D'abord] est la septième cause (190 b)
   ['B1', 'l\'épingle qui attend derrière dit « sucre »', AR, "'usure' : apres !== 0 ? 'dabord' : 'sucre'", "'usure' : 'sucre'", neuf],
-  ['B2', 'celle qui passe d\'abord le dit d\'elle-même', AR, 'premiere !== r + 1 && (servie', '(servie', neuf],
-  ['B3', 'une épingle mieux servie que celle qui passe d\'abord le dit aussi', AR, '(servie === 0 || (servie > 0 && servie < part))', 'true', neuf],
+  // (T2b-28, 278 b) B2, « celle qui passe d'abord le dit d'elle-même » : la logique le juge maintenant, mutations-t2b28.mjs, R7
+  ['B3', 'une épingle mieux servie que celle qui passe d\'abord le dit aussi', AR, '(premiere === 0 || servie === 0 || (servie > 0 && servie < part))', 'true', neuf],
   ['B4', 'elle passe avant l\'usure', AR, "S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'", "apres !== 0 ? 'dabord' : S.org !== 0 ? 'usure' : 'sucre'", neuf],
-  ['B5', 'son numéro reste celui d\'avant quand une épingle est levée', AR, 'd.rang = rangDe(vue, l.apres); if (d.rang === 0) d.cause = null;', 'if (rangDe(vue, l.apres) === 0) d.cause = null;', neuf],
+  ['B5', 'son numéro reste celui d\'avant quand une épingle est levée', AR, 'd.rang = apres >= 0 ? rangDe(vue, l.apres) : 0; if (d.rang === 0) d.cause = null;', 'if (apres < 0 || rangDe(vue, l.apres) === 0) d.cause = null;', neuf],
   ['B6', 'le remède ne dit pas de retirer [D\'abord]', TE, "dabord: 'Retire-lui [D\\'abord], ou attends qu\\'elle arrive.'", "dabord: 'Attends qu\\'elle arrive.'", neuf],
   ['B7', 'la feuille le redit deux fois', HU, "cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined || mot !== null)", 'sansService(vue, feuille.numero)', neuf],
-  ['B8', 'derrière [D\'abord], l\'écran annonce que l\'épingle s\'éteint', RE, 'court = premiere < 0 || premiere === r', 'court = true', neuf],
+  ['B8', 'derrière [D\'abord], l\'écran annonce que l\'épingle s\'éteint', RE, 'court = attendDe(O[b + OR_DABORD]) === 0', 'court = true', neuf],
   // C : aucune bulle sur un compte à rebours de l'adversaire (190 c)
   ['C1', 'la bulle ne sait rien des étiquettes datées', HU, 'for (let k = 0; k < datees.length; k++) z.liste[ZONES_FIXES + k] = datees[k];\n  return tronquer(z.liste, ZONES_FIXES + datees.length);', 'return tronquer(z.liste, ZONES_FIXES);', neuf],
   ['C2', 'les mots des rivales manquent', LE, 'if (B[k].datee) poser(B[k]);', 'if (false) poser(B[k]);', neuf],

@@ -249,8 +249,7 @@ const MUTATIONS = [
   ['G17', 'une bulle de première rencontre attend la phrase d\'un signe', PJ, 'rencontres.bulle() ?? premieres.bulle()', 'premieres.bulle() ?? rencontres.bulle()', fois],
   ['R1', 'un bras que rien ne sert dit encore « en attente »', SI, 'fond: f, dans: q.dans,', 'fond: null, dans: q.dans,', causes],
   ['R2', 'sans sucre, il dit d\'abord ce qu\'il faut faire, comme à dix secondes', TR, '(cause.cause === \'sucre\' ? `', '(false ? `', causes],
-  ['R3', 'une épingle mieux placée ne passe pas d\'abord : « il attend du sucre »', AR, 'premiere === 0 ? (servie >= 0 && ARRET_PLACE * servie < plus ? servi : 0) :', 'premiere === 0 ? 0 :', causes],
-  ['R4', 'la plus servie passe avant elle-même', AR, '(servie >= 0 && ARRET_PLACE * servie < plus ? servi : 0)', 'servi', causes],
+  // (T2b-28, 278 b) R3 et R4, la mieux placée passe d'abord : la logique le juge maintenant, mutations-t2b28.mjs, R1 et R9
   ['R5', 'derrière une épingle mieux placée, son signe vient à cinq secondes', AR, 'S.cause === \'sucre\' || (S.cause === \'dabord\' && S.place) ? tic', 'S.cause === \'sucre\' ? tic', causes],
   ['R6', 'on lui dit de retirer un [D\'abord] que personne ne porte', TR, 'arret.cause === \'dabord\' && arret.place ? \'place\' : arret.cause', 'arret.cause', causes],
   // (T2b-15, décision 241 a) R7, « bloqué, sans dire que c'est le sucre », est partie avec la pastille ; mutations-t2b15.mjs, E
