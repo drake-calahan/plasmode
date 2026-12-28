@@ -157,3 +157,13 @@ Relevé des deux : [t35-pas](releves/t35-pas.jsonl).
 | `interface/compte-dedale.js`, `textes/fins.js` | Tenir, une cause de la carte de fin |
 
 Aucun champ neuf dans la trame. Deux règles changent, chacune seule dans son commit et décrite dans `docs/v2/modele.md`.
+
+## 10. La réunion avec T2b-2 (`d9ae0a3c`, puis v2 `c2914b36`, le même contenu)
+
+- Trois fichiers à la main : le registre, `controle.js`, `hud.js`.
+- **À l'arrêt, [Garde Forte] suit la règle de T2b-17** (245 c), à la feuille du cœur comme au panneau : le choix est tenu, il part une seule fois à la reprise, et sous son verrou le refus dit combien de secondes il reste. `verite-t35` le vérifie, vu échouer sans cette règle.
+- **Un essai de ce lot se trompait.** « 261 (a), partout » suivait le corps du joueur en ne comptant que les murs. Dans la partie, une cellule rivale ferme aussi un coin (`monde.js`, `ouverte`). Au nouveau lieu, un bras d'Azur croise un bras du joueur, et l'essai a rougi. La règle est juste ; l'essai compte maintenant ces coins.
+- La mutation V3 de T2b-17 a retrouvé son motif : le réglage se choisit dans une fonction, que deux boutons appellent.
+- **Rien d'autre n'a bougé** : deux parties du dédale et une de La lampe finissent sur la même empreinte qu'à T3-5 seul ; une du Détour et deux de Premier contact, sur la même qu'à T2b-2 seul.
+- **La suite entière**, au banc distant, sur ce contenu : 5 427 essais verts sur 5 452. Restent les six dettes connues, dix-sept essais qui ne passent jamais au banc faute de l'histoire du dépôt, et deux qui demandaient le motif de V3 : ils passent depuis.
+- **503 mutations jouées sur le code réuni, 503 prises** : les 107 de ce lot, les 60 de la passe des deux joueurs neufs (260), les 36 du nouveau lieu, les 61 de T2b-17, et 239 autres de dix tables d'avant. Relevé [t35-mutations-reunion](releves/t35-mutations-reunion.jsonl). Les 90 tables se lisent encore contre le code (`--verifier`).
