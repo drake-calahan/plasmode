@@ -37,7 +37,7 @@ import { creerVueObservee } from '../../src/interface/automates/vue-observee.js'
 import { creerLecteur, CO_CIBLE_X, CO_FAIM, CO_TRESOR, CO_X, CO_Y, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_TYPE, EP_X, EP_Y, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_RESTE, GI_TENU_RAYON, GI_X, GI_Y, RE_CRAN, RE_LARGEUR, TYPES_EPINGLE, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
 import { distancesCorps } from '../../src/interface/vue-ecran.js';
 import { compter } from './regles-t30.mjs';
-import { GESTES, creerRegard, regarder } from './joueur-258.mjs';
+import { GESTES, creerRegard, regarder, separe } from './joueur-258.mjs';
 
 /** Le nutriment P, les deux colonies (numéros du lieu), et le pouls en tics. */
 export const P_ = 1, C1 = 7, C2 = 8, POULS = 60;
@@ -154,7 +154,7 @@ const coeur = d => { notion('deplacerCoeur')(d); }, coeurFixe = d => { d.coeurFi
 export const PLACE = Object.freeze({ 0: { parCellule: 85 }, 1: { parCellule: 85 }, 2: { parCellule: 85 }, but: 90, examen: 5400, miens: 4, jetons: 3, eveil: 1, relier: 1, annonce: 1, raidParable: 1 });
 function placer(d, p) {
   const [r] = d.rivales, faire = { goutte: v => { r.goutte = v; }, eveil: v => { r.curiositeDepart = v; }, jetons: v => { r.jetons = v; }, miens: v => { d.jetonsJoueur = v; }, but: v => { d.objectif.quantite = v; }, examen: v => { d.objectif.a = v; d.fin = v + 10; },
-    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, raidParable: v => { d.raidParable = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.garde = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); } };
+    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, raidParable: v => { d.raidParable = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, delai: v => { d.delaiCoupe = v; }, rendue: v => { d.lameRendue = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.garde = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); } };
   for (const k in p) if (faire[k] !== undefined) faire[k](p[k]); else Object.assign(d.gisements[k], p[k]);
 }
 /**
@@ -310,7 +310,7 @@ function garderUnAppel(vue, sortie) {
 }
 // (la parade de l'écran : le trait que donne un toucher sur les ciseaux, dès la décision qui suit l'annonce ; depuis la première, il garde un Appel libre)
 function parer(vue, sortie, m) {
-  const c = coupeAnnoncee(vue); if (!m.menace) m.menace = c !== null || auContact(vue); if (m.menace && c === null) garderUnAppel(vue, sortie); if (c === null) return; const r = parade(vue, c.org, c.x, c.y); YEUX.pares.push([vue.tic, r.commande === null ? -1 : r.raison]);
+  const c = coupeAnnoncee(vue); if (!m.menace) m.menace = c !== null || auContact(vue); if (m.menace && c === null) garderUnAppel(vue, sortie); if (c === null) return; if (m.jeu.choisit === true) { const s = separe(vue, YEUX.regard.traits); if (s !== null && s.flocons.length === 0) { YEUX.regard.laissees.push([vue.tic, s.cellules]); garderUnAppel(vue, sortie); return; } } const r = parade(vue, c.org, c.x, c.y); YEUX.pares.push([vue.tic, r.commande === null ? -1 : r.raison]);
   if (r.commande !== null && r.raison === 0) YEUX.directs.push(r.commande);   // (toucher les ciseaux fait partir ce trait tel quel ; le banc, lui, passerait par la feuille d'un pont d'elle, ou glisserait à côté)
 }
 // (son corps est en deux, et seul compte à l'objectif le côté de son cœur : [Relier], de sa cellule la plus proche de l'autre morceau à celle d'en face ; sans Appel libre, il lève une épingle, [Tenir] en dernier)
@@ -402,7 +402,7 @@ function ecranDe(jeu, lieu) {
 export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
   const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); FIN = lieu.objectif.a; let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], lames = { annoncees: 0, tombees: 0, tics: [] }, avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [], regard: GESTES.some(g => J[g] === true) ? creerRegard(J.aveugle === true) : null });
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
-  if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; globalThis.T34.annonce = lieu.coupeAnnoncee === 1; globalThis.T34.raidParable = lieu.raidParable === 1; globalThis.T34.parfaite = lieu.parfaite === 1; globalThis.T34.ecarts = lieu.ecarts === 1; globalThis.T34.prix = lieu.prixCoupe ?? 15; globalThis.T34.garde = lieu.garde === 1; }
+  if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; globalThis.T34.annonce = lieu.coupeAnnoncee === 1; globalThis.T34.raidParable = lieu.raidParable === 1; globalThis.T34.parfaite = lieu.parfaite === 1; globalThis.T34.ecarts = lieu.ecarts === 1; globalThis.T34.delai = lieu.delaiCoupe ?? 0; globalThis.T34.rendue = lieu.lameRendue === 1; globalThis.T34.prochaine = 0; globalThis.T34.prix = lieu.prixCoupe ?? 15; globalThis.T34.garde = lieu.garde === 1; }
   const suivre = (P, ev) => {
     partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); if (J.paie) { const M = mondeDe(P), d = paiementsDe(J).find(q => q[0] === M.tic), o = M.organismes[1]; if (d !== undefined) { const s = o ? stockCompte(M, o, P_) : 0; paies.push([d[0], arrondi(s), s >= d[1] ? 1 : 0]); if (s > 0) payer(M, o, Math.min(s, d[1])); } } livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]); else if (e.type === 'telegraphe' && e.genre === 6 && e.cible === 1) lames.annoncees++; else if (e.type === 'annonceTombee' && e.genre === 6) lames.tombees++; else if (e.type === 'coupe' && e.org === 1 && e.attaquant === 2) lames.tics.push(e.tic);
     for (const c of YEUX.directs.splice(0)) soumettreJoueur(P, c);   // (le banc d'écran n'a pas de geste pour [Relier] : l'ordre part tel quel, au tic d'après)
@@ -422,7 +422,7 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu 
     etat = etatPartie(P).etat; cause = etatPartie(P).cause ?? null; tic = mondeDe(P).etat.lieu.issue.tic ?? null;
   }
   if (J.paie) { const k = paies.findIndex(q => q[2] === 0); if (k >= 0) { etat = 'perdu'; cause = `paiement ${k + 1}`; tic = paies[k][0]; } else if (paies.length === PAIEMENTS.length) { etat = 'gagne'; cause = 'paiements'; } }
-  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, rythme, prises, dit: YEUX.dit, ...(J.paie ? { paies, dits: YEUX.dits } : {}), raids, lames: [lames.annoncees, lames.tombees, lames.tics.length, lames.tics], pares: YEUX.pares, couds: YEUX.couds, ...(YEUX.regard === null ? {} : { regard: { appels: YEUX.regard.appels, lames: YEUX.regard.lames, relies: YEUX.regard.relies } }), ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
+  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, rythme, prises, dit: YEUX.dit, ...(J.paie ? { paies, dits: YEUX.dits } : {}), raids, lames: [lames.annoncees, lames.tombees, lames.tics.length, lames.tics], pares: YEUX.pares, couds: YEUX.couds, ...(YEUX.regard === null ? {} : { regard: { appels: YEUX.regard.appels, lames: YEUX.regard.lames, relies: YEUX.regard.relies, laissees: YEUX.regard.laissees } }), ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
   // (les pouls où deux colonies ont donné ; le premier)
   const deux = livre.pouls.map((q, k) => q.c1 > 0.5 && q.c2 > 0.5 ? k + 1 : 0).filter(k => k > 0); r.deux = [deux.length, deux[0] ?? 0]; r.corps = livre.pouls.filter((q, k) => k % 10 === 9).map(q => [q.cellules, q.flocons]); if (deux.length > 0) { const q = livre.pouls[deux[0] - 1]; r.deux.push(q.cellules, q.flocons); } r.une = livre.pouls.findIndex(q => q.c1 + q.c2 > 0.5) + 1;
   if (pouls) r.pouls = livre.pouls.map(q => COLONNES.map(c => arrondi(q[c])));
