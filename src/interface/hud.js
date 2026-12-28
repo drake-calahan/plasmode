@@ -1803,7 +1803,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       // (décision 82 f) [Appel] pose l'Appel sur le gisement : le geste du J2 à un toucher de plus, avec ou sans la Retenue
       // (décision 267 d) sous [Piller], la plus basse de tes colonies, et quand elle passera sous son seuil : la première ligne, la seule au-dessus des boutons au téléphone
       const f = feuilleGisement(g); if (fin !== null && fin.feuille !== '') f.vu.unshift(fin.feuille);
-      return { ...avec(f, decisions), gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre }, appel: { nom: 'appel', texte: BOUTON_APPEL } };
+      return { ...avec(f, decisions), haut: fin !== null && fin.suit ? 2 : 1, gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre }, appel: { nom: 'appel', texte: BOUTON_APPEL } };
     }
     case 'coeur': {
       // (J3, lot I2b, partie 5 § 2.3 et § 3.3) la feuille du cœur : trésor, repu, faim (champ 11) ; [Déplacer le cœur] avec

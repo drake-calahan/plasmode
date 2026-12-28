@@ -148,6 +148,7 @@ const MUTATIONS = [
   // vu à 390 × 844
   ['K38', 'au téléphone, la colonie basse passe sous les boutons', HU, 'f.vu.unshift(fin.feuille)', 'f.vu.push(fin.feuille)', ecran267],
   ['K39', 'sous [Piller], la ligne redevient trop longue pour le téléphone', FT, '(sous ? `Ta ${nom} :', '(sous ? `La plus basse, à 60 P ou moins, ne compte pas : ta ${nom},', suivi267],
+  ['K40', 'presser [Piller] déplace les boutons sous le doigt', HU, 'fin !== null && fin.suit ? 2 : 1', '1', ecran267],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

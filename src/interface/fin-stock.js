@@ -13,12 +13,12 @@ const FENETRE = 30, PILLER = 2, COLONIES = 4, NOMBRE = 8;
 
 /**
  * Le suivi d'une partie ; `ob` : l'objectif de stock du lieu (ecranDuLieu, page.js), ou null ; `nom(vue, numero)` : celui d'une colonie (gain.js). `trame(vue)`, à chaque trame lue. `modele` :
- *   ouvert     la dernière minute court ; manque : les P du stock, vers le haut, gardés à 0:00 pour la carte de fin ; texte : la ligne de l'Objectif, '' si rien ne manque ;
+ *   suit       ce lieu a une dernière minute ; ouvert : elle court ; manque : les P du stock, vers le haut, gardés à 0:00 pour la carte de fin ; texte : la ligne de l'Objectif, '' si rien ne manque ;
  *   ouvrir     le numéro de la colonie dont la toucher ouvre la feuille (−1 : aucune) ;
  *   basse      { numero, p, nom } la plus basse ; sous : au seuil ou dessous ; dans : les secondes avant qu'elle y passe (−1 : ne se dit pas) ; feuille : la ligne de la feuille, '' sans [Piller].
  */
 export function creerFinStock(ob, nom) {
-  const modele = { ouvert: false, manque: 0, texte: '', ouvrir: -1, basse: { numero: -1, p: 0, nom: '' }, sous: false, dans: -1, feuille: '' };
+  const modele = { suit: ob?.ouvre !== undefined, ouvert: false, manque: 0, texte: '', ouvrir: -1, basse: { numero: -1, p: 0, nom: '' }, sous: false, dans: -1, feuille: '' };
   // les P de chaque colonie vue, à dix tics d'écart au moins : par numéro, une ronde de NOMBRE lectures
   const quand = new Int32Array(COLONIES * NOMBRE).fill(-1), combien = new Float64Array(COLONIES * NOMBRE), numeros = new Int32Array(COLONIES).fill(-1), tete = new Int32Array(COLONIES);
   let tic = -1, cle = '', juge = -1;   // juge : le progrès du dernier jugement lu

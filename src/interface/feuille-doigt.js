@@ -63,6 +63,8 @@ export const STYLE_DOIGT = `
 .hud .feuille-j2[data-forme="portrait"] h3 { display: none; }
 .hud .feuille-j2[data-forme="portrait"][data-titre="1"] section.vu .ligne:first-child { display: none; }
 .hud .feuille .fiche-titre { font-weight: 600; margin: 0 0 6px; }
+/* (267 d) une colonie de « La moisson » : sa première ligne peut en prendre deux à côté de la pause ; leur place est là d'avance, et presser [Piller] ne déplace aucun bouton sous le doigt */
+.hud .feuille .fiche-titre[data-haut="2"] { min-height: calc(34px * var(--e, 1)); }
 .hud .feuille-j2[data-forme="portrait"] section.decision > div, .hud .feuille-j2[data-forme="portrait"][data-u1="1"] section.decision > div, .hud .feuille-j2[data-forme="portrait"][data-cartes="1"] section.decision > div { display: block; font-size: 0; }
 .hud .feuille-j2[data-forme="portrait"] section.decision .action { display: inline-block; vertical-align: top; margin: 0 6px 6px 0; }
 .hud .feuille-j2[data-forme="portrait"][data-cartes="1"] section.decision .action { width: calc(50% - 6px); }

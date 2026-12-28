@@ -608,7 +608,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     montrer(entete, enCartes);
     if (enCartes) { texte(enteteTitre, m.feuille.titre); texte(enteteArret, m.feuille.arret); montrer(enteteArret, m.feuille.arret !== null); }
     const auDoigt = d.portrait && !enCartes && (D.length > 0 || ap !== null) && m.feuille.vu?.length > 0;   // (254 b 1)
-    montrer(ficheTitre, auDoigt); if (auDoigt) texte(ficheTitre, m.feuille.vu[0]); if (duHud.feuille) attribut(duHud.feuille, 'data-titre', auDoigt ? '1' : '0');
+    montrer(ficheTitre, auDoigt); if (auDoigt) { texte(ficheTitre, m.feuille.vu[0]); attribut(ficheTitre, 'data-haut', m.feuille.haut === 2 ? '2' : '1'); } if (duHud.feuille) attribut(duHud.feuille, 'data-titre', auDoigt ? '1' : '0');
     // (lot I4, § 3.3) la feuille de Troc garde [‹] sous le fantôme en attente (T4)
     montrer(decisions, (D.length > 0 || ap !== null) && (!m.fantome || (m.feuille !== null && m.feuille.genre === 'troc')));
     // le panneau Pouls
