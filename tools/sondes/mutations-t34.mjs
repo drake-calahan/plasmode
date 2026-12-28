@@ -14,22 +14,23 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const C = 'tools/sondes/carmin-t34.mjs', U = 'tools/sondes/rustines-t34.mjs', ESSAIS = 'tests/sondes-t34.test.mjs';
+// (décision 263, lot T3-6 : L4 et R1 à R3 visaient des rustines ; le jeu fait maintenant ces quatre choses, et elles le visent)
+const C = 'tools/sondes/carmin-t34.mjs', CH = 'src/logique/lieux/charger.js', RC = 'src/logique/rivales/carmin.js', RV = 'src/logique/rivales/rivale.js', ESSAIS = 'tests/sondes-t34.test.mjs';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, ce que le nom de l'essai contient]
   ['L1', 'le but reste à 100 P', C, 'but: v => { d.objectif.quantite = v; }', 'but: () => {}', 'se donne en nombres'],
   ['L2', 'PLACES n\'est pas lue', C, 'process.env.PLACES === undefined ? PLACE : JSON.parse(process.env.PLACES)', 'PLACE', 'se donne en nombres'],
   ['L3', 'sa Curiosité à elle n\'est pas donnée', C, 'eveil: v => { r.curiositeDepart = v; }', 'eveil: () => {}', 'endort'],
-  ['L4', 'sa Curiosité à elle n\'est pas lue', U, 'r.curiositeDepart ?? curiosite, ouvertes', 'curiosite, ouvertes', 'endort'],
+  ['L4', 'sa Curiosité à elle n\'est pas lue', CH, 'poserCuriosite(org, r.curiositeDepart ?? curiosite);', 'poserCuriosite(org, curiosite);', 'endort'],
   ['G1', 'il ne va pas au sud', C, 'if (J.sud === true) allerAuSud(vue, sortie);', '', 'sud.*avant'],
   ['G2', 'la Lame de la parade ne part pas', C, 'if (r.commande !== null && r.raison === 0) YEUX.directs.push(r.commande);', '', 'recoud'],
   ['G3', 'il ne recoud pas', C, 'if (J.coud === true) recoudre(vue, sortie);', '', 'recoud'],
   ['G4', 'son cœur ne s\'écarte pas, et va au sucre près d\'elle', C, 'for (const f of suites) { const q', 'for (const f of suites) { if (f === \'fuit\') continue; const q', 'recoud'],
   ['G5', 'son cœur s\'arrête à quatre cases d\'elle', C, 'PRESSE = 3, ABRI = 7', 'PRESSE = 3, ABRI = 4', '`fuit`'],
   ['G6', 'il pille jusqu\'au bout', C, '(J.juste === true || (J.paie', '((J.paie', 'juste'],
-  ['R1', 'la coupe du raid n\'est pas annoncée', U, 'if (globalThis.T34.raidParable) globalThis.T34.telegraphier', 'if (false) globalThis.T34.telegraphier', 'recoud'],
-  ['R2', 'le raid coupe encore sans ciseaux', U, '\\n  if (globalThis.T34.raidParable) return;', '', 'recoud'],
-  ['R3', 'la Lame ne fait pas tomber la coupe', U, '(conduite(monde) || globalThis.T34.annonce)) porter(', 'conduite(monde)) porter(', 'recoud'],
+  ['R1', 'la coupe du raid n\'est pas annoncée', RC, 'if (annoncer !== null) annoncer(', 'if (false) annoncer(', 'recoud'],
+  ['R2', 'le raid coupe encore sans ciseaux', RC, 'if (annoncer === null) couperRaid(monde, r, R, T, pacte);', 'couperRaid(monde, r, R, T, pacte);', 'recoud'],
+  ['R3', 'la Lame ne fait pas tomber la coupe', RV, 'acte === 0 && parable(monde)) porter(', 'acte === 0 && conduite(monde)) porter(', 'recoud'],
   ['P1', 'avec les paiements, il laisse repousser', C, ': J.paie === true && J.juste === true ? 1 :', ':', 'juste.*paiements'],
   ['P2', 'les dates des paiements ne suivent pas l\'examen', C, '[t * FIN / 7200, q]', '[t, q]', 'datent'],
   ['P3', 'avec les paiements, il pille dès que la phrase le dit', C, ' || pouls > TARD)', ')', 'juste.*paiements'],

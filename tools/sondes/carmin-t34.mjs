@@ -27,7 +27,7 @@ import { CRANS_POULS, populationColonie, SU_DEMANDE_DER, SU_PERMISE_DER, SUIVI_L
 import { perteCellule } from '../../src/logique/tissu.js';
 import { FACTEUR_C_CITERNE } from '../../src/logique/organes/organes.js';
 import { prendrePiochePassable } from '../automates/pioche-passable.mjs';
-import { lieuCarmin } from '../verif-carmin.mjs';
+import { lieuCarmin, lieuCarminLivre } from '../verif-carmin.mjs';
 import { partieEcranActe2 } from '../verifier-ecran.mjs';
 import { cibleGisement, creerMemoireCarmin, politiqueCarmin } from '../../src/interface/automates/politique-carmin.js';
 import { coupeAnnoncee, parade } from '../../src/interface/parer.js';
@@ -148,13 +148,13 @@ const priorite = d => { service(d); notion('priorite')(d); }, tenir = d => { aid
 const coeur = d => { notion('deplacerCoeur')(d); }, coeurFixe = d => { d.coeurFixe = 1; }, coeurCourt = d => { d.coeurCourt = 1; }, curiosite = d => { d.curiositeDepart = 0; }, tresor = d => { d.tresorMinJoueur = 5; };
 /**
  * La place de la proposition A, en nombres (la variable PLACES en donne une autre) : un numéro de gisement (de 0 à 8) et ce qui change de lui ; `but`, le P qu'il demande ; `examen`, le tic où il se juge ; `miens` et `jetons`, les Appels
- * du joueur et ceux de Carmin ; `goutte`, ses cellules de départ ; `eveil`, sa Curiosité de départ à elle, quand celle du joueur est à 0 ; `relier` ouvre [Relier]. Deux ne sont pas des nombres du lieu et ne valent
- * qu'avec rustines-t34.mjs, comme `eveil` : `annonce`, ses coupes annoncées tombent si la Lame tranche les ciseaux (décision 215 d, sans le reste de la conduite d'Azur) ; `raidParable`, celle de son raid aussi ; `parfaite`, toutes tombent seules ; `ecarts` et `garde`, deux règles d'Azur pour ses Appels (162 b, 171 c). `conduite` : celle d'Azur en entier. `seul` : le lieu sans Carmin.
+ * du joueur et ceux de Carmin ; `goutte`, ses cellules de départ ; `eveil`, sa Curiosité de départ à elle, quand celle du joueur est à 0 ; `relier` ouvre [Relier]. Trois règles que le jeu lit
+ * au lieu depuis la décision 263 : `annonce`, ses coupes annoncées tombent si la Lame tranche les ciseaux (décision 215 d, sans le reste de la conduite d'Azur), celle de son raid aussi ; `garde`, elle garde toujours un Appel libre pour sa coupe ; `prix`, ce qu'une coupe lui coûte. Avec rustines-t34.mjs seulement : `parfaite`, toutes tombent seules ; `ecarts`, une règle d'Azur pour ses Appels (162 b). `conduite` : celle d'Azur en entier. `seul` : le lieu sans Carmin.
  */
-export const PLACE = Object.freeze({ 0: { parCellule: 85 }, 1: { parCellule: 85 }, 2: { parCellule: 85 }, but: 90, examen: 5400, miens: 4, jetons: 3, eveil: 1, relier: 1, annonce: 1, raidParable: 1 });
+export const PLACE = Object.freeze({ 0: { parCellule: 85 }, 1: { parCellule: 85 }, 2: { parCellule: 85 }, but: 90, examen: 5400, miens: 4, jetons: 3, eveil: 1, relier: 1, annonce: 1 });
 function placer(d, p) {
   const [r] = d.rivales, faire = { goutte: v => { r.goutte = v; }, avance: v => { r.depart.x -= v; d.gisements[r.gisementSous].x -= v; }, eveil: v => { r.curiositeDepart = v; }, jetons: v => { r.jetons = v; }, miens: v => { d.jetonsJoueur = v; }, but: v => { d.objectif.quantite = v; }, examen: v => { d.objectif.a = v; d.fin = v + 10; },
-    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, raidParable: v => { d.raidParable = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, delai: v => { d.delaiCoupe = v; }, rendue: v => { d.lameRendue = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.garde = v; }, approche: v => { d.approche = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); } };
+    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, delai: v => { d.delaiCoupe = v; }, rendue: v => { d.lameRendue = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.appelDeCoupe = v; }, approche: v => { d.approche = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); } };
   for (const k in p) if (faire[k] !== undefined) faire[k](p[k]); else Object.assign(d.gisements[k], p[k]);
 }
 /**
@@ -162,13 +162,13 @@ function placer(d, p) {
  * `coeur` ouvre [Cœur] ; `coeurFixe` et `coeurCourt` le portent, parce que sans lui le cœur qui attend un ordre n'en recevrait jamais.
  */
 export const REGLES = Object.freeze({
-  base: () => {}, service, usure, usureMorsure, appelDroit, priorite, tenir, coeur, coeurFixe: d => { coeur(d); coeurFixe(d); }, coeurCourt: d => { coeur(d); coeurFixe(d); coeurCourt(d); }, route, relier, curiosite, tresor,
+  base: () => {}, livre: d => { Object.assign(d, lieuCarminLivre()); }, service, usure, usureMorsure, appelDroit, priorite, tenir, coeur, coeurFixe: d => { coeur(d); coeurFixe(d); }, coeurCourt: d => { coeur(d); coeurFixe(d); coeurCourt(d); }, route, relier, curiosite, tresor,
   toutes: d => { usure(d); usureMorsure(d); appelDroit(d); priorite(d); tenir(d); coeur(d); coeurFixe(d); coeurCourt(d); route(d); relier(d); curiosite(d); tresor(d); },
   sansDroit: d => { REGLES.toutes(d); delete d.appelDroit; },   // (décision 239 : l'Appel droit fait perdre au dédale)
   calme: d => { REGLES.coeurCourt(d); curiosite(d); },   // rien ne part sans ordre, et le partage du sucre reste celui du lieu
   course: d => { REGLES.calmeTenir(d); placer(d, process.env.PLACES === undefined ? PLACE : JSON.parse(process.env.PLACES)); },   // la place de la proposition A
   calmeTenir: d => { REGLES.calme(d); tenir(d); },   // et [Tenir]
-  sansCarmin: d => { d.rivales = []; d.ambitions = d.ambitions.filter(a => ![3, 4].includes(a)); }, riche: d => { for (const g of d.gisements.slice(0, 3)) g.richesse10 = 22; },   // qui prive le joueur de sa seconde colonie : elle, ou le débit de ses trois flocons (15, et 22 ici) ?
+  sansCarmin: d => { d.rivales = []; for (const c of ['coupeAnnoncee', 'appelDeCoupe', 'prixCoupe']) delete d[c]; d.ambitions = d.ambitions.filter(a => ![3, 4].includes(a)); }, riche: d => { for (const g of d.gisements.slice(0, 3)) g.richesse10 = 22; },   // qui prive le joueur de sa seconde colonie : elle, ou le débit de ses trois flocons (15, et 22 ici) ?
   depart: d => { d.gisements[0].parCellule = d.gisements[1].parCellule; }, calmeDepart: d => { REGLES.calme(d); REGLES.depart(d); },   // aucune règle : son flocon de départ, 299 S, en a 715 comme les deux d'à côté
 });
 /** Les joueurs : le Scripté du lieu, l'Expert, la politique à l'écran, par gestes, et celui qui ne fait rien. */
@@ -402,7 +402,7 @@ function ecranDe(jeu, lieu) {
 export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
   const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); FIN = lieu.objectif.a; let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], lames = { annoncees: 0, tombees: 0, tics: [] }, avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [], regard: GESTES.some(g => J[g] === true) ? creerRegard(J.aveugle === true) : null });
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
-  if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; globalThis.T34.annonce = lieu.coupeAnnoncee === 1; globalThis.T34.raidParable = lieu.raidParable === 1; globalThis.T34.parfaite = lieu.parfaite === 1; globalThis.T34.ecarts = lieu.ecarts === 1; globalThis.T34.delai = lieu.delaiCoupe ?? 0; globalThis.T34.rendue = lieu.lameRendue === 1; globalThis.T34.prochaine = 0; globalThis.T34.prix = lieu.prixCoupe ?? 15; globalThis.T34.garde = lieu.garde === 1; globalThis.T34.approche = lieu.approche === 1; globalThis.T34.approches = []; }
+  if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; globalThis.T34.parfaite = lieu.parfaite === 1; globalThis.T34.ecarts = lieu.ecarts === 1; globalThis.T34.delai = lieu.delaiCoupe ?? 0; globalThis.T34.rendue = lieu.lameRendue === 1; globalThis.T34.prochaine = 0; globalThis.T34.approche = lieu.approche === 1; globalThis.T34.approches = []; }
   const suivre = (P, ev) => {
     partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); if (J.paie) { const M = mondeDe(P), d = paiementsDe(J).find(q => q[0] === M.tic), o = M.organismes[1]; if (d !== undefined) { const s = o ? stockCompte(M, o, P_) : 0; paies.push([d[0], arrondi(s), s >= d[1] ? 1 : 0]); if (s > 0) payer(M, o, Math.min(s, d[1])); } } livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]); else if (e.type === 'telegraphe' && e.genre === 6 && e.cible === 1) lames.annoncees++; else if (e.type === 'annonceTombee' && e.genre === 6) lames.tombees++; else if (e.type === 'coupe' && e.org === 1 && e.attaquant === 2) lames.tics.push(e.tic);
     for (const c of YEUX.directs.splice(0)) soumettreJoueur(P, c);   // (le banc d'écran n'a pas de geste pour [Relier] : l'ordre part tel quel, au tic d'après)

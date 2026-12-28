@@ -28,3 +28,18 @@ export function avant253(lieu) {
   for (const g of d.gisements) if (parCellule[g.numero] !== undefined) g.parCellule = parCellule[g.numero];
   return d;
 }
+
+/**
+ * (Lot T3-6, décision 263) Une copie de Carmin tel qu'avant elle : 100 P à 12:00, ses trois flocons à 23, 55 et 55 S par cellule, celui d'en haut à Carmin en (80, 30), trois Appels contre quatre, aucun des ordres
+ * [Tenir], [Relier] et [Cœur], un cœur qui part seul, et des coupes qui ne se parent pas. Les parties et les relevés d'avant s'y rejouent tels quels ; un autre lieu est rendu tel quel.
+ */
+export function avant263(lieu) {
+  if (lieu.nom !== 'carmin') return lieu;
+  const d = JSON.parse(JSON.stringify(lieu)), parCellule = { 0: 23, 1: 55, 2: 55 };
+  for (const g of d.gisements) { if (parCellule[g.numero] !== undefined) g.parCellule = parCellule[g.numero]; if (g.numero === 5) { g.x = 80; g.y = 30; } }
+  for (const c of ['ordres', 'jetonsJoueur', 'coeurFixe', 'coeurCourt', 'coupeAnnoncee', 'appelDeCoupe', 'prixCoupe']) delete d[c];
+  d.notions = d.notions.filter(n => n !== 'deplacerCoeur'); d.aides = d.aides.filter(n => n !== 'tenir' && n !== 'relier'); d.curiositeDepart = 1;
+  for (const r of d.rivales) { r.jetons = 4; delete r.curiositeDepart; }
+  d.fin = 7210; d.objectif = { type: 'stock', k: 1, quantite: 100, colonies: 60, a: 7200 }; d.objectifVariante = { type: 'stock', k: 1, quantite: 90, colonies: 60, a: 5400 };
+  return d;
+}

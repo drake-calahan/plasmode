@@ -1,9 +1,12 @@
 // Lot T3-6 (docs/v2/s1/lot-t3-6.md) : la fumée de sa sonde.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { placeDe } from '../tools/sondes/carmin-t36.mjs';
+import * as T34 from '../tools/sondes/carmin-t34.mjs';
+import { comparer } from '../tools/sondes/garde-azur-264.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const lire = (...a) => { const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/carmin-t36.mjs', ...a], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim().split('\n').map(l => JSON.parse(l)); };
@@ -52,4 +55,15 @@ test('263 (b), mesure : `+approche` — une coupe utile vue hors de portée du t
 test('263 (d) : la place `ligne` est le lieu en ligne au bit près, son but à lui, sans rustine (graine 3818)', () => {
   const [r] = lire('3818-3818', '--places', 'ligne', '--joueurs', 'attend'), t = spawnSync(process.execPath, ['tools/sondes/carmin-t34.mjs', '3818-3818', '--regles', 'base', '--joueurs', 'attend'], { cwd: racine, encoding: 'utf8', timeout: 600000 });
   assert.equal(t.status, 0, t.stderr); const b = JSON.parse(t.stdout.trim().split('\n')[0]); assert.equal(r.empreinte, b.empreinte); assert.equal(typeof r.empreinte, 'number'); assert.deepEqual([placeDe('ligne').ligne, r.gagne, r.approches], [1, 0, []]);
+});
+
+test('263 : la place jugée, écrite en nombres, est le lieu livré, champ par champ ; `ligne` est celui d\'avant', () => {
+  const avant = process.env.PLACES; process.env.PLACES = JSON.stringify(placeDe('unmi+garde+prix0'));
+  let course; try { course = T34.lieuDe('course'); } finally { if (avant === undefined) delete process.env.PLACES; else process.env.PLACES = avant; }
+  assert.deepEqual(course, T34.lieuDe('livre')); assert.deepEqual(T34.lieuDe('livre'), JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8')));
+  assert.equal(T34.lieuDe('base').objectif.quantite, 100);
+});
+
+test('fumée : tools/sondes/garde-azur-264.mjs (264 d) — à Premier contact, la donnée à 0 rend le lieu sans elle au bit près ; à 1, la partie change', () => {
+  const r = comparer('scripte', 901, 900); assert.equal(r.temoin, true); assert.equal(r.pareil, false); assert.ok(r.ecart <= 900);
 });
