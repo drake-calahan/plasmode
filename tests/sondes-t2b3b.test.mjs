@@ -11,7 +11,7 @@ import { relever } from '../tools/sondes/cartes-194.mjs';
 import { mesurerGestes } from '../tools/sondes/gestes-194.mjs';
 import { mesurerDabord } from '../tools/sondes/dabord-194.mjs';
 
-const COMPTES = { A: 17, B: 7, C: 9, D: 23, E: 10, F: 12, G: 6, H: 4, I: 7, J: 6, K: 8, L: 13 };
+const COMPTES = { A: 17, B: 7, C: 9, D: 24, E: 10, F: 12, G: 6, H: 4, I: 7, J: 6, K: 8, L: 13 };
 test('fumée : tools/sondes/coups-194.mjs (critère 167-1) — des coupes au hasard de plus dans la mêlée : sept sans effet, aucune créditée par la règle ; sans la coupe que la carte nomme, Azur n\'est pas à ta merci', () => {
   // (refaites à la réunion de T2b, décisions 182 d, 191 a et 195 e, qui changent les parties, ces trois fumées ; forme d'avant, graine 251 : [11, 9, 0, 0, []], et { tic: 2460, coup: 2340, pris: 268, avec: 2401, sans: null }.
   // Refaites à la troisième réunion, décision 199 b, qui les change aussi ; forme d'avant, graine 252 : [8, 7, 0, 0, []], et { tic: 3240, coup: 3120, pris: 354, avec: 3181, sans: null }.

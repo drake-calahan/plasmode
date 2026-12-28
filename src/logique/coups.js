@@ -167,6 +167,7 @@ export function noterFaims(monde) {
     // (une ligne libre, celle d'une rivale, un compte qui redescend, ou une merci déjà gagnée : ce pas n'y a rien compté)
     if (l.org === 0 || l.attaquant !== 1 || l.redescend === 1 || (l.fin >= 0 && l.fin !== monde.tic + MERCI.duree) || !releveCoups(monde, O[l.org])) continue;
     const org = O[l.org], F = org.etatJ2.coups.faims;
-    if (F[a] >= 0 && assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;   // (inconnu, coupsInconnus : jusqu'au compte suivant)
+    // (inconnu, coupsInconnus : jusqu'au compte suivant ; rang −1 : son cœur est mort à ce tic même, avant ce pas, et sa ligne part à l'étape du lieu, traiter.js. Forme d'avant : une erreur, le tic arrêté là)
+    if (F[a] >= 0 && l.coeur >= 0 && assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;
   }
 }

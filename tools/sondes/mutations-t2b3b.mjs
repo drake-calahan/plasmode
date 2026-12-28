@@ -72,8 +72,9 @@ const MUTATIONS = [
   ['D12', 'La lampe garde la phrase générale', EC, "lieu === 'lampe' && derniere.objectif[OB_ID] === OBJECTIFS.tenir ?", "lieu === 'lampe' && false ?", temps],
   // la faim et la pression comptées de suite ensemble (point 4)
   ['D13', 'une merci mêlée se dit toute de faim', VE, 's.siege = s.faims === k; s.melee = s.faims > 0 && s.faims < k;', 's.siege = s.faims > 0; s.melee = false;', lignes],
-  ['D14', 'tout pas compté passe pour de la faim', CP, 'if (F[a] >= 0 && assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;', 'F[a]++;', coups],
+  ['D14', 'tout pas compté passe pour de la faim', CP, 'if (F[a] >= 0 && l.coeur >= 0 && assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;', 'F[a]++;', coups],
   ['D15', 'un compte neuf garde la faim de celui d\'avant', CP, 'C.faims[a] = 0; C.mordus[a] = 0;', 'C.mordus[a] = 0;', coups],   // (motif refondu, décision 260 d)
+  ['D24', 'un cœur mort au tic même d\'un pas de siège arrête le tic', CP, 'F[a] >= 0 && l.coeur >= 0 && ', 'F[a] >= 0 && ', ['tests/panne-siege.test.mjs']],
   ['D16', 'gagnée ainsi, la carte ne dit que la faim', FI, "${azur.melee ? ' ou le cœur pressé' : ''}", '', lignes],
   ['D17', 'elle nomme ce qui a compté', FI, 'azur.siege && (azur.compte.merci', '(azur.siege || azur.melee) && (azur.compte.merci', lignes],   // (motif refondu, décision 260 d)
   ['D18', 'perdue, trop peu de temps, elle ne dit que la pression', FI, "azur.melee ? 'Sans flocon ou le cœur pressé, le compte d\\'Azur n\\'est monté qu\\'à' : ", '', temps],
