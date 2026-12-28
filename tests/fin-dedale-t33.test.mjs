@@ -62,6 +62,8 @@ test('T3-3, 2 : perdue au temps, les pas qui manquaient, ce qui lui a coûté le
     coupe: [[{ s: 12, ordre: false }, { ...VITE, s: 120 }, { s: 588, a: A.coupe }], null, 'ton corps. Ton cœur en est resté coupé 9:48.'],
     bras: [[{ s: 12, ordre: false }, { ...LENT, s: 708 }], 33, 'l\'allure de ton cœur.', '1 pas toutes les 6 s pendant 11:48 : ton bras prenait le sucre.'],
     vide: [[{ s: 12, ordre: false }, { ...LENT, a: A.vide, s: 708 }], 33, 'l\'allure de ton cœur.', '1 pas toutes les 6 s pendant 11:48 : ton Trésor était presque vide.'],
+    // (ajouté, décision 254 c, 1, lot T3-5 : un Tenir se nomme ; avant, ce temps passait pour « ton bras » ou « ton Trésor était presque vide »)
+    tenir: [[{ s: 12, ordre: false }, { ...LENT, a: A.tenir, s: 708 }], 33, 'l\'allure de ton cœur.', '1 pas toutes les 6 s pendant 11:48 : Tenir prenait le sucre.'],
   };
   for (const [k, [l, reste, dit, suite]] of Object.entries(R)) {
     const S = partie(l), c = carte(S, 'finDatee'); assert.equal(cequiManque(S.compte), k); if (reste !== null) assert.equal(S.compte.reste, reste, k); assert.equal(c.length, suite ? 4 : 3); if (suite) assert.equal(c[2], suite);

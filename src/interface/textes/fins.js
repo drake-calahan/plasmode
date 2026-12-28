@@ -240,7 +240,7 @@ const PAR = gele({ poussee: 'ta Poussée', relier: 'ton passage', appel: 'ton Ap
  * (Décision 245 b, lot T3-3) Le Dédale, d'après le suivi `compte` (compte-dedale.js) : l'avance ou les pas qui manquaient, puis ce qui a compté, l'allure de ton cœur, avec ce qui l'a changée ; perdue, ce qui lui
  * a coûté le plus de temps, et le geste qui le lui rendait. Forme d'avant : « Ton cœur de départ est sorti. », la même pour toutes les parties, et « Pour gagner : mène ton cœur de départ hors du dernier cercle de murs. »
  */
-const RALENTI = gele({ [ALLURES.bras]: 'ton bras prenait le sucre', [ALLURES.vide]: 'ton Trésor était presque vide', [ALLURES.attend]: 'il attendait ton corps', [ALLURES.coupe]: 'il était coupé de ton corps', [ALLURES.loin]: 'il était coupé de ton corps' });
+const RALENTI = gele({ [ALLURES.bras]: 'ton bras prenait le sucre', [ALLURES.vide]: 'ton Trésor était presque vide', [ALLURES.tenir]: 'Tenir prenait le sucre', [ALLURES.attend]: 'il attendait ton corps', [ALLURES.coupe]: 'il était coupé de ton corps', [ALLURES.loin]: 'il était coupé de ton corps' });
 /** « 1 pas toutes les 6 s », « 1 pas par seconde », d'après ses pas par pouls. */
 export function allureDite(parPouls) { const s = Math.round(6 / parPouls); return s <= 1 ? '1 pas par seconde' : `1 pas toutes les ${secondes(s)}`; }
 /** Une ligne de la carte se coupe où elle veut, sauf entre un nombre et son mot, avant un deux-points, ou dans le nom d'un bouton. */
@@ -257,7 +257,7 @@ function dedaleEnMots(cause, suivi) {
   if (cause === 'finDatee' || cause === 'objectifManque') {
     const m = cequiManque(c), pas = c.reste > 0 ? ` : il lui restait ${c.reste} pas` : '', lent = q => ["Ce qui a manqué : l'allure de ton cœur.", `${c.pasLents > 0 ? allureDite(POULS * c.pasLents / c.lent) : 'Presque aucun pas'} pendant ${duree(c.lent)} : ${RALENTI[q]}.`];
     const quoi = { jamais: 'un ordre. Tu ne l\'as pas envoyé, et il ne part jamais seul.', tard: `du temps. Tu l'as envoyé ${il(c.ordre)}.`, sans: `des ordres. Ton cœur est resté ${duree(c.sans)} sans but.`, attend: `ton bras. Ton cœur l'a attendu ${duree(c.attend)}.`, coupe: `ton corps. Ton cœur en est resté coupé ${duree(c.coupe)}.` }[m];
-    return [`Ton cœur n'est pas sorti à temps${pas}.`, ...(m === 'bras' || m === 'vide' ? lent(ALLURES[m]) : [`Ce qui a manqué : ${quoi}`]), `Pour gagner : ${GESTES_DEDALE[m]}`];
+    return [`Ton cœur n'est pas sorti à temps${pas}.`, ...(m === 'bras' || m === 'vide' || m === 'tenir' ? lent(ALLURES[m]) : [`Ce qui a manqué : ${quoi}`]), `Pour gagner : ${GESTES_DEDALE[m]}`];
   }
   const q = cequiTue(c), tue = { faim: () => `du sucre. Aucun flocon ne nourrissait ton corps depuis ${duree(c.tic - c.faimDe)}.`, coupe: () => `ton corps. Ton cœur en était coupé depuis ${duree(c.tic - c.coupeDe)}.` }[q];
   return [PREMIER_MORT, ...(tue === undefined ? [] : [`Ce qui a manqué : ${tue()}`]), `Pour gagner : ${GESTES_DEDALE[q === 'coupe' ? 'coupe' : 'mort']}`];
@@ -266,7 +266,7 @@ const POULS = 60, ARRET = 0.5, PREMIER_MORT = 'Ton premier cœur est mort.', LEN
 /** Le geste qui rendait ce temps, par ce qui a manqué (cequiManque) ; mesuré : tools/sondes/fin-t33.mjs. */
 export const GESTES_DEDALE = gele({
   jamais: 'touche ton cœur, puis [Déplacer le cœur], et montre-lui la sortie.', tard: 'envoie ton cœur vers la sortie dès le début. Il attend ton bras tout seul.', sans: 'envoie ton cœur jusqu\'à la sortie, d\'un seul ordre.',
-  attend: 'mène une Route jusqu\'à la sortie dès le début. Ton cœur la suit.', coupe: 'touche l\'autre part de ton corps pour la recoudre. Ton cœur repart tout seul.', bras: LENT, vide: LENT,
+  attend: 'mène une Route jusqu\'à la sortie dès le début. Ton cœur la suit.', coupe: 'touche l\'autre part de ton corps pour la recoudre. Ton cœur repart tout seul.', bras: LENT, vide: LENT, tenir: 'touche une épingle Tenir, puis [Lever], quand ton cœur est lent.',
   mort: 'mène une Route jusqu\'à la sortie dès le début. Elle trouve d\'autres flocons en chemin.',
 });
 

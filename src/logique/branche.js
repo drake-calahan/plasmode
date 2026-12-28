@@ -8,6 +8,8 @@
 //   relié à un cœur est l'aval. Tant que ni l'aval ni la coupe ne portent rien qui sert, l'aval est la branche morte, avec les cellules de la coupe qui ne
 //   touchent plus à rien de relié ; au premier qui sert, on s'arrête. Une boucle ne se détache pas ;
 // - moins de BRANCHE_MIN cellules : un moignon, pas une branche.
+// (T2b-20, décision 257) et le bras vivant (brancheVive), quand la cellule touchée n'est sur aucun bras mort : de l'endroit touché, tout ce qui est aussi loin du cœur ou
+// plus loin, d'un seul tenant. Chaque cellule qui reste garde son chemin vers le cœur : l'ôter ne délie rien.
 // L'écran refait la même recherche sur la trame (src/interface/branche.js) ; un essai compare les deux, cellule par cellule (tests/branche-t2b1b.test.mjs).
 // Au moment de l'ordre et de son aperçu seulement, jamais à chaque tic ; ses tableaux de travail sont pris une fois.
 import { gisementRevele } from './sol.js';
@@ -18,6 +20,10 @@ import { poussee } from './poussee.js';
 export const BRANCHE_MIN = 5;
 /** (T3-2) Jusqu'à combien de pas de ton cœur une cellule touchée n'a pas de côté : au-delà, le corps se sépare autour de lui. */
 export const RAYON_COEUR = 2;
+/** (257) Les bords d'une même coupe se rejoignent à tant de pas plus près du cœur au plus : un petit trou n'est pas une boucle. */
+export const TROU_BRAS = 4;
+/** (257) Au bout d'un bras, l'endroit touché recule jusqu'à tenir BRANCHE_MIN cellules, sans en prendre plus que tant : au-delà, il était sur un moignon, et ce qui viendrait est le bras qui le porte. */
+export const BOUT_MAX = 2 * BRANCHE_MIN;
 
 /** Les tableaux de travail (jamais l'état) ; `cellules`, `n` : la dernière branche trouvée ; `pas` : la distance de chaque cellule au cœur, en pas. */
 export function installerBranche(monde) {
@@ -120,4 +126,47 @@ export function brancheMorte(monde, org, c) {
   }
   if (W.n < BRANCHE_MIN) W.n = 0;
   return W.n;
+}
+
+// (257) les cellules de `org` reliées à s sans passer à moins de p pas du cœur, dans `vu` ; leur nombre
+function auDela(monde, org, W, s, p) {
+  const { pas, file, vu } = W, { proprio, voisin } = monde, id = org.id; let n = 1;
+  vu.fill(0); vu[s] = 1; file[0] = s;
+  for (let q = 0; q < n; q++) for (let d = 0; d < 8; d++) {
+    const i = file[q], j = i + voisin[d];
+    if (proprio[j] === id && vu[j] === 0 && pas[j] >= p && ouvert(monde, id, i, d)) { vu[j] = 1; file[n++] = j; }
+  }
+  return n;
+}
+// (257) la partie marquée dans `vu` ne tient-elle au corps que par l'endroit de s, à p pas du cœur ? Tous ses bords, à p pas, se rejoignent sans passer par elle, à TROU_BRAS pas plus près du cœur au plus
+// (sinon : une boucle, ou un bras entre deux cœurs)
+function unSeulEndroit(monde, org, W, s, p) {
+  const { pas, vu, boule, file } = W, { proprio, voisin } = monde, id = org.id, liste = org.liste; let n = 1;
+  boule.fill(0); boule[s] = 1; file[0] = s;
+  for (let q = 0; q < n; q++) for (let d = 0; d < 8; d++) {
+    const i = file[q], j = i + voisin[d];
+    if (proprio[j] === id && boule[j] === 0 && pas[j] >= p - TROU_BRAS && pas[j] >= 0 && pas[j] <= p && ouvert(monde, id, i, d)) { boule[j] = 1; file[n++] = j; }
+  }
+  for (let a = 0; a < org.n; a++) { const j = liste[a]; if (vu[j] === 1 && pas[j] === p && boule[j] === 0) return false; }
+  return true;
+}
+/**
+ * (Décision 257) La branche vivante de la cellule c du corps de `org`, dans monde.travail.branche.cellules (dans l'ordre de la liste du corps) ; rend son nombre de cellules, 0 sans elle :
+ * contre le cœur, un moignon, une boucle. `monde.travail.branche.pas` est refait.
+ */
+export function brancheVive(monde, org, c) {
+  const W = monde.travail.branche, { pas, vu, cellules } = W, { voisin, proprio } = monde, id = org.id, liste = org.liste;
+  if (!(c >= 0 && c < monde.N) || proprio[c] !== id) { W.n = 0; return 0; }
+  pasDuCoeur(monde, org); W.n = 0;
+  for (let s = c; pas[s] > RAYON_COEUR;) {
+    const p = pas[s], n = auDela(monde, org, W, s, p);
+    if (n >= BRANCHE_MIN) {
+      if ((s !== c && n > BOUT_MAX) || !unSeulEndroit(monde, org, W, s, p)) return 0;
+      for (let a = 0; a < org.n; a++) { const i = liste[a]; if (vu[i] === 1) cellules[W.n++] = i; }
+      return W.n;
+    }
+    let m = -1; for (let d = 0; d < 8; d++) { const j = s + voisin[d]; if (proprio[j] === id && pas[j] === p - 1 && ouvert(monde, id, s, d) && (m < 0 || j < m)) m = j; }
+    s = m;
+  }
+  return 0;
 }

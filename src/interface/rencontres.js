@@ -55,7 +55,7 @@ const SOUCHE_CARMIN = 3;
  * (Sprint S1, lot S1-1d, § 3.5 : « bulle et carnet ne disent pas la même phrase au même moment ») Les lignes du carnet qui
  * répètent une bulle, par bulle. redite(bulle, ligne) : la ligne `ligne` ({ id }) se tait-elle à l'écran sous `bulle` ?
  */
-const REDITES = Object.freeze({ citerne: ['dedale.siteMur', 'carmin.siteMur'], colonie: ['carmin.colonie.conseil'], raid: ['carmin.raid.conseil'], repu: ['detour.repu'] });
+const REDITES = Object.freeze({ citerne: ['dedale.siteMur', 'carmin.siteMur'], colonie: ['carmin.colonie.conseil'], raid: ['carmin.raid.conseil'], repu: ['detour.repu'], attend: ['coeur.attend'] });
 export const redite = (bulle, ligne) => !!bulle && !!ligne && REDITES[bulle.id] !== undefined && REDITES[bulle.id].includes(ligne.id);
 
 /** Le site mûr offre-t-il la Citerne ? a2 de siteMur : c1 + 8·c2 + 64·c3 (codes de VOCATIONS_SITE). */

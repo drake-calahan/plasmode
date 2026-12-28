@@ -35,7 +35,7 @@ const MUTATIONS = [
   ['S13', 'la croix d\'une rupture ne montre pas son passage', CO, 'if (e.couture !== null) return { ...viseeCouture(e.couture), survol: true };', '', vu],
   ['S14', 'une couture refusée ne montre pas l\'Appel que le clic pose', CO, 'direCouture(c); }, e.appel); }', 'direCouture(c); }); }', vu],
   ['S15', 'un flocon déjà appelé promet un second Appel', CO, 'if (a !== null) return effet(() => ouvrirAttendue(a));', 'if (a !== null) return effet(() => ouvrirAttendue(a), c);', vu],   // (motif refondu, T2b-11 : la feuille de l'épingle en route)
-  ['S16', 'la part détachée se recoud sans aperçu', CO, "const c = { x: t.x, y: t.y, typeAppel: 'etendue' }; return effet(() => appel(c), c);", "const c = { x: t.x, y: t.y, typeAppel: 'etendue' }; return effet(() => appel(c));", vu],
+  ['S16', 'la part détachée se recoud sans aperçu', CO, '// (T2b-11) forme d\'avant : « Un Appel part déjà vers ce flocon », et rien à toucher\n    return effet(() => appel(c), c);', '\n    return effet(() => appel(c));', vu],   // (motif refondu, T2b-20)
   ['S17', 'il ne se relit qu\'une fois par seconde', CO, 'tic = survol ? vue.tic : Math.floor(vue.tic / 10)', 'tic = Math.floor(vue.tic / 10)', vu],
   ['S18', 'un mot de la carte passe sous la souris, il ne le voit pas', CO, ' && (!survol || dessins === vDessins)', '', vu],
   ['S19', 'à la pause, il se retrace sans fin', CO, 'if (!memeVisee(v, visee)) poserVisee(v); return;', 'poserVisee(v); return;', vu],
@@ -101,7 +101,7 @@ const MUTATIONS = [
   ['R14', 'un Tenir part sur le sol nu, pour être refusé', CO, "return c === null || !tenirConvient(vue, c.x, c.y) ? non(BULLES.tenirRien, 'tenirCible') : oui(", 'return c === null ? non(BULLES.tenirRien, \'tenirCible\') : oui(', rem],
   ['R15', 'un Appel déplacé ne montre pas son trait', CO, 'compte.remplacements++; }), appel: c };', 'compte.remplacements++; }), appel: null };', rem],
   ['R16', 'une Route devient un Appel, comme avant', CO, 'if (meme !== undefined) { const { numero } = feuille;', 'if (false) { const { numero } = feuille;', rem],
-  ['R17', 'la nouvelle Route laisse l\'ancienne', CO, "poster(c); const p = partis.at(-1); soumettre({ type: 'rappeler', epingle: remplace }); compte.levees++; p.leve = partis.at(-1); return; }", 'poster(c); return; }', rem],
+  ['R17', 'la nouvelle Route laisse l\'ancienne', CO, "if (!poster(c)) return; const p = partis.at(-1); soumettre({ type: 'rappeler', epingle: remplace }); compte.levees++; p.leve = partis.at(-1); return; }", 'poster(c); return; }', rem],
   ['R18', 'sans Appel libre, l\'écran demande quelle épingle remplacer', CO, "if (rangEpinglePosee(remplace) >= 0) { if (sort !== 'part') { repondre(remplace, c); return; }", "if (sort === 'part' && rangEpinglePosee(remplace) >= 0) {", rem],
   ['R19', 'Échap oublié : la Route d\'après remplace encore', CO, 'function oublierOrdre() { arme = null; aLaPlace = 0;', 'function oublierOrdre() { arme = null;', rem],
   ['R20', 'l\'ordre réarmé ne dit pas ce qu\'il attend', CO, 'aLaPlace = numero; dire(pointsDe(meme).mots.remplace); return true; }', 'aLaPlace = numero; return true; }', rem],

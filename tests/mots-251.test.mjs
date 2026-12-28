@@ -176,6 +176,6 @@ test('251 c, 4 : la ligne se touche, aux trois tailles, et seulement quand elle 
 // ---------------------------------------------------------------- (c) 5. « Un flocon caché »
 test('251 c, 5 : la première fois d\'une tache jaune : « Un flocon caché », et quoi faire ; une seule fois', () => {
   const DIT = 'Un flocon caché. Pose un Appel ici pour le voir.', q = repas({ mange: [] }), rang = SIGNES_DITS.indexOf('odeur'), o = q.signes.premiers[rang]; assert.ok(o); dit(q.signes.phraseDuSigne(o), DIT, 'forme d\'avant : « Tache moyenne : l\'odeur d\'un flocon que tu ne vois pas encore. Pose un Appel ici pour le voir. »');
-  const P = creerPremieres({ vus: ((1 << SIGNES_DITS.length) - 1) & ~(1 << rang) }); for (let t = 0; t <= 40; t++) P.trame(300 + t, 30 + t / 10, q.signes, true); assert.equal(net(P.bulle()?.texte), DIT);
+  const P = creerPremieres({ vus: ((1 << SIGNES_DITS.length) - 1) & ~(1 << rang) }); for (let t = 0; t <= 40; t++) P.trame(300 + t, 30 + t / 10, q.signes, true); assert.deepEqual([net(P.bulle()?.titre), net(P.bulle()?.texte)], ['Un flocon caché', 'Pose un Appel ici pour le voir.']);   // (refondu, T2b-20, décision 254 b, 7) forme d'avant : le titre « Tache jaune floue » et DIT tout entier dessous ; le titre dit maintenant la première phrase
   const vus = creerPremieres({ vus: (1 << SIGNES_DITS.length) - 1 }); for (let t = 0; t <= 40; t++) vus.trame(300 + t, 30 + t / 10, q.signes, true); assert.equal(vus.bulle(), null);
 });

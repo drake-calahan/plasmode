@@ -31,7 +31,7 @@ const AUTOUR = []; for (const x of [71, 74.5, 78.25, 84.75]) for (let y = 67; y 
 test('163 (a) et 161 (b) : là où un toucher au repos ouvre la feuille d\'Azur, [Tenir] et [D\'abord] armés ne posent rien, disent pourquoi et restent armés ; ailleurs, [D\'abord] pose son Appel', () => {
   let sur = 0, hors = 0; const ecarts = [];
   for (const p of AUTOUR) for (const genre of ['souris', 'doigt']) {
-    const repos = banc({ genre }); repos.clic(p); const azur = repos.etat().feuille?.genre === 'rivale';
+    const repos = banc({ genre }); repos.clic(p); const e = repos.etat(), azur = e.feuille?.genre === 'rivale' || e.loupe?.candidats[0]?.genre === 'rivale';   // (refondu, décision 260 e, lot T2b-20 : au doigt, à l'aimant de son fil, le sol disputé ouvre la loupe, elle en tête. Forme d'avant : sa feuille seule)
     if (azur) sur++; else hors++;
     // (refondu, décision 166 b et d : la bulle et la réponse nomment Azur ; l'aimant est celui du pointeur qui survole, sans premier contact. Forme d'avant : un
     // glisser perdu d'abord, puis « Rien à servir ici » et « dabordCible » sur Azur)

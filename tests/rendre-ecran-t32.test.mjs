@@ -47,7 +47,8 @@ test('T3-2, 2 : une forme loin du cœur part avec sa cellule touchée, sans un m
   } });
   assert.ok(loin > 50 && pres >= 1, `${loin}, ${pres}`);
 });
-test('T3-2, 2 : l\'aperçu d\'une forme touchée d\'un côté dit les cellules et le sucre de ce côté, et qu\'il n\'y en a qu\'un ; d\'une forme d\'un seul côté, il ne parle pas de côté ; le jeu fait ce qu\'il a dit', () => {
+// (refondu, décisions 254 b 3 et 257 b, lot T2b-20 : tout aperçu nomme le côté. Forme d'avant : « Rétracter : 26 cellules te rendent 11 S en 18 s, de ce côté de ton cœur », et rien quand la forme n'en avait qu'un)
+test('T3-2, 2 : l\'aperçu d\'une forme touchée d\'un côté dit les cellules et le sucre de ce côté, et lequel ; d\'une forme d\'un seul côté, le sien ; le jeu fait ce qu\'il a dit', () => {
   // la même photo : `cible`, une forme qui passe des deux côtés de ton cœur ou le porte ; `simple`, une forme d'un seul côté
   let P = null, cible = null, simple = null; jouerScripte('dedale', { graine: 3704, duree: 3600, suivre: Q => {
     const m = mondeDe(Q); if (P !== null || m.tic % 300 !== 0 || m.tic === 0) return; const org = m.organismes[1], S = [], n = lireStructures(m, org, S); cible = simple = null;
@@ -55,8 +56,8 @@ test('T3-2, 2 : l\'aperçu d\'une forme touchée d\'un côté dit les cellules e
     if (cible !== null && simple !== null) P = restaurerPartie(lireLieu('dedale'), structuredClone(instantanePartie(Q)));
   } }); assert.ok(P, 'un Tronc des deux côtés du cœur, et un d\'un seul');
   const dire = c => { const F = lancerFantome(P, { type: 'rendre', ...c }); avancerFantome(F, 10000); ecrireFantome(P, F); const t = prendreTrame(P); const v = creerLecteur().lire(t.buffer), A = [...v.apercuActe], q = [...v.fantome].filter(b => (b & 2) !== 0).length, l = net(texteFantome(v, { type: 'rendre', ...c })); rendreTrame(P, t.buffer); return { A, q, l }; };
-  const { n, sans, ...c } = cible, a = dire(c); assert.deepEqual([a.A[AA_CODE], a.A[AA_X], a.A[AA_K2], a.q], [COMMANDES.rendre, n, 1, n]); assert.ok(a.l.startsWith(net(effetRetracter(n, a.A[AA_K1] / 1000, true))), a.l); assert.match(a.l, /^Rétracter : \d+ cellules te rendent \d+ S en 18 s, de ce côté de ton cœur(\n|$)/); assert.doesNotMatch(a.l, /Pertes/); conforme(effetRetracter(n, 12, true));
-  const e = dire({ structure: simple.structure, x: simple.x, y: simple.y }); assert.deepEqual([e.A[AA_X], e.A[AA_K2], e.q], [simple.n, 0, simple.n]); assert.doesNotMatch(e.l, /de ce côté|Pertes/); assert.match(e.l, /^Rétracter : .* en 18 s(\n|$)/);
+  const { n, sans, ...c } = cible, a = dire(c); assert.deepEqual([a.A[AA_CODE], a.A[AA_X], a.A[AA_K2], a.q], [COMMANDES.rendre, n, 1, n]); assert.match(a.l, new RegExp(`^(Rétracter|Tout ton corps, sauf le cœur) : ${n} cellules( (à |au-|des ).* de ton cœur)?, ${Math.round(a.A[AA_K1] / 1000)} S reviennent dans ton corps en 18 s(\n|$)`)); assert.doesNotMatch(a.l, /Pertes/); for (const c of ['', 'tout', 'gauche', 'droite', 'haut', 'bas', 'deux']) conforme(effetRetracter(n, 12, c));
+  const e = dire({ structure: simple.structure, x: simple.x, y: simple.y }); assert.deepEqual([e.A[AA_X], e.A[AA_K2], e.q], [simple.n, 0, simple.n]); assert.doesNotMatch(e.l, /Pertes/); assert.match(e.l, /^Rétracter : .* de ton cœur, .* S reviennent dans ton corps en 18 s(\n|$)/);
   evenements(P); soumettreJoueur(P, { type: 'rendre', ...c }); avancerPartie(P, 1); assert.deepEqual(evenements(P).filter(e => e.type === 'retracte' && e.org === 1).map(e => e.cellules), [n]);
 });
 // Mesuré sur les 200 parties de la borne (docs/v2/s1/releves/t32-termes.jsonl) : de 125 bras qui mangent, 123 font baisser le Revenu un pouls après la fin de la fonte ; « ton gain baissera » n'est vrai que 115 fois

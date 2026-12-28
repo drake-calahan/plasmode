@@ -60,7 +60,7 @@ const MUTATIONS = [
   ['E4', 'deux petits morceaux se comptent ensemble', RO, 'mieux = Math.max(mieux, n - debut);', 'mieux += n - debut;', neuf],
   ['E5', 'le corps relié compte aussi', RO, 'let n = corpsRelieDans(vue, t), mieux = 0;', 't.vu.fill(0); let n = 0, mieux = 0;', neuf],
   // F : un refus s'efface (190 f)
-  ['F1', 'un ordre accepté laisse le refus', CT, 'accepter(); sortir(c);', 'sortir(c);', neuf],
+  ['F1', 'un ordre accepté laisse le refus', CT, 'accepter(); montrerEnvoi(c);', 'montrerEnvoi(c);', neuf],   // (motif refondu, T2b-20)
   ['F2', 'un aperçu ouvert laisse le refus', CT, 'function lancer(commande, ici = null, autre = null) { oublierRefus(); fantome', 'function lancer(commande, ici = null, autre = null) { fantome', neuf],
   ['F3', 'un jalon posé laisse le refus', CT, 'jalons = [...jalons, r.jalon]; jalonRefuse = null; accepter(); return;', 'jalons = [...jalons, r.jalon]; jalonRefuse = null; return;', neuf],
   ['F4', 'l\'Appel qui attend un jeton laisse le refus', CT, 'appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; accepter(); }', 'appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; }', neuf],

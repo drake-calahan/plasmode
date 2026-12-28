@@ -148,7 +148,8 @@ test('164 b : sans Appel libre, la question « Remplacer quelle épingle ? » le
   }
 });
 
-test('164 b : à l\'écran, les deux boutons dans l\'ordre, assez grands pour un doigt, empilés au portrait ; au contact, un seul', () => {
+// (refondu, décision 254 b 1, lot T2b-20 : au portrait, les boutons d'un aperçu viennent sous son texte, l'un après l'autre. Forme d'avant : « empilés au portrait », une grille de deux rangs, le texte à leur gauche)
+test('164 b : à l\'écran, les deux boutons dans l\'ordre, assez grands pour un doigt ; au portrait, sous leur texte ; au contact, un seul', () => {
   for (const [L, H] of [[1400, 966], [823, 707], [390, 844]]) {
     const document = creerDocument(), clics = [], controle = { bouton: n => { clics.push(n); return true; }, etat: () => ({}) };
     const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
@@ -159,11 +160,10 @@ test('164 b : à l\'écran, les deux boutons dans l\'ordre, assez grands pour un
     assert.equal(appel.hidden, false, `${L} × ${H}`);
     assert.equal(appel.textContent, 'Appel jusqu\'ici'); assert.equal(confirmer.textContent, 'Mordre quand même');
     assert.equal(confirmer.parentNode, actes); assert.ok([...actes.children].indexOf(appel) < [...actes.children].indexOf(confirmer), 'l\'Appel d\'abord');
-    assert.equal(actes.style.display, L === 390 ? 'grid' : 'flex');
-    if (L === 390) { assert.match(actes.style.gridTemplate, /^48px 48px \//, 'deux rangs d\'un doigt'); assert.equal(actes.style.gridAutoFlow, 'column'); assert.equal(actes.children[0].style.gridRow, '1 / 3', 'le texte sur les deux'); }
+    assert.equal(actes.style.display, L === 390 ? 'block' : 'flex'); assert.equal([...actes.children].indexOf(appel) > 0, true, 'après le texte');
     appel.declencher('click'); assert.deepEqual(clics, ['appelJusquici']);
     montre({ nom: 'Morsure', texte: 'Morsure · …', confirmer: 'Confirmer', inactif: false });
-    assert.equal(appel.hidden, true); assert.equal(confirmer.textContent, 'Confirmer'); assert.equal(actes.style.display, 'flex');
+    assert.equal(appel.hidden, true); assert.equal(confirmer.textContent, 'Confirmer'); assert.equal(actes.style.display, L === 390 ? 'block' : 'flex');
   }
 });
 

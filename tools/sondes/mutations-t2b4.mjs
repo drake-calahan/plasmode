@@ -228,7 +228,7 @@ const MUTATIONS = [
   ['M9', 'un passage fermé ne dit pas par quoi', RE, 'const org = fermeur(vue, i),', 'const org = 0,', croix],
   ['M10', 'une Morsure qui s\'éteint est dite un Appel', SI, 'dire(o, motMorsure(', 'dire(o, motExtinction(', nombres],
   ['M11', 'le départ du cœur s\'arrondit au pouls', VU, 'Math.max(1, Math.ceil(t / 10)); };', '6 * Math.ceil(t / 60); };', depart],
-  ['M12', 'une durée des textes d\'ordre se dit en pouls', 'src/interface/textes/ordres.js', 'S en 18 s${cote', 'S en 3 pouls${cote', mots],   // (refondu au lot T3-2 : la phrase dit aussi le côté. Forme d'avant : « S en 18 s`); »)
+  ['M12', 'une durée des textes d\'ordre se dit en pouls', 'src/interface/textes/ordres.js', ' dans ton corps en 18 s`', ' dans ton corps en 3 pouls`', mots],   // (refondu au lot T3-5, décision 254 c, 4 : la phrase dit où va ce S ; formes d'avant : « S en 18 s${cote », et avant T3-2 « S en 18 s`); »)
   ['L13', 'les coins ne prennent que la pointe d\'une épingle', SI, 'y = q.y - SOMMET_EPINGLE / 2; l = 2 * RAYON_TETE + 14 * e; h = SOMMET_EPINGLE + 14 * e;', '', bulles],
   ['G1', 'un signe qui passe a sa phrase', PR, 'tic - depuis[k] < VU ||', '', fois],
   ['G2', 'la phrase reste quand son signe est parti', PR, 'courante < 0 || signes.premiers[courante] !== null', 'true', fois],

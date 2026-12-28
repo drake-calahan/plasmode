@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
-import { STYLE, creerHud, modeleHud, disposition, placeRefus } from '../src/interface/hud.js';
+import { STYLE, creerHud, modeleHud, disposition, placeRefus, surDisque } from '../src/interface/hud.js';
+import { casesBarre } from '../src/interface/ordres.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { placesDatees } from '../src/interface/lentilles.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
@@ -60,6 +61,42 @@ test('260 (a, 2) : un refus né pendant une menace ne la couvre jamais, ni ses c
     n++; const coupe = r.x < q.x + q.l && r.x + r.l > q.x && r.y < Math.max(q.y + q.h, c.y + 16) && r.y + r.h > q.y; assert.equal(coupe, false, `${L} × ${H}, u1 ${u1}, y ${y}, ${Object.keys(etat)} : refus ${r.y} à ${r.y + r.h}, menace ${q.y} à ${c.y + 16}`);
   }
   assert.ok(n > 60, `${n} places`);
+});
+
+// (ajouté, lot T2b-20, vu à la table des fiches du dédale, à 390 : la menace sur la place du refus l'envoyait sur les crans du panneau Pouls, monté sur le disque)
+test('254 (b, 1) : le panneau Pouls ouvert au téléphone, un refus ne s\'écrit jamais dessus, où que soit la menace', () => {
+  let n = 0;
+  for (const [L, H] of [[390, 844], [360, 740], [412, 915]]) for (const portraitU1 of [false, true]) for (const ligne of [null, { texte: 'Peu de sucre arrive à ton cœur.', jusqua: 9999 }]) for (const y of [8, 20, 32, 40, 52, 60, 70, 80, 90, 98]) {
+    const d = disposition(L, H, { j2: true, u1: true, portraitU1, barre: casesBarre(['appel', 'cran', 'coupe', 'morsure', 'curiosite']) }), camera = cam(d), vue = lire({ intentions: [COUPE([52, y])] }), datees = placesDatees(vue, camera, d.e, []);
+    const m = modeleHud({ vue, etat: { jalons: [], refus: { commande: F.COMMANDES.pousser, raison: F.RAISONS.plaieFraiche, detail: 480, tic: 300 }, feuille: { genre: 'pouls', puces: [] }, message: null }, camera, disposition: d, notions: ['appel', 'cran', 'curiosite'], datees, ligne });
+    if (!surDisque(d, m.pouls)) continue;
+    const P = m.pouls.place, r = placeRefus(d, L, 0, true, m.hautRefus, m.basPris, m.refusEcarte ?? null);
+    n++; assert.ok(r.y >= P.y + P.h || r.y + r.h <= P.y, `${L} × ${H}, y ${y} : refus ${r.y} à ${r.y + r.h}, panneau ${P.y} à ${P.y + P.h}`);
+  }
+  assert.ok(n >= 30, `${n} panneaux sur le disque`);
+});
+
+// (ajouté, réunion de T2b-20 et T3-5, vu à la table des fiches du dédale, à 412 × 915 : une menace sur la place du refus l'envoyait sur [Épingle], la rangée des puces d'une fiche haute)
+test('254 (b, 1) : une fiche ouverte au téléphone, un refus ne s\'écrit ni sur ses puces ni sur elle, où que soit la menace', () => {
+  let n = 0, ecartes = 0;
+  for (const [L, H] of [[390, 844], [360, 740], [412, 915]]) for (const portraitU1 of [false, true]) for (const montee of [0, 40, 80, 130]) for (let y = 4; y < 100; y += 3) {
+    const d = disposition(L, H, { j2: true, u1: true, portraitU1, barre: casesBarre(['appel', 'cran', 'coupe', 'morsure', 'curiosite']) }), camera = cam(d), vue = lire({ intentions: [COUPE([52, y])] }), datees = placesDatees(vue, camera, d.e, []), Q = d.places.feuille;
+    Q.y -= montee; Q.h += montee; d.places.puces.y = Math.min(d.places.puces.y, Q.y - 56);
+    const m = modeleHud({ vue, etat: { jalons: [], refus: { commande: F.COMMANDES.pousser, raison: F.RAISONS.plaieFraiche, detail: 480, tic: 300 }, feuille: { genre: 'coeur', rang: 0, x: 52, y: 52, puces: [{ genre: 'coeur' }, { genre: 'branche' }] }, message: null }, camera, disposition: d, notions: ['appel', 'cran', 'curiosite'], datees, ligne: null });
+    const r = placeRefus(d, L, 0, false, m.hautRefus, m.basPris, m.refusEcarte ?? null); if (m.refusEcarte !== null) ecartes++;
+    n++; assert.equal(m.basPris, 2); assert.ok(r.y + r.h <= Math.min(d.places.puces.y, d.places.feuille.y), `${L} × ${H}, montée ${montee}, menace ${y} : refus ${r.y} à ${r.y + r.h}, puces ${d.places.puces.y}`);
+  }
+  assert.ok(n > 500 && ecartes > 30, `${n} places, ${ecartes} écartées`);
+});
+
+// (ajouté, lot T2b-20, vu à la table des fiches de l'Éveil : le lieu n'a pas de notions, donc pas de panneau Pouls ; l'écran entier cassait au refus)
+test('254 (b, 1) : dans un lieu sans notions, un refus au téléphone se place comme ailleurs', () => {
+  for (const [L, H] of [[390, 844], [360, 740], [412, 915], [823, 412]]) for (const notions of [undefined, null, []]) {
+    const d = disposition(L, H, { j2: true, u1: true, barre: casesBarre([]) }), camera = cam(d), vue = lire({ intentions: [COUPE([52, 60])] }), datees = placesDatees(vue, camera, d.e, []);
+    const m = modeleHud({ vue, etat: { jalons: [], refus: { commande: F.COMMANDES.pousser, raison: F.RAISONS.plaieFraiche, detail: 480, tic: 300 }, message: null }, camera, disposition: d, notions, datees, ligne: null });
+    const r = placeRefus(d, L, 0, false, m.hautRefus, m.basPris, m.refusEcarte ?? null);
+    assert.ok(r.y >= 0 && r.y + r.h <= H, `${L} × ${H} : refus ${r.y} à ${r.y + r.h}`);
+  }
 });
 
 test('260 (a, 2) : un refus déjà écrit change de place quand une menace vient sur la sienne ; elle partie, il la reprend', () => {

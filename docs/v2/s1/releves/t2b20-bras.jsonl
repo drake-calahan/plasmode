@@ -1,0 +1,140 @@
+{"regle":"avant","lieu":"carmin","cellule":"boucle","ecart":0,"n":18,"dit":{"corps":9,"ordre sol":3,"feuille structure, offre":5,"loupe":1}}
+{"regle":"avant","lieu":"carmin","cellule":"boucle","ecart":4,"n":18,"dit":{"ordre sol":9,"feuille epingle":2,"corps":1,"loupe":6}}
+{"regle":"avant","lieu":"carmin","cellule":"cœur","ecart":0,"n":36,"dit":{"feuille coeur":27,"loupe":9}}
+{"regle":"avant","lieu":"carmin","cellule":"cœur","ecart":4,"n":36,"dit":{"feuille coeur":27,"loupe":9}}
+{"regle":"avant","lieu":"carmin","cellule":"flocon","ecart":0,"n":69,"dit":{"feuille coeur":9,"feuille epingle":6,"feuille gisement":18,"ordre flocon":36}}
+{"regle":"avant","lieu":"carmin","cellule":"flocon","ecart":4,"n":69,"dit":{"feuille coeur":9,"feuille epingle":6,"feuille gisement":15,"feuille structure, offre":12,"feuille site":8,"ordre flocon":19}}
+{"regle":"avant","lieu":"carmin","cellule":"moignon","ecart":0,"n":24,"dit":{"feuille coeur":3,"corps":6,"loupe":15}}
+{"regle":"avant","lieu":"carmin","cellule":"moignon","ecart":4,"n":24,"dit":{"feuille coeur":3,"ordre flocon":9,"loupe":12}}
+{"regle":"avant","lieu":"carmin","cellule":"sert","ecart":0,"n":210,"dit":{"feuille coeur":9,"feuille structure, offre":81,"ordre flocon":2,"corps":9,"feuille site":21,"feuille gisement":53,"ordre flocon vide":9,"loupe":26}}
+{"regle":"avant","lieu":"carmin","cellule":"sert","ecart":4,"n":210,"dit":{"feuille coeur":9,"feuille structure, offre":73,"ordre flocon":3,"corps":6,"ordre sol":3,"feuille site":21,"feuille gisement":53,"ordre flocon vide":12,"loupe":28,"feuille rivale":2}}
+{"regle":"avant","lieu":"carmin","cellule":"seul","ecart":0,"n":3,"dit":{"feuille structure, offre":3}}
+{"regle":"avant","lieu":"carmin","cellule":"seul","ecart":4,"n":3,"dit":{"feuille structure, offre":3}}
+{"regle":"avant","lieu":"carmin","cellule":"tout","ecart":0,"n":360,"dit":{"feuille coeur":48,"loupe":51,"feuille epingle":6,"feuille gisement":71,"ordre flocon":38,"feuille structure, offre":89,"corps":24,"feuille site":21,"ordre flocon vide":9,"ordre sol":3}}
+{"regle":"avant","lieu":"carmin","cellule":"tout","ecart":4,"n":360,"dit":{"feuille coeur":48,"loupe":55,"feuille epingle":8,"feuille gisement":68,"feuille structure, offre":88,"feuille site":29,"ordre flocon":31,"corps":7,"ordre sol":12,"ordre flocon vide":12,"feuille rivale":2}}
+{"regle":"avant","lieu":"contact","cellule":"boucle","ecart":0,"n":9,"dit":{"loupe":6,"feuille epingle":3}}
+{"regle":"avant","lieu":"contact","cellule":"boucle","ecart":4,"n":9,"dit":{"feuille structure, offre":2,"loupe":4,"feuille epingle":3}}
+{"regle":"avant","lieu":"contact","cellule":"cœur","ecart":0,"n":108,"dit":{"feuille coeur":108}}
+{"regle":"avant","lieu":"contact","cellule":"cœur","ecart":4,"n":108,"dit":{"feuille coeur":108}}
+{"regle":"avant","lieu":"contact","cellule":"flocon","ecart":0,"n":141,"dit":{"feuille coeur":54,"ordre flocon":46,"loupe":21,"feuille epingleRivale":2,"feuille epingle":12,"question flocon":6}}
+{"regle":"avant","lieu":"contact","cellule":"flocon","ecart":4,"n":141,"dit":{"feuille coeur":54,"ordre flocon":37,"feuille structure, offre":8,"loupe":18,"question flocon":11,"feuille rivale":1,"feuille epingle":12}}
+{"regle":"avant","lieu":"contact","cellule":"moignon","ecart":0,"n":33,"dit":{"feuille coeur":6,"corps":19,"ordre corps":1,"feuille structure, offre":2,"ordre sol":2,"loupe":3}}
+{"regle":"avant","lieu":"contact","cellule":"moignon","ecart":4,"n":33,"dit":{"feuille coeur":6,"ordre sol":8,"ordre flocon":5,"feuille rivale":1,"corps":3,"feuille epingle":1,"feuille structure, offre":3,"question flocon":3,"question sol":3}}
+{"regle":"avant","lieu":"contact","cellule":"sert","ecart":0,"n":258,"dit":{"feuille coeur":25,"corps":29,"feuille structure, offre":137,"loupe":52,"feuille epingleRivale":6,"question sol":3,"ordre couper":1,"feuille epingle":5}}
+{"regle":"avant","lieu":"contact","cellule":"sert","ecart":4,"n":258,"dit":{"feuille coeur":31,"ordre flocon":1,"ordre sol":12,"loupe":49,"feuille structure, offre":135,"feuille epingleRivale":7,"corps":11,"question sol":8,"ordre couper":1,"feuille epingle":3}}
+{"regle":"avant","lieu":"contact","cellule":"seul","ecart":0,"n":27,"dit":{"ordre couper":3,"feuille branche, offre":21,"loupe":3}}
+{"regle":"avant","lieu":"contact","cellule":"seul","ecart":4,"n":27,"dit":{"ordre couper":3,"feuille branche, offre":14,"question sol":4,"feuille epingle":3,"question flocon vide":3}}
+{"regle":"avant","lieu":"contact","cellule":"tout","ecart":0,"n":576,"dit":{"feuille coeur":193,"ordre flocon":46,"corps":48,"ordre corps":1,"feuille structure, offre":139,"loupe":85,"feuille epingleRivale":8,"ordre couper":4,"ordre sol":2,"feuille epingle":20,"question flocon":6,"question sol":3,"feuille branche, offre":21}}
+{"regle":"avant","lieu":"contact","cellule":"tout","ecart":4,"n":576,"dit":{"feuille coeur":199,"ordre flocon":43,"ordre sol":20,"feuille rivale":2,"corps":14,"loupe":71,"feuille structure, offre":148,"feuille epingleRivale":7,"ordre couper":4,"feuille epingle":22,"question flocon":14,"question sol":15,"feuille branche, offre":14,"question flocon vide":3}}
+{"regle":"avant","lieu":"dedale","cellule":"boucle","ecart":0,"n":30,"dit":{"loupe":2,"feuille structure, offre":17,"feuille coeur":6,"feuille site":5}}
+{"regle":"avant","lieu":"dedale","cellule":"boucle","ecart":4,"n":30,"dit":{"loupe":2,"feuille structure, offre":19,"feuille coeur":6,"feuille site":3}}
+{"regle":"avant","lieu":"dedale","cellule":"cœur","ecart":0,"n":60,"dit":{"feuille coeur":60}}
+{"regle":"avant","lieu":"dedale","cellule":"cœur","ecart":4,"n":60,"dit":{"feuille coeur":60}}
+{"regle":"avant","lieu":"dedale","cellule":"flocon","ecart":0,"n":165,"dit":{"feuille coeur":39,"feuille epingle":3,"ordre flocon":71,"feuille site":52}}
+{"regle":"avant","lieu":"dedale","cellule":"flocon","ecart":4,"n":165,"dit":{"feuille coeur":39,"feuille epingle":3,"feuille structure, offre":17,"ordre flocon":51,"loupe":7,"feuille site":48}}
+{"regle":"avant","lieu":"dedale","cellule":"moignon","ecart":0,"n":27,"dit":{"feuille coeur":3,"corps":9,"feuille structure, offre":6,"feuille epingle":6,"feuille site":3}}
+{"regle":"avant","lieu":"dedale","cellule":"moignon","ecart":4,"n":27,"dit":{"feuille coeur":3,"corps":3,"feuille structure, offre":6,"ordre sol":6,"feuille epingle":6,"feuille site":3}}
+{"regle":"avant","lieu":"dedale","cellule":"sert","ecart":0,"n":432,"dit":{"feuille coeur":25,"corps":71,"loupe":9,"feuille structure, offre":143,"feuille site":183,"feuille epingle":1}}
+{"regle":"avant","lieu":"dedale","cellule":"sert","ecart":4,"n":432,"dit":{"feuille coeur":26,"ordre flocon":13,"feuille structure, offre":143,"feuille site":181,"loupe":11,"corps":25,"ordre sol":29,"feuille epingle":3,"ordre flocon vide":1}}
+{"regle":"avant","lieu":"dedale","cellule":"seul","ecart":0,"n":6,"dit":{"feuille coeur":3,"feuille branche, offre":3}}
+{"regle":"avant","lieu":"dedale","cellule":"seul","ecart":4,"n":6,"dit":{"feuille coeur":3,"ordre sol":3}}
+{"regle":"avant","lieu":"dedale","cellule":"tout","ecart":0,"n":720,"dit":{"feuille coeur":136,"feuille epingle":10,"ordre flocon":71,"feuille site":243,"corps":80,"loupe":11,"feuille structure, offre":166,"feuille branche, offre":3}}
+{"regle":"avant","lieu":"dedale","cellule":"tout","ecart":4,"n":720,"dit":{"feuille coeur":137,"feuille epingle":12,"feuille structure, offre":185,"ordre flocon":64,"loupe":20,"feuille site":235,"corps":28,"ordre sol":38,"ordre flocon vide":1}}
+{"regle":"avant","lieu":"detour","cellule":"boucle","ecart":0,"n":51,"dit":{"feuille coeur":3,"feuille structure, offre":30,"corps":7,"ordre sol":1,"loupe":10}}
+{"regle":"avant","lieu":"detour","cellule":"boucle","ecart":4,"n":51,"dit":{"feuille coeur":6,"feuille structure, offre":32,"ordre sol":4,"corps":3,"loupe":6}}
+{"regle":"avant","lieu":"detour","cellule":"cœur","ecart":0,"n":30,"dit":{"feuille coeur":30}}
+{"regle":"avant","lieu":"detour","cellule":"cœur","ecart":4,"n":30,"dit":{"feuille coeur":30}}
+{"regle":"avant","lieu":"detour","cellule":"flocon","ecart":0,"n":63,"dit":{"feuille coeur":6,"ordre flocon":54,"loupe":3}}
+{"regle":"avant","lieu":"detour","cellule":"flocon","ecart":4,"n":63,"dit":{"feuille coeur":6,"ordre flocon":51,"feuille structure, offre":3,"loupe":3}}
+{"regle":"avant","lieu":"detour","cellule":"moignon","ecart":0,"n":18,"dit":{"feuille coeur":3,"corps":5,"feuille epingle":1,"feuille structure, offre":9}}
+{"regle":"avant","lieu":"detour","cellule":"moignon","ecart":4,"n":18,"dit":{"feuille coeur":3,"ordre sol":6,"feuille structure, offre":9}}
+{"regle":"avant","lieu":"detour","cellule":"sert","ecart":0,"n":189,"dit":{"feuille coeur":16,"feuille structure, offre":134,"loupe":36,"corps":2,"ordre sol":1}}
+{"regle":"avant","lieu":"detour","cellule":"sert","ecart":4,"n":189,"dit":{"feuille coeur":16,"corps":3,"feuille structure, offre":129,"loupe":35,"ordre sol":6}}
+{"regle":"avant","lieu":"detour","cellule":"seul","ecart":0,"n":9,"dit":{"feuille structure, offre":6,"feuille epingle":3}}
+{"regle":"avant","lieu":"detour","cellule":"seul","ecart":4,"n":9,"dit":{"feuille structure, offre":6,"feuille epingle":2,"loupe":1}}
+{"regle":"avant","lieu":"detour","cellule":"tout","ecart":0,"n":360,"dit":{"feuille coeur":58,"feuille structure, offre":179,"loupe":49,"corps":14,"ordre sol":2,"feuille epingle":4,"ordre flocon":54}}
+{"regle":"avant","lieu":"detour","cellule":"tout","ecart":4,"n":360,"dit":{"feuille coeur":61,"corps":6,"feuille structure, offre":179,"loupe":45,"ordre sol":16,"ordre flocon":51,"feuille epingle":2}}
+{"regle":"avant","lieu":"lampe","cellule":"boucle","ecart":0,"n":12,"dit":{"feuille structure, offre":3,"corps":6,"feuille epingle":3}}
+{"regle":"avant","lieu":"lampe","cellule":"boucle","ecart":4,"n":12,"dit":{"feuille structure, offre":3,"ordre flocon":6,"feuille epingle":3}}
+{"regle":"avant","lieu":"lampe","cellule":"cœur","ecart":0,"n":30,"dit":{"feuille coeur":30}}
+{"regle":"avant","lieu":"lampe","cellule":"cœur","ecart":4,"n":30,"dit":{"feuille coeur":30}}
+{"regle":"avant","lieu":"lampe","cellule":"flocon","ecart":0,"n":54,"dit":{"feuille coeur":21,"ordre flocon":33}}
+{"regle":"avant","lieu":"lampe","cellule":"flocon","ecart":4,"n":54,"dit":{"feuille coeur":21,"feuille structure, offre":10,"loupe":2,"ordre flocon":21}}
+{"regle":"avant","lieu":"lampe","cellule":"moignon","ecart":0,"n":21,"dit":{"feuille structure, offre":8,"corps":8,"feuille epingle":3,"loupe":2}}
+{"regle":"avant","lieu":"lampe","cellule":"moignon","ecart":4,"n":21,"dit":{"ordre flocon":8,"feuille structure, offre":4,"ordre sol":3,"loupe":6}}
+{"regle":"avant","lieu":"lampe","cellule":"sert","ecart":0,"n":147,"dit":{"feuille coeur":15,"corps":27,"feuille structure, offre":90,"loupe":5,"ordre flocon":2,"ordre sol":8}}
+{"regle":"avant","lieu":"lampe","cellule":"sert","ecart":4,"n":147,"dit":{"feuille coeur":18,"ordre flocon":12,"ordre sol":19,"feuille structure, offre":79,"loupe":4,"corps":12,"feuille branche, offre":3}}
+{"regle":"avant","lieu":"lampe","cellule":"seul","ecart":0,"n":42,"dit":{"feuille branche, offre":33,"feuille coeur":6,"feuille structure, offre":3}}
+{"regle":"avant","lieu":"lampe","cellule":"seul","ecart":4,"n":42,"dit":{"ordre flocon vide":13,"feuille branche, offre":16,"ordre sol":4,"ordre flocon":3,"feuille coeur":3,"feuille structure, offre":3}}
+{"regle":"avant","lieu":"lampe","cellule":"tout","ecart":0,"n":306,"dit":{"feuille coeur":72,"corps":41,"feuille structure, offre":104,"loupe":7,"ordre flocon":35,"ordre sol":8,"feuille epingle":6,"feuille branche, offre":33}}
+{"regle":"avant","lieu":"lampe","cellule":"tout","ecart":4,"n":306,"dit":{"feuille coeur":72,"ordre flocon":50,"ordre sol":26,"feuille structure, offre":99,"loupe":12,"corps":12,"feuille branche, offre":19,"feuille epingle":3,"ordre flocon vide":13}}
+{"regle":"apres","lieu":"carmin","cellule":"boucle","ecart":0,"n":18,"dit":{"feuille structure, offre":7,"feuille branche, dit":5,"loupe":3,"feuille coeur":3}}
+{"regle":"apres","lieu":"carmin","cellule":"boucle","ecart":4,"n":18,"dit":{"feuille structure, offre":11,"ordre flocon":5,"feuille branche, offre":1,"feuille branche, dit":1}}
+{"regle":"apres","lieu":"carmin","cellule":"cœur","ecart":0,"n":30,"dit":{"feuille coeur":30}}
+{"regle":"apres","lieu":"carmin","cellule":"cœur","ecart":4,"n":30,"dit":{"feuille coeur":30}}
+{"regle":"apres","lieu":"carmin","cellule":"flocon","ecart":0,"n":132,"dit":{"feuille coeur":21,"ordre flocon":81,"feuille gisement":30}}
+{"regle":"apres","lieu":"carmin","cellule":"flocon","ecart":4,"n":132,"dit":{"feuille coeur":21,"ordre flocon":63,"feuille gisement":30,"feuille structure, offre":13,"feuille site":5}}
+{"regle":"apres","lieu":"carmin","cellule":"moignon","ecart":0,"n":27,"dit":{"feuille epingle":3,"feuille coeur":9,"ordre flocon":3,"feuille branche, offre":3,"feuille structure, offre":6,"loupe":3}}
+{"regle":"apres","lieu":"carmin","cellule":"moignon","ecart":4,"n":27,"dit":{"feuille epingle":3,"feuille coeur":9,"ordre flocon":6,"feuille structure, offre":6,"loupe":3}}
+{"regle":"apres","lieu":"carmin","cellule":"sert","ecart":0,"n":327,"dit":{"feuille coeur":20,"feuille structure, offre":143,"feuille gisement":69,"feuille branche, offre":6,"feuille site":45,"loupe":44}}
+{"regle":"apres","lieu":"carmin","cellule":"sert","ecart":4,"n":327,"dit":{"feuille coeur":20,"feuille structure, offre":147,"feuille gisement":69,"feuille branche, offre":5,"feuille site":41,"ordre flocon":3,"loupe":40,"feuille epingle":2}}
+{"regle":"apres","lieu":"carmin","cellule":"seul","ecart":0,"n":6,"dit":{"feuille branche, offre":3,"feuille structure, offre":3}}
+{"regle":"apres","lieu":"carmin","cellule":"seul","ecart":4,"n":6,"dit":{"feuille branche, offre":3,"feuille structure, offre":3}}
+{"regle":"apres","lieu":"carmin","cellule":"tout","ecart":0,"n":540,"dit":{"feuille coeur":83,"ordre flocon":84,"feuille gisement":99,"feuille structure, offre":159,"feuille branche, offre":12,"feuille site":45,"loupe":50,"feuille epingle":3,"feuille branche, dit":5}}
+{"regle":"apres","lieu":"carmin","cellule":"tout","ecart":4,"n":540,"dit":{"feuille coeur":80,"ordre flocon":77,"feuille gisement":99,"feuille structure, offre":180,"feuille site":46,"feuille branche, offre":9,"loupe":43,"feuille epingle":5,"feuille branche, dit":1}}
+{"regle":"apres","lieu":"contact","cellule":"boucle","ecart":0,"n":3,"dit":{"loupe":3}}
+{"regle":"apres","lieu":"contact","cellule":"boucle","ecart":4,"n":3,"dit":{"loupe":3}}
+{"regle":"apres","lieu":"contact","cellule":"cœur","ecart":0,"n":393,"dit":{"feuille coeur":393}}
+{"regle":"apres","lieu":"contact","cellule":"cœur","ecart":4,"n":393,"dit":{"feuille coeur":392,"loupe":1}}
+{"regle":"apres","lieu":"contact","cellule":"flocon","ecart":0,"n":912,"dit":{"140":3,"141":3,"feuille coeur":246,"ordre flocon":437,"loupe":158,"ordre couper":15,"feuille epingleRivale":14,"question flocon":21,"feuille epingle":15}}
+{"regle":"apres","lieu":"contact","cellule":"flocon","ecart":4,"n":912,"dit":{"140":3,"feuille coeur":252,"feuille structure, offre":145,"loupe":136,"ordre flocon":316,"ordre couper":11,"question flocon":24,"feuille branche, offre":1,"feuille epingle":15,"feuille epingleRivale":8,"feuille rivale":1}}
+{"regle":"apres","lieu":"contact","cellule":"moignon","ecart":0,"n":264,"dit":{"140":1,"feuille coeur":17,"feuille branche, offre":90,"feuille structure, offre":75,"loupe":49,"feuille epingle":3,"feuille epingleRivale":5,"feuille rivale":6,"feuille branche, dit":9,"ordre couper":6,"feuille structureAutre":3}}
+{"regle":"apres","lieu":"contact","cellule":"moignon","ecart":4,"n":264,"dit":{"140":2,"feuille coeur":18,"feuille branche, offre":89,"feuille structure, offre":69,"loupe":37,"feuille rivale":12,"feuille epingle":10,"question flocon":1,"ordre flocon":6,"feuille epingleRivale":5,"feuille branche, dit":6,"ordre couper":6,"feuille structureAutre":3}}
+{"regle":"apres","lieu":"contact","cellule":"sert","ecart":0,"n":2250,"dit":{"140":15,"141":3,"feuille coeur":237,"feuille branche, offre":237,"feuille structure, offre":1307,"loupe":383,"feuille epingleRivale":6,"ordre couper":27,"ordre flocon":6,"feuille epingle":29}}
+{"regle":"apres","lieu":"contact","cellule":"sert","ecart":4,"n":2250,"dit":{"140":13,"141":3,"feuille coeur":248,"ordre flocon":44,"feuille branche, offre":199,"loupe":338,"feuille structure, offre":1315,"ordre couper":30,"feuille rivale":19,"question flocon":5,"feuille epingle":33,"feuille epingleRivale":3}}
+{"regle":"apres","lieu":"contact","cellule":"seul","ecart":0,"n":84,"dit":{"feuille branche, offre":39,"feuille structure, offre":23,"feuille epingle":6,"feuille coeur":15,"loupe":1}}
+{"regle":"apres","lieu":"contact","cellule":"seul","ecart":4,"n":84,"dit":{"feuille branche, offre":41,"feuille structure, offre":16,"feuille epingle":5,"feuille coeur":18,"loupe":4}}
+{"regle":"apres","lieu":"contact","cellule":"tout","ecart":0,"n":3906,"dit":{"140":19,"141":6,"feuille coeur":908,"ordre flocon":443,"loupe":594,"ordre couper":48,"feuille branche, offre":366,"feuille structure, offre":1405,"feuille epingleRivale":25,"feuille epingle":53,"question flocon":21,"feuille rivale":6,"feuille branche, dit":9,"feuille structureAutre":3}}
+{"regle":"apres","lieu":"contact","cellule":"tout","ecart":4,"n":3906,"dit":{"140":18,"141":3,"feuille coeur":928,"feuille structure, offre":1545,"loupe":519,"ordre flocon":366,"ordre couper":47,"feuille branche, offre":330,"feuille rivale":32,"question flocon":30,"feuille epingle":63,"feuille epingleRivale":16,"feuille branche, dit":6,"feuille structureAutre":3}}
+{"regle":"apres","lieu":"dedale","cellule":"boucle","ecart":0,"n":48,"dit":{"loupe":3,"feuille branche, dit":3,"feuille branche, offre":6,"feuille structure, offre":18,"feuille site":15,"feuille coeur":3}}
+{"regle":"apres","lieu":"dedale","cellule":"boucle","ecart":4,"n":48,"dit":{"loupe":3,"feuille branche, offre":9,"feuille structure, offre":16,"feuille site":17,"ordre flocon":2,"feuille coeur":1}}
+{"regle":"apres","lieu":"dedale","cellule":"cœur","ecart":0,"n":66,"dit":{"feuille coeur":66}}
+{"regle":"apres","lieu":"dedale","cellule":"cœur","ecart":4,"n":66,"dit":{"feuille coeur":66}}
+{"regle":"apres","lieu":"dedale","cellule":"flocon","ecart":0,"n":258,"dit":{"feuille coeur":54,"feuille epingle":12,"ordre flocon":108,"feuille site":84}}
+{"regle":"apres","lieu":"dedale","cellule":"flocon","ecart":4,"n":258,"dit":{"feuille coeur":54,"feuille epingle":9,"ordre flocon":90,"feuille structure, offre":16,"loupe":8,"feuille site":81}}
+{"regle":"apres","lieu":"dedale","cellule":"moignon","ecart":0,"n":36,"dit":{"feuille coeur":6,"feuille branche, offre":12,"feuille structure, offre":15,"feuille branche, dit":1,"loupe":2}}
+{"regle":"apres","lieu":"dedale","cellule":"moignon","ecart":4,"n":36,"dit":{"feuille coeur":6,"feuille branche, offre":9,"ordre flocon":6,"feuille structure, offre":15}}
+{"regle":"apres","lieu":"dedale","cellule":"sert","ecart":0,"n":657,"dit":{"feuille coeur":70,"feuille branche, offre":74,"feuille structure, offre":248,"feuille epingle":10,"feuille site":242,"loupe":10,"ordre flocon":3}}
+{"regle":"apres","lieu":"dedale","cellule":"sert","ecart":4,"n":657,"dit":{"feuille coeur":59,"feuille branche, offre":62,"feuille structure, offre":256,"loupe":10,"feuille site":247,"ordre flocon":14,"feuille branche, dit":3,"feuille epingle":6}}
+{"regle":"apres","lieu":"dedale","cellule":"seul","ecart":0,"n":15,"dit":{"feuille coeur":3,"feuille structure, offre":2,"feuille site":1,"feuille branche, offre":9}}
+{"regle":"apres","lieu":"dedale","cellule":"seul","ecart":4,"n":15,"dit":{"feuille coeur":3,"feuille site":3,"feuille branche, offre":9}}
+{"regle":"apres","lieu":"dedale","cellule":"tout","ecart":0,"n":1080,"dit":{"feuille coeur":202,"feuille epingle":22,"ordre flocon":111,"feuille site":342,"feuille branche, offre":101,"feuille structure, offre":283,"loupe":15,"feuille branche, dit":4}}
+{"regle":"apres","lieu":"dedale","cellule":"tout","ecart":4,"n":1080,"dit":{"feuille coeur":189,"feuille epingle":15,"ordre flocon":112,"feuille structure, offre":303,"loupe":21,"feuille site":348,"feuille branche, offre":89,"feuille branche, dit":3}}
+{"regle":"apres","lieu":"detour","cellule":"boucle","ecart":0,"n":87,"dit":{"loupe":26,"feuille structure, offre":35,"feuille coeur":8,"feuille branche, dit":15,"feuille epingle":3}}
+{"regle":"apres","lieu":"detour","cellule":"boucle","ecart":4,"n":87,"dit":{"loupe":27,"feuille structure, offre":31,"feuille coeur":7,"feuille branche, dit":17,"feuille branche, offre":2,"feuille epingle":3}}
+{"regle":"apres","lieu":"detour","cellule":"cœur","ecart":0,"n":42,"dit":{"feuille coeur":39,"loupe":3}}
+{"regle":"apres","lieu":"detour","cellule":"cœur","ecart":4,"n":42,"dit":{"feuille coeur":36,"loupe":6}}
+{"regle":"apres","lieu":"detour","cellule":"flocon","ecart":0,"n":126,"dit":{"feuille coeur":15,"ordre flocon":111}}
+{"regle":"apres","lieu":"detour","cellule":"flocon","ecart":4,"n":126,"dit":{"feuille coeur":15,"ordre flocon":73,"feuille structure, offre":37,"loupe":1}}
+{"regle":"apres","lieu":"detour","cellule":"moignon","ecart":0,"n":21,"dit":{"feuille coeur":3,"feuille branche, offre":6,"feuille structure, offre":6,"loupe":3,"feuille branche, dit":3}}
+{"regle":"apres","lieu":"detour","cellule":"moignon","ecart":4,"n":21,"dit":{"feuille coeur":3,"feuille branche, offre":6,"feuille structure, offre":6,"loupe":3,"feuille branche, dit":3}}
+{"regle":"apres","lieu":"detour","cellule":"sert","ecart":0,"n":252,"dit":{"feuille coeur":30,"feuille structure, offre":151,"loupe":47,"feuille branche, offre":18,"feuille epingle":3,"feuille branche, dit":3}}
+{"regle":"apres","lieu":"detour","cellule":"sert","ecart":4,"n":252,"dit":{"feuille coeur":34,"feuille structure, offre":153,"feuille branche, offre":13,"loupe":41,"ordre flocon":5,"feuille epingle":3,"feuille branche, dit":3}}
+{"regle":"apres","lieu":"detour","cellule":"seul","ecart":0,"n":12,"dit":{"feuille structure, offre":6,"loupe":6}}
+{"regle":"apres","lieu":"detour","cellule":"seul","ecart":4,"n":12,"dit":{"feuille structure, offre":6,"loupe":5,"feuille epingle":1}}
+{"regle":"apres","lieu":"detour","cellule":"tout","ecart":0,"n":540,"dit":{"feuille coeur":95,"feuille structure, offre":198,"loupe":85,"feuille branche, offre":24,"feuille epingle":6,"feuille branche, dit":21,"ordre flocon":111}}
+{"regle":"apres","lieu":"detour","cellule":"tout","ecart":4,"n":540,"dit":{"feuille coeur":95,"feuille structure, offre":233,"feuille branche, offre":21,"loupe":83,"ordre flocon":78,"feuille epingle":7,"feuille branche, dit":23}}
+{"regle":"apres","lieu":"lampe","cellule":"boucle","ecart":0,"n":18,"dit":{"feuille structure, offre":15,"ordre flocon":3}}
+{"regle":"apres","lieu":"lampe","cellule":"boucle","ecart":4,"n":18,"dit":{"feuille structure, offre":15,"feuille branche, offre":3}}
+{"regle":"apres","lieu":"lampe","cellule":"cœur","ecart":0,"n":87,"dit":{"feuille coeur":87}}
+{"regle":"apres","lieu":"lampe","cellule":"cœur","ecart":4,"n":87,"dit":{"feuille coeur":87}}
+{"regle":"apres","lieu":"lampe","cellule":"flocon","ecart":0,"n":144,"dit":{"feuille coeur":51,"ordre flocon":90,"feuille epingle":3}}
+{"regle":"apres","lieu":"lampe","cellule":"flocon","ecart":4,"n":144,"dit":{"feuille coeur":51,"ordre flocon":63,"feuille epingle":3,"feuille structure, offre":24,"loupe":3}}
+{"regle":"apres","lieu":"lampe","cellule":"moignon","ecart":0,"n":78,"dit":{"feuille structure, offre":21,"feuille branche, offre":32,"ordre flocon":2,"feuille branche, dit":4,"loupe":7,"feuille coeur":12}}
+{"regle":"apres","lieu":"lampe","cellule":"moignon","ecart":4,"n":78,"dit":{"feuille structure, offre":24,"feuille branche, offre":15,"ordre flocon":20,"loupe":7,"feuille coeur":12}}
+{"regle":"apres","lieu":"lampe","cellule":"sert","ecart":0,"n":399,"dit":{"feuille coeur":36,"feuille structure, offre":237,"feuille branche, offre":109,"loupe":11,"ordre flocon":6}}
+{"regle":"apres","lieu":"lampe","cellule":"sert","ecart":4,"n":399,"dit":{"feuille coeur":38,"feuille structure, offre":231,"ordre flocon":28,"feuille branche, offre":89,"loupe":7,"feuille branche, dit":6}}
+{"regle":"apres","lieu":"lampe","cellule":"seul","ecart":0,"n":120,"dit":{"feuille coeur":6,"feuille branche, offre":81,"feuille structure, offre":33}}
+{"regle":"apres","lieu":"lampe","cellule":"seul","ecart":4,"n":120,"dit":{"feuille coeur":8,"feuille branche, offre":71,"feuille structure, offre":28,"ordre flocon":12,"loupe":1}}
+{"regle":"apres","lieu":"lampe","cellule":"tout","ecart":0,"n":846,"dit":{"feuille coeur":192,"feuille structure, offre":306,"feuille branche, offre":222,"loupe":18,"ordre flocon":101,"feuille epingle":3,"feuille branche, dit":4}}
+{"regle":"apres","lieu":"lampe","cellule":"tout","ecart":4,"n":846,"dit":{"feuille coeur":196,"feuille structure, offre":322,"ordre flocon":123,"feuille branche, offre":178,"loupe":18,"feuille branche, dit":6,"feuille epingle":3}}

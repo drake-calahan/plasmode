@@ -132,14 +132,14 @@ const MUTATIONS = [
   ['P2', '« avance », sans dire où', RE, 'est morte, avance vers son cœur`', 'est morte, avance`', relu],
   ['P3', 'à la barre, son début reste entier : trois lignes', RE, '(court && cause === \'cedee\' ? ', '(false ? ', relu],
   ['P4', 'toutes les causes ont le début court', RE, '(court && cause === \'cedee\' ? ', '(court ? ', relu],
-  ['P5', 'la bulle reprend le nom du dessin', PR, 'titre = signes.titreDuSigne?.(o) ?? titreDe(', 'titre = titreDe(', relu],
-  ['P6', 'ta part a le titre d\'une rivale', SI, 'titreSecond(q.mien ? 0 : soucheDe(vue, q.org))', 'titreSecond(soucheDe(vue, q.org) || 2)', relu],
+  ['P5', 'la bulle reprend le nom du dessin', PR, 'titreBulle(cle, souche) ?? (', 'cle ?? (', relu],   // (motif refondu, T2b-23)
+  ['P6', 'ta part a le titre d\'une rivale', SI, 'return q === null || q.mien ? 0 : soucheDe(vue, q.org); }', 'return q === null ? 0 : soucheDe(vue, q.org) || SOUCHE_AZUR; }', relu],
   ['P7', 'un second cœur qui naît n\'est à personne', TS, '`Second cœur ${deSouche(nomSouche(souche))}` : \'Ton second cœur\'', '\'Second cœur\' : \'Ton second cœur\'', relu],
   ['P8', '« Mords-la » revient', RE, 'MORDS = \'puis [Morsure]\'', 'MORDS = \'puis mords-la\'', relu],
   ['P9', 'couper n\'a pas le nom de son bouton', RE, 'COUPE = \'ou coupe-la avec [Lame].\'', 'COUPE = \'ou coupe-la.\'', relu],
   ['P10', 'un flocon couvert dit « mords-la d\'abord »', RE, '} : [Morsure] d\'abord.`', '} : mords-la d\'abord.`', relu],
   ['P11', 'un bras coupé est « la »', RE, 'arret.reste ? `Touche-le,', 'arret.reste ? `Touche-la,', relu],
-  ['P12', 'ton second cœur garde le nom du dessin', SI, 'if (o.genre === \'secondCoeur\') return titreSecond(0); ', '', relu],
+  ['P12', 'ton second cœur a le titre d\'une rivale', 'src/interface/textes/titres.js', 'second: () => titreSecond(0)', 'second: titreSecond', relu],   // (motif refondu, T2b-20 ; forme d'avant : il gardait le nom du dessin)
   ['P13', 'sa bulle redit son titre', SI, 'o.genre === \'secondCoeur\' && !change(o) ? BULLE_SECOND : ', '', relu],
 ];
 

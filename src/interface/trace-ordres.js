@@ -73,8 +73,8 @@ function poserChemin(t, camera, W, cellules, genre, de = 0, a = cellules === nul
 }
 
 // (décision 230 a) Le trajet de la ligne `b` du champ 60, de la cellule du cœur de rang `r`.
-function poserTrajet(t, vue, camera, b, r) {
-  const S = vue.trajets, W = vue.W, l = t.cellulesTrajet, h = r * CO_LARGEUR, pas = S[b + TJ_PAS], n = Math.min(TJ_CHEMIN, pas + S[b + TJ_AU_DELA]);
+function poserTrajet(t, vue, camera, b, r, S = vue.trajets) {
+  const W = vue.W, l = t.cellulesTrajet, h = r * CO_LARGEUR, pas = S[b + TJ_PAS], n = Math.min(TJ_CHEMIN, pas + S[b + TJ_AU_DELA]);
   if (vue.coeurs[h + CO_X] < 0) return;
   let i = vue.coeurs[h + CO_Y] * W + vue.coeurs[h + CO_X]; l[0] = i;
   for (let k = 0; k < n; k++) { const d = (S[b + TJ_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] >> (3 * (k % PAS_PAR_ENTIER))) & 7; i += PAS_Y[d] * W + PAS_X[d]; l[k + 1] = i; }
@@ -357,8 +357,10 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null, numeros === NUMEROS.esquisse ? CHIFFRES[js.length + 1] : '');
   if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);
   // (décision 230 a) le trajet entier du cœur qu'on va envoyer : plein dans ton corps, en tirets là où il n'est pas encore
-  const deCoeur = etat.feuille ?? null, S = vue.trajets, s0 = TJ_APERCU * TJ_LARGEUR;
+  const avantCoeur = t.nChemins, deCoeur = etat.feuille ?? null, S = vue.trajets, s0 = TJ_APERCU * TJ_LARGEUR;
   if (deCoeur !== null && deCoeur.genre === 'coeur' && v === null && S !== undefined && S[s0 + TJ_ETAT] !== 0) poserTrajet(t, vue, camera, s0, deCoeur.rang | 0);
+  // (décision 254 b 4) et celui qu'on vient d'y envoyer, le temps arrêté : la trame ne le montrera qu'au tic suivant
+  const parti = v === null && t.nChemins === avantCoeur && (etat.envoye?.trajet ?? null) !== null ? etat.envoye : null; if (parti !== null) poserTrajet(t, vue, camera, 0, parti.rang, parti.trajet);
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
   o.demande = null;
   if (q !== null && !Array.isArray(q.jalons)) { placerGoutte(camera, q.x, q.y, centreDans(camera, q.x, q.y, p)); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
@@ -387,6 +389,10 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (duCoeur && v === null && P !== undefined && P[AA_CODE] === COMMANDES.deplacerCoeur && P[AA_RAISON] === 0 && P[AA_CIBLE] >= 0) {
     const i = P[AA_CIBLE], x = i % W; centreDans(camera, x, (i - x) / W, p);
     o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
+    poserBulle(t.bulle, t, BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.apercu = true; o.yVise = p.y;
+  }
+  if (parti !== null) {
+    centreDans(camera, parti.x, parti.y, p); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
     poserBulle(t.bulle, t, BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.apercu = true; o.yVise = p.y;
   }
   // (décision 191 a) le Cœur armé, ou sa feuille qui attend la destination : l'endroit où l'envoyer s'il a faim ; la bulle d'une visée passe devant la sienne

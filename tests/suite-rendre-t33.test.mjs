@@ -32,12 +32,13 @@ const pouls = (ph, c, apres = 180) => { const p = neuve(ph); if (c !== null) sou
 /** Le premier pouls, 180 tics au moins, où plus rien de ce bras ne fond dans le vrai jeu. */
 const fonte = (ph, c) => { const p = neuve(ph), m = mondeDe(p); soumettreJoueur(p, c); avancerPartie(p, 180); let t = 180; for (; m.rendue.some((v, i) => v !== 0 && m.proprio[i] === 1) && t < 360; t += 60) avancerPartie(p, 60); return t; };
 
+// (décision 257 b, lot T2b-20 : la première ligne dit aussi de quel côté de ton cœur, et où va le S. Forme d'avant : « Rétracter : 26 cellules te rendent 11 S en 18 s »)
 test('T3-3, 1 : la première ligne vient au bout du pouls, comme avant, avec « ton Revenu baissera » ; puis le nombre, qui est celui que le jeu rend ; ni les cellules montrées ni l\'addition ne bougent', () => {
   // le second instant : un bras plus épais, qui fond en quatre pouls et non trois ; compté au tic 180, sa chair brûlait encore, et le nombre était faux
   let dits = 0; for (const [apres, fondu] of [[0, 180], [1500, 240]]) { const { photo: ph, bras } = photo(3741, l => l.some(b => b.mange), apres); assert.ok(bras.some(b => b.mange && fonte(ph, b.q) === fondu), `un bras qui fond en ${fondu} tics`);
   for (const { q } of bras.filter(b => b.mange)) {
     const p = neuve(ph), F = lancerFantome(p, q); while (!F.fini) avancerFantome(F, 1000); assert.equal(F.joues, FANTOME.tics); assert.equal(F.suite, true);
-    const a = lire(p, F, q); assert.equal(a.A[AA_CODE], COMMANDES.rendre); assert.equal(a.A[AA_Y], RENDRE_MANGE); assert.equal(a.A[AA_COUT], 0); assert.match(a.l[0], /^Rétracter : \d+ cellules te rendent \d+ S en 18 s/); assert.equal(a.l[1], net(BRAS_NOURRIT));
+    const a = lire(p, F, q); assert.equal(a.A[AA_CODE], COMMANDES.rendre); assert.equal(a.A[AA_Y], RENDRE_MANGE); assert.equal(a.A[AA_COUT], 0); assert.match(a.l[0], /^(Rétracter|Tout ton corps, sauf le cœur) : \d+ cellules.*, \d+ S reviennent dans ton corps en 18 s$/); /* (refondu, 257 b et 254 c 4 ; forme d'avant : « 44 cellules te rendent 32 S en 18 s ») */ assert.equal(a.l[1], net(BRAS_NOURRIT));
     finir(F); const b = lire(p, F, q); assert.equal(b.A[AA_Y], RENDRE_MANGE | RENDRE_SU); assert.deepEqual([b.A[AA_X], b.A[AA_K1]], [a.A[AA_X], a.A[AA_K1]]); assert.equal(b.l[0], a.l[0]); assert.deepEqual(b.addition, a.addition); assert.deepEqual(b.bits, a.bits);
     const t = fonte(ph, q), vrai = pouls(ph, q, t) - pouls(ph, null, t), n = -b.A[AA_COUT] / 1000; assert.ok(Math.abs(-n - vrai) < 0.01, `${-n} dit, ${vrai} rendu`);
     if (Math.round(n) >= 1) { dits++; assert.equal(b.l[1], `Ensuite : ${Math.round(n)} S de moins par pouls, ce bras mangeait.`); } else assert.equal(b.l.length, 1, b.l.join(' | '));
