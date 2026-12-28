@@ -1,0 +1,3 @@
+mkdir -p out av; git fetch -q --depth 1 origin 710cc8435a66c305777ef4804a07b44eb9cce01d && git archive 710cc8435a66c305777ef4804a07b44eb9cce01d | tar -x -C av; cp tools/sondes/sol-260.mjs tools/sondes/doigt-236.mjs av/tools/sondes/
+seq 4461 4480 | xargs -P 4 -I{} bash -c "node tools/sondes/sol-260.mjs  --plans trancher --graines {} > out/n-{}.txt; cd av; node tools/sondes/sol-260.mjs  --plans trancher --graines {} > ../out/a-{}.txt"
+cat out/n-*.txt > out/c-r1-sol-trancher.jsonl; cat out/a-*.txt > out/c-av-sol-trancher.jsonl; wc -l out/c-*.jsonl; for f in out/c-*.jsonl; do echo "== $f"; node tools/sondes/sol-260.mjs --resumer $f; done
