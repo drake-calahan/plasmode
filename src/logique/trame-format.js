@@ -486,6 +486,20 @@ export const CG_FLOCONS = 0, CG_NB_FLOCONS = 32, CG_CEDE = 32, CG_PRIS = 33, CG_
 /** (Décision 182 a, lot T2b-1a) La Poussée : une cellule tous les POUSSEE_CADENCE tics, POUSSEE_CELLULES au plus, POUSSEE_CELLULES_MIN au moins (à payer, et à gagner
  * vers l'épingle), PRIX_CELLULE S chacune, le prix d'une cellule neuve (tests/poussee-ecran.test.mjs le compare à celui de la règle). poussee.js et l'écran les lisent ici. */
 export const POUSSEE_CADENCE = 4, POUSSEE_CELLULES = 15, POUSSEE_CELLULES_MIN = 3, PRIX_CELLULE = 0.75;
+/**
+ * (Décision 266 a et d, lot T2b-22) [Hâter], la même lecture pour la règle (hater.js) et l'écran. `taux` : la donnée `hater` du lieu, en centièmes de S par seconde. Le Trésor s'écrit en S entiers, le prix
+ * aussi : arrondi au plus près, 1 S au moins, si bien que le Trésor affiché baisse de ce que le bouton disait. prixHate : le prix de `tics` ; ticsHates : ce que `s` S en ôtent.
+ */
+export const prixHate = (taux, tics) => Math.max(1, Math.round(tics * taux / 1000));
+export const ticsHates = (taux, s) => Math.floor(1000 * s / taux);
+/** Ce que [Hâter] prend et ôte pour un compte à rebours de `reste` tics et un Trésor de `tresor` S, écrit dans `sortie` : `s`, le prix pris (0 : moins d'un S, rien ne se peut) ; `ote`, les tics
+ * ôtés ; `entier`, tout l'est. Le Trésor est lu comme l'écran le reçoit et l'écrit (champ 11, un Float32, arrondi) : un Trésor qui s'écrit 14 paie un prix de 14. */
+export function jugerHate(sortie, taux, tresor, reste) {
+  const a = Math.round(Math.fround(tresor)), p = prixHate(taux, reste), entier = a >= p;
+  sortie.s = entier ? p : a; sortie.ote = entier ? reste : ticsHates(taux, a); sortie.entier = entier; return sortie;
+}
+/** Ce que l'événement `hate` (a1) a hâté : le verrou de [Lever] ou de [Remplacer], une épingle qui se pose, un Appel bloqué (plus sa cause, 1 la Poussée, 2 la Lame ou la parade), une plaie. */
+export const HATE_VERROU = 0, HATE_POSE = 1, HATE_BLOCAGE = 1, HATE_PLAIE = 9;
 /** Champ 56, chemins de la Poussée (décision 182 c ; écrit par trame.js depuis la ligne de la règle, poussee.js), deux lignes : la Poussée du joueur en cours, puis
  * (PP_APERCU) celle que l'aperçu joue, écrite par republierTrame. PP_EPINGLE, l'épingle ; PP_N, les cellules du chemin, celles déjà nées comprises (0 : pas de chemin) ;
  * PP_FAITES, celles déjà nées ; PP_PRIX, le prix d'une cellule, et PP_PAYE, ce qui est payé, en millièmes de S ; PP_FIN, le tic de fin ; PP_RAISON, à l'aperçu refusé pour son
@@ -619,6 +633,8 @@ export const EVENEMENTS = Object.freeze({
   // décision 230 (b) du J3 (lot T3-1) : la fin d'un ordre du cœur du joueur ; coeurArrive, il est où on l'a envoyé ; coeurArrete, plus aucun passage n'y mène. a1 le cœur, a3 la cellule visée
   // (y·L + x). Un ordre remplacé, ou arrêté par le joueur, n'en publie pas
   coeurArrive: 68, coeurArrete: 69,
+  // décision 266 (a) du J3 (lot T2b-22) : le joueur a hâté un compte à rebours ; a1 ce que c'était (HATE_VERROU à HATE_PLAIE), a2 les tics ôtés, a3 le prix, en S comme l'écran l'a dit
+  hate: 70,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -628,6 +644,7 @@ export const COMMANDES = Object.freeze({
   accepter: 15,   // J3, § 3.2 (lot R6) : accepter un Troc proposé
   vouer: 16, fermer: 17, ouvrir: 18,   // J3, partie 3 § 5 (lot E4)
   prioriser: 19,   // sprint S1, § 2.2 (lot S1-1a)
+  hater: 20,   // décision 266 du J3 (lot T2b-22)
 });
 /** Refus : la raison (a2), dans l'ordre du § 3.6 (notion fermée, aucun jeton, cœur, commande inconnue, invalide, verrou,
  * épingle inconnue, organisme inconnu, organisme mort, hors de portée). */

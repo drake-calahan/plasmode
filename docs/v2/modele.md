@@ -1815,6 +1815,20 @@ Un relevé, pas une règle : rien ne le lit que la trame (champ 55) et le pannea
 - **La fin du pouls** (`clorePouls`, au tic où le bilan écrit ses lignes) : le pouls en cours devient le dernier, et repart de 0. Une sauvegarde d'avant ce relevé
   repart des cumuls du moment.
 
+### 3.34 [Hâter] (`hater.js`, sprint S1, décisions 260 b et 266)
+
+Le Trésor du joueur paie du temps : ce qui lui porte un compte à rebours finit plus tôt. La commande est ouverte dans un lieu qui donne `hater`, un prix en centièmes de S par seconde (75 à Premier
+contact, absente ailleurs), et au joueur seul : aucune rivale ne hâte.
+
+- **Ce qui se hâte** : un Appel dont le jeton est verrouillé ([Lever], [Remplacer], l'épingle qui se pose) ou bloqué avec une fin (la Lame et la parade 180 tics, une Poussée 60) ; une plaie (§ 3.12) dont
+  une cellule touche une des siennes. Le jeton d'une Morsure n'a pas de fin : il se refuse.
+- **Le prix** (`trame-format.js`, `jugerHate`, la même lecture pour la règle et l'écran) : `max(1 ; arrondi(hater × tics / 1000))` S, en S entiers comme le Trésor s'écrit. Il est brûlé, au Trésor du premier
+  cœur vivant. Un Trésor qui s'écrit T moins que ce prix paie une part : T S pris, `⌊1000 × T / hater⌋` tics ôtés, et le reste court. Sous 1 S affiché, refus 17. Le champ `s` de la commande, facultatif, est
+  un plafond : ce que le bouton disait, jamais dépassé.
+- **Ce qu'il fait** : il avance la fin, rien d'autre. Le jeton se libère (ou l'épingle se pose) au début du tic suivant, par la règle de tous les verrous (§ 3.10) ; la plaie ne refuse plus de naissance à son
+  tic. Une plaie est celle d'une coupe entière : ses cellules de même fin, dans le cercle de sa ligne (`etatJ2.cicatrices`), avancent ensemble avec lui ; une autre du même tic, ailleurs, n'est pas touchée.
+- **Le Trésor du premier tic** : `tresorDepart`, des S entiers au plus au plafond du cœur (8 à Premier contact ; absente, 0). Une rivale commence à 0.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -1881,6 +1895,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'appeler', org, ordre: 'route', jalons }` | sprint S1 (tâche S1-2a1) : une Route par 2 à 4 jalons [[x, y], …] (§ 3.10, la Route) ; `x`, `y` ignorés | « ordre invalide » (34 : ordre fermé, liste mal formée, `typeAppel` présent, jalon hors de la maille ou dans un mur), « jalon hors de portée » (33), « déjà là » (35), « aucun jeton » ; `rang` : celui du jalon refusé | `intentionAtteinte` si elle est tenue en entier (hors de `pousseChoisie`) |
 | `{ type: 'appeler', org, ordre: 'relier', x, y, x2, y2 }` | sprint S1 (tâches S1-2a2 et S1-2a3) : Relier deux cellules du corps par le plus court passage libre, et tenir ce passage jusqu'à [Lever] (§ 3.10, Relier) | « ordre invalide » (34, avec sa `cause` : 1, 2, 4 ou 5 ; 0 pour un ordre fermé ou un `typeAppel`), « passage trop long » (33, cause 3), « aucun jeton » ; `cellules` : celles du passage | `relie`, `relierTombe` |
 | `{ type: 'prioriser', org, epingle }` | sprint S1 (code 19) : l'épingle de ce numéro passe « d'abord », ou ne l'est plus si elle l'était (§ 3.10, le service relatif) | « notion fermée » (priorite, ou un lieu sous le service « max »), « organisme inconnu », « organisme mort », « intention inconnue » (aussi pour une épingle de soin ou de Morsure) | — |
+| `{ type: 'hater', org, jeton, s }`, ou `{ type: 'hater', org, x, y, s }` | sprint S1 (code 20, décision 266) : paie en S pour finir plus tôt le compte à rebours de l'Appel de ce rang, ou celui de la plaie de cette cellule (§ 3.34) ; `s`, facultatif : le prix au plus | « notion fermée » (un lieu sans `hater`, une rivale), « organisme mort », « invalide » (rien à hâter là, `s` qui n'est pas un entier positif), « hors de portée » (une plaie qu'aucune de ses cellules ne touche), « trésor vide » (moins de 1 S affiché) | `hate` |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
 ## 5. Les événements
@@ -1892,6 +1907,7 @@ liste vide). Chacun porte `tic` et `type`.
 |---|---|---|
 | `gisementAtteint` | numero, k, x, y, org | une fois par gisement : la première seconde où une cellule d'un organisme est posée dessus (org : le plus petit identifiant présent) |
 | `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
+| `hate` | org (1), sorte (0 un verrou, 1 une épingle qui se pose, 2 la Poussée, 3 la Lame ou la parade, 9 une plaie), tics (ôtés), prix (S, comme l'écran l'a dit) | le joueur a hâté un compte à rebours (§ 3.34) |
 | `lysat` | gisement (numéro du monde), k | une fois par colonie : vidée (N < 1e-6), elle devient un lysat stérile, son reste au brûlé (§ 3.16) |
 | `gisementRevele` | gisement, org | une fois par gisement et par organisme : une cellule du gisement est révélée à l'organisme (naissance à 12 cellules au plus, § 3.8 ; dès le chargement pour les cellules de départ), ou le gisement est posé sur une cellule déjà révélée |
 | `intentionAtteinte` | org, epingle, x, y | une cellule de l'organisme occupe la cible de l'épingle (vérifié à l'appel, à la pose d'une épingle en fin de verrou, puis une fois par seconde) ; son jeton est libre au même tic |

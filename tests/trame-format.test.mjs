@@ -386,7 +386,8 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
     // refondu à la tâche S1-2c3 (décision 161 k : odeurSuivie, 66) ; forme d'avant : la même table close sur « relierTombe: 65 », et la liste des noms sur 'relierTombe'
     // refondu au lot T2b-7 (décision 212 a : coeurHorsDeVue, 67) ; forme d'avant : la même table close sur « odeurSuivie: 66 », et la liste des noms sur 'odeurSuivie'
     // refondu au lot T3-1 (décision 230 b : coeurArrive, 68, et coeurArrete, 69) ; forme d'avant : la même table close sur « coeurHorsDeVue: 67 », et la liste des noms sur 'coeurHorsDeVue'
-    relie: 64, relierTombe: 65, odeurSuivie: 66, coeurHorsDeVue: 67, coeurArrive: 68, coeurArrete: 69 });
+    // refondu au lot T2b-22 (décision 266 a : hate, 70) ; forme d'avant : la même table close sur « coeurArrete: 69 », et la liste des noms sur 'coeurArrete'
+    relie: 64, relierTombe: 65, odeurSuivie: 66, coeurHorsDeVue: 67, coeurArrive: 68, coeurArrete: 69, hate: 70 });
   // (refondu au lot S1-1a du sprint S1, docs/v2/s1/SPEC.md § 2.4 : epingleUsee 60 ; forme d'avant : la table close sur
   // « piochePassee: 58 », et la liste des noms ci-dessous close sur « 'coeurSuccede' »)
   // (refondu au lot R6 du J3, partie 2 § 5.6 : trocPropose 42 et troc 43 ; forme d'avant : la table sans eux, et
@@ -400,13 +401,13 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // (refondu au lot E3b du J3, partie 3 § 2.5 et § 5, décision 120 g : piochePassee 58 ; forme d'avant : la table close sur
   // « raidFini: 41 », et « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »)
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.16 : l'événement rupture, 61, s'ajoute) ; forme d'avant : « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, 'piochePassee', 'coeurSuccede', 'epingleUsee']); »
-  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, 'piochePassee', 'coeurSuccede', 'epingleUsee', 'rupture', 'morsureUsee', 'annonceTombee', 'relie', 'relierTombe', 'odeurSuivie', 'coeurHorsDeVue', 'coeurArrive', 'coeurArrete']);   // (S1-1f : la même liste close sur 'rupture' ; S1-2a2 : close sur 'annonceTombee')
+  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, 'piochePassee', 'coeurSuccede', 'epingleUsee', 'rupture', 'morsureUsee', 'annonceTombee', 'relie', 'relierTombe', 'odeurSuivie', 'coeurHorsDeVue', 'coeurArrive', 'coeurArrete', 'hate']);   // (S1-1f : la même liste close sur 'rupture' ; S1-2a2 : close sur 'annonceTombee')
   // refondu au J2 (§ 3.4) : codes 8 à 13 et raisons 11 à 20 ajoutés aux tables du J1 ; refondu au lot C2 du J3 (§ 3.2) :
   // `retenue` 14 (forme d'avant : la même table close sur pioche: 13)
   // ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18 (forme d'avant : la même table close sur retenue: 14)
   // ; refondu au lot R6 du J3 (§ 3.2) : accepter 15 (forme d'avant : la même table sans accepter: 15)
   assert.deepEqual(F.COMMANDES, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7, rendre: 8, pousser: 9,
-    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, accepter: 15, vouer: 16, fermer: 17, ouvrir: 18, prioriser: 19 });
+    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, accepter: 15, vouer: 16, fermer: 17, ouvrir: 18, prioriser: 19, hater: 20 });   // (T2b-22, décision 266 : hater 20 ; forme d'avant : la même table close sur prioriser: 19)
   // (refondu au lot S1-1a du sprint S1, § 2.2 : prioriser 19 ; forme d'avant : la même table close sur ouvrir: 18)
   // refondu au lot E2 du J3 (§ 3.2 du cahier du J3 : raisons 29 greffeExclue et 30 alleleNonAcquis de la partie 3 ; les
   // raisons 21 à 28 de la partie 2 viennent avec leurs lots) ; forme d'avant : la même table close sur expressionEnAttente: 20

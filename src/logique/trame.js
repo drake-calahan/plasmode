@@ -286,6 +286,8 @@ function coderJ2(E, e, T, L) {
     case 'odeurSuivie': ranger(E, T, e.epingle | 0, e.gisement - 1, (e.y | 0) * L + (e.x | 0)); break;
     // décision 212 (a), lot T2b-7 (viser-coeur.js ne publie que pour l'organisme 1)
     case 'coeurArrive': case 'coeurArrete': if ((e.org | 0) === 1) ranger(E, T, e.coeur | 0, 0, e.cellule | 0); break;
+    // décision 266 (a), lot T2b-22 (hater.js ne publie que pour l'organisme 1)
+    case 'hate': ranger(E, T, e.sorte | 0, e.tics | 0, e.prix | 0); break;
     case 'coeurHorsDeVue': ranger(E, T, e.epingle | 0, 0, (e.y | 0) * L + (e.x | 0)); break;
     // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
     case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;

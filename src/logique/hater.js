@@ -1,0 +1,74 @@
+// PLASMODE v2 — [Hâter] (décisions 260 b et 266 du cahier du J3, lot T2b-22) : ce qui porte un compte à rebours au joueur se paie en S pour finir plus tôt, au prix par seconde du lieu (`hater`, en
+// centièmes de S : 75 à Premier contact ; absent : la commande est fermée). `{ type: 'hater', org, jeton, s }` : l'Appel de rang `jeton`, verrouillé ([Lever], [Remplacer], l'épingle qui se pose) ou
+// bloqué par la Lame, la parade ou une Poussée. `{ type: 'hater', org, x, y, s }` : la plaie de la cellule (x, y), si une cellule du joueur la touche. Une rivale ne le peut pas.
+// Le prix est en S entiers, comme le Trésor s'écrit ; un Trésor qui n'en paie qu'une part en ôte une part (trame-format.js, jugerHate : la même lecture pour la règle et l'écran). `s`, facultatif : ce
+// que le bouton disait, jamais dépassé. La fin est avancée, rien d'autre : le verrou se finit au début du tic suivant (intention.js, finirVerrous), la plaie cesse de refuser une naissance à son tic.
+// Refus, l'état intact : 1 (un lieu sans la donnée, une rivale), 5 (rien à hâter là), 10 (une plaie qu'aucune de ses cellules ne touche), 17 (moins d'un S au Trésor).
+import { publier } from './monde.js';
+import { refuser, organismeDe, celluleValide } from './commandes.js';
+import { depenser, fluxOuvert } from './coeur.js';
+import { enPlaie } from './coupe.js';
+import { IMMOBILISE, VERROUILLE } from './intention.js';
+import { jugerHate, HATE_VERROU, HATE_POSE, HATE_BLOCAGE, HATE_PLAIE } from './trame-format.js';
+
+const JUGE = { s: 0, ote: 0, entier: false };
+
+/** Le rang du premier cœur vivant de `org`, dont le Trésor est la ligne de l'écran (hud.js) ; −1 s'il n'en a pas. */
+export function coeurPayeur(org) {
+  const C = org.etat.coeurs;
+  for (let h = 0; h < C.length; h++) if (C[h].cellule >= 0) return h;
+  return -1;
+}
+
+/** Paie jusqu'à `reste` tics : rend les tics ôtés, 0 après un refus. `sorte` : ce que l'événement `hate` en dit. */
+function payer(monde, c, org, reste, sorte) {
+  const h = coeurPayeur(org), T = h < 0 ? 0 : org.etat.coeurs[h].tresor[0], j = jugerHate(JUGE, monde.etatJ2.lieu.hater, c.s === undefined ? T : Math.min(T, c.s), reste);
+  if (j.s === 0) { refuser(monde, c, org.id, 'trésor vide'); return 0; }
+  const q = Math.min(T, j.s);   // (6,6 S s'écrivent 7 : le bouton en dit 7, il en prend 6,6, et l'écran dit 0)
+  depenser(monde, org, 0, q, h); org.etatJ2.accusFlux.depense += q * fluxOuvert(monde);
+  publier(monde, 'hate', { org: org.id, sorte, tics: j.ote, prix: j.s });
+  return j.ote;
+}
+
+/**
+ * La plaie de la cellule i, d'une coupe entière : les cellules de même fin dans le cercle de sa ligne (etatJ2.cicatrices, qui les couvre toutes ; coupe.js, cicatriser). Sans ligne (seize coupes l'ont
+ * remplacée), toutes celles de cette fin. `fin` < 0 : une cellule de `org` la touche-t-elle ? 1 ou 0 ; sinon, leur fin devient `fin`. Lue ou écrite dans la même boucle : ce qu'on juge est ce qu'on avance.
+ */
+function parcourirPlaie(monde, org, i, ligne, fin) {
+  const { L, H, cicatrice, voisin, proprio, tic } = monde, c = cicatrice[i], fin16 = fin <= tic ? 0 : fin16de(fin);
+  const cx = ligne === null ? 0 : ligne.x, cy = ligne === null ? 0 : ligne.y, r = ligne === null ? L + H : ligne.rayon + 1e-9;
+  for (let y = Math.max(1, Math.floor(cy - r)); y <= Math.min(H - 2, Math.ceil(cy + r)); y++) for (let x = Math.max(1, Math.floor(cx - r)); x <= Math.min(L - 2, Math.ceil(cx + r)); x++) {
+    const k = y * L + x; if (cicatrice[k] !== c || (x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
+    if (fin >= 0) { cicatrice[k] = fin16; continue; }
+    for (let d = 0; d < 8; d++) if (proprio[k + voisin[d]] === org.id) return 1;
+  }
+  return 0;
+}
+/** La fin d'une plaie comme son champ la garde (coupe.js, cicatriser) : modulo 65 536, et 1 pour 0, qui veut dire « aucune ». */
+const fin16de = fin => (fin & 0xffff) || 1;
+/** La ligne de la plaie de la cellule i : la première de même fin dont le cercle la couvre, ou null. */
+function ligneDe(monde, i) {
+  const lignes = monde.etatJ2.cicatrices, c = monde.cicatrice[i], x = i % monde.L, y = (i / monde.L) | 0;
+  for (let a = 0; a < lignes.length; a++) { const l = lignes[a]; if (l.fin > monde.tic && fin16de(l.fin) === c && (x - l.x) * (x - l.x) + (y - l.y) * (y - l.y) <= (l.rayon + 1e-9) * (l.rayon + 1e-9)) return l; }
+  return null;
+}
+
+export function hater(monde, c) {
+  const tic = monde.tic;
+  if (monde.etatJ2.lieu.hater === undefined || c.org !== 1) { refuser(monde, c, Number.isInteger(c.org) && monde.organismes[c.org] ? c.org : 0, 'notion fermée'); return; }
+  const org = organismeDe(monde, c); if (!org) return;
+  if (c.s !== undefined && !(Number.isInteger(c.s) && c.s > 0)) { refuser(monde, c, 1, 'invalide'); return; }
+  if (c.jeton !== undefined) {
+    const J = Number.isInteger(c.jeton) ? org.etat.jetons[c.jeton] : undefined, J2 = J === undefined ? null : org.etatJ2.jetons[c.jeton];
+    if (J === undefined || (J.etat !== VERROUILLE && J.etat !== IMMOBILISE) || J.fin <= tic) { refuser(monde, c, 1, 'invalide'); return; }
+    const ote = payer(monde, c, org, J.fin - tic, J.etat === IMMOBILISE ? HATE_BLOCAGE + J2.cause : J.x >= 0 ? HATE_POSE : HATE_VERROU); if (ote === 0) return;
+    J.fin -= ote; if (J.etat === IMMOBILISE) J2.fin = J.fin;
+    return;
+  }
+  if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, 1, 'coordonnées invalides'); return; }
+  const i = c.y * monde.L + c.x, f = monde.cicatrice[i]; if (enPlaie(f, tic) === 0) { refuser(monde, c, 1, 'invalide'); return; }
+  const reste = (f - tic) & 0xffff, ligne = ligneDe(monde, i);
+  if (parcourirPlaie(monde, org, i, ligne, -1) === 0) { refuser(monde, c, 1, 'hors de portée'); return; }
+  const ote = payer(monde, c, org, reste, HATE_PLAIE); if (ote === 0) return;
+  parcourirPlaie(monde, org, i, ligne, tic + reste - ote); if (ligne !== null) ligne.fin -= ote;
+}

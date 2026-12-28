@@ -45,6 +45,8 @@ Dédale, où les vingt graines restent gagnées (`191-coeur-acte2.jsonl`) ; au D
 Sprint S1, lot T2b-1c (décision 199 b, § 0.81 du cahier) : `appelDroit` est posée aux quatre lieux de l'acte I, sous le service relatif. Le dédale et Carmin gardent
 l'ancien service (« max »), et la règle d'avant.
 
+Sprint S1, lot T2b-22 (décision 266, § 0.148 du cahier) : `hater` et `tresorDepart` sont posées à Premier contact seul, le seul lieu mesuré. Les autres n'ont ni [Hâter] ni Trésor au premier tic.
+
 Sprint S1, tâche S1-2a1 (décision 158 b et c, § 0.40 du cahier) : la notion `route` est ouverte au Détour, à Premier contact, à La lampe
 et au Dédale, et la donnée `ordres` dit à cinq lieux quels ordres un Appel peut porter ; la colonne « Levier » nomme la proposition
 du cahier S1 (7 l'ordre, 9 la Route). Au dédale, livré, c'est une règle de lieu du directeur, déclarée au tableau « Leviers » sous
@@ -147,6 +149,8 @@ du § 5 de la partie 4 depuis la tâche 4 du lot L2 (lot-l2-4.md) : J3-60, J3-68
 | contact | S1, 253 a (directeur) | `gisements[2].parCellule` | 108 | 24 | `docs/v2/s1/releves/t2b2-j2-38.jsonl` ; tri au dossier du projet, `travail/t2b/lieu/tri-v2-343e8efc/` | 501 à 600 et 201 à 400 (tri), 1 à 10 (J2-38) | complet 270/300, aucun plan seul au-dessus de 31 sur 100 ; J2-38 10/10 | décision 253 a (§ 0.135 du cahier du J3 ; docs/v2/s1/lot-t2b-2.md) |
 | contact | S1, 253 a (directeur) | `gisements[3].parCellule` | 40 | 65 | `docs/v2/s1/releves/t2b2-j2-38.jsonl` ; tri au dossier du projet, `travail/t2b/lieu/tri-v2-343e8efc/` | 501 à 600 et 201 à 400 (tri), 1 à 10 (J2-38) | complet 270/300, aucun plan seul au-dessus de 31 sur 100 ; J2-38 10/10 | décision 253 a (§ 0.135 du cahier du J3 ; docs/v2/s1/lot-t2b-2.md) |
 | lampe | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-j2-38.jsonl` | 1 à 10 (J2-38) | J2-38 10/10 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
+| contact | S1, 266 a (directeur) | `hater` | absente ([Hâter] fermé) | 75 (0,75 S par seconde ôtée) | au dossier du projet, `travail/t2b/t2b-22/` ; jugement `docs/v2/s1/releves/t2b22-jugement.jsonl` | 5001 à 5100 (réglage), 5101 à 5200 (jugement) | au rapport du lot | décision 266 (§ 0.148 du cahier du J3 ; docs/v2/s1/lot-t2b-22.md) |
+| contact | S1, 266 b (directeur) | `tresorDepart` | absente (0 S) | 8 | les mêmes | les mêmes | au rapport du lot | décision 266 (§ 0.148 du cahier du J3 ; docs/v2/s1/lot-t2b-22.md) |
 | dedale | 230 c (directeur) | `coeurCourt` | absente (0, l'affamé va gratuit et lent même Trésor plein) | 1 | `docs/v2/s1/releves/` : `t31-scripte.jsonl`, `t31-inerte.jsonl`, `t31-route.jsonl`, `t31-duree.jsonl` | 1 à 10 (Scripté), 1 à 40 (inerte), 3201 à 3280 (« la route ») | au rapport du lot | décision 230 c (§ 0.112 du cahier du J3 ; docs/v2/s1/lot-t3-1.md) |
 | dedale | 230 f (directeur) | `curiositeDepart` | 1 | 0 | `docs/v2/s1/releves/t31-regles.jsonl` | 3421 à 3540, quatre joueurs, par paires | Scripté 119/120 (120 avant), par une Route 120/120 (120), à l'écran 120/120 (119), « la route » 117/120 (117) ; aucune cellule ne part seule (151 à 283 par partie avant) | décision 230 f (§ 0.112 du cahier du J3 ; docs/v2/s1/lot-t3-1.md) |
 | dedale | 230 f (directeur) | `service` | absente (« max ») | « relatif » | `docs/v2/s1/releves/t31-regles.jsonl` | 3421 à 3540, quatre joueurs, par paires | les mêmes | décision 230 f (§ 0.112 du cahier du J3 ; docs/v2/s1/lot-t3-1.md) |
