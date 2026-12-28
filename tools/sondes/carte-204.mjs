@@ -72,7 +72,7 @@ export function ecranSansPage(M, { lieu = 'contact', tailles = TAILLES, pas = 10
     const barre = M.casesBarre(notions), d = M.disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h, barre }), camera = M.creerCamera({ largeur: L.largeur, hauteur: L.hauteur, j2: true });
     M.redimensionner(camera, l, h, d.marges); M.poserBoite(camera, { cx: b.cx + 0.5, cy: b.cy + 0.5, rayon: b.rayon + 0.5 });
     const eviter = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'].map(k => d.places[k]).filter(Boolean), coins = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'].map(k => d.places[k]).filter(Boolean);
-    return { d, camera, eviter, coins, toile: M.creerLentilles({ toile: { getContext: () => pinceau, width: 0, height: 0 }, densite: () => 1 }), bouts: [], sortie: {}, etiquettes: [], menaces: [], datees: [], flocons: [], placeLigne: { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, m: null, signes: signes ? M.creerSignes() : null };
+    return { d, camera, eviter, coins, toile: M.creerLentilles({ toile: { getContext: () => pinceau, width: 0, height: 0 }, densite: () => 1 }), bouts: [], sortie: {}, etiquettes: [], menaces: [], datees: [], flocons: [], placeLigne: { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, m: null, coeur: { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }, signes: signes ? M.creerSignes() : null };
   });
   const premieres = signes ? M.creerPremieres() : null, cede = b => b !== null && bulleQuiReste(carnet, b) === null;   // (215 d) comme la page
   return vue => {
@@ -84,7 +84,8 @@ export function ecranSansPage(M, { lieu = 'contact', tailles = TAILLES, pas = 10
     const image = vue.tic % pas === 0; if (!image && !(signes && vue.tic % serre === 0)) return;
     const contacts = cellulesDeContact(vue), zone = zoneDeContact(vue, contacts);
     E.forEach((e, k) => {
-      const place = ligne && e.d.places.carnet ? M.placeLigneLibre(e.d, vue, e.camera, ressenti.modele.ruptures, null, ligne, e.placeLigne) : bulle !== null ? e.m?.bulle ?? e.d.places.carnet : null, eviterRessenti = [...e.eviter, ...e.coins, ...(place ? [place] : [])];
+      const coeur = signes && M.ecarterDuCoeur !== undefined && M.ecarterDuCoeur(e.camera, vue, ETAT, ressenti.modele, azur.perdu.ou, e.d.e, e.coeur);   // (260 a, 4)
+      const place = ligne && e.d.places.carnet ? M.placeLigneLibre(e.d, vue, e.camera, ressenti.modele.ruptures, null, ligne, e.placeLigne) : bulle !== null ? e.m?.bulle ?? e.d.places.carnet : null, eviterRessenti = [...(coeur ? [e.coeur] : []), ...e.eviter, ...e.coins, ...(place ? [place] : [])];
       const montre = tenu !== null && M.filetUtile(vue, tenu, M.filetAvecBulle(bulle)); e.bouts.length = 0; if (montre) { M.boutsDuFilet(e.bouts, vue, e.camera, e.d.e); if (garde) eviterRessenti.push(...e.bouts); }
       const trait = tenu === null ? null : propositions.trait(vue, tenu, e.camera.echelle), eviterRuban = trait === null ? [] : [...eviterRessenti, ...(signes ? e.signes.prises([]) : [])], eviterFilet = trait === null || !montre ? [] : M.prisesDuFilet([...eviterRuban], e.d.e);
       const avantTrace = s => {

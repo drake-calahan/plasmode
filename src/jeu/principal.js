@@ -62,7 +62,7 @@ import { creerSurvol } from '../interface/survol.js';
 import { creerRaccourcis } from '../interface/raccourcis.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
-import { creerSignes } from '../interface/signes.js';
+import { creerSignes, ecarterDuCoeur } from '../interface/signes.js';
 import { lieuUsure } from '../interface/lieu-usure.js';
 import { creerReperes, creerSortie } from '../interface/reperes.js';
 import { creerCompteDedale } from '../interface/compte-dedale.js';
@@ -674,8 +674,10 @@ async function demarrer() {
       dEvitee = d; entreeLentilles.eviter = [];
       for (const k of BANDEAU) if (d.places[k]) entreeLentilles.eviter.push(d.places[k]);
     }
+    // (260 a, 4) avant tout ce qui se pose à cette image : les gouttes que le losange de son cœur écarte, et sa place, qu'aucun mot de la carte ne prend
+    const coeurLa = signesMontres && ecarterDuCoeur(camera, vue, etat, ressenti.modele, suiviAzur.perdu.ou, d.e, placeCoeurAzur);
     // (lot S1-1d) les étiquettes du ressenti évitent aussi les boutons de coin et la ligne du carnet montrée
-    entreeLentilles.eviterRessenti.length = 0;
+    entreeLentilles.eviterRessenti.length = 0; if (coeurLa) entreeLentilles.eviterRessenti.push(placeCoeurAzur);
     placesBandeau(entreeLentilles.eviter, d, mImage?.objectifPlie, entreeLentilles.eviterRessenti);
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
     // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles et des croix ; sous une feuille ou une question, sa place
@@ -746,7 +748,7 @@ async function demarrer() {
     mImage = modeleHud(entreeHud, sortieHud); bulleCede.apres(A, mImage);
     return mImage.emergences;
   }
-  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], eviterFilet: [], trait: null, carnet: null, sansTombe: false, muets: null, organe: false }, sortieHud = {};
+  const placeCoeurAzur = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }, vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], eviterFilet: [], trait: null, carnet: null, sansTombe: false, muets: null, organe: false }, sortieHud = {};
   const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, feuille: null, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null, bouts: [] };   // reprise d'une image à l'autre
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi

@@ -39,6 +39,7 @@ import { creerSeconds, DUREE_NOMME } from './seconds.js';
 import { creerIssues } from './issues.js';
 import { creerPression } from './pression.js';
 import { creerParades } from './parer.js';
+import { placerGoutte } from './ecarts.js';
 
 /** (Décision 162 f) L'annonce d'une rivale qui n'a pas lieu se dit « parée » à sa place, 3 s (tics) ; (161 k) l'odeur suivie, au flocon, aussi. */
 export const DUREE_PAREE = 30;
@@ -666,7 +667,7 @@ const RAYON_COUTURE = 9;
 export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = RIEN, nFortes = fortes.length, bandeau = RIEN, sansTombe = false, anneau = null, azur = null, evites = RIEN, nTrajet = 0, annonces = RIEN, question = false, muets = null, site = -1, organe = false } = {}) {
   const e = echelle > 1 ? echelle : 1, ech = camera.echelle, S = m.services;
   const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], restes: [], parts: [], nes: [], butes: [], pression: null, etiquettes: [], coutures: [], cachees: 0 };
-  K.s = s; K.services = S; K.versEcran = versEcran; K.mesurer = mesurer; K.e = e; K.h = Math.round(18 * e); K.L = camera.largeurEcran; K.H = camera.hauteurEcran;
+  K.s = s; K.services = S; K.versEcran = versEcran; K.camera = camera; K.mesurer = mesurer; K.e = e; K.h = Math.round(18 * e); K.L = camera.largeurEcran; K.H = camera.hauteurEcran;
   K.bandeau = bandeau; K.anneau = anneau; K.nTrajet = nTrajet; K.muets = muets;
   FORTES.n = ANNONCES.n = EVITES.n = POSEES.n = 0;
   for (let k = 0; k < nFortes; k++) { const q = fortes[k]; FORTES.ajouter(q.x, q.y, q.l, q.h); }
@@ -744,7 +745,7 @@ class Boite { constructor() { this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h =
 class Coins { constructor() { this.x0 = 0.5; this.y0 = 0.5; this.x1 = 0.5; this.y1 = 0.5; } }
 const RIEN = Object.freeze([]), PLACES = 12, LIEUX = new Float64Array(2 * PLACES), LARGEURS = new Float64Array(3);
 const PA = new Lieu(), PB = new Lieu(), PC = new Lieu(), PD = new Lieu(), PE = new Lieu(), COMBAT = new Coins(), BROUILLON = new Boite();
-const K = { muets: null, s: null, services: RIEN, versEcran: null, mesurer: null, e: 1, h: 18, L: 0, H: 0, bandeau: RIEN, anneau: null, nTrajet: 0 };
+const K = { muets: null, s: null, services: RIEN, versEcran: null, camera: null, mesurer: null, e: 1, h: 18, L: 0, H: 0, bandeau: RIEN, anneau: null, nTrajet: 0 };
 // (Réunion de T2a, décision 186 i) Les rectangles centrés de l'image, à plat (x, y, l, h) : les mots des autres toiles, ce qu'un mot évite, les mots posés. Lus
 // en objets, leurs formes diffèrent, et V8 mettait en boîte chacun de leurs nombres à chaque place essayée : 26 370 octets par redessin dans la vraie partie de
 // la graine 13, à 2:30 (tests/aides/allocations-melee.mjs)
@@ -780,7 +781,7 @@ function libre(o) {
 // la tête d'une épingle du joueur sous le rectangle centré o
 function surEpingle(o) {
   for (let k = 0; k < K.services.length; k++) {
-    const q = K.services[k], p = K.versEcran(q.x1, q.y1, PE);
+    const q = K.services[k], p = placerGoutte(K.camera, q.x1, q.y1, K.versEcran(q.x1, q.y1, PE));
     if (Math.abs(o.x - p.x) < o.l / 2 + (q.route ? RAYON_JALON * K.e : RAYON_TETE) && o.y + o.h / 2 > p.y - (q.route ? SOMMET_JALON * K.e : SOMMET_EPINGLE) && o.y - o.h / 2 < p.y) return true;
   }
   return false;
@@ -833,7 +834,7 @@ function etiquette(genre, texte, p, r, alerte = false, tour = false, boite = nul
 }
 // le mot d'une épingle, au-dessus de sa tête (154 d ; S1-2c1, une Route : au-dessus de son jalon, plus haut) ; dans l'anneau de l'Objectif, autour de lui
 function epingle(genre, texte, o, alerte, court = null) {
-  const p = K.versEcran(o.x1, o.y1, PD), a = K.anneau;
+  const p = placerGoutte(K.camera, o.x1, o.y1, K.versEcran(o.x1, o.y1, PD)), a = K.anneau;
   if (a !== null && Math.hypot(p.x - a.x, p.y - a.y) < a.r) etiquette(genre, texte, a, a.r, alerte, true, null, court, p);
   else etiquette(genre, texte, p, o.route ? SOMMET_JALON * K.e : Math.max(14, 8 * K.e), alerte, false, null, court);
 }

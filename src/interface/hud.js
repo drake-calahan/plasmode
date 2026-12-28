@@ -84,6 +84,7 @@ import { parade, seTranche } from './parer.js';
 import { vientMangerLa } from './annonces.js';
 import { defautPortee } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
+import { placerGoutte } from './ecarts.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -349,14 +350,14 @@ function couvreMarque(x, y, l, h, e, vue, camera, ruptures, bulle) {
     const b = r * EP_LARGEUR;
     if (E[b + EP_NUMERO] === VIDE) continue;
     const T = tetesDe(vue, r, TETES), goutte = T.route ? SOMMET_JALON * (e > 1 ? e : 1) : 0;   // (S1-2c1) une Route : chaque jalon, sa goutte entière
-    for (let k = 0; k < T.n; k++) if (sousLigne(x, y, l, h, m, camera, T.xy[2 * k], T.xy[2 * k + 1], goutte)) return true;
+    for (let k = 0; k < T.n; k++) if (sousLigne(x, y, l, h, m, camera, T.xy[2 * k], T.xy[2 * k + 1], goutte, true)) return true;
   }
   for (let r = 0; r < ruptures.length; r++) if (sousLigne(x, y, l, h, m, camera, ruptures[r].x, ruptures[r].y, 0)) return true;
   return false;
 }
 // `goutte` : la hauteur au-dessus de la cellule que la ligne laisse lire aussi (0 : la marge suffit)
-function sousLigne(x, y, l, h, m, camera, cx, cy, goutte) {
-  const p = versEcranDans(camera, 2 * cx + 1, 2 * cy + 1, POINT_LIGNE, 0.5);
+function sousLigne(x, y, l, h, m, camera, cx, cy, goutte, epingle = false) {
+  const p = versEcranDans(camera, 2 * cx + 1, 2 * cy + 1, POINT_LIGNE, 0.5); if (epingle) placerGoutte(camera, cx, cy, p);
   return p.x > x - m && p.x < x + l + m && p.y > y - m && p.y - goutte < y + h + (goutte > 0 ? 0 : m);
 }
 
@@ -3005,12 +3006,12 @@ function couvertureBulle(x, y, l, h, p, e, P, camera, Eco, zones, epingles) {
     // (S1-2c1) une Route : chaque jalon qui reste, à l'échelle de l'écran
     const T = tetesDe(epingles, r, TETES), m = T.route ? RAYON_JALON * e + 2 : MARGE_EPINGLE, haut = T.route ? SOMMET_JALON * e : SOMMET_EPINGLE;
     for (let k = 0; k < T.n; k++) {
-      const q = versEcranDans(camera, 2 * T.xy[2 * k] + 1, 2 * T.xy[2 * k + 1] + 1, POINT_LIGNE, 0.5);
+      const q = versEcranDans(camera, 2 * T.xy[2 * k] + 1, 2 * T.xy[2 * k + 1] + 1, POINT_LIGNE, 0.5), x0 = q.x, y0 = q.y; placerGoutte(camera, T.xy[2 * k], T.xy[2 * k + 1], q);
       const a = Math.min(x + l, q.x + m) - Math.max(x, q.x - m), c = Math.min(y + h, q.y + 3) - Math.max(y, q.y - haut - 2);
       if (a > 0 && c > 0) cachees += POIDS_LOIN + a * c * POIDS_EPINGLE;   // (finitions de T1) un bord effleuré suffit pour chercher plus loin
       // (S1-2c2, 164 h) le trait d'une Route, d'un jalon au suivant : chaque point relevé sous la bulle, comme un bord d'épingle effleuré
       if (k + 1 < T.n) {
-        const x0 = q.x, y0 = q.y, s = versEcranDans(camera, 2 * T.xy[2 * k + 2] + 1, 2 * T.xy[2 * k + 3] + 1, POINT_LIGNE, 0.5), dx = (s.x - x0) / POINTS_ROUTE, dy = (s.y - y0) / POINTS_ROUTE;
+        const s = versEcranDans(camera, 2 * T.xy[2 * k + 2] + 1, 2 * T.xy[2 * k + 3] + 1, POINT_LIGNE, 0.5), dx = (s.x - x0) / POINTS_ROUTE, dy = (s.y - y0) / POINTS_ROUTE;
         for (let i = 1; i < POINTS_ROUTE; i++) { const u = x0 + i * dx, v = y0 + i * dy; if (u > x - 2 && u < x + l + 2 && v > y - 2 && v < y + h + 2) cachees += POIDS_LOIN; }
       }
     }

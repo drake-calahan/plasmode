@@ -95,7 +95,8 @@ import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleDuCoeur, 
 import { DUREE_MESSAGE, DEFAUTS_QUESTION, REFUS_ECRAN, lireBouton, morsurePasPrise, refusParade } from './textes/ressenti.js';
 import { ligneForme } from './formes.js';
 import { tropLoin, defautPortee, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
-import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous, coeurTouche, PORTEE_COEUR } from './visee.js';
+import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous, coeurTouche, surLosange, PORTEE_COEUR } from './visee.js';
+import { placerGoutte } from './ecarts.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps, reponseCouture } from './ordres.js';
 import { RELIER_MAX, apercuRelier } from './relier.js';
@@ -190,6 +191,7 @@ const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' || c.ge
  * `couverte(x, y)` : un panneau cache-t-il ce point de l'écran ?
  * @returns {{ gestes: object, trame: Function, image: Function, bouton: Function, etat: Function }}
  */
+const SIGNE_DU_COEUR = Object.freeze({ genre: 'coeurAzur', texte: '', ax: 0, ay: 0 });   // (260 a, 4) l'étiquette que rend `nommee` sur le losange de son cœur
 const AUCUN_ATTENDU = Object.freeze([]);   // (S1-1d) la liste vide des ordres attendus : la même, sans allocation
 const SANS_JALON = Object.freeze([]);      // (S1-2c1) l'esquisse vide : la même, sans allocation
 
@@ -489,7 +491,7 @@ export function creerControle({
       // (190 h) rien de visé, des jalons posés : Entrée fait comme la touche de la Route, qui l'envoie ; forme d'avant : « Rien n'est visé »
       if (r < 0 && jalons.length > 0 && pointsDe(arme)?.envoi) { envoyer(); return; }
       if (r < 0 || lame) { dire('croixDabord'); return; }
-      const p = versEcran(camera, vue.epingles[r * EP_LARGEUR + EP_X] + 0.5, vue.epingles[r * EP_LARGEUR + EP_Y] + 0.5);
+      const ex = vue.epingles[r * EP_LARGEUR + EP_X], ey = vue.epingles[r * EP_LARGEUR + EP_Y], p = placerGoutte(camera, ex, ey, versEcran(camera, ex + 0.5, ey + 0.5));   // (260 a, 4) là où elle est dessinée
       donner(p.x, p.y); return;
     }
     if (r < 0) return;
@@ -609,6 +611,7 @@ export function creerControle({
   // (décision 163 c) l'étiquette de la carte sous le doigt et ce qu'elle nomme : `{ e, c }` (c : le candidat de sa feuille, ou null), ou
   // null. Une épingle ou un cœur sous le doigt même est dessiné par-dessus : il répond, et le mot se tait.
   function nommee(sx, sy, w) {
+    const h = j2 && genre !== 'croix' && surLosange(w, camera.echelle) ? coeurAzur(vue) : -1; if (h >= 0) return { e: SIGNE_DU_COEUR, c: { genre: 'rivale', org: vue.proprio[h], x: h % vue.W, y: (h - (h % vue.W)) / vue.W } };   // (260 a, 4) sur le signe de son cœur, c'est lui, avant toute épingle et toute annonce
     const e = genre === 'croix' ? null : etiquetteSous(sceneToile, motsToile, sx, sy);   // (161 e) la croix, elle, vise sa cellule
     if (e === null || carteDessous(vue, e, w)) return null;
     const la = choisir(vue, w, camera.echelle, 0).candidats[0];
@@ -620,6 +623,7 @@ export function creerControle({
   function toucherEtiquette(sx, sy, w, fermee = VIDE) {
     const m = nommee(sx, sy, w), c = m === null ? null : m.c;
     if (c === null) return false;
+    if (m.e === SIGNE_DU_COEUR) { coeurDessous(sx, sy, w, camera.echelle, choisir(vue, w, camera.echelle, aimant()).candidats).faire(); return true; }
     if (c.genre !== 'epingle' || c.numero !== fermee) ouvrirFeuille(c, [c]);
     return true;
   }
@@ -1431,7 +1435,7 @@ export function creerControle({
     const w = pointVise(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());
     // (153 e) le mot « Azur » passe avant la carte, comme toute étiquette (163 c) ; l'anneau, après une épingle ou un cœur
     if (j2 && surAzur(sx, sy, false)) return effet(choisirAzur);
-    const m = nommee(sx, sy, w); if (m !== null && m.c !== null) return effet(() => ouvrirFeuille(m.c, [m.c]));   // comme toucherEtiquette
+    const m = nommee(sx, sy, w); if (m !== null && m.c !== null && m.e !== SIGNE_DU_COEUR) return effet(() => ouvrirFeuille(m.c, [m.c]));   // comme toucherEtiquette ; son cœur, à la ligne d'après
     if (m !== null && m.e.genre === 'rupture') { const c = lireCroix(m.e.ax, m.e.ay, pointVise(camera, m.e.ax, m.e.ay)); if (c !== null) return c; }   // (238 d) toucher « Bras coupé », c'est toucher sa croix
     const k = coeurDessous(sx, sy, w, camera.echelle, tout.candidats); if (k !== null) return k;   // (220)
     const due = tout.candidats[0]?.genre === 'epingle' ? null : attendueSous(w); if (due !== null) return effet(() => ouvrirAttendue(due));   // (T2b-11) une épingle posée passe avant
