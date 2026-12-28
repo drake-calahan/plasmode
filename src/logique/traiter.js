@@ -147,7 +147,7 @@ function seRend(monde, o, q, c) {
 /** (Décision 274) Le cœur de rang `h` de `org` est-il à la merci du joueur, qui peut encore choisir ? Rien d'autre que ce choix ne le tue. */
 export function tenu(monde, org, h) {
   const M = monde.etatJ2.mercis; let t = false;
-  for (let a = 0; a < M.length; a++) t = t || (M[a].org === org.id && M[a].coeur === h && M[a].fin >= 0 && monde.organismes[M[a].attaquant].joueur);
+  for (let a = 0; a < M.length; a++) t = t || (M[a].org === org.id && M[a].coeur === h && M[a].fin >= 0 && monde.organismes[M[a].attaquant]?.joueur === true);
   return t && choixOuvert(monde, org);
 }
 /** (Décision 260 d) Le cœur `c`, de rang `h` de `org`, attend le choix du joueur : qui que ce soit qui le presse, sa cellule ne perd rien à ce pas, et l'écran (champ 21) n'annonce pas sa mort. */
