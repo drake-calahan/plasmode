@@ -141,6 +141,10 @@ const MUTATIONS = [
   ['K31', 'elle ne dit que le stock quand les deux manquaient', FT, 'manque > 0 && sous ?', 'false ?', ecran267],
   ['K32', 'elle écrit à côté le stock du dernier pouls', EJ, ' && (stock === null || !JUGEES.has(carte.cause))', '', ecran267],
   ['K33', 'la page ne lui donne pas ce qui manquait', PR, 'stock: ressenti.modele.fin, ', '', ecran267],
+  ['K34', 'le P passe seul à la ligne', FT, 'const P = n => `${n}\\u00a0P`;', 'const P = n => `${n} P`;', suivi267],
+  ['K35', 'l\'appui long colle les mots d\'un cran', EJ, 'b.lireHud = lireReglage(x.texte, [x.apercu, x.apercuEquilibre].filter(t => t !== undefined).join(\', \'));', '', ecran267],
+  ['K36', 'gagné, il manque encore 1 P', FS, 'M.manque = gagne || (M.sous && progres >= 999) ? 0 :', 'M.manque = M.sous && progres >= 999 ? 0 :', suivi267],
+  ['K37', 'entre deux jugements, le stock dit suit la colonie qui baisse', FS, 'if (tic % 10 === 0 || progres !== juge) {', '{', suivi267],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

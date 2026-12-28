@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OA_LARGEUR, OA_TYPE, OA_PROGRES, OA_SEUIL, OA_FIN, OBJECTIFS, GI_LARGEUR, GI_LIGNES, GI_NUMERO, RE_LARGEUR, RE_LIGNES, RE_CRAN, RE_COLONIE } from '../src/interface/lecteur-trame.js';
 import { creerFinStock, DITE } from '../src/interface/fin-stock.js';
-import { ligneFin, ligneBasse } from '../src/interface/textes/fin-stock.js';
+import * as T from '../src/interface/textes/fin-stock.js';
+const { ligneFin, ligneBasse, causeFin } = T;
 
 const OB = { type: 'stock', lettre: 'P', quantite: 75, colonies: 60, nombre: 2, ouvre: 4800 }, C1 = 7, C2 = 8, nom = (v, n) => (n === C1 ? 'colonie de gauche' : 'colonie du bas');
 /** Une vue : le stock, les deux colonies (null : pas encore vue), leurs crans. Le champ 44 dit le progrès au millième : moitié stock, moitié colonie la plus basse. */
@@ -14,25 +15,25 @@ function vue(tic, stock, n, crans = [1, 1]) {
   [C1, C2].forEach((c, r) => { gisements[r * GI_LARGEUR + GI_NUMERO] = c; if (n[r] !== null) { retenue[r * RE_LARGEUR + RE_CRAN] = crans[r]; retenue[r * RE_LARGEUR + RE_COLONIE] = n[r]; } });
   return { tic, objectifActe, gisements, retenue };
 }
-const suivi = (ob = OB) => creerFinStock(ob, nom);
+const net = t => t.replace(/\u00a0/g, ' '), suivi = (ob = OB) => creerFinStock(ob, nom);
 
 test('267 (d) : avant 1:00, rien ; dès 1:00, ce qui manque, en P entiers vers le haut, avec le compte à rebours', () => {
   const F = suivi(), M = F.modele; F.trame(vue(4790, 67.2, [80, 81])); assert.deepEqual([M.ouvert, M.texte], [false, '']);
-  F.trame(vue(4800, 67.2, [80, 81])); assert.deepEqual([M.ouvert, M.manque, M.sous], [true, 8, false]); assert.equal(M.texte, 'Encore 1:00 : il te manque 8 P. Presse [Piller].');
-  F.trame(vue(4980, 72.9, [80, 81])); assert.equal(M.texte, 'Encore 0:42 : il te manque 3 P. Presse [Piller].');
+  F.trame(vue(4800, 67.2, [80, 81])); assert.deepEqual([M.ouvert, M.manque, M.sous], [true, 8, false]); assert.equal(net(M.texte), 'Encore 1:00 : il te manque 8 P. Presse [Piller].');
+  F.trame(vue(4980, 72.9, [80, 81])); assert.equal(net(M.texte), 'Encore 0:42 : il te manque 3 P. Presse [Piller].');
   // (déjà pressé sur les deux : plus rien à presser)
-  F.trame(vue(4990, 72.9, [80, 81], [2, 2])); assert.equal(M.texte, 'Encore 0:41 : il te manque 3 P.');
+  F.trame(vue(4990, 72.9, [80, 81], [2, 2])); assert.equal(net(M.texte), 'Encore 0:41 : il te manque 3 P.');
   // (le conseil ne vaut que là où il a été mesuré : la plus basse à 75 P au moins ; dessous, seulement ce qui manque)
-  F.trame(vue(4992, 67.2, [74, 90])); assert.equal(M.texte, 'Encore 0:40 : il te manque 8 P.'); F.trame(vue(4994, 67.2, [75, 90])); assert.match(M.texte, /Presse \[Piller\]\.$/);
+  F.trame(vue(4992, 67.2, [74, 90])); assert.equal(net(M.texte), 'Encore 0:40 : il te manque 8 P.'); F.trame(vue(4994, 67.2, [75, 90])); assert.match(M.texte, /Presse \[Piller\]\.$/);
   // (un quart de P manque encore : 1 P, jamais 0)
   F.trame(vue(5000, 74.8, [80, 81])); assert.equal(M.manque, 1);
 });
 
 test('267 (d) : la colonie trop basse se nomme, et de combien ; les deux ensemble se disent ensemble, sans conseil de presser', () => {
   const F = suivi(), M = F.modele; F.trame(vue(4860, 80, [80, 57.3])); assert.deepEqual([M.manque, M.sous, M.basse.numero], [0, true, C2]);
-  assert.equal(M.texte, 'Encore 0:54 : ta colonie du bas a 57 P, il lui en faut plus de 60.');
-  F.trame(vue(4870, 80, [59.99, 90])); assert.equal(M.texte, 'Encore 0:53 : ta colonie de gauche a 59 P, il lui en faut plus de 60.', 'jamais 60, qui se lirait comme atteint');
-  F.trame(vue(4880, 70, [80, 57.3])); assert.equal(M.texte, 'Encore 0:52 : il te manque 5 P, et ta colonie du bas a 57 P, il lui en faut plus de 60.'); assert.doesNotMatch(M.texte, /Piller/);
+  assert.equal(net(M.texte), 'Encore 0:54 : ta colonie du bas a 57 P, il lui en faut plus de 60.');
+  F.trame(vue(4870, 80, [59.99, 90])); assert.equal(net(M.texte), 'Encore 0:53 : ta colonie de gauche a 59 P, il lui en faut plus de 60.', 'jamais 60, qui se lirait comme atteint');
+  F.trame(vue(4880, 70, [80, 57.3])); assert.equal(net(M.texte), 'Encore 0:52 : il te manque 5 P, et ta colonie du bas a 57 P, il lui en faut plus de 60.'); assert.doesNotMatch(M.texte, /Piller/);
 });
 
 test('267 (d) : la toucher ouvre la feuille de la colonie qui compte : la plus basse si elle manque, sinon la plus haute qui n\'est pas sous [Piller]', () => {
@@ -42,13 +43,13 @@ test('267 (d) : la toucher ouvre la feuille de la colonie qui compte : la plus b
 });
 
 test('267 (d) : sous [Piller], la feuille dit la plus basse des deux, et l\'heure où elle passera sous 60 P, dans les 8 dernières secondes seulement', () => {
-  const F = suivi(), M = F.modele, dit = (t, n, c = [2, 2]) => { F.trame(vue(t, 70, n, c)); return M.feuille; };
+  const F = suivi(), M = F.modele, dit = (t, n, c = [2, 2]) => { F.trame(vue(t, 70, n, c)); return net(M.feuille); };
   assert.equal(dit(3000, [80, 82], [1, 1]), '', 'aucune sous [Piller] : rien');
   assert.equal(dit(3010, [80, 82]), 'La plus basse : ta colonie de gauche, 80 P.', 'aucun débit encore');
   // (2 P par seconde : à 78 P, neuf secondes, trop loin pour être sûr)
-  for (let k = 1; k <= 3; k++) dit(3010 + 10 * k, [80 - 2 * k, 82]); assert.equal(M.feuille, 'La plus basse : ta colonie de gauche, 74 P. Sous 60 P dans 7 s.');
+  for (let k = 1; k <= 3; k++) dit(3010 + 10 * k, [80 - 2 * k, 82]); assert.equal(net(M.feuille), 'La plus basse : ta colonie de gauche, 74 P. Sous 60 P dans 7 s.');
   assert.equal(M.dans, 7); assert.equal(DITE, 8); assert.equal(dit(3050, [77.5, 82]), 'La plus basse : ta colonie de gauche, 77 P.', 'elle remonte : pas d\'heure');
-  const G = suivi(); for (let k = 0; k <= 3; k++) G.trame(vue(3000 + 10 * k, 70, [84 - 2 * k, 90], [2, 2])); assert.equal(G.modele.feuille, 'La plus basse : ta colonie de gauche, 78 P.', 'neuf secondes : pas d\'heure');
+  const G = suivi(); for (let k = 0; k <= 3; k++) G.trame(vue(3000 + 10 * k, 70, [84 - 2 * k, 90], [2, 2])); assert.equal(net(G.modele.feuille), 'La plus basse : ta colonie de gauche, 78 P.', 'neuf secondes : pas d\'heure');
   assert.equal(dit(3060, [58, 82]), 'La plus basse : ta colonie de gauche, 58 P. À 60 P ou moins, elle ne compte pas.');
 });
 
@@ -61,8 +62,8 @@ test('267 (d) : le débit se lit sur trois secondes, quel que soit le pas des tr
 });
 
 test('267 (d) : les phrases, seules', () => {
-  assert.equal(ligneFin({ reste: 90, manque: 12, nom: '', bas: -1, presser: true }), 'Encore 0:09 : il te manque 12 P. Presse [Piller].'); assert.equal(ligneFin({ reste: 90, manque: 0, nom: '', bas: -1, presser: true }), '');
-  assert.equal(ligneBasse({ nom: 'colonie du bas', p: 66, sous: false, dans: 3 }), 'La plus basse : ta colonie du bas, 66 P. Sous 60 P dans 3 s.');
+  assert.equal(net(ligneFin({ reste: 90, manque: 12, nom: '', bas: -1, presser: true })), 'Encore 0:09 : il te manque 12 P. Presse [Piller].'); assert.equal(net(ligneFin({ reste: 90, manque: 0, nom: '', bas: -1, presser: true })), '');
+  assert.equal(net(ligneBasse({ nom: 'colonie du bas', p: 66, sous: false, dans: 3 })), 'La plus basse : ta colonie du bas, 66 P. Sous 60 P dans 3 s.');
 });
 
 test('267 (b) : à 0:00, ce qui manquait reste lisible pour la carte de fin, à l\'instant du jugement ; la ligne, elle, s\'en va', () => {
@@ -74,4 +75,8 @@ test('267 (d) : gagné, plus rien ne manque ; et entre deux jugements, une par s
   const F = suivi(), M = F.modele, g = vue(4810, 75, [60.4, 90]); g.objectifActe[OA_PROGRES] = 1000; F.trame(g); assert.deepEqual([M.manque, M.sous, M.texte], [0, false, '']);
   // (à 57,3 P au jugement du tic 4 860, il manque 5 P ; au tic 4 867, la colonie est à 55,9 P, et le progrès est encore celui du tic 4 860)
   const G = suivi(), v = vue(4860, 70, [80, 57.3]), w = vue(4867, 70, [80, 55.9]); w.objectifActe[OA_PROGRES] = v.objectifActe[OA_PROGRES]; G.trame(v); assert.equal(G.modele.manque, 5); G.trame(w); assert.deepEqual([G.modele.manque, G.modele.basse.p], [5, 55]);
+});
+
+test('267 (d) : vu à l\'écran, « il te manque 6 » en fin de ligne, « P. » à la suivante : un nombre ne se sépare pas de sa lettre', () => {
+  for (const t of [ligneFin({ reste: 90, manque: 12, nom: 'colonie du bas', bas: 57, presser: false }), ligneBasse({ nom: 'colonie du bas', p: 66, sous: false, dans: 3 }), causeFin({ manque: 8, sous: true, basse: { nom: 'colonie du bas', p: 57 } })]) assert.doesNotMatch(t, /\d [Ps]\b/, t);
 });

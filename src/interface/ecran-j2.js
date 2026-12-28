@@ -473,6 +473,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       creer('span', 'apercu', 'apercu', b).textContent = insecable(x.apercu);
       if (x.apercuEquilibre !== undefined) creer('span', 'apercu', 'equilibre', b).textContent = insecable(x.apercuEquilibre);
       b.setAttribute('data-tenu', x.tenu ? '1' : '0'); b.setAttribute('aria-pressed', x.tenu ? 'true' : 'false');
+      b.lireHud = lireReglage(x.texte, [x.apercu, x.apercuEquilibre].filter(t => t !== undefined).join(', '));   // (T3-6, 267 d) l'appui long lisait « Pillersans plafondaucun équilibre »
     }
     return b;
   }

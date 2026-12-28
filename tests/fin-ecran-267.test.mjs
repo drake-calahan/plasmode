@@ -4,10 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
-import { creerDocument, role, visible } from './aides/dom.mjs';
+import { chercher, creerDocument, role, visible } from './aides/dom.mjs';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerHud, disposition, feuilleDe, modeleHud } from '../src/interface/hud.js';
-import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
+import { carteFinLieuModele, creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { LIEUX_CAMPAGNE } from '../src/jeu/campagne.js';
 import { relever } from './aides/lexique.mjs';
 import { creerCamera, redimensionner } from '../src/interface/camera.js';
@@ -29,7 +29,7 @@ function ecran(vues, { lieuEcran = LIEU, taille = [1400, 966], etat = {} } = {})
   const document = creerDocument(), boutons = [], hud = creerHud({ document, racine: document.body, controle: { bouton: (...n) => { boutons.push(n); return true; } } }), d = hud.disposer(...taille, { j2: true, u1: true, portraitU1: true });
   const camera = creerCamera({ largeur: 114, hauteur: 114, j2: true }), r = creerRessenti(lieuEcran), sortie = {}; redimensionner(camera, ...taille); let m = null;
   for (const v of vues) { r.trame(v); m = modeleHud({ vue: v, etat, camera, disposition: d, notions: ['appel', 'retenue'], lieuEcran, venues: r.modele.venues, fin: r.modele.fin }, sortie); hud.image(m); }
-  return { m, p: m.bandeau.panneau, r: n => role(document.body, n), boutons, fin: r.modele.fin };
+  return { m, p: m.bandeau.panneau, r: n => role(document.body, n), boutons, fin: r.modele.fin, document, hud, camera, vue: vues.at(-1) };
 }
 
 test('267 (d) : la page donne à l\'écran l\'heure où la dernière minute s\'ouvre, et rien à un lieu qui n\'en a pas', () => {
@@ -85,4 +85,11 @@ test('267 (b) : le stock du dernier pouls, d\'un autre nombre, ne s\'écrit plus
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /ecranJ2\.fin\(\{ \.\.\.carte, .*stock: ressenti\.modele\.fin/, 'la page le passe à la carte');
   // (sans le suivi, la phrase du lieu, sans nombre : une partie reprise à sa carte)
   assert.match(carte('stockInsuffisant', null)[0], /^À 0:00, tu avais moins de \d+ P en stock\.$/); assert.match(carte('colonieSousSeuil', null)[0], /^À 0:00, une colonie/);
+});
+
+// (vu à l'écran : « Pillersans plafondaucun équilibre : pour presser, un toucher bref. »)
+test('267 (d) : tenir [Piller] du doigt le lit, avec ce qu\'il fait, en mots séparés ; il ne le presse pas', () => {
+  const e = ecran([vue(4800, 67.2, [80, 85])], { etat: { feuille: { genre: 'gisement', numero: 7 } } }), page = creerEcranJ2({ document: e.document, hud: e.hud.racine, controle: { bouton: () => true, etat: () => ({}) } }); page.disposer(1400, 966, { j2: true, u1: true });
+  page.image(e.m, e.vue, e.camera, {}); const dits = chercher(e.document.body, b => /^(cueillir|recolter|piller)$/.test(b.getAttribute?.('data-nom') ?? '')).map(b => net(b.lireHud));
+  assert.deepEqual(dits, ['Cueillir : ≤ 2 P par pouls, aucun équilibre. Pour choisir, un toucher bref.', 'Récolter : ≤ 4 P par pouls, aucun équilibre. Pour choisir, un toucher bref.', 'Piller : sans plafond, aucun équilibre. Pour choisir, un toucher bref.']);
 });
