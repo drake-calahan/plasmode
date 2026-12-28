@@ -57,8 +57,8 @@ test('241 a : un seul mot par épingle, le premier vrai de la table : coupé, pu
   const COUPE = { corps: [...bras(0), ...segment(63, 52, 70, 52)] }, FIN = { ordres: [ordre({ sans: 215 })] };
   // coupé : à la croix, et rien à l'épingle, même dans ses dix dernières secondes
   const q = page(t => ({ ...COUPE, ordres: [ordre({ sans: 215 + t - 300 })] }), 340); assert.deepEqual(marques(q), []); assert.deepEqual(q.signes.pose.filter(s => s.genre === 'brasCoupe').map(s => net(s.texte)), ['Bras coupé']);
-  // il s'éteint : avant tout autre mot, en orange, sans anneau
-  for (const [pas] of TABLE) { const [m, ...plus] = marques(page(t => ({ ...pas(t), ...(pas === DEUX ? { ordres: [ordre({ sans: 215 }), DEUX(t).ordres[1]] } : FIN) }), 300 + POULS)); assert.equal(plus.length, 0); assert.deepEqual([net(m.texte), m.nom, m.couleur], ['Appel s\'éteint : 8 s', 'mot', ORANGE]); }
+  // il s'éteint : avant tout autre mot, en orange, sans anneau. (Décision 278 a) derrière une autre épingle, son temps ne court pas : le mot reste « L'Appel 2 d'abord » ; forme d'avant : « Appel s'éteint : 8 s » là aussi
+  for (const [pas] of TABLE) { const [m, ...plus] = marques(page(t => ({ ...pas(t), ...(pas === DEUX ? { ordres: [ordre({ sans: 215 }), DEUX(t).ordres[1]] } : FIN) }), 300 + POULS)); assert.equal(plus.length, 0); assert.deepEqual([net(m.texte), m.nom, m.couleur], pas === DEUX ? ['L\'Appel 2 d\'abord', 'mot', OR] : ['Appel s\'éteint : 8 s', 'mot', ORANGE]); }
   // il s'use, sa voie fermée ou non, et une autre épingle prend le sucre : il s'use
   const deux = o => t => ({ ...DEUX(t), ...o(t) }); assert.deepEqual(mots(page(deux(USE), 400)), [['S\'use contre Azur', 3]]);
   assert.deepEqual(mots(page(deux(FERME), 400)), [['Bras bloqué', 3]]); assert.deepEqual(mots(page(DEUX, 400)), [['L\'Appel 2 d\'abord', 3]]);
@@ -105,7 +105,8 @@ test('241 a : « S\'use contre Azur » écrit tard s\'en va à l\'heure : une se
   const L = etats(t => ({ corps: bras(t < 312 ? 1 : 0), etrangers: barre(62) }), 400), R = suites(L).filter(q => q[0] !== null); assert.deepEqual(R[0], ['usure', 360]); assert.deepEqual(R[1], ['sucre', 312 + POULS]);
 });
 test('241 a : le mot ne clignote pas : le sucre et le tour d\'une autre se relaient d\'un tic à l\'autre, ou une voie s\'ouvre et se ferme, et le mot tient', () => {
-  const relais = etats(t => ({ epingles: [APPEL, AUTRE], ordres: [ordre({ servie: t % 3 === 0 ? 0 : 3 }), ordre({ servie: 20, tenues: Math.floor((t - 300) / 5) })] }), 480); assert.equal(suites(relais, 360).length, 1, JSON.stringify(suites(relais, 360))); assert.ok(['sucre', 'dabord'].includes(relais[360]), `${relais[360]}`);
+  // (décision 278 b) la marque de la logique vaut une seconde entière ; forme d'avant : le mot tenait aussi quand l'autre ne passait plus d'abord un tic sur trois
+  const relais = etats(t => ({ epingles: [APPEL, AUTRE], ordres: [ordre({ dabord: -5, servie: t % 3 === 0 ? 0 : 3 }), ordre({ servie: 20, tenues: Math.floor((t - 300) / 5) })] }), 480); assert.equal(suites(relais, 360).length, 1, JSON.stringify(suites(relais, 360))); assert.ok(['sucre', 'dabord'].includes(relais[360]), `${relais[360]}`);
   const voie = etats(t => ((t - 300) % 45 < 5 ? {} : FERME()), 520); assert.ok(suites(voie, 360).length <= 2, JSON.stringify(suites(voie, 360))); assert.equal(voie[520], 'sucre');
 });
 test('241 a : « L\'Appel 2 d\'abord » nomme l\'épingle, et non son rang : une autre levée, il suit son numéro ; elle levée, il se tait ou dit autre chose', () => {
