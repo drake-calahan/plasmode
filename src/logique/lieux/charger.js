@@ -26,7 +26,7 @@ import { poserGisement, poserLumiereLieu } from '../sol.js';
 import { poserColonie } from '../retenue.js';
 import { masquerTenir } from '../tenir.js';
 import { POUSSEE } from '../poussee.js';
-import { placerCoeur } from '../coeur.js';
+import { placerCoeur, PLAFONDS } from '../coeur.js';
 import { trier } from '../alea.js';
 import { appliquerReglage, REGLAGES } from '../parametres.js';
 import { configurerObservateur, verifierInterventions, tauxPerteAntibiotique } from '../observateur.js';
@@ -237,6 +237,10 @@ const SIEGES = Object.freeze(['breche', 'sansBreche']), RIPOSTE_MIN = 10, RIPOST
 // absente : 0, la marche d'avant ; les rivales gardent la leur.
 // (décision 230 c, lot T3-1) `coeurCourt`, 0 ou 1 : à 1, le cœur ordonné du joueur court et paie tant que son Trésor a de quoi payer un pas, et va gratuit et lent en dessous (coeur.js, coeurCourt) ;
 // absente : 0, l'affamé va gratuit et lent même Trésor plein.
+// (décision 266 a, lot T2b-22) `hater`, des centièmes de S par seconde : le prix de [Hâter] (hater.js) ; absente : la commande est fermée. (266 b) `tresorDepart`, des S entiers, au plus le
+// plafond du cœur de départ : ce que le joueur a au Trésor au premier tic ; absente : 0. Les rivales n'ont ni l'un ni l'autre.
+const HATER_MAX = 1000;
+const tresorPlein = d => (d.plafond !== undefined ? d.plafond[0] : PLAFONDS[d.acte < 3 ? d.acte : 3][0]);
 function verifierService(d) {
   if (d.service !== undefined && !SERVICES.includes(d.service)) throw new RangeError(`lieu : service ${JSON.stringify(d.service)} (« max » ou « relatif »)`);
   if (d.usure !== undefined) {
@@ -252,6 +256,8 @@ function verifierService(d) {
   if (d.riposte10 !== undefined && !(rivale && entier(d.riposte10) && d.riposte10 >= RIPOSTE_MIN && d.riposte10 <= RIPOSTE_MAX)) throw new RangeError(`lieu : riposte10 ${JSON.stringify(d.riposte10)} (des dixièmes, ${RIPOSTE_MIN} à ${RIPOSTE_MAX}, dans un lieu à objectif rivale)`);
   if (d.conduite !== undefined && !((d.conduite === 0 || d.conduite === 1) && Array.isArray(d.rivales) && d.rivales.length > 0)) throw new RangeError(`lieu : conduite ${JSON.stringify(d.conduite)} (0 ou 1, dans un lieu qui a une rivale)`);
   if (d.tresorMinJoueur !== undefined && !(entier(d.tresorMinJoueur) && d.tresorMinJoueur >= POUSSEE.tresorMin && d.tresorMinJoueur <= POUSSEE.quantite)) throw new RangeError(`lieu : tresorMinJoueur ${JSON.stringify(d.tresorMinJoueur)} (des S, un entier de ${POUSSEE.tresorMin} à ${POUSSEE.quantite})`);
+  if (d.hater !== undefined && !(entier(d.hater) && d.hater >= 1 && d.hater <= HATER_MAX)) throw new RangeError(`lieu : hater ${JSON.stringify(d.hater)} (des centièmes de S par seconde, un entier de 1 à ${HATER_MAX})`);
+  if (d.tresorDepart !== undefined && !(entier(d.tresorDepart) && d.tresorDepart >= 1 && d.tresorDepart <= tresorPlein(d))) throw new RangeError(`lieu : tresorDepart ${JSON.stringify(d.tresorDepart)} (des S, un entier de 1 à ${tresorPlein(d)}, le plafond du cœur de départ)`);
   if (d.pousseChoisie !== undefined && d.pousseChoisie !== 0 && d.pousseChoisie !== 1) throw new RangeError(`lieu : pousseChoisie ${JSON.stringify(d.pousseChoisie)} (0 ou 1)`);
   if (d.coeurFixe !== undefined && d.coeurFixe !== 0 && d.coeurFixe !== 1) throw new RangeError(`lieu : coeurFixe ${JSON.stringify(d.coeurFixe)} (0 ou 1)`);
   if (d.coeurCourt !== undefined && d.coeurCourt !== 0 && d.coeurCourt !== 1) throw new RangeError(`lieu : coeurCourt ${JSON.stringify(d.coeurCourt)} (0 ou 1)`);
@@ -570,6 +576,9 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.conduite === 1) L.departJoueur = { x: d.depart.x, y: d.depart.y };
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne
   if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur = d.tresorMinJoueur;
+  // le prix de [Hâter] (décision 266 a ; hater.js) : posé seulement si le lieu le donne ; et le Trésor du premier tic (266 b)
+  if (d.hater !== undefined) L.hater = d.hater;
+  if (d.tresorDepart !== undefined) monde.organismes[1].etat.coeurs[0].tresor[0] = d.tresorDepart;
   // pousser seul (décision 154 a ; pointes.js, porteeSeule) : posé seulement si le lieu le donne
   if (d.pousseChoisie !== undefined) L.pousseChoisie = d.pousseChoisie;
   // le cœur du joueur en place (décision 155 c ; coeur.js, coeurFixe) : posé seulement si le lieu le donne

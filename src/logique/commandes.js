@@ -15,6 +15,7 @@ import { vouerSite, basculerSphincter } from './organes/vouer.js';
 import { refaireOrganes } from './organes/sites-organe.js';
 import { couperSegment, projectionCoeur, COEUR_ARRETANT, couperEtranger, cicatriser } from './coupe.js';
 import { pousser as pousserRegle } from './poussee.js';
+import { hater } from './hater.js';
 import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
 import { coeurVise, noterVisee } from './viser-coeur.js';
@@ -76,6 +77,8 @@ export const COMMANDES = Object.freeze({
   vouer: 16, fermer: 17, ouvrir: 18,
   // sprint S1 (docs/v2/s1/SPEC.md § 2.2) : l'épingle « d'abord »
   prioriser: 19,
+  // décision 266 du J3 (lot T2b-22) : [Hâter]
+  hater: 20,
 });
 /**
  * Les notions qu'un lieu du J1 peut ouvrir (§ 3.4) : appel (appeler, remplacer, rappeler), coupe (couper, scènes d'essai),
@@ -650,4 +653,5 @@ export function installerCommandes(monde) {
   executeur(monde, 'fermer', fermer);
   executeur(monde, 'ouvrir', ouvrir);
   executeur(monde, 'prioriser', prioriser);
+  executeur(monde, 'hater', hater);
 }
