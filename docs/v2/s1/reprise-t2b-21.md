@@ -20,7 +20,8 @@ Rien n'est commencé, rien n'est décidé. Cette page dit où reprendre. Décisi
 
 - Ces trois lignes n'ont ni le même code ni les mêmes graines : 35 ne dit pas que la borne de 20 passerait aujourd'hui.
 - Un S de plus au début aide surtout le joueur qui ne coupe pas (T2b-22 : 21 ± 11 avec 8 S au départ). Tout cadeau donné à tous réduit donc l'écart. C'est une lecture, pas une preuve.
-- Le jugement de T2b-22 sur 5101 à 5200 est dans `lot-t2b-22.md`.
+- **T2b-22 est à reprendre avec ce lot** (277 d). Son jugement, sur 5101 à 5200, est manqué : le raid seul gagne 64 parties sur 100, borne 60 (48 sans [Hâter]). L'écart de la Lame y est de 13 sur 100, avec et sans lui. Nombres : `lot-t2b-22.md`, § 4. Ces graines sont lues : il en faudra d'autres.
+- Ce qui fait monter le raid est sans doute la plaie hâtée : 3 815 hâtes sur 3 901. À vérifier en premier.
 
 ## Où c'est dans le code
 

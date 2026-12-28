@@ -2,7 +2,7 @@
 
 Deux joueurs neufs de Premier contact avaient un Trésor plein et aucun Appel libre : ils attendaient. Ce lot leur donne un achat : **[Hâter]**, qui paie en S pour finir plus tôt un compte à rebours. Il fait aussi dire vrai au bouton [Poussée].
 
-@@ISSUE@@
+**Issue : le jugement est manqué, le lot ne sort pas** (277 d). Une borne sur quatorze casse : le raid seul gagne 64 parties sur 100, il en fallait 60 au plus. Rien n'a été retouché après la lecture, ni règle, ni borne, ni graine. La branche `claude/t2b-22` est rangée, finie et essayée, à reprendre avec T2b-21 et à juger avec lui. Les graines 5101 à 5200 sont lues.
 
 ## 1. La règle
 
@@ -44,9 +44,11 @@ Le bouton s'allumait et la règle refusait. La trame porte maintenant la répons
 
 ## 4. Les parties
 
-Dix-huit joueurs simulés, par paires, contre v2 (d4fdbbe8). Le joueur qui hâte lit l'écran : sans Appel libre et avec un geste en tête, il hâte celui qui revient le plus tôt, ou la plaie qui ferme son bras.
+Dix-huit joueurs simulés, par paires, contre v2. Le joueur qui hâte lit l'écran : sans Appel libre et avec un geste en tête, il hâte celui qui revient le plus tôt, ou la plaie qui ferme son bras.
 
 ### Pour voir que rien ne casse, 5001 à 5100
+
+Contre v2 (d4fdbbe8).
 
 | gagnées sur 100 | v2 | le lot | par paires |
 |---|---|---|---|
@@ -76,16 +78,59 @@ Dix-huit joueurs simulés, par paires, contre v2 (d4fdbbe8). Le joueur qui hâte
 
 ### Le jugement, 5101 à 5200, lu une fois
 
-@@JUGEMENT@@
+Contre v2 (c2386c43), sur le code réuni avec elle.
+
+| gagnées sur 100 | v2 | le lot | par paires |
+|---|---|---|---|
+| `complet` | 87 | 89 | +5 −3 |
+| … sans la Lame | 74 | 76 | +10 −8 |
+| … sans aller au cœur | 54 | 59 | +10 −5 |
+| … sans la seconde prise | 61 | 67 | +15 −9 |
+| `ordresEtat`, qui suit tout l'écran | 60 | 67 | +15 −8 |
+| `ordres`, qui pare | 49 | 53 | +10 −6 |
+| le raid | 48 | 64 | +22 −6 |
+| `vivres` | 36 | 40 | +9 −5 |
+| `trancher` | 17 | 17 | +8 −8 |
+| `assaut` | 12 | 18 | +9 −3 |
+| `assaut` qui suit l'écran | 46 | 43 | +14 −17 |
+| `trancher` qui suit | 32 | 35 | +11 −8 |
+| un flocon à la fois | 53 | 50 | +6 −9 |
+| le centre d'abord | 50 | 45 | +12 −17 |
+| attendre | 1 | 1 | +0 −0 |
+| attendre, trois Appels | 7 | 6 | +0 −1 |
+| attendre, qui suit | 1 | 1 | +0 −0 |
+| attendre, trois Appels, qui suit | 9 | 8 | +1 −2 |
+
+| borne | lu | |
+|---|---|---|
+| chaque plan seul, 60 au plus | **le raid : 64** ; le plus haut des huit autres : 53 | **manquée** |
+| `complet`, 80 au moins | 89 | tient |
+| attendre, 10 au plus | 1 | tient |
+| écart de la Lame, 10 au moins | 13 (+15 −2), v2 : 13 (+19 −6) | tient ; que [Hâter] ne le réduise pas reste non démontré |
+| `complet` sur `ordresEtat`, 10 au moins | 22 (+26 −4) | tient |
+| [Hâter] d'une rivale, zéro | 0 sur 1 800 parties | tient |
+
+- **Le raid seul gagne trop** : 48 sur v2, 64 ici, par paires +22 −6. L'écart de la borne est de quatre parties, celui avec v2 est net.
+- Sur les 1 800 paires : 697 gagnées, puis 739 (+157 −115).
+- 2,2 hâtes par partie, 25,5 S ; 3 815 plaies sur 3 901 hâtes.
+- Au réglage, le raid faisait 55. À 0,5 S par seconde, avant le jugement, il cassait déjà, et sans hâter les plaies il ne cassait pas. La plaie hâtée est donc la première piste ; ici, ce n'est pas démontré.
+- Une première série de jugement, lancée contre une v2 qui venait de bouger, a été annulée avant la première partie. Aucune graine n'y a été lue.
 
 ## 5. Coût, essais, mutations
 
-@@COUT@@
+- **Le tic en mêlée**, contre v2, au banc, deux mesures à chaque fois : ×1,040 et ×1,036 avant la réunion avec c2386c43 ; ×1,089 et ×1,068 après, pour une borne à 1,10. `src/logique` est le même aux deux mesures : l'écart entre elles ne vient pas de la règle. La marge est mince. En moyenne, ×1,02 au plus. La lecture de la trame ne change pas.
+- **Suite entière** au banc, sur l'état réuni : 5 738 essais, 5 717 passent. Les 21 autres sont connus : six dettes admises, et quinze que le clone peu profond du banc fait échouer.
+- **Trois défauts trouvés par la suite et corrigés** : un essai disait encore 8 S au départ, un autre attendait la liste des fichiers qui lisent le sol d'une plaie, et la mutation G2 survivait depuis que le Trésor part de 0.
+- **Mutations** : `tools/sondes/mutations-t2b22.mjs`, 111, toutes prises. Relevé : `releves/t2b22-mutations.jsonl`. Toutes les tables des autres lots se lisent encore.
+- **Un essai de T2b-26 suit** : une plaie que ton corps touche a sa fiche, le « sol nu » qu'il compare n'en a donc pas ; forme d'avant citée.
+- Parties du jugement et du réglage : `releves/t2b22-jugement.jsonl` et `t2b22-reglage.jsonl`.
 
 ## 6. Ce qui reste ouvert
 
 - **Le Trésor plein et rien à acheter** : au réglage, il reste plein environ la moitié du temps. [Hâter] ne règle pas cela (266 g).
-- **Deux joueurs neufs** doivent encore y jouer : rien ici ne dit ce qu'un humain en fait.
+- **Aucun joueur neuf** n'y a joué : rien ici ne dit ce qu'un humain en fait.
+- **Le raid à 64** : à régler avec T2b-21, sur d'autres graines de jugement.
+- **[Poussée] dit vrai** (§ 3) est mêlé à cette branche : il ne dépend pas de [Hâter] et pourrait sortir seul. À décider.
 - **La fiche d'une plaie suit T2b-25 et T2b-26** (dans v2, c2386c43) : [Appel ici] y passe par leur règle, en premier, et gris quand la règle le refuserait.
 - **Le champ de trame 62** est réservé à Carmin (T3-6) : la table saute de 61 à 63 jusque-là.
 - **Le joueur simulé qui hâte** (`hater-266.mjs` et le banc) est hors du dépôt : `travail/t2b/t2b-22/scripts/` du dossier du projet.
