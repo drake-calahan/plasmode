@@ -59,7 +59,7 @@ export function refusPoussee(vue, numero, seuil = 5) {
   if (b < 0 || !attire(vue, b)) return JAMAIS;
   if (relierPlein(vue, b)) return REFUS_ECRAN.plein;   // (165) la règle la refuse (182 b), et dit que le bras y est déjà
   // (décision 266 c) la réponse de la règle même, par épingle (champ 63). Forme d'avant : ce qui suit seul, qui ne savait pas le chemin ; Trésor plein, 88 Poussées offertes sur 100 se refusaient
-  const d = b / EP_LARGEUR * PD_LARGEUR; if (vue.refusPoussees[d + PD_RAISON] !== 0) return vue.refusPoussees[d + PD_RAISON]; if (vue.refusPoussees[d + PD_DETAIL] > 0) return 0;
+  const d = b / EP_LARGEUR * PD_LARGEUR, P = vue.refusPoussees; if (P !== undefined && P[d + PD_RAISON] !== 0) return P[d + PD_RAISON]; if (P !== undefined && P[d + PD_DETAIL] > 0) return 0;
   // (sans réponse : ce que l'écran en lit seul)
   if (vue.jetons[JE_LIBRES] <= 0) return RAISONS.aucunJeton;
   for (let r = 0; r < PO_LIGNES; r++) if (vue.poussees[r * PO_LARGEUR + PO_ORG] === JOUEUR && vue.poussees[r * PO_LARGEUR + PO_FIN] > vue.tic) return RAISONS.verrou;
@@ -73,7 +73,7 @@ export function refusPoussee(vue, numero, seuil = 5) {
 }
 
 /** (266 c) Ce que le refus de la règle précise pour l'épingle `numero` : le tic où la plaie se ferme, ou la rivale qui bouche ; 0 sans. */
-export function detailPoussee(vue, numero) { const b = ligneDe(vue, numero), d = b / EP_LARGEUR * PD_LARGEUR; return b < 0 || vue.refusPoussees[d + PD_RAISON] === 0 ? 0 : vue.refusPoussees[d + PD_DETAIL]; }
+export function detailPoussee(vue, numero) { const b = ligneDe(vue, numero), d = b / EP_LARGEUR * PD_LARGEUR; return b < 0 || vue.refusPoussees === undefined || vue.refusPoussees[d + PD_RAISON] === 0 ? 0 : vue.refusPoussees[d + PD_DETAIL]; }
 
 /** Une épingle posée peut-elle recevoir une Poussée maintenant ? (la ligne « Trésor plein : dépense-le ») */
 export function pousseePossible(vue, seuil = 5) {

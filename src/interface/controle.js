@@ -110,6 +110,7 @@ import { brancheMorte, partTouchee } from './branche.js';
 import { lireBras, lireRetrait } from './retrait.js';
 import { coupeAnnoncee, parade, paradeTracee, seTranche } from './parer.js';
 import { nomDuBouton } from './appui-bouton.js';
+import { GARDE_HATE, offreHate } from './hater.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, detailPoussee, refusTenir, autreCorps, coupeDuTrait, segmentCoupe, traitALaPortee } from './offre.js';
 import { appelerIci, jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, menaceArrivee, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
@@ -2273,6 +2274,8 @@ export function creerControle({
     reglages = { ...reglages, [p]: t }; reglagesTic = Math.max(0, ticVu);
     return true;
   }
+  // (266 d) le tic du dernier [Hâter] parti : un second appui, avant que son effet se lise, ne prend rien, et ne paie pas non plus l'Appel d'après, que le bouton montre déjà
+  let hateAu = -1; const HATE = {}, hateParti = () => hateAu >= 0 && vue !== null && vue.tic >= hateAu && vue.tic < hateAu + GARDE_HATE;
   // (J2) Les boutons du § 5.4 et du § 6.2 : rend vrai ou faux s'il a tranché, undefined pour laisser faire le J1.
   function boutonJ2(nom, k, t) {
     switch (nom) {
@@ -2293,6 +2296,14 @@ export function creerControle({
         if (feuille && feuille.genre === 'pouls') { feuille = feuilleGardee; feuilleGardee = null; }
         else { feuilleGardee = feuille !== null && feuille.genre === 'troc' ? feuille : null; feuille = { genre: 'pouls', puces: [] }; }
         return true;
+      // (décision 266 d) [Hâter] l'Appel qui revient : ce que le bouton dit est ce qui part, `s` ; la règle ne prend jamais plus. Un aperçu ouvert se ferme : son prix ne serait plus vrai
+      case 'hater': {
+        const o = pioche || vue === null || hateParti() ? null : offreHate(vue, HATE); if (o === null) return false;
+        if (o.s === 0) return refuserIci(COMMANDES.hater, RAISONS.tresorVide);
+        if (fantome) annuler();
+        if (!soumettre({ type: 'hater', jeton: o.jeton, s: o.s })) return false;
+        hateAu = vue.tic; return true;
+      }
       // (décision 254 c, 2) le conseil de l'Objectif mène à son bouton : le panneau Pouls s'ouvre, l'aperçu en cours s'en va ; déjà ouvert, il le reste
       case 'conseilGarde':
         if (!ouverte('garde')) return false;
@@ -2795,7 +2806,7 @@ export function creerControle({
       message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : envoye !== null ? { cle: 'acteDu', type: envoye.type } : null, envoye, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
-      arme, coeurCourt, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), autreCorps: offreCoupe()?.autre ?? null, sansAppel: offreCoupe()?.sansAppel === true, renvoient: quiRenvoient(), jusquici, arrete, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, reglagesTenus, verrous, enVol, surCoeurAzur, surObjectif };
+      arme, coeurCourt, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), autreCorps: offreCoupe()?.autre ?? null, sansAppel: offreCoupe()?.sansAppel === true, renvoient: quiRenvoient(), jusquici, arrete, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, reglagesTenus, verrous, enVol, hate: hateParti(), surCoeurAzur, surObjectif };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche

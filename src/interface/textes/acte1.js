@@ -12,6 +12,7 @@ import { duree } from './eveil.js';
 import { nomStructure, PAGE_JOUR_1 } from './eveil.js';
 import { TYPES_STRUCTURE } from '../lecteur-trame.js';
 import { paradeAnnonce } from './parades.js';
+import { HATER } from './hater.js';
 
 const gele = o => Object.freeze(o);
 
@@ -27,6 +28,7 @@ export const signeEntier = n => { const r = Math.round(n); return r > 0 ? `+ ${r
 
 /** Les boutons des actes et des écrans du J2 (Commandes et boutons du lexique ; « Poussée ici » et les noms provisoires). */
 export const BOUTONS = gele({
+  hater: HATER,   // (décision 266 d) là où l'écran compte un Appel qui revient
   retracter: 'Rétracter', trancher: 'Trancher', lever: 'Lever', poussee: 'Poussée ici',
   // (lot I5-carmin-b, décision 145 h, voie P2) [Remplacer] sur la feuille de l'épingle
   // (sprint S1, lot S1-1b, § 3.2) [Tenir] sur la feuille de l'épingle

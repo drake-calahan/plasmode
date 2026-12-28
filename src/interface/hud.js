@@ -78,6 +78,8 @@ import { ligneForme } from './formes.js';
 import { conseilDe } from './conseil.js';
 import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCorps, coeurCoupe, auDelaApercu, coeurRepu, coeurCache, estReste, resteUse, lireTresor, seuleRivale } from './vue-ecran.js';
+import { offreHate } from './hater.js';
+import { compteHater, etiquetteHater, HATER, prixHater } from './textes/hater.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, detailPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { lireRetrait } from './retrait.js';
 import { appelDuSol, refusCouvert, soucheDe, surSonCoeur, PORTEE_COEUR } from './visee.js';
@@ -514,6 +516,8 @@ const DELIE = memoire((n, x) => delie(n, x)), DELIE_PORTRAIT = memoire((n, x) =>
 // (décision 194 a) `sens` : ce que fait le Trésor (SENS_TRESOR de textes/gain.js), 0 : ne rien en dire (249 c, 2 : au portrait aussi, avec son nom)
 const TRESOR = memoire((t, plafond, sens) => ligneTresor(tresor(t, plafond), sens, true));
 const DECOMPTE = tableEntiers(k => decompteVerrou(10 * k), 6), ANNONCE = decompteVerrou(60);
+// (décision 266 d) [Hâter], par ce qu'il montre : des secondes et des S entiers
+const COMPTE_HATE = memoire(compteHater), PRIX_HATE = memoire(prixHater), DIT_HATE = memoire(etiquetteHater);
 // (décision 160 f) le même quand ce jeton porte déjà un Appel ([Remplacer]) : il ne se libère pas, il se pose
 const DECOMPTE_POSE = tableEntiers(k => decomptePose(10 * k), 6), ANNONCE_POSE = decomptePose(60);
 const OBJECTIF = memoire((progres, cible) => objectifAbrege({ progres, cible, resteTics: 0 })[0]);
@@ -2724,7 +2728,7 @@ function travailHud(m) {
 const nouveauModele = () => ({
   bandeau: { addition: '', alterne: null, tresor: null, sens: 0, ouVa: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
   temps: { pause: false, vitesse: '' }, passer: false, lentille: { active: false, texte: ETIQUETTES.lentille },
-  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null, propose: null, objectifVif: null, gain: null,
+  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null, propose: null, objectifVif: null, gain: null, hater: null,
 });
 /**
  * (Lot U1b, U1-8) Un toucher sur la légende repliée la rouvre : elle reste dépliée DUREE_LEGENDE secondes de plus, à
@@ -2983,6 +2987,7 @@ function largeurEconomie(ec, e, l, serre = false) {
   if (ec.cause) w = Math.max(w, (longueur(ec.cause) + (ec.causeOu ? 2 : 0)) * 7 * e);
   if (ec.tresor) w = Math.max(w, longueur(ec.tresor) * s + (senSansJauge(ec.sens) ? 0 : 6 + JAUGE_TRESOR * e));
   if (ec.stockP) w = Math.max(w, (longueur(ec.stockP) + (ec.pourri ? longueur(ec.pourri) : 0)) * s + 8);
+  if (ec.hater) w = Math.max(w, longueur(ec.hater.texte) * s + 20 * e, (longueur(ec.hater.prix) + 7) * s + 28 * e);   // (266 d) ses deux lignes, sa marge et son bord
   if (ec.puces && ec.puces.delie) w = Math.max(w, (4 + longueur(ec.puces.delie)) * s + 22);   // ses deux signes, « ◌ » et « › »
   return Math.max(l, LARGEUR_ECONOMIE * e, w + 24 * e + 2);
 }
@@ -2999,7 +3004,8 @@ function hauteurEconomie(ec, e, serre = false) {
   const large = serre ? TEXTE_SERRE : LIGNE_ETAT;
   if (ec.plein) n += Math.ceil(longueur(ec.plein) * 7.4 / large);
   if (ec.corps) n += Math.ceil(longueur(ec.corps) * 7.4 / large);
-  return (24 + (serre ? 17 : 19) * n + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
+  if (serre && ec.hater) n += enPlus(longueur(ec.hater.texte) * 7.4, TEXTE_SERRE - 20);
+  return (24 + (ec.hater ? 52 : 0) + (serre ? 17 : 19) * n + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
 }
 // (corrections d'u1d, M1 de contre-u1d.md ; décision 127 a) le poids d'un px² de panneau fixe : plus que tout le reste
 // qu'une bulle peut couvrir (le point ×100 sur 24 × 24 px × e², les épingles), pour qu'une place qui coupe un panneau ne
@@ -3095,6 +3101,13 @@ function zonesBulle(d, fantome, refus, ouvert, t, haut, puces, datees, legende, 
 const AUCUNE_PUCE = Object.freeze([]);
 const AUCUNE_LEGENDE = Object.freeze([]);
 
+// (décision 266 d) [Hâter], tant qu'un de tes Appels revient, au Trésor de qui le lieu le permet : il prend la place du compte, qu'il porte avec ce qu'il ôte et ce qu'il prend. `parti` : pressé à l'instant.
+function haterDans(vue, m, t, parti) {
+  const o = m.hater = offreHate(vue, t.hater ??= { jeton: -1, fin: -1, s: 0, avant: 0, apres: 0, entier: false, pose: false, inactif: false, texte: '', prix: '', dit: '' }), ec = m.bandeau.economie;
+  if (ec !== null) ec.hater = o; if (o === null) return;
+  o.inactif = o.s === 0 || parti; o.texte = COMPTE_HATE(o.avant, o.apres, o.pose); o.prix = PRIX_HATE(o.s, o.entier); o.dit = DIT_HATE(o.avant, o.apres, o.pose, o.s); m.bandeau.decompte = null;
+}
+
 /**
  * Ce que l'écran montre à une image. Entrées : `vue` (la dernière trame lue), `etat` (controle.etat()), `ligne`
  * (carnet.ligne()), `temps` (secondes d'affichage), `vitesse` (`{ choisie, effective }`, vitesseAffichee de l'horloge),
@@ -3112,6 +3125,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   bandeauDans(vue, d.portrait, m.bandeau, e.enVol | 0, gain !== null ? gain.tresor : 0);
+  haterDans(vue, m, t, e.hate === true);
   acte2Dans(vue, e.nutriment | 0, d.portrait, d.places, m.bandeau);   // (J3, § 2.1) le bandeau à K ≥ 2
   // (sprint S1, lot S1-1d, § 3.3 point 4) le trésor plein depuis au moins 2 pouls : par quels gestes ouverts le dépenser
   // (décision 155 d : la Poussée n'y est nommée que si une épingle posée peut la recevoir ; forme d'avant : la notion ouverte)
@@ -3473,6 +3487,11 @@ export const STYLE = `
 .hud .jeton[data-etat="libre"] { background: currentColor; }
 .hud .jeton[data-etat="verrou"] { opacity: 0.65; background: linear-gradient(to top right, transparent 42%, currentColor 42%, currentColor 58%, transparent 58%); }
 .hud .decompte { display: block; }
+/* (décision 266 d) [Hâter] : son nom et son prix, puis le compte, avant et après ; 44 px au moins sous le doigt */
+.hud .hater { pointer-events: auto; cursor: pointer; touch-action: manipulation; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; width: 100%; min-height: 44px; margin-top: 4px; padding: calc(4px * var(--e, 1)) calc(9px * var(--e, 1)); font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); text-align: left; white-space: normal; border-color: rgba(255, 210, 122, 0.6); }
+.hud .hater[hidden] { display: none; }
+.hud .hater .nom { font-weight: 700; color: #ffd27a; } .hud .hater .prix { text-align: right; font-weight: 700; } .hud .hater .compte { grid-column: 1 / -1; }
+.hud .hater[data-inactif="1"] { border-style: dashed; border-color: rgba(236, 229, 208, 0.3); background: transparent; } .hud .hater[data-inactif="1"] .nom, .hud .hater[data-inactif="1"] .prix { color: #a39c88; }
 .hud .coin { font-size: var(--t, 14px); letter-spacing: -0.2px; }
 .hud .nutriment { position: absolute; box-sizing: border-box; min-width: 48px; min-height: 40px; font-size: 14px; }
 .hud .nutriment[data-ton="hausse"] { color: #9be8b0; } .hud .nutriment[data-ton="baisse"] { color: #ff9a86; }
@@ -3764,6 +3783,10 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const ecJauge = creer('span', 'jaugeTresor', 'economie-jauge', ecTresor), ecJaugePleine = creer('span', null, null, ecJauge);
   const ecAppels = creer('div', 'ligne', 'economie-appels', economie), ecAppelsTexte = creer('span', null, 'economie-appels-texte', ecAppels);
   const ecJetons = creer('span', 'jetons', 'economie-jetons', ecAppels), ecDecompte = creer('span', 'decompte', 'economie-decompte', ecAppels);
+  // (décision 266 d) [Hâter], sous les Appels, là où leur compte s'écrivait ; au portrait, sous l'Objectif (disposer) : le panneau le tient, et rien de la carte ne s'écrit dessous. Le presser n'ouvre pas ce qui le porte
+  const hateurB = bouton('hater', 'hater', economie, '', () => controle.bouton('hater')); hateurB.hidden = true;
+  for (const type of ['pointerdown', 'click']) hateurB.addEventListener(type, ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); });
+  creer('span', 'nom', null, hateurB).textContent = HATER; const hateurPrix = creer('span', 'prix', null, hateurB), hateurCompte = creer('span', 'compte', null, hateurB);
   // (sprint S1, lot S1-1d, § 3.3 point 4) le P du corps et celui que le dernier pouls a perdu ; le trésor plein
   const ecStock = creer('div', 'ligne', 'economie-stock', economie), ecStockP = creer('span', null, 'economie-stock-p', ecStock), ecPourri = creer('span', 'pourri', 'economie-pourri', ecStock);
   const ecPlein = creer('div', 'plein', 'economie-plein', economie);
@@ -3880,6 +3903,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     // (lot U1d, U1-13) la ligne en mots des cartes et des crans : 16 px à l'échelle
     variable('--t-mots', px(aEchelle(16, T.e)));
     placer(additionB, P.addition); placer(alterne, P.alterne); placer(tresorP, P.tresor); placer(objectif, P.objectif);
+    if (d.u1 && hateurB.parentNode !== economie) economie.insertBefore(hateurB, ecStock); else if (!d.u1 && hateurB.parentNode !== objectif) objectif.appendChild(hateurB);   // (266 d)
     // (lot U1b, U1-5) l'Économie ancrée à droite, à sa largeur la plus petite (le contenu l'élargit vers la gauche)
     const ce = d.u1 ? 'place economie u1' : 'place economie';
     if (economie.className !== ce) economie.className = ce;
@@ -4028,6 +4052,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       const corps = m.etatCorps ?? null;
       poser(ecEtat, corps === null ? null : corps.texte); montrer(ecEtat, corps !== null);
     } else montrer(additionB, true);
+    const ht = m.hater ?? null; montrer(hateurB, ht !== null);   // (décision 266 d)
+    if (ht !== null) { poser(hateurPrix, ht.prix); poser(hateurCompte, ht.texte); attribut(hateurB, 'aria-label', ht.dit); attribut(hateurB, 'data-inactif', ht.inactif ? '1' : '0'); attribut(hateurB, 'aria-disabled', ht.inactif ? 'true' : 'false'); }
     liste(jetonsP, b.jetons, memesTextes, copieTextes, fabriquerJetons);
     poser(decompte, b.decompte); montrer(decompte, b.decompte !== null);
     // (J3, § 2.1) le bandeau à K ≥ 2
@@ -4071,7 +4097,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     const vif = pan === null && b.objectif ? m.objectifVif ?? null : null;   // (S1-2c2, 164 h) la condition vivante du portrait, et sa barre
     poser(objectif1, vif !== null ? vif.texte : pan === null && b.objectif ? b.objectif[0] : ''); poser(objectif2, pan === null && b.objectif ? b.objectif[1] : '');
     montrer(objectif1, pan === null); montrer(objectif2, pan === null);
-    montrer(objectif, pan !== null || b.objectif !== null);
+    montrer(objectif, pan !== null || b.objectif !== null || (ht !== null && !d.u1));
     panneauObjectif(pan, m.objectifCourt ?? null, m.objectifPlie);
     attribut(objectif, 'data-vif', vif !== null ? '1' : '0'); attribut(objectif, 'data-alerte', vif !== null && vif.alerte ? '1' : '0');
     if (vif !== null) { montrer(obBarre, true); remplirBarre(vif.progres); }

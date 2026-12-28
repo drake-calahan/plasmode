@@ -20,6 +20,7 @@ import {
   ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, TOUT_AU_BORD, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
 } from './textes/gain.js';
+import { TRESOR_HATE } from './textes/hater.js';
 
 /** Une cause reste écrite TENUE pouls au moins, puis jusqu'à ce que le gain remonte, ou PLAFOND pouls après la dernière chute ; une hausse, TENUE pouls, et pas un de plus que le gain ne monte. (Décision 199 a, 1)
  * Une cause plus lourde n'attend pas, ni ce que fait une rivale ou l'observateur (PREND). Forme d'avant : toute autre cause attendait TENUE pouls ; Azur coupait, et la ligne disait « maigrissent : − 2 S ». */
@@ -50,7 +51,7 @@ const AUCUN = Object.freeze({ e: 0, texte: '' }), etatGain = (e, cellules = 0) =
 export const dansLeSens = (c, e) => c === null || (c.hausse ? e < ETATS_GAIN.tient : c.famille === FA.entretien ? e === ETATS_GAIN.grandit || e === ETATS_GAIN.epaissit : e > ETATS_GAIN.tient);
 
 const releve = () => ({
-  p: -9, bon: false, frappe: false, s: 0, net: 0, n: 0, m: 0, tresor: 0, tresors: 0, veines: 0, tissu: 0, phi: 0, pompe: 0, combat: 0, cede: 0, usure: 0, part: new Float64Array(NF), termes: [0, 0, 0, 0],
+  p: -9, bon: false, frappe: false, hate: 0, s: 0, net: 0, n: 0, m: 0, tresor: 0, tresors: 0, veines: 0, tissu: 0, phi: 0, pompe: 0, combat: 0, cede: 0, usure: 0, part: new Float64Array(NF), termes: [0, 0, 0, 0],
   miennes: new Int32Array(CG_NB_FLOCONS), nourries: new Int32Array(CG_NB_FLOCONS), rivales: new Int32Array(CG_NB_FLOCONS), coupees: new Int32Array(CG_NB_FLOCONS), reste: new Float64Array(CG_NB_FLOCONS),
 });
 
@@ -63,11 +64,11 @@ export function creerGain({ flocons: lieu = null } = {}) {
   const modele = { texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 0 }, duDepart = lieu?.find(f => f.depart)?.numero ?? VIDE;
   let R = [releve(), releve(), releve()], dernier = -1, depart = duDepart, vus = 0, masses = new Float32Array(0), fonte = new Float32Array(0), usees = new Float32Array(0), dit = null, etat = AUCUN, enTete = 0, bouts = new Int32Array(0), tourBouts = 0;   // fonte, usees : ce que chaque case du joueur a perdu, de faim et au contact, depuis le début du pouls ; enTete : les lignes que la cause a en tête de la feuille ; bouts : les cases du dernier fragment vu coupé, marquées tourBouts
   const ordonnes = new Set(), epingles = new Set(), secteurs = new Float64Array(8);
-  let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0, frappe = false, paye = 0, pousse = false;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls ; frappe : ce pouls finit sur un prélèvement, ou sur une carte exprimée ; paye, pousse : ce que ta Poussée a payé, à la trame d'avant, et si elle a payé dans ce pouls
+  let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0, frappe = false, paye = 0, pousse = false, hate = 0;   // hate : ce que [Hâter] a pris dans ce pouls ; phi : la plus haute concentration de la cellule du cœur, dans le pouls ; frappe : ce pouls finit sur un prélèvement, ou sur une carte exprimée ; paye, pousse : ce que ta Poussée a payé, à la trame d'avant, et si elle a payé dans ce pouls
 
   function remettre() {
     for (const r of R) r.p = -9;
-    dernier = -1; depart = duDepart; vus = 0; dit = null; etat = AUCUN; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; paye = 0; pousse = false; masses.fill(0); fonte.fill(0); usees.fill(0); bouts.fill(0); tourBouts = 0;
+    dernier = -1; depart = duDepart; vus = 0; dit = null; etat = AUCUN; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; paye = 0; pousse = false; hate = 0; masses.fill(0); fonte.fill(0); usees.fill(0); bouts.fill(0); tourBouts = 0;
     modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
   }
   const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
@@ -149,6 +150,7 @@ export function creerGain({ flocons: lieu = null } = {}) {
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE];
       if ((type === EVENEMENTS.intervention && E[b + EV_A1] === GENRES_ANNONCE.prelevement) || (type === EVENEMENTS.expression && E[b + EV_A1] === JOUEUR)) frappe = true;
+      else if (type === EVENEMENTS.hate) hate += E[b + EV_A3];   // (266) le joueur seul hâte
       else if (type === EVENEMENTS.coupe && E[b + EV_A1] !== JOUEUR) coupeur |= 1 << E[b + EV_A1];
       else if (type === EVENEMENTS.rupture && E[b + EV_A1] === JOUEUR) {
         const i = E[b + EV_A2], c = { x: i % W, y: (i - i % W) / W };
@@ -191,7 +193,7 @@ export function creerGain({ flocons: lieu = null } = {}) {
   function relever(vue, p) {
     const a = R[2], B = vue.bilan, L = vue.lignes, C = vue.comptes, G = vue.gisements, P = vue.proprio, W = vue.W, x = a.part, h = coeurDe(vue);
     R = [a, R[0], R[1]];
-    a.p = p; a.frappe = frappe; a.termes[0] = rnd(B[BI_REVENU]); a.termes[1] = rnd(B[BI_ENTRETIEN]); a.termes[2] = rnd(B[BI_PERTES]); a.termes[3] = rnd(B[BI_ECHANGES]);
+    a.p = p; a.frappe = frappe; a.hate = hate; a.termes[0] = rnd(B[BI_REVENU]); a.termes[1] = rnd(B[BI_ENTRETIEN]); a.termes[2] = rnd(B[BI_PERTES]); a.termes[3] = rnd(B[BI_ECHANGES]);
     a.s = a.termes[0] + a.termes[1] + a.termes[2] + a.termes[3];
     a.veines = vue.tableauBord[TB_ENTRETIEN_VEINES]; a.tissu = vue.tableauBord[TB_ENTRETIEN_TISSU]; a.pompe = L[3]; a.combat = Math.max(0, L[2] - a.veines - a.tissu); a.cede = C[CG_CEDE];
     let flocons = 0; for (let g = 0; g < CG_NB_FLOCONS; g++) { x[g] = C[CG_FLOCONS + g]; flocons += x[g]; }
@@ -284,19 +286,21 @@ export function creerGain({ flocons: lieu = null } = {}) {
   function etatDuCorps() {
     const a = R[0], b = R[1];
     if (b.p !== a.p - 1 || !a.bon) return AUCUN;
-    const n = a.n - b.n, m = TISSU_S * (a.m - b.m), sucre = a.net - m - (a.tresors - b.tresors), E = ETATS_GAIN;
+    const n = a.n - b.n, m = TISSU_S * (a.m - b.m), sucre = a.net - m - entre(a, b), E = ETATS_GAIN;
     // (l'observateur et une carte prennent leur part juste après le bilan : ce pouls-ci ne la compte pas, le suivant la compte ; ces deux-là, on ne dit que ce que les cellules ont fait)
     if (a.frappe || b.frappe) return n < 0 ? etatGain(E.maigrit, n) : m > NEUTRE ? (n > 0 ? etatGain(E.grandit, n) : etatGain(E.epaissit)) : etatGain(m < -NEUTRE ? E.maigrit : E.tient);
     if (a.s >= 1 && a.net > NEUTRE) return n > 0 ? etatGain(E.grandit, n) : sucre > NEUTRE && sucre > m ? etatGain(E.garde) : m > 0 ? etatGain(E.epaissit) : m < -NEUTRE || (n < 0 && m < 0) ? etatGain(E.maigrit, Math.min(0, n)) : etatGain(E.tient);
     if (a.s <= -1 && a.net < -NEUTRE) return n < 0 ? etatGain(E.maigrit, n) : sucre < -NEUTRE && sucre < m ? etatGain(E.puise) : etatGain(m < 0 ? E.maigrit : E.tient);
     return n > 0 && m > 0 ? etatGain(E.grandit, n) : n < 0 && m < 0 ? etatGain(E.maigrit, n) : etatGain(E.tient);
   }
+  // (266) ce que le Trésor a pris au corps dans le pouls : ce qui est parti pour hâter n'y est pas revenu
+  const entre = (a, b) => a.tresors + a.hate - b.tresors;
   const gagne = a => a.bon && a.s >= 1 && a.net > NEUTRE;
   // (décision 228 e) Où va un gain que le Trésor ne prend pas : au corps, s'il grandit ou épaissit ; en sucre, s'il le garde : ce que dit la rangée du corps (etatDe). Quand un second cœur en prend la moitié, ou
   // que l'observateur vient de frapper, le bilan ne tranche pas : « reste à ».
   function ouVa() {
     const a = R[0], b = R[1], E = ETATS_GAIN;
-    if (!gagne(a) || a.frappe || b.frappe || 2 * (a.tresors - b.tresors) >= a.net) return SENS_TRESOR.reste;
+    if (!gagne(a) || a.frappe || b.frappe || 2 * entre(a, b) >= a.net) return SENS_TRESOR.reste;
     return etat.e === E.grandit || etat.e === E.epaissit ? SENS_TRESOR.corps : etat.e === E.garde ? SENS_TRESOR.sucre : SENS_TRESOR.reste;
   }
   function tresor(vue) {
@@ -331,10 +335,11 @@ export function creerGain({ flocons: lieu = null } = {}) {
     if (modele.cause !== null) vu.push(...phraseCause(modele.cause, vue.jetons[JE_LIBRES], nombreEpingles(vue)).filter(t => t !== ''));
     enTete = vu.length;
     if (etat !== AUCUN && dansLeSens(modele.cause, etat.e)) vu.push(`${etat.texte}.`);
-    const suite = b.p === a.p - 1 && a.bon, dT = a.tresors - b.tresors;
+    const suite = b.p === a.p - 1 && a.bon, dT = entre(a, b);
     if (suite && !a.frappe && a.s >= 1 && a.net > NEUTRE && dT > -TRESOR_BOUGE) vu.push(partageGain(a.s, Math.min(a.s, rnd(dT)), a.tresors > a.tresor));
     if (modele.tresor >= SENS_TRESOR.reste && gagne(a) && a.phi <= CONCENTRATION_PUITS) vu.push(TRESOR_SEC);
     if (suite && pousse && dT <= -TRESOR_BOUGE) vu.push(TRESOR_POUSSEE);
+    if (a.hate > 0) vu.push(TRESOR_HATE);
     const flocons = []; for (let g = 0; g < CG_NB_FLOCONS; g++) flocons.push([nomFlocon(nomDe(vue, g)), rnd(x[g])]);
     const qui = rivaleSeule(vue, presentes(vue)), avec = echangesAvec(qui), T = ['Revenu', 'Entretien', 'Pertes', 'Échanges'];
     const pertes = [
@@ -365,7 +370,7 @@ export function creerGain({ flocons: lieu = null } = {}) {
         relever(vue, p); juger(vue); etat = etatDe();
         modele.texte = dit !== null ? ligneCause(dit.cause) : etat.texte; modele.ton = dit === null ? 'etat' : dit.cause.hausse ? 'hausse' : 'perte';
         modele.tresor = tresor(vue); feuille(vue);
-        usees.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0; frappe = false; pousse = false; fonte.fill(0);
+        usees.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0; hate = 0; frappe = false; pousse = false; fonte.fill(0);
       } else if (t % RELEVE === RELEVE - 1) fondre(vue, corpsMarque(vue));
       ordres(vue);
     }

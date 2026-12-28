@@ -84,7 +84,7 @@ export const MESSAGES_GESTE = gele({
 /** (161 g ; D1) Ces réponses annoncent un ordre servi, pas un refus, ou (260 e) disent comment choisir : l'écran leur donne la couleur d'un état (154 c). */
 export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOte', 'acteDu', 'loupe']);
 // (Décision 254 b 4) l'acte confirmé à l'arrêt, `type` : il est pris, et part quand le temps repart. Forme d'avant : rien
-const DES_QUE = 'dès que le temps avance.', ACTES_DUS = gele({ deplacerCoeur: I(`Ton cœur part ${DES_QUE}`), arreter: I(`Ton cœur s'arrête ${DES_QUE}`), pousser: I(`Ta Poussée part ${DES_QUE}`), couper: I(`Ta Lame coupe ${DES_QUE}`), mordre: I(`Ta Morsure part ${DES_QUE}`), rendre: I(`Ton bras se rétracte ${DES_QUE}`), autre: I(`Ordre pris : il part ${DES_QUE}`) });
+const DES_QUE = 'dès que le temps avance.', ACTES_DUS = gele({ deplacerCoeur: I(`Ton cœur part ${DES_QUE}`), arreter: I(`Ton cœur s'arrête ${DES_QUE}`), pousser: I(`Ta Poussée part ${DES_QUE}`), couper: I(`Ta Lame coupe ${DES_QUE}`), mordre: I(`Ta Morsure part ${DES_QUE}`), rendre: I(`Ton bras se rétracte ${DES_QUE}`), hater: I(`Ton Trésor paie ${DES_QUE}`), autre: I(`Ordre pris : il part ${DES_QUE}`) });
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné
  * sur une rivale : `{ cle: 'rivale', ordre, souche }` ; 158 d, un Relier : `{ cle: 'relier', cause, cellules }`) ; null sans message. */
 export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.`
@@ -151,6 +151,8 @@ const REMEDES = {
   },
   [C.exprimer]: { [R.expressionEnAttente]: 'Une carte attend déjà : elle vient au prochain pouls.', [R.tresorVide]: 'Trésor trop bas : laisse-le monter, puis exprime.' },
   [C.deplacerCoeur]: { [R.cibleInvalide]: MESSAGES_GESTE.coeurCorps },
+  // (décision 266 d) le bouton dit déjà ce qu'il prend ; ceux-ci, si le Trésor est vide, ou si le compte a fini pendant qu'on pressait
+  [C.hater]: { [R.tresorVide]: 'Trésor vide : il faut 1 S au moins pour hâter.', [R.invalide]: 'Rien à hâter : ce compte est déjà fini.', [R.horsDePortee]: 'Trop loin pour hâter : ton corps ne touche pas cette plaie.' },
   [C.retenue]: { [R.invalide]: 'Rien à régler ici : cette colonie n\'est plus là.' },
 };
 for (let s = 2; s <= 4; s++) REMEDES[C.appeler][REFUS_ECRAN.couvert + s] = `Flocon couvert par ${nomSouche(s)} : [Morsure] d'abord.`;   // (relecture du 27/12, 249 c) sa feuille est ouverte, le bouton y est ; forme d'avant : « mords-la d'abord »
