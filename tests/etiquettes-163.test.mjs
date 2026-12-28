@@ -121,6 +121,9 @@ test('163 (c) et 172 (b) 2 : le cœur affamé, le site, le cœur passé ailleurs
     assert.ok(r.soumis.length === 1 || r.etat.feuille !== null || r.etat.message !== null, `${texte} : le toucher répond`);
   }
   assert.ok(appels > 0, 'sur le sol nu, un Appel');
+  // la feuille de son cœur ouverte, le même toucher la ferme et fait ce qu'il ferait sans le mot (260 a, 3) : il n'est pas avalé, et dit s'il appellera la fois d'après
+  const cles = ['Rompu ici : ta coupe', 'un trou de 2 cases reste', 'Coupe parée'].map(texte => { const e = mot(b, texte), ouvrir = q => (ctl, p) => { const a = q.ecran(40, 52); p('bas', a); p('haut', a); assert.equal(ctl.etat().feuille?.genre, 'coeur'); }, r = b.toucher([e.x, e.y], ouvrir(b)), s = nu.toucher([e.x, e.y], ouvrir(nu)); assert.deepEqual([r.soumis, r.etat.feuille, r.etat.message?.cle], [s.soumis, s.etat.feuille, s.etat.message?.cle], texte); return r.etat.message?.cle; });
+  assert.ok(cles.includes('feuilleFermee'), cles.join());
   const c = mot(b, 'ton cœur bat ici'); assert.equal(b.toucher([c.x, c.y]).etat.feuille?.genre, 'coeur');
 });
 

@@ -98,7 +98,7 @@ test('241 c : son cœur se touche là où il est dessiné, pas plus loin, vu ou 
 });
 test('241 c : il est la seule image de son cœur : trois autres signes au contact ne le font pas taire, et ils ne sont pas quatre', () => {
   const contacts = [[66, 52, 1], [67, 52, 2]], seconds = [[2, E.attend, 71, 51, 480, 16, 1, 1]], q = pageDe(vue({ coeur: [69, 54], gris: bloc(70, 50, 4, 4), contacts, seconds, ordres: [[2, G.coupeEtrangere, 64, 52, 1, 350], [2, G.morsure, 66, 54, 1, 330], [2, G.appelEtendue, 69, 50, 0, -1], [2, G.appelEtendue, 64, 56, 0, -1]] }));
-  assert.equal(signe(q, 'coeurAzur').length, 1); const T = q.signes.pose.filter(o => o.genre !== 'combat' && o.proche); assert.ok(T.length <= SIGNES_MAX, T.map(o => o.genre).join());
+  assert.equal(signe(q, 'coeurAzur').length, 1); const T = q.signes.pose.filter(o => o.genre !== 'combat' && o.proche); assert.equal(T.length, SIGNES_MAX, `lui et deux autres : ${T.map(o => o.genre).join()}`);
 });
 
 // ---------------------------------------------------------------- (c) la pression, autour du losange, avec son mot
@@ -159,6 +159,11 @@ test('238 b : la part d\'Azur est bleue, et dit dès le début « Second cœur d
     const q = pageDe(vue({ tic, coeur: [-1, -1], gris: PART, seconds: [elle()], coeurs: [COEUR] }), { l, h }), [o] = signe(q, 'part'); assert.ok(o, `${l}`); assert.deepEqual([o.nom, o.couleur, o.azur, net(o.texte)], ['creux', BLEU, true, `Second cœur d'Azur dans ${s} s`], 'forme d\'avant : gris, et muet jusqu\'aux dix dernières secondes'); assert.ok(Math.abs(o.part - (480 - tic) / 180) < 1e-9); conforme(o.texte);
     assert.ok(loin(milieu(o), la(q, 82, 32)) < 0.6, `${l} : sur sa place`);
   }
+});
+test('241 c : un second cœur d\'Azur qui vient, lui, laisse voir un petit flocon : son signe se met à côté ; un grand se voit autour de lui', () => {
+  // (260 a, 4) forme d'avant : son vrai cœur suivait la même règle ; lui ne quitte plus sa cellule
+  const sur = rayon => { const q = pageDe(vue({ coeur: [-1, -1], gris: PART, seconds: [elle()], coeurs: [COEUR], flocons: [{ numero: 0, x: 82, y: 32, reste: 200, resteInitial: 299, rayon }] })), [o] = signe(q, 'part'); assert.ok(o); return { demi: o.demi, r: q.s.flocons[0].r, ecart: loin(milieu(o), la(q, 82, 32)) }; };
+  const petit = sur(2), grand = sur(8); assert.ok(petit.r < petit.demi && grand.r > grand.demi, `${petit.r} et ${grand.r}, ${petit.demi}`); assert.ok(petit.ecart > petit.r, `${petit.ecart}`); assert.ok(grand.ecart < 1, `${grand.ecart}`);
 });
 test('238 b et 241 : sans place pour son mot, pas de signe ; un mot plus court d\'abord ; et ce qui est fini ne se dit plus', () => {
   const v = o => vue({ coeur: [-1, -1], gris: PART, seconds: [elle()], coeurs: [COEUR], ...o });

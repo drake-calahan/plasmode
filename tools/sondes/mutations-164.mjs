@@ -69,7 +69,7 @@ const MUTATIONS = [
   ['E8', '« couvert par » nomme toujours Azur (Z11)', VI, 'return REFUS_ECRAN.couvert + soucheDe(vue, org);', 'return REFUS_ECRAN.couvert + 2;', gardes],
   ['E9', 'un site ne passe plus avant elle (Z16)', VI, "'coeur', 'site', 'organe'", "'coeur', 'organe'", gardes],
   // (S1-2c3, 172 b, 2) forme d'avant de E10 : « la carte d'un mot ne se dit plus tenue (Z14) » (m.tenue de hud.js, retiré avec cette carte)
-  ['E10', 'la carte de lecture du survol prend le doigt', HU, '.hud .carnet.u1 > span { pointer-events: auto; touch-action: none; }', '.hud .carnet.u1 > span, .hud .carte { pointer-events: auto; touch-action: none; }', gardes],
+  ['E10', 'la carte de lecture du survol prend le doigt', HU, '.hud .menace.u1 { pointer-events: auto; touch-action: none; }', '.hud .menace.u1, .hud .carte { pointer-events: auto; touch-action: none; }', gardes],
   ['E11', 'l\'automate n\'essaie plus [Appel au flocon] (Z15)', EC, "&& !bouton('appel') && !bouton('appelFlocon'))", "&& !bouton('appel'))", gardes],
   ['E12', 'dans l\'anneau, le mot d\'une épingle nomme l\'anneau (Z18)', RS, 'a.r, alerte, true, null, court, p);', 'a.r, alerte, true, null, court);', gardes],
   ['F1', 'm1 : ses vivres notés après sa décision', RE, SUIVRE + ANNONCES + DECIDER, ANNONCES + DECIDER + SUIVRE, gardesB],

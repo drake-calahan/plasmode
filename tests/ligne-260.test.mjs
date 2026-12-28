@@ -96,6 +96,23 @@ test('260 (a, 6) : les lignes du carnet : un aparté de plus de six secondes ne 
   g = { scalpel: null }; assert.equal(voir(267), '', 'le scalpel est passé');
 });
 
+test('260 (a, 6) : une phrase qui sort entre deux trames porte déjà le nombre de l\'instant', () => {
+  const b = banc(); let reste = 480; b.voir(10, { dites: [{ cle: 'a', texte: 'A' }, { cle: 'arret', texte: 'encore 47 s', tient: () => true, relire: () => `encore ${Math.ceil(reste / 10)} s` }] });
+  for (let t = 11; t <= 69; t++) { reste = 480 - t; assert.equal(b.voir(t), 'A'); }
+  b.c.avancer(7.02); assert.equal(net(ligneDuBas(b.c, null, 7.02)?.texte), 'encore 42 s', 'l\'image d\'après la trame 69, avant la trame 70 ; forme d\'avant : le nombre de sa naissance');
+});
+
+test('260 (a, 6) : un aparté du carnet qui attendait derrière une annonce, ou qu\'elle a caché, ne sort ni ne revient plus de six secondes après son événement ; son prochain événement le redit', () => {
+  const CORPS = [...segment(44, 52, 60, 52), ...segment(44, 53, 60, 53)], APARTE = 'Elles se touchent. Aucune ne recule.', noue = { evenements: [{ type: 'contactNoue', a1: 1, a2: 2, a3: 0 }] };
+  const lire = (tic, evenements = []) => F.creerLecteur().lire(trameEveil({ tic, corps: CORPS, evenements, j2: { territoire: () => 1, annonces: [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], structuresAutres: [], tableauBord: [new Array(24).fill(0)] } }));
+  const jouer = () => { const c = avecAttente(avecAnnonces(creerCarnetActe1({ lieu: 'contact', grandeurs: () => ({}) }))), L = []; return { L, voir: (tic, { evenements, dites = [] } = {}) => { const t = tic / 10; c.trame(lire(tic, evenements), t); for (const a of dites) c.annoncer(a, t); c.avancer(t); L.push([tic, net(ligneDuBas(c, null, t)?.texte)]); } }; };
+  const dit = (q, a, b) => q.L.some(([t, l]) => t >= a && t <= b && l === APARTE), annonce = () => ({ dites: [{ cle: 'x', texte: 'X' }] });
+  // il attend : la première ligne du lieu tient encore, puis une annonce la cache six secondes
+  { const q = jouer(); for (let t = 1; t <= 300; t++) q.voir(t, t === 10 ? { ...noue, ...annonce() } : {}); assert.ok(q.L.some(([, l]) => l === 'X')); assert.equal(dit(q, 1, 300), false, 'onze secondes trop tard'); for (let t = 301; t <= 420; t++) q.voir(t, t === 310 ? noue : {}); assert.equal(dit(q, 310, 320), true, 'le prochain contact le redit'); }
+  // il est à l'écran, une annonce le cache
+  { const q = jouer(); for (let t = 1; t <= 300; t++) q.voir(t, t === 100 ? noue : t === 110 ? annonce() : {}); assert.equal(dit(q, 100, 109), true); assert.ok(q.L.some(([t, l]) => t === 111 && l === 'X')); assert.equal(dit(q, 111, 300), false, 'sept secondes après'); }
+});
+
 test('260 (a, 6) : la page et la sonde d\'écran passent la reprise au carnet d\'en dessous', () => {
   for (const f of ['src/jeu/principal.js', 'tools/sondes/carte-204.mjs']) assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /reprendre: t => cl?\.reprendre\(t\)/, f);
 });
