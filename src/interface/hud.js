@@ -3688,6 +3688,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // en boîte à chaque appel.)
   const gauche = (e, o) => { const n = Math.round(o.x) | 0; if (e.gaucheHud !== n) { e.gaucheHud = n; e.style.left = px(n); } };
   const haut = (e, o) => { const n = Math.round(o.y) | 0; if (e.hautHud !== n) { e.hautHud = n; e.style.top = px(n); } };
+  // (T2b-29) une boîte n'a pas la forme des objets que gauche et haut lisent : lue par eux, elle leur ferait allouer deux nombres à chaque image. Rend sa largeur
+  const aSaBoite = (e, b) => { const x = Math.round(b.x) | 0, y = Math.round(b.y) | 0; if (e.gaucheHud !== x) { e.gaucheHud = x; e.style.left = px(x); } if (e.hautHud !== y) { e.hautHud = y; e.style.top = px(y); } return Math.round(b.l) | 0; };
   const placer = (e, r) => {
     gauche(e, r); haut(e, r);
     const l = Math.round(r.l) | 0, h = Math.round(r.h) | 0;
@@ -4143,7 +4145,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       c.numeroHud = p.numero; c.tHud = p.t;
       if (c.numeroAttribut !== p.numero) { c.numeroAttribut = p.numero; c.setAttribute('data-numero', String(p.numero)); }
       poser(c, p.nom);
-      const o = p.place === 'cote' ? p.boite : p, l = p.place === 'cote' ? Math.round(p.boite.l) | 0 : 0; gauche(c, o); haut(c, o);   // (T2b-29) à côté : sa boîte même
+      let l = 0; if (p.place === 'cote') l = aSaBoite(c, p.boite); else { gauche(c, p); haut(c, p); }   // (T2b-29) à côté : sa boîte même
       if (c.largeurNom !== l) { c.largeurNom = l; c.style.width = l > 0 ? px(l) : ''; }
       attribut(c, 'data-dessus', p.dessus ? 'oui' : 'non');
       attribut(c, 'data-place', p.place);
