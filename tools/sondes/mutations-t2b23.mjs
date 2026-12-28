@@ -49,6 +49,10 @@ const MUTATIONS = [
   ['V9', 'au téléphone, le compte dit six', VI, '| (pression !== null ? pression.dans << 8 : 0)', '', voies],
   ['V10', 'ce qui la mène à 0:00 ne se dit plus', TX, 'export const etatFlocons = (n, avant = false, table = false) => (table ?', 'export const etatFlocons = (n, avant = false, table = false) => (false ?', voies],
   ['V11', '« 6 » finit une ligne et « s » commence l\'autre', TX, 'ne mange plus : ${pas}\\u00a0s de suite', 'ne mange plus : ${pas} s de suite', voies],
+  ['V12', 'elle a assez, et il ne lui en « reste » plus qu\'un ne se dit pas', TX, '(n === 1 ? (avant ?', '(n === 1 ? (false ?', voies],
+  ['V13', 'elle n\'en a jamais eu qu\'un, et il lui en « reste » un', TX, '(n === 1 ? (avant ?', '(n === 1 ? (true ?', voies],
+  ['V14', 'au téléphone, son dernier flocon ne se dit pas quand il durera', TX, 'table ? (flocons === 1 && avant ?', 'table ? (false ?', voies],
+  ['V15', 'au téléphone, « plus qu\'un » dit d\'une souche qui n\'en a jamais eu deux', TX, 'table ? (flocons === 1 && avant ?', 'table ? (flocons === 1 ?', voies],
   // L : la plaie
   ['L1', 'une plaie ne se voit pas', SI, 'plaies.tracer(ctx, camera, e, C.plaie);', '', plaie],
   ['L2', 'le sol sous une cellule est haché', PL, '|| proprio[i] !== 0 ||', '||', plaie],
@@ -65,6 +69,8 @@ const MUTATIONS = [
   ['L13', 'sa première fois ne se dit pas', SI, "o.genre === 'plaie' ? PLAIE : ", '', plaie],
   ['L14', 'le signe neuf décale les bits de la campagne', PR, "'mur', 'grise', 'plaie']);", "'plaie', 'mur', 'grise']);", plaie],
   ['L15', 'la page « Les signes » la nomme sans la montrer', 'src/interface/legende-signes.js', '  plaie: c => hacherSol(c, SOL_FERME, SOL_FERME.length, 6, CADRE, 1, C.plaie),\n', '', ['tests/signes-clavier-204.test.mjs']],
+  ['L16', 'le titre de sa bulle compte à rebours', PR, "titreBulle(cle, souche) ?? (o.nom === 'mot' ? o.texte : null);", "(o.nom === 'mot' ? o.texte : titreBulle(cle, souche));", ['tests/titres-t2b20.test.mjs']],
+  ['L17', 'elle n\'a pas de titre', 'src/interface/textes/titres.js', ' plaie: () => TITRE_PLAIE,', '', ['tests/titres-t2b20.test.mjs']],
   // C : le relevé
   ['C1', 'une parade se compte comme une coupe', CP, 'if (paree) { C.parades++; C.pareesTuees += cellules; }', '', carte],
   ['C2', 'toute coupe pendant son annonce est une parade', CP, 'monde.travail.portait[0] === 1 && tient(monde, cible) === 0;', 'monde.travail.portait[0] === 1;', carte],
@@ -119,6 +125,9 @@ const MUTATIONS = [
   ['H25', 'au téléphone couché, le panneau couvre [Dévorer]', EJ, 'montrer(menace, !!m.menace && !repond);', 'montrer(menace, !!m.menace);', montre],
   ['H26', 'son aperçu ouvert, le panneau revient dessus', EJ, " || etat?.fantome?.acte === 'devorer' || etat?.fantome?.acte === 'epargner');", ');', montre],
   ['H27', 'la feuille de la merci cache toute menace', EJ, "m.menace && m.menace.genre === 'merci' && ((", 'm.menace && ((', montre],
+  ['H28', 'au téléphone couché, la feuille monte sur l\'Objectif', HU, '.hud .feuille-j2[data-cartes="1"][data-serre="1"] { row-gap: 3px; padding-top: 4px; }\n', '', montre],
+  ['H29', 'elle se serre à toute taille', EJ, "attribut(duHud.feuille, 'data-serre', d.serre ? '1' : '0');", "attribut(duHud.feuille, 'data-serre', '1');", montre],
+  ['H30', 'au portrait, le panneau qui la rouvre est plus bas qu\'un bouton', HU, '.hud .menace[data-genre="merci"]:not(.u1) { min-height: 44px; }\n', '', montre],
   ['H24', 'au téléphone, le doigt traverse la barre', HU, '.hud .menace[data-genre="merci"] { pointer-events: auto; ', '.hud .menace[data-genre="merci"] { ', montre],
 ];
 
