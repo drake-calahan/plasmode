@@ -13,7 +13,7 @@
 // de cette rivale ; absent, c'est celle du lieu, comme aujourd'hui.
 import { registerHooks } from 'node:module';
 
-globalThis.T34 = { scelle: false, raid: false, annonce: false, raidParable: false, parfaite: false, ecarts: false, garde: false };
+globalThis.T34 = { scelle: false, raid: false, annonce: false, raidParable: false, parfaite: false, ecarts: false, garde: false, prix: 15 };
 export const MOTIFS = Object.freeze([
   ['/src/logique/lieux/charger.js', 'poserRivale(monde, d, r, curiosite, ouvertes);', 'poserRivale(monde, d, r, r.curiositeDepart ?? curiosite, ouvertes);'],
   ['/src/logique/rivales/rivale.js', ': reglee ? jetonsDisponibles(org) > 0 :', ': (reglee || globalThis.T34.annonce) ? jetonsDisponibles(org) > 0 :'],
@@ -24,6 +24,7 @@ export const MOTIFS = Object.freeze([
   ['/src/logique/rivales/rivale.js', 'if (!(reglee && dejaAppele(I, x, y))) ajouter(', 'if (!((reglee || globalThis.T34.ecarts) && dejaAppele(I, x, y))) ajouter('],
   ['/src/logique/rivales/rivale.js', 'if (reglee && dejaAppele(I, t.cx, t.cy)) {', 'if ((reglee || globalThis.T34.ecarts) && dejaAppele(I, t.cx, t.cy)) {'],
   ['/src/logique/rivales/rivale.js', 'const garde = reglee && !faim', 'const garde = !reglee && globalThis.T34.garde && jetonsDisponibles(org) < 2 || reglee && !faim'],
+  ['/src/logique/rivales/estimateurs.js', '{ c.prix = D.prixCoupe; return; }', '{ c.prix = org.etatJ2.rivale === true ? globalThis.T34.prix : D.prixCoupe; return; }'],
   ['/src/logique/rivales/rivale.js', 'const lacher = C => {', 'globalThis.T34.telegraphier = telegraphier;\nconst lacher = C => {'],
   ['/src/logique/rivales/carmin.js', 'R.phase = 2;', 'R.phase = 2; if (globalThis.T34.raidParable) globalThis.T34.telegraphier(monde, org, G.coupeEtrangere, R.x0, R.y0, 1, R.x1, R.y1, 0);'],
   ['/src/logique/rivales/carmin.js', 'function couperRaid(monde, r, R, T, pacte) {', 'function couperRaid(monde, r, R, T, pacte) {\n  if (globalThis.T34.raidParable) return;'],
