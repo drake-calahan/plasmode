@@ -111,6 +111,12 @@ test('T2b-24 : ce qu\'une forme emporte, lu à l\'écran : ses cellules du côt�
   const D = [{ genre: 'structure', rang: 0, distance: 0 }]; assert.deepEqual(formesSousLeDoigt(v, { x: 53.5, y: 52.5 }, 4, D, i([53, 52])), { candidats: D, loupe: false });
 });
 
+test('T2b-24 : une forme dont chaque cellule est aussi à une autre : l\'écran ne sait pas ce qu\'elle emporte ; le toucher répond quand même, la loupe demande, ou le bras s\'ouvre quand la carte est assez grande', () => {
+  // une cellule de deux formes n'en porte qu'une au champ 4 : la seconde n'a plus aucune cellule à elle, et sa puce se touche encore. Graines 510 et 516, plan vivres : le toucher s'arrêtait sur une erreur, sans rien ouvrir
+  const plus = { structures: [forme(7, 'tronc', ARTERE), forme(8, 'tronc', ARTERE.slice(0, 1))] };
+  for (const t of TAILLES) for (const c of [[58, 52], [60, 52], [63, 52]]) { const b = jouer(t, c, plus); assert.equal(resume(b), t[0] < 1400 && c[0] === 58 ? 'loupe' : 'feuille branche', ou(t, c)); assert.deepEqual([b.soumis, b.lances], [[], []]); }
+});
+
 test('T2b-24 : une part détachée, à côté d\'une forme : le toucher et l\'appui long ouvrent toujours la forme, elle n\'est sur aucun bras', () => {
   const part = { corps: [...goutte(52, 52), ...BRAS, ...ARTERE, [61, 44], [60, 44]] }; for (const t of DOIGTS) assert.equal(resume(jouer(t, [61, 44], part)), 'feuille structure', t[0]);
   for (const t of DOIGTS) { const l = bancNu({ largeur: t[0], hauteur: t[1], genre: 'doigt', notions: TOUT, monde: scene(part) }); l.p('bas', l.ecran([61, 44])); for (let k = 0; k < 8; k++) l.attendre(100); assert.equal(resume(l), 'feuille structure', t[0]); l.p('haut', l.ecran([61, 44])); }
