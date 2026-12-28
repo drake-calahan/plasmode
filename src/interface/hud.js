@@ -81,6 +81,7 @@ import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCo
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { lireRetrait } from './retrait.js';
 import { appelDuSol, refusCouvert, soucheDe, surSonCoeur, PORTEE_COEUR } from './visee.js';
+import { avecAppelIci } from './appel-ici.js';
 import { boutsDuFilet } from './filet-coeur.js';
 import { parade, seTranche } from './parer.js';
 import { vientMangerLa } from './annonces.js';
@@ -1377,7 +1378,7 @@ function lectureDans(vue, x, y, s, f, t) {
  */
 export function feuilleDe(vue, feuille, options = null) {
   if (!feuille) return null;
-  if (options && Array.isArray(options.notions)) return feuilleJ2(vue, feuille, options);
+  if (options && Array.isArray(options.notions)) return avecAppelIci(vue, feuille, feuilleJ2(vue, feuille, options), options);
   const forme = f => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: f.decision ? { nom: 'lever', texte: f.decision } : null });
   switch (feuille.genre) {
     case 'epingle': {
@@ -3322,6 +3323,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain };
   options.versSortie = versSortie; options.reglages = e.reglages ?? null; options.verrous = e.verrous ?? null;   // (décision 243) l'allure de ton cœur, celle de l'Objectif ; (254 c, 2) la Garde que tu as choisie, et son verrou
   options.coeurCourt = e.coeurCourt === true;   // (décision 230 c) la règle du lieu, de l'état du contrôle
+  options.sansAppelLibre = e.sansAppelLibre === true;   // (T2b-25) [Appel ici] d'une fiche est alors grisé
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null, e.reglagesTenus ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)

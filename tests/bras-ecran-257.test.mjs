@@ -65,9 +65,10 @@ test('257 : aucun toucher sur ton corps relié ne pose un Appel, sauf sur un flo
   }
 });
 
+// (refondu, tâche T2b-25 : le toucher est tombé sur le sol, [Appel ici] passe devant. Forme d'avant : « ['retracter', 'appel'] »)
 test('257 : tout contre un bras vivant, un doigt ouvre sa feuille avec [Appel ici], qui part là où il a touché ; une souris, précise, y pose son Appel ; plus loin, le doigt aussi', () => {
   const doigt = c => { const b = banc({ largeur: 390, hauteur: 844, genre: 'doigt' }); b.clic(c); return b; };
-  const b = doigt([65, 60]); assert.equal(resume(b), 'feuille branche'); assert.deepEqual(b.soumis, []); assert.deepEqual(b.noms(), ['retracter', 'appel']); assert.ok(b.ctl.bouton('appel')); assert.deepEqual(b.soumis.map(c => [c.type, c.x, c.y, c.typeAppel]), [['appeler', 65, 60, 'etendue']]); assert.equal(resume(b), 'repos');
+  const b = doigt([65, 60]); assert.equal(resume(b), 'feuille branche'); assert.deepEqual(b.soumis, []); assert.deepEqual(b.noms(), ['appel', 'retracter']); assert.ok(b.ctl.bouton('appel')); assert.deepEqual(b.soumis.map(c => [c.type, c.x, c.y, c.typeAppel]), [['appeler', 65, 60, 'etendue']]); assert.equal(resume(b), 'repos');
   assert.deepEqual(doigt([68, 60]).soumis.map(c => c.type), ['appeler']); const s = banc(); s.clic([65, 60]); assert.deepEqual(s.soumis.map(c => c.type), ['appeler']);
   // la carte d'un grand lieu, une cellule n'y fait que 2,4 px : à 4 px près, l'erreur d'un doigt, c'est encore le bras (relevé du 27/12 : 51 touchers sur 2 790 y posaient un Appel)
   const loin = px => { const g = banc({ largeur: 360, hauteur: 740, genre: 'doigt' }); g.camera.echelle = 2.4; const p = g.ecran([64, 60]); g.clicEn({ ...p, x: p.x + px }); return g; };

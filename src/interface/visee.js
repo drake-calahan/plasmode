@@ -122,6 +122,12 @@ function uneAutre(vue, x0, y0, R, grise) {
   for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(vue.W - 1, x0 + R); x++) if (etrangere(vue.proprio[y * vue.W + x]) && !grise(y * vue.W + x)) return true;
   return false;
 }
+/** (T2b-25) Le point `w` est-il sur la peau d'une rivale : à PORTEE_PEAU d'une de ses cellules montrées, là où elle est dessinée ? */
+export function surUnePeau(vue, w) {
+  const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), R = Math.ceil(1.6 * PORTEE_PEAU) + 1;
+  for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) if (etrangere(vue.proprio[y * W + x]) && ecart(w, x + 0.5, y + 0.5) <= PORTEE_PEAU) return true;
+  return false;
+}
 /** La sélection `sel` sans ses candidats 'rivale', quand rien de PASSENT n'y est : une rivale que rivaleVisee ne vise pas cède à ce qui est dessous. */
 export function sansRivale(sel) {
   const c = sel.candidats;
