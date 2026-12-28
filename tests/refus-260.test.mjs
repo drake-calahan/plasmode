@@ -76,6 +76,16 @@ test('254 (b, 1) : le panneau Pouls ouvert au téléphone, un refus ne s\'écrit
   assert.ok(n >= 30, `${n} panneaux sur le disque`);
 });
 
+// (ajouté, lot T2b-20, vu à la table des fiches de l'Éveil : le lieu n'a pas de notions, donc pas de panneau Pouls ; l'écran entier cassait au refus)
+test('254 (b, 1) : dans un lieu sans notions, un refus au téléphone se place comme ailleurs', () => {
+  for (const [L, H] of [[390, 844], [360, 740], [412, 915], [823, 412]]) for (const notions of [undefined, null, []]) {
+    const d = disposition(L, H, { j2: true, u1: true, barre: casesBarre([]) }), camera = cam(d), vue = lire({ intentions: [COUPE([52, 60])] }), datees = placesDatees(vue, camera, d.e, []);
+    const m = modeleHud({ vue, etat: { jalons: [], refus: { commande: F.COMMANDES.pousser, raison: F.RAISONS.plaieFraiche, detail: 480, tic: 300 }, message: null }, camera, disposition: d, notions, datees, ligne: null });
+    const r = placeRefus(d, L, 0, false, m.hautRefus, m.basPris, m.refusEcarte ?? null);
+    assert.ok(r.y >= 0 && r.y + r.h <= H, `${L} × ${H} : refus ${r.y} à ${r.y + r.h}`);
+  }
+});
+
 test('260 (a, 2) : un refus déjà écrit change de place quand une menace vient sur la sienne ; elle partie, il la reprend', () => {
   // (un refus né pendant une première menace reste quand la menace bouge : c'est la même, sur une cellule voisine)
   const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), o = { j2: true, u1: true };
