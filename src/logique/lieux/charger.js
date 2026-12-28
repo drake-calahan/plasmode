@@ -573,6 +573,7 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   // (prototype T2b-22) le prix d'une seconde hâtée, en centièmes de S ; la Poussée sans Appel ; le Trésor de départ, en S
   if (d.hater !== undefined) L.hater = d.hater;
   if (d.pousseeLibre !== undefined) L.pousseeLibre = d.pousseeLibre;
+  if (d.plafondJoueur !== undefined) L.plafondJoueur = d.plafondJoueur;
   if (d.tresorDepart !== undefined) monde.organismes[1].etat.coeurs[0].tresor[0] = d.tresorDepart;
   // pousser seul (décision 154 a ; pointes.js, porteeSeule) : posé seulement si le lieu le donne
   if (d.pousseChoisie !== undefined) L.pousseChoisie = d.pousseChoisie;

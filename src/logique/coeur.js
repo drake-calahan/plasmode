@@ -66,7 +66,8 @@ export function plafondCoeur(monde, org, k, c = 0) {
   if (estCarmin(org) && (H === undefined || H.provisoire !== 1)) return Infinity;
   // (J3-09 : à l'acte II, le plafond [s, p] du lieu, s'il en donne un : monde.etatJ2.lieu.plafond, posé par le chargeur)
   const PL = acte === 2 && monde.etatJ2 !== undefined ? monde.etatJ2.lieu.plafond : null;
-  const base0 = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PL !== null && PL !== undefined && k < 2 ? PL[k] : PLAFONDS[acte < 3 ? acte : 3][k];
+  const PJ = org.id === 1 && k === 0 && monde.etatJ2 !== undefined ? monde.etatJ2.lieu.plafondJoueur : undefined;   // (prototype T2b-22) le plafond du Trésor du joueur, en S
+  const base0 = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PJ !== undefined ? PJ : PL !== null && PL !== undefined && k < 2 ? PL[k] : PLAFONDS[acte < 3 ? acte : 3][k];
   // Trésor gonflé (lot E1b du J3) : le facteur `plafondTresor` du jeu de la cellule du cœur (× 1 sauvage, × 1,5)
   const base = base0 * placeJeu(monde, org, H !== undefined ? H.cellule : -1, PC.plafondTresor);
   const J = org.etatJ2;
