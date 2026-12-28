@@ -92,6 +92,24 @@ export function partTouchee(vue, r, wx, wy) {
   return m < 0 ? null : { x: m % W, y: (m - m % W) / W, loin: pas[m] > RAYON_COEUR, ailleurs };
 }
 
+/**
+ * (T2b-24) [Rétracter] sur la forme de rang `r`, touchée en `part` (partTouchee), emporte-t-il la cellule i de ton corps ? Les cellules de la forme, de ce côté de ton cœur si elle passe des deux ou le porte, et
+ * tout ce qui ne tient à lui que par elles : la règle de rendre.js (coteTouche, marquerBranche), lue dans la trame.
+ * Une cellule de deux formes n'en porte qu'une au champ 4 : l'écran en oublie parfois une, et la loupe demande.
+ */
+export function formeEmporte(vue, r, part, i) {
+  const { W, N, structure, proprio } = vue, pas = pasDuCoeur(vue), t = tamponsDe(N), { file, vu, boule } = t, cellules = []; let porte = false, reste = false;
+  for (let j = 0; j < N; j++) if (structure[j] === r + 1 && proprio[j] === JOUEUR) { cellules.push(j); if (pas[j] === 0) porte = true; }
+  if (porte && !part.loin) return false;   // elle porte ton cœur, touchée tout contre lui : elle ne se rend pas
+  if (part.loin) {
+    vu.fill(0); file[0] = part.y * W + part.x; vu[file[0]] = 1;
+    for (let q = 0, n = 1; q < n; q++) for (let d = 0; d < 8; d++) { const j = voisine(vue, file[q], d); if (j >= 0 && vu[j] === 0 && pas[j] > RAYON_COEUR) { vu[j] = 1; file[n++] = j; } }
+    reste = cellules.some(j => vu[j] === 0 && (pas[j] === 0 || pas[j] > RAYON_COEUR));
+  }
+  for (const j of cellules) if (!reste || vu[j] === 1) boule[j] = 1;
+  parcourir(vue, coeursDe(vue), t, null); return pas[i] >= 0 && vu[i] === 0;
+}
+
 /** Les cellules (leurs indices, dans l'ordre) de la branche morte qui porte la cellule (x, y) de ton corps ; null si elle sert, si elle n'est pas à toi ou reliée à un de tes cœurs. */
 export function brancheMorte(vue, x, y) {
   const { W, H, N, proprio } = vue, c = y * W + x;

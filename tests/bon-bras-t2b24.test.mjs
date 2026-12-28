@@ -8,6 +8,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { banc as bancNu, resume, TOUT } from './aides/ordres-s2c1.mjs';
 import { segment, goutte } from './aides/eveil-trame.mjs';
+import { formeEmporte } from '../src/interface/branche.js';
+import { formesSousLeDoigt } from '../src/interface/dispute.js';
 
 const TAILLES = [[1400, 966, 'souris'], [823, 707, 'souris'], [390, 844, 'doigt'], [360, 740, 'doigt'], [412, 915, 'doigt']], DOIGTS = TAILLES.slice(2), ou = (t, c) => `${t[0]}, ${c}`;
 // ton cœur (52, 52), un bras vers l'est jusqu'à un flocon ; une Artère part de lui vers le nord-est, comme dans la scène ; un second flocon la nourrit
@@ -36,8 +38,12 @@ test('T2b-24 : deux choses sous le doigt, une cellule de ton bras et une forme t
     const b = jouer(t, [58, 52]); assert.equal(resume(b), 'loupe', ou(t, 58)); assert.deepEqual([b.soumis, b.lances], [[], []]);
     dedans(b, [58, 52]); assert.equal(resume(b), 'feuille branche', `${t[0]}, le bras dans la loupe`); rendre(b, [58, 52], t[0]);
     const f = jouer(t, [58, 52]); dedans(f, [58, 50]); assert.equal(resume(f), 'feuille structure', `${t[0]}, la forme dans la loupe`);
+    // une part détachée n'est sur aucun bras : dans la loupe aussi, la forme d'à côté répond, comme avant
+    const d = jouer(t, [58, 52], { corps: [...goutte(52, 52), ...BRAS, ...ARTERE, [62, 49]] }); dedans(d, [62.04, 49.04]); assert.equal(resume(d), 'feuille structure', `${t[0]}, une part détachée dans la loupe`);
   }
   const s = jouer(TAILLES[0], [58, 52]); assert.equal(resume(s), 'feuille branche'); rendre(s, [58, 52], 'souris');
+  // la croix vise une cellule, sans loupe (161 e)
+  const c = jouer([823, 707, 'croix'], [58, 52]); assert.equal(resume(c), 'feuille branche', 'croix'); rendre(c, [58, 52], 'croix');
 });
 
 test('T2b-24 : une cellule que la forme emporte ouvre la fiche de la forme, comme avant : la loupe ne prend pas la place d\'une réponse juste', () => {
@@ -52,12 +58,16 @@ test('T2b-24 : le doigt en plein sur une forme ouvre la sienne ; une autre, à l
     const b = jouer(t, c, deux), e = b.etat(); assert.equal(resume(b), 'feuille structure', ou(t, c)); assert.equal(e.feuille.numero, n, ou(t, c));
     if (t[2] === 'doigt') assert.deepEqual(e.feuille.puces.map(p => p.numero).sort(), [7, 9], `${ou(t, c)} : l'autre reste en puce`);
   }
+  // à la souris, sans loupe : celle qui est sous le pointeur, même si l'autre, plus près de ton cœur, l'emporterait
+  const suite = { structures: [forme(7, 'tronc', segment(57, 52, 64, 52)), forme(9, 'delta', segment(65, 52, 74, 52))] }; for (const [x, n] of [[65, 9], [64, 7]]) assert.equal(jouer(TAILLES[0], [x, 52], suite).etat().feuille.numero, n, `souris, ${x}`);
   const pres = { structures: [forme(7, 'tronc', ARTERE), forme(9, 'delta', segment(58, 52, 70, 52))] }; for (const t of DOIGTS) assert.equal(resume(jouer(t, [58, 52], pres)), 'loupe', t[0]);
 });
 
 test('T2b-24 : tout contre un bras, sur le sol, sous un doigt : ce bras, avec [Appel ici], et non une forme à trois cellules de là ; l\'appui long choisit pareil', () => {
   for (const t of DOIGTS) {
     const b = jouer(t, [66, 53]); assert.equal(resume(b), 'feuille branche', t[0]); assert.deepEqual([b.etat().feuille.x, b.etat().feuille.y, b.etat().feuille.sol !== undefined], [66, 52, true]);
+    // un flocon à l'aimant n'y change rien : il se demande par [Appel ici]
+    const f = jouer(t, [60, 53], { gisements: [F0, F1, { numero: 2, x: 61, y: 55, reste: 200, resteInitial: 200 }] }); assert.equal(resume(f), 'feuille branche', `${t[0]}, flocon`); assert.equal(f.etat().feuille.sol.cible.typeAppel, 'gisement'); assert.deepEqual(f.soumis, []);
     const l = bancNu({ largeur: t[0], hauteur: t[1], genre: 'doigt', notions: TOUT, monde: scene() }); l.p('bas', l.ecran([61, 52])); for (let k = 0; k < 8; k++) l.attendre(100); assert.equal(resume(l), 'feuille branche', `${t[0]}, appui long`); assert.deepEqual([l.etat().feuille.x, l.etat().feuille.y], [61, 52]); l.p('haut', l.ecran([61, 52]));
   }
 });
@@ -65,6 +75,23 @@ test('T2b-24 : tout contre un bras, sur le sol, sous un doigt : ce bras, avec [A
 test('T2b-24 : ce qui passait avant passe encore : un flocon montré sous la cellule touchée appelle ; ton cœur, une épingle à l\'aimant gardent leur fiche', () => {
   for (const t of DOIGTS) {
     const g = jouer(t, [61, 52], { gisements: [F0, F1, { numero: 2, x: 61, y: 52, reste: 200, resteInitial: 200 }] }); assert.deepEqual(g.soumis.map(c => [c.type, c.typeAppel]), [['appeler', 'gisement']], t[0]);
-    assert.equal(resume(jouer(t, [55, 52])), 'feuille coeur', t[0]); assert.equal(resume(jouer(t, [66, 52], { epingles: [{ numero: 3, x: 66, y: 50, t0: 100 }] })), 'feuille epingle', t[0]);
+    assert.equal(resume(jouer(t, [55, 52])), 'feuille coeur', t[0]); assert.equal(resume(jouer(t, [61, 52], { epingles: [{ numero: 3, x: 61, y: 51, t0: 100 }] })), 'feuille epingle', t[0]);
   }
+});
+
+test('T2b-24 : ce qu\'une forme emporte, lu à l\'écran : ses cellules du côté touché et ce qui ne tient que par elles ; un bras qui longe une forme par-dessus ton cœur n\'en est pas ; assez petite, la carte met la forme sous le doigt à 4 px', () => {
+  const vueDe = plus => bancNu({ notions: TOUT, monde: scene(plus) }).vue, i = ([x, y]) => y * 104 + x, part = (x, y, loin) => ({ x, y, loin, ailleurs: true });
+  // la forme traverse ton cœur ; un bras à lui la longe, d'une cellule à l'autre
+  const long = segment(40, 52, 70, 52), v = vueDe({ corps: [...goutte(52, 52), ...long, ...segment(55, 53, 70, 53), ...segment(66, 51, 66, 46), [30, 30]], structures: [forme(7, 'tronc', long)] });
+  assert.equal(formeEmporte(v, 0, part(60, 52, true), i([60, 52])), true); assert.equal(formeEmporte(v, 0, part(60, 52, true), i([42, 52])), false, 'l\'autre côté de ton cœur');
+  assert.equal(formeEmporte(v, 0, part(60, 52, true), i([60, 53])), false, 'le bras qui la longe'); assert.equal(formeEmporte(v, 0, part(60, 52, true), i([66, 47])), true, 'ce qui ne tient que par elle');
+  assert.equal(formeEmporte(v, 0, part(60, 52, true), i([30, 30])), false, 'une part détachée');
+  assert.equal(formeEmporte(v, 0, part(53, 52, false), i([60, 52])), false, 'contre ton cœur, elle ne se rend pas');
+  const s = vueDe({}), C = [{ genre: 'structure', rang: 0, distance: 1.5 }]; assert.deepEqual(formesSousLeDoigt(s, { x: 61.5, y: 52.5 }, 2, C, i([61, 52])), { candidats: C, loupe: true }); assert.deepEqual(formesSousLeDoigt(s, { x: 61.5, y: 52.5 }, 4, C, i([61, 52])), { candidats: [], loupe: false });
+  // le doigt sur la forme même, contre ton cœur : elle ne se rend pas, sa fiche s'ouvre sans loupe
+  const D = [{ genre: 'structure', rang: 0, distance: 0 }]; assert.deepEqual(formesSousLeDoigt(v, { x: 53.5, y: 52.5 }, 4, D, i([53, 52])), { candidats: D, loupe: false });
+});
+
+test('T2b-24 : une part détachée, à côté d\'une forme : l\'appui long ouvre toujours la forme, elle n\'est sur aucun bras', () => {
+  for (const t of DOIGTS) { const l = bancNu({ largeur: t[0], hauteur: t[1], genre: 'doigt', notions: TOUT, monde: scene({ corps: [...goutte(52, 52), ...BRAS, ...ARTERE, [61, 44], [60, 44]] }) }); l.p('bas', l.ecran([61, 44])); for (let k = 0; k < 8; k++) l.attendre(100); assert.equal(resume(l), 'feuille structure', t[0]); l.p('haut', l.ecran([61, 44])); }
 });
