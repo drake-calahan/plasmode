@@ -628,14 +628,16 @@ test('J3-88 (site) : chaque chiffre de la feuille du site égale le champ 41 ; l
   assert.equal(feuilleDe(v, { genre: 'site', numero: 9 }, { notions: NOTIONS_SITES }), null);
 });
 
-test('J3-88 (organe) : vocation, état, construit en ‰ du champ 41 ; [Fermer] ou [Ouvrir] sur un Sphincter actif, avec la notion sphincter', () => {
+// (T3-6, décision 279 d) La feuille dit les cellules construites, comptées sur la carte (champ 37), là où elle disait « 222 ‰ » du champ 41, qu'un joueur neuf a lu comme une panne ; la trame de cet essai n'a aucune cellule
+// d'organe autour de ces sites : 0 sur 0. tests/citerne-276 juge les mots, et sur une vraie partie le compte. Forme d'avant : `t.includes(`${s.construit} ‰`)`.
+test('J3-88 (organe) : vocation, état, cellules construites ; [Fermer] ou [Ouvrir] sur un Sphincter actif, avec la notion sphincter', () => {
   const v = vueSites();
   for (const r of [3, 4, 5, 6]) {
     const f = feuilleDe(v, { genre: 'organe', numero: r }, { notions: NOTIONS_SITES }), s = siteDe(v, r);
     assert.ok(f && f.genre === 'organe', `organe ${r} : une feuille`);
     assert.deepEqual(f.site, s);
     const t = [...f.vu, ...f.pourquoi].join('\n');
-    assert.ok(t.includes(A2.NOMS_VOCATIONS_ECRAN?.[s.vocation]) && t.includes(A2.ETATS_SITE_ECRAN?.[s.etat]) && t.includes(`${s.construit} ‰`), `organe ${r} (${t})`);
+    assert.ok(t.includes(A2.NOMS_VOCATIONS_ECRAN?.[s.vocation]) && t.includes(A2.ETATS_SITE_ECRAN?.[s.etat]) && /^\d+ cellules? sur \d+$/m.test(t) && !/‰/.test(t), `organe ${r} (${t})`);
   }
   assert.deepEqual(decisionsDe(feuilleDe(v, { genre: 'organe', numero: 3 }, { notions: NOTIONS_SITES })), [['fermerSphincter', 'Fermer']]);
   assert.deepEqual(decisionsDe(feuilleDe(v, { genre: 'organe', numero: 4 }, { notions: NOTIONS_SITES })), [['ouvrirSphincter', 'Ouvrir']]);

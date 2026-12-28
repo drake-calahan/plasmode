@@ -3,12 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apercuCiterne } from '../src/logique/organes/vouer.js';
-import { SO_LARGEUR, S_ETAT, ETATS_SITE } from '../src/logique/organes/sites-organe.js';
+import { SO_LARGEUR, S_ETAT, S_N, ETATS_SITE, CELLULES_SITE } from '../src/logique/organes/sites-organe.js';
 import { COMMANDES } from '../src/logique/commandes.js';
 import { empreinteMonde } from '../src/logique/monde.js';
 import { lancerFantome, avancerFantome, ecrireFantome } from '../src/jeu/fantome.js';
-import { creerLecteur, AA_CODE, AA_COUT, AA_K2, AA_Y, BP_STOCK_P } from '../src/interface/lecteur-trame.js';
+import { creerLecteur, AA_CODE, AA_COUT, AA_K2, AA_Y, BP_STOCK_P, SG_LIGNES, SG_LARGEUR, SG_VOCATION } from '../src/interface/lecteur-trame.js';
 import { texteFantome } from '../src/interface/hud.js';
+import { organeCompte } from '../src/interface/vue-ecran.js';
 import { feuilleOrgane, prixCiterne } from '../src/interface/textes/acte2.js';
 import { prendreTrame, rendreTrame, instantanePartie, restaurerPartie, avancerPartie, soumettreJoueur, mondeDe } from '../src/jeu/partie.js';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
@@ -49,4 +50,14 @@ test('276 (b), 279 (d) : les mots, en P, une décimale ; en construction, des ce
   assert.deepEqual(f({ faites: 2, cellules: 9, garde: 0 })[0], ['Citerne · en construction', '2 cellules sur 9']);
   const [vu, pourquoi] = f({ etat: 3, construit: 1000, faites: 9, cellules: 9, garde: 10.2 }); assert.deepEqual(vu, ['Citerne · actif', '9 cellules sur 9']);
   assert.deepEqual(pourquoi, ['Elle garde 10 P. Il en pourrit 0,5 par pouls ; hors d\'elle, ce serait 1,1.']);
+});
+
+test('279 (d), 276 (b) : sur une vraie partie, la fiche compte les cellules de la Citerne, en construction puis active, et le P qu\'elles gardent', () => {
+  const { site } = avant(), P = refaire(), J = mondeDe(P).organismes[1], rang = v => { for (let r = 0; r < SG_LIGNES; r++) if (v.sitesOrgane[r * SG_LARGEUR + SG_VOCATION] === 1) return r; return -1; };
+  const voir = f => { const t = prendreTrame(P), v = creerLecteur().lire(t.buffer), r = rang(v), q = r < 0 ? null : f(organeCompte(v, r)); rendreTrame(P, t.buffer); return q; }, etat = () => J.sitesOrgane[site * SO_LARGEUR + S_ETAT];
+  soumettreJoueur(P, { type: 'vouer', site, carte: 'citerne' }); let milieu = null, t = 0;
+  while (t++ < 600 && etat() !== ETATS_SITE.actif) { avancerPartie(P, 1); if (t % 10 === 0) { const q = voir(x => x); if (q !== null && q.faites < q.cellules && etat() === ETATS_SITE.construction) milieu = q; } }
+  assert.ok(milieu !== null && milieu.cellules >= 5, 'en construction'); avancerPartie(P, 300); const fin = voir(x => x), m = mondeDe(P), n = J.sitesOrgane[site * SO_LARGEUR + S_N]; let vraies = 0, garde = 0;
+  for (let k = 0; k < n; k++) { const i = J.sitesOrganeCellules[site * CELLULES_SITE + k]; if (m.proprio[i] !== 1 || m.typeTissu[i] !== 1) continue; vraies++; garde += (J.P.capacite[1] * m.m[i] + J.P.capaciteVeine[1] * m.vol[i]) * m.facteurC[i] * m.phi[1][i] + m.provision[1][i]; }
+  assert.deepEqual([fin.faites, fin.cellules], [vraies, vraies]); assert.ok(garde > 1 && Math.abs(fin.garde - garde) < 1e-3, `${fin.garde} P gardés, ${garde} vrais`);
 });

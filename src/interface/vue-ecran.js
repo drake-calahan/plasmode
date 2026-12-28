@@ -1193,6 +1193,23 @@ export function iotaDe(vue, i) {
   return vue.phage[i] / PH_ECHELLE;
 }
 
+/** Jusqu'où l'on cherche les cellules d'un organe autour de sa place. */
+const AUTOUR_ORGANE = 12, voisinSite = {}, TISSU_ORGANE = 1;
+/**
+ * (Lot T3-6, décisions 276 b et 279 d) L'organe voué de la ligne `rang` du champ 41, compté sur la carte : `{ faites, cellules, garde }`, ses cellules déjà d'organe, elles et celles qui doivent le devenir (champ 37), et le P
+ * qu'elles portent (champ 36). Une cellule est à l'organe voué le plus proche.
+ */
+export function organeCompte(vue, rang) {
+  const r = { faites: 0, cellules: 0, garde: 0 }, G = vue.sitesOrgane, b = rang * SG_LARGEUR, X = G[b + SG_X], Y = G[b + SG_Y], autres = [];
+  for (let q = 0; q < SG_LIGNES; q++) { const s = q === rang ? null : siteDe(vue, q, voisinSite); if (s !== null && s.vocation > 0) autres.push([s.x, s.y]); }
+  for (let y = Math.max(0, Y - AUTOUR_ORGANE); y <= Math.min(vue.H - 1, Y + AUTOUR_ORGANE); y++) for (let x = Math.max(0, X - AUTOUR_ORGANE); x <= Math.min(vue.W - 1, X + AUTOUR_ORGANE); x++) {
+    const i = y * vue.W + x, t = vue.tissus[i], d = (x - X) * (x - X) + (y - Y) * (y - Y); if (vue.proprio[i] !== JOUEUR || ((t & TI_TYPE) !== TISSU_ORGANE && (t & TI_ATTENTE) === 0)) continue;
+    if (autres.some(([u, v]) => (x - u) * (x - u) + (y - v) * (y - v) < d)) continue;
+    r.cellules++; r.garde += (t & TI_TYPE) === TISSU_ORGANE ? vue.cellulesP[CP_LARGEUR * i + CP_STOCK] : 0; if ((t & TI_TYPE) === TISSU_ORGANE) r.faites++;
+  }
+  return r;
+}
+
 /**
  * (Lot I3, J3-85) Le site d'organe de la ligne `rang` du champ 41, en clair : `{ rang, piste, type, x, y, maturite,
  * vocation, etat, construit, cartes, scores, finVerrou, ferme, soin, troisieme }` (cartes : les codes des vocations

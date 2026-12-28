@@ -53,9 +53,9 @@ import {
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { pourquoiIci, repasDeLaRivale } from './feuille-azur.js';
-import { nutrimentsEnJeu, passageDe, suitCoeur, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
+import { nutrimentsEnJeu, passageDe, suitCoeur, tenirAttire, retenueDe, equilibreCran, siteDe, organeCompte, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, LIGNES_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
-  NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
+  NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, prixCiterne, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
   titreCoupePrevue, LIGNE_COUPE_PREVUE, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE, allureDite, conseilGarde } from './textes/acte2.js';
 import { ALLURES, tenirsPoses } from './allure.js';
@@ -1504,7 +1504,7 @@ export function texteFantome(vue, c, appels = null) {
   // (décision 184 b) une Poussée se paie au Trésor, hors des quatre termes du pouls : son prix d'abord ; (182 c) celui du chemin qu'elle fera (champ 56)
   const P = PP_APERCU * PP_LARGEUR, n = c.type === 'pousser' ? vue.cheminsPoussee[P + PP_N] : 0;
   // (T2b-4, 197 f) le trajet du cœur se paie au Trésor, hors des termes du pouls : « ton sucre ne change pas » se lisait à côté de « 38 S » ; sous un demi S aussi, comme les termes s'arrondissent
-  const termes = c.type === 'deplacerCoeur' && Math.max(Math.abs(F[0]), Math.abs(F[1]), Math.abs(F[2]), Math.abs(F[3])) < 0.5 ? GAIN_INCHANGE : c.type === 'pousser' ? effetPoussee(n, n * vue.cheminsPoussee[P + PP_PRIX] / 1000, F[0], F[1], F[2], F[3]) : effetNomme(F[0], F[1], F[2], F[3]);
+  const termes = c.type === 'deplacerCoeur' && Math.max(Math.abs(F[0]), Math.abs(F[1]), Math.abs(F[2]), Math.abs(F[3])) < 0.5 ? GAIN_INCHANGE : c.type === 'pousser' ? effetPoussee(n, n * vue.cheminsPoussee[P + PP_PRIX] / 1000, F[0], F[1], F[2], F[3]) : prixDuVoeu(vue, c) || effetNomme(F[0], F[1], F[2], F[3]);
   // (décision 190 h) une coupe qui tue laisse une plaie où rien ne naît, chez toi non plus : le joueur neuf l'apprenait quand ses bras s'y arrêtaient
   const plaie = c.type === 'couper' && (morts.length > 0 || F[AF_MEURENT] > 0) ? `\n${PLAIE_DE_COUPE}` : '';
   // (T2b-1b, 5) [Rétracter] : les cellules qui partent, et ce que leur fonte rend au corps (champ 45). (T3-2) Les quatre termes ne s'y ajoutent plus : ce sont ceux du premier pouls de la fonte, et leurs
@@ -1515,6 +1515,8 @@ export function texteFantome(vue, c, appels = null) {
   const promis = c.type === 'couper' && R !== undefined && R[AA_CODE] === COMMANDES.couper && R[AA_K1] > 0 ? `\n${secondPromis(soucheCoupee(vue, c), Math.round(R[AA_K1] / 10), R[AA_X] === 1)}` : '';
   return `${tient ? `${MORSURE_TIENT}\n` : ''}${rentre || `${tete}${termes}`}${suite ? `\n${suite}` : ''}${promis}${plaie}`;
 }
+// (T3-6, décision 276 b) le P qu'une Citerne prend au stock, et ce qu'il perdra ensuite (champ 45) ; '' pour tout autre acte
+function prixDuVoeu(vue, c) { const A = vue.apercuActe; return c.type === 'vouer' && A !== undefined && A[AA_CODE] === COMMANDES.vouer && A[AA_COUT] > 0 ? prixCiterne(A[AA_COUT] / 1000, A[AA_K2] / 1000, A[AA_Y] / 1000) : ''; }
 // (T3-3) ce que ce bras rendu change ensuite : prévu sans nombre tant que l'aperçu ne le sait pas, puis en nombre ; rien quand le gain n'y perd pas un S
 function suiteRendu(R) {
   const mange = (R[AA_Y] & RENDRE_MANGE) !== 0, n = Math.round(-R[AA_COUT] / 1000);
@@ -1854,7 +1856,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
         const nom = s.ferme ? 'ouvrirSphincter' : 'fermerSphincter';
         decisions.push({ nom, texte: BOUTONS_SITE[nom] });
       }
-      const texte = feuilleOrgane({ vocation: s.vocation, etat: s.etat, construit: s.construit, ferme: s.ferme, apercu });
+      const texte = feuilleOrgane({ vocation: s.vocation, etat: s.etat, ...organeCompte(vue, s.rang), ferme: s.ferme, apercu });
       return { ...avec(texte, decisions), site: s, apercu };
     }
     case 'objectif': {

@@ -33,6 +33,7 @@ import { PP_LARGEUR, PP_EPINGLE, PP_RAISON, PP_DETAIL, TJ_LARGEUR, TJ_AU_DELA, T
 import { cheminsDuRepas } from '../logique/repas.js';
 import { coeurVise, rivaleMontree } from '../logique/trame.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
+import { apercuCiterne } from '../logique/organes/vouer.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31 ; `prise` (décision 168 c) : les tics d'une Morsure, 15 s, au bout
  * desquels le champ 45 dit le S qu'elle aura pris ; `marche` (décision 186 a) : les tics au plus d'un déplacement du cœur suivi, 3 min ;
@@ -108,7 +109,7 @@ function creerContexte(P) {
     addition: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 }, change: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 },
     temoin: 0, finTemoin: 0,   // tics joués par le témoin, et ceux qu'il joue (0 : sans commande)
     // l'aperçu de l'acte de l'acte II (champ 45 ; lot I2) : code (0 sans acte de l'acte II), cible, pas, pas restants
-    acteCode: 0, acteCible: -1, acteLoin: false, actePas: 0, actePrix: 0, acteReste: -1, acteK2: 0, acteK1: 0, acteX: 0, acteY: 0,
+    acteCode: 0, acteCible: -1, acteLoin: false, actePas: 0, actePrix: 0, acteCout: 0, acteReste: -1, acteK2: 0, acteK1: 0, acteX: 0, acteY: 0,
     // (décision 168 c) une Morsure : `suite`, elle joue encore après son pouls ; `pris0`, le S pris en mordant au lancement ; `prise`, ce qu'elle
     // aura pris au bout de FANTOME.prise tics (−1 : pas encore su, ou un autre acte ; jamais moins que 0 une fois su, décision 189 a)
     suite: false, pris0: 0, prise: -1,
@@ -229,9 +230,9 @@ export function lancerFantome(P, commande, options) {
 // la commande (vouer : le code de la vocation du site ; fermer, ouvrir : 1 fermé, 0 ouvert), sans coût (Choix du lot I3).
 // Les autres actes de l'acte II viendront avec leurs lots. (T2b-1b, 5) Pour rendre, une structure ou une cellule : x les cellules qui partent, k1 le S que
 // leur fonte rend au corps en 3 pouls, × 1 000 (rendre.js, apercuRendre), lus dans la partie avant l'acte ; refusé, sa raison (ecrireFantome). (T3-2) k2 : 1 quand un seul côté du cœur se rend ; y : RENDRE_MANGE quand ce bras mange ; (T3-3) puis RENDRE_SU, quand la suite a dit au coût ce que le gain change (suivreRendu).
-const RENDU = new Float64Array(5), ENTIERE = [];   // ENTIERE : (T3-2) la même forme, sans la cellule touchée
+const CITERNE = new Float64Array(3), RENDU = new Float64Array(5), ENTIERE = [];   // ENTIERE : (T3-2) la même forme, sans la cellule touchée
 function apercuActe(m, F, c, src, trajet) {
-  F.acteCode = 0; F.acteCible = -1; F.acteLoin = false; F.actePas = 0; F.actePrix = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0; F.acteY = 0;
+  F.acteCode = 0; F.acteCible = -1; F.acteLoin = false; F.actePas = 0; F.actePrix = 0; F.acteCout = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0; F.acteY = 0;
   if (c !== null && ((c.type === 'traiter' && c.acte === 'troc') || c.type === 'accepter')) { apercuTroc(src, F, c); return; }
   // (lot I4, J3-96 (a)) le Tribut, le Pacte et la Fusion : code traiter, cible la rivale, k1 et x (le Tribut ; 0 sinon),
   // comme le Troc ; la raison du refus prévu est celle de la jumelle (F.refus)
@@ -240,7 +241,12 @@ function apercuActe(m, F, c, src, trajet) {
     F.acteK1 = c.k1 | 0; F.acteX = c.x | 0;
     return;
   }
-  if (c !== null && (c.type === 'vouer' || c.type === 'fermer' || c.type === 'ouvrir')) { apercuSite(m, F, c); return; }
+  if (c !== null && (c.type === 'vouer' || c.type === 'fermer' || c.type === 'ouvrir')) {
+    apercuSite(m, F, c);
+    // (T3-6, décision 276 b) une Citerne : le P que sa chair prend au stock, ce qu'il perd par pouls et ce qu'il perdra, × 1 000, lus dans la partie avant l'acte
+    if (c.type === 'vouer' && c.carte === 'citerne' && F.refus === 0 && apercuCiterne(src, src.organismes[1], c.site, CITERNE)) { F.acteCout = Math.round(1000 * CITERNE[0]); F.acteK2 = Math.round(1000 * CITERNE[1]); F.acteY = Math.round(1000 * CITERNE[2]); }
+    return;
+  }
   if (c !== null && c.type === 'rendre') {
     if (F.refus === 0 && apercuRendre(src, 1, c, RENDU)) { F.acteCode = COMMANDES.rendre; F.acteX = RENDU[0]; F.acteK1 = Math.round(1000 * RENDU[2]); F.acteY = RENDU[4] > 0 ? RENDRE_MANGE : 0; F.acteK2 = !parCellule(c) && brancheRendre(src, 1, c.structure, ENTIERE) !== RENDU[0] ? 1 : 0; }
     return;
@@ -702,6 +708,7 @@ export function ecrireFantome(P, F) {
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir, (T2b-1b, 5) rendre : connus dès le lancement
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
+    if (F.acteCout > 0) a[6] = F.acteCout;
     if (F.gainSu) { a[5] |= RENDRE_SU; a[6] = Math.round(1000 * F.gain); }   // (T3-3)
   } else if (F.refus !== 0) {
     // (décision 155 d) le refus qu'aurait un acte de l'acte I (Morsure, Poussée, Rétracter, Trancher, Dévorer, Épargner) : l'aperçu

@@ -205,7 +205,6 @@ export const refusPrevu = raison => `Refus prévu : ${TEXTES_REFUS[raison] ?? 'r
 /** Le nom de la puce d'un site ou d'un organe dans la rangée de puces : sa vocation, ou « Germe », « Site mûr ». */
 export const puceSite = (etat, vocation) => NOMS_VOCATIONS_ECRAN[vocation] ?? (etat === 1 ? 'Site mûr' : 'Germe');
 
-const pourMille = n => `${entier(n)} ‰`;
 const maturite = m => `maturité ${entier(10 * m)} %`;
 
 /**
@@ -223,15 +222,24 @@ export function feuilleSite({ nomType, etat, maturite: m, cartes = [], soin = fa
 }
 
 /**
- * La feuille d'un organe (§ 2.3) : `{ vu, pourquoi }`. Vu : la vocation et l'état, la part construite en ‰. Pourquoi :
- * l'effet de la vocation ; un Sphincter, fermé ou ouvert ; puis l'aperçu du fantôme d'une bascule (`apercu` : { code, x
- * (1 fermé), raison }).
+ * (Lot T3-6, décision 276 b) Ce que coûte une Citerne, avant de confirmer : `prix`, le P que sa chair prendra au stock ; `perd` et `perdra`, ce que le stock perd par pouls (il pourrit, et la chair des organes en mange),
+ * aujourd'hui et une fois la Citerne active. « environ » : le prix tombe à 10 % près neuf fois sur dix. Forme d'avant : « effet : ton sucre ne change pas », et trois joueurs neufs ont perdu 8 à 16 P en un pouls sans un mot.
  */
-export function feuilleOrgane({ vocation, etat, construit, ferme = false, apercu = null }) {
-  const pourquoi = [`${NOMS_VOCATIONS_ECRAN[vocation] ?? ''} : ${EFFETS_VOCATION[vocation] ?? ''}.`];
+export const prixCiterne = (prix, perd, perdra) => `prend environ ${entier(Math.round(prix))} P à ton stock ; il en perd ensuite ${virgule(perdra)} par pouls au lieu de ${virgule(perd)}`;
+/** Ce qu'une Citerne active garde, `p` P, et ce qui en pourrit par pouls, dedans (0,0085 par seconde) et ailleurs (0,0174) : organes.js, parametres.js, que tests/citerne-276 confronte. */
+export const POURRI_CITERNE = 0.0085 * 6, POURRI_AILLEURS = 0.0174 * 6;
+const ceQuElleGarde = p => `Elle garde ${entier(Math.round(p))} P. Il en pourrit ${virgule(p * POURRI_CITERNE)} par pouls ; hors d'elle, ce serait ${virgule(p * POURRI_AILLEURS)}.`;
+
+/**
+ * La feuille d'un organe (§ 2.3) : `{ vu, pourquoi }`. Vu : la vocation et l'état, ses cellules construites (`faites` sur `cellules`). Pourquoi :
+ * l'effet de la vocation ; une Citerne active, ce qu'elle garde (`garde` P) ; un Sphincter, fermé ou ouvert ; puis l'aperçu du fantôme d'une bascule (`apercu` : { code, x
+ * (1 fermé), raison }). (Décision 279 d) Forme d'avant : « construit 222 ‰ », qu'un joueur neuf a lu comme une panne.
+ */
+export function feuilleOrgane({ vocation, etat, faites = 0, cellules = 0, garde = 0, ferme = false, apercu = null }) {
+  const nom = NOMS_VOCATIONS_ECRAN[vocation] ?? '', pourquoi = [vocation === 1 && etat === 3 ? ceQuElleGarde(garde) : vocation === 1 && etat === 4 ? 'Étiolée : elle ne garde plus ton P.' : `${nom} : ${EFFETS_VOCATION[vocation] ?? ''}.`];
   if (vocation === 2) pourquoi.push(ferme ? 'Fermé : le flux passe à 2 %.' : 'Ouvert : le flux passe à 80 %.');
   if (apercu !== null) pourquoi.push(apercu.raison !== 0 ? refusPrevu(apercu.raison) : apercu.x === 1 ? 'Fermer : le flux passe à 2 %.' : 'Ouvrir : le flux revient à 80 %.');
-  return { vu: [`${NOMS_VOCATIONS_ECRAN[vocation] ?? ''} · ${ETATS_SITE_ECRAN[etat] ?? ''}`, `construit ${pourMille(construit)}`], pourquoi };
+  return { vu: [`${nom} · ${ETATS_SITE_ECRAN[etat] ?? ''}`, `${entier(faites)} cellule${faites > 1 ? 's' : ''} sur ${entier(cellules)}`], pourquoi };
 }
 
 // ---------------------------------------------------------------- lot I3 : la pioche de l'acte II, les refus annoncés
