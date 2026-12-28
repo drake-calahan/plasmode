@@ -39,6 +39,7 @@ import { GREFFES } from './evolution/greffes.js';
 import { offrirGreffe } from './evolution/expression.js';
 import { DONNEES_RIVALES } from './rivales/donnees.js';
 import { viderPoussee } from './poussee.js';
+import { coeurParti } from './viser-coeur.js';
 
 const FU = DONNEES_RIVALES.fusion, POULS = 60;
 /** La Fusion (§ 3.6) : Humeur minimale, pouls de contact ami, cellules de contact, tics sans Morsure, cœurs au plus. */
@@ -178,7 +179,6 @@ function effectuer(monde, r, contact) {
     if (Jc.length < FUSION.coeurs) Jc.push(nouveauCoeur(K, H.cellule, c0 !== null ? c0.prochain : tic - tic % per + per, 0, c0 !== null ? c0.phase : 0));
     else monde.tissu[H.cellule] = 0;
   }
-  coeurs.length = 0;
   // les cellules : au joueur, sans changer de matière (l'écart des paramètres à mtEcart, nul s'ils sont égaux)
   const proprio = monde.proprio, pos = monde.pos, liste = R.liste, PJ = J.P, PR = R.P, n = R.n;
   for (let a = 0; a < n; a++) {
@@ -190,6 +190,9 @@ function effectuer(monde, r, contact) {
     proprio[i] = 1; pos[i] = J.n; J.liste[J.n++] = i; J.revele[i] = 1;
   }
   R.n = 0;
+  // ses cœurs quittent la rivale, leur case vue du joueur : l'Appel qui les visait (décision 212 a) redevient ordinaire (275 g : il cherchait au tic suivant un cœur absent)
+  for (let h = coeurs.length - 1; h >= 0; h--) coeurParti(monde, r, h, coeurs[h].cellule >= 0 ? coeurs[h].cellule : contact);
+  coeurs.length = 0;
   // la ligne Échanges
   for (let k = 0; k < K; k++) { J.etatJ2.echange[k] += passe[k]; R.etatJ2.echange[k] -= passe[k]; }
   // la rivale sort : ni organismeMort (bilan.js lit etat.mort), ni épingle, ni télégraphe, ni Troc proposé, ni Pacte, ni merci

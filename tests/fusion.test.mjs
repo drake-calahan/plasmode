@@ -453,3 +453,20 @@ test('J3-30 (4), m3 de contre-r8.md : rivale aux paramètres différents (compos
     for (let k = 0; k < K; k++) assert.ok(Math.abs(matiere(monde, k) - m0[k]) <= 1e-12 * m0[k], `tic ${monde.tic - 1} : matière de ${k}`);
   }
 });
+
+test('275 (g) : un Appel qui visait son cœur ne cherche plus ce cœur après la Fusion (avant : une erreur à chaque rappel du tic, la partie figée)', () => {
+  for (const quatre of [false, true]) {   // (son cœur passe au joueur, ou devient du tissu à 4 cœurs)
+    const s = pret(scene()), { monde, joueur, lichen } = s, L = monde.L;
+    monde.etatJ2.lieu = { ...monde.etatJ2.lieu, appelDroit: 1 };   // (décision 212 a : l'ordre posé sur un cœur le suit ; aucun lieu d'aujourd'hui n'ouvre à la fois ceci et la Fusion)
+    if (quatre) for (const x of [20, 30, 40]) { const i = 15 * L + x; joueur.etat.coeurs.push(nouveauCoeur(monde.K, i, joueur.etat.coeurs[0].prochain, 0, 0)); monde.tissu[i] = 1; }
+    const c = lichen.etat.coeurs[0].cellule; joueur.revele[c] = 1;
+    assert.equal(refusDe(executer(monde, { type: 'appeler', org: 1, x: c % L, y: (c / L) | 0 })), null);
+    assert.equal(joueur.etatJ2.visees.filter(v => v.org === 2).length, 1, 'l\'Appel vise son cœur');
+    assert.equal(refusDe(executer(monde, fusion())), null, 'la fusion passe');
+    assert.deepEqual(joueur.etatJ2.visees.filter(v => v.org !== 0), [], 'plus aucun ordre ne vise un cœur de la rivale fusionnée');
+    assert.deepEqual(joueur.etat.intentions.map(e => [e.n, e.y * L + e.x]), [[1, c]], 'l\'Appel reste où il est, ordinaire');
+    const n0 = monde.evenements.length;
+    while (monde.tic < 60) avancer(monde);
+    assert.deepEqual(monde.evenements.slice(n0).filter(e => e.type === 'coeurHorsDeVue'), [], 'rien à dire : le joueur voit la case');
+  }
+});
