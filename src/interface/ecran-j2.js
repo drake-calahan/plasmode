@@ -313,7 +313,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (carnetMontre(rang)) d = { ...d, places: { ...d.places, carnetPage: placeCarnet } };
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
     const forme = d.portrait ? 'portrait' : 'paysage';
-    if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', forme); ranger(duHud.feuille, { titre: ficheTitre, decisions, vu: vuJ1 }, d.portrait); }
+    if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', forme); attribut(duHud.feuille, 'data-serre', d.serre ? '1' : '0'); ranger(duHud.feuille, { titre: ficheTitre, decisions, vu: vuJ1 }, d.portrait); }
     if (duHud.question) { placer(duHud.question, P.question ?? P.feuille); attribut(duHud.question, 'data-forme', forme); }
     if (fantome.getAttribute('data-forme') !== forme) {   // (254 b 1) au portrait, le texte puis les boutons, comme une feuille ; au paysage, [Confirmer] au bord droit
       attribut(fantome, 'data-forme', forme); fantome.style.display = d.portrait ? 'block' : 'flex'; fantome.style.padding = d.portrait ? '10px 14px' : '0 10px'; fantome.style.overflowY = d.portrait ? 'auto' : ''; fantome.style.alignContent = d.portrait ? 'normal' : 'center'; fantomeTexte.style.textAlign = d.portrait ? 'left' : 'right';

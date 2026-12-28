@@ -39,7 +39,7 @@ export function creerPremieres({ vus = 0 } = {}) {
   function finir() { courante = -1; efface = -1; version++; }
   function suivre(o, signes) {
     // (254 b 7) le titre dit ce qui arrive, et à qui ; sa phrase, celle de la souris, ne le redit pas. Forme d'avant : le nom du dessin
-    const cle = SIGNES_DITS[courante], souche = signes.soucheDuSigne?.(o) ?? 0, dit = phraseSousTitre(cle, souche, signes.phraseDuSigne(o)), titre = o.nom === 'mot' ? o.texte : titreBulle(cle, souche);
+    const cle = SIGNES_DITS[courante], souche = signes.soucheDuSigne?.(o) ?? 0, dit = phraseSousTitre(cle, souche, signes.phraseDuSigne(o)), titre = titreBulle(cle, souche) ?? (o.nom === 'mot' ? o.texte : null);   // (T2b-23) « Une plaie », dont le mot compte à rebours
     retard = dit === null; if (retard) return;
     if (dit !== sortie.texte || titre !== sortie.titre) version++;
     sortie.titre = titre;

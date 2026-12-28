@@ -10,7 +10,7 @@ const releve = nom => readFileSync(new URL(`../docs/v2/s1/releves/t2b-23-${nom}.
 
 test('fumée : tools/sondes/mutations-t2b23.mjs porte la règle (R), le compte à rebours (D), les deux voies (V), la plaie (L), la carte de fin (C, F) et l\'horloge retenue (H) ; chaque motif une fois ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t2b23.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
-  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = l.map(m => m.id).sort(); assert.deepEqual(ids, [...rangs('R', 8), ...rangs('D', 7), ...rangs('V', 11), ...rangs('L', 15), ...rangs('C', 14), ...rangs('F', 11), ...rangs('H', 27)].sort());
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = l.map(m => m.id).sort(); assert.deepEqual(ids, [...rangs('R', 8), ...rangs('D', 7), ...rangs('V', 11), ...rangs('L', 17), ...rangs('C', 14), ...rangs('F', 11), ...rangs('H', 30)].sort());
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile))); assert.equal(noeud(['tools/sondes/mutations-t2b23.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const M = releve('mutations'); assert.deepEqual(M.filter(m => m.table === 't2b23').map(m => m.id).sort(), ids); assert.ok(M.every(m => m.prise && !m.invalide), JSON.stringify(M.filter(m => !m.prise || m.invalide)));
 });

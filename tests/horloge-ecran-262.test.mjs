@@ -67,6 +67,7 @@ test('262 : la feuille « Dévorer ou épargner ? » fermée se rouvre d\'un tou
     const q = page([{}], taille), m = role(q.hud.racine, 'menace'); assert.ok(visible(m), `${taille}`); m.declencher('click'); assert.deepEqual(q.clics, [['merci']], `${taille}`);
   }
   assert.match(STYLE, /\.menace\[data-genre="merci"\] \{ pointer-events: auto; cursor: pointer/, 'au téléphone, la barre laissait passer le doigt');
+  assert.match(STYLE, /\.menace\[data-genre="merci"\]:not\(\.u1\) \{ min-height: 44px; \}/, 'au portrait, haut comme un bouton (T2b-20, 254 b 1) ; forme d\'avant : 40 px');
   const autre = page([{ merci: null, sienne: FIN + 100 }]), n = role(autre.hud.racine, 'menace'); n.declencher('click'); assert.deepEqual(autre.clics.filter(c => c[0] === 'merci'), [], 'un autre panneau de menace ne l\'ouvre pas');
 });
 
@@ -89,6 +90,13 @@ function controleur(o = {}) {
   const p = (phase, x, y) => { const e = versEcran(camera, x + 0.5, y + 0.5); c.gestes.pointeur({ phase, id: 1, x: e.x, y: e.y, t, genre: 'doigt', bouton: 0 }); t += 50; c.image(t, 0.05); };
   return { c, soumis, ouverte: () => c.etat().feuille?.genre ?? null, toucher: (x, y) => { p('bas', x, y); p('haut', x, y); }, touche: code => { c.gestes.touche({ phase: 'bas', code, t, repete: false }); c.gestes.touche({ phase: 'haut', code, t, repete: false }); } };
 }
+test('262 : au téléphone couché, la feuille en cartes serre ses rangées de 16 px : elle montait de 8 px sur le bas de l\'Objectif (vraie page, 823 × 412 : son haut à 178, le bas de l\'Objectif à 186) ; aux autres tailles, rien ne change', () => {
+  for (const [T, serre] of [[[1400, 966], '0'], [[823, 707], '0'], [[823, 412], '1'], [[844, 390], '1'], [[390, 844], '0']]) {
+    const p = page([{ tic: FIN + 20, merci: FIN + 100 }], T, { feuille: { genre: 'traiter', org: 2 } }), f = role(p.hud.racine, 'feuille'); assert.equal(f.getAttribute('data-serre'), serre, `${T}`);
+  }
+  // deux écarts de 8 à 3 px, le haut de 10 à 4 : 16 px
+  assert.match(STYLE, /\.hud \.feuille-j2\[data-cartes="1"\]\[data-serre="1"\] \{ row-gap: 3px; padding-top: 4px; \}/); assert.match(STYLE, /\.hud \.feuille-j2\[data-cartes="1"\] \{ flex-wrap: wrap; row-gap: 8px;/); assert.match(STYLE, /\.hud \.feuille \{[^}]*padding: 10px 14px;/);
+});
 test('262 : de toute façon de fermer la feuille, on la retrouve : par le panneau de la merci, et par Azur ; puis la réponse part', () => {
   const fermer = { echap: q => q.touche('Escape'), croix: q => q.c.bouton('fermer'), dehors: q => q.toucher(52, 80), lame: q => q.c.bouton('lame'), ailleurs: q => q.toucher(60, 52) };
   for (const [nom, f] of Object.entries(fermer)) {

@@ -65,6 +65,8 @@ const MUTATIONS = [
   ['L13', 'sa première fois ne se dit pas', SI, "o.genre === 'plaie' ? PLAIE : ", '', plaie],
   ['L14', 'le signe neuf décale les bits de la campagne', PR, "'mur', 'grise', 'plaie']);", "'plaie', 'mur', 'grise']);", plaie],
   ['L15', 'la page « Les signes » la nomme sans la montrer', 'src/interface/legende-signes.js', '  plaie: c => hacherSol(c, SOL_FERME, SOL_FERME.length, 6, CADRE, 1, C.plaie),\n', '', ['tests/signes-clavier-204.test.mjs']],
+  ['L16', 'le titre de sa bulle compte à rebours', PR, "titreBulle(cle, souche) ?? (o.nom === 'mot' ? o.texte : null);", "(o.nom === 'mot' ? o.texte : titreBulle(cle, souche));", ['tests/titres-t2b20.test.mjs']],
+  ['L17', 'elle n\'a pas de titre', 'src/interface/textes/titres.js', ' plaie: () => TITRE_PLAIE,', '', ['tests/titres-t2b20.test.mjs']],
   // C : le relevé
   ['C1', 'une parade se compte comme une coupe', CP, 'if (paree) { C.parades++; C.pareesTuees += cellules; }', '', carte],
   ['C2', 'toute coupe pendant son annonce est une parade', CP, 'monde.travail.portait[0] === 1 && tient(monde, cible) === 0;', 'monde.travail.portait[0] === 1;', carte],
@@ -119,6 +121,9 @@ const MUTATIONS = [
   ['H25', 'au téléphone couché, le panneau couvre [Dévorer]', EJ, 'montrer(menace, !!m.menace && !repond);', 'montrer(menace, !!m.menace);', montre],
   ['H26', 'son aperçu ouvert, le panneau revient dessus', EJ, " || etat?.fantome?.acte === 'devorer' || etat?.fantome?.acte === 'epargner');", ');', montre],
   ['H27', 'la feuille de la merci cache toute menace', EJ, "m.menace && m.menace.genre === 'merci' && ((", 'm.menace && ((', montre],
+  ['H28', 'au téléphone couché, la feuille monte sur l\'Objectif', HU, '.hud .feuille-j2[data-cartes="1"][data-serre="1"] { row-gap: 3px; padding-top: 4px; }\n', '', montre],
+  ['H29', 'elle se serre à toute taille', EJ, "attribut(duHud.feuille, 'data-serre', d.serre ? '1' : '0');", "attribut(duHud.feuille, 'data-serre', '1');", montre],
+  ['H30', 'au portrait, le panneau qui la rouvre est plus bas qu\'un bouton', HU, '.hud .menace[data-genre="merci"]:not(.u1) { min-height: 44px; }\n', '', montre],
   ['H24', 'au téléphone, le doigt traverse la barre', HU, '.hud .menace[data-genre="merci"] { pointer-events: auto; ', '.hud .menace[data-genre="merci"] { ', montre],
 ];
 
