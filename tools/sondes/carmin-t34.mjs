@@ -177,7 +177,8 @@ export function lieuDe(regle) { const d = structuredClone(lieuCarmin()); REGLES[
 
 /**
  * Ce que le Scripté (et la politique à l'écran) fait de plus : `moisson`, [Piller] sur ses deux colonies pendant les k derniers pouls ; `garde`, il revient à [Cueillir] sur une colonie qui n'a plus ce P
- * (`g5` : 68 ; `g5v70` : 70 ; `g5v70u` : une fois revenu, il n'y touche plus, comme le dit la phrase du lieu ; `g5v70uk` : il revient à [Récolter] ; `e8` : [Piller] pendant les 8 dernières secondes) ;
+ * (`g5` : 68 ; `g5v70` : 70 ; `g5v70u` : une fois revenu, il n'y touche plus, comme le dit la phrase du lieu ; `g5v70uk` : il revient à [Récolter] ; `e8` : [Piller] pendant les 8 dernières secondes ;
+ * `f60h75b65k` : pendant les 60 dernières secondes, [Piller] ses deux colonies dès qu'elles ont 75 P toutes les deux, puis [Récolter] celle qui tombe à 65, et ainsi de suite ; `c` : [Cueillir] au lieu de [Récolter]) ;
  * `cran`, son réglage avant ; `sansCiterne` ; `scelle` et `raid`, les deux règles de rustines-t34.mjs.
  */
 const M = (moisson, plus = {}) => ({ moisson, ...plus });
@@ -200,7 +201,7 @@ export const JEUX = Object.freeze({
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)(?:v(\d+))?(u?)(k?)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = Number(q[3] ?? 68); if (q[4] === 'u') J.unefois = true; if (q[5] === 'k') J.retour = 1; } else if (/^e\d+$/.test(f)) J.secondes = Number(f.slice(1)); else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste' || f === 'aveugle' || GESTES.includes(f)) J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)(?:v(\d+))?(u?)(k?)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = Number(q[3] ?? 68); if (q[4] === 'u') J.unefois = true; if (q[5] === 'k') J.retour = 1; } else if (/^e\d+$/.test(f)) J.secondes = Number(f.slice(1)); else if (/^f\d+h\d+b\d+[kc]$/.test(f)) { const [, des, haut, bas, cran] = /^f(\d+)h(\d+)b(\d+)([kc])$/.exec(f); J.main = { des: Number(des), haut: Number(haut), bas: Number(bas), cran: cran === 'k' ? 1 : 0 }; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste' || f === 'aveugle' || GESTES.includes(f)) J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
   return J;
 }
 // (la date de l'examen : celle de l'objectif du lieu de la partie, 12:00 dans le jeu)
@@ -359,7 +360,7 @@ function politique(vue, distances, sortie, m) {
       if (vue.retenue[g * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
     }
   }
-  if (J.secondes !== undefined && vue.tic >= FIN - 10 * J.secondes - 1) for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
+  if ((J.secondes !== undefined && vue.tic >= FIN - 10 * J.secondes - 1) || YEUX.main.size > 0) for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
   const but = J.paie !== true ? [FIN, J.seuil ?? VISE - 2] : paiementsDe(J).find(q => q[0] > vue.tic) ?? [0, 0], Y = m.yeux, L = J.phrase === true && Y.monde !== null && vue.tic >= but[0] - 60 * AVANT - 1 && vue.tic < but[0] ? lirePhrase(Y.monde) : null;
   if (L !== null) {
     if (Y.but !== but[0]) { Y.but = but[0]; Y.dit = null; m.pille.clear(); }
@@ -379,7 +380,7 @@ function politique(vue, distances, sortie, m) {
   return sortie.length;
 }
 // (le monde de la partie en cours, pour ce que la phrase lit et que la trame ne porte pas encore : la demande)
-const YEUX = { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [], regard: null };
+const YEUX = { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [], main: new Map(), regard: null };
 const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur') || lieu.aides.includes('deplacerCoeur'), tenir: lieu.aides.includes('tenir'), vers: -1, yeux: YEUX, pille: new Set() });
 // (les deux bras de tools/automates/scriptes.mjs et de politiques-ecran.js, pour une politique qui n'est pas la leur)
 function scripteDe(jeu, lieu) {
@@ -401,14 +402,21 @@ function ecranDe(jeu, lieu) {
   };
 }
 
+// le joueur qui garde la main sur ses deux colonies (`f…`), une fois par seconde ; `R` : ce qu'il a réglé, colonie par colonie (vide tant qu'il n'a rien pressé : la politique garde les siens à [Récolter])
+function tenirLaMain(P, { des, haut, bas, cran }, R) {
+  const m = mondeDe(P); if (m.tic < FIN - 10 * des || m.tic >= FIN || !m.organismes[1]) return; const n = CARMIN_COLONIES.map(c => populationColonie(m, c + 1)), regler = (c, v) => { R.set(c, v); soumettreJoueur(P, { type: 'retenue', gisement: c, cran: v }); };
+  if (CARMIN_COLONIES.every(c => R.get(c) !== 2) && n.every(q => q >= haut)) { for (const c of CARMIN_COLONIES) regler(c, 2); return; }
+  CARMIN_COLONIES.forEach((c, k) => { if (R.get(c) === 2 && n[k] <= bas) regler(c, cran); });
+}
 /** Une partie de Carmin : sa ligne. */
 export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
-  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); FIN = lieu.objectif.a; let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], lames = { annoncees: 0, tombees: 0, tics: [] }, avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [], regard: GESTES.some(g => J[g] === true) ? creerRegard(J.aveugle === true) : null });
+  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); FIN = lieu.objectif.a; let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], lames = { annoncees: 0, tombees: 0, tics: [] }, avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [], main: new Map(), regard: GESTES.some(g => J[g] === true) ? creerRegard(J.aveugle === true) : null });
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
   if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; globalThis.T34.parfaite = lieu.parfaite === 1; globalThis.T34.ecarts = lieu.ecarts === 1; globalThis.T34.delai = lieu.delaiCoupe ?? 0; globalThis.T34.rendue = lieu.lameRendue === 1; globalThis.T34.prochaine = 0; globalThis.T34.approche = lieu.approche === 1; globalThis.T34.approches = []; }
   const suivre = (P, ev) => {
     partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); if (J.paie) { const M = mondeDe(P), d = paiementsDe(J).find(q => q[0] === M.tic), o = M.organismes[1]; if (d !== undefined) { const s = o ? stockCompte(M, o, P_) : 0; paies.push([d[0], arrondi(s), s >= d[1] ? 1 : 0]); if (s > 0) payer(M, o, Math.min(s, d[1])); } } livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]); else if (e.type === 'telegraphe' && e.genre === 6 && e.cible === 1) lames.annoncees++; else if (e.type === 'annonceTombee' && e.genre === 6) lames.tombees++; else if (e.type === 'coupe' && e.org === 1 && e.attaquant === 2) lames.tics.push(e.tic);
     for (const c of YEUX.directs.splice(0)) soumettreJoueur(P, c);   // (le banc d'écran n'a pas de geste pour [Relier] : l'ordre part tel quel, au tic d'après)
+    if (J.main !== undefined && mondeDe(P).tic % 10 === 0) tenirLaMain(P, J.main, YEUX.main);
     const m = mondeDe(P); if (J.secondes !== undefined && m.tic === FIN - 10 * J.secondes) for (const c of CARMIN_COLONIES) soumettreJoueur(P, { type: 'retenue', gisement: c, cran: 2 });   // (au tic près : le joueur à l'écran, lui, ne décide qu'une fois par pouls)
     YEUX.monde = m; noterPrises(m, prises); if (m.tic >= FIN - 60 * AVANT && m.tic < FIN && m.tic % 60 === 0) avant.push([(FIN - m.tic) / 60, ...(lirePhrase(m) ?? []).map(arrondi)]); if (m.tic % 600 === 0 && m.tic < FIN) { const l = lirePhrase(m); if (l !== null) rythme.push([m.tic / 60, arrondi(l[0]), arrondi(prevoirExamen({ stock: l[0], n: [l[1], l[2]], d: [l[3], l[4]], tenus: [l[5], l[6]], crans: [l[5], l[6]], pouls: (FIN - m.tic) / 60 }).stock)]); } if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
   };
