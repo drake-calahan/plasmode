@@ -1,4 +1,5 @@
 // Lot T2b-4 du J3 (décisions 204, 206 et 208 ; docs/v2/s1/lot-t2b-4.md) : les fumées de ses sondes. causes-208, signes-204 et carte-204 ont les leurs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

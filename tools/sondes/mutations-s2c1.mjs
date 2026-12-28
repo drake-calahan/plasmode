@@ -65,7 +65,7 @@ const MUTATIONS = [
   ['W4', '[Annuler] a la taille de son mot', BA, 'annuler.style.minWidth = \'44px\'; annuler.style.minHeight = \'44px\';', '', ecran],
   ['W5', 'le rang de la barre prend le toucher entre ses cases', BA, 'racine.style.cssText = \'pointer-events: none\';', '', ecran],
   ['W6', 'la barre reste sous la pioche', BA, 'montrer(racine, !cachee);', '', ecran],
-  ['W7', '« Aucun Appel : touche un endroit » parle pendant un ordre armé', HU, 'const corps = ligneRefus === null && !ordreEnCours(e) ?', 'const corps = ligneRefus === null ?', ecran],
+  ['W7', '« Aucun Appel : touche un endroit » parle pendant un ordre armé', HU, 'const corps = ligneRefus === null && !ordreEnCours(e) && versSortie', 'const corps = ligneRefus === null && versSortie', ecran],
   ['W8', '« Un Appel s\'est libéré » a la couleur d\'un refus', 'src/interface/ecran-j2.js', 'm.refus == null || m.nouvelle === true', 'm.refus == null', ecran],
   // T : la toile
   ['T1', 'un jalon refusé se montre sans sa cause', TO, 'refus.x, refus.y, t.texteRefus, CHIFFRES', 'refus.x, refus.y, null, CHIFFRES', ecran],

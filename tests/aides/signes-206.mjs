@@ -1,6 +1,6 @@
 // Aide des essais des signes (décision 206 du J3, lot T2b-4) : deux corps face à face, une toile qui note ce qui s'y trace, et la page sans navigateur : la scène, le ressenti
 // et les signes d'une trame, aux places de la vraie page.
-import { creerSignes } from '../../src/interface/signes.js';
+import { creerSignes, ecarterDuCoeur } from '../../src/interface/signes.js';
 import { disposition, placeBulle } from '../../src/interface/hud.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
@@ -22,7 +22,7 @@ export function toileQuiNote() {
 }
 /** La page, sans navigateur : la scène, le ressenti et les signes d'une trame. `modele` : complète le modèle du ressenti avant que rien ne se pose ; `avant` : les trames d'avant. `lentille` : celle qui est ouverte ; `etat` : le reste de l'état du contrôle (une visée, une feuille) ; `azur` : son départ, tant qu'on ne l'a pas vue ; `boites` : des panneaux déjà à l'écran, quatre au plus (228 c ; forme d'avant : des noms de structures, que les signes fuyaient) ; `mots` : ceux que l'écran du J2 a écrits (creerMots) ; `vraies` : les panneaux du haut tels qu'ils sont mesurés (ecran-j2.js) ; `tenu` : la même trame était déjà là tant de tics plus tôt (une flèche ne naît qu'après une seconde de cause) ; `coeurPerdu` : où son cœur a été vu en dernier (suivreAzur) ; `lentilles` : la toile où la scène se trace ; `bouts` : les points du filet, en boîtes (244) ; `temps` : les secondes de l'image, comme dans la vraie page (sans elles, celles de la trame) ; `bulle` : la bulle montrée (sa forme est celle de rencontres.js). */
 export function pageDe(v, { chiffres = false, l = 1400, h = 966, signes = creerSignes({ chiffres }), modele = null, avant = [], lentille = 0, azur = null, boites = [], bulle = null, mots = [], vraies = null, tenu = 0, etat = {}, temps = undefined, cadre = null, coeurPerdu = -1, vuAu = v.tic, feuille = null, ressenti = null, bouts = undefined, lentilles = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }) } = {}) {
-  const r = ressenti ?? creerRessenti(), camera = cameraDe(v, l, h, cadre), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }); for (const q of avant) r.trame(q); r.trame(v); if (modele !== null) modele(r.modele);
+  const r = ressenti ?? creerRessenti(), camera = cameraDe(v, l, h, cadre), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }); for (const q of avant) r.trame(q); r.trame(v); if (modele !== null) modele(r.modele); ecarterDuCoeur(camera, v, etat, r.modele, coeurPerdu, d.e, { x: 0.5, y: 0.5, l: 0.5, h: 0.5 });
   const s = lentilles.dessiner(v, { lentille, ...etat }, camera, { largeur: l, hauteur: h, ressenti: r.modele, muets: signes.muets, echelle: d.e, u1: d.u1 === true, azur, coeurPerdu });
   if (vraies !== null) d.vraies = vraies; if (boites.length > 4) throw new Error('quatre panneaux au plus'); if (boites.length > 1) d.vraies = { objectif: boites[1], menace: boites[2] ?? null, economie: boites[3] ?? null };
   const m = { emergences: [], carnet: boites.length > 0 ? { place: boites[0] } : null, bulle: bulle === null ? null : placeBulle(d, camera, bulle, undefined, v) };

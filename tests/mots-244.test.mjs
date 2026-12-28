@@ -65,12 +65,14 @@ const A = 0b0010, B = 0b0100;
 /** La condition du panneau après chacune de ces trames : `[tic, ce qu'il reste, ses flocons]`. */
 const dites = trames => { const s = creerSuiviVivres(); return trames.map(([tic, reste, flocons]) => { const p = { condition: '' }, v = lire([], { tic, taches: [], gisements: [], s1: { vivres: [80, 40, reste, flocons, 0, 0] }, j2: { voies: [0, 6, 47, 0] } }); suivreVivres(v, s); vivresAuPanneau(v, s, p); return net(p.condition); }); };
 test('244 : « Son cœur mange de nouveau » quand il ne mangeait plus rien ; « Son cœur a un flocon de plus » s\'il mangeait déjà ailleurs, qu\'il ait déjà eu ce flocon ou non', () => {
-  // formes d'avant : « Un flocon retrouvé : encore 57 S », « Un flocon de plus : encore 57 S » ; (décision 251 c, 1) « Son cœur mange de nouveau : encore 57 S », « Son cœur a un flocon de plus : encore 157 S »
-  assert.deepEqual(dites([[300, 90, A], [310, 0, 0], [320, 57, A]]), ['', '', 'Son cœur mange de nouveau : 57 de sucre'], 'le même flocon, retrouvé');
-  assert.deepEqual(dites([[300, 90, A], [310, 0, 0], [320, 57, B]]).at(-1), 'Son cœur mange de nouveau : 57 de sucre', 'un autre flocon, après avoir eu faim');
-  assert.deepEqual(dites([[300, 90, A], [310, 157, A | B]]).at(-1), 'Son cœur a un flocon de plus : 157 de sucre');
-  assert.deepEqual(dites([[300, 157, A | B], [310, 90, A], [320, 157, A | B]]).at(-1), 'Son cœur a un flocon de plus : 157 de sucre', 'il mangeait déjà : « de nouveau » serait faux');
-  for (const t of [A1.FLOCON_DE_PLUS(1057), A1.MANGE_DE_NOUVEAU(1057)]) { conforme(t); assert.ok(t.length <= 45, `${t} : ${t.length} signes`); }
+  // formes d'avant : « Un flocon retrouvé : encore 57 S », « Un flocon de plus : encore 57 S » ; (refondu, décision 253 d) puis « … : encore 57 S » au lieu du compte
+  const SEUL = 'Prive-la de flocons, 6 s de suite. Un seul flocon nourrit son cœur.';
+  assert.deepEqual(dites([[300, 90, A], [310, 0, 0], [320, 57, A]]), [SEUL, '', 'Son cœur mange de nouveau'], 'le même flocon, retrouvé');
+  assert.deepEqual(dites([[300, 90, A], [310, 0, 0], [320, 57, B]]).at(-1), 'Son cœur mange de nouveau', 'un autre flocon, après avoir eu faim');
+  assert.deepEqual(dites([[300, 90, A], [310, 157, A | B]]).at(-1), 'Son cœur a un flocon de plus : 2 en tout');
+  // (253 d) perdu pour de bon : après 3 s ; un flocon qui clignote n'est pas « de plus ». Forme d'avant : retrouvé une seconde après
+  assert.deepEqual(dites([[300, 157, A | B], [310, 90, A], [340, 90, A], [350, 157, A | B]]).at(-1), 'Son cœur a un flocon de plus : 2 en tout', 'il mangeait déjà : « de nouveau » serait faux');
+  for (const t of [A1.FLOCON_DE_PLUS(5), A1.MANGE_DE_NOUVEAU]) { conforme(t); assert.ok(t.length <= 45, `${t} : ${t.length} signes`); }
 });
 
 test('244 : « bras coupé », le mot de la croix, à la puce, à la plaque, à la bulle, aux refus et aux réglages ; « délié » ne s\'écrit plus à l\'acte I', () => {

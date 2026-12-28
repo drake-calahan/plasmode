@@ -15,7 +15,6 @@ import { disposition, modeleHud, creerHud } from '../src/interface/hud.js';
 import { creerSuiviAzur, suivreAzur } from '../src/interface/vue-ecran.js';
 import { creerCarnetActe1, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { LIGNES_ACTE_I, texteLigne } from '../src/interface/textes/acte1.js';
-import { barreVivres } from '../src/interface/vivres-azur.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
@@ -37,35 +36,25 @@ function panneau(v, suiviAzur, [L, H] = LARGEURS[0]) {
 const suite = trames => { const s = creerSuiviAzur(); return trames.map(t => { const v = lire(...t); suivreAzur(v, s); return panneau(v, s); }); };
 // (S1-2c2) forme d'avant : `${n} S`, une espace ordinaire ; le nombre et son « S » se séparaient en fin de ligne (tests/captures-s2c2.test.mjs)
 // (T2b-16, décision 244) Formes d'avant : « Un flocon de plus : encore 57 S »
-// (décision 251 c, 1) Formes d'avant : « Son cœur mange : encore 57 S », « Son cœur a un flocon de plus : encore 57 S »
-const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = n => `Prive-la de flocons, 6 s de suite. Son cœur mange : ${n}\u00a0de\u00a0sucre.`, DE_PLUS = n => `Son cœur a un flocon de plus : ${n}\u00a0de\u00a0sucre`;
+// (refondu, décision 253 d : l'état d'Azur, plus son sucre. Formes d'avant : « Son cœur mange : encore 330 S. », « Son cœur a un flocon de plus : encore 835 S »)
+const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = n => `Prive-la de flocons, 6 s de suite. ${n === 1 ? 'Un seul flocon nourrit son cœur' : `Son cœur mange sur ${n}\u00a0flocons`}.`, DE_PLUS = n => `Son cœur a un flocon de plus : ${n} en tout`;
 
-test('163 (h) : la barre est une fonction pure du plus haut vu, de ce qui reste et du compte : vide au plus haut, 80 % à sec, le dernier cinquième compte les 6 s', () => {
-  assert.equal(barreVivres(520, 520, 0, 6), 0);
-  assert.equal(barreVivres(520, 260, 0, 6), 400);
-  assert.equal(barreVivres(520, 0, 0, 6), 800);
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(k => barreVivres(520, 0, k, 6)), [833, 867, 900, 933, 967, 1000]);
-  // on presse son cœur : le compte écrit au-dessus d'elle (160 g), quoi qu'il lui reste
-  assert.equal(barreVivres(520, 400, 3, 6), 900);
-  // rien vu encore, un reste au-dessus du plus haut, un compte au-delà : dans ses bornes
-  assert.equal(barreVivres(0, 0, 0, 6), 0); assert.equal(barreVivres(100, 300, 0, 6), 0); assert.equal(barreVivres(100, 0, 9, 6), 1000);
-});
-
-test('163 (h) : au panneau, la barre se remplit quand ses vivres baissent, et retombe quand elle trouve un flocon', () => {
+// (refondu, décision 253 d. Forme d'avant, deux essais : la barre se remplissait quand ses vivres baissaient, 80 % à sec, et le dernier cinquième comptait les 6 s. Sans nombre au-dessus d'elle, elle se
+// lisait « j'ai presque gagné » pendant qu'Azur mangeait. Elle montre la victoire elle-même ; ce que l'essai gardait reste, une barre qui ne dit que ce qui est écrit au-dessus d'elle, 160 g)
+test('163 (h) : au panneau, la barre est vide tant que son cœur mange, quoi qu\'il lui reste, puis compte les 6 s', () => {
   const p = suite([[300, [520, A]], [310, [390, A]], [320, [260, A]], [330, [1040, A | B]], [430, [780, A | B]], [440, [0, 0, 1], 0, F.VO_ASSIEGEE], [450, [0, 0, 1], 3, F.VO_ASSIEGEE], [460, [520, B]]]);
-  assert.deepEqual(p.map(q => q.progres), [0, 200, 400, 0, 200, 800, 900, 400]);
-  // le nombre écrit au-dessus d'elle, elle le montre (160 g)
-  assert.equal(p[2].condition, MANGE(260)); assert.equal(p[6].condition, 'Son cœur ne mange plus : 6 s de suite (3/6)');
-  for (const taille of LARGEURS) { const s = creerSuiviAzur(), v = lire(300, [520, A]), w = lire(310, [260, A]); suivreAzur(v, s); suivreAzur(w, s); assert.equal(panneau(w, s, taille).progres, 400); }
+  assert.deepEqual(p.map(q => q.progres), [0, 0, 0, 0, 0, 0, 500, 0]);
+  assert.equal(p[2].condition, MANGE(1)); assert.equal(p[6].condition, 'Son cœur ne mange plus : 6 s de suite (3/6)');
+  for (const taille of LARGEURS) { const s = creerSuiviAzur(), v = lire(300, [520, A]), w = lire(310, [260, A], 2); suivreAzur(v, s); suivreAzur(w, s); assert.equal(panneau(v, s, taille).progres, 0); assert.equal(panneau(w, s, taille).progres, 333, 'on presse son cœur : le compte'); }
 });
 
-test('163 (h) : un flocon de plus se dit 6 s, en alerte, à la place de la ligne ; le nombre suit ce qu\'il lui reste', () => {
+test('163 (h) : un flocon de plus se dit 6 s, en alerte, à la place de la ligne, avec le compte de ses flocons', () => {
   const p = suite([[300, [330, A]], [310, [835, A | B]], [369, [828, A | B]], [370, [827, A | B]]]);
-  assert.deepEqual(p.map(q => q.condition), [MANGE(330), DE_PLUS(835), DE_PLUS(828), MANGE(827)]);
+  assert.deepEqual(p.map(q => q.condition), [MANGE(1), DE_PLUS(2), DE_PLUS(2), MANGE(2)]);
   assert.deepEqual(p.map(q => q.alerte), [false, true, true, false]);
-  conforme(DE_PLUS(835));
+  conforme(DE_PLUS(2));
   // elle avait faim : le flocon de plus se dit d'abord
-  assert.equal(suite([[300, [60, A, 1]], [310, [174, A | B, 1]]])[1].condition, DE_PLUS(174));
+  assert.equal(suite([[300, [60, A, 1]], [310, [174, A | B, 1]]])[1].condition, DE_PLUS(2));
 });
 
 test('163 (h) : rien de tel pour son premier repas, un flocon perdu, un autre cœur, un cœur assiégé ou pressé, ou une partie recommencée', () => {
@@ -75,11 +64,12 @@ test('163 (h) : rien de tel pour son premier repas, un flocon perdu, un autre c�
   assert.equal(dernier([[300, [330, A | B]], [310, [200, B]]]).alerte, false, 'un flocon perdu');
   assert.equal(dernier([[300, [330, A, 0, 0]], [310, [200, B | C, 0, 1]]]).alerte, false, 'un autre cœur, moins nourri');
   assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [320, [0, 0, 1], 0, F.VO_ASSIEGEE]]).alerte, false, 'tranchée aussitôt : le siège se dit');
-  assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [320, [335, A]]]).alerte, false, 'le flocon reperdu : il ne la nourrit plus');
+  // (décision 253 d : un flocon n'est perdu qu'après trois secondes, et disputé il ne fait plus clignoter la phrase. Forme d'avant : reperdu une seconde après, au tic 320)
+  assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [341, [335, A]]]).alerte, false, 'le flocon reperdu : il ne la nourrit plus');
   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
   assert.equal(dernier([[300, [330, A]], [310, [835, A | B], 2]]).condition, 'Son cœur est pressé : 2 s sur 6');
   const p = suite([[300, [330, A]], [310, [835, A | B]], [5, [520, A]]]).at(-1);
-  assert.equal(p.alerte, false); assert.equal(p.progres, 0, 'une partie recommencée : le plus haut repart de zéro');
+  assert.equal(p.alerte, false);
   // (contre-épreuve de 163 b, D5) et ses flocons d'avant sont oubliés : le premier repas de la partie neuve n'est pas un flocon de plus
   assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [5, [0, 0]], [15, [520, A]]]).alerte, false, 'une partie recommencée : son premier repas');
 });
@@ -103,9 +93,10 @@ test('163 (h) : la page le montre : la ligne en couleur d\'alerte (data-alerte),
   const s = creerSuiviAzur(), sortie = {}, montrer = v => { suivreAzur(v, s); const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, 1400, 966, d.marges); hud.image(modeleHud({ vue: v, etat: {}, camera: c, disposition: d, suiviAzur: s }, sortie)); };
   const condition = role(document.body, 'objectif-condition'), barre = role(document.body, 'objectif-barre');
   montrer(lire(300, [400, A])); assert.equal(condition.getAttribute('data-alerte'), '0');
-  montrer(lire(310, [200, A])); assert.equal(barre.children[0].style.width, '40%');
+  // (refondu, décision 253 d : les secondes tenues ; forme d'avant : 40 % à deux cents S sur quatre cents)
+  montrer(lire(310, [200, A], 3)); assert.equal(barre.children[0].style.width, '50%');
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `condition.textContent` tel quel)
-  montrer(lire(320, [835, A | B])); assert.equal(condition.textContent.replaceAll('\u00a0', ' '), DE_PLUS(835).replaceAll('\u00a0', ' ')); assert.equal(condition.getAttribute('data-alerte'), '1'); assert.equal(barre.children[0].style.width, '0%');
+  montrer(lire(320, [835, A | B])); assert.equal(condition.textContent.replaceAll('\u00a0', ' '), DE_PLUS(2).replaceAll('\u00a0', ' ')); assert.equal(condition.getAttribute('data-alerte'), '1'); assert.equal(barre.children[0].style.width, '0%');
   montrer(lire(390, [835, A | B])); assert.equal(condition.getAttribute('data-alerte'), '0');
   // la vraie page passe son suivi au modèle du HUD (la suite n'ouvre pas principal.js : décision 156 f)
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud = \{[^\n]*\bsuiviAzur\b/);
@@ -113,15 +104,15 @@ test('163 (h) : la page le montre : la ligne en couleur d\'alerte (data-alerte),
 
 // (Refondu à la décision 186 (i) : la partie est de nouveau celle de l'écran, où elle l'atteint au tic 1 383, à dix près, la forme de 163. Forme d'avant :
 // la conduite de 177, qui n'a pas joué cette partie, l'y menait au tic 1 240)
-test('163 (h) : au rejeu de la graine 14, l\'arrivée d\'Azur sur le flocon du centre se dit, et la barre retombe', () => {
-  let lireM = null, avant = null, dit = -1;
-  const s = creerSuiviAzur(), barres = [];
+// (refondu, décision 253 d. Forme d'avant : la barre montait à trois cents millièmes au moins, et se vidait à cet instant)
+test('163 (h) : au rejeu de la graine 14, l\'arrivée d\'Azur sur le flocon du centre se dit, et la barre ne promet rien : vide du début à la fin', () => {
+  let lireM = null, dit = -1;
+  const s = creerSuiviAzur(), barres = new Set();
   rejouerNeuf(14, { fin: 1500, suivre(m) {
     lireM ??= lecteurDuMonde(m); const v = lireM(); suivreAzur(v, s);
     if (v.tic % 20 !== 0 && v.tic < 1380) return;
-    const p = panneau(v, s); barres.push(p.progres);
-    if (p.alerte && dit < 0) { dit = v.tic; avant = barres.at(-2); assert.match(p.condition, /^Son cœur a un flocon de plus : \d+\u00a0de\u00a0sucre$/); }
+    const p = panneau(v, s); barres.add(p.progres);
+    if (p.alerte && dit < 0) { dit = v.tic; assert.match(p.condition, /^Son cœur a un flocon de plus : 2 en tout$/); }
   } });
-  assert.ok(dit >= 1370 && dit <= 1390, `dit au tic ${dit}`);
-  assert.ok(avant >= 300, `la barre montait : ${avant} millièmes`); assert.ok(barres.slice(barres.indexOf(avant) + 1).includes(0), `elle a dépassé son plus haut : la barre s'est vidée (${barres.slice(-12)})`);
+  assert.ok(dit >= 1370 && dit <= 1390, `dit au tic ${dit}`); assert.deepEqual([...barres], [0]);
 });

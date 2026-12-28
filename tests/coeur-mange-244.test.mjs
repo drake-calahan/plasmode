@@ -58,11 +58,11 @@ test('244 (C2) : sa feuille ouverte, où qu\'on l\'ait touchée, la carte montre
 
 // ---------------------------------------------------------------- 246 : une chose, une phrase
 // Au second test, 32 sur 32 ; cinq fois, un lecteur a trouvé que « Azur a faim : plus que 196 S », en haut, disait le contraire de la feuille, « Son cœur mange ici : encore 196 S. »
-// (refondu, décision 251 c, 1 : à côté de « 6 s de suite », « 216 S » se lisait en secondes ; le panneau et la barre écrivent « de sucre », la feuille garde « S » jusqu'à T6. Forme d'avant : « encore N S »)
-test('246 : tant qu\'un flocon la nourrit, le panneau et la barre du téléphone disent « Son cœur mange : N de sucre », même affamée, même quand il reste peu ; plus rien : « ne mange plus »', () => {
+// (refondu, décision 253 d : l'état d'Azur, plus son sucre. Forme d'avant : « Son cœur mange : encore 196 S »)
+test('246 : tant qu\'un flocon la nourrit, le panneau et la barre du téléphone disent qu\'un seul flocon le nourrit, même affamée, même quand il reste peu ; plus rien : « ne mange plus »', () => {
   const bandeau = (o, [l, h]) => { const v = vue(o), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }); v.objectif[F.OB_ID] = F.OBJECTIFS.rivale; v.objectif[F.OB_FIN] = 6000; v.voies.set([0, 6, 47, o.reste === 0 ? F.VO_ASSIEGEE : 0]);
     const s = creerSuiviVivres(); suivreVivres(v, s); const p = modeleHud({ vue: v, etat: {}, camera: cameraDe(v, l, h), disposition: d }, {}).bandeau.panneau; vivresAuPanneau(v, s, p); return [net(p.condition), net(vifAuPortrait(v, p, {}).texte)]; };
-  for (const t of TAILLES) for (const faim of [0, 1]) for (const reste of [1, 12, 196]) assert.deepEqual(bandeau({ chemins: [SOUS], reste, faim }, t), [`Prive-la de flocons, 6 s de suite. Son cœur mange : ${reste} de sucre.`, `Son cœur mange : ${reste} de sucre`], `${t[0]}, faim ${faim}`);
+  for (const t of TAILLES) for (const faim of [0, 1]) for (const reste of [1, 12, 196]) assert.deepEqual(bandeau({ chemins: [SOUS], reste, faim }, t), ['Prive-la de flocons, 6 s de suite. Un seul flocon nourrit son cœur.', 'Le cœur d\'Azur mange sur un seul flocon'], `${t[0]}, faim ${faim}`);
   assert.deepEqual(bandeau({ reste: 0, faim: 1 }, TAILLES[0]), ['Son cœur ne mange plus : 6 s de suite (0/6)', 'Le cœur d\'Azur ne mange plus : 0 s sur 6']);
 });
 test('246 : tant qu\'un flocon la nourrit, rien d\'autre à l\'écran ne dit qu\'elle a faim : ni sa feuille, ni celle de l\'endroit où elle va manger, ni la ligne du carnet qui vient alors', () => {

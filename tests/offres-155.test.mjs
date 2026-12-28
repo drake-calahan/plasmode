@@ -9,9 +9,9 @@ import * as F from '../src/logique/trame-format.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
-import { segmentCoupe } from '../src/interface/offre.js';
+import { segmentCoupe, refusCoupe } from '../src/interface/offre.js';
 import { modeleHud, disposition, feuilleDe } from '../src/interface/hud.js';
-import { texteRefus, causeBouton } from '../src/interface/textes/ressenti.js';
+import { REFUS_ECRAN, texteRefus, causeBouton } from '../src/interface/textes/ressenti.js';
 import { bouton as texteBouton } from '../src/interface/textes/acte1.js';
 import { lancerFantome, ecrireFantome, annulerFantome } from '../src/jeu/fantome.js';
 import { prendreTrame, rendreTrame, avancerPartie, creerPartie, mondeDe } from '../src/jeu/partie.js';
@@ -171,7 +171,7 @@ test('155 (d) : dans les quatre lieux de l\'acte I joués par leur Scripté, auc
   // (refondu, lot T2b-1a, décision 182 b : ce qui bouche le chemin d'une Poussée se cherche sur toute la carte, et l'aperçu, gratuit, le dit ; la feuille ne grise d'avance
   // que « ton bras y est déjà », qu'elle lit de la trame. Forme d'avant : aucun refus d'une Poussée offerte, sa règle n'en ayant pas d'autre que ceux de la trame)
   const CHEMIN = [R.brasCoupe, R.plaieFraiche, R.rivaleDevant, R.murDevant], bouches = new Map();
-  let auCoeur = 0, grisees = 0, seuls = 0;
+  let auCoeur = 0, grisees = 0, seuls = 0, courtes = 0;
   for (const lieu of ['eveil', 'detour', 'contact', 'lampe']) {
     const donnees = lireLieu(lieu), notions = [...donnees.notions, ...donnees.aides], seuil = seuilPoussee(donnees), lecteur = creerLecteur(), L = donnees.largeur ?? 104, H = donnees.hauteur ?? 104;
     const camera = creerCamera({ largeur: L, hauteur: H }); redimensionner(camera, 1400, 966); poserBoite(camera, { cx: L / 2, cy: H / 2, rayon: Math.max(L, H) / 2 });
@@ -198,7 +198,9 @@ test('155 (d) : dans les quatre lieux de l\'acte I joués par leur Scripté, auc
               if (g.nom === 'appelFlocon') { assert.equal(libresDu(v, f.sol.flocon), 0, `${lieu}, tic ${v.tic} : [Appel au flocon] gris, plus une cellule libre`); continue; }
               const e = v.epingles, b = f.genre === 'epingle' ? [...Array(F.EP_LIGNES).keys()].find(r => e[r * F.EP_LARGEUR + F.EP_NUMERO] === f.numero) * F.EP_LARGEUR : 0;
               const c = g.nom === 'poussee' ? { type: 'pousser', epingle: f.numero } : g.nom === 'dabord' ? { type: 'prioriser', epingle: f.numero } : g.nom === 'tenir' ? { type: 'remplacer', epingle: f.numero, x: e[b + F.EP_X], y: e[b + F.EP_Y], ordre: 'tenir' } : segmentCoupe(f.x, f.y, f.nx, f.ny, f.org);
-              const S = lancerFantome(P, c, { mode: 'complet', tics: 1 }); annulerFantome(S); grisees++;
+              const S = lancerFantome(P, c, { mode: 'complet', tics: 1 }), reste = S.jumelle.monde.proprio[f.y * v.W + f.x] === f.org; annulerFantome(S); grisees++;
+              // (lot T2b-2, le Scripté va à son cœur, décision 253) [Trancher] gris par l'écran seul aussi : « trop courte ici » (décision 224 a), la règle prendrait le trait et l'Appel, sans prendre la cellule de la puce
+              if (S.refus === 0 && g.nom === 'trancher' && refusCoupe(v, c, f.x, f.y) === REFUS_ECRAN.courte) { courtes++; assert.ok(reste, `${lieu}, tic ${v.tic} : [Trancher] dit la Lame trop courte, et elle prend la cellule (${f.x}, ${f.y})`); continue; }
               if (S.refus === 0) refusees.push(`${lieu}, tic ${v.tic}, ${f.genre}.${g.nom} : grisée, et la commande passerait`);
             }
             if (d === undefined) break;
@@ -220,7 +222,7 @@ test('155 (d) : dans les quatre lieux de l\'acte I joués par leur Scripté, auc
       });
     } });
   }
-  assert.deepEqual(refusees, []); assert.ok(grisees > 0, `${grisees} décisions grisées essayées`); assert.ok(seuls > 0, `${seuls} fois [D'abord] gris sur un seul Appel`);
+  assert.deepEqual(refusees, []); assert.ok(grisees > 0, `${grisees} décisions grisées essayées`); assert.ok(seuls > 0, `${seuls} fois [D'abord] gris sur un seul Appel`); assert.ok(courtes > 0, `${courtes} fois [Trancher] gris, la Lame trop courte`);
   const boucheesEnTout = [...bouches.values()].reduce((a, b) => a + b, 0); assert.ok(boucheesEnTout < vues.get('epingle.poussee') / 2, `${boucheesEnTout} Poussées bouchées sur ${vues.get('epingle.poussee')} offertes`);
   assert.doesNotMatch(texteRefus(F.COMMANDES.rendre, R.coeur), /^Refus/); assert.ok(auCoeur <= [...vues.values()].reduce((a, b) => a + b, 0) / 20, `${auCoeur} refus au cœur, l'exception reste rare`);
   for (const cle of ['epingle.lever', 'epingle.dabord', 'epingle.poussee', 'structure.retracter', 'structure.trancher', 'rivale.morsure', 'structureAutre.appel']) assert.ok(vues.get(cle) > 0, `la décision ${cle} a été essayée (${[...vues].map(x => x.join(' ')).join(', ')})`);

@@ -352,6 +352,35 @@ test('décision 171, Scripté de Premier contact, étape 0 : Azur au carrefour d
   assert.deepEqual(suite.map(L => L.map(c => c.typeAppel)), [['etendue'], ['gisement'], ['gisement'], []], `ni au bord de son cœur : ${JSON.stringify(suite)}`);
 });
 
+// Décision 253 (a) : le flocon sous le cœur d'Azur porte 65 S par cellule ; coupée de tous les autres, elle y tient jusqu'à 0:00. Le Scripté prenait encore des flocons où elle ne mangeait pas, et
+// perdait les graines 4 et 5 de J2-38. L'écran dit « Il ne lui reste qu'un flocon » : il va à son cœur. Et à la graine 9, sans un trait de la partie, il attendait. Mutations qui doivent faire
+// échouer l'essai : le flocon du départ pris pour le dernier ; les flocons d'abord ; ni Poussée ni Morsure ; la Poussée redonnée aussitôt ; la Morsure loin de son cœur ; la Morsure à vingt cases au plus ; sans trait, attendre encore.
+test('décision 253, Scripté de Premier contact, étape 0 : à son dernier flocon, ou sans un trait depuis deux minutes, la pression d\'abord : la Morsure au plus près de son cœur, une Poussée, et l\'Appel au bord', () => {
+  const VI = bits => ({ vivres: [45, 30, 165, bits, 0, 0] }), sous = { numero: 8, x: 45, y: 30, reste: 200, rayon: 2 }, UN = 1 << 3, DEUX = 1 << 3 | 1 << 5;
+  const neuve = () => { const m = creerMemoireContact({ coeurAzur: { x: 45, y: 30 } }); decider(politiqueContact, m, { tic: 0, taches: TACHES, jetons: { libres: 0 }, s1: VI(UN) }); return m; };
+  // ses cellules barrent la route à dix cases de son cœur ; le corps les touche en (36, 30), et une autre, plus loin de son cœur, en (30, 27)
+  const mur = [...AZUR, ...Array.from({ length: 7 }, (_, k) => [36 + k, 30, 2]), [30, 27, 2]], contre = proprio([...CORPS, [33, 30], [34, 30], [35, 30]], mur);
+  const scene = (tic, libres, bits, extra = {}) => ({ tic, taches: [TACHES[3]], gisements: [sous], proprio: contre, jetons: { libres }, s1: VI(bits), ...extra });
+  const vers = L => L.map(c => c.type === 'appeler' ? `${c.typeAppel} ${c.x},${c.y}` : c.type === 'pousser' ? `pousser ${c.epingle}` : `${c.type} ${c.x},${c.y}`);
+  // au départ elle n'a qu'un flocon, le sien : rien ne change, il prend les autres
+  const m = neuve(); assert.deepEqual(vers(decider(politiqueContact, m, scene(59, 1, UN))), ['etendue 30,8']);
+  // elle en a eu deux, il ne lui en reste qu'un : mordre ce qui barre, puis l'Appel au bord de son cœur ; le flocon attend
+  decider(politiqueContact, m, scene(119, 0, DEUX));
+  assert.deepEqual(vers(decider(politiqueContact, m, scene(179, 2, UN))), ['mordre 36,30', 'etendue 43,29']);
+  // celle-là mordue, l'autre ; son épingle posée au bord : une Poussée dessus, pas deux de suite ; et pas deux Morsures à la même cellule
+  const posee = { epingles: [{ numero: 6, x: 43, y: 29, type: 2 }] };
+  assert.deepEqual(vers(decider(politiqueContact, m, scene(239, 2, UN, posee))), ['mordre 30,27', 'pousser 6']);
+  assert.deepEqual(vers(decider(politiqueContact, m, scene(299, 1, UN, posee))).filter(c => /^(pousser|mordre)/.test(c)), []);
+  assert.ok(vers(decider(politiqueContact, m, scene(659, 3, UN, posee))).includes('pousser 6'), 'trente-six secondes plus tard, de nouveau');
+  // deux flocons, et aucun trait depuis deux minutes : la pression aussi ; avant, les flocons
+  const n = neuve(); assert.ok(!vers(decider(politiqueContact, n, scene(2339, 2, DEUX))).some(c => c.startsWith('mordre')));
+  const l = neuve(); assert.deepEqual(vers(decider(politiqueContact, l, scene(2459, 1, DEUX))), ['mordre 36,30']);
+  // arrêté à vingt-cinq cases de son cœur, il mord déjà ce qui le touche (à la graine 1 de l'arène à l'écran, il restait devant elle sans mordre, et perdait) ; à trente-quatre, non
+  const loin = (x, y) => proprio([[x - 1, y], [x - 2, y], ...CORPS.filter(([a]) => a < 12)], [...AZUR, [x, y, 2]]);
+  const k = neuve(); assert.ok(vers(decider(politiqueContact, k, scene(2459, 1, DEUX, { proprio: loin(20, 30) }))).includes('mordre 20,30'));
+  const j = neuve(); assert.ok(!vers(decider(politiqueContact, j, scene(2459, 1, DEUX, { proprio: loin(11, 45) }))).some(c => c.startsWith('mordre')));
+});
+
 // Une odeur se montre à 6 cellules au plus de son flocon : à la graine 4, celle du flocon d'Azur était à 5,8 cellules de son cœur, le
 // Scripté l'appelait dès le tic 0, puis toute la partie, et perdait (J2-38 : 9 sur 10).
 test('décision 162, Scripté de Premier contact, étape 0 : au vrai lieu, graines 1 à 20, il n\'envoie jamais son premier Appel au flocon où Azur est posée', () => {
@@ -870,6 +899,7 @@ const MONTRE = Object.freeze({
   coeurs: 'coeur', delieN: 'delie', structures: 'structures', territoire: 'territoires', structuresAutres: 'rivales', intentionsAutres: 'rivales',
   mercisCicatrices: 'contact', annonces: 'observateur', pioche: 'pioche', budget: 'pousse',   // budget : S1-1f, décision 154 (a, c)
   ordres: 'epingles',   // S1-1e (table d'avant : sans `ordres`, qu'aucun Scripté ne lisait) : le trait de service d'une épingle, epingles[].service
+  repasFlocons: 'coeurAzur', repas: 'coeurAzur',   // décision 218 (table d'avant : sans eux ; aucun Scripté n'y venait avant le tic 2 400 à la graine 1) : le filet, de ses flocons à son cœur
   vivres: 'coeurAzur', revele: 'carte',   // décision 162 (table d'avant : sans eux, qu'aucun Scripté ne lisait) : ce que mange le cœur d'Azur, et la pénombre, carte.revele
   seconds: 'coeursSeconds',   // T2b-10, I7 (table d'avant : sans lui) : les seconds cœurs des rivales, que la carte dessine et qui arrêtent la Lame
   porteeLame: 'carte',   // décision 172 (c) (table d'avant : sans lui, l'écran jugeait la coupe sur les cellules) : où la Lame porte, carte.porteeLame, la zone que l'écran éclaire
@@ -896,8 +926,8 @@ for (const [lieu, options] of [['detour', {}], ['contact', {}], ['lampe', {}]]) 
     assert.equal(zero.tic, 0);
     const appels = zero.commandes.filter(c => c.type === 'appeler');
     // (refondu à la décision 162 : à Premier contact, trois Appels, la riche puis les deux qu'Azur visera ; forme d'avant : deux partout,
-    // « lieu === 'lampe' ? ['moyenne', 'petite'] : ['moyenne', 'riche'] »)
-    const attendues = { detour: ['moyenne', 'riche'], contact: ['riche', 'moyenne', 'moyenne'], lampe: ['moyenne', 'petite'] }[lieu];
+    // « lieu === 'lampe' ? ['moyenne', 'petite'] : ['moyenne', 'riche'] » ; décision 253 a : le centre, 312 S, est une odeur moyenne, comme les autres ; avant, la riche d'abord)
+    const attendues = { detour: ['moyenne', 'riche'], contact: ['moyenne', 'moyenne', 'moyenne'], lampe: ['moyenne', 'petite'] }[lieu];
     assert.ok(appels.length === attendues.length && appels.every(a => a.typeAppel === 'etendue' && o.taches.some(t => t.cx === a.x && t.cy === a.y)), JSON.stringify(zero));
     const classes = appels.map(a => o.taches.find(t => t.cx === a.x && t.cy === a.y).classe);
     assert.deepEqual(classes, attendues);

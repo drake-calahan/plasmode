@@ -64,8 +64,8 @@ test('194 (f) 1 : le temps que le joueur a arrêté ou relancé lui-même reste 
 
 // ---------------------------------------------------------------- 2. la Menace à la reprise
 
-// (refait à la réunion de T2b, décisions 191 a et 195 e ; forme d'avant : s1-2f-coeur-merci-g10.json, l'annonce au tic 3 893, que T2b-1a remplace ; puis au lot T3-1, décision 230 b)
-const MERCI = lire('./donnees/t31-coeur-merci-g9.json'), CONTACT = lire('../src/logique/lieux/contact.json');
+// (refait à la réunion de T2b, décisions 191 a et 195 e ; forme d'avant : s1-2f-coeur-merci-g10.json, l'annonce au tic 3 893, que T2b-1a remplace ; puis au lot T3-1, décision 230 b ; puis au lot T2b-2, décision 253 a, le nouveau lieu)
+const MERCI = lire('./donnees/t2b2-coeur-merci-g12.json'), CONTACT = lire('../src/logique/lieux/contact.json');
 const derniereTrame = P => { const l = creerLecteur(); let v = null; for (let q = prendreTrame(P); q; q = prendreTrame(P)) { v = l.lire(q.buffer.slice(0)); rendreTrame(P, q.buffer); } return v; };
 const plaque = (vue, r) => { const c = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }), d = disposition(1400, 966, { j2: true, u1: true }); redimensionner(c, 1400, 966, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
   return modeleHud({ vue, etat: {}, camera: c, disposition: d, notions: ['coupe', 'deplacerCoeur', 'morsure'], sorts: r.modele.sorts }).menace; };

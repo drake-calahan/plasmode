@@ -58,7 +58,7 @@ test('« Dans 19 s, un second cœur naît dans la part coupée », sur 2 376 cou
 test('fumée : tools/sondes/mutations-t33.mjs — la suite de [Rétracter] (S), le compte et la carte du Dédale (C, L, G), la carte de fin (E), la pause (A), le calme (V), le carnet et les noms (N), le second cœur (K) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t33.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n, de = 1) => Array.from({ length: n - de + 1 }, (_, k) => `${c}${de + k}`);
-  assert.deepEqual(l.map(m => m.id), [...suite('S', 11), ...suite('C', 24), ...suite('L', 9), ...suite('G', 3), ...suite('E', 14), ...suite('A', 5), ...suite('V', 24), ...suite('N', 28), 'K1', 'K2', 'K17', ...suite('K', 16, 3)]);
+  assert.deepEqual(l.map(m => m.id), [...suite('S', 11), ...suite('C', 24), ...suite('L', 9), ...suite('G', 3), ...suite('E', 14), ...suite('A', 5), ...suite('V', 24), ...suite('N', 33), 'K1', 'K2', 'K17', ...suite('K', 16, 3)]);
   assert.equal(noeud(['tools/sondes/mutations-t33.mjs', racine]).status, 2);
   const R = releve('t33-mutations'); assert.deepEqual(R.map(m => m.id), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
 });

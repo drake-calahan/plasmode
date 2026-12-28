@@ -6,6 +6,7 @@
 // - l'aperçu : une cellule du bras qui attend son tour ne meurt plus à ce pouls ; elle n'est pas « sauvée » pour autant.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1b.mjs.
 // (décision 204 a, 26/12 : l'écran dit « bras » ; forme d'avant : « Ta branche se rétracte », « Branche rétractée »)
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

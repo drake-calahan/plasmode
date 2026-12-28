@@ -6,7 +6,7 @@ import { motParade } from './parades.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
 import { bouton, nomSouche, deSouche, gesteDe, CRAN_EN_COURS } from './acte1.js';
-import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse, texteCoutureRefusee } from './ordres.js';
+import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse, texteCoutureRefusee, appelsMordent } from './ordres.js';
 import { insecable as I } from './typographie.js';
 
 const gele = o => {
@@ -28,7 +28,12 @@ export const MESSAGES_GESTE = gele({
   questionFermee: 'Ordre annulé : aucune épingle n\'a été remplacée.',
   apercuFerme: 'Aperçu fermé, rien n\'est fait : touche de nouveau pour appeler.',
   lameRangee: 'Lame rangée : touche de nouveau pour appeler.',
+  // (260 a, 3) la même chose, là où le toucher d'après n'appellerait rien : Azur, ton corps, l'épingle dont la feuille se ferme. Forme d'avant : rien, et un ordre semblait perdu
+  feuilleFermeeIci: 'Feuille fermée : touche de nouveau.',
+  apercuFermeIci: 'Aperçu fermé, rien n\'est fait : touche de nouveau.',
+  lameRangeeIci: 'Lame rangée : touche de nouveau.',
   piocheDabord: 'Choisis d\'abord une carte.',
+  questionDabord: 'Choisis d\'abord l\'épingle à remplacer.',
   lecture: 'Doigt posé longtemps : tu lisais. Glisse sans attendre pour appeler.',
   ouverture: 'Un instant : le lieu s\'ouvre.',
   sansEpingle: 'Aucune épingle choisie : mets la souris dessus. Tab va aussi de l\'une à l\'autre.',
@@ -81,8 +86,10 @@ export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOt
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné
  * sur une rivale : `{ cle: 'rivale', ordre, souche }` ; 158 d, un Relier : `{ cle: 'relier', cause, cellules }`) ; null sans message. */
 export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.`
+  : message.cle === 'lu' ? message.texte
   : message.cle === 'morsureRestee' ? `${DEFAUTS_QUESTION[message.defaut].replace(/\.?$/, '.')} Ta Morsure reste où elle est.`
   : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.`
+    : message.cle === 'mordent' ? `${appelsMordent(message.n)}.`   // (249 b)
     : message.cle === 'couture' ? texteCoutureRefusee(message.cause, message.cellules, message.part) : MESSAGES_GESTE[message.cle] ?? null);
 
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
@@ -108,6 +115,8 @@ const DEJA_LA = 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas attein
 const PASSAGE_PLEIN = I('Ce passage est déjà ouvert et plein, rien n\'y pousserait.');   // (165 ; 186 f) la Poussée et [D'abord] sur un Relier
 /** (Décision 215 d) Le refus que l'écran donne pour la réponse `raison` de la parade (parer.js) ; celui d'une Morsure qui n'a pas encore pris reste le sien. */
 export const refusParade = raison => (raison === R.aucunJeton ? REFUS_ECRAN.pareeJeton : raison === R.coeur ? REFUS_ECRAN.pareeCoeur : raison === R.horsTerritoire ? REFUS_ECRAN.pareeLoin : raison);
+/** (Décision 245 c) Un réglage refusé sous son verrou : ce qu'il en reste, là où l'écran le dit. */
+export function verrouRestant(secondes) { return `Réglage verrouillé : encore ${secondes} s.`; }
 /** (Décisions 215 d et 219 f) La ligne du bas à l'annonce d'une coupe : le geste (`raison` 0), ou ce qui l'empêche. */
 export const ligneParade = (raison, souche) => { const t = motParade(raison).texte; return raison === 0 || raison === R.aucunJeton ? `${t}.` : `${gesteDe(GENRES_INTENTION.coupeEtrangere, souche)} : ${t[0].toLowerCase()}${t.slice(1)}.`; };
 // par commande, puis par raison ; `*` : la raison pour toute commande
@@ -126,7 +135,7 @@ const REMEDES = {
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, 6 s au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.',
     [REFUS_ECRAN.plein]: PASSAGE_PLEIN },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
-  [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
+  [C.regler]: { [R.verrou]: verrouRestant(30) },   // (245 c) forme d'avant : « attends la fin du verrou, écrite au panneau Pouls », qui n'en disait rien
   [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: `${TROP_LOIN}, ou le long du bras d'une Morsure.`,
     [REFUS_ECRAN.courte]: 'Ta Lame s\'arrête au bord de la lumière, avant elle : approche ton corps.',
     // (215 d) toucher les ciseaux d'une coupe annoncée, quand ta Lame ne peut pas
@@ -153,6 +162,7 @@ gele(REMEDES);
 export const texteRefus = (commande, raison, seuilPoussee = 5, bras = true, relier = null, quoi = null) => relier !== null ? `${texteRelierRefuse(relier.cause, relier.cellules)}.`
   : commande === C.pousser && CHEMIN_BOUCHE[raison] !== undefined ? texteChemin(raison, quoi)
   : commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee)
+    : commande === C.regler && raison === R.verrou && quoi?.detail > 0 ? verrouRestant(Math.max(1, Math.ceil((quoi.detail - quoi.tic) / 10)))
     : commande === C.couper && raison === R.horsTerritoire && !bras ? TROP_LOIN_DU_CORPS : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
 /** (décision 160 b) Ce que la ligne d'une coupe refusée ajoute quand la Lame est armée, et seulement alors (contrôle, `lame`). */
 export const LAME_ARMEE = 'La Lame reste armée.';
@@ -173,7 +183,7 @@ export const bullePoussee = (n, s) => I(`${n} cellules, ${Math.round(s)} S`);
 export function tousLesTextesDeGeste() {
   const t = [...Object.values(MESSAGES_GESTE), coutPoussee(6), coutPoussee(15), bullePoussee(8, 6)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
-  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), texteCoupeRefusee(R.coeur, true), TROP_LOIN_DU_CORPS);
+  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), texteCoupeRefusee(R.coeur, true), TROP_LOIN_DU_CORPS, lireReglage('Fort', 'plus de chemins, cher'), lireBouton('Lentille'));
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
   return [...new Set(t)];
 }
@@ -522,9 +532,14 @@ const avecSigne = x => (x > 0 ? `+ ${x}` : x < 0 ? `${N} ${-x}` : '± 0');
 
 /** (§ 3.3, point 10) Le réglage : le choix que le prochain pouls prendra, puis son verrou. */
 export const REGLAGE_ATTENDU = 'au prochain pouls';
+/** (Décision 245 c) Ce que dit l'appui long sur un réglage, qu'il ne choisit pas ; sur un bouton qui n'a rien d'autre à dire, son nom. */
+export const lireReglage = (nom, quoi) => `${nom} : ${quoi}. Pour choisir, un toucher bref.`;
+export const lireBouton = nom => `${nom} : pour presser, un toucher bref.`;
+/** (Décision 245 c) À l'arrêt, le choix attend la reprise, et se reprend jusque-là. */
+export const REGLAGE_TENU = 'part à la reprise';
 export const verrouille = secondes => `verrouillé · ${secondes} s`;
 /** La même chose en une ligne, au-dessus d'une rangée du portrait : « Franc en cours · verrouillé · 24 s ». */
-export const etatReglage = (nom, mot) => `${nom} ${CRAN_EN_COURS}${mot ? ` · ${mot}` : ''}`;
+export const etatReglage = (nom, mot) => (mot === REGLAGE_TENU ? `${nom} · ${mot}` : `${nom} ${CRAN_EN_COURS}${mot ? ` · ${mot}` : ''}`);
 
 /** (§ 3.3, point 5) L'aperçu d'un acte. */
 export const fantomeEnCalcul = pour100 => `aperçu ${pour100} %`;

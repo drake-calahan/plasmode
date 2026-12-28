@@ -11,6 +11,7 @@ import { TETE_JALON, RAYON_JALON } from './selection.js';
 import {
   JOUEUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, SG_LIGNES, ETATS_SITE,
 } from './lecteur-trame.js';
+import { placerGoutte } from './ecarts.js';
 
 /**
  * Ce que nomme chaque genre d'étiquette : le genre de la feuille à ouvrir, la plus proche de l'ancre du mot, ou null (aucune : le
@@ -23,7 +24,7 @@ export const SUJETS = Object.freeze({
   // l'écran du J2 : l'annonce ou l'Appel d'une rivale, ta Poussée, les mots de la Solidité et du Front commun
   intention: 'epingleRivale', poussee: 'epingle', structureAutre: 'structureAutre', frontCommun: 'rivale', fragilite: null,
   // (T2b-4, 206) les signes : la coupe et le sort qu'Azur annonce, ce que fait un bras, la flèche d'un combat
-  coupeAzur: 'epingleRivale', sortAzur: 'epingleRivale', combat: 'rivale', perte: 'rivale', bras: 'epingle', brasCoupe: 'epingle', coeur: 'coeur', coeurAzur: 'rivale', morsureAzur: 'epingleRivale', ordreAzur: 'epingleRivale', coeurPerdu: 'rivale', part: null, mange: null, secondAzur: 'rivale', secondCoeur: 'coeur',
+  coupeAzur: 'epingleRivale', sortAzur: 'epingleRivale', combat: 'rivale', perte: 'rivale', bras: 'epingle', brasCoupe: 'epingle', coeur: 'coeur', coeurAzur: 'rivale', motCoeur: 'rivale', morsureAzur: 'epingleRivale', ordreAzur: 'epingleRivale', coeurPerdu: 'rivale', part: null, mange: null, secondAzur: 'rivale', secondCoeur: 'coeur',
 });
 // les chiffres de la lentille Flux, posés sur le corps et les flocons mêmes : ils n'y cachent que ce qu'ils nomment
 const CHIFFRES = Object.freeze(['gisement', 'revenu', 'troncon']);
@@ -44,6 +45,8 @@ export function creerMots() {
 }
 
 const dans = (o, x, y) => Math.abs(x - o.x) <= o.l / 2 && Math.abs(y - o.y) <= o.h / 2;
+// (260 a, 4) le signe de son cœur est un losange : les coins de sa boîte sont à ce qui s'en est écarté
+const dansSigne = (m, x, y) => (m.genre === 'coeurAzur' || m.genre === 'coeurPerdu' ? Math.abs(x - m.x) + Math.abs(y - m.y) <= m.l / 2 : dans(m, x, y));
 /**
  * L'étiquette sous le point (x, y) de l'écran, les mots de l'écran du J2 (tracés par-dessus) d'abord, au rectangle qu'elle remplit : `{ genre, texte, ax, ay }`
  * (ax, ay : le point de l'écran de ce qu'elle nomme), ou null. `s` : la scène de la surcouche (lentilles.js, scene) ; `mots` : la
@@ -51,7 +54,7 @@ const dans = (o, x, y) => Math.abs(x - o.x) <= o.l / 2 && Math.abs(y - o.y) <= o
  */
 export function etiquetteSous(s, mots, x, y) {
   const rendre = (genre, o, ax, ay) => ({ genre, texte: o.texte, ax, ay });
-  if (mots) for (let k = mots.length - 1; k >= 0; k--) { const m = mots[k]; if (dans(m, x, y)) return rendre(m.genre, m, m.ax, m.ay); }
+  if (mots) for (let k = mots.length - 1; k >= 0; k--) { const m = mots[k]; if (dansSigne(m, x, y)) return rendre(m.genre, m, m.ax, m.ay); }
   if (!s) return null;
   for (const m of s.menaces ?? []) if (m.plaque && m.etiquette && dans(m.plaque, x, y)) return { genre: 'menace', texte: m.etiquette, ax: m.x, ay: m.y };
   const O = s.objectif;
@@ -83,7 +86,7 @@ const rivales = { n: 0, lignes: [] }, autres = { n: 0, lignes: [] };
 /** La chose que nomme l'étiquette `e` : le candidat (selection.js) dont sa feuille s'ouvre, le plus proche de son ancre, ou null. */
 export function sujetDe(vue, e, camera) {
   let mieux = null, dMin = Infinity;
-  const essayer = (x, y, c) => { const p = versEcran(camera, x + 0.5, y + 0.5), d = (p.x - e.ax) ** 2 + (p.y - e.ay) ** 2; if (d < dMin) { dMin = d; mieux = c(); } };
+  const goutte = SUJETS[e.genre] === 'epingle', essayer = (x, y, c) => { const p = versEcran(camera, x + 0.5, y + 0.5); if (goutte) placerGoutte(camera, x, y, p); const d = (p.x - e.ax) ** 2 + (p.y - e.ay) ** 2; if (d < dMin) { dMin = d; mieux = c(); } };
   switch (SUJETS[e.genre]) {
     case 'epingle':
       for (let r = 0; r < EP_LIGNES; r++) {

@@ -20,6 +20,7 @@ import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE
   TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, TJ_APERCU, PAS_X, PAS_Y, PAS_PAR_ENTIER, CO_X, CO_Y, CO_LARGEUR,
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON, RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
+import { placerGoutte } from './ecarts.js';
 
 /** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran et des panneaux. */
 const ECART_BULLE = 52, BORD_BULLE = 6, HAUTEUR_BULLE = 24;
@@ -57,7 +58,7 @@ const ROUTE = pointsDe('route');
 // un jalon de plus à montrer ; `texte` : la cause d'un refusé ; `chiffre` : ce que sa tête porte, '' : rien (numeros.js)
 function poserJalon(t, camera, mesurer, rang, genre, x, y, texte, chiffre) {
   const p = t.p, m = t.jalons[t.nJalons] ?? (t.jalons[t.nJalons] = { rang: 0, chiffre: '', genre: '', x: 0, y: 0, texte: null, bulle: bulleNeuve() });
-  centreDans(camera, x, y, p);
+  centreDans(camera, x, y, p); if (genre !== 'passe' && genre !== 'vise' && genre !== 'refuse') placerGoutte(camera, x, y, p);   // (260 a, 4) le visé reste sous le doigt
   m.rang = rang; m.chiffre = chiffre; m.genre = genre; m.x = Math.round(p.x) | 0; m.y = Math.round(p.y) | 0; m.texte = texte; t.o.jalons[t.nJalons++] = m;
   if (texte !== null) poserBulle(m.bulle, t, texte, true, camera, mesurer);
 }
@@ -300,7 +301,7 @@ export function poserRuban(B, r, haut, largeur, hauteur, eviter = JALONS_VIDES) 
  * chemin : 'coeur' et 'coeurLoin' (décision 230 a : le trajet du cœur qu'on va envoyer, dans ton corps et au-delà), 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'limite' (le même, à la limite de ta portée), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
  * encore) ; (182 c) `poussees: [{ n, faites, genre, cote, xs, ys }]`, le chemin d'une Poussée par ses cellules, 'apercu' ou 'cours' ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
  * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
- * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). (T2b-14) `apercu` : la bulle est celle d'un aperçu ouvert, le prix d'une Poussée ou la place du cœur ; les signes la lui laissent (signes.js). Repris de `sortie`.
+ * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). (T2b-14) `apercu` : la bulle est celle d'un aperçu ouvert, le prix d'une Poussée ou la place du cœur, ou (249 b) celle de la feuille d'une croix ; les signes la lui laissent (signes.js). Repris de `sortie`.
  */
 export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
   const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
@@ -349,16 +350,18 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     if (t.refus !== refus) { t.refus = refus; t.texteRefus = bulleJalonRefuse(refus.rang, refus.cause); }
     poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus, CHIFFRES[refus.rang]);
   }
+  // (240 c) un ordre refusé entre deux bras montre les deux : « ces deux bras » sont ceux qu'on a touchés, pas toujours ceux qu'on visait. Avant, le premier seul
+  else if (vise !== null && vise.refus && k.corps && js.length > 0 && vue.proprio[vise.y * W + vise.x] === JOUEUR) poserJalon(t, camera, mesurer, js.length + 1, 'refuse', vise.x, vise.y, null, CHIFFRES[js.length + 1]);
   const vers = v !== null && !etat.ruban ? v.trait ?? null : null;   // (205 c) au glisser, le ruban le porte
   if (vers !== null) poserTrait(t, camera, vers, v.limite === true);
-  if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null, CHIFFRES[js.length + 1]);
+  if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null, numeros === NUMEROS.esquisse ? CHIFFRES[js.length + 1] : '');
   if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);
   // (décision 230 a) le trajet entier du cœur qu'on va envoyer : plein dans ton corps, en tirets là où il n'est pas encore
   const deCoeur = etat.feuille ?? null, S = vue.trajets, s0 = TJ_APERCU * TJ_LARGEUR;
   if (deCoeur !== null && deCoeur.genre === 'coeur' && v === null && S !== undefined && S[s0 + TJ_ETAT] !== 0) poserTrajet(t, vue, camera, s0, deCoeur.rang | 0);
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
   o.demande = null;
-  if (q !== null && !Array.isArray(q.jalons)) { centreDans(camera, q.x, q.y, p); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
+  if (q !== null && !Array.isArray(q.jalons)) { placerGoutte(camera, q.x, q.y, centreDans(camera, q.x, q.y, p)); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
   // (161 b) les cellules où le Cœur armé peut aller, ou celui dont la feuille attend la destination ([Déplacer le cœur])
   const f = etat.feuille ?? null, duCoeur = f !== null && f.genre === 'coeur', attend = duCoeur && f.cible === 'attente', nom = attend ? 'coeur' : etat.arme ?? null;
   o.eclairees = nom !== null && caseDe(nom)?.eclaire ? eclairer(t, vue, camera, nom, attend ? f.rang : -1) : null;
@@ -377,7 +380,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     if (vise !== null && k.corps && js.length > 0) { const d = js[js.length - 1]; centreDans(camera, d[0], d[1], p); depuis = p.y; }
     if (vers !== null) { centreDans(camera, vers[vers.length - 4], vers[vers.length - 3], p); depuis = p.y; }
     centreDans(camera, v.x, v.y, p);
-    poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer, depuis); o.bulle = t.bulle; o.yVise = p.y;
+    poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer, depuis); o.bulle = t.bulle; o.apercu = f !== null && f.genre === 'rupture'; o.yVise = p.y;   // (249 b, 227) la feuille d'une croix ouverte, sa bulle reste : un signe ne barre pas « l'Appel 1 »
   }
   // (S1-2c3 ; 161 b) l'aperçu d'un déplacement du cœur, permis : où il ira, jusqu'à [Confirmer] (la feuille n'en disait que les pas et le prix)
   const P = vue.apercuActe;

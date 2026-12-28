@@ -14,6 +14,7 @@ export function nombreEpingles(vue) { let n = 0; for (let r = 0; r < EP_LIGNES; 
 
 export function numerosDe(vue, etat) {
   if ((etat.question ?? null) !== null) return NUMEROS.question;
+  if ((etat.visee?.prise?.rang ?? 0) > 0) return NUMEROS.epingles;   // (249 b) la bulle cite « l'Appel 1 » : son numéro se lit sur la carte
   if (pointsDe(etat.arme ?? null) !== null || (etat.visee?.depart ?? null) !== null) return NUMEROS.esquisse;
   const n = nombreEpingles(vue); return n > 1 ? NUMEROS.epingles : n === 1 ? NUMEROS.jalons : NUMEROS.aucun;
 }

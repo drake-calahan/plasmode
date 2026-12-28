@@ -21,6 +21,7 @@ import {
 } from './lecteur-trame.js';
 import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe } from './vue-ecran.js';
 import { SG_LIGNES, ETATS_SITE } from './lecteur-trame.js';
+import { rangEcart } from './ecarts.js';
 
 /** Le rayon du glyphe d'une épingle, en pixels : l'aimant s'y ajoute. */
 export const RAYON_EPINGLE = 8;
@@ -96,17 +97,23 @@ function ecartDessin(x, y, px, py, vise) {
   else { ECART[0] = x - px; ECART[1] = y - py; }
   return Math.hypot(ECART[0], ECART[1]);
 }
+// (260 a, 4) le même, à la goutte de la cellule (x, y) : le cœur d'Azur l'a peut-être écartée (ecarter-gouttes.js), et le doigt la trouve là où elle est dessinée
+function ecartGoutte(x, y, px, py, vise) {
+  ecartDessin(x, y, px + 0.5, py + 0.5, vise); const k = vise === null ? -1 : rangEcart(vise.ecarts, px, py);
+  if (k >= 0) { ECART[0] -= vise.ecarts.dx[k] / vise.echelle; ECART[1] -= vise.ecarts.dy[k] / vise.echelle; }
+  return Math.hypot(ECART[0], ECART[1]);
+}
 /** (S1-2c1) Le point `vise` (pointVise) est-il sur la goutte que la toile dessine pour un Appel à la cellule (x, y), à `echelle` px par cellule ?
  * (T2b-1b) `jalon` : celle d'un jalon, plus grande, à l'échelle de l'écran. */
 export function surGoutte(vise, x, y, echelle, jalon = false) {
-  ecartDessin(vise.x, vise.y, x + 0.5, y + 0.5, vise);
+  ecartGoutte(vise.x, vise.y, x, y, vise);
   const e = jalon && vise.ecran > 0 ? vise.ecran : 1;
   return Math.hypot(ECART[0] * echelle, ECART[1] * echelle + (jalon ? TETE_JALON * e : TETE_EPINGLE)) <= (jalon ? RAYON_JALON * e : RAYON_TETE);
 }
 /** (T2b-11) La distance du doigt `vise` à la goutte d'une épingle que la trame ne montre pas encore, à la cellule (x, y), en px ; Infinity si le doigt ne l'a pas : les mêmes places que pour
  * une épingle posée (choisir, plus bas), sa pointe à l'aimant `aimant` près, ou sa tête. */
 export function presDeGoutte(vise, x, y, echelle, aimant, jalon = false) {
-  const d = ecartDessin(vise.x, vise.y, x + 0.5, y + 0.5, vise) * echelle;
+  const d = ecartGoutte(vise.x, vise.y, x, y, vise) * echelle;
   return surGoutte(vise, x, y, echelle, jalon) ? 0 : d <= aimant + RAYON_EPINGLE ? d : Infinity;
 }
 const celluleSous = (vue, x, y) => (fini(x) && fini(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H) ? Math.floor(y) * vue.W + Math.floor(x) : -1;
@@ -122,7 +129,7 @@ export function rayonCoeur(vue, rang) {
  * Ce que désigne un toucher au point (x, y) du monde : `{ candidats, cellule, proprio, gisement, tache }`.
  * - candidats : dans l'ordre de la priorité, `{ genre: 'epingle', rang, numero, x, y, distance }` (distance au centre, en
  *   px), `{ genre: 'coeur', rang, x, y, distance }` (rang dans coeurs[]), `{ genre: 'structure', rang, numero, type, x, y,
- *   distance }` (rang au champ 15, x et y de la puce, distance à l'empreinte ou à la cellule de la puce, en cellules) ;
+ *   distance, puce }` (rang au champ 15, x et y de la puce, distance à l'empreinte ou à la cellule de la puce, en cellules ; `puce`, du doigt à la cellule de la puce seule, en px) ;
  * - `portee` (J2 seulement) : la portée des structures en cellules, PORTEE_STRUCTURE par défaut ;
  * - `vise` (décision 157 a) : le point de pointVise ; une épingle porte `bord`, la distance du doigt à sa goutte dessinée, en px
  *   (0 dedans), et `tete`, celle du doigt à sa tête seule ; dans la loupe, qui grossit l'image, la tête est à l'échelle de la loupe ;
@@ -139,12 +146,12 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, numero = vue.epingles[b + EP_NUMERO];
     if (numero === VIDE) continue;
-    const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], d = ecartDessin(x, y, ex + 0.5, ey + 0.5, vise) * echelle;
+    const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], d = ecartGoutte(x, y, ex, ey, vise) * echelle;
     // (S1-2c1) la tête la plus proche : celle de l'épingle, ou d'un jalon de sa Route (à l'échelle de l'écran, comme trace-ordres.js)
     const T = tetesDe(vue, r, TETES), haut = T.route ? TETE_JALON * jalon : TETE_EPINGLE, rayon = T.route ? RAYON_JALON * jalon : RAYON_TETE;
     let tete = Infinity;
     for (let k = 0; k < T.n; k++) {
-      ecartDessin(x, y, T.xy[2 * k] + 0.5, T.xy[2 * k + 1] + 0.5, vise);
+      ecartGoutte(x, y, T.xy[2 * k], T.xy[2 * k + 1], vise);
       tete = Math.min(tete, Math.max(0, Math.hypot(ECART[0] * echelle, ECART[1] * echelle + haut * grossi) - rayon * grossi));
     }
     if (d <= a + RAYON_EPINGLE || tete === 0) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d, tete, bord: Math.min(tete, Math.max(0, d - RAYON_EPINGLE)) });
@@ -179,7 +186,7 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
     const dp = distanceCellule(x, y, vue.structures[b + ST_X], vue.structures[b + ST_Y]);
     if (dp <= P && dp < distances[r]) distances[r] = dp;
     if (distances[r] === Infinity) continue;
-    candidats.push({ genre: 'structure', rang: r, numero, t: type & 15, type, x: vue.structures[b + ST_X], y: vue.structures[b + ST_Y], distance: distances[r] });
+    candidats.push({ genre: 'structure', rang: r, numero, t: type & 15, type, x: vue.structures[b + ST_X], y: vue.structures[b + ST_Y], distance: distances[r], puce: dp * echelle });
   }
   return resultat;
 }
@@ -305,15 +312,28 @@ export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCar
   return { choisi, selection };
 }
 
+/** (Décision 240 c) En px : le doigt est sur ce qu'il touche (la goutte d'une épingle, ton cœur), à tant près ; une autre cible à moins de tant de plus que la première : on hésite entre les deux. */
+const DESSUS = 4, HESITE = 8;
 /**
  * La loupe de sélection s'ouvre-t-elle sur cette sélection ? Deux candidats au moins, et une cellule de moins de 8 px. (Sprint
  * S1, § 3.3 points 7 et 8, 153 e) Jamais quand le premier candidat est une colonie couverte, un site ou un organe, ou la
  * cellule d'une rivale sous le doigt même : le premier toucher ouvre leur feuille (les autres candidats restent en puces).
+ * (Décisions 240 c et 245 c, lot T2b-17) Elle ne s'ouvre que si les cibles proches donnent des ordres différents. Le doigt sur ton cœur ouvre sa feuille ; à côté de lui, la loupe si la puce d'une
+ * structure est plus près, ou presque aussi près. Le doigt sur la goutte de ton épingle ouvre la sienne, avec les autres de la même case en puces ; la loupe si une épingle d'une autre case, celle d'une rivale ou
+ * ton cœur est presque aussi près. Relevé : tools/sondes/loupe-240.mjs. Forme d'avant : la loupe à chaque toucher qui a deux candidats, deux fois sur cinq pour une épingle, à 390.
  */
 export function loupeOuverte(selection, echelle) {
-  const c = selection.candidats[0];
-  if (c !== undefined && (c.genre === 'gisement' || c.genre === 'site' || c.genre === 'organe' || (c.genre === 'rivale' && c.distance === 0))) return false;
-  return selection.candidats.length >= 2 && echelle < ECHELLE_LOUPE;
+  const C = selection.candidats, c = C[0]; if (C.length < 2 || !(echelle < ECHELLE_LOUPE)) return false;
+  if (c.genre === 'gisement' || c.genre === 'site' || c.genre === 'organe' || (c.genre === 'rivale' && c.distance === 0)) return false;
+  if (c.genre === 'coeur') { const bord = c.distance - RAYON_COEUR_GONFLE * echelle; return C.some(q => q.genre === 'structure' && q.puce < (bord > DESSUS ? bord + HESITE : bord)); }
+  if (c.genre !== 'epingle') return true;
+  let autre = false;
+  for (const q of C) {
+    if (q === c || (q.genre === 'epingle' && q.x === c.x && q.y === c.y)) continue;
+    if (q.genre === 'epingle' || (q.genre === 'epingleRivale' && q.distance - RAYON_EPINGLE < c.bord + HESITE) || (q.genre === 'coeur' && q.distance - RAYON_COEUR_GONFLE * echelle < c.bord + HESITE)) return true;
+    autre = true;
+  }
+  return autre && c.bord > DESSUS;
 }
 
 /**

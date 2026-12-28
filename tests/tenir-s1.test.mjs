@@ -10,6 +10,7 @@
 // Mutations qui doivent faire échouer un essai : FACTEUR_TENIR à 1 ; rayon 5 ou 7 ; Z en carré ; Z qui déborde sur une autre
 // souche ; Tenir atteinte à la tenue ; Tenir usée ; l'attrait éteint sur un gisement ; l'attrait allumé sur le corps ; Tenir
 // posée sur le sol libre ; remplacer qui perd l'ordre ; l'ordre inconnu accepté ; la notion ignorée.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

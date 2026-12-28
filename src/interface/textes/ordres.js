@@ -38,6 +38,9 @@ export const AIDES = Object.freeze({
   coeur: (_, court) => prix('Cœur : touche où l\'envoyer, même plus loin que ton corps', `${PRIX_PAS}\u00a0S par pas, ${court ? 'gratuit et lent sans Trésor' : 'gratuit s\'il a faim'}`),
   lame: () => aideLame(),
 });
+/** (Décision 245 c) Ce que dit l'appui long sur la case d'un ordre, sans l'armer : son geste et son prix. */
+export const LIRE_APPEL = prix('Appel : touche un endroit, ton corps y pousse un bras');
+export const lireOrdre = (nom, mot) => (nom === 'appel' ? LIRE_APPEL : nom === 'lame' ? I(`Lame : ${aideLame()[0].toLowerCase()}${aideLame().slice(1)}`) : AIDES[nom] !== undefined ? AIDES[nom](0) : mot);
 /** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : la ligne du bas le dit avant le trait, au survol, au clavier et quand on l'arme ; `nom` : celui de la
  * case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf) ; puis la case changeait de mot (« Lame chez toi ») :
  * un bouton qui change de nom fait douter du nom (208 b, 5, réponse du 26/12). Il garde ses tirets. */
@@ -100,6 +103,12 @@ const CAUSES = CAUSES_RELIER, SANS_PASSAGE = Object.freeze({
 export const texteRelierRefuse = (cause, n = 0) => (cause === CAUSES.loin ? I(`Trop loin : ${cellules(n)}, ${PASSAGE_MAX} au plus`) : SANS_PASSAGE[cause] ?? SANS_PASSAGE[CAUSES.mur]);
 /** (T2b-1b, 4) La feuille d'une croix « Rompu ici » : ce que [Relier] y fera, `n` cellules libres, et son prix. */
 export const feuilleCouture = n => ({ vu: [I(`Relier : ${cellules(n)} à pousser, ${PRIX_APPEL}`)], pourquoi: [I('Tes deux bras poussent l\'un vers l\'autre ; sur une plaie fraîche, ils attendent.'), I('Le passage tient tant que cet Appel y reste.')] });
+/** (Décision 249 b) Sans Appel libre, [Relier] prend celui d'une épingle posée sur la part qu'il recoud (recoudre.js) : la bulle, et la feuille de la croix ; `rang` : son numéro sur la carte. */
+export const bulleReprise = rang => I(`Relier : l'Appel ${rang} recoud ce bras`);
+export const feuilleReprise = (n, rang) => ({ vu: [`${bulleReprise(rang)}.`], pourquoi: [I(`${n > 1 ? `Tes deux bras poussent ces ${cellules(n)}` : 'Tes deux bras poussent cette cellule'} ; sur une plaie fraîche, ils attendent.`), I(`L'Appel ${rang} quitte sa cible : le passage tient tant qu'il y reste.`)] });
+/** (249 b) Tous tes Appels tiennent des Morsures, `n` : Relier n'en prend aucune ; quoi lever. */
+const NOMBRES = Object.freeze(['', '', 'deux', 'trois', 'quatre', 'cinq', 'six']);
+export const appelsMordent = n => I(n > 1 ? `Tes ${NOMBRES[n]} Appels mordent : lève une Morsure` : 'Ton seul Appel mord : lève ta Morsure');
 /** (T2b-1b, 5) La feuille d'un bras qui ne mène à rien (branche.js), `n` cellules ; sa ligne vient aussi en tête de la feuille d'une forme qu'il porte. */
 export const ligneBrasMort = n => I(`Ce bras ne mène à rien : ${cellules(n)}`);
 export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps. Laissé, il s\'amincit seul, le plus souvent.')] });
@@ -141,10 +150,12 @@ export function tousLesTextesDOrdre() {
   for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));
   for (const c of Object.values(CAUSES)) t.push(texteRelierRefuse(c, 27), texteChuteRelier(c));
+  t.push(LIRE_APPEL, lireOrdre('lame', 'Lame'));
   t.push(bulleRelier(1), bulleRelier(14), etapeRelier(0, 14, false), etapeRelier(8, 14, false), etapeRelier(14, 14, true), etapeRelier(13, 14, true), etapeRelier(12, 14, true), PASSAGE_OUVERT, PASSAGE_PERDU, TIENDRA);
   for (const n of [1, 2]) t.push(...['Servir', 'Prendre', 'Explorer'].map(v => bulleDabord(v, n)), dabordRalentit(n));
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
-  for (const n of [1, 5]) { const f = feuilleCouture(n); t.push(...f.vu, ...f.pourquoi); }
+  for (const n of [1, 5]) { const f = feuilleCouture(n), r = feuilleReprise(n, 3); t.push(...f.vu, ...f.pourquoi, ...r.vu, ...r.pourquoi); }
+  t.push(bulleReprise(1)); for (let n = 1; n <= 6; n++) t.push(appelsMordent(n), `${appelsMordent(n)}.`);
   for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, effetRetracter(n, n / 2), effetRetracter(n, n / 2, true)); }
   t.push(BRAS_NOURRIT, apresRendu(7, true), apresRendu(3, false));
   t.push(UN_COTE, SUR_TON_COEUR);

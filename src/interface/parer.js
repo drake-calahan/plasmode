@@ -2,7 +2,7 @@
 // négative (champ 24) : tranchée, la coupe tombe (rivales/rivale.js, suivreAnnonces). Ici, le trait de Lame que donne un toucher sur les ciseaux, ou ce qui l'empêche (parade) : le contrôle le
 // joue, la feuille, la carte et la ligne du bas en lisent la même réponse ; et ce que l'écran en dit dès l'annonce (creerParades). Des lectures de la trame seule.
 import { JOUEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, JE_LIBRES, RAISONS } from './lecteur-trame.js';
-import { segmentCoupe, refusCoupe } from './offre.js';
+import { segmentCoupe, refusCoupe, surLaLame } from './offre.js';
 import { motParade } from './textes/parades.js';
 import { REFUS_ECRAN, ligneParade } from './textes/ressenti.js';
 
@@ -24,6 +24,16 @@ export const seTranche = (genre, cible) => genre === GENRES_INTENTION.coupeEtran
 
 const dedans = (vue, x, y) => x >= 1 && y >= 1 && x < vue.W - 1 && y < vue.H - 1;
 const retourne = c => ({ ...c, x0: c.x1, y0: c.y1, x1: c.x0, y1: c.y0 });
+/**
+ * (Décision 240 c) Le trait `t` ({ x0, y0, x1, y1 }) qu'un doigt trace à travers les ciseaux d'une coupe annoncée : `{ coupe, envers }`, la Lame qui les prend, d'un bout du trait ou de l'autre (`envers` : de
+ * l'autre) ; null s'il n'y passe pas, ou si aucun des deux ne les prend. Forme d'avant : la Lame partait toujours du premier bout, et son cœur, ou la fin de la portée, l'arrêtait avant eux.
+ */
+export function paradeTracee(vue, t) {
+  const a = coupeAnnoncee(vue); if (a === null) return null;
+  const c = { type: 'couper', x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1, cible: a.org };
+  for (const q of [c, retourne(c)]) { const r = refusCoupe(vue, q, a.x, a.y); if (r === 0 || r === RAISONS.aucunJeton) return { coupe: q, envers: q !== c }; }
+  return null;
+}
 /** Ta cellule la plus proche de (x, y), à AUTOUR cellules au plus ; null sans aucune. */
 function mienne(vue, x, y) {
   let r = null, d = AUTOUR * AUTOUR + 1;

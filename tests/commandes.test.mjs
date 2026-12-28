@@ -415,8 +415,8 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
   for (const [x, y] of [[36, 15], [5, 5]]) jouer(monde, { type: 'appeler', org: 1, x, y });
   voir({ type: 'appeler', org: 1, x: 20, y: 27 }, 'aucun jeton');
   voir({ type: 'remplacer', org: 1, epingle: 2, x: 0, y: 4 }, 'mur', 2);
-  // la coupe sur le cœur (refus partiel « cœur »), la cible hors de portée, l'organisme mort
-  const coupe = jouer(monde, { type: 'couper', org: 1, x0: 9, y0: 14, x1: 11, y1: 16 });
+  // la coupe que le cœur arrête avant toute cellule (décision 260 a, 5 ; forme d'avant : celle aussi qui a coupé en deçà de lui), la cible hors de portée, l'organisme mort
+  const coupe = jouer(monde, { type: 'couper', org: 1, x0: 10, y0: 15, x1: 11, y1: 16 });
   assert.deepEqual(refus(coupe).map(v => [v.raison, v.code, v.epingle]), [['cœur', 3, 0]]); vus.add('cœur');
   const loin = petitMonde();
   loin.a.P.porteeIntention = 10;
@@ -435,13 +435,13 @@ test('commandes : aucune exception, même sur des commandes mal formées ; la pa
       { type: 'appeler' }, { type: 'appeler', org: {}, x: [], y: null }, { type: 'rappeler', org: 1, numero: -1 }, { type: 'couper', org: 1, x0: 1e300, y0: 1, x1: 2, y1: 2 },
       // (regler { parametre, valeur } : cran et curiosite, cahier du jalon 1, § 7.4, tâche 10)
       { type: 'regler', org: 1, parametre: '__proto__', valeur: 1 }, { type: 'regler', org: 1, parametre: 'constructor', valeur: 1 }, { type: 'regler', org: 2, parametre: 'cran', valeur: 1e9 },
-      { type: 'appeler', org: 1, x: 36, y: 15 }, { type: 'regler', org: 2, parametre: 'cran', valeur: 2 }, { type: 'couper', org: 1, x0: 9, y0: 14, x1: 11, y1: 16 },
+      { type: 'appeler', org: 1, x: 36, y: 15 }, { type: 'regler', org: 2, parametre: 'cran', valeur: 2 }, { type: 'couper', org: 1, x0: 10, y0: 15, x1: 11, y1: 16 },
     ];
     for (let t = 0; t < 400; t++) { if (t < commandes.length) soumettre(monde, commandes[t]); avancer(monde); }
     return monde;
   };
   const m = jouerTout();
-  // (la dernière coupe passe sur le cœur : coupe partielle, refus « cœur », cahier du jalon 1, § 7.3, tâche 2)
+  // (la dernière coupe part du cœur : elle ne prend rien, refus « cœur », cahier du jalon 1, § 7.3, tâche 2 ; décision 260 a, 5)
   assert.equal(refus(m.evenements).length, 8);
   assert.deepEqual([refus(m.evenements).at(-1).commande, refus(m.evenements).at(-1).raison], ['couper', 'cœur']);
   assert.deepEqual([m.organismes[2].P.pompe, m.organismes[2].etat.cran], [0.3, 2]);

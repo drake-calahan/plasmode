@@ -9,6 +9,7 @@ import { creerHud, disposition, modeleHud } from '../../src/interface/hud.js';
 import { creerEcranJ2 } from '../../src/interface/ecran-j2.js';
 import { creerLentilles } from '../../src/interface/lentilles.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
+import { ecarterDuCoeur } from '../../src/interface/signes.js';
 import { Peau } from '../../src/v2/peau.js';
 import { GI_LARGEUR, EP_LARGEUR, CO_LARGEUR, CE_LARGEUR, CE_SAT, SAT_LAMBEAU, TA_LARGEUR, IA_LARGEUR } from '../../src/logique/trame-format.js';
 import { fabriquerTrame } from './fabrique-trame.mjs';
@@ -76,6 +77,7 @@ export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, 
   // (S1-2c2) sous u1 là où la page l'est : le portrait de l'acte I ne l'est pas (avant : partout, et l'ordre de priorité s'y jugeait à tort)
   const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), taille = [camera.largeurEcran, camera.hauteurEcran], D = disposition(...taille, { u1: true, j2: true });
   hud.disposer(...taille, { u1: true, j2: true }); ecran.disposer(...taille, { u1: true, j2: true });
+  if (signes !== null) ecarterDuCoeur(camera, vue, e, ressenti.modele, -1, D.e, { x: 0.5, y: 0.5, l: 0.5, h: 0.5 });   // (260 a, 4)
   const scene = creerLentilles({ toile, densite: () => 1 }).dessiner(vue, e, camera, { largeur: taille[0], hauteur: taille[1], echelle: D.e, u1: D.u1 === true, emergences, ressenti: ressenti.modele, eviterRessenti: ouvert, muets: signes?.muets ?? null });
   noter(ctx);
   const J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0;

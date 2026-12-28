@@ -40,13 +40,15 @@ const AU_BORD = { 'tout à droite': 'de droite', 'tout en bas à droite': 'du ba
 /**
  * Le nom d'un flocon va-t-il au flocon g, et à lui seul dans son lieu ? `lieu` : { depart, W, H, G : [{ x, y, initial }] }. (Décision 245 b, lot T3-3) Vu du milieu de la boîte, parmi tous les flocons du lieu : une
  * direction va au plus proche du milieu de ceux qu'elle montre, « tout à gauche » au plus loin de deux. Forme d'avant : vu du cœur, parmi les flocons révélés ; le nom changeait quand le cœur marchait.
+ * (T2b-2) « du milieu » : le seul à dix cases au plus du centre, en largeur et en hauteur ; il ne compte pas pour le côté des autres.
  * (249 c, 8) Celui du départ se nomme comme les autres, et compte parmi eux ; forme d'avant : il était à part.
  */
 export function nomJuste(nom, g, { depart, W, H, G }) {
   if (nom === 'de départ') return g === depart; if (nom === 'Un flocon') return g !== depart; if (nom === 'Un flocon riche') return g !== depart && G[g].initial >= 1000;   // (sans nom à lui : on ne le confond pas, on ne le trouve pas non plus)
   if (nom === 'riche') return G[g].initial >= 1000 && G.every((f, k) => k === g || f.initial < 1000);
+  const milieu = f => Math.abs(f.x - W / 2) <= 10 && Math.abs(f.y - H / 2) <= 10, seul = G.filter(milieu).length === 1; if (nom === 'du milieu') return seul && milieu(G[g]);   // (T2b-2)
   const bord = AU_BORD[nom] !== undefined, c = COTES[AU_BORD[nom] ?? nom]; if (c === undefined) return false;
-  const loin = f => Math.hypot(f.x - W / 2, f.y - H / 2), angle = f => ((f.x - W / 2) * c[0] + (f.y - H / 2) * c[1]) / (loin(f) * Math.hypot(...c) || 1), moi = G[g], autres = G.filter((f, k) => k !== g && loin(f) >= 5);
+  const loin = f => Math.hypot(f.x - W / 2, f.y - H / 2), angle = f => ((f.x - W / 2) * c[0] + (f.y - H / 2) * c[1]) / (loin(f) * Math.hypot(...c) || 1), moi = G[g], autres = G.filter((f, k) => k !== g && loin(f) >= 5 && !(seul && milieu(f)));
   if (angle(moi) < Math.cos(Math.PI / 3)) return false;
   return bord ? autres.some(f => angle(f) >= Math.cos(Math.PI / 8) && loin(moi) - loin(f) >= 8) : autres.every(f => angle(f) < angle(moi) || loin(f) - loin(moi) >= 8);
 }

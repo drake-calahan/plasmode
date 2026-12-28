@@ -52,7 +52,7 @@ const MUTATIONS = [
   ['T2', 'la bulle du Délié posée sur une épingle', HU, 'zones, epingles) === 0) { o.y = y; return o; }', 'zones, null) === 0) { o.y = y; return o; }', finitions],
   ['T3', 'l\'écran entier n\'est pas cherché pour une épingle', HU, 'o.l = etroite; o.h = haute; chercherPlace(o, L, H, marge, x, bas, p, e, P, camera, Eco, zones, epingles);', 'o.y = bas;', finitions],
   ['T5', 'un refus sur la plaque d\'une menace', HU, 'hautRefus(d, menaces);', 'HAUT_REFUS;', finitions],
-  ['T6', 'une bulle là où le refus s\'est posé', HU, 'z.refus.y = haut;', ';', finitions],
+  ['T6', 'une bulle là où le refus s\'est posé', HU, 'if (d.panneaux) z.refus.y = d.portrait ? hautAuPortrait(d.places, z.refus.h, pris) : haut;', '', finitions],
   ['T7', 'l\'écran garde l\'ancienne hauteur du refus', EJ, ' || m.hautRefus !== refusHaut', '', finitions],
   ['T8', 'le mot de service sur une épingle voisine', 'src/interface/ressenti.js', '(tour && surEpingle(o)) || ', '', finitions],
   ['T9', 'le mot de service sous l\'anneau de l\'Objectif', 'src/interface/ressenti.js', 'if (a !== null && Math.hypot(p.x - a.x', 'if (false && Math.hypot(p.x - a.x', finitions],

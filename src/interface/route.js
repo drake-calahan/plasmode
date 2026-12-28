@@ -117,6 +117,11 @@ export function matiereDe(vue, c) {
   const t = tamponsDe(vue.N), debut = corpsRelieDans(vue, t); let n = debut, m = 0; if (vue.proprio[c] !== JOUEUR || t.vu[c] !== 0) return 0;
   t.vu[c] = 1; t.corps[n++] = c; n = repandre(vue, t, debut, n); for (let k = debut; k < n; k++) m += vue.cellules[CE_LARGEUR * t.corps[k] + CE_M]; return m;
 }
+/** (Décision 249 b) Écrit 1 dans `sortie` sur les cellules de la part détachée de ton corps dont `c` fait partie, 0 ailleurs ; faux si `c` est reliée à un cœur, ou n'est pas à toi. */
+export function partDetachee(vue, c, sortie) {
+  const t = tamponsDe(vue.N), debut = corpsRelieDans(vue, t); let n = debut; if (vue.proprio[c] !== JOUEUR || t.vu[c] !== 0) return false;
+  t.vu[c] = 1; t.corps[n++] = c; n = repandre(vue, t, debut, n); sortie.fill(0); for (let k = debut; k < n; k++) sortie[t.corps[k]] = 1; return true;
+}
 /** (Décision 237 b) Les parts de ton corps reliées à aucun de tes premiers cœurs qui portent une des cellules `depuis` : leurs cellules, en une liste neuve ; vide, elles sont mortes ou recousues. */
 export function partsDe(vue, depuis) {
   const t = tamponsDe(vue.N).tient, debut = corpsRelieDans(vue, t, false); let n = debut;
