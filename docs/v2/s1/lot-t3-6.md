@@ -253,11 +253,11 @@ Relevé : `releves/t36-rejugement.jsonl`.
 | sous [Piller] | la feuille d'une colonie | « La plus basse : ta colonie du bas, 80 P. », puis « Ta colonie du bas : 74 P, sous 60 P dans 6 s. » |
 | perdu à 0:00 | la carte de fin | « À 0:00, il te manquait 3 P. » |
 
-![La dernière minute à 1400 × 966 : la ligne de l'Objectif, et la feuille qu'elle ouvre](captures/t3-6/minute-1400.jpg)
+![La dernière minute à 1400 × 966 : la ligne de l'Objectif, et la feuille qu'elle ouvre](https://raw.githubusercontent.com/drake-calahan/plasmode/948c8e8bba39081597e488b9ad8d3916c54cd31a/docs/v2/s1/captures/t3-6/minute-1400.jpg)
 
-![La même au téléphone, 390 × 844, et à la tablette, 1024 × 768](captures/t3-6/minute-390-1024.jpg)
+![La même au téléphone, 390 × 844, et à la tablette, 1024 × 768](https://raw.githubusercontent.com/drake-calahan/plasmode/948c8e8bba39081597e488b9ad8d3916c54cd31a/docs/v2/s1/captures/t3-6/minute-390-1024.jpg)
 
-![Perdue, puis gagnée : ce que dit la carte](captures/t3-6/cartes.jpg)
+![Perdue, puis gagnée : ce que dit la carte](https://raw.githubusercontent.com/drake-calahan/plasmode/948c8e8bba39081597e488b9ad8d3916c54cd31a/docs/v2/s1/captures/t3-6/cartes.jpg)
 
 - **[Piller] n'est conseillé que si la plus basse a 75 P** : en dessous, je n'ai pas mesuré qu'il ne fait rien perdre.
 - **L'heure « sous 60 P dans 6 s » ne paraît que dans les 8 dernières secondes.** Là, elle est juste à 2 s près 98 fois sur 100. De plus loin, non.
@@ -322,7 +322,7 @@ Relevé des § 9, 15 et 16 : `releves/t36-fin.jsonl`.
 | 13 à 23 s | la bulle « Un flocon caché. Pose un Appel ici pour le voir. », et un cadre sur la carte |
 | 30 s | 8 P ; sans Appel, « ton corps attend » |
 
-![La sixième seconde, à 1400 × 966, 1024 × 768 et 390 × 844](captures/t3-6/ouverture.jpg)
+![La sixième seconde, à 1400 × 966, 1024 × 768 et 390 × 844](https://raw.githubusercontent.com/drake-calahan/plasmode/948c8e8bba39081597e488b9ad8d3916c54cd31a/docs/v2/s1/captures/t3-6/ouverture.jpg)
 
 ## 18. Ce que l'écran promet (décisions 276 et 279 d)
 
@@ -346,7 +346,7 @@ Trois joueurs neufs ont gagné, et trois ont lu des choses fausses. Chaque ligne
 - **Une partie d'un joueur neuf n'a pas pu être rejouée geste pour geste** : un clic au bord d'un panneau n'y tombait pas au même endroit. Sa configuration, colonie entière et seul dessus, est celle où la fiche est juste 164 fois sur 167.
 - **La plaie d'une de tes coupes se voit sur la colonie** : ses hachures, « Plaie : 33 s », « Bras coupé », et l'Objectif dit « Colonie de gauche coupée ».
 
-![La plaie d'une coupe sur la colonie du haut, à 1400 × 966](captures/t3-6/plaie-colonie-1400.jpg)
+![La plaie d'une coupe sur la colonie du haut, à 1400 × 966](https://raw.githubusercontent.com/drake-calahan/plasmode/948c8e8bba39081597e488b9ad8d3916c54cd31a/docs/v2/s1/captures/t3-6/plaie-colonie-1400.jpg)
 
 - **Reste pour T6** : les coordonnées « cible (x, y) » dans les fiches d'Azur et des autres rivales ; « Aucun débit n'entre dans sa puce » ; « cœur remplaçable ». La puce « P ± 0 » ne compte pas le P que mange la chair d'une Citerne.
 
@@ -408,9 +408,9 @@ Relevé : `releves/t36-jugement-279.jsonl` (null : le joueur n'avait plus rien �
 - Une rivale absente de la liste prenait le nom de celle que l'écran montre : corrigé, avec sa mutation (L23).
 - La sonde du gain comptait pour rien une cellule disputée quand un reste tombait sur elle, de 0,02 à 0,07 S par pouls : corrigée. L'écran avait raison.
 
-## 21. Ouvrir Carmin : prêt, pas fait
+## 21. Ouvrir Carmin : fait le 28/12
 
-Rien n'est activé. À faire, en un commit à part :
+Le directeur a ouvert le lieu à la clôture de la phase (décision 280), par ces étapes :
 
 1. `src/jeu/page.js` : `LIEUX_ECRAN_ACTE_II` devient `['carmin', 'dedale']`, `LIEUX_BANC_ACTE_II` devient `[]`. La lampe gagnée mène alors à Carmin, sans autre code.
 2. `src/jeu/principal.js`, à la carte de fin de l'acte : `if (carte.genre === 'acte') { ecranJ2.finActe(carte); if (!carte.boutons.includes('continuer')) enreg.effacer(); }`. Sinon, fermer la page à Carmin renvoie à l'Éveil.

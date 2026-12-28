@@ -146,13 +146,13 @@ const maintenant = typeof performance !== 'undefined' && performance && typeof p
  * (Lot I5-dédale, J3-99 pour Le dédale) Les lieux de l'acte II livrés à l'écran : l'adresse les admet (&lieu=), la séance
  * les joue seuls, et [Continuer] mène à l'un d'eux seulement. Chaque lot I5 y ajoute son lieu.
  */
-export const LIEUX_ECRAN_ACTE_II = Object.freeze(['dedale']);
+export const LIEUX_ECRAN_ACTE_II = Object.freeze(['carmin', 'dedale']);
 const LIEUX_ECRAN = Object.freeze([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II]);
 /**
  * (Lot I5-carmin ; décision 144 d) Les lieux de l'acte II jouables seuls au banc (&banc&lieu=), pas encore livrés : la
- * campagne ne les joue pas, et hors banc l'adresse les refuse. Carmin, que le Scripté ne gagne pas encore (lot L3-4).
+ * campagne ne les joue pas, et hors banc l'adresse les refuse. Aucun aujourd'hui : Carmin, jugé (T3-6, § 20), est livré.
  */
-export const LIEUX_BANC_ACTE_II = Object.freeze(['carmin']);
+export const LIEUX_BANC_ACTE_II = Object.freeze([]);
 /**
  * (Lot I5-carmin ; décision 144 c) Les lieux joués à la grammaire d'U1 (panneaux Objectif et Menace, bulles, légendes) :
  * ceux de l'acte I, et Carmin ; Le dédale garde l'écran de son I5 (au directeur).

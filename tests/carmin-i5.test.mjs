@@ -351,11 +351,12 @@ test('I5-carmin (8) : 144 (c) — la légende de la lentille Besoins dit que le 
   assert.ok(m.legende && m.legende.titre === 'Lentille Besoins');
 });
 
-test('I5-carmin (9) : la page — Carmin joué seul au banc, ni hors banc ni dans la campagne (144 d) ; grammaire d\'U1 ; Scripté à la page', () => {
-  assert.deepEqual([...LIEUX_ECRAN_ACTE_II], ['dedale'], '144 (d) : Carmin n\'est pas livré, la campagne ne passe pas de La lampe à Carmin');
-  assert.deepEqual([...LIEUX_BANC_ACTE_II], ['carmin']);
+test('I5-carmin (9) : la page — Carmin livré, au banc et hors banc ; grammaire d\'U1 ; Scripté à la page', () => {
+  // (refondu à l'ouverture de Carmin, T3-6 § 21 ; forme d'avant : « ['dedale'] » à l'écran, « ['carmin'] » au banc, et l'adresse sans banc refusée)
+  assert.deepEqual([...LIEUX_ECRAN_ACTE_II], ['carmin', 'dedale']);
+  assert.deepEqual([...LIEUX_BANC_ACTE_II], []);
   assert.equal(lireAdresse('banc&lieu=carmin').lieu, 'carmin');
-  assert.throws(() => lireAdresse('lieu=carmin'), RangeError, 'hors banc, Carmin n\'est pas jouable');
+  assert.equal(lireAdresse('lieu=carmin').lieu, 'carmin');
   const s = creerSeance({ lieux: LIEUX, lieu: 'carmin', graine: 2, titre: true });
   assert.equal(s.rang(), R);
   assert.deepEqual(s.carteTitre().page, { titre: 'Jour 7', texte: RESTEE }, 'joué seul : sans porte');

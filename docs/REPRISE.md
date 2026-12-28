@@ -5,8 +5,8 @@
 ## Où en est le jeu
 
 - **En ligne, à l'essai** : https://drake-calahan.github.io/plasmode/v2/ (branche `v2`). La version 1.5.1 reste à l'adresse principale (branche `main`).
-- **Jouable du début à la fin** : L'éveil, Le détour, Premier contact, La lampe (acte I) et Le dédale (acte II).
-- **Carmin** : @@CARMIN@@
+- **Jouable du début à la fin** : L'éveil, Le détour, Premier contact et La lampe (acte I), puis Carmin (acte II) à la suite. Le dédale (acte II) se joue seul, par l'adresse `?lieu=dedale`.
+- **Carmin** : ouvert à la clôture. Jugé une fois sur 100 parties : le joueur neuf simulé en gagne 88 (borne : 60 à 90, donc près du plafond), attendre n'en gagne aucune. Répondre à Carmin sur le terrain ne rapporte toujours rien, et le lieu vit trop peu : c'est T3-7. L'acte II ne se sauve pas : fermer la page à Carmin ramène à la fin de La lampe.
 - **Pas encore faits** : les quatre autres lieux de l'acte II (La mer de sel, La fièvre, Les trois cœurs, L'étau), les actes III à VI, le manuel de la v2. La version 2.0 n'est donc pas livrée.
 - Le paquet à télécharger est une avant-version de [la page des versions](https://github.com/drake-calahan/plasmode/releases) : on décompresse, puis `Jouer.bat` ou `./jouer.sh`. Le manuel qu'il contient est encore celui de la 1.5.
 
@@ -66,7 +66,7 @@ Vus dans la vraie page, pas corrigés :
 ## Par où commencer
 
 1. Lire cette page, [docs/v2/](v2/LISEZMOI.md) et [CONSTRUCTION.md](CONSTRUCTION.md). Partir de `v2`.
-2. Choisir une seule suite. Je recommande dans cet ordre : @@SUITE@@
+2. Choisir une seule suite. Je recommande dans cet ordre : T3-7 (Carmin doit vivre), T2b-31 (rien sous un panneau), puis T2b-21 avec T2b-22 (couper et dépenser doivent compter). Ensuite seulement un nouveau lieu, La mer de sel.
 3. Garder la méthode : une décision écrite avant de changer une règle ; l'essai rouge d'abord ; des bornes fixées avant de lire les nombres, jugées une seule fois sur des parties jamais lues ; la vraie page jouée avant de publier.
 
-Pour les cahiers (dossier du projet, `plasmode-v2/travail/cahiers/`) : prochaine décision libre, @@DECISION@@. Prochain champ libre de la trame : 64. Graines réservées, jamais lues : 1101 à 1300 (T2b-21), 5301 à 5400 (T3-7), 5401 à 5500.
+Pour les cahiers (dossier du projet, `plasmode-v2/travail/cahiers/`) : prochaine décision libre, 281. Prochain champ libre de la trame : 64. Graines réservées, jamais lues : 1101 à 1300 (T2b-21), 5301 à 5400 (T3-7), 5401 à 5500.
