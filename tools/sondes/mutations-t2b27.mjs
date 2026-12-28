@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-27, « un flocon que ton corps tient n'attire plus l'Appel » (docs/v2/s1/lot-t2b-20.md, § 18 ; décision 272), sur le modèle de mutations-t2b26.mjs.
-// A : l'aimant de l'Appel (selection.js). C : le compte des cases tenues, celui de la règle (vue-ecran.js). T : [Tenir] garde sa cible (ordres.js, selection.js).
+// A : l'aimant de l'Appel (selection.js). C : le compte des cases tenues, celui de la règle (vue-ecran.js). T : [Tenir] garde sa cible (ordres.js, selection.js). E : l'[Appel] d'une colonie (appel-ici.js, controle.js, ecran-j2.js).
 // Relevé : docs/v2/s1/releves/t2b27-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b27.mjs <copie> [--json] [--seules=A1,C2…]
@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const SE = 'src/interface/selection.js', VE = 'src/interface/vue-ecran.js', OR = 'src/interface/ordres.js', ici = ['tests/flocon-tenu-t2b27.test.mjs'];
+const SE = 'src/interface/selection.js', VE = 'src/interface/vue-ecran.js', OR = 'src/interface/ordres.js', AI = 'src/interface/appel-ici.js', CT = 'src/interface/controle.js', EJ = 'src/interface/ecran-j2.js', ici = ['tests/flocon-tenu-t2b27.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : l'aimant
@@ -32,6 +32,13 @@ const MUTATIONS = [
   ['C6', 'une case d\'un seul flocon suffit', VE, 'if (toi === 0 || toi < seuil) return false;', 'if (toi === 0) return false;', ici],
   // T : [Tenir]
   ['T1', '[Tenir] perd le flocon tenu', OR, 'const a = cibleAppel(vue, w.x, w.y, echelle, aimant, w, true);', 'const a = cibleAppel(vue, w.x, w.y, echelle, aimant, w);', ici],
+  // E : l'[Appel] d'une colonie
+  ['E1', 'il va à son centre, même sous ton corps', AI, '(vue.proprio[y * vue.W + x] === JOUEUR ? celluleLibreDu(vue, G[g + GI_NUMERO]) : null) ?? { x, y', '{ x, y', ici],
+  ['E2', 'il ne va jamais à son centre', AI, '(vue.proprio[y * vue.W + x] === JOUEUR ? celluleLibreDu(vue, G[g + GI_NUMERO]) : null)', '(vue.proprio[y * vue.W + x] === JOUEUR ? celluleLibreDu(vue, G[g + GI_NUMERO]) : { x: x + 1, y, typeAppel: \'gisement\' })', ici],
+  ['E3', 'refusé, il reste en clair', AI, 'appel: { ...m.appel, inactif: true } }', 'appel: m.appel }', ici],
+  ['E4', 'gris, la fiche ne dit pas pourquoi', AI, 'pourquoi: [causeDe(nomme ? texteBouton(\'appelFlocon\') : m.appel.texte, refusElle), ...[m.pourquoi].flat()]', 'pourquoi: m.pourquoi', ici],
+  ['E5', 'gris et pressé, la fiche se ferme', CT, 'const c = cibleColonie(vue, r), non = refusElle(); if (non !== null) return direNon(non);', 'const c = cibleColonie(vue, r);', ici],
+  ['E6', 'la page ne voit pas le bouton griser', EJ, ' poser(cleDecisions, ap !== null && ap.inactif === true);', '', ici],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

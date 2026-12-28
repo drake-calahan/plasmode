@@ -37,7 +37,7 @@ export function main(vue, lieu, [l, h], ecart = 0, depart = 0, juger = null) {
   return {
     ctl, soumis, lances, camera,
     toucher(x, y, haut) { this.toucherEcran(vise(x, y, haut)); },
-    toucherEcran(q) { p('bas', q); p('haut', q); t += 700; ctl.image(t, 0.7); },
+    toucherEcran(q) { this.dernier = q; p('bas', q); p('haut', q); t += 700; ctl.image(t, 0.7); },   // `dernier` : (T2b-27) où le doigt s'est posé
     vise, erreur() { const a = 2.4 * ++tour; return [ecart * Math.cos(a), ecart * Math.sin(a)]; },
     tracer(c) { const a = vise(c.x0, c.y0), b = vise(c.x1, c.y1); p('bas', a); for (let k = 1; k <= 6; k++) p('bouge', { x: a.x + (b.x - a.x) * k / 6, y: a.y + (b.y - a.y) * k / 6 }); p('haut', b); },
     confirmer() { return ctl.etat().fantome !== null && ctl.bouton('confirmer') === true; },
