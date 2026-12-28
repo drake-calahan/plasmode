@@ -2,7 +2,7 @@
 // toi ; en losange, d'Azur) et l'anneau qui se vide quand un temps court. La carte (signes.js) et la page des gestes (« Les signes ») tracent les mêmes. Sans allocation.
 import { RAYON_TETE, SOMMET_EPINGLE, TETE_EPINGLE } from './selection.js';
 
-export const COULEURS_SIGNES = Object.freeze({ or: '#ffd84a', bleu: '#5fc8ff', orange: '#ff9d3c', rouge: '#ff5a3c', gris: '#d3cfe6', blanc: '#fdfaf0', creme: '#f1ead6', noir: 'rgba(6, 8, 4, 0.92)', plaque: '#ffe9e2', encre: '#3a0b00' });
+export const COULEURS_SIGNES = Object.freeze({ or: '#ffd84a', bleu: '#5fc8ff', orange: '#ff9d3c', rouge: '#ff5a3c', gris: '#d3cfe6', blanc: '#fdfaf0', creme: '#f1ead6', noir: 'rgba(6, 8, 4, 0.92)', plaque: '#ffe9e2', encre: '#3a0b00', plaie: '#f0a3ab' });
 const TAU = 2 * Math.PI, HAUT = -Math.PI / 2, PLEIN = [], RESTE = [0.5, 0.5], NOIR = COULEURS_SIGNES.noir;
 /** Le demi-losange, pour un disque de rayon 1 : les deux pastilles pèsent autant à l'œil. */
 export const LOSANGE = 1.28;

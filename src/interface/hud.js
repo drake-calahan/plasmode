@@ -23,7 +23,7 @@ import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, resteMenace, mercis, structuresAutres, epinglesRivales, piocheDe,
-  marquesDe, cellulesAzurVues, coeurAzur,
+  marquesDe, coeurAzur,
 } from './vue-ecran.js';
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
@@ -61,10 +61,10 @@ import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, 
 import { ALLURES, tenirsPoses } from './allure.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
-import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
+import { VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
-import { vivresAuPanneau, vifAuPortrait, sensDuCompte, floconsDuCoeur } from './vivres-azur.js';
-import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
+import { autreVoie, vivresAuPanneau, vifAuPortrait, sensDuCompte, floconsDuCoeur } from './vivres-azur.js';
+import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI, TEMPS_RETENU, ISSUE_RETENUE } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { motPartie, motPlusieurs } from './textes/venues.js';
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge, termeEchanges, montrerOu, seMontre, causeAuTelephone } from './textes/gain.js';
@@ -550,7 +550,7 @@ function travailBandeau(b) {
   let t = TRAVAUX_BANDEAU.get(b);
   if (t === undefined) {
     t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''],
-      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', conseil: '', etape: '', temps: '', issue: '', pastilles: { faites: 0, total: 0 }, progres: 0 },
+      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', conseil: '', etape: '', temps: '', issue: '', pastilles: { faites: 0, total: 0 }, progres: 0, retenu: false },
       economie: { surplus: '', ton: 'attente', addition: '', tresor: null, jauge: 0, appels: '', puces: { delie: null }, stockP: null, pourri: null, plein: null, nutriments: false } };
     TRAVAUX_BANDEAU.set(b, t);
   }
@@ -782,6 +782,12 @@ function merciDuJoueur(vue) {
   for (let r = 0; S && r < SO_LIGNES_V1; r++) { const b = r * SO_LARGEUR_V1; if (S[b + SO_NUMERO_V1] === org) souche = S[b + SO_SOUCHE_V1]; }
   const reste = fin - vue.tic;
   return { genre: 'merci', texte: menaceMerci(reste), mot: MOT_MERCI, titre: titreMerci(souche, reste), ligne: LIGNE_MERCI, reste, org };
+}
+/** (Décision 262) Une merci à toi (champ 28) sera-t-elle encore ouverte à la fin datée `fin` du lieu, ou l'est-elle après ? La règle la retient alors (regle.js, finDatee). */
+function merciAZero(vue, fin) {
+  const M = vue.mercisCicatrices; if (M === undefined || !(fin >= 0)) return false;
+  for (let r = 0; r < ME_LIGNES_V1; r++) { const b = r * MC_LARGEUR_V1; if (M[b + ME_ORG] !== VIDE && M[b + ME_ATTAQUANT] === JOUEUR && M[b + ME_FIN] >= fin && M[b + ME_FIN] > vue.tic) return true; }
+  return false;
 }
 // (sprint S1, lot S1-1d, § 3.3 point 9, S1-03) le sort Dévorer qu'une rivale annonce sur un cœur du joueur (`sorts` : ressenti.js,
 // qui garde l'acte lu à l'événement sortAnnonce ; la trame n'en porte que l'épingle, champ 24), en panneau Menace, ou null
@@ -1067,7 +1073,7 @@ function panneauDans(vue, id, p) {
   p.progres = cible > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * O[OB_PROGRES] / cible))) | 0 : 0;
   const reste = O[OB_FIN] >= 0 ? Math.max(0, O[OB_FIN] - vue.tic) : -1;
   p.temps = reste < 0 || id === OBJECTIFS.relie ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
-  p.pastilles.faites = 0; p.pastilles.total = 0; sansGrises(p.pastilles); p.conseil = ''; p.etape = ''; p.issue = '';
+  p.pastilles.faites = 0; p.pastilles.total = 0; sansGrises(p.pastilles); p.conseil = ''; p.etape = ''; p.issue = ''; p.retenu = false;
   if (id === OBJECTIFS.flocons) {
     const n = Math.round(cible) | 0, k = Math.max(0, Math.min(n, Math.round(O[OB_PROGRES]))) | 0;
     p.but = BUT_FLOCONS(n); p.condition = CONDITION_FLOCONS; p.etape = ETAPE_FLOCONS(k, n);
@@ -1097,14 +1103,13 @@ function panneauDans(vue, id, p) {
     const T = id === OBJECTIFS.rivale ? OBJECTIFS_PANNEAU.rivale : OBJECTIFS_PANNEAU.tenir;
     p.but = T.but; p.condition = T.condition;
     // (lot V1, décision 148 b ; lot S1-1b, décision 153 a et c) Premier contact : le moyen de la merci et son état (le siège
-    // et le compte sur VO_PAS, champ 47), l'autre voie avec les cellules qui restent (champ 47) et celles que tu vois
-    // (champ 23) ; sans le champ, les voies sans leurs nombres
+    // et le compte sur VO_PAS, champ 47), l'autre voie et le sien (260 d : presser ; forme d'avant : les cellules qui restent) ; sans le champ, les voies sans leurs nombres
     if (id === OBJECTIFS.rivale) {
       const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1, vu = pas > 0;
       // (décision 253 d) sur combien de flocons son cœur mange (champ 51), à l'instant ; vivresAuPanneau y met le compte du suivi
       const mange = floconsDuCoeur(vue);
-      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, vu ? sensDuCompte(V) : 0, coeurCache(vue));
-      p.but = w.but; p.condition = w.condition; p.etape = w.etape;
+      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, vu ? sensDuCompte(V) : 0);
+      p.but = w.but; p.condition = w.condition; p.etape = vu ? autreVoie(vue, mange) : w.etape;
       // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
       // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait ; (décision 253 d) elle montre la victoire
       // elle-même, vide tant que son cœur mange, puis les secondes tenues sur 6, qu'il soit affamé ou pressé. Avant (163 h) : ce qu'elle avait mangé
@@ -1112,6 +1117,8 @@ function panneauDans(vue, id, p) {
     }
     // (lot U1e, 138 b) ce qui arrive à 0:00, sous le temps restant
     if (reste >= 0 && T.issue) p.issue = T.issue;
+    // (décision 262 c) une merci à toi, encore ouverte à 0:00, retient la fin : il n'y est pas perdu. À 0:00, la ligne du temps le dit, seule
+    if (id === OBJECTIFS.rivale && merciAZero(vue, O[OB_FIN])) { p.retenu = reste < 10; if (p.retenu) p.temps = TEMPS_RETENU; p.issue = p.retenu ? '' : ISSUE_RETENUE; }
   }
   return p;
 }
@@ -3164,7 +3171,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   }
   // (décision 163 h) Premier contact : la barre et le flocon de plus, de ce que la page a vu des vivres d'Azur (vivres-azur.js)
   if (suiviAzur !== null && (vue.objectif[OB_ID] | 0) === OBJECTIFS.rivale && m.bandeau.panneau !== null) {
-    vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau);
+    vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau, pression);
     // (S1-2c2, 164 h) au portrait, la barre porte cette condition vivante, en bref, et sa jauge, à la place du texte fixe
     m.objectifVif = d.panneaux ? null : vifAuPortrait(vue, m.bandeau.panneau, t.vif ??= { texte: '', progres: 0, alerte: false }, pression);
   } else m.objectifVif = null;
@@ -3524,6 +3531,9 @@ export const STYLE = `
 .hud .icone { font-size: 14px; } .hud .icone[data-icone="repus"]::before { content: "♥ "; } .hud .icone[data-icone="delies"]::before { content: "◌ "; }
 .hud .menace { padding: 3px 8px; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); overflow: hidden; }
 .hud .menace.u1 { height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(92, 20, 10, 0.92); border: 2px solid #ff6a4d; border-radius: 10px; line-height: 1.3; overflow: visible; }
+.hud .menace[data-genre="merci"] { pointer-events: auto; cursor: pointer; touch-action: manipulation; }   /* (262) il rouvre « Dévorer ou épargner ? », et cela se voit (194 c) */
+.hud .menace[data-genre="merci"]:not(.u1) { min-height: 44px; }
+.hud .menace[data-genre="merci"]:not(.u1)::after, .hud .menace[data-genre="merci"] .titre::after { content: "›"; margin-left: 6px; color: #ffd27a; font-weight: 700; }
 .hud .menace.u1 .kicker { display: block; color: #ff6a4d; font-size: var(--t, 14px); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
 .hud .menace.u1 .titre { display: block; color: #fff1ec; font-size: var(--t-gros, 18px); line-height: calc(22px * var(--e, 1)); font-weight: 700; }
 .hud .menace.u1 .ligne { display: block; color: #ffd9cf; font-size: var(--t, 14px); }
@@ -3592,6 +3602,7 @@ export const STYLE = `
 .hud .feuille-j2[data-forme="portrait"][data-u1="1"] section.vu { flex: 1 0 100%; }
 .hud .feuille-j2[data-forme="portrait"][data-u1="1"] section.decision { order: 2; }
 .hud .feuille-j2[data-cartes="1"] { flex-wrap: wrap; row-gap: 8px; align-content: flex-start; }
+.hud .feuille-j2[data-cartes="1"][data-serre="1"] { row-gap: 3px; padding-top: 4px; }
 .hud .feuille-j2[data-cartes="1"] h3, .hud .feuille-j2[data-cartes="1"] section.pourquoi { display: none; }
 .hud .feuille-j2[data-cartes="1"] section.vu, .hud .feuille-j2[data-cartes="1"] section.decision { flex: 1 0 100%; }
 .hud .feuille-j2[data-cartes="1"] section.decision > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

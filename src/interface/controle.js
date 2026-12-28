@@ -2379,6 +2379,14 @@ export function creerControle({
         if (fantome || !vue || !ouverte('traiter') || !feuille || (feuille.genre !== 'rivale' && feuille.genre !== 'structureAutre') || !aMerci(feuille.org)) return false;
         feuille = { genre: 'traiter', org: feuille.org, puces: [] };
         return true;
+      // (décision 262) le panneau de la merci rouvre « Dévorer ou épargner ? », fermée sans réponse : à 0:00, la fin du lieu attend ce choix. Avant, il disait « Choisis » et ne répondait pas au doigt
+      case 'merci': {
+        if (fantome || pioche || !vue || !ouverte('traiter')) return false;
+        mercis(vue, lesMercis); let l = null; for (let r = 0; r < lesMercis.n; r++) { const q = lesMercis.lignes[r]; if (q.attaquant === JOUEUR && (l === null || q.fin < l.fin)) l = q; }
+        if (l === null) return false;
+        rangerLame(); loupe = null; garderQuestion(); feuille = { genre: 'traiter', org: l.org, puces: [] };
+        return true;
+      }
       case 'devorer': case 'epargner':
         // (lot V1, joueur neuf, M1) hors merci, rien à lancer : la logique le refuserait sans le dire (refus 14)
         if (fantome || !vue || !feuille || feuille.genre !== 'traiter' || !actes.includes(nom) || !aMerci(feuille.org)) return false;

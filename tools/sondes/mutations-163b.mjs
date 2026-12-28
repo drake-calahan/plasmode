@@ -40,7 +40,7 @@ const MUTATIONS = [
   ['H4', 'un flocon repris écrit la ligne du carnet', VI, 'if ((neufs & ~s.vus) !== 0) s.autre = true;', 's.autre = true;', barre],   // (décision 244 ; avant : if (!s.retrouve))
   ['H5', 'le flocon d\'un autre cœur dit de plus', VI, 'if (neufs !== 0 && s.vus !== 0 && meme) {', 'if (neufs !== 0 && s.vus !== 0) {', barre],
   ['H6', 'le flocon de plus dit plus de 6 s', VI, 'export const DUREE_DE_PLUS = 60;', 'export const DUREE_DE_PLUS = 90;', barre],
-  ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0 || s.flocons === 0) return;', 'if (s.flocons === 0) return;', barre],
+  ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0 || s.flocons === 0) {', 'if (s.flocons === 0) {', barre],   // (motif refondu, décision 260 d)
   ['H8', 'la couleur d\'alerte tue', HU, "attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');", "attribut(obCondition, 'data-alerte', '0');", barre],
   // (motif refondu, T2b-4 : l'entrée du panneau porte aussi les signes ; forme d'avant : « placeLigne: null, suiviAzur }; »)
   ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur, signes: null, versSortie', 'placeLigne: null, signes: null, versSortie', barre],
@@ -67,14 +67,14 @@ const MUTATIONS = [
   ['J7', 'une partie reprise d\'avant ce relevé se dit sans coupe', CO, 'C.coupes = -1; ', '', mesurer],
   ['J8', 'la page ne suit plus ce qui a compté', VE, 'suivreVivres(vue, s.vivres); suivreCompte(vue, s.compte);', 'suivreVivres(vue, s.vivres);', compter],
   ['J9', 'la marque dit « gagné sans couper ton corps » (forme d\'avant)', TR, "'sans coupe dans ton propre corps'", "'gagné sans couper ton corps'", compter],
-  ['J10', 'la ligne dite d\'une victoire en pressant son cœur (forme d\'avant)', FI, 'azur.siege && (aMerci(choix, azur) ||', '(aMerci(choix, azur) ||', compter],
-  ['J11', 'la ligne dite d\'Azur sans plus une cellule', FI, "azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));", 'azur.siege;', compter],
+  ['J10', 'la ligne dite d\'une victoire en pressant son cœur (forme d\'avant)', FI, 'azur.siege && (azur.compte.merci & CJ_CEDE) === 0 && (aMerci(choix, azur) ||', '(aMerci(choix, azur) ||', compter],   // (motif refondu, décision 260 d)
+  ['J11', 'la ligne dite d\'Azur sans plus une cellule', FI, 'azur.siege && (azur.compte.merci & CJ_CEDE) === 0 && (aMerci(choix, azur) || (choix === \'coeurMort\' && azur.serie >= azur.pas));', 'azur.siege;', compter],   // (motif refondu, décision 260 d)
   ['J12', 'une coupe qui prend moins de 100 S tue (forme d\'avant)', CO, 'if (pris === 0) return 0;', 'if (pris < 100) return 0;', mesurer],
   ['J13', 'à deux cœurs, la coupe jugée au mieux nourri', CO, 'pris === 0 || r < reste', 'pris === 0 || r > reste', mesurer],
   ['J14', 'le coup reste le dernier quand elle a retrouvé de quoi manger', CO, 'if (vus > 0) { C.dernierGenre', 'if (false) { C.dernierGenre', mesurer],
-  ['J15', 'une partie recommencée garde les flocons qu\'elle visait', CP, 's.utiles = 0; s.vus = 0;', 's.utiles = 0;', compter],
+  ['J15', 'une partie recommencée garde les flocons qu\'elle visait', CP, 's.merci = 0; s.vus = 0;', 's.merci = 0;', compter],   // (motif refondu, décision 260 d)
   ['J16', 'à ta merci, ce qu\'elle retrouve efface le coup', CO, 'M[a].attaquant === 1 && M[a].fin >= 0) return;', 'M[a].attaquant === 1 && M[a].fin >= 0) break;', mesurer],
-  ['J17', 'une coupe sans effet comptée utile', CO, 'if (cellules > 0 && noter(monde, cible, GENRES_COUP.coupe) > 0) C.utiles++;', 'if (cellules > 0) { noter(monde, cible, GENRES_COUP.coupe); C.utiles++; }', mesurer],
+  ['J17', 'une coupe sans effet comptée utile', CO, 'if (cellules > 0 && noter(monde, cible, paree ? GENRES_COUP.parade : GENRES_COUP.coupe) > 0) {', 'if (cellules > 0) { noter(monde, cible, paree ? GENRES_COUP.parade : GENRES_COUP.coupe);', mesurer],   // (motif refondu, décision 260 d)
   ['J18', 'un cœur provisoire compte', CO, 'h < cs.length && coeurCompte(cs, h) &&', 'h < cs.length &&', mesurer],
   ['J19', 'une coupe qui lui laisse à manger prend ses derniers S', CO, 'if (reste === 0) { C.dernierGenre', 'if (reste >= 0) { C.dernierGenre', mesurer],
   ['J20', 'un flocon pris une fois sa faim comptée a compté (forme d\'avant, la partie 286)', CP, 'if (auBout(vue.voies)) s.vises = s.vus; else suivreVises(vue, s);', 'suivreVises(vue, s); s.vises = s.vus;', compter],

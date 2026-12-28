@@ -230,7 +230,7 @@ export function enterrerPhage(monde) {
   if (!aPhage(monde)) return;
   const Ph = monde.etatJ2.phage, W = monde.travail.phage, morts = W.morts, n = W.nMorts, mourante = monde.travail.mourante;
   for (let a = 0; a < n; a++) {
-    const i = morts[a], org = monde.organismes[monde.proprio[i]];
+    const i = morts[a], org = monde.organismes[monde.proprio[i]]; if (mourante[i] === 0) continue;   // (décision 274 : le cœur à la merci du joueur attend, coeur.js, refugierCoeurs)
     mourante[i] = 0;
     if (org === undefined || monde.proprio[i] === 0) continue;
     const P = org.P, mp = org.etatJ2.mortPhage, mi = monde.m[i], vi = monde.vol[i];

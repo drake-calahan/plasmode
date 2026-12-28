@@ -30,7 +30,9 @@ function ecran(v, suiviAzur, [L, H] = TAILLES[0]) {
 const suite = (trames, taille) => { const s = creerSuiviAzur(); return trames.map(t => { const v = lire(...t); suivreAzur(v, s); return ecran(v, s, taille); }); };
 /** Une trame toutes les dix secondes de `a` à `b`, `reste(t)` à manger sur `flocons`. */
 const long = (a, b, reste, flocons) => { const l = []; for (let t = a; t <= b; t += 100) l.push([t, [reste(t), typeof flocons === 'function' ? flocons(t) : flocons]]); return l; };
-const PRIVE = 'Prive-la de flocons, 6 s de suite.', TABLE = 'Elle a de quoi manger jusqu\'à 0:00.';
+const PRIVE = 'Prive-la de flocons, 6 s de suite.', TABLE = `${PRIVE} Elle en a 2, assez jusqu'à 0:00.`;
+// (refondu, décision 260 d : la phrase se dit à la voie qu'elle ferme, avec leur nombre, et l'autre reste écrite. Forme d'avant : « Elle a de quoi manger jusqu'à 0:00. », à la place de l'autre voie)
+const dite = x => /assez jusqu'à 0:00\.$|lui suffit jusqu'à 0:00\.$|, il durera\.$/.test(x.condition);
 
 test('253 (d) : le panneau dit sur combien de flocons son cœur mange, et quand il ne lui en reste qu\'un ; plus aucun sucre, à aucune taille', () => {
   const dites = suite([[1300, [800, A | B | C]], [1310, [500, A | B]], [1340, [500, A | B]], [1350, [300, A]], [1380, [298, A]]]).map(e => e.condition);
@@ -47,11 +49,12 @@ test('253 (d) : « reste » ne se dit que si elle en a eu plus d\'un : au dépar
   assert.equal(suite([[1300, [800, A | C]], [1400, [600, C]], [10, [800, C]]])[2].condition, `${PRIVE} Un seul flocon nourrit son cœur.`);
 });
 
+// (refondu, décision 260 d : qu'il soit caché se dit à l'autre voie : on ne presse pas un cœur caché. Formes d'avant : « Son cœur est caché. Il mange sur 2 flocons. », « Son cœur est caché. Il ne lui reste qu'un flocon. », « Son cœur est caché. Il ne mange plus : … »)
 test('253 (d) : son cœur hors de vue, l\'état se dit encore, et qu\'il est hors de vue (238 a) ; plus de flocon : le compte, comme avant', () => {
-  const [deux, un, rien] = suite([[1300, [800, A | B, 0, 0]], [1400, [300, A, 0, 0]], [1410, [0, 0, 0, 0], 1]]).map(e => e.condition);
-  assert.equal(deux, `${PRIVE} Son cœur est caché. Il mange sur 2 flocons.`);
-  assert.equal(un, `${PRIVE} Son cœur est caché. Il ne lui reste qu'un flocon.`);
-  assert.equal(rien, 'Son cœur est caché. Il ne mange plus : 6 s de suite (1/6)');
+  const caches = suite([[1300, [800, A | B, 0, 0]], [1400, [300, A, 0, 0]], [1410, [0, 0, 0, 0], 1]]), [deux, un, rien] = caches.map(e => e.condition); for (const e of caches) assert.equal(e.etape, 'ou presse son cœur, 6 s : il est caché.');
+  assert.equal(deux, `${PRIVE} Son cœur mange sur 2 flocons.`);
+  assert.equal(un, `${PRIVE} Il ne lui reste qu'un flocon.`);
+  assert.equal(rien, 'Son cœur ne mange plus : 6 s de suite (1/6)');
   assert.equal(suite([[1300, [800, A | B]], [1310, [0, 0], 1]])[1].condition, 'Son cœur ne mange plus : 6 s de suite (1/6)');
   assert.equal(suite([[1300, [800, A | B]], [1310, [700, A | B], 2]])[1].condition, 'Son cœur est pressé : 2 s sur 6');
 });
@@ -76,30 +79,30 @@ test('253 (d) : un flocon de plus se dit 6 s, avec le compte ; retrouvé après 
   assert.equal(suite([[1300, [330, A]], [1310, [385, A]]])[1].condition, `${PRIVE} Un seul flocon nourrit son cœur.`);
 });
 
-test('253 (d) : « Elle a de quoi manger jusqu\'à 0:00. » se dit à la seconde lecture de suite, dix secondes après la première, à la place de l\'autre voie', () => {
+test('253 (d) : « Elle a de quoi manger jusqu\'à 0:00. » se dit à la seconde lecture de suite, dix secondes après la première, et l\'autre voie reste', () => {
   // 1 S par dix secondes, 700 S à 2:10 : elle finirait bien après 0:00 ; de 2:00 au plus tôt
-  const l = long(600, 1500, t => 800 - t / 100, A | C), e = suite(l), dit = e.map((x, i) => [l[i][0], x.etape === TABLE]);
+  const l = long(600, 1500, t => 800 - t / 100, A | C), e = suite(l), dit = e.map((x, i) => [l[i][0], x.condition === TABLE]);
   assert.deepEqual(dit.filter(x => x[1]).map(x => x[0]), [1200, 1300, 1400, 1500]);
-  assert.match(e[0].etape, /^ou tue toutes ses cellules \(reste 47, dont \d+ visibles\)$/, 'sans la phrase, l\'autre voie, comme avant');
+  for (const x of e) assert.equal(x.etape, 'ou presse son cœur, 6 s : tu ne le touches pas.', 'avec la phrase ou sans elle');
   // elle mange trop vite : 12 S par dix secondes, 500 S à 3:20, elle serait à sec vers 10:15 ; une de plus, et la phrase se tait
-  const vite = (q, d) => suite(long(600, 2000, t => q - d * (t - 600) / 100, A | C)).some(x => x.etape === TABLE);
+  const vite = (q, d) => suite(long(600, 2000, t => q - d * (t - 600) / 100, A | C)).some(dite);
   assert.equal(vite(668, 12), true); assert.equal(vite(600, 12), false);
 });
 
 test('253 (d) : une perte ou un gain d\'un coup ne compte pas dans ce qu\'elle mange ; il faut deux lectures de suite', () => {
   // elle perd 300 S d'un coup à 2:20 (une médiane, pas une moyenne) : ce qui reste, au même train, la mène encore à 0:00
-  const e = suite(long(600, 1700, t => (t < 1400 ? 800 : 500) - t / 100, A | C)); assert.equal(e.at(-1).etape, TABLE);
+  const e = suite(long(600, 1700, t => (t < 1400 ? 800 : 500) - t / 100, A | C)); assert.equal(e.at(-1).condition, TABLE);
   // la même perte à 1:50, avant que la phrase ait pu se dire : elle se dit quand même dès 2:00, la perte encore dans la dernière minute
-  assert.equal(suite(long(600, 1300, t => (t < 1100 ? 800 : 500) - t / 100, A | C)).at(-1).etape, TABLE);
+  assert.equal(suite(long(600, 1300, t => (t < 1100 ? 800 : 500) - t / 100, A | C)).at(-1).condition, TABLE);
   // elle monte sans cesse : on ne sait pas ce qu'elle mange, rien ne se dit
-  assert.ok(suite(long(600, 1700, t => 300 + t / 10, A | C)).every(x => x.etape !== TABLE));
+  assert.ok(suite(long(600, 1700, t => 300 + t / 10, A | C)).every(x => !dite(x)));
   // une seule bonne lecture, entre deux mauvaises
   const l = [], q = t => (t === 1500 ? 900 : 200 - (t - 600) / 100 * 12); for (let t = 600; t <= 1700; t += 100) l.push([t, [Math.max(1, q(t)), A | C]]);
-  assert.ok(suite(l).every(x => x.etape !== TABLE));
+  assert.ok(suite(l).every(x => !dite(x)));
 });
 
 test('253 (d) : la phrase dite reste, même quand le calcul change d\'avis ; elle part quand Azur perd un flocon, pour de bon, et pas quand il clignote', () => {
-  const s = (reste, flocons) => { const l = long(600, 2400, reste, flocons); return suite(l).map((x, i) => [l[i][0], x.etape === TABLE]).filter(x => x[1]).map(x => x[0]); };
+  const s = (reste, flocons) => { const l = long(600, 2400, reste, flocons); return suite(l).map((x, i) => [l[i][0], dite(x)]).filter(x => x[1]).map(x => x[0]); };
   // à partir de 3:00 elle mange trois fois trop vite pour tenir : la phrase tient quand même (jugée ainsi : tools/sondes)
   assert.deepEqual(s(t => (t < 1800 ? 800 - t / 100 : 782 - (t - 1800) / 100 * 40), A | C).at(-1), 2400);
   // un flocon perdu à 3:00, et trop peu ensuite : elle part
@@ -108,15 +111,15 @@ test('253 (d) : la phrase dite reste, même quand le calcul change d\'avis ; ell
   assert.deepEqual(s(t => 800 - t / 100, t => (t < 1800 ? A | C : C)).filter(t => t >= 1700), [1700, 1900, 2000, 2100, 2200, 2300, 2400]);
   // un trou de 2 s n'est pas une perte
   const l = [...long(600, 1500, t => 800 - t / 100, A | C), [1510, [480, C]], [1530, [784, A | C]], [1540, [784, A | C]]];
-  assert.equal(suite(l).at(-1).etape, TABLE);
+  assert.equal(suite(l).at(-1).condition, TABLE);
 });
 
 test('253 (d) : la phrase se tait sous le compte, d\'un autre cœur, et dans une partie recommencée', () => {
-  const l = long(600, 1500, t => 800 - t / 100, A | C); assert.equal(suite(l).at(-1).etape, TABLE);
-  assert.match(suite([...l, [1510, [784, A | C], 2]]).at(-1).etape, /^ou tue/, 'pressé : l\'autre voie');
-  assert.match(suite([...l, [1510, [0, 0], 1]]).at(-1).etape, /^ou tue/, 'à sec');
-  assert.match(suite([...l, [1510, [784, A | C, 1]]]).at(-1).etape, /^ou tue/, 'un autre cœur, le moins nourri');
-  assert.match(suite([...l, [10, [800, C]]]).at(-1).etape, /^ou tue/, 'une partie recommencée');
+  const l = long(600, 1500, t => 800 - t / 100, A | C); assert.equal(suite(l).at(-1).condition, TABLE);
+  assert.equal(suite([...l, [1510, [784, A | C], 2]]).at(-1).condition, 'Son cœur est pressé : 2 s sur 6');
+  assert.equal(dite(suite([...l, [1510, [0, 0], 1]]).at(-1)), false, 'à sec');
+  assert.equal(dite(suite([...l, [1510, [784, A | C, 1]]]).at(-1)), false, 'un autre cœur, le moins nourri');
+  assert.equal(dite(suite([...l, [10, [800, C]]]).at(-1)), false, 'une partie recommencée');
   const s = creerSuiviVivres(); for (const t of l) suivreVivres(lire(...t), s); assert.equal(s.table, true); suivreVivres(lire(10, [800, C]), s); assert.equal(s.table, false);
 });
 
@@ -131,13 +134,14 @@ test('253 (d) : la barre montre la victoire elle-même : vide tant que son cœur
 test('253 (d) : au téléphone, une seule phrase tient dans la barre : l\'état, ou l\'état et 0:00 ensemble ; deux lignes au plus', () => {
   const T = TAILLES[2], bref = l => suite(l, T).at(-1).bref;
   // (253 d, après les images : à cette taille le panneau n'a pas de titre, chaque phrase nomme Azur. Formes d'avant : « Son cœur mange… », « Il ne lui reste qu'un flocon », « Cœur hors de vue… », « Ses 2 flocons lui suffisent jusqu'à 0:00 »)
-  assert.equal(bref([[1300, [800, A | B]]]), 'Le cœur d\'Azur mange sur 2 flocons'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A]]]), 'Azur n\'a plus qu\'un flocon'); assert.equal(bref([[10, [800, C]]]), 'Le cœur d\'Azur mange sur un seul flocon');
+  // (refondu, décision 260 d : en vue, elle dit aussi que rien ne le presse. Formes d'avant : « Le cœur d'Azur mange sur 2 flocons », « Azur n'a plus qu'un flocon », « Le cœur d'Azur mange sur un seul flocon », « Azur a 2 flocons, assez jusqu'à 0:00 »)
+  assert.equal(bref([[1300, [800, A | B]]]), 'Azur a 2 flocons, rien ne presse son cœur'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A]]]), 'Azur : plus qu\'un flocon, rien ne la presse'); assert.equal(bref([[10, [800, C]]]), 'Azur a un flocon, rien ne presse son cœur');
   assert.equal(bref([[1300, [800, A | B, 0, 0]]]), 'Cœur d\'Azur caché, il mange sur 2 flocons'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A, 0, 0]]]), 'Cœur d\'Azur caché, plus qu\'un flocon'); assert.equal(bref([[10, [800, C, 0, 0]]]), 'Cœur d\'Azur caché, un seul flocon');
-  assert.equal(bref(long(600, 1500, t => 800 - t / 100, A | C)), 'Azur a 2 flocons, assez jusqu\'à 0:00'); assert.equal(bref(long(600, 1500, t => 800 - t / 100, C)), 'Azur a un flocon, assez jusqu\'à 0:00');
+  for (const f of [A | C, C]) assert.equal(bref(long(600, 1500, t => 800 - t / 100, f)), 'Azur mange jusqu\'à 0:00, rien ne la presse');
   assert.equal(bref([[1300, [800, A]], [1310, [900, A | B]]]), 'Azur a un flocon de plus : 2 en tout'); assert.equal(bref([[1300, [800, A]], [1310, [0, 0]], [1320, [500, A]]]), 'Le cœur d\'Azur mange de nouveau');
   assert.equal(bref([[1300, [800, A | B]], [1310, [0, 0], 1]]), 'Le cœur d\'Azur ne mange plus : 1 s sur 6');
-  const toutes = [0, 1, 2, 3, 4, 5].flatMap(n => [false, true].flatMap(cache => [false, true].flatMap(avant => [false, true].map(table => A1.conditionBreve(0, 6, n === 0, n, 0, cache, avant, table)))));
+  const toutes = [0, 1, 2, 3, 4, 5].flatMap(n => [false, true].flatMap(cache => [false, true].flatMap(avant => [false, true].flatMap(table => [false, true].map(loin => A1.conditionBreve(0, 6, n === 0, n, 0, cache, avant, table, loin && !cache))))));
   for (const t of [...toutes, A1.FLOCON_DE_PLUS_BREF(5), A1.MANGE_DE_NOUVEAU_BREF]) { conforme(t); assert.match(t, /Azur/, 'chaque phrase nomme Azur'); assert.ok(t.length <= 44, `${t} : ${t.length} signes`); }
   for (const t of [A1.FLOCON_DE_PLUS(5), A1.MANGE_DE_NOUVEAU]) conforme(t);
-  conforme(TABLE); for (const n of [1, 2, 5]) for (const cache of [false, true]) for (const avant of [false, true]) conforme(A1.etatFlocons(n, cache, avant));
+  for (const n of [1, 2, 5]) for (const table of [false, true]) for (const avant of [false, true]) conforme(A1.etatFlocons(n, avant, table));
 });

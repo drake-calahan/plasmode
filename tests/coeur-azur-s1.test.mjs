@@ -80,8 +80,8 @@ test('162 (e) : l\'Objectif dit le moyen et où en est son cœur : il mange, il 
   assert.equal(p(VIVRES), 'Prive-la de flocons, 6 s de suite. Un seul flocon nourrit son cœur.');
   // (refondu, décision 246 : tant qu'un flocon la nourrit, qu'elle ait faim ou non, une seule phrase. Forme d'avant, à sa faim : « Azur a faim : plus que 60 S. »)
   for (const faim of [0, 1]) assert.equal(p([74, 60, 60, 32, faim, 0]), 'Prive-la de flocons, 6 s de suite. Un seul flocon nourrit son cœur.');
-  assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Un seul flocon le nourrit.', 'son cœur caché, l\'état reste dit');   // (décision 232 d) forme d'avant : « Son cœur mange : encore 165 S. »
-  assert.equal(p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE)), 'Son cœur ne mange plus : 6 s de suite (3/6)');
+  assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Un seul flocon nourrit son cœur.', 'son cœur caché, l\'état reste dit');   // (refondu, décision 260 d : qu'il soit caché se dit à l'autre voie, tests/merci-voies-260.test.mjs ; forme d'avant : « … Son cœur est caché. Un seul flocon le nourrit. ») (décision 232 d) forme d'avant : « Son cœur mange : encore 165 S. »
+  assert.equal(p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE)).replaceAll('\u00a0', ' '), 'Son cœur ne mange plus : 6 s de suite (3/6)');
   assert.equal(p(VIVRES, VOIES(2)), 'Son cœur est pressé : 2 s sur 6');   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
   assert.equal(p(null), 'Prive-la de flocons : 6 s de suite (0/6)', 'une trame sans le champ : la forme d\'avant');
   for (const t of [p(VIVRES), p([74, 60, 60, 32, 1, 0]), p(VIVRES, VOIES(2)), p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE))]) conforme(t);

@@ -14,8 +14,8 @@ const CORPS = [...goutte(52, 52), ...segment(55, 52, 68, 52)], AZUR = segment(74
 export const FLOCONS = [{ numero: 0, x: 52, y: 52, tenu: 1 }, { numero: 1, x: 66, y: 52, tenu: 1 }, { numero: 2, x: 60, y: 60, tenu: 0 }].map(f => ({ reste: 300, resteInitial: 300, rayon: 3, ...f }));
 /** Sa merci menée au bout, par la faim ou en pressant son cœur (champ 47) : [pas comptés, siège, pas sans rien à manger dans ce compte] ; sans le troisième, la trame ne le sait pas. */
 export const FAIM = [6, F.VO_ASSIEGEE, 6], PRESSION = [6, 0, 0], siege = ([, etat, faims = -1]) => etat | ((faims + 1) << F.VO_FAIMS);
-/** Le relevé de la règle (champ 54) : `dernier` et `fort`, [genre, tic, S]. */
-const releve = ({ coupes = 0, tuees = 0, utiles = 0, dernier = [0, -1, 0], fort = [0, -1, 0] } = {}) => [coupes, tuees, utiles, ...dernier, ...fort];
+/** Le relevé de la règle (champ 54) : `dernier` et `fort`, [genre, tic, S] ; (260 d) `parades`, [parades, cellules qu'elles ont tuées, celles qui lui ont pris du S], `mordues` et `merci` (CJ_CEDE, CJ_MORD). */
+const releve = ({ coupes = 0, tuees = 0, utiles = 0, dernier = [0, -1, 0], fort = [0, -1, 0], parades = [0, 0, 0], mordues = 0, merci = 0 } = {}) => [coupes, F.coupsEnTrame(tuees, parades[1], merci), F.coupsEnTrame(utiles, parades[0], parades[2]), ...dernier, F.coupsEnTrame(fort[0], mordues, 0), fort[1], fort[2]];
 /** Une trame : ce que son cœur atteint (`reste`), les flocons qui le nourrissent (`flocons`, un bit chacun), sa merci, ton relevé, les flocons. `x` : la case de son cœur, −1 caché. */
 /** `azur` : ses cellules ([x, y]) ; `revele` : vrai, tout est révélé, ou une fonction de la cellule ; sinon ce que ton corps révèle. */
 export function lire({ tic, reste = 300, flocons = 1, coeur = 0, x = 74, merci = [0, 0], coups = {}, gisements = FLOCONS, evenements = [], azur = null, revele = null, objectif = { id: F.OBJECTIFS.rivale, fin: 6000 } }) {

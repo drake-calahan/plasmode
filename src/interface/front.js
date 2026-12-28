@@ -23,6 +23,16 @@ const SENS = 16;
 /** Les huit voisines. */
 const DX = Int8Array.of(1, -1, 0, 0, 1, -1, 1, -1), DY = Int8Array.of(0, 0, 1, -1, 1, -1, -1, 1);
 
+/** Une cellule meurt à cette masse, et non à zéro (parametres.js, mMort : un essai compare). */
+export const MASSE_MORTE = 0.08;
+/** (Décision 260 d) Dans combien de pas de contact la cellule i tombe, si rien ne change ; Infinity : elle ne perd rien. La règle même (contact.js), sur sa masse et ce qui la presse (champs 2 et 34) ; jamais avant le pouls que
+ * dit le champ 21, qui sait l'épaisseur de sa paroi, et à la fin de ce pouls sans ces forces. `ici` : un contact gardé (contactDe), récrit. */
+export function pasAvantMort(vue, i, ici) {
+  if (!perd(vue, i)) return Infinity;
+  contactDe(vue, i, ici); const n = PAR_POULS * ici.tombe, exces = ici.pression - ici.tenue, m = vue.cellules[CE_LARGEUR * i + CE_M] - MASSE_MORTE;
+  return ici.ligne < 0 || !(exces > 0) ? n : Math.max(n - PAR_POULS + 1, Math.ceil(m / (PERTE * exces)), 1);
+}
+
 const rivale = o => o > JOUEUR && o <= SO_LIGNES;
 export const perd = (vue, i) => vue.contact[i] > 0 && vue.contact[i] !== CONTACT_SANS_PERTE;
 
