@@ -196,12 +196,13 @@ export const JEUX = Object.freeze({
  * `sud` : le flocon du sud après C1 et le nord, avant le centre et C2 (allerAuSud) ; `pare` : il garde un Appel libre et touche les ciseaux (parer) ; `coud` : il recoud son corps rompu (recoudre) ; `fuit` : il écarte son cœur
  * de Carmin (fuir) ; `l70` : il revient à [Cueillir] sur une colonie descendue à 70 P ; `juste` : et dès que la phrase dit que c'est assez ;
  * `va`, `tranche`, `relie`, `aveugle` : les gestes du joueur qui regarde l'écran (joueur-258.mjs, décision 258 d) ;
+ * `o190pare` : ce geste ôté pendant les 190 dernières secondes (décision 267 f ; `tient` pour [Tenir], que `d30` pose à 180) ; `nul` : il ne touche jamais au cran d'une colonie ;
  * avec les paiements, il reste à [Récolter] tant que ça suffit, et ne pille qu'aux six derniers pouls.
  */
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)(?:v(\d+))?(u?)(k?)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = Number(q[3] ?? 68); if (q[4] === 'u') J.unefois = true; if (q[5] === 'k') J.retour = 1; } else if (/^e\d+$/.test(f)) J.secondes = Number(f.slice(1)); else if (/^f\d+h\d+b\d+[kc]$/.test(f)) { const [, des, haut, bas, cran] = /^f(\d+)h(\d+)b(\d+)([kc])$/.exec(f); J.main = { des: Number(des), haut: Number(haut), bas: Number(bas), cran: cran === 'k' ? 1 : 0 }; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste' || f === 'aveugle' || GESTES.includes(f)) J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)(?:v(\d+))?(u?)(k?)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = Number(q[3] ?? 68); if (q[4] === 'u') J.unefois = true; if (q[5] === 'k') J.retour = 1; } else if (/^e\d+$/.test(f)) J.secondes = Number(f.slice(1)); else if (/^f\d+h\d+b\d+[kc]$/.test(f)) { const [, des, haut, bas, cran] = /^f(\d+)h(\d+)b(\d+)([kc])$/.exec(f); J.main = { des: Number(des), haut: Number(haut), bas: Number(bas), cran: cran === 'k' ? 1 : 0 }; } else if (/^o\d+[a-z]+$/.test(f)) { const [, des, quoi] = /^o(\d+)([a-z]+)$/.exec(f); J.ote = { des: Number(des), quoi }; } else if (f === 'nul') J.nul = true; else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud' || f === 'fuit' || f === 'juste' || f === 'aveugle' || GESTES.includes(f)) J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
   return J;
 }
 // (la date de l'examen : celle de l'objectif du lieu de la partie, 12:00 dans le jeu)
@@ -342,6 +343,7 @@ function tenirSesColonies(vue, sortie, m) {
 }
 /** La politique du Scripté de Carmin, et ce que la variante `jeu` y change. */
 function politique(vue, distances, sortie, m) {
+  if (m.jeu.ote !== undefined && vue.tic >= FIN - 10 * m.jeu.ote.des) m.jeu = { ...m.jeu, ote: undefined, [m.jeu.ote.quoi]: undefined };   // (décision 267 f)
   const n = politiqueCarmin(vue, distances, sortie, m), J = m.jeu;
   if (!decide(vue.tic) || (n > 0 && sortie[0].type === 'pioche')) return n;
   if (J.plan !== undefined) { for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') sortie.splice(k, 1); suivrePlan(vue, sortie, m); }
@@ -376,6 +378,7 @@ function politique(vue, distances, sortie, m) {
       if (vue.retenue[ligneGisement(vue, c) * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
     });
   }
+  if (J.nul === true) for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
   if (m.coeur) envoyerCoeur(vue, sortie, m);
   return sortie.length;
 }
