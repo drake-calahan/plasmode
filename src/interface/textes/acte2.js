@@ -319,12 +319,14 @@ export const LIGNES_ACTE_II = gele([
   // stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4 sur 4. Le P pourrit : garde-le dans une Citerne. »)
   // (décision 267, lot T3-6 : les deux ensemble, dès 1:00, et le cran pressé à 1:00, qui a gagné des parties sans en perdre. Forme d'avant : « À 0:00, il te faut 90 P en stock et tes 2 colonies au-dessus de 60 P.
   // Le P pourrit : garde-le dans une Citerne, et [Piller] dans les 30 dernières secondes. », faux : pressé à 0:30 et tenu, il perdait toutes les parties)
-  ligne('carmin.debut', 'conseil', 'Dès 1:00, il te faut en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P. Le P pourrit : garde-le dans une Citerne. À 1:00, [Piller] remplit ton stock.'),
+  // (décision 269 : deux chemins, mesurés sur 100 parties chacun. Garder tôt : qui ne presse jamais [Piller] à la fin en gagne 60 avec une Citerne, 0 sans. Piller tard : qui le presse en gagne 82 avec, 83 sans. Forme
+  // d'avant : « … Le P pourrit : garde-le dans une Citerne. À 1:00, [Piller] remplit ton stock. », qui ordonnait les deux)
+  ligne('carmin.debut', 'conseil', 'Dès 1:00, il te faut en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P. Le P pourrit : garde-le dans une Citerne, ou remplis ton stock à 1:00 avec [Piller].'),
   ligne('carmin.colonie.aparte', 'aparte', 'Elle a trouvé la colonie. Elle y boit.'),
   ligne('carmin.colonie.conseil', 'conseil', 'Une colonie repousse si tu lui en laisses. Touche-la : [Récolter] la garde au-dessus de 60 P ; [Piller] la vide pour de bon.'),
-  // (décision 269 : elle ne rapporte rien à qui presse [Piller] à la fin ; l'écran dit ce qu'elle fait, il ne l'ordonne plus. Forme d'avant : « Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le site, la
-  // carte Citerne, puis [Confirmer]. » ; la bulle de même, plus bas)
-  ligne('carmin.siteMur', 'conseil', 'Un site mûr peut devenir une Citerne : P perdu ÷ 2 dedans.'),
+  // (décision 269 : elle ne sert que l'un des deux chemins ; l'écran dit ce qu'elle fait et comment en faire une, il ne l'ordonne plus. Forme d'avant : « Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le
+  // site, la carte Citerne, puis [Confirmer]. » ; la bulle de même, plus bas)
+  ligne('carmin.siteMur', 'conseil', 'Un site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Pour en faire une : touche-le, la carte Citerne, puis [Confirmer].'),
   ligne('carmin.citerne', 'aparte', 'Elle a fait une poche. Ce qu\'elle y garde tourne moins vite.'),
   ligne('carmin.raid.aparte', 'aparte', "L'autre culture se masse contre son pont."),
   ligne('carmin.raid.conseil', 'conseil', 'Raid de Carmin sur ton pont : un second chemin te garde la colonie.'),
@@ -507,7 +509,7 @@ export const PANNEAU_STOCK = gele({
  */
 export const BULLES_ACTE_II = gele({
   colonie: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Colonie : du P qui repousse. Ta Retenue règle ce que tu y prends. Touche-la : [Récolter] la garde, [Piller] la vide.' }),
-  citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans.' }),
+  citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Pour en faire une : touche-le, la carte Citerne, puis [Confirmer].' }),
   // (vu au banc : Carmin est peinte de la couleur de la souche 2, le bleu ; forme d'avant : « Carmin, la rivale rouge. … »)
   carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, l\'autre culture. Son Trésor n\'a pas de plafond ; elle lance des raids.' }),
   raid: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Raid de Carmin dans ${duree(tics)} : elle coupera ce pont. Un second chemin te garde la colonie.` }),

@@ -104,7 +104,7 @@ const MUTATIONS = [
   ['J25', 'le lieu d\'avant garde ses quatre Appels de joueur', LS, 'for (const c of [\'ordres\', \'jetonsJoueur\',', 'for (const c of [\'ordres\',', livre],
   ['J26', 'le carnet dit encore 100 P', TA, 'il te faut en même temps 75 P en stock', 'il te faut en même temps 100 P en stock', livre],
   ['J27', 'la carte de fin dit encore 100 P', TF, 'STOCK_CARMIN = 75', 'STOCK_CARMIN = 100', livre],
-  ['J28', 'le carnet ne dit plus [Piller]', TA, ' À 1:00, [Piller] remplit ton stock.\'', '\'', livre],
+  ['J28', 'le carnet ne dit plus [Piller]', TA, ', ou remplis ton stock à 1:00 avec [Piller].', '.', livre],
   ['J29', 'la sonde lit le lieu d\'avant pour le lieu livré', ST, 'livre: d => { Object.assign(d, lieuCarminLivre()); }, juge264', 'livre: () => {}, juge264', sonde263],
   ['J30', 'le joueur simulé n\'a plus son cœur au lieu livré', ST, ' || lieu.aides.includes(\'deplacerCoeur\')', '', sonde263],
   // K : la dernière minute (décision 267)
@@ -148,6 +148,12 @@ const MUTATIONS = [
   // vu à 390 × 844
   ['K38', 'au téléphone, la colonie basse passe sous les boutons', HU, 'f.vu.unshift(fin.feuille)', 'f.vu.push(fin.feuille)', ecran267],
   ['K39', 'sous [Piller], la ligne redevient trop longue pour le téléphone', FT, '(sous ? `Ta ${nom} :', '(sous ? `La plus basse, à 60 P ou moins, ne compte pas : ta ${nom},', suivi267],
+  // la Citerne, un chemin sur deux (décision 269)
+  ['K41', 'l\'ouverture ordonne encore la Citerne', TA, 'garde-le dans une Citerne, ou remplis ton stock à 1:00 avec [Piller].', 'garde-le dans une Citerne. À 1:00, [Piller] remplit ton stock.', lieu267],
+  ['K42', 'le site mûr l\'ordonne encore', TA, 'P perdu ÷ 2 dedans. Pour en faire une : touche-le, la carte Citerne, puis [Confirmer].\'),', 'P perdu ÷ 2 dedans. Touche-le, la carte Citerne, puis [Confirmer].\'),', lieu267],
+  // le lieu jugé en 264, dans les sondes
+  ['K43', 'la sonde joue le lieu livré pour le lieu jugé', ST, 'Object.assign(d, avant267(lieuCarminLivre()));', 'Object.assign(d, lieuCarminLivre());', sonde263],
+  ['K44', 'la place livre demande encore 90 P', 'tools/sondes/carmin-t36.mjs', 'livre: { livre: 1, but: 75 }', 'livre: { livre: 1, but: 90 }', sonde263],
   ['K40', 'presser [Piller] déplace les boutons sous le doigt', HU, 'fin !== null && fin.suit ? 2 : 1', '1', ecran267],
 ];
 
