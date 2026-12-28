@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh j-g5-4801 4801 4850 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t36.mjs G-G --places unmi+garde+prix0 --jeux sud-g5-relais-t78-d30-pare-coud-fuit-s90-relie-va-tranche
