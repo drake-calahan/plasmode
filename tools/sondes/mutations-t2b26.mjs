@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const AI = 'src/interface/appel-ici.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', RE = 'src/interface/textes/ressenti.js', nu = ['tests/appel-ici-t2b26.test.mjs'];
+const AI = 'src/interface/appel-ici.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', RE = 'src/interface/textes/ressenti.js', nu = ['tests/appel-ici-t2b26.test.mjs'], regles = ['tests/regles-t2b27.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // P : comme le sol nu
@@ -39,9 +39,9 @@ const MUTATIONS = [
   ['L2', 'la règle n\'est lue qu\'une fois', CT, 'const cle = `${Math.floor(vue.tic / 10)} ${partis.length}', 'const cle = `${partis.length}', nu],
   ['L3', 'un Appel de plus ou de moins ne la relit pas', CT, '${partis.length} ${libres()} ${c.x} ${c.y} ${c.typeAppel}', '${partis.length} ${c.x} ${c.y} ${c.typeAppel}', nu],
   // D : ta colonie, à l'aimant de la fiche d'une autre chose
-  ['D1', 'près de ton cœur, l\'Appel vise ta colonie, et se refuse', AI, "f.genre === 'gisement' || ouvreSaColonie(vue, w, echelle, cible, aimant) ?", "f.genre === 'gisement' ?", nu],
-  ['D2', 'il part du doigt même là où le sol nu viserait la colonie', AI, ".candidats.some(q => q.genre === 'gisement' && q.rang === r);", '.candidats.length >= 0;', nu],
-  ['D3', 'l\'aimant du doigt est oublié', CT, 'solTouche.cible, doigtSol.aimant);', 'solTouche.cible);', nu],
+  ['D1', 'près de ton cœur, l\'Appel vise ta colonie, et se refuse', AI, "f.genre === 'gisement' || ouvreSaColonie(vue, w, echelle, cible, aimant) ?", "f.genre === 'gisement' ?", regles],
+  ['D2', 'il part du doigt même là où le sol nu viserait la colonie', AI, ".candidats.some(q => q.genre === 'gisement' && q.rang === r);", '.candidats.length >= 0;', regles],
+  ['D3', 'l\'aimant du doigt est oublié', CT, 'solTouche.cible, doigtSol.aimant);', 'solTouche.cible);', regles],
   // M : les mots
   ['M1', 'tous tes Appels partis, on te dit de mordre', RE, "sansJeton: 'Aucun Appel libre : attends qu\\'un Appel se libère.',", "sansJeton: 'Aucun Appel libre : attends qu\\'un Appel se libère, puis mords.',", nu],
   ['M2', 'une Morsure sans Appel ni épingle a les mots de l\'Appel', CT, "if (epingleVoisine(0, 1) === 0) { dire('sansMorsure'); return; }", "if (epingleVoisine(0, 1) === 0) { dire('sansJeton'); return; }", ['tests/gestes-s2c3.test.mjs']],

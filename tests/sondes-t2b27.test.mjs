@@ -6,16 +6,16 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), releve = nom => readFileSync(new URL(`../docs/v2/s1/releves/${nom}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(x => JSON.parse(x));
-// la table, son compte, et ce qui SURVIT sur la tête réunie, à reprendre (§ 20) : aucune de plus
-const TABLES = [['t2b26', 25, ['D1', 'D2', 'D3']], ['t2b27', 20, ['A5', 'E2']], ['t2b29', 19, []]];
+// la table et son compte (à ba5fedca, cinq survivaient : § 21 ; tests/regles-t2b27.test.mjs les prend)
+const TABLES = [['t2b26', 25], ['t2b27', 20], ['t2b29', 19]];
 // les touchers d'une règle, et ceux que le jeu refuse ; `vrais` : le doigt est tombé sur le flocon ou sur ton corps
 const refus = (regle, f) => { const c = { n: 0, faux: 0, vrais: 0 }; for (const l of releve('t2b27-sol')) if (l.regle === regle && f(l)) { c.n += l.n; for (const [k, n] of Object.entries(l.juge)) if (k.includes('refus')) c[k.includes('sur lui') ? 'vrais' : 'faux'] += n; } return c; };
 
-test('fumée : les mutations de T2b-26, T2b-27 et T2b-29, chaque motif une fois, chaque texte muté se lit ; les relevés les donnent prises, sauf cinq, nommées', () => {
-  for (const [nom, n, survivent] of TABLES) {
+test('fumée : les mutations de T2b-26, T2b-27 et T2b-29, chaque motif une fois, chaque texte muté se lit ; les relevés les donnent toutes prises', () => {
+  for (const [nom, n] of TABLES) {
     const r = spawnSync(process.execPath, [`tools/sondes/mutations-${nom}.mjs`, racine, '--verifier', '--json'], { cwd: racine, encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout + r.stderr);
     const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), R = releve(`${nom}-mutations`); assert.equal(l.length, n, nom); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), nom);
-    assert.deepEqual(R.filter(m => m.prise !== true).map(m => m.id), survivent, `${nom} : ce qui survit`); assert.deepEqual(R.map(m => m.id).sort(), l.map(m => m.id).sort(), nom);
+    assert.deepEqual(R.filter(m => m.prise !== true).map(m => m.id), [], `${nom} : aucune ne survit`); assert.deepEqual(R.map(m => m.id).sort(), l.map(m => m.id).sort(), nom);
   }
 });
 test('272 c et 274 c : près de ton corps, d\'un cœur, d\'un site ou d\'une colonie, aux trois tailles et dans les six lieux, aucun Appel refusé que le doigt n\'ait posé sur le flocon ou sur ton corps', () => {
