@@ -38,7 +38,7 @@ const MUTATIONS = [
   ['E10', 'le mot va au combat qui tombe le dernier', FR, 'if (m === null || f.fin < m.fin) m = f;', 'if (m === null || f.fin > m.fin) m = f;', le],
   ['E11', 'le mot change de combat sans une seconde d\'avance', FR, 'if (tient !== null && m.fin > tient.fin - AVANCE) m = tient;', '', le],
   ['E12', 'le mot ne quitte pas son combat', FR, 'if (tient !== null && m.fin > tient.fin - AVANCE) m = tient;', 'if (tient !== null) m = tient;', le],
-  ['E13', 'le compte ignore les forces du contact', FR, 'return ici.ligne < 0 ||', 'return ici.ligne < 99 ||', le],
+  ['E13', 'le compte ignore les forces du contact', FR, 'return ici.ligne < 0 || !(exces > 0) || !(m > 0)', 'return ici.ligne < 99 || !(exces > 0) || !(m > 0)', le],   // (motif refondu, décision 260 d)
   ['E14', 'le compte dépasse ce que promet le champ 21', FR, 'n : Math.min(n, Math.max(n - PAR_POULS + 0.1, m / (PERTE * exces)));', 'n : Math.max(n - PAR_POULS + 0.1, m / (PERTE * exces));', le],
   ['E15', 'le compte est plus court que le pouls du champ 21', FR, 'Math.max(n - PAR_POULS + 0.1, m / (PERTE * exces))', 'm / (PERTE * exces)', le],
   ['E16', 'la part perdue n\'est pas celle de la règle', FR, 'export const PERTE = 0.667;', 'export const PERTE = 0.5;', le],
@@ -452,7 +452,7 @@ const MUTATIONS = [
   ['Z18', 'il est un quatrième texte', NO, 'if (etat.textes + poses >= TEXTES || azurLa(', 'if (azurLa(', noms],
   ['Z14', 'son cœur vu plus tôt n\'a pas de première fois', SI, 'o.genre === \'coeurPerdu\' ? PERDU :', 'o.genre === \'coeurPerdu\' ? -1 :', coupes],
   ['Z15', 'sa bulle est vide', SI, 'if (o.genre === \'coeurAzur\' || o.genre === \'coeurPerdu\' || o.genre === \'motCoeur\') return azurIci();', 'if (o.genre === \'coeurAzur\' || o.genre === \'motCoeur\') return azurIci();', coupes],
-  ['Z16', 'elle ne passe jamais son tour', PR, '\'secondAzur\', \'coeurPerdu\', \'ordreAzur\', \'grise\',', '\'secondAzur\', \'ordreAzur\', \'grise\',', [...fois, ...coupes]],
+  ['Z16', 'elle ne passe jamais son tour', PR, '\'secondAzur\', \'coeurPerdu\', \'ordreAzur\', \'plaie\', \'grise\',', '\'secondAzur\', \'ordreAzur\', \'plaie\', \'grise\',', [...fois, ...coupes]],   // (motif refondu, décision 260 d)
   ['Z17', 'sans avoir vu son cœur, son corps ne dit pas pourquoi', TS, ' : cache ? ` ${COEUR_PAS_EN_VUE}` : \'\'', ' : \'\'', azur],
 ];
 

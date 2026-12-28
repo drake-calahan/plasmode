@@ -20,6 +20,7 @@ import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
 import { estCarmin } from './rivales/carmin.js';
+import { tenu } from './traiter.js';
 import { GENRES_INTENTION, CG_AUTRE, CG_COEUR, ETATS_SECOND } from './trame-format.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
@@ -479,7 +480,7 @@ export function tuerCoeur(monde, org, h) {
  * même organisme, pas ouvert : monde.js, ouverte) qui est vivante après la phase 2 (pas relevée), ne porte pas déjà un
  * cœur (vocation 1) et a le plus grand m (m ne change pas pendant la phase 2), départage par indice. Organismes par numéro
  * croissant, cœurs par rang croissant dans coeurs[]. Sans telle voisine, il reste sur sa cellule et meurt avec elle
- * (tuerCoeur, au crochet auDeces). Le trésor suit le cœur (c'est le même objet) : la matière ne change pas. Annonce
+ * (tuerCoeur, au crochet auDeces) ; sauf à la merci du joueur (décision 274 ; tenu, traiter.js) : sa cellule n'est plus relevée, elle attend le choix. Le trésor suit le cœur (c'est le même objet) : la matière ne change pas. Annonce
  * coeurDeplace { coeur, vers, cause : 'refuge' }. Une cellule coupée, tuée ou isolée tue toujours son cœur : la coupe ne
  * passe pas par ici, et une cellule isolée n'a pas de voisine. Tout est calculé pour chaque cœur à chaque tic, sans branche
  * (seule la création de l'annonce est sous condition) : la première mort d'une cellule de cœur, souvent tardive, ne prend
@@ -501,6 +502,7 @@ export function refugierCoeurs(monde) {
         bm = p === 1 ? mj : bm; b = p === 1 ? j : b;
       }
       const bouge = meurt & (b >= 0 ? 1 : 0), vers = bouge === 1 ? b : cv;
+      const attend = meurt & (1 - bouge) & (tenu(monde, orgs[id], h) ? 1 : 0); mourante[cv] = attend === 1 ? 0 : mourante[cv];
       tissu[cv] = bouge === 1 ? 0 : tissu[cv]; tissu[vers] = bouge === 1 ? 1 : tissu[vers]; H.cellule = bouge === 1 ? b : c;
       const cree = bouge | essai;
       publierSi(monde, bouge, cree === 1 ? { tic, type: 'coeurDeplace', org: id, coeur: h, vers, cause: 'refuge' } : SANS_ANNONCE);
@@ -689,6 +691,8 @@ function oterCoeur(monde, org, p, r) {
   coeurParti(monde, org.id, p, coeurs[p].cellule);   // (décision 212 a)
   for (let a = p; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1];
   coeurs.length--;
+  // (274) les lignes de merci suivent le rang de leur cœur, comme à une mort (tuerCoeur) ; forme d'avant : la merci d'un cœur de rang plus haut montrait un autre cœur, ou tombait
+  const M = monde.etatJ2.mercis; for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === org.id && l.coeur >= p) l.coeur = l.coeur === p ? -1 : l.coeur - 1; }
   publier(monde, 'coeurFondu', { org: org.id, coeur: p, recoit: r });
 }
 
@@ -714,7 +718,7 @@ export function coeursProvisoires(monde) {
   for (let id = 1; id < orgs.length; id++) {
     const org = orgs[id], coeurs = org.etat.coeurs;
     for (let p = coeurs.length - 1; p >= 0; p--) {
-      if (coeurs[p].provisoire !== 1) continue;
+      if (coeurs[p].provisoire !== 1 || tenu(monde, org, p)) continue;   // (274 : à ta merci, il attend ton choix)
       const lp = corps[coeurs[p].cellule];
       let r = -1;
       for (let q = 0; q < coeurs.length; q++) {

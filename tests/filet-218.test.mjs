@@ -117,7 +117,7 @@ test('218 (c) : l\'aperçu d\'une coupe chez Azur dit une phrase, une seule, cel
   assert.equal(Object.values(D).some(q => dit(rien).includes(q)), false, 'une coupe ailleurs que chez elle n\'en dit rien');
 });
 test('218 (b) : la première fois que son cœur est vu, sa ligne : « Voilà d\'où son cœur mange : coupe là », et le filet, seul, trois secondes ; une seule fois', () => {
-  const k = SIGNES_DITS.indexOf('repas'); assert.equal(k, 18, 'un signe neuf va à la fin : le masque de la campagne garde ses bits ; (refondu, décision 249 c, T2b-19) la pierre grise et la chair sombre viennent après lui ; forme d\'avant : le dernier'); assert.equal(LEGENDE_SIGNES.at(-3).cle, 'repas');
+  const k = SIGNES_DITS.indexOf('repas'); assert.equal(k, 18, 'un signe neuf va à la fin : le masque de la campagne garde ses bits ; (refondu, décision 249 c, T2b-19) la pierre grise et la chair sombre viennent après lui, puis la plaie d\'une coupe (260 d) ; forme d\'avant : le dernier'); assert.equal(LEGENDE_SIGNES.at(-4).cle, 'repas');
   const q = pageDe(vue(), { signes: creerSignes() }), o = q.signes.premiers[k]; assert.notEqual(o, null); assert.equal(net(q.signes.phraseDuSigne(o)), 'Voilà d\'où son cœur mange : coupe là.'); assert.deepEqual([o.wx, o.wy], COEUR);
   assert.equal(pageDe(vue({ voile: true, chemins: [], repas: {} })).signes.premiers[k], null); assert.equal(pageDe(vue({ chemins: [], repas: {} })).signes.premiers[k], null, 'son cœur vu, mais rien ne le nourrit');
   const P = creerPremieres({ vus: (1 << k) - 1 }), L = []; for (let t = 0; t <= 200; t++) { P.trame(t, t / 10, q.signes); P.avancer(t / 10, false); const b = P.bulle(); L.push(b !== null && !b.partante && b.signe === k); }

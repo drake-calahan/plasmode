@@ -1,0 +1,76 @@
+{"relevé":"T2b-23, les parties que chaque règle change ; dix-huit joueurs de plan (tools/sondes/plans-contact.mjs et ses variantes), graines 501 à 600, 1 800 parties, jouées sur les règles seules, sans les phrases neuves du panneau (pour l'état réuni, panneau compris : t2b-23-parties-reunie.jsonl)","regle":"260 d : un cœur pressé à mort se rend, contre d9ae0a3c ; 262 : une merci ouverte à 0:00 retient la fin, contre la première règle seule","merci":"[souche, tic, …] : quand son cœur est tombé à merci"}
+{"regle":"260 d","gagnees":{"assaut":[26,26],"assautSuit":[43,43],"attendre":[2,2],"attendre3":[6,6],"attendre3Suit":[10,10],"attendreSuit":[2,2],"centreDabord":[37,37],"complet4SansLame":[79,79],"complet5":[91,91],"complet5SansCoeur":[41,41],"complet5SansPrise":[61,64],"ordres4Pare":[48,48],"ordresEtat":[65,65],"prendreUn":[42,42],"raid":[45,47],"trancher":[15,15],"trancherSuit":[27,27],"vivres":[31,31]},"total":[671,676]}
+{"regle":"260 d","plan":"assaut","graine":532,"avant":{"etat":"gagne","tic":3000,"merci":[[2,2072,443],[2,2962,400]]},"apres":{"etat":"gagne","tic":2100,"merci":[[2,2072,443]]}}
+{"regle":"260 d","plan":"assaut","graine":535,"avant":{"etat":"gagne","tic":2110,"merci":[[2,2102,900]]},"apres":{"etat":"gagne","tic":2160,"merci":[[2,2102,438]]}}
+{"regle":"260 d","plan":"assaut","graine":584,"avant":{"etat":"gagne","tic":2120,"merci":[[2,2112,905]]},"apres":{"etat":"gagne","tic":2160,"merci":[[2,2112,448]]}}
+{"regle":"260 d","plan":"assaut","graine":591,"avant":{"etat":"gagne","tic":1900,"merci":[[2,1892,874]]},"apres":{"etat":"gagne","tic":1920,"merci":[[2,1892,500]]}}
+{"regle":"260 d","plan":"assaut","graine":595,"avant":{"etat":"gagne","tic":2260,"merci":[]},"apres":{"etat":"gagne","tic":2280,"merci":[[2,2252,950]]}}
+{"regle":"260 d","plan":"assautSuit","graine":509,"avant":{"etat":"gagne","tic":5580,"merci":[[2,5552,0]]},"apres":{"etat":"gagne","tic":1800,"merci":[[2,1782,525]]}}
+{"regle":"260 d","plan":"assautSuit","graine":538,"avant":{"etat":"gagne","tic":2200,"merci":[]},"apres":{"etat":"gagne","tic":2220,"merci":[[2,2192,531]]}}
+{"regle":"260 d","plan":"assautSuit","graine":564,"avant":{"etat":"gagne","tic":1760,"merci":[[2,1742,500]]},"apres":{"etat":"gagne","tic":1800,"merci":[[2,1742,500]]}}
+{"regle":"260 d","plan":"complet4SansLame","graine":504,"avant":{"etat":"gagne","tic":5880,"merci":[[2,3002,335],[2,5832,0]]},"apres":{"etat":"gagne","tic":3060,"merci":[[2,3002,237]]}}
+{"regle":"260 d","plan":"complet4SansLame","graine":524,"avant":{"etat":"gagne","tic":3210,"merci":[]},"apres":{"etat":"gagne","tic":3240,"merci":[[2,3202,230]]}}
+{"regle":"260 d","plan":"complet4SansLame","graine":535,"avant":{"etat":"gagne","tic":3280,"merci":[[2,3242,242]]},"apres":{"etat":"gagne","tic":3300,"merci":[[2,3242,242]]}}
+{"regle":"260 d","plan":"complet4SansLame","graine":541,"avant":{"etat":"gagne","tic":3450,"merci":[]},"apres":{"etat":"gagne","tic":3480,"merci":[[2,3442,0]]}}
+{"regle":"260 d","plan":"complet4SansLame","graine":553,"avant":{"etat":"gagne","tic":2330,"merci":[[2,2282,497]]},"apres":{"etat":"gagne","tic":2340,"merci":[[2,2282,497]]}}
+{"regle":"260 d","plan":"complet4SansLame","graine":578,"avant":{"etat":"gagne","tic":3060,"merci":[]},"apres":{"etat":"gagne","tic":3060,"merci":[[2,3052,0]]}}
+{"regle":"260 d","plan":"complet4SansLame","graine":588,"avant":{"etat":"gagne","tic":2980,"merci":[]},"apres":{"etat":"gagne","tic":3000,"merci":[[2,2972,0]]}}
+{"regle":"260 d","plan":"complet4SansLame","graine":597,"avant":{"etat":"gagne","tic":3010,"merci":[]},"apres":{"etat":"gagne","tic":3060,"merci":[[2,3002,0]]}}
+{"regle":"260 d","plan":"complet5","graine":501,"avant":{"etat":"gagne","tic":2700,"merci":[[2,2692,252]]},"apres":{"etat":"gagne","tic":2700,"merci":[[2,2692,284]]}}
+{"regle":"260 d","plan":"complet5","graine":505,"avant":{"etat":"gagne","tic":3400,"merci":[[2,3372,164]]},"apres":{"etat":"gagne","tic":3420,"merci":[[2,3372,163]]}}
+{"regle":"260 d","plan":"complet5","graine":510,"avant":{"etat":"gagne","tic":3290,"merci":[]},"apres":{"etat":"gagne","tic":3300,"merci":[[2,3282,0]]}}
+{"regle":"260 d","plan":"complet5","graine":539,"avant":{"etat":"gagne","tic":2730,"merci":[[2,2712,0]]},"apres":{"etat":"gagne","tic":2760,"merci":[[2,2712,0]]}}
+{"regle":"260 d","plan":"complet5","graine":542,"avant":{"etat":"gagne","tic":2850,"merci":[[2,2822,0]]},"apres":{"etat":"gagne","tic":2880,"merci":[[2,2822,0]]}}
+{"regle":"260 d","plan":"complet5","graine":554,"avant":{"etat":"gagne","tic":5700,"merci":[]},"apres":{"etat":"gagne","tic":5700,"merci":[[2,5692,1]]}}
+{"regle":"260 d","plan":"complet5","graine":556,"avant":{"etat":"gagne","tic":2900,"merci":[]},"apres":{"etat":"gagne","tic":2940,"merci":[[2,2892,0]]}}
+{"regle":"260 d","plan":"complet5","graine":557,"avant":{"etat":"gagne","tic":3900,"merci":[[2,3872,147]]},"apres":{"etat":"gagne","tic":3900,"merci":[[2,3872,147]]}}
+{"regle":"260 d","plan":"complet5","graine":564,"avant":{"etat":"gagne","tic":2230,"merci":[]},"apres":{"etat":"gagne","tic":2280,"merci":[[2,2222,160]]}}
+{"regle":"260 d","plan":"complet5","graine":569,"avant":{"etat":"gagne","tic":3530,"merci":[[2,3492,201]]},"apres":{"etat":"gagne","tic":3540,"merci":[[2,3492,201]]}}
+{"regle":"260 d","plan":"complet5","graine":576,"avant":{"etat":"gagne","tic":2880,"merci":[]},"apres":{"etat":"gagne","tic":2880,"merci":[[2,2872,51]]}}
+{"regle":"260 d","plan":"complet5","graine":588,"avant":{"etat":"gagne","tic":3840,"merci":[]},"apres":{"etat":"gagne","tic":3840,"merci":[[2,3832,229]]}}
+{"regle":"260 d","plan":"complet5","graine":594,"avant":{"etat":"gagne","tic":3420,"merci":[[2,3402,243]]},"apres":{"etat":"gagne","tic":3540,"merci":[[2,3402,242]]}}
+{"regle":"260 d","plan":"complet5","graine":599,"avant":{"etat":"gagne","tic":3480,"merci":[[2,3432,310]]},"apres":{"etat":"gagne","tic":3480,"merci":[[2,3432,310]]}}
+{"regle":"260 d","plan":"complet5SansPrise","graine":521,"avant":{"etat":"gagne","tic":2600,"merci":[[2,2582,0]]},"apres":{"etat":"gagne","tic":2640,"merci":[[2,2582,0]]}}
+{"regle":"260 d","plan":"complet5SansPrise","graine":525,"avant":{"etat":"perdu","tic":5999,"merci":[]},"apres":{"etat":"gagne","tic":2940,"merci":[[2,2922,0]]}}
+{"regle":"260 d","plan":"complet5SansPrise","graine":535,"avant":{"etat":"gagne","tic":3040,"merci":[]},"apres":{"etat":"gagne","tic":3060,"merci":[[2,3032,0]]}}
+{"regle":"260 d","plan":"complet5SansPrise","graine":552,"avant":{"etat":"perdu","tic":5999,"merci":[[2,3912,341]]},"apres":{"etat":"gagne","tic":3960,"merci":[[2,3912,1]]}}
+{"regle":"260 d","plan":"complet5SansPrise","graine":569,"avant":{"etat":"gagne","tic":3420,"merci":[[2,3362,0]]},"apres":{"etat":"gagne","tic":3420,"merci":[[2,3362,0]]}}
+{"regle":"260 d","plan":"complet5SansPrise","graine":589,"avant":{"etat":"perdu","tic":5999,"merci":[[2,4292,0]]},"apres":{"etat":"gagne","tic":4320,"merci":[[2,4292,0]]}}
+{"regle":"260 d","plan":"raid","graine":505,"avant":{"etat":"gagne","tic":1860,"merci":[[2,1852,422]]},"apres":{"etat":"gagne","tic":1860,"merci":[[2,1852,421]]}}
+{"regle":"260 d","plan":"raid","graine":529,"avant":{"etat":"perdu","tic":5999,"merci":[]},"apres":{"etat":"gagne","tic":1740,"merci":[[2,1722,497]]}}
+{"regle":"260 d","plan":"raid","graine":531,"avant":{"etat":"gagne","tic":2040,"merci":[[2,1992,437]]},"apres":{"etat":"gagne","tic":2040,"merci":[[2,1992,437]]}}
+{"regle":"260 d","plan":"raid","graine":542,"avant":{"etat":"perdu","tic":5999,"merci":[]},"apres":{"etat":"gagne","tic":3780,"merci":[[2,3772,274]]}}
+{"regle":"260 d","plan":"raid","graine":548,"avant":{"etat":"gagne","tic":1910,"merci":[[2,1862,376]]},"apres":{"etat":"gagne","tic":1920,"merci":[[2,1862,376]]}}
+{"regle":"260 d","plan":"raid","graine":552,"avant":{"etat":"gagne","tic":1780,"merci":[]},"apres":{"etat":"gagne","tic":1800,"merci":[[2,1772,494]]}}
+{"regle":"260 d","plan":"raid","graine":554,"avant":{"etat":"gagne","tic":2520,"merci":[[2,2462,333]]},"apres":{"etat":"gagne","tic":2040,"merci":[[2,1992,473]]}}
+{"regle":"260 d","plan":"raid","graine":562,"avant":{"etat":"gagne","tic":2270,"merci":[]},"apres":{"etat":"gagne","tic":2280,"merci":[[2,2262,871]]}}
+{"regle":"260 d","plan":"raid","graine":581,"avant":{"etat":"gagne","tic":5940,"merci":[[2,5922,0]]},"apres":{"etat":"gagne","tic":2400,"merci":[[2,2372,421]]}}
+{"regle":"260 d","plan":"raid","graine":596,"avant":{"etat":"gagne","tic":1830,"merci":[[2,1822,999]]},"apres":{"etat":"gagne","tic":1860,"merci":[[2,1822,465]]}}
+{"regle":"262","gagnees":{"assaut":[26,27],"assautSuit":[43,43],"attendre":[2,2],"attendre3":[6,6],"attendre3Suit":[10,10],"attendreSuit":[2,2],"centreDabord":[37,41],"complet4SansLame":[79,81],"complet5":[91,94],"complet5SansCoeur":[41,45],"complet5SansPrise":[64,64],"ordres4Pare":[48,53],"ordresEtat":[65,69],"prendreUn":[42,43],"raid":[47,47],"trancher":[15,16],"trancherSuit":[27,29],"vivres":[31,31]},"total":[676,703]}
+{"regle":"262","plan":"assaut","graine":508,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5972,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5972,0]]}}
+{"regle":"262","plan":"centreDabord","graine":529,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5942,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5942,0]]}}
+{"regle":"262","plan":"centreDabord","graine":539,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5972,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5972,0]]}}
+{"regle":"262","plan":"centreDabord","graine":540,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5972,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5972,0]]}}
+{"regle":"262","plan":"centreDabord","graine":547,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5942,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5942,0]]}}
+{"regle":"262","plan":"complet4SansLame","graine":511,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5982,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5982,0]]}}
+{"regle":"262","plan":"complet4SansLame","graine":537,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5962,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5962,0]]}}
+{"regle":"262","plan":"complet5","graine":511,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5992,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5992,0]]}}
+{"regle":"262","plan":"complet5","graine":575,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5982,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5982,0]]}}
+{"regle":"262","plan":"complet5","graine":586,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5952,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5952,0]]}}
+{"regle":"262","plan":"complet5SansCoeur","graine":513,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5962,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5962,0]]}}
+{"regle":"262","plan":"complet5SansCoeur","graine":542,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5992,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5992,0]]}}
+{"regle":"262","plan":"complet5SansCoeur","graine":551,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5992,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5992,0]]}}
+{"regle":"262","plan":"complet5SansCoeur","graine":587,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5962,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5962,0]]}}
+{"regle":"262","plan":"ordres4Pare","graine":508,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5972,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5972,0]]}}
+{"regle":"262","plan":"ordres4Pare","graine":520,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5982,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5982,0]]}}
+{"regle":"262","plan":"ordres4Pare","graine":543,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5972,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5972,0]]}}
+{"regle":"262","plan":"ordres4Pare","graine":551,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5982,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5982,0]]}}
+{"regle":"262","plan":"ordres4Pare","graine":600,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5952,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5952,0]]}}
+{"regle":"262","plan":"ordresEtat","graine":518,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5962,13]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5962,13]]}}
+{"regle":"262","plan":"ordresEtat","graine":526,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5962,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5962,0]]}}
+{"regle":"262","plan":"ordresEtat","graine":551,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5982,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5982,0]]}}
+{"regle":"262","plan":"ordresEtat","graine":600,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5952,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5952,0]]}}
+{"regle":"262","plan":"prendreUn","graine":566,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5982,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5982,0]]}}
+{"regle":"262","plan":"trancher","graine":528,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5942,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5942,0]]}}
+{"regle":"262","plan":"trancherSuit","graine":510,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5992,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5992,0]]}}
+{"regle":"262","plan":"trancherSuit","graine":544,"avant":{"etat":"perdu","tic":5999,"merci":[[2,5992,0]]},"apres":{"etat":"gagne","tic":6000,"merci":[[2,5992,0]]}}

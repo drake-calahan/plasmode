@@ -97,7 +97,7 @@ const MUTATIONS = [
   ['V8', 'les mots de la carte passent sous la feuille ouverte', HU, 'if (etat.feuille || etat.question) liste.push(d.places.feuille);', '', captures],
   ['V9', 'et sous la bande de l\'aperçu', HU, 'if (etat.fantome) liste.push(bandeDe(d));', '', captures],
   ['V10', 'un Appel parti reste compté libre', HU, 'm.bandeau, e.enVol | 0, ', 'm.bandeau, 0, ', captures],
-  ['V11', 'un nombre quitte ses flocons', A1, '} mange sur ${n}\\u00a0flocons.`;', '} mange sur ${n} flocons.`;', captures],   // (décision 253 d ; avant : « son « S » », dans « encore 57 S »)
+  ['V11', 'un nombre quitte ses flocons', A1, '`Son cœur mange sur ${n}\\u00a0flocons.`', '`Son cœur mange sur ${n} flocons.`', captures],   // (décision 253 d ; avant : « son « S » », dans « encore 57 S »)
   ['V12', 'un nom coupé à demi par un panneau s\'écrit quand même', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePosees(b, liste, n))', captures],
   ['V13', '« Pont » s\'écrit sur « Tronc »', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePanneaux(b, places))', captures],
   ['V14', 'un nom couvre la pointe de son voisin, qui n\'a plus de place', HU, '(couvrePointe(b, actives, k, camera) ? 1 : 0)', '0', captures],

@@ -127,8 +127,10 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // chemin le plus passant. Le compte monte à chaque coupe.')
   // (refondu par le lot T3-5, décision 254 c, 2 : le panneau porte `conseil`, le conseil d'un cœur lent, qui mène à son
   // bouton ; vide partout hors du Dédale. Forme d'avant : le même objet sans « conseil: '' ».)
+  // (refondu par le lot T2b-23, décision 262 c : le panneau porte `retenu`, une merci qui retient la fin à 0:00, faux au Détour. Forme
+  // d'avant : le même objet sans « retenu: false ».)
   assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Coupé ? Relie-le en 1:30.', conseil: '',
-    etape: 'Prélèvements : 0 sur 2', temps: '', issue: 'Prélèvement : une coupe.', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
+    etape: 'Prélèvements : 0 sur 2', temps: '', issue: 'Prélèvement : une coupe.', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]), retenu: false });
   // au tic 3 699 du Scripté : le prélèvement du tic 3 599 est passé (annonce à l'état 2), celui du tic 5 399 annoncé ;
   // son décompte (2:50) n'est plus dans l'objectif.
   // (Refondu avant le code : la forme d'avant lisait la vraie trame, `const p1 = pan('detour', 3700, true)`. Dans cette
@@ -153,8 +155,8 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // (refondu à la décision 162 e : l'état de son cœur suit le moyen, lu au champ 51 ; forme d'avant : « assert.equal(c.condition,
   // 'Prive-la de flocons : 6 s de suite (0/6)'); »)
   assert.ok(vc.vivres[F.VI_RESTE] > 0, `à manger ${vc.vivres[F.VI_RESTE]}`);
-  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Un seul flocon le nourrit.', '(décision 253 d) forme d\'avant : « Il mange : encore 387 S. » ; (décision 232 d) et avant : « Son cœur mange : encore … »');   // (S1-2c2) forme d'avant : « 387 S » avec une espace ordinaire, qui se coupait à la ligne
-  assert.equal(c.etape, `ou tue toutes ses cellules (reste ${vc.voies[2]}, dont 0 visible)`);
+  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, 'Prive-la de flocons, 6 s de suite. Un seul flocon nourrit son cœur.', '(décision 260 d) forme d\'avant : « Son cœur est caché. Un seul flocon le nourrit. » ; (décision 253 d) et avant : « Il mange : encore 387 S. » ; (décision 232 d) et avant : « Son cœur mange : encore … »');   // (S1-2c2) forme d'avant : « 387 S » avec une espace ordinaire, qui se coupait à la ligne
+  assert.equal(c.etape, 'ou presse son cœur, 6 s : il est caché.', '(décision 260 d) forme d\'avant : « ou tue toutes ses cellules (reste 47, dont 0 visible) »');
   assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
   const l = pan('lampe', 600);
   // (refondu au lot S1-1d, SPEC S1 § 3.4 : les deux étapes numérotées. Forme d'avant : « 'Touche le flocon caché, puis tiens le
@@ -189,7 +191,7 @@ test('U1-2 : la même sortie, du Détour (un prélèvement passé) à Premier co
     const p = bandeau(v, 0, { j2: true }, s).panneau;
     // (refondu au lot S1-1b, décision 153 c : Premier contact écrit à cette place sa seconde voie ; La lampe la laisse vide.
     // Forme d'avant, pour les deux : « assert.equal(p.etape, '', `${nom} : l'étape du Détour est restée`); »)
-    if (v === vc) assert.match(p.etape, /^ou tue toutes ses cellules/, `${nom} : l'étape du Détour est restée`);
+    if (v === vc) assert.match(p.etape, /^ou presse son cœur/, `${nom} : l'étape du Détour est restée`);
     else assert.equal(p.etape, '', `${nom} : l'étape du Détour est restée`);
     assert.deepEqual({ ...p.pastilles }, { faites: 0, total: 0 }, `${nom} : les pastilles du Détour sont restées`);
   }
@@ -205,9 +207,9 @@ test('U1-2 : la même sortie, du Détour (un prélèvement passé) à Premier co
   // (refondu au lot S1-1b, décision 153 c, comme plus haut ; forme d'avant : « assert.equal(sortie.bandeau.panneau.etape, '',
   // …) ; assert.ok(!visible(role(o, 'objectif-etape')) || role(o, 'objectif-etape').textContent === '', 'Premier contact :
   // pas d'étape au panneau'); »)
-  assert.match(sortie.bandeau.panneau.etape, /^ou tue toutes ses cellules/, 'Premier contact, la sortie reprise : l\'étape du Détour est restée');
+  assert.match(sortie.bandeau.panneau.etape, /^ou presse son cœur/, 'Premier contact, la sortie reprise : l\'étape du Détour est restée');
   assert.deepEqual({ ...sortie.bandeau.panneau.pastilles }, { faites: 0, total: 0 });
-  assert.match(role(o, 'objectif-etape').textContent, /^ou tue toutes ses cellules/, 'Premier contact : pas d\'étape du Détour au panneau');
+  assert.match(role(o, 'objectif-etape').textContent, /^ou presse son cœur/, 'Premier contact : pas d\'étape du Détour au panneau');
   assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).filter(visible).length, 0, 'Premier contact : pas de pastille');
 });
 

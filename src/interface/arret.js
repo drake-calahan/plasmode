@@ -17,6 +17,7 @@
 // trois cellules par pouls. « Peu de sucre arrive » est vrai d'un bras qui en gagne une ; « il attend du sucre », non, et garde ses délais. Sur 40 parties, 171 silences sur 186 venaient d'eux.
 // (Décision 241 a, lot T2b-15) `mot`, sur la même ligne : ce que la carte écrit à son épingle (etat-bras.js), et `motif`, de quoi le dire en entier ; une piste à part de `dits`, dont les délais ne changent pas.
 // Mesure contre le monde : tools/sondes/arret-183.mjs, arret-187.mjs et sucre-190.mjs ; la plaie, plaie-211.mjs ; un bras lent, bras-233.mjs.
+import { finPlaie } from './plaies.js';
 import {
   EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, PL_SOL_EN_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
 } from './lecteur-trame.js';
@@ -89,18 +90,6 @@ export function creerArrets() {
       if (org !== 0) { mort[i] = tic; tueuse[i] = org; grises[i] = n; }
     }
     avant.set(P); dernier = tic;
-  }
-  // le tic où se ferme la plaie la plus proche de la pointe (x, y), au champ 28 ; 0 sans plaie. De plusieurs qui la couvrent, la dernière à se fermer : une plaie neuve
-  // s'ouvre sur l'ancienne (187 a). Ses cercles sont en entiers (le centre y perd jusqu'à un demi, le rayon jusqu'à un) : ils donnent le temps, pas la plaie, que la
-  // règle dit elle-même (PL_PLAIE, décision 185)
-  function finPlaie(vue, x, y) {
-    const T = vue.mercisCicatrices;
-    let fin = 0, pres = Infinity;
-    for (let r = 0; r < CI_LIGNES; r++) {
-      const b = (CI_PREMIERE + r) * MC_LARGEUR, dx = x - T[b] - 0.25, dy = y - T[b + 1] - 0.25, d = Math.max(0, Math.sqrt(dx * dx + dy * dy) - T[b + 2]);
-      if (T[b] !== VIDE && (d < pres || (d === pres && T[b + 3] > fin))) { pres = d; fin = T[b + 3]; }
-    }
-    return fin;
   }
   // dans S : ce qui arrête à cet instant le bras de la ligne l ; null s'il est arrivé, ou sans corps relié. `bute`, `fin` : une plaie ferme sa tête, et le tic où elle s'ouvre : celle qu'une de ses
   // pointes vise (la plus longue) ; ou, sans pointe (décision 211-5), celle qui ferme toutes les cellules libres où il pousserait (la première à se fermer) ; `apres` : le numéro de l'épingle qui passe d'abord, devant celle-ci, 0 sinon

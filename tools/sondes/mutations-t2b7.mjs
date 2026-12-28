@@ -62,7 +62,7 @@ const MUTATIONS = [
   ['F7', 'la feuille tait la chute', FE, '(V[VO_SIEGE] & VO_REDESCEND) !== 0), gestePresser(pas)]', 'false), gestePresser(pas)]', ecran],
   ['F8', '« Rien ne presse son cœur » au pas même qui l\'a pressé', TE, '`${k > 0 && !baisse ? \'Son cœur\' : \'Rien ne presse son cœur\'}${c}.`', '`Rien ne presse son cœur${c}.`', ecran],
   ['F9', 'la carte de fin dit « de suite » d\'un compte pressé', FI, '${azur.siege && !azur.melee ? \' de suite\' : \'\'}.`;', ' de suite.`;', ecran],
-  ['F10', 'le panneau dit « pressé » d\'un compte qui redescend', HU, ', vu ? sensDuCompte(V) : 0, coeurCache(vue));', ', 0, coeurCache(vue));', ecran],
+  ['F10', 'le panneau dit « pressé » d\'un compte qui redescend', HU, ', vu ? sensDuCompte(V) : 0);', ', 0);', ecran],   // (motif refondu, décision 260 d)
   ['F11', 'six pas de faim, il remange au même tic : la condition dit « pressé »', VI, ': V[VO_PRESSION] > 0 && faimsDe(V[VO_SIEGE]) >= V[VO_PRESSION] ? 2 : 0);', ': 0);', ecran],
   ['F12', 'le pas de faim où il remange se dit « pressé » à l\'étiquette', PR, 'siege = f < 0 ? M[VI_RESTE] === 0 : f > (compte > 0 ? faims : 0);', 'siege = M[VI_RESTE] === 0;', ecran],
   ['G1', 'le signe manque', LE, '      else if (p.suit) petitCoeur(x, y - TETE_EPINGLE);\n', '', ecran],
