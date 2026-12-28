@@ -1823,7 +1823,8 @@ contact, absente ailleurs), et au joueur seul : aucune rivale ne hâte.
 - **Ce qui se hâte** : un Appel dont le jeton est verrouillé ([Lever], [Remplacer], l'épingle qui se pose) ou bloqué avec une fin (la Lame et la parade 180 tics, une Poussée 60) ; une plaie (360 tics, `coupe.js`) dont
   une cellule touche une des siennes. Le jeton d'une Morsure n'a pas de fin : il se refuse.
 - **Le prix** (`trame-format.js`, `jugerHate`, la même lecture pour la règle et l'écran) : `max(1 ; arrondi(hater × tics / 1000))` S, en S entiers comme le Trésor s'écrit. Il est brûlé, au Trésor du premier
-  cœur vivant. Un Trésor qui s'écrit T moins que ce prix paie une part : T S pris, `⌊1000 × T / hater⌋` tics ôtés, et le reste court. Sous 1 S affiché, refus 17. Le champ `s` de la commande, facultatif, est
+  cœur vivant. Comme le prix d'une Poussée (198 c), c'est une dépense, pas une perte : le bilan du pouls n'en porte rien, ni aux Pertes, ni aux Échanges, ni au surplus ; `bilan.matiere0` baisse d'autant,
+  et l'arrondi reste celui d'une partie qui n'a jamais eu ce S. Un Trésor qui s'écrit T moins que ce prix paie une part : T S pris, `⌊1000 × T / hater⌋` tics ôtés, et le reste court. Sous 1 S affiché, refus 17. Le champ `s` de la commande, facultatif, est
   un plafond : ce que le bouton disait, jamais dépassé.
 - **Ce qu'il fait** : il avance la fin, rien d'autre. Le jeton se libère (ou l'épingle se pose) au début du tic suivant, par la règle de tous les verrous (§ 3.10) ; la plaie ne refuse plus de naissance à son
   tic. Une plaie est celle d'une coupe entière : ses cellules de même fin, dans le cercle de sa ligne (`etatJ2.cicatrices`), avancent ensemble avec lui ; une autre du même tic, ailleurs, n'est pas touchée.

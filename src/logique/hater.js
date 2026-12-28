@@ -6,7 +6,7 @@
 // Refus, l'état intact : 1 (un lieu sans la donnée, une rivale), 5 (rien à hâter là), 10 (une plaie qu'aucune de ses cellules ne touche), 17 (moins d'un S au Trésor).
 import { publier } from './monde.js';
 import { refuser, organismeDe, celluleValide } from './commandes.js';
-import { depenser, fluxOuvert } from './coeur.js';
+import { fluxOuvert } from './coeur.js';
 import { enPlaie } from './coupe.js';
 import { IMMOBILISE, VERROUILLE } from './intention.js';
 import { jugerHate, HATE_VERROU, HATE_POSE, HATE_BLOCAGE, HATE_PLAIE } from './trame-format.js';
@@ -25,7 +25,9 @@ function payer(monde, c, org, reste, sorte) {
   const h = coeurPayeur(org), T = h < 0 ? 0 : org.etat.coeurs[h].tresor[0], j = jugerHate(JUGE, monde.etatJ2.lieu.hater, c.s === undefined ? T : Math.min(T, c.s), reste);
   if (j.s === 0) { refuser(monde, c, org.id, 'trésor vide'); return 0; }
   const q = Math.min(T, j.s);   // (6,6 S s'écrivent 7 : le bouton en dit 7, il en prend 6,6, et l'écran dit 0)
-  depenser(monde, org, 0, q, h); org.etatJ2.accusFlux.depense += q * fluxOuvert(monde);
+  // (décision 198 c, comme la Poussée) ta dépense, pas une perte : le S brûle, et le bilan du pouls n'en dit rien. Par `depenser`, elle entrait aux Échanges, que l'écran nomme « Pris par Azur », et au
+  // surplus, qui dit qu'un cœur sans Trésor a faim ; la matière du départ (bilan.js, `arrondi`) la compte donc comme jamais eue
+  org.etat.coeurs[h].tresor[0] -= q; monde.brule[0] += q; org.etat.bilan.matiere0[0] -= q; org.etatJ2.accusFlux.depense += q * fluxOuvert(monde);
   publier(monde, 'hate', { org: org.id, sorte, tics: j.ote, prix: j.s });
   return j.ote;
 }
