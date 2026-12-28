@@ -26,7 +26,7 @@ arriver. Une seule merci est venue, et j'y suis arrivé par une piste que l'écr
 
 ### 2.1 Partie 1 (graine 1) : perdue, « Temps écoulé », reste 9
 
-Ce que l'écran m'a dit au départ ([p1-02](captures/neuf-v1/p1-02-debut.jpg)) :
+Ce que l'écran m'a dit au départ ([p1-02](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p1-02-debut.jpg)) :
 
 - L'Objectif : « Épargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6) · ou ne lui laisse aucune cellule
   (reste 40) · À 0:00, le lieu est perdu ».
@@ -41,24 +41,24 @@ Ce que l'écran m'a dit au départ ([p1-02](captures/neuf-v1/p1-02-debut.jpg)) :
   sur cinq). Le bord du corps où commencer est mal défini à la souris.
 - **1:24, l'aperçu de Morsure.** Quand le glisser marche, la barre affiche « + 23 − 8 − 1 ± 0 = + 14 · 2 meurent ·
   0 tombent [Confirmer] », avec une marque rouge sur *mes* cellules
-  ([p1-21](captures/neuf-v1/p1-21-morsure-bouton.jpg)). Le mot Morsure n'y est pas. J'y ai lu une coupe de ma propre
+  ([p1-21](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p1-21-morsure-bouton.jpg)). Le mot Morsure n'y est pas. J'y ai lu une coupe de ma propre
   veine et j'ai annulé deux fois. La carte des gestes ne parle de [Confirmer] que pour la Lame.
 - **Le nombre de cellules.** La feuille d'Azur dit « 6 cellules » quand l'Objectif dit « reste 92 ». Plus tard, elle dit
-  65 contre 81 ([p1-29](captures/neuf-v1/p1-29-feuille.jpg)), puis 50 contre 57. Je ne savais pas lequel croire.
+  65 contre 81 ([p1-29](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p1-29-feuille.jpg)), puis 50 contre 57. Je ne savais pas lequel croire.
 - **3:38, l'épingle de Morsure.** L'épingle posée par [Morsure] sur le cœur d'Azur s'ouvre en « Cible : sol · âge 0:44 »
-  ([p1-33](captures/neuf-v1/p1-33-epingle.jpg)). Je ne la distingue pas d'un Appel. « Remplacer quelle épingle ? » ne
+  ([p1-33](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p1-33-epingle.jpg)). Je ne la distingue pas d'un Appel. « Remplacer quelle épingle ? » ne
   montre lui aussi que des épingles « sol ».
 - **3:58, la pression.** Après deux Morsures confirmées et une Poussée, la pression reste à 0 sur 6. **Rien à l'écran ne
   dit ce qui la fait monter.**
 - **La Lame.** Armée et tirée en travers du cordon bleu, elle ne marque que mes cellules (« 5 meurent · 3 tombent »).
   Plus tard, toucher le cœur d'Azur a ouvert une autre feuille, « Artère d'Azur · longueur 40 … [Trancher] »
-  ([p1-45](captures/neuf-v1/p1-45-trancher.jpg)). Je ne l'ai vue qu'une fois. Une fois confirmée, rien de visible.
+  ([p1-45](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p1-45-trancher.jpg)). Je ne l'ai vue qu'une fois. Une fois confirmée, rien de visible.
 - **Lentille Solidité.** Les textes s'y chevauchent (« ton Artère s 1 pouls »), et la feuille Pouls recouvre la carte de
-  la lentille ([p1-48](captures/neuf-v1/p1-48-lentille.jpg), [p1-49](captures/neuf-v1/p1-49-pouls.jpg)).
+  la lentille ([p1-48](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p1-48-lentille.jpg), [p1-49](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p1-49-pouls.jpg)).
 - **Les logements d'Appels.** Ils passent de 4 à 3, puis à 2 (vers 5:19), sans aucun message.
 
 **La fin.** Mon corps s'est installé dans la brèche et sur le flocon de l'anneau, et Azur a fondu de 97 à 9 en
-4 minutes, trop tard. La carte de fin ([p1-80](captures/neuf-v1/p1-80-carte-fin.jpg)) dit : « Temps écoulé · Pic de
+4 minutes, trop tard. La carte de fin ([p1-80](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p1-80-carte-fin.jpg)) dit : « Temps écoulé · Pic de
 cellules : 164 · Azur n'a été ni épargnée ni dévorée. · Pour gagner : mets son cœur à ta merci, puis choisis. » Le
 sous-titre : « La bleue tient toujours sa part de la boîte. » Elle répète l'objectif sans dire le remède.
 
@@ -68,24 +68,24 @@ Mon plan, tiré de la partie 1 (et du rapport, voir l'aveu) : aller tout de suit
 couper l'artère d'Azur et l'affamer.
 
 - **0:00.** Deux touchers sur le sol ne posent rien, sans message. Après 1 s de jeu, les mêmes touchers posent les
-  épingles ([p2-01](captures/neuf-v1/p2-01-debut.jpg)). C'est peut-être un effet du banc (vitesse 0, première trame pas
+  épingles ([p2-01](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p2-01-debut.jpg)). C'est peut-être un effet du banc (vitesse 0, première trame pas
   encore prise) ; je ne l'ai pas vérifié en jeu réel.
 - **4:48.** Pression 1 sur 6, pour la première fois. Le flocon de l'anneau est épuisé (cercle pointillé), le cœur
   d'Azur est hors de l'anneau, mon corps est dans la brèche. Aucun message ne dit pourquoi la pression monte.
-- **4:18.** Pression 6 sur 6 ([p2-24](captures/neuf-v1/p2-24-0518.jpg)). Une carte rouge « À TA MERCI · Azur à ta
+- **4:18.** Pression 6 sur 6 ([p2-24](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p2-24-0518.jpg)). Une carte rouge « À TA MERCI · Azur à ta
   merci, encore 0:02 · Choisis Dévorer ou Épargner avant la fin. » La feuille « Le cœur d'Azur ne tient plus · 0:02 ·
   [Temps arrêté : choisis] » avec ses deux cartes, Dévorer et Épargner. **L'écran de merci est clair.**
 - **Ma faute.** Mon pas de 30 s a sauté la fenêtre de 18 s. En jeu réel, le temps s'arrête à la merci :
   `src/interface/controle.js:578` appelle `if (vitesse > 0) basculerPause();`. Au banc, avec vitesse 0, rien ne
   s'arrête, et `__v2.avancer` avance quand même. C'est une faute de méthode de ma part, pas un défaut du jeu. J'aurais dû
   passer au pas d'une seconde dès que la pression a quitté 0. L'auteur l'écrit aussi (écart 2 de lot-v1.md).
-- **3:48, après la fenêtre** ([p2-26](captures/neuf-v1/p2-26-feuille-choix.jpg), montage
-  [m5](captures/neuf-v1/m5-merci.jpg)) :
+- **3:48, après la fenêtre** ([p2-26](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p2-26-feuille-choix.jpg), montage
+  [m5](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/m5-merci.jpg)) :
   - la carte « À ta merci » a disparu et la pression est retombée à 0 ;
   - mais la feuille reste ouverte, à « 0:00 », et dit toujours « Temps arrêté : choisis » alors que le temps tourne ;
   - j'ai touché Épargner : un aperçu « + 10 − 8 − 2 + 1 = + 1 · 8 meurent · 0 tombent [Confirmer] » est venu, je l'ai
-    confirmé ([p2-28](captures/neuf-v1/p2-28-confirme.jpg)), et rien ne s'est passé, sans aucun message de refus.
-- **La fin.** La pression n'est jamais revenue au-dessus de 0. La carte de fin ([p2-34](captures/neuf-v1/p2-34-fin.jpg))
+    confirmé ([p2-28](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p2-28-confirme.jpg)), et rien ne s'est passé, sans aucun message de refus.
+- **La fin.** La pression n'est jamais revenue au-dessus de 0. La carte de fin ([p2-34](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p2-34-fin.jpg))
   est la même qu'en partie 1, avec un pic de 170.
 
 ### 2.3 Partie 3 (graine 2 rejouée) : perdue
@@ -175,7 +175,7 @@ proposition demande d'afficher VO_SIEGE : c'est D3 de lot-v1.md, déjà au direc
 
 ### 5.4 Feuille Dévorer / Épargner
 
-- **Constat :** le titre, la ligne et les deux cartes sont clairs ([p2-24](captures/neuf-v1/p2-24-0518.jpg)).
+- **Constat :** le titre, la ligne et les deux cartes sont clairs ([p2-24](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1/p2-24-0518.jpg)).
 - **À changer :**
   - Quand la merci est levée, la feuille doit se fermer, ou dire « Trop tard : Azur s'est relevée. » au lieu de
     « 0:00 · Temps arrêté : choisis ».

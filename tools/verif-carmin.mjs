@@ -94,6 +94,7 @@ import { matiere } from '../src/logique/monde.js';
 import { tableauDeBord } from '../src/logique/structures/index.js';
 import { VOCATIONS } from '../src/logique/organes/sites-organe.js';
 import { SCRIPTES, creerScripteLieu } from './automates/scriptes.mjs';
+import { avant263 } from './moteurs/lieux-s1.js';
 
 /** Un refus de l'outil (variante dont l'automate n'existe pas encore, option inconnue) : code 2, sans pile. */
 export class RefusVerif extends Error {}
@@ -120,7 +121,9 @@ export const ESSAIS_MAX = 8, LEVIERS_MAX = 3;
 // C1 et C2 : gisements 7 et 8 du lieu (numéros du monde 8 et 9) ; le départ et C2 de carmin.json
 const C1 = 7, C2 = 8, DEPART = Object.freeze([22, 57]), PLACE_C2 = Object.freeze([46, 92]), POULS = 60, RONDE = 1800;
 
-export const lieuCarmin = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8'));
+// (décision 263 : le lieu d'avant elle, celui des batteries du J3 et des relevés de T3-4 ; le lieu livré est lieuCarminLivre)
+export const lieuCarminLivre = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8'));
+export const lieuCarmin = () => avant263(lieuCarminLivre());
 
 // --------------------------------------------------------------------------------------------- données d'un essai
 

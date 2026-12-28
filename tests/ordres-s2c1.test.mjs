@@ -47,7 +47,7 @@ test('161 (a) : les places d\'un lieu se réservent au chargement — la barre n
   assert.equal(places('dedale'), 'appel dabord tenir route relier coeur lame');
   // une place réservée dont la notion n'est pas ouverte reste vide, et ne se rend pas aux autres
   assert.equal(casesBarre(['appel', 'priorite', 'tenir', 'route']).map(c => (c.ouverte ? c.nom : `(${c.nom})`)).join(' '), 'appel dabord tenir route (relier) (coeur)');
-  assert.equal(places('carmin'), 'appel lame');
+  assert.equal(places('carmin'), 'appel tenir relier coeur lame');   // (décision 256, lot T3-6 : [Tenir], [Relier] et [Cœur] ; avant, « appel lame »)
   assert.deepEqual(casesBarre(null), []); assert.deepEqual(casesBarre([]), []);
   // une notion de plus au même lieu n'ôte ni ne déplace une place : l'ordre reste celui de CASES
   const noms = casesBarre(TOUT).map(c => c.nom);

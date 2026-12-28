@@ -30,8 +30,8 @@ Le cœur s'envoie d'un coup jusqu'à la sortie, attend son corps au lieu d'oubli
 - Le cœur porte son signe, la sortie une flèche qu'aucun panneau ne couvre, et « N sur 10 » ne s'écrit que sur le site touché (230 e).
 - **À 390, l'Objectif se plie** au premier ordre : « Encore 142 pas · 10:57 », puis « Cœur lent : ton bras prend le sucre ». Il garde sa moitié d'écran, à côté de la Menace (245). Un toucher le rouvre. « Sorti dans… » ne se lit que déplié.
 
-![À 823, la cause et le choix](captures/t3-1/dedale-coeur-lent-823.jpg)
-![À 390, l'Objectif plié](captures/t3-1/dedale-objectif-plie-390.jpg)
+![À 823, la cause et le choix](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t3-1/dedale-coeur-lent-823.jpg)
+![À 390, l'Objectif plié](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t3-1/dedale-objectif-plie-390.jpg)
 
 **Ailleurs, des phrases fausses** (230 g) : la lampe du dédale ne « brûle » plus rien ; le second cœur de Carmin porte son nom ; une carte sans planche n'affiche plus d'image cassée.
 
@@ -96,7 +96,7 @@ Vu sur la vraie page, graine 65, la Menace là, l'Objectif avec ses phrases les 
 
 À 823 et à 1400, le bas de l'Objectif est mesuré à chaque image, et la Menace se pose dessous. Quatre consoles vides.
 
-![À 390, l'effet de chaque réglage, l'Objectif à côté de la Menace](captures/t3-1/dedale-pouls-390.jpg)
+![À 390, l'effet de chaque réglage, l'Objectif à côté de la Menace](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t3-1/dedale-pouls-390.jpg)
 
 **Reste** : à 390, la réponse d'un geste (« Aucun Appel : ton corps attend… ») se pose sur le bas des boutons [Lentille], [Pouls] et [pause], le temps qu'elle se lise. C'est ainsi depuis S1-1d.
 

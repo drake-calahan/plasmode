@@ -88,8 +88,8 @@ test('J3-85 (36 à 38) : la taille de la trame égale la formule de la dispositi
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 79 * n + 18700 »
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.taille, 79 * n + 18700, `${w} × ${h} : taille`); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    assert.equal(d.taille, 80 * n + 20208, `${w} × ${h} : taille`);
+    // à la décision 258 (lot T3-6), le champ 62 suit le champ 61 : 62 champs, 80·N + 20 504 octets ; avant : 61 champs, 80·N + 20 208 octets, les champs 57 et 61 après le champ 60 (T3-1, T2b-10)
+    assert.equal(d.taille, 80 * n + 20504, `${w} × ${h} : taille`);
     assert.equal(F.tailleTrame(w, h), d.taille);
     for (const nom of ['cellulesP', 'tissus', 'retenue']) assert.equal(d.parties[nom].decalage % 4, 0, `${w} × ${h} : ${nom} aligné sur 4`);
     const v = creerLecteur().lire(fabriquerTrame({ W: w, H: h }));

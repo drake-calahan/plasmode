@@ -17,9 +17,9 @@
 // tout dans la maille ; à la souris, un clic au centre de la tête d'une épingle la ratait une fois sur quatre.
 import {
   JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, TYPES_EPINGLE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
-  ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, RE_CRAN, RE_LARGEUR,
+  ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, tenuDe, RE_CRAN, RE_LARGEUR,
 } from './lecteur-trame.js';
-import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe, corpsTient, bordARecoudre } from './vue-ecran.js';
+import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe, corpsTient, bordARecoudre, seTranche } from './vue-ecran.js';
 import { SG_LIGNES, ETATS_SITE } from './lecteur-trame.js';
 import { rangEcart } from './ecarts.js';
 
@@ -48,6 +48,8 @@ export const tetesNeuves = () => ({ n: 0, route: false, xy: new Int32Array(8) })
 export const RAYON_COEUR = 0.6, RAYON_COEUR_GONFLE = 1;
 /** Une structure est candidate quand une cellule de son empreinte, ou celle de sa puce, est à 1,5 cellule au plus du toucher. */
 export const PORTEE_STRUCTURE = 1.5;
+/** (T3-6, décision 265 d) Le doigt est sur le disque d'une colonie, à cette marge près (px). */
+export const MARGE_COLONIE = 4;
 /** (Lot I3) Le rayon du glyphe d'un site ou d'un organe, en cellules, autour du centre de sa place (champ 41) : l'aimant s'y
  * ajoute, comme au disque d'un gisement à colonie. */
 export const RAYON_SITE = 1;
@@ -217,7 +219,7 @@ export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echell
   for (let r = 0; r < intentions.n; r++) {
     // (lot I4c, 141 c) là où l'écran la dessine : l'épingle avec proposition hors de la case de contact
     const l = intentions.lignes[r], q = placeEpingleRivale(vue, l, echelleCarte, placeRivale), d = ecartDessin(x, y, q[0], q[1], vise) * echelle;
-    if (d <= a + RAYON_EPINGLE) rivales.push({ genre: 'epingleRivale', rang: r, org: l.org, x: l.x, y: l.y, distance: d });
+    if (d <= a + RAYON_EPINGLE) { const c = { genre: 'epingleRivale', rang: r, org: l.org, x: l.x, y: l.y, distance: d }; if (seTranche(l.genre, l.cible)) Object.defineProperty(c, 'parer', { value: true }); rivales.push(c); }
   }
   rivales.sort((p, q) => p.distance - q.distance || p.rang - q.rang);
   let k = 0;
@@ -237,6 +239,9 @@ export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echell
   k = 0;
   while (k < C.length && C[k].genre !== 'structure') k++;
   C.splice(k, 0, ...colonies);
+  // (T3-6, décision 265 d) la colonie que tu tiens, sous le doigt même : avant l'épingle d'une rivale, sauf la coupe à parer. Forme d'avant : l'épingle de Carmin, à six cellules, prenait le toucher posé sur ta colonie
+  const g = C.findIndex(c => c.genre === 'gisement'), e = C.findIndex(c => c.genre === 'epingleRivale');
+  if (e >= 0 && g > e && C[g].distance < C[e].distance && C[g].distance <= C[g].rayon * echelle + MARGE_COLONIE && tenuDe(G[C[g].rang * GI_LARGEUR + GI_TENU_RAYON]) === 1 && !C.some(c => c.genre === 'epingleRivale' && c.parer)) C.splice(e, 0, ...C.splice(g, 1));
   // (J3, lot I3, partie 5 § 3.4 : épingle > cœur > organe ou germe > structure) les sites du champ 41, le plus proche
   // d'abord, après les épingles et les cœurs, avant les gisements à colonie et les structures : le doigt à `aimant` px au
   // plus du disque de RAYON_SITE autour de sa place. Genre 'site' (germe ou mûr) ou 'organe' (voué) ; numero : sa ligne au

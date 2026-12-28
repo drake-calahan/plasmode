@@ -6,8 +6,9 @@
 // lignes de l'acte II (LIGNES_ISSUE d'acte2.js, décision 108 i) ; Premier contact dit, à la victoire, le choix fait sur
 // Azur (CHOIX_AZUR d'acte1.js, décision 138 c). La victoire à La lampe passe par la carte « Fin de l'acte I » (VICTOIRE_LAMPE).
 // Les chiffres cités sont ceux des données des lieux (eveil.json : n = 3 ; detour.json : duree = 900 tics, 2 prélèvements ;
-// carmin.json : quantite = 100, colonies = 60, a = 7 200, la fin de la ronde 4) ; tests/victoires-v1.test.mjs les relit.
+// carmin.json : quantite = 75, colonies = 60, ouvre = 4 800, quand l'écran montre 1:00) ; tests/victoires-v1.test.mjs les relit.
 import { duree } from './eveil.js';
+import { causeFin } from './fin-stock.js';
 import { CHOIX_AZUR, PRELEVEMENTS_DETOUR } from './acte1.js';
 import { ligneIssue } from './acte2.js';
 import { nomLieu, rangLieu } from './campagne.js';
@@ -24,7 +25,7 @@ const FAIT = '\u2063', MANQUE = 'Ce qui a manqué : ', GAGNER = 'Pour gagner : '
 const datee = fin => fin >= 0, reste = (tic, fin) => duree(Math.max(0, fin - tic));
 /** ` de 9:06`, ou `, quand il restait 5:54` ; `suite` : la phrase continue, la virgule se ferme. */
 const quandIl = (tic, fin, suite = false) => (datee(fin) ? `, quand il restait ${reste(tic, fin)}${suite ? ',' : ''}` : ` de ${duree(tic + 1)}`);
-const FLOCONS_EVEIL = 3, DELAI_DETOUR = duree(900), STOCK_CARMIN = 100, SEUIL_COLONIE = 60;
+const FLOCONS_EVEIL = 3, DELAI_DETOUR = duree(900), STOCK_CARMIN = 75, SEUIL_COLONIE = 60;
 
 /** Ce qui aurait gagné, par lieu, après « Pour gagner : ». */
 export const POUR_GAGNER = gele({
@@ -36,7 +37,10 @@ export const POUR_GAGNER = gele({
   contact: 'coupe ce qui nourrit Azur, ou presse son cœur, jusqu\'à ce qu\'elle soit à ta merci.',
   lampe: 'touche le flocon caché, puis tiens le riche après la lampe.',
   dedale: 'mène ton cœur de départ hors du dernier cercle de murs.',
-  carmin: `garde ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P jusqu'à la fin de la ronde 4 sur 4.`,
+  // (T3-6, décision 264 e : jugé à 0:00, et à 0:00 seulement ; le geste que toutes les parties gagnées du jugement ont fait. Forme d'avant : « garde 100 P en stock et tes 2 colonies au-dessus de 60 P jusqu'à la fin de la ronde 4 sur 4. »)
+  // (décision 267 b : les deux ensemble, dès 1:00. Forme d'avant : « à 0:00, aie 90 P en stock et tes 2 colonies au-dessus de 60 P. [Piller] dans les 30 dernières secondes remplit ton stock. »)
+  // (276 c : la phrase de l'ouverture. Forme d'avant : « dès 1:00, aie en même temps 75 P… »)
+  carmin: `pendant la dernière minute, il te faut en même temps ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P. À 1:00, [Piller] remplit ton stock.`,
 });
 
 /**
@@ -290,7 +294,8 @@ export function phrasesFin(lieu, cause, choix = null, azur = null, fin = null, d
     return [(lieu === 'detour' ? victoireDetour(detour) : null) ?? victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter(l => l);
   }
   const dite = lieu === 'contact' ? phraseContact(cause, azur, fin) : null, raison = dite === null && lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : raisonFin(lieu, cause);
-  const lignes = [...(dite ?? [raison]), ...coupes]; if (!lignes.some(l => l?.startsWith(GAGNER))) lignes.push(pourGagner(lieu));
+  // (T3-6, 267 b) `fin`, à La moisson : ce qui manquait à 0:00 (fin-stock.js)
+  const lignes = [...(dite ?? [(lieu === 'carmin' && fin !== null && JUGEES.has(cause) ? causeFin(fin, SEUIL_COLONIE) : '') || raison]), ...coupes]; if (!lignes.some(l => l?.startsWith(GAGNER))) lignes.push(pourGagner(lieu));
   const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null; if (c !== null) lignes.push(FAIT + c);   // (T3-3) un fait, sous le geste ; forme d'avant : au-dessus de lui, blanc comme la cause
   return lignes.filter(l => l);
 }
@@ -310,5 +315,7 @@ export const cellulesAuPlus = n => `${n} cellule${n > 1 ? 's' : ''} au plus`;
 /** (Décision 250 c) Le mot qui plie les axes et le Profil d'une carte gagnée. */
 export const TON_PROFIL = 'Ton profil';
 
+/** (T3-6, 267 b) Les fins que l'objectif de stock a jugées : la carte y dit ce qui manquait à cet instant ; le P du dernier pouls, d'un autre nombre, ne s'y écrit plus. */
+export const JUGEES = new Set(['objectif', 'stockInsuffisant', 'colonieSousSeuil']);
 /** (Sprint S1, lot S1-1d, S1-06) Le P stocké au dernier pouls (champ 49), sur ce qu'il fallait : l'écran le montrait au bandeau. */
 export const ligneStockFin = p => `P stocké ${Math.floor(p)} sur ${STOCK_CARMIN} à la fin.`;

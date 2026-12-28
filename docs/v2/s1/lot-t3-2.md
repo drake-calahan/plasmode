@@ -16,7 +16,7 @@ Avec ce lot, aucun bras n'est rompu par l'ordre, et le corps reçoit 7 146 S pou
 - **L'aperçu ne commence plus par « Pertes : 3 S de plus ».** Ce nombre se lisait comme une perte à chaque pouls, et contredisait les 18 S rendus. C'était la chair qui brûle en fondant (un cinquième du bras) pendant le premier pouls, déjà ôtée des 18 S.
 - **Il prévient quand le bras te nourrit** : « Ce bras te nourrit : ton Revenu baissera. » Rien quand il ne mange pas.
 
-![L'aperçu d'un seul côté, au dédale, à 823 × 707](captures/t3-2/dedale-un-cote-823.jpg)
+![L'aperçu d'un seul côté, au dédale, à 823 × 707](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t3-2/dedale-un-cote-823.jpg)
 
 ## 2. La borne
 

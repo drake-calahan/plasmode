@@ -425,9 +425,10 @@ test('verif-carmin (8) : décision 145 (b) — Carmin a 4 jetons au lieu, le rai
   assert.equal(DONNEES_RIVALES.raid.jetons, 3, 'raid.jetons reste à 3');
   assert.deepEqual(l.raids, { desRonde: 3 });
   const lignes = lireRegistre(readFileSync(REGISTRE, 'utf8')).lignes.filter(x => x.lieu === 'carmin' && x.cle === 'rivales[0].jetons');
-  assert.equal(lignes.length, 1, 'une ligne au tableau « Recalages »');
-  assert.deepEqual([lignes[0].avant, lignes[0].apres], ['3', '4']);
-  assert.match(lignes[0].decision, /décision 145/);
+  // (décision 256, lot T3-6 : la place A lui en rend 3, et l'écrit à sa ligne ; ce lieu-ci est celui d'avant. Forme d'avant : « une ligne au tableau »)
+  assert.equal(lignes.length, 2, 'deux lignes au tableau « Recalages » : 3 vers 4, puis 4 vers 3');
+  assert.deepEqual([lignes[0].avant, lignes[0].apres], ['3', '4']); assert.deepEqual([lignes[1].avant, lignes[1].apres], ['4', '3']);
+  assert.match(lignes[0].decision, /décision 145/); assert.match(lignes[1].decision, /256/);
 });
 
 // Décision 145 (c) du J3 (lot L3, tâche 5 ; D2 de lot-l3-2.md) : la co-extraction d'une colonie est bornée par sa repousse

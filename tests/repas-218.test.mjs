@@ -65,17 +65,17 @@ const DROITE = segment(31, 20, 44, 20), BAS = segment(30, 21, 30, 34), MORTE = s
 
 test('218, trame : le champ 57 suit le champ 60 ; N + 100 octets de plus ; colonnes nommées ; fabrique puis lecteur ; docs/v2/trame.md le dit', () => {
   for (const [W, H] of [[2, 2], [104, 104], [120, 90]]) {
-    const d = F.disposition(W, H), N = W * H, c = d.champs.at(-2);
+    const d = F.disposition(W, H), N = W * H, c = d.champs.at(-3);
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [57, 'repas', 'Ce qui nourrit son cœur', 79 * N + 20012, N + 100]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['repas', 'Uint8', N, 1], ['repasFlocons', 'Int32', 8, 3], ['repasPhrase', 'Int32', 1, 1]]);
-    assert.equal(F.tailleTrame(W, H), 80 * N + 20208); assert.equal(d.taille, 80 * N + 20208);
+    assert.equal(F.tailleTrame(W, H), 80 * N + 20504); assert.equal(d.taille, 80 * N + 20504);
   }
   assert.deepEqual([F.RP_COEUR, F.RP_MASQUE, F.RP_RESTE, F.RF_NUMERO, F.RF_CELLULE, F.RF_APRES, F.RF_LARGEUR, F.RF_LIGNES], [9, 15, 4, 0, 1, 2, 3, 8]);
   assert.deepEqual({ ...F.PHRASES_LAME }, { rien: 0, plus: 1, encore: 2, pasVu: 3, dejaPlus: 4 });
   const v = creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5, s1: { repas: { 7: 9, 8: 2 }, repasFlocons: [[3, 8, -1]], repasPhrase: 2 } }));
   assert.deepEqual([v.repas[7], v.repas[8], v.repas[9], v.repasPhrase[0]], [9, 2, 0, 2]); assert.deepEqual(flocons(v), [[3, 8, -1], ...RIEN.slice(1)]);
   assert.deepEqual(flocons(creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5 }))), RIEN, 'sans description : rien ne le nourrit');
-  const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`repas`', '`repasFlocons`', '`repasPhrase`', '80·N + 20 208 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`repas`', '`repasFlocons`', '`repasPhrase`', '80·N + 20 504 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('218 (a) : son cœur vu, chaque flocon qui le nourrit et le plus court chemin de l\'un à l\'autre, même sous la pénombre ; ni largeur, ni branche morte, ni pointe', () => {
@@ -97,8 +97,8 @@ test('218 (a), 217-2 : son cœur hors de ta vue, rien n\'en paraît, quoi qu\'il
     const v = vue(scene({ corps: CORPS, flocons: f, vues: CORPS.slice(1) }));
     assert.deepEqual([flocons(v), cases(v), v.repasPhrase[0]], [RIEN, [], 0]);
   }
-  // hors de l'objectif rivale sous la donnée `conduite: 1`, de même
-  assert.deepEqual(cases(vue(scene({ corps: CORPS, flocons: DEUX, conduite: null }))), []);
+  // (décision 258 a : le même filet dans tout lieu ; forme d'avant : hors de la donnée `conduite: 1`, aucune case)
+  assert.deepEqual(cases(vue(scene({ corps: CORPS, flocons: DEUX, conduite: null }))), cases(vue(scene({ corps: CORPS, flocons: DEUX })))); assert.ok(cases(vue(scene({ corps: CORPS, flocons: DEUX }))).length > 0);
 });
 
 test('217-2 : deux mondes qui ne diffèrent que par des cellules cachées hors des chemins nourriciers donnent le même champ 57', () => {

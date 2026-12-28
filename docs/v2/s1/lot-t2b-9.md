@@ -143,7 +143,7 @@ Sondes neuves : `parades-215` (les minutes rejouées), `coupes-215` (les causes)
 
 ## 7. Vu sur la vraie page
 
-![L'annonce, 823 × 707](captures/t2b9/annonce-823.jpg) ![Parée](captures/t2b9/paree-823.jpg) ![Elle te prend des cellules, 390 × 844](captures/t2b9/prise-390.jpg)
+![L'annonce, 823 × 707](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b9/annonce-823.jpg) ![Parée](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b9/paree-823.jpg) ![Elle te prend des cellules, 390 × 844](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b9/prise-390.jpg)
 
 Sur `claude/t2b-sortie-23`, partie jouée au doigt, aux trois tailles (1400 × 966, 823 × 707, 390 × 844). Console vide partout, rien ne se couvre.
 

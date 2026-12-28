@@ -104,6 +104,8 @@ const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
  */
 export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100, sources: 2, cote: 3 });
 const conduite = monde => monde.etatJ2.lieu.conduite === 1;
+/** (Décisions 215 d et 256 a) ses coupes annoncées se parent : sous `conduite: 1`, ou sous `coupeAnnoncee: 1` (Carmin, son raid compris) sans le reste de la conduite. Un lieu d'avant, sans l'une ni l'autre, se rejoue comme il s'est joué. */
+export const parable = monde => conduite(monde) || monde.etatJ2.lieu.coupeAnnoncee === 1;
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
 /** (Décision 215 d) Un Pont vu qui a une cellule à deux cases ou moins du milieu d'une coupe parée est le même passage : la plaie d'une coupe, la repousse d'un bras tranché. */
@@ -292,14 +294,15 @@ function calculerCandidats(monde, o) {
   const reglee = conduite(monde), corps = reglee ? corpsMoinsNourri(monde, org) : 0, faim = reglee && affamee(org, vivresDe(monde, org, corps));
   // (décision 104 b, lot R34b : le Lichen d'un lieu à gué garde un jeton pour la garde ; toute autre rivale, forme d'avant :
   // « const libre = jetonDans(org, LIBRE) >= 0 »)
-  const libre = reserveDuGue(monde, org) > 0 ? jetonsDisponibles(org) > 1 : reglee ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0;
+  const libre = reserveDuGue(monde, org) > 0 ? jetonsDisponibles(org) > 1 : parable(monde) ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0;
   const revele = org.revele, adv = T.adv, nAdv = adversairesDe(monde, o, adv);
   const { proprio, mur, territoire, voisin } = monde;
   // (lot R7, partie 2 § 3.5 : sous Pacte avec le joueur, ni Morsure ni coupe étrangère sur lui, ni Appel de gisement sur un
   // gisement où il a une cellule)
   const pacte = sousPacte(monde, o);
   // (décision 171 c : servie, elle garde un Appel de côté pour une riposte)
-  const garde = reglee && !faim && jetonsDisponibles(org) < 2 && servie(monde, org, corps);
+  // (décision 263 a : là où le lieu donne `appelDeCoupe: 1`, son dernier Appel libre est pour sa coupe, toujours ; tous posés vers des flocons, ils y restaient, et elle ne coupait plus)
+  const garde = jetonsDisponibles(org) < 2 && (monde.etatJ2.lieu.appelDeCoupe === 1 || (reglee && !faim && servie(monde, org, corps)));
   let chezElle = 0;   // (décision 177) ses flocons, mangés ou appelés
   // Appels
   if (libre && !garde && notionOuverte(monde, 'appel')) {
@@ -748,7 +751,7 @@ function telegraphier(monde, org, genre, x, y, cible, x1, y1, acte) {
     if (t[a].genre !== 0) continue;
     const l = t[a];
     l.genre = genre; l.x = x; l.y = y; l.cible = cible; l.tEffet = monde.tic + DELAI; l.x1 = x1; l.y1 = y1; l.acte = acte;
-    if (genre === G.coupeEtrangere && acte === 0 && conduite(monde)) porter(monde, org, l);
+    if (genre === G.coupeEtrangere && acte === 0 && parable(monde)) porter(monde, org, l);
     publier(monde, 'telegraphe', { org: org.id, genre, x, y, cible, tEffet: l.tEffet });
     return l;
   }
@@ -766,7 +769,7 @@ const lacher = C => { C.porteuse = -1; C.reliee = 0; };
  * reste fermé le temps que le jeton revienne. Quoi qui l'ait tuée : ta Lame, ta Morsure, la faim.
  */
 export function suivreAnnonces(monde) {
-  if (!conduite(monde)) return;
+  if (!parable(monde)) return;
   const O = monde.organismes;
   for (let o = 1; o < O.length; o++) {
     if (!estRivale(monde, o)) continue;
@@ -795,7 +798,7 @@ function echeances(monde, org, T) {
     vider(l); if (genre === G.coupeEtrangere) lacher(org.etatJ2.coupe);
     jouer(monde, org, T, genre, x, y, cible, x1, y1, acte);
     // (décision 162 f) ce qui est annoncé finit par une issue dite : refusée à son échéance, l'annonce est tombée
-    if (conduite(monde) && genre !== G.sort && refuseDepuis(monde, deja, org.id)) publier(monde, 'annonceTombee', { org: org.id, x: xv, y: (vue - xv) / monde.L, genre });   // (215 d) où elle se montrait
+    if (parable(monde) && genre !== G.sort && refuseDepuis(monde, deja, org.id)) publier(monde, 'annonceTombee', { org: org.id, x: xv, y: (vue - xv) / monde.L, genre });   // (215 d) où elle se montrait
   }
 }
 // un refus de o publié depuis le rang `deja` de la file du tic ? Une coupe qu'un cœur arrête se dit refusée après coup (coupe.js, `partiel`) : si elle a pris une cellule avant lui, elle a
@@ -880,7 +883,7 @@ export function deciderRivale(monde, o, sortie) {
   if (!estRivale(monde, o)) return 0;
   const org = monde.organismes[o], T = travail(monde), ch = T.choix[o];
   // (lot R9 : le raid en cours avance d'abord, comme dans deciderRivales)
-  if (org.etatJ2.raid.phase !== 0) avancerRaid(monde, o);
+  if (org.etatJ2.raid.phase !== 0) avancerRaid(monde, o, parable(monde) ? telegraphier : null);
   try {
     echeances(monde, org, T);
     invaliderEstimateurs(monde);
@@ -900,7 +903,7 @@ export function deciderRivales(monde, sortie) {
   const O = monde.organismes, nO = O.length, T = travail(monde);
   for (let o = 1; o < nO; o++) viderSortie(sortie, 8 * o);
   // 0. le raid en cours de chaque rivale avance d'un pas (lot R9, partie 2 § 5.3, étape 16 : avancerRaid, puis la décision)
-  for (let o = 1; o < nO; o++) if (estRivale(monde, o) && O[o].etatJ2.raid.phase !== 0) avancerRaid(monde, o);
+  for (let o = 1; o < nO; o++) if (estRivale(monde, o) && O[o].etatJ2.raid.phase !== 0) avancerRaid(monde, o, parable(monde) ? telegraphier : null);
   // 1. les échéances
   for (let o = 1; o < nO; o++) {
     if (!estRivale(monde, o)) continue;

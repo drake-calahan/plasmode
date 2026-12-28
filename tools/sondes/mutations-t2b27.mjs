@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const SE = 'src/interface/selection.js', VE = 'src/interface/vue-ecran.js', OR = 'src/interface/ordres.js', AI = 'src/interface/appel-ici.js', CT = 'src/interface/controle.js', EJ = 'src/interface/ecran-j2.js', ici = ['tests/flocon-tenu-t2b27.test.mjs'];
+const SE = 'src/interface/selection.js', VE = 'src/interface/vue-ecran.js', OR = 'src/interface/ordres.js', AI = 'src/interface/appel-ici.js', CT = 'src/interface/controle.js', EJ = 'src/interface/ecran-j2.js', ici = ['tests/flocon-tenu-t2b27.test.mjs'], regles = ['tests/regles-t2b27.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : l'aimant
@@ -20,7 +20,7 @@ const MUTATIONS = [
   ['A2', 'le bord de son cercle attire encore', SE, 'dessine !== null && (tenir || !corpsTient(vue, gisementDe(vue, dessine.y * W + dessine.x)))', 'dessine !== null', ici],
   ['A3', 'aucun flocon n\'attire plus', SE, 'if (corpsTient(vue, g)) { tenu = g; continue; } admis = g;', 'tenu = g; continue;', ici],
   ['A4', 'un flocon touché en partie attire vers ta case', SE, '(p === JOUEUR && (tenir || i === celluleSous(vue, x, y) || bordARecoudre(vue, i) >= 0))', 'p === JOUEUR', ici],
-  ['A5', 'la part détachée n\'est plus la cible de l\'Appel qui la recoud', SE, ' || bordARecoudre(vue, i) >= 0))', '))', ici],
+  ['A5', 'la part détachée n\'est plus la cible de l\'Appel qui la recoud', SE, ' || bordARecoudre(vue, i) >= 0))', '))', regles],
   ['A6', 'le doigt sur ta case du flocon vise une autre case', SE, '(tenir || i === celluleSous(vue, x, y) || ', '(tenir || ', ici],
   ['A7', 'le bord du cercle d\'un flocon libre n\'attire plus', SE, 'dessine !== null && (tenir || !corpsTient(vue, gisementDe(vue, dessine.y * W + dessine.x)))', 'dessine !== null && tenir', ici],
   // C : le compte
@@ -34,7 +34,7 @@ const MUTATIONS = [
   ['T1', '[Tenir] perd le flocon tenu', OR, 'const a = cibleAppel(vue, w.x, w.y, echelle, aimant, w, true);', 'const a = cibleAppel(vue, w.x, w.y, echelle, aimant, w);', ici],
   // E : l'[Appel] d'une colonie
   ['E1', 'il va à son centre, même sous ton corps', AI, '(vue.proprio[y * vue.W + x] === JOUEUR ? celluleLibreDu(vue, G[g + GI_NUMERO]) : null) ?? { x, y', '{ x, y', ici],
-  ['E2', 'il ne va jamais à son centre', AI, '(vue.proprio[y * vue.W + x] === JOUEUR ? celluleLibreDu(vue, G[g + GI_NUMERO]) : null)', '(vue.proprio[y * vue.W + x] === JOUEUR ? celluleLibreDu(vue, G[g + GI_NUMERO]) : { x: x + 1, y, typeAppel: \'gisement\' })', ici],
+  ['E2', 'il ne va jamais à son centre', AI, '(vue.proprio[y * vue.W + x] === JOUEUR ? celluleLibreDu(vue, G[g + GI_NUMERO]) : null)', '(vue.proprio[y * vue.W + x] === JOUEUR ? celluleLibreDu(vue, G[g + GI_NUMERO]) : { x: x + 1, y, typeAppel: \'gisement\' })', regles],
   ['E3', 'refusé, il reste en clair', AI, 'appel: { ...m.appel, inactif: true } }', 'appel: m.appel }', ici],
   ['E4', 'gris, la fiche ne dit pas pourquoi', AI, 'pourquoi: [causeDe(nomme ? texteBouton(\'appelFlocon\') : m.appel.texte, refusElle), ...[m.pourquoi].flat()]', 'pourquoi: m.pourquoi', ici],
   ['E5', 'gris et pressé, la fiche se ferme', CT, 'const c = cibleColonie(vue, r), non = refusElle(); if (non !== null) return direNon(non);', 'const c = cibleColonie(vue, r);', ici],

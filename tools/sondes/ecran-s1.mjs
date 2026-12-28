@@ -34,6 +34,8 @@ export const INTERDITS = Object.freeze([
   ['Fin datée', /Fin datée/], ['Vigilance n/m', /Vigilance \d+\/\d+/], ['lysat', /lysat/i], ['ronde sans « sur 4 »', /\brondes?\b(?! \d sur 4)/i],
   ['Voracité', /Voracité/], ['U −', /\bU [−-]/], ['addition sans mots', /^[+−±] ?\d+( (= )?[+−±] ?\d+)+$/],
 ]);
+/** (Décision 258 a) Dans un lieu dont la rivale n'est pas Azur, un signe ou une phrase écrits pour elle ne portent pas son nom. */
+export const SANS_AZUR = ['Azur hors de ses lieux', /Azur/];
 /** Le délai du critère S1-03, en tics. */
 export const DELAI = 10;
 /** Les genres de coup que la sonde relève (S1-03) : le numéro est celui de ressenti.md § 2.1. */
@@ -72,7 +74,7 @@ function feuillesDe(vue) {
 /** Joue `lieu` et rend le relevé de la partie (voir l'en-tête). */
 export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220, feuilles = 50, largeur = 1400, hauteur = 966 } = {}) {
   const donnees = lireLieu(lieu), rang = LIEUX_CAMPAGNE.indexOf(lieu), acteII = CAMPAGNE[rang].acte === 2, notions = donnees.notions ?? [], actes = donnees.actes;
-  const lieuEcran = ecranDuLieu(donnees), lecteur = creerLecteur(), ressenti = creerRessenti(), suivi = creerSuiviAzur();
+  const lieuEcran = ecranDuLieu(donnees), lecteur = creerLecteur(), ressenti = creerRessenti(lieuEcran), suivi = creerSuiviAzur();
   const ctx = { notions }, base = rang > 0 ? (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu }) : creerCarnet({ memoire: null });
   const carnet = avecAnnonces(base), rencontres = creerRencontres({ vues: 0, lieu, notions });
   const camera = creerCamera({ largeur: donnees.largeur ?? 104, hauteur: donnees.hauteur ?? 104, j2: true }), d = disposition(largeur, hauteur, { j2: true, u1: true, portraitU1: true });
@@ -93,7 +95,7 @@ export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220,
     for (const a of ressenti.annonces()) carnet.annoncer(a, temps);
     rencontres.trame(vue, temps, {}, ressenti.modele.arrets); rencontres.avancer(temps);
     const ligne = carnet.ligne(), bulle = rencontres.bulle();
-    const m = modeleHud({ vue, etat: {}, ligne, temps, camera, disposition: d, notions, actes, lieuEcran, bulle, sorts: ressenti.modele.sorts }, sortie);
+    const m = modeleHud({ vue, etat: {}, ligne, temps, camera, disposition: d, notions, actes, lieuEcran, bulle, sorts: ressenti.modele.sorts, venues: ressenti.modele.venues }, sortie);
     releve.trames++; pic = Math.max(pic, vue.proprio.reduce((s, x) => s + (x === F.JOUEUR ? 1 : 0), 0));
     const R = ressenti.modele, dites = [...ressenti.annonces().map(a => a.texte)];
     const menace = m.menace, ici = t => R.ruptures.some(c => c.t0 >= t - DELAI);
@@ -157,7 +159,8 @@ export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220,
     releve.coups.push({ genre: 'fin', tic: issue.tic, lieu: issue.tic, cause: c.lignes.length > 3 && c.titre !== 'Fin datée' ? issue.tic : null });
   }
   releve.textes = textes.size;
-  for (const t of textes) for (const [nom, re] of INTERDITS) if (re.test(t)) releve.interdits.push({ mot: nom, texte: t });
+  const defendus = donnees.rivales?.some(r => (r.souche ?? r) === 'azur' || r.souche === F.SOUCHE_AZUR) ?? false ? INTERDITS : acteII ? [...INTERDITS, SANS_AZUR] : INTERDITS;
+  for (const t of textes) for (const [nom, re] of defendus) if (re.test(t)) releve.interdits.push({ mot: nom, texte: t });
   Object.defineProperty(releve, 'tous', { value: textes, enumerable: false });
   return releve;
 }

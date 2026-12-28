@@ -61,7 +61,7 @@ import {
   CI_LIGNES, MC_LARGEUR, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, VIDE, JOUEUR, PROPRIO_LIBRE, TYPES_STRUCTURE, typeDeCode, BP_SEUL, VI_COEUR,
   CO_X, CO_Y, CO_FAIM, CO_CIBLE_X, TA_CX, TA_CY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
 } from '../lecteur-trame.js';
-import { LOIN, coeurAzur } from '../vue-ecran.js';
+import { LOIN, coeurAzur, coeurPourAutomate } from '../vue-ecran.js';
 import { LOIN_DU_FLOCON } from '../propositions.js';
 import { coupeQuiAffame, coupeQuiPrive } from './coupe-affame.js';
 import { traitQuiAffame } from '../coupe-proposee.js';
@@ -336,7 +336,7 @@ export function politiqueContact(vue, distances, sortie, memoire) {
   const W = vue.W, H = vue.H, P = vue.proprio;
   let libres = jetonsLibres(vue);
   const atteintes = suivreAtteintes(vue, memoire.suivi);
-  const nourrie = vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0;   // (décision 162) l'écran dit ce que mange son cœur
+  const nourrie = coeurPourAutomate(vue);   // (décision 162) l'écran dit ce que mange son cœur
   // 1. tic 0
   if (!memoire.debut) {
     memoire.debut = true;

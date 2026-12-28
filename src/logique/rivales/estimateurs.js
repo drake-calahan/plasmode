@@ -296,7 +296,7 @@ export function estimerCandidat(monde, o, candidat, sortie) {
     case G.coupeEtrangere: {
       sortie[G_R] = rancune(monde, org, c.cible);
       sortie[G_E] = D.e * deliees(monde, o, c.cible, c.x, c.y, c.x1, c.y1);
-      { c.prix = D.prixCoupe; return; }
+      { c.prix = monde.etatJ2.lieu.prixCoupe ?? D.prixCoupe; return; }   // (décision 263 : un lieu peut le donner ; à Carmin, 0)
     }
     case GENRE_CRAN: {
       const r0 = RANG_CRAN(org.etat.cran), r1 = RANG_CRAN(c.cible), P = D.partPonts, Lc = D.longueurCran;

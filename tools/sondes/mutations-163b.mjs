@@ -46,7 +46,7 @@ const MUTATIONS = [
   ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur, signes: null, versSortie', 'placeLigne: null, signes: null, versSortie', barre],
   ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.montres & s.deplus) !== 0;', ';', barre],
   ['H11', 'une partie recommencée se souvient des flocons d\'avant', VI, 's.flocons = 0; s.vus = 0; s.deplus = 0;', 's.flocons = 0; s.deplus = 0;', barre],
-  ['I1', 'le lambeau éteint dans tous les lieux', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', 'if (az !== null && org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);\n  if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', lambeau],
+  ['I1', 'aucun lambeau ne s\'éteint', TA, 'if (org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);\n', '', lambeau],   // (règle refondue, décision 258 a : le lambeau de toute rivale s'éteint ; avant, « le lambeau éteint dans tous les lieux » : sous `conduite: 1` seulement)
   ['I2', 'une cellule cachée du lambeau marquée', TA, 'tDelie[i] >= 0 && revele[i] === 1', 'tDelie[i] >= 0', lambeau],
   ['I3', 'son corps relié éteint aussi', TA, 'tDelie[i] >= 0 && revele[i] === 1', 'revele[i] === 1', lambeau],
   ['I4', 'les cellules du joueur éteintes à sa place', TA, 'eteindreLambeaux(az.liste, az.n,', 'eteindreLambeaux(org.liste, org.n,', lambeau],

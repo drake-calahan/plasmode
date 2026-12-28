@@ -52,6 +52,8 @@ import {
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { cheminsDuRepas } from './repas.js';
+import { releveCoups } from './coups.js';
+import { ecrireVenues } from './venues.js';
 import { vivres, affamee } from './rivales/rivale.js';
 import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, cellulesSansAppel, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { nbJalons } from './route.js';
@@ -568,12 +570,13 @@ function ecrireJ3(v, monde, org) {
   const ad = v.autodigestion, dernier = org !== null && org.etatJ2 ? org.etatJ2.autodigestionDernier : undefined, nK = dernier !== undefined ? dernier.length : 0;
   for (let k = 0; k < 3; k++) ad[k] = k < nK ? dernier[k] : 0;
   // 47 (lot V1, décision 148 b) : les voies de l'objectif rivale
-  const visee = rivaleVisee(monde);
+  const visee = rivaleMontree(monde);   // (décision 258 a ; forme d'avant : celle de l'objectif seule)
   ecrireVoies(monde, visee, v.voies);
   // 51 (décision 162 e) : où en est son cœur ; et ses lambeaux, éteints au champ 2 (décision 163 i)
   ecrireVivres(monde, visee, org, v);
   ecrireRepas(monde, visee, v);   // 57 (décision 218) : ce qui nourrit ce cœur, tant qu'il est en vue
-  ecrireTraitsAnnonces(monde, org, v.traitsAnnonces);   // 60 (décision 224 d) : où va couper une rivale
+  ecrireTraitsAnnonces(monde, org, v.traitsAnnonces);   // 61 (décision 224 d) : où va couper une rivale
+  ecrireVenues(monde, visee, org, v);   // 62 (décision 258 b et c) : où elle vient, et quelles colonies comptent
   // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
   ecrireOrdres(monde, org, v.ordres, monde.tic);
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
@@ -697,6 +700,16 @@ export function rivaleVisee(monde) {
   return null;
 }
 
+/**
+ * (Décision 258 a) La rivale dont parle l'écran (champs 47, 51, 57 et 58) : celle que vise l'objectif du lieu ; partout ailleurs, la première qui a un corps. null sans elle.
+ * Forme d'avant : celle de l'objectif seule, et sous la donnée `conduite: 1` ; à Carmin, l'écran ne disait ni ce qu'elle mange, ni où la couper.
+ */
+export function rivaleMontree(monde) {
+  const visee = rivaleVisee(monde), O = monde.organismes; if (visee !== null || monde.etatJ2 === undefined) return visee;
+  for (let q = 2; q < O.length; q++) if (O[q] && O[q].n > 0 && O[q].etatJ2 && O[q].etatJ2.rivale === true) return O[q];
+  return null;
+}
+
 // Champ 47 (lot V1 du J3, décision 148 b ; trame-format.js, VO_*) : à l'objectif rivale du lieu, le plus long compte de
 // pas de merci (monde.etatJ2.mercis, traiter.js) d'un cœur du premier organisme de la souche visée envers le joueur, borné
 // à MERCI.pas ; MERCI.pas ; ses cellules vivantes ; la brèche coupée (etatJ2.brecheC) et le siège (assiegee, la règle de
@@ -705,15 +718,15 @@ export function rivaleVisee(monde) {
 function ecrireVoies(monde, az, vo) {
   if (az === null) { vo[VO_PRESSION] = -1; vo[VO_PAS] = -1; vo[VO_RESTE] = -1; vo[VO_SIEGE] = -1; return; }
   const J = monde.etatJ2, M = J.mercis;
-  const sue = J.lieu.conduite === 1; let p = 0, faims = sue ? 0 : -1, baisse = 0;
+  const sue = releveCoups(monde, az); let p = 0, faims = sue ? 0 : -1, baisse = 0;
   for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) { p = l.compte; baisse = l.redescend; if (sue) faims = az.etatJ2.coups.faims[a]; } }
   vo[VO_PRESSION] = p < MERCI.pas ? p : MERCI.pas; vo[VO_PAS] = MERCI.pas; vo[VO_RESTE] = az.n;
   vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0) | (faims < 0 ? 0 : (faims + 1) << VO_FAIMS) | (baisse === 1 ? VO_REDESCEND : 0);
 }
 
 // (décision 163 i) Un lambeau de la rivale visée `az` (un corps sans cœur : tDelie, composerCorps) ne la nourrit plus, et l'écran l'éteint : la
-// satisfaction de ses cellules montrées vaut SAT_LAMBEAU. Sous la donnée `conduite: 1` seulement : ailleurs, le siège compte encore ce
-// qu'il tient (vivresDuCoeur, traiter.js). (Appelée par ecrireVivres : une ligne de plus dans ecrireJ3 retardait son optimisation, 28 Kio de
+// satisfaction de ses cellules montrées vaut SAT_LAMBEAU. (Décision 258 a : de toute rivale ; avant, sous la donnée `conduite: 1` seulement.)
+// (Appelée par ecrireVivres : une ligne de plus dans ecrireJ3 retardait son optimisation, 28 Kio de
 // plus sur 5 000 tics de la scène contact, J2-43 b. Chauffée comme compterDelies : ses deux chemins ont servi avant le premier lambeau.)
 function eteindreLambeaux(liste, n, tDelie, revele, ce) {
   for (let a = 0; a < n; a++) { const i = liste[a]; if (tDelie[i] >= 0 && revele[i] === 1) ce[CE_LARGEUR * i + CE_SAT] = SAT_LAMBEAU; }
@@ -740,8 +753,8 @@ function ecrireVivres(monde, az, org, v) {
   const vi = v.vivres;
   for (let c = 0; c < VI_LARGEUR; c++) vi[c] = -1;
   for (let c = 0; c < PR_LARGEUR; c++) v.presse[c] = -1;
-  if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }
-  ecrireCoups(az.etatJ2.coups, v.coups);
+  if (az === null) { v.coups.fill(-1); return; }
+  if (releveCoups(monde, az)) ecrireCoups(az.etatJ2.coups, v.coups); else v.coups.fill(-1);   // (les coups du joueur ne se relèvent que là où la carte de fin les dit : coups.js)
   if (org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);
   coeurVise(monde, az, VISE);
   if (VISE[0] < 0) return;

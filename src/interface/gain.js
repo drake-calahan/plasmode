@@ -8,16 +8,16 @@
 import {
   JOUEUR, VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, CE_M, CE_LARGEUR, CO_X, CO_Y, CO_TRESOR, CO_LARGEUR, CO_LIGNES,
   BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RUPTURE, EP_NUMERO, EP_X, EP_Y,
-  EP_TYPE, EP_LARGEUR, EP_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, CONTACT_SANS_PERTE, CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR,
+  EP_TYPE, EP_LARGEUR, EP_LIGNES, SO_NUMERO, SO_LARGEUR, SO_LIGNES, CONTACT_SANS_PERTE, CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR,
   CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE, AN_GENRE, AN_T_EFFET, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, PP_PAYE, JE_LIBRES,
 } from './lecteur-trame.js';
 import { classeDe, rnd } from './textes/eveil.js';
 import { ligneAutodigestion } from './textes/acte2.js';
 import { corpsMarque } from './route.js';
 import { nombreEpingles } from './numeros.js';
-import { estReste, lireTresor } from './vue-ecran.js';
+import { estReste, lireTresor, soucheDe } from './vue-ecran.js';
 import {
-  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, TOUT_AU_BORD, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
+  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, TOUT_AU_BORD, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, COLONIE, COTES, NOMS_REVENU,
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
 } from './textes/gain.js';
 
@@ -71,7 +71,6 @@ export function creerGain({ flocons: lieu = null } = {}) {
     modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
   }
   const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
-  const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE] | 0; return 0; };
   const octant = (dx, dy) => (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
   // la ligne du champ 7 du flocon `numero`, ou − 1
   function ligneDe(G, numero) { for (let r = 0; r < GI_LIGNES; r++) if (G[r * GI_LARGEUR + GI_NUMERO] === numero) return r * GI_LARGEUR; return -1; }
@@ -90,7 +89,12 @@ export function creerGain({ flocons: lieu = null } = {}) {
   // un nom qui ne va qu'à lui : le seul riche, sinon où il est dans la boîte, au plus court qui le distingue des autres flocons du lieu. (Décision 245 b, lot T3-3) Vu du milieu de la boîte :
   // le même nom toute la partie. Forme d'avant : vu du cœur, qui marche, et parmi les flocons révélés ; un joueur neuf a lu le même « de droite », « du haut », « du haut à droite »
   function nomDe(vue, numero) {
-    const L = lesFlocons(vue), b = L.find(f => f.numero === numero), h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
+    const L = lesFlocons(vue), b = L.find(f => f.numero === numero); if (b === undefined || b.colonie !== true) return nomParmi(vue, numero, b, L);
+    // (décision 258 b) une colonie se nomme parmi les colonies, « ta colonie de gauche ». Forme d'avant : parmi tous, « flocon tout en haut à gauche »
+    const nom = nomParmi(vue, numero, b, L.filter(q => q.colonie === true)); return COLONIE + (nom < 0 ? COTES : nom);
+  }
+  function nomParmi(vue, numero, b, L) {
+    const h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
     // (249 c, 8) « lequel ? » : le flocon du départ se nomme d'où il est, comme les autres ; « de départ » ne lui reste que si rien d'autre ne le montre. Forme d'avant : « Flocon de départ » toujours
     const dessous = lieu === null && h >= 0 ? floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]) : VIDE; if (dessous === numero) return NOMS_FLOCON.sous;
     const sans = numero === depart ? NOMS_FLOCON.depart : b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;

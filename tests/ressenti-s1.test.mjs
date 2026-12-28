@@ -552,7 +552,8 @@ test('159 (c) : ton cœur dégagé (merciLeve, son sort retiré du champ 24), l\
 
 test('S1-06 : la carte de fin de Carmin dit le P stocké, la valeur du champ 49 que montrait le bandeau ; un lieu sans P n\'a pas la ligne', () => {
   const fin = o => carteFinLieuModele({ rang: LIEUX_CAMPAGNE.indexOf('carmin'), cause: 'stockInsuffisant', tic: 7200, pic: 400, ...o }).lignes;
-  assert.ok(fin({ stockP: 58.4 }).includes('P stocké 58 sur 100 à la fin.'), fin({ stockP: 58.4 }).join(' | '));
+  assert.ok(fin({ stockP: 58.4 }).includes('P stocké 58 sur 75 à la fin.'),   // (décision 267 b, lot T3-6 ; avant, « sur 90 », et « sur 100 » avant 263)
+    fin({ stockP: 58.4 }).join(' | '));
   assert.ok(!fin({}).some(l => /P stocké/.test(l)));
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /ecranJ2\.fin\(\{ \.\.\.carte, .*stockP: /, 'la page la passe à la carte');
 });
@@ -580,7 +581,7 @@ test('S1-06 : une perte de P sous 0,5 se dit aussi (« moins de 1 P pourri ») ;
 test('S1-06 : 99,7 P ne se lit ni « 100 » ni « Stock tenu » : le bandeau et le panneau arrondissent vers le bas, comme l\'examen', () => {
   const m = enCarmin({ p: 99.7 });
   assert.equal(m.bandeau.economie.stockP, 'P stocké 99'); assert.equal(m.bandeau.panneau.etape, 'Manque 1 P');
-  assert.equal(enCarmin({ p: 100 }).bandeau.panneau.etape, 'Stock tenu');
+  assert.equal(enCarmin({ p: 100 }).bandeau.panneau.etape, 'Jugé dans 7:00');   // (décision 267 d, lot T3-6 : atteint avant l'heure, il ne gagne pas encore ; 276 c, le reste jusqu'à la dernière minute, au tic 600 pour 4 800, et non plus « Jugé dès 4:00 ». Forme d'avant : « Stock tenu »)
 });
 
 // (vu à verifier-ecran --fenetre, La lampe, 369 × 905 : « Observé : 8, agit dès 7 », 57 px de haut pour 40) la case de la Menace en

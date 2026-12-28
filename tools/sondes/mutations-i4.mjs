@@ -75,7 +75,7 @@ const MUTATIONS = [
     'r[7] = F.humeur;', 'r[7] = 0;', ['tests/fantome-acte2.test.mjs']],
   // (lot I4b, D1) J3-93, première passe sur trames fabriquées (tests/touchers-acte2.test.mjs)
   ['S1', 'J3-93 : les épingles des rivales sans aimant', 'src/interface/selection.js',
-    'if (d <= a + RAYON_EPINGLE) rivales.push', 'if (d <= RAYON_EPINGLE) rivales.push', ['tests/touchers-acte2.test.mjs']],
+    'if (d <= a + RAYON_EPINGLE) { const c', 'if (d <= RAYON_EPINGLE) { const c', ['tests/touchers-acte2.test.mjs']],
   ['S2', 'J3-93 : [Troc] de la feuille de la rivale refusé', 'src/interface/controle.js',
     "      case 'troc':\n        if (fantome ||", "      case 'troc':\n        if (true ||", ['tests/touchers-acte2.test.mjs']],
 ];

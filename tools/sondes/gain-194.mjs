@@ -59,7 +59,9 @@ export function creerLivre({ sur = null } = {}) {
     const t = m.tic - 1, T = m.travail, K = org.P, c = cumuls(org), d = {}; for (const k in c) d[k] = c[k] - cum[k];
     // --- le revenu, flocon par flocon : le poids de chaque cellule est ce qu'elle a absorbé à ce tic (dans un lieu à deux nutriments, où ce poids les compte tous : le sucre que son sol a perdu)
     // (les cellules que la lampe brûle meurent avant de boire)
-    const lampe = m.evenements.some(e => e.tic === t && e.type === 'intervention' && e.genre === 2), par = new Map(), pris = i => (m.K > 1 ? solAvant[i] - m.reserve[0][i] : T.absorbe[i]); let total = 0;
+    // (T3-6 : au contact, un reste tombe tous les dix tics sur la cellule qui boit, et son sol gagne plus qu'il ne perd ; ce qu'elle a absorbé à ce tic le remplace alors. Forme d'avant : elle comptait pour rien, et
+    // un flocon disputé à Carmin perdait 0,02 à 0,07 S par pouls, donnés aux autres)
+    const lampe = m.evenements.some(e => e.tic === t && e.type === 'intervention' && e.genre === 2), par = new Map(), pris = i => (m.K > 1 ? (solAvant[i] > 0 && m.reserve[0][i] > solAvant[i] ? T.absorbe[i] * m.dt / org.P.poidsFlux[0] : solAvant[i] - m.reserve[0][i]) : T.absorbe[i]); let total = 0;
     for (let i = 0; i < m.N; i++) if (pAvant[i] === J && m.gisement[i] !== 0 && (!lampe || m.proprio[i] === J) && pris(i) > 0) { const g = m.gisement[i] - 1; par.set(g, (par.get(g) ?? 0) + pris(i)); total += pris(i); }
     for (const [g, x] of par) ajouter(`f${g}`, d.l0 * x / total);
     ajouter('sol', d.ex - d.l0); if (total === 0) ajouter('autre', d.l0); ajouter('apporte', d.ap); ajouter('echange', d.ech); ajouter('depense', -d.dep);

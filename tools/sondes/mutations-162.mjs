@@ -16,10 +16,10 @@ const RI = 'src/logique/rivales/rivale.js', TR = 'src/logique/traiter.js', TA = 
 const HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', RS = 'src/interface/ressenti.js', VE = 'src/interface/vue-ecran.js', NO = 'src/interface/nourrice.js', FI = 'src/interface/textes/fins.js', A1 = 'src/interface/textes/acte1.js', CA = 'src/interface/carnet.js';
 const CO = 'src/interface/automates/coupe-affame.js', PO = 'src/interface/automates/politique-contact.js', VO = 'src/interface/automates/vue-observee.js';
 const FA = 'src/jeu/fantome.js', repas = ['tests/repas-218.test.mjs'];
-const conduite = ['tests/conduite-s1.test.mjs'], trame = ['tests/vivres-s1.test.mjs'], ecran = ['tests/coeur-azur-s1.test.mjs'], joueurs = ['tests/plans-contact-s1.test.mjs'], scripte = ['tests/scriptes.test.mjs'];
+const conduite = ['tests/conduite-s1.test.mjs'], trame = ['tests/vivres-s1.test.mjs'], ecran = ['tests/coeur-azur-s1.test.mjs'], joueurs = ['tests/plans-contact-s1.test.mjs'], scripte = ['tests/scriptes.test.mjs'], signes = ['tests/signes-258.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
-  ['A1', 'elle dépense l\'Appel de ce qu\'elle a annoncé', RI, 'reglee ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0', 'jetonDans(org, LIBRE) >= 0', conduite],
+  ['A1', 'elle dépense l\'Appel de ce qu\'elle a annoncé', RI, 'parable(monde) ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0', 'jetonDans(org, LIBRE) >= 0', conduite],
   ['A2', 'elle appelle à côté de son épingle', RI, 'if (!(reglee && dejaAppele(I, x, y))) ajouter(T, G.appelEtendue', 'ajouter(T, G.appelEtendue', conduite],
   ['A3', 'elle flaire à côté de son épingle', RI, 'if (reglee && dejaAppele(I, t.cx, t.cy)) { if (deSonCote(monde, org, t.cx, t.cy)) chezElle++; continue; }', '', conduite],
   ['A4', 'un flocon presque fini reste le sien', RI, 'const mange = reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o);', 'const mange = tient(monde, f, o);', conduite],
@@ -32,9 +32,9 @@ const MUTATIONS = [
   ['T1', 'le reste compte le lambeau', TA, 'vivresDuCoeur(monde, az, cs[h].cellule, VIVRES_COEUR);', 'vivresDuCoeur(monde, az, cs[h].cellule, VIVRES_COEUR); VIVRES_COEUR[0] = Math.ceil(vivres(monde, az));', trame],
   ['T2', 'sa place est écrite avant d\'être vue', TA, 'if (org !== null && org.revele[c] === 1)', 'if (org !== null)', trame],
   ['T3', 'le cœur pressé n\'est pas celui montré', TA, 'if (s[0] >= 0 && (p < s[1] ||', 'if (s[0] >= 0 && (false ||', trame],   // (motif refondu, décision 218 : coeurVise)
-  ['T4', 'le champ 51 écrit hors de sa donnée', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) {', 'if (az === null) {', trame],
-  ['E1', 'l\'anneau reste au milieu de son corps', VE, 'return i >= 0 ? i : celluleSouche(vue, SOUCHE_AZUR);', 'return celluleSouche(vue, SOUCHE_AZUR);', ecran],
-  ['E2', 'l\'anneau est sur son cœur et ne le dit pas', LE, 'coeurAzur(vue) >= 0 ? COEUR_AZUR : ETIQUETTE_AZUR', 'ETIQUETTE_AZUR', ecran],   // (décision 244 ; avant, avec son Humeur)
+  ['T4', 'une rivale qui a un corps se tait hors de l\'objectif rivale', TA, 'if (O[q] && O[q].n > 0 && O[q].etatJ2 && O[q].etatJ2.rivale === true) return O[q];', '', signes],   // (règle refondue, décision 258 a : tout signe vaut pour toute rivale qui a un corps ; avant, « le champ 51 écrit hors de sa donnée » : il ne parlait que sous `conduite: 1`)
+  ['E1', 'l\'anneau reste au milieu de son corps', VE, 'return i >= 0 ? i : celluleSouche(vue, soucheMontree(vue));', 'return celluleSouche(vue, soucheMontree(vue));', ecran],   // (motif refondu, décision 258 a : la rivale montrée ; avant, Azur)
+  ['E2', 'l\'anneau est sur son cœur et ne le dit pas', LE, 'coeurAzur(vue) >= 0 ? coeurDe(s) : etiquetteRivale(s)', 'etiquetteRivale(s)', ecran],   // (motif refondu, décision 258 a : de la rivale montrée ; décision 244 ; avant, avec son Humeur)
   ['E3', 'l\'Objectif tait ce qu\'elle mange', HU, 'const mange = floconsDuCoeur(vue);', 'const mange = -1;', ecran],   // (décision 253 d ; avant, ce qui lui reste à manger)
   ['E4', 'l\'Objectif perd le moyen', A1, ': `${OBJECTIFS_PANNEAU.rivale.condition}. ${etatFlocons', ': `${etatFlocons', ecran],
   ['E5', '« vient manger ici » sans faim', 'src/interface/annonces.js', 'vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1 && souche', 'souche', ecran],   // (annonces.js, décision 164 d ; avant, lentilles.js)

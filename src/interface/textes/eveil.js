@@ -241,6 +241,8 @@ export function dixieme(x) {
 export const etiquetteDebit = debit => entier(debit);
 /** Le reste d'un gisement révélé, écrit sur son centre. */
 export const etiquetteReste = reste => `${entier(reste)} S`;
+/** (Lot T3-6) Celui d'une colonie, en P (forme d'avant : « 87 S » sur la carte, « 87 P » dans sa fiche). */
+export const etiquetteColonie = reste => `${entier(reste)} P`;
 /** Le Revenu du dernier pouls près du cœur, suivi de « repu » tant que le cœur l'est. */
 export const etiquetteRevenu = (revenu, repu) => `${signe(rnd(revenu))} S${repu ? ` ${ETIQUETTES.repu}` : ''}`;
 
@@ -382,9 +384,10 @@ export const CLASSES_FLOCON = Object.freeze(['petit', 'moyen', 'riche']);
  */
 export const teteMotsFlocon = (classe, tenu, autre = null) => `Flocon ${CLASSES_FLOCON[classe] ?? CLASSES_FLOCON[0]}, ${autre === null ? (tenu ? 'tenu' : 'pas tenu') : `tenu par ${tenu ? 'toi et ' : ''}${autre}`} : `;
 /** La fin de la ligne en mots d'un flocon : « 668 S restent ». */
-export const resteMots = r => `${entier(r)} S restent`;
+// (T3-6, décision 279 d) `lettre` : « P » sur une réserve à colonie, où l'on lisait « 120 S restent »
+export const resteMots = (r, lettre = 'S') => `${entier(r)} ${lettre} restent`;
 /** Le débit d'un flocon au dernier pouls : « 8 S par pouls ». */
-export const debitFlocon = d => `${entier(d)} S par pouls`;
+export const debitFlocon = (d, lettre = 'S') => `${entier(d)} ${lettre} par pouls`;
 /** La ligne en mots d'une tache, sur la carte de lecture : « Tache moyenne : l'odeur d'un flocon caché ». (219 d) Forme d'avant : « son reste est caché » ; huit lecteurs sur huit ne savaient pas ce qu'est une tache. Courte exprès : une ligne de plus, et la carte ne tient plus à côté du doigt (U1-12). */
 export const motsTache = classe => `Tache ${CLASSES[classe] ?? CLASSES[0]} : l’odeur d’un flocon caché`;
 /** La même, pour sa première phrase, qui a la place de tout dire. */
@@ -403,7 +406,7 @@ export const motsCellule = (calibre, biomasse, autre = null) => {
  * `{ classe, distance }` ou null.
  */
 export function carteLectureU1({ biomasse = 0, stock = 0, calibre = -1, debit = 0, flocon = null, tache = null } = {}) {
-  if (flocon) return [teteMotsFlocon(classeDe(flocon.resteInitial), flocon.tenu, flocon.autre ?? null) + resteMots(flocon.reste), debitFlocon(flocon.debit), phraseDistance(flocon.distance)];
+  if (flocon) return [teteMotsFlocon(classeDe(flocon.resteInitial), flocon.tenu, flocon.autre ?? null) + resteMots(flocon.reste, flocon.lettre), debitFlocon(flocon.debit, flocon.lettre), phraseDistance(flocon.distance)];
   if (tache) return [motsTache(tache.classe), phraseDistance(tache.distance)];
   const l = [motsCellule(calibre, biomasse)];
   if (calibre >= 0) l.push(queueCalibre(debit));

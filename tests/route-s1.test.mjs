@@ -137,7 +137,7 @@ test('S1 § 2.6 et 158 b, d : la donnée `ordres` des lieux — la Route s\'ouvr
   const attendu = { eveil: ['prendre', 'explorer'], detour: ['prendre', 'explorer', 'route', 'relier'], contact: ['prendre', 'explorer', 'tenir', 'route', 'relier'],
     lampe: ['prendre', 'explorer', 'tenir', 'route', 'relier'], dedale: ['prendre', 'explorer', 'tenir', 'route', 'relier'] };
   for (const [nom, ordres] of Object.entries(attendu)) assert.deepEqual(lireLieu(nom).ordres, ordres, nom);
-  assert.equal(lireLieu('carmin').ordres, undefined, 'Carmin attend T3');
+  assert.deepEqual(lireLieu('carmin').ordres, ['prendre', 'explorer', 'tenir', 'relier'], 'Carmin, à T3 (décision 256, lot T3-6), sans [Route] ; avant, aucun : « Carmin attend T3 »');
   for (const nom of ['eveil', 'carmin', ...LIEUX_ROUTE]) {
     const d = lireLieu(nom), ouvre = [...d.notions, ...(d.aides ?? [])].includes('route');
     assert.equal(ouvre, LIEUX_ROUTE.includes(nom), `${nom} : la notion route`);

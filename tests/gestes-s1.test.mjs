@@ -316,7 +316,8 @@ test('S1 § 3.2, S1-01 : avec trois épingles, Maj et Tab va à la précédente,
 // ---------------------------------------------------------------- corrections après la contre-épreuve (contre-s1-1d.md, m1, m2, m4 et m3)
 
 // (refondu, décision 182 b, lot T2b-1a : une Poussée fait trois cellules au moins, 2,25 S ; là où le lieu ne demande qu'1 S, l'écran en dit 3. Forme d'avant : « 1 S »)
-test('contre-s1-1d m1 : le refus d\'une Poussée dit le seuil du lieu, celui de la règle (1 S à Carmin et au Dédale, où trois cellules en coûtent 3, 5 S à l\'acte I)', () => {
+// (refondu, lot T3-6, décision 279 a et b : La moisson et Le dédale prennent le seuil de Premier contact, 5 S. Forme d'avant : « 3 S » dans ces deux lieux, l'essai se disait « 1 S à Carmin et au Dédale »)
+test('contre-s1-1d m1 : le refus d\'une Poussée dit le seuil du lieu, celui de la règle (5 S partout)', () => {
   const dit = {};
   for (const nom of ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale']) {
     const lieu = lireLieu(nom), seuil = seuilPoussee(lieu);
@@ -325,7 +326,7 @@ test('contre-s1-1d m1 : le refus d\'une Poussée dit le seuil du lieu, celui de 
     dit[nom] = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(1400, 966), notions: ACTE_I, seuilPoussee: seuil }).refus.texte;
     assert.equal(dit[nom], `Trésor trop bas : il faut ${Math.max(3, seuil)} S dans ce cœur pour pousser.`);
   }
-  assert.match(dit.carmin, / 3 S /); assert.match(dit.dedale, / 3 S /); assert.match(dit.lampe, / 5 S /);
+  for (const nom of ['carmin', 'dedale', 'lampe']) assert.match(dit[nom], / 5 S /);
   // la page le passe au HUD
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /seuilPoussee: seuilPoussee\(lieu\)/);
 });

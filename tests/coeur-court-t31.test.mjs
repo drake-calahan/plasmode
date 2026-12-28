@@ -78,8 +78,8 @@ test('230 (c) : la règle est au joueur seul', () => {
   assert.equal(COEUR.coeurCourt(f.monde, f.org), false); assert.deepEqual(marche(f, 120), [[9, 1]], 'une rivale sans Trésor attend');
 });
 
-test('230 (c) : coeurCourt est une donnée de lieu, 0 ou 1, au Dédale seul ; sansS1 l\'ôte ; toute autre valeur est refusée en la nommant', () => {
-  for (const nom of ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin']) assert.equal(lireLieu(nom).coeurCourt, nom === 'dedale' ? 1 : undefined, nom);
+test('230 (c) : coeurCourt est une donnée de lieu, 0 ou 1, au Dédale et à Carmin ; sansS1 l\'ôte ; toute autre valeur est refusée en la nommant', () => {
+  for (const nom of ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin']) assert.equal(lireLieu(nom).coeurCourt, nom === 'dedale' || nom === 'carmin' ? 1 : undefined, nom);   // (Carmin : décision 256, lot T3-6 ; avant, le Dédale seul)
   assert.equal(chargerLieu(lireLieu('dedale'), { graine: 1 }).etatJ2.lieu.coeurCourt, 1);
   const { coeurCourt: _, ...avant } = lireLieu('dedale');
   assert.equal('coeurCourt' in chargerLieu(avant, { graine: 1 }).etatJ2.lieu, false); assert.equal('coeurCourt' in sansS1(lireLieu('dedale')), false);

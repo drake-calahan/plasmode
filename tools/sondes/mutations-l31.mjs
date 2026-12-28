@@ -40,7 +40,7 @@ const MUTATIONS = [
   ['D2', 'le laborantin au plafond 2 (le levier 2 appliqué sans essai)', C, '"plafond": 3,', '"plafond": 2,', TL],
   ['D3', 'Carmin à Piller (cran de la rivale 2)', C, '"genome": "sauvage", "retenue": 1,', '"genome": "sauvage", "retenue": 2,', TL],
   ['D4', 'une ambition hors de la liste du § 3.1 (8 au lieu de 7)', C, '"ambitions": [1, 3, 4, 5, 6, 7],', '"ambitions": [1, 3, 4, 5, 6, 8],', TL],
-  ['D5', 'la phrase de nécessité de la Citerne qui n\'est pas celle de la conception', N, 'sous les 100 P de la métrique', 'sous les 90 P de la métrique', TL],
+  ['D5', 'la phrase de nécessité de la Citerne qui n\'est pas celle de la conception', N, 'sous les 90 P de la métrique', 'sous les 100 P de la métrique', TL],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

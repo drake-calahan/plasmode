@@ -99,11 +99,13 @@ function controler(v, monde, quoi) {
     colonies++;
     let N = 0;
     for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === g) N += monde.reserve[1][i];
-    const cran = org.retenue[n], b = n * R.SUIVI_LARGEUR, prevu = org.retenueSuivi[b + R.SU_PREVU];
+    // refondu au lot T3-6 (l'annonce de la Retenue est juste à 10 % près : la trame porte ce que ses cellules prendront au pouls qui vient, apercuRetenue au cran, lu de l'état au tic) ; forme d'avant :
+    // « prevu = org.retenueSuivi[b + R.SU_PREVU] » et « f32(org.retenueSuivi[b + R.SU_EPUISEMENT]) », la demande du dernier pouls
+    const cran = org.retenue[n], vu = R.apercuRetenue(monde, org, n, cran), prevu = vu.parPouls;
     const eq = R.equilibreColonie(monde.etatJ2.colonieK[g], monde.etatJ2.colonieTaux[g], prevu);
     // (décision 82 d) N* de chaque cran : l'équilibre de apercuRetenue à ce cran
     const eqs = [0, 1, 2].map(k => f32(R.apercuRetenue(monde, org, n, k).equilibre));
-    assert.deepEqual(ligne, [cran, [2, 4, -1][cran], f32(N), f32(eq), f32(org.retenueSuivi[b + R.SU_EPUISEMENT]), f32(prevu), ...eqs], `${quoi}, ligne ${r} : retenue`);
+    assert.deepEqual(ligne, [cran, [2, 4, -1][cran], f32(N), f32(eq), f32(vu.epuisement), f32(prevu), ...eqs], `${quoi}, ligne ${r} : retenue`);
   }
   return { colonies, attentes, organes };
 }

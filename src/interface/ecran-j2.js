@@ -32,7 +32,7 @@ import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { nomLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
 import { releverFin } from './fin-azur.js';
-import { blocsFin, cellulesAuPlus, sansMarque, phrasesFin, ligneStockFin, COEUR_DEVORE, TON_PROFIL } from './textes/fins.js';
+import { blocsFin, cellulesAuPlus, sansMarque, phrasesFin, ligneStockFin, JUGEES, COEUR_DEVORE, TON_PROFIL } from './textes/fins.js';
 import { ligneMarque, ligneProfilFin, lireReglage } from './textes/ressenti.js';
 import { insecable } from './textes/typographie.js';
 import { pageDesSignes } from './legende-signes.js';
@@ -68,10 +68,11 @@ export function carteFinLieuModele(carte) {
   // Premier contact quand un choix était lu ; aucune ligne de plus aux lieux de l'acte I.
   // (décision 194 e) une partie perdue au temps dit ce qui a manqué et un geste : la dernière trame dit où en était Azur (fin-azur.js)
   const derniere = carte.cause === 'finDatee' ? azur?.vue ?? null : null, lieu = CAMPAGNE[carte.rang]?.lieu;
-  const fin = derniere === null ? null : lieu === 'contact' ? releverFin(derniere, azur) : lieu === 'lampe' && derniere.objectif[OB_ID] === OBJECTIFS.tenir ? { tenu: derniere.objectif[OB_PROGRES] >= 999 } : null;
-  for (const l of phrasesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null, azur, fin, carte.detour ?? null, carte.dedale ?? null)) phrases.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
+  const fin = derniere === null ? null : lieu === 'contact' ? releverFin(derniere, azur) : lieu === 'lampe' && derniere.objectif[OB_ID] === OBJECTIFS.tenir ? { tenu: derniere.objectif[OB_PROGRES] >= 999 } : null, stock = lieu === 'carmin' ? carte.stock ?? null : null;   // (T3-6, 267 b) ce qui manquait à 0:00 (fin-stock.js)
+  for (const l of phrasesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null, azur, fin ?? stock, carte.detour ?? null, carte.dedale ?? null)) phrases.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
   // (lot S1-1d, S1-06) à Carmin, le P stocké du dernier pouls (champ 49), la valeur du bandeau
-  if (Number.isFinite(carte.stockP)) phrases.push(ligneStockFin(carte.stockP));
+  // (267 b) sauf sur une partie que l'objectif a jugée, dont la carte dit ce qui manquait à cet instant
+  if (Number.isFinite(carte.stockP) && (stock === null || !JUGEES.has(carte.cause))) phrases.push(ligneStockFin(carte.stockP));
   // (lot S1-1d, § 3.3 point 7) les marques gagnées dans le lieu, chacune avec ce qui l'a donnée, puis le profil. (Décision 250 c) à part, et d'une victoire seulement : « Réseau + 1 » sur une défaite disait le
   // contraire du titre, et quatre joueurs neufs sur quatre ne l'ont pas compris ; ce qui est compté ne change pas
   if (carte.cause === 'objectif' && Array.isArray(carte.marques) && carte.marques.length > 0) {
@@ -475,6 +476,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       creer('span', 'apercu', 'apercu', b).textContent = insecable(x.apercu);
       if (x.apercuEquilibre !== undefined) creer('span', 'apercu', 'equilibre', b).textContent = insecable(x.apercuEquilibre);
       b.setAttribute('data-tenu', x.tenu ? '1' : '0'); b.setAttribute('aria-pressed', x.tenu ? 'true' : 'false');
+      b.lireHud = lireReglage(x.texte, [x.apercu, x.apercuEquilibre].filter(t => t !== undefined).join(', '));   // (T3-6, 267 d) l'appui long lisait « Pillersans plafondaucun équilibre »
     }
     return b;
   }
@@ -612,7 +614,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     montrer(entete, enCartes);
     if (enCartes) { texte(enteteTitre, m.feuille.titre); texte(enteteArret, m.feuille.arret); montrer(enteteArret, m.feuille.arret !== null); }
     const auDoigt = d.portrait && !enCartes && (D.length > 0 || ap !== null) && m.feuille.vu?.length > 0;   // (254 b 1)
-    montrer(ficheTitre, auDoigt); if (auDoigt) texte(ficheTitre, m.feuille.vu[0]); if (duHud.feuille) attribut(duHud.feuille, 'data-titre', auDoigt ? '1' : '0');
+    montrer(ficheTitre, auDoigt); if (auDoigt) { texte(ficheTitre, m.feuille.vu[0]); attribut(ficheTitre, 'data-haut', m.feuille.haut === 2 ? '2' : '1'); } if (duHud.feuille) attribut(duHud.feuille, 'data-titre', auDoigt ? '1' : '0');
     // (lot I4, § 3.3) la feuille de Troc garde [‹] sous le fantôme en attente (T4)
     montrer(decisions, (D.length > 0 || ap !== null) && (!m.fantome || (m.feuille !== null && m.feuille.genre === 'troc')));
     // le panneau Pouls

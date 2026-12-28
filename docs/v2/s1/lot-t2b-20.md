@@ -22,7 +22,7 @@ Une règle change : **un bras vivant se rétracte** (257). Tout le reste est à 
 
 À gauche avant, à droite maintenant ; la même partie, au même instant.
 
-![La fiche d'une épingle au Dédale, à 390 : « Vu » et trois boutons coupés ; maintenant, tous ses boutons entiers, et la pause reste libre](captures/t2b-20/fiche-390.jpg)
+![La fiche d'une épingle au Dédale, à 390 : « Vu » et trois boutons coupés ; maintenant, tous ses boutons entiers, et la pause reste libre](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/fiche-390.jpg)
 
 - **Les boutons d'abord, le texte après.** Une fiche s'ouvre toujours par le haut.
 - **Elle prend la hauteur qu'il lui faut, pas plus.** Elle couvre d'abord la rangée Lentille, Pouls, zoom ; jamais la pause : elle en fait le tour.
@@ -54,7 +54,7 @@ Une règle change : **un bras vivant se rétracte** (257). Tout le reste est à 
 
 ## 3. Un bras à toi s'ouvre du premier toucher (254 b, 3 et 257)
 
-![La lampe, à 390 : « C'est ton corps » ; maintenant, la fiche du bras et [Rétracter]](captures/t2b-20/bras-390.jpg)
+![La lampe, à 390 : « C'est ton corps » ; maintenant, la fiche du bras et [Rétracter]](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/bras-390.jpg)
 
 **La règle.** `rendre` accepte un bras vivant. Il rend tout ce qui tient à ton corps par l'endroit touché, du côté opposé au cœur. Rien ne change pour les formes, pour un bras mort, ni pour les rivales.
 
@@ -94,7 +94,7 @@ Cinq lieux, trois tailles (`tools/sondes/bras-254.mjs`, relevé `releves/t2b20-b
 
 ## 4. Un ordre donné à l'arrêt a la réponse qu'il aurait en marche (254 b, 4)
 
-![Le Dédale en pause, à 390 : avant, une épingle dessinée hors de portée ; maintenant, « Trop loin »](captures/t2b-20/arret-390.jpg)
+![Le Dédale en pause, à 390 : avant, une épingle dessinée hors de portée ; maintenant, « Trop loin »](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/arret-390.jpg)
 
 - La page demande à la logique, sans rien changer à la partie, si l'ordre passerait. Refusé : la phrase est là tout de suite, et rien n'est noté.
 - Pris : il se dessine comme un ordre donné en marche.
@@ -117,7 +117,7 @@ Vérifié tous les cinq degrés du mur, à cinq tailles d'écran (`tests/sortie-
 
 ## 7. Le doigt près d'Azur, les boutons, l'aide (260 e)
 
-![Le sol près d'Azur, à 390 : avant, sa feuille s'ouvre ; maintenant, la loupe laisse choisir](captures/t2b-20/sol-390.jpg)
+![Le sol près d'Azur, à 390 : avant, sa feuille s'ouvre ; maintenant, la loupe laisse choisir](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/sol-390.jpg)
 
 **Le sol disputé ouvre la loupe.** Un doigt posé sur le sol, à côté d'une épingle ou du fil d'Azur, ouvrait la feuille de l'autre chose. Le même dessin touché en plein garde sa feuille du premier coup.
 
@@ -151,7 +151,7 @@ Il baisse donc de **quatre touchers sur 17 238** à 390 : ces quatre-là en dema
 
 ## 8. Le titre d'une bulle (254 b, 7)
 
-![Les bulles, à 390](captures/t2b-20/titres-390.jpg)
+![Les bulles, à 390](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/titres-390.jpg)
 
 Il nomme ce qui arrive, et à qui. La légende garde le nom du dessin.
 
@@ -172,7 +172,7 @@ Il nomme ce qui arrive, et à qui. La légende garde le nom du dessin.
 
 ## 9. Le téléphone couché
 
-![À 823 × 412 : avant, le panneau couvre le cœur d'Azur ; maintenant, il garde sa largeur](captures/t2b-20/couche-823.jpg)
+![À 823 × 412 : avant, le panneau couvre le cœur d'Azur ; maintenant, il garde sa largeur](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/couche-823.jpg)
 
 Une longue phrase élargissait le panneau de droite jusqu'au cœur d'Azur. Au-dessous de 480 px de haut, il garde ses 246 px : la phrase va à la ligne, et ses rangées se serrent. Aux autres tailles, rien ne change, aucune ligne de plus.
 
@@ -241,7 +241,7 @@ Deux écarts au téléphone, acceptés par le directeur : « À 0 » au lieu de 
 
 Vraie fusion : dc7bbfae. Dix fichiers en conflit, relus à la main. Aucun nom non défini ; les 91 tables de mutations se lisent encore contre le code.
 
-![Au Dédale et à La lampe, sur l'état réuni : l'aperçu de [Rétracter] à 390 ; la feuille du cœur et son conseil à 390, 823 et 1400](captures/t2b-20/reunion.jpg)
+![Au Dédale et à La lampe, sur l'état réuni : l'aperçu de [Rétracter] à 390 ; la feuille du cœur et son conseil à 390, 823 et 1400](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/reunion.jpg)
 
 **Ce qu'elle a demandé de changer.**
 - **[Rétracter] dit en une phrase** le côté du cœur (257 b) et où va le sucre (254 c, 4). Chaque lot avait refait cette phrase ; six essais lisent la phrase réunie.
@@ -269,7 +269,7 @@ La règle de 257 manquait aussi à `docs/v2/modele.md` : elle y est (674928fc).
 
 ## 15. Le bon bras (T2b-24)
 
-![À 390, le même toucher sur le bras de droite (le rond rouge). À gauche, avant : la fiche du Tronc du haut, et [Rétracter] hachure le Tronc. À droite, maintenant : ce bras, ses cinq cellules, et le Tronc en puce](captures/t2b-20/bon-bras-390.jpg)
+![À 390, le même toucher sur le bras de droite (le rond rouge). À gauche, avant : la fiche du Tronc du haut, et [Rétracter] hachure le Tronc. À droite, maintenant : ce bras, ses cinq cellules, et le Tronc en puce](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/bon-bras-390.jpg)
 
 **La table du § 3 disait une chose trop faible.** « 0 sur 13 824 » compte qu'une fiche utile s'ouvre. Elle ne dit pas que c'est la bonne. Relu, le même relevé donne ceci, au centre de la cellule : une fois sur onze, la fiche d'une forme voisine, jusqu'à cinq cellules plus loin. Et 140 aperçus de [Rétracter] sur 3 076 rendaient une autre partie du corps que celle touchée. Sur v2 aussi : 140 sur 2 423.
 
@@ -347,7 +347,7 @@ Les mêmes comptes sur v2. **Une forme de ton corps prend donc toujours le sol �
 
 ## 16. Un Appel ne se perd plus dans une fiche (T2b-25)
 
-![À 390, le doigt (le rond rouge) sur le sol, à 10 px d'un bras. Avant : la fiche du Tronc, avec [Rétracter] et [Trancher] seuls. Maintenant : [Appel ici] d'abord, et une goutte en tirets là où l'Appel ira. Un toucher de plus, il est parti. À droite, sans Appel libre](captures/t2b-20/appel-ici-390.jpg)
+![À 390, le doigt (le rond rouge) sur le sol, à 10 px d'un bras. Avant : la fiche du Tronc, avec [Rétracter] et [Trancher] seuls. Maintenant : [Appel ici] d'abord, et une goutte en tirets là où l'Appel ira. Un toucher de plus, il est parti. À droite, sans Appel libre](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/appel-ici-390.jpg)
 
 Un joueur : « les Appels ne marchent plus sans explication ». Il touchait le sol à côté de son corps. La fiche d'à côté s'ouvrait, et rien n'y parlait d'Appel.
 
@@ -405,7 +405,7 @@ La pause reste libre à chaque fois. Neuf fois, au Dédale, la tête de la goutt
 
 ## 17. [Appel ici] fait ce qu'aurait fait le doigt sur le sol nu (T2b-26, décision 271)
 
-![À l'Éveil, 390 × 844, au bout d'une minute, sans Appel libre. Le doigt (le rond rouge) est sur le sol, à côté d'un bras. Avant : la fiche de l'Artère, sans bouton. Maintenant : [Appel ici], et sa goutte. Pressé, il demande « Remplacer quelle épingle ? », comme le sol nu](captures/t2b-20/minute-eveil-390.jpg)
+![À l'Éveil, 390 × 844, au bout d'une minute, sans Appel libre. Le doigt (le rond rouge) est sur le sol, à côté d'un bras. Avant : la fiche de l'Artère, sans bouton. Maintenant : [Appel ici], et sa goutte. Pressé, il demande « Remplacer quelle épingle ? », comme le sol nu](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/minute-eveil-390.jpg)
 
 **Une seule règle, dans les six lieux.** Le bouton fait ce qu'aurait fait le doigt sur le sol nu, au même endroit, au même instant.
 
@@ -467,7 +467,7 @@ La pause reste libre à chaque fois. Neuf fois, au Dédale, la tête de la goutt
 
 ## 19. Au téléphone, un nom se pose à côté du corps (T2b-29, décision 274 d)
 
-![Le détour, 390 × 844, trois instants, avant puis maintenant. « Artère » couvrait la forme qu'il nomme et l'épingle 1 ; il se pose à côté](captures/t2b-20/noms-390.jpg)
+![Le détour, 390 × 844, trois instants, avant puis maintenant. « Artère » couvrait la forme qu'il nomme et l'épingle 1 ; il se pose à côté](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-20/noms-390.jpg)
 
 À 390, une case fait 4 px et le nom d'une forme neuve 48 px de haut. Il se posait à 6 px de la forme, donc sur elle, sur le flocon et sur le bout du bras.
 
@@ -485,11 +485,25 @@ La pause reste libre à chaque fois. Neuf fois, au Dédale, la tête de la goutt
 ## 20. Essais, mutations et ce qui reste (T2b-26, T2b-27, T2b-29)
 
 - **Essais neufs** : `appel-ici-t2b26`, `flocon-tenu-t2b27`, `nom-a-cote-t2b29`, et `sondes-t2b27`, qui relit les relevés et les bornes.
-- **Mutations**, sur la tête réunie : T2b-26, 22 sur 25 prises ; T2b-27, 18 sur 20 ; T2b-29, 19 sur 19 (`releves/t2b26-`, `t2b27-` et `t2b29-mutations.jsonl`).
-- **Cinq mutations survivent, à reprendre** : T2b-26 D1, D2 et D3 (près d'une colonie, vers où part [Appel ici], et l'aimant du doigt), prises avant T2b-27 ; T2b-27 A5 (l'Appel qui recoud une part détachée) et E2 (l'[Appel] d'une colonie dont le centre est libre). Aucun essai de leur lot ne garde donc ces règles. La cause n'est pas cherchée.
+- **Mutations**, sur la tête réunie : T2b-26, 25 sur 25 prises ; T2b-27, 20 sur 20 ; T2b-29, 19 sur 19 (`releves/t2b26-`, `t2b27-` et `t2b29-mutations.jsonl`). À ba5fedca, cinq survivaient : § 21.
 - **Des parties rechoisies**, forme d'avant citée. Le doigt des joueurs simulés passe par le contrôle, donc leurs parties changent : `sondes-t2b3b` (graine 305, puis 313), `verite-194`, `automate-ecran-lieux-j2`.
 - **Une partie perdue** : le joueur scripté, joué par le doigt, perd au temps la graine 1 de Premier contact ; sur v2, il la gagne à 6:24. Des graines 2 à 10, les neuf sont gagnées des deux côtés, huit au même tic, et la graine 8 plus tôt (5:30 au lieu de 6:42). Ce n'est pas réglé, c'est dit : l'essai I7 joue maintenant les graines 1 à 5, en veut quatre gagnées, et garde ses autres conditions sur les cinq.
 - **Allocations**, machine calme, ordre A B B A, trois fois contre v2 : 90,6 octets par image sur v2, 90,8 sur la tête ; avec une lecture ouverte, 32 de moins (`releves/t2b27-allocations.jsonl`).
 - **Le combat (237 et 247 c)**, tête réunie contre v2, les 80 parties du § 10, aux trois tailles : 19 silences que rien n'explique (18 sur v2), 4 de plus de dix secondes (4). **La borne « aucune partie avec deux longs silences » reste manquée** : 1 partie, comme sur v2.
 - **Pas mesuré sur la tête qui sort** : les noms dans les six lieux.
-- **La suite** : T2b-31, mesuré et pas codé, est dans [a-reprendre-t2b-31.md](a-reprendre-t2b-31.md).
+- **La suite** : T2b-31, mesuré et pas codé, est dans [t2b-31-sous-un-panneau.md](../reprise/t2b-31-sous-un-panneau.md).
+
+## 21. Cinq règles sans essai, reprises
+
+Rejouées à ba5fedca, cinq mutations survivaient. **Aucune ne touche du code mort** : chaque règle compte encore, mais plus aucun essai ne passait par elle. Rien n'est changé dans le jeu.
+
+**La cause.** Pour D1, D2 et D3, les essais de T2b-26 jouaient de vraies parties, où la colonie était tenue en entier. Depuis T2b-27, un flocon tenu n'attire plus l'Appel : la question ne s'y pose plus. Elle reste pour une colonie en partie à toi, ou qu'une part détachée de ton corps occupe. Pour A5 et E2, l'essai ne posait pas la scène qui les distingue.
+
+| mutation | la règle | la scène où elle compte encore |
+|---|---|---|
+| T2b-26 D1, D3 | [Appel ici] part du doigt, pas de la colonie ; il se sert de l'aimant du doigt | entre ton cœur et une colonie en partie à toi |
+| T2b-26 D2 | là où le sol nu enverrait l'Appel à la colonie, [Appel ici] aussi | à côté d'une forme, près d'une telle colonie |
+| T2b-27 A5 | l'Appel vise la part détachée, pour la recoudre | le doigt juste au-dessus d'elle, le flocon encore libre au-dessous |
+| T2b-27 E2 | l'[Appel] d'une colonie va à son centre | ton corps la tient sans avoir ce centre |
+
+`tests/regles-t2b27.test.mjs`, quatre essais, prend les cinq. Les scènes sont posées à la main ; je n'ai pas compté combien de parties y passent.

@@ -284,7 +284,9 @@ test('S1 § 2.6 : un journal sans champ ordre se rejoue au bit près — le Scri
   assert.equal(tresorMinJoueur, 5);
   assert.ok(ouvert.aides.includes('tenir'), 'Premier contact ouvre Tenir (151 a)');
   // (refondu, lot T3-1, décision 230 f : Tenir s'ouvre aussi au Dédale. Forme d'avant : « ['eveil', 'detour', 'dedale', 'carmin'] »)
-  for (const nom of ['eveil', 'detour', 'carmin']) { const d = lireLieu(nom); assert.ok(![...d.notions, ...(d.aides ?? [])].includes('tenir'), `${nom} : pas encore (151 a)`); }
+  // (refondu, lot T3-6, décision 256 : et à Carmin. Forme d'avant : « ['eveil', 'detour', 'carmin'] »)
+  assert.ok(lireLieu('carmin').aides.includes('tenir'), 'Carmin l\'ouvre (256)');
+  for (const nom of ['eveil', 'detour']) { const d = lireLieu(nom); assert.ok(![...d.notions, ...(d.aides ?? [])].includes('tenir'), `${nom} : pas encore (151 a)`); }
   assert.ok(lireLieu('lampe').aides.includes('tenir'), 'ouverte à Premier contact, elle le reste à La lampe (J2-50)');
   for (const graine of [1, 5]) for (const source of [ferme, ouvert]) {
     const r = releve.find(l => l.graine === graine), P = creerPartie(source, { graine }), A = creerScripteLieu('contact');

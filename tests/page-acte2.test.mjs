@@ -27,14 +27,16 @@ const LIEUX = Object.fromEntries([...LIEUX_ACTE_I, 'dedale'].map(n => [n, lire(n
 const R = LIEUX_CAMPAGNE.indexOf('dedale');
 
 test('I5-dédale (1) : l\'adresse admet Le dédale, livré à l\'écran, et refuse les lieux de l\'acte II qui ne le sont pas', () => {
-  assert.deepEqual([...LIEUX_ECRAN_ACTE_II], ['dedale']);
+  // (refondu à l'ouverture de Carmin, T3-6 § 21 ; forme d'avant : `['dedale']`, et Carmin refusé hors banc)
+  assert.deepEqual([...LIEUX_ECRAN_ACTE_II], ['carmin', 'dedale']);
   assert.equal(lireAdresse('?banc&lieu=dedale').lieu, 'dedale');
   // (refondu au lot I5-carmin : Carmin, pas livré, se joue seul au banc, LIEUX_BANC_ACTE_II, et reste refusé hors banc ;
   // forme d'avant :
   //     for (const l of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?banc&lieu=${l}`), RangeError, l);)
   for (const l of ['merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?banc&lieu=${l}`), RangeError, l);
   assert.equal(lireAdresse('?banc&lieu=carmin').lieu, 'carmin');
-  for (const l of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?lieu=${l}`), RangeError, `${l} hors banc`);
+  assert.equal(lireAdresse('?lieu=carmin').lieu, 'carmin');
+  for (const l of ['merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?lieu=${l}`), RangeError, `${l} hors banc`);
   assert.equal(lireAdresse('?banc&lieu=lampe').lieu, 'lampe', 'l\'acte I inchangé');
 });
 
@@ -152,7 +154,7 @@ test('E3, décision 97 (d) : creerSeance({ bloc }) relit un bloc de l\'acte II d
 // LIEUX_ECRAN_ACTE_II de page.js ; chaque lot I5 y ajoute son lieu) :
 //   (a) La lampe gagnée : la carte « Fin de l'acte I » offre [Continuer] seulement si le rang 4 (Carmin) est livré à
 //       l'écran et que ses données sont là ; [Continuer] mène à la carte de titre de Carmin, avec l'état porté (le bloc de
-//       l'acte II, relu au rang 4). Par défaut (Carmin non livré, lot-l3-3.md), rien ne change : [Rejouer l'acte] seul — et
+//       l'acte II, relu au rang 4). Sans Carmin livré, [Rejouer l'acte] seul — et
 //       Le dédale, livré, n'est pas atteint (aucun rang ne saute Carmin) ;
 //   (b) un lieu de l'acte II gagné dans la campagne, quand le rang suivant n'est pas livré à l'écran (ou que ses données
 //       manquent) : la carte « à suivre » (`aSuivre`, [Rejouer] seul) ; joué seul au banc (?lieu=dedale), pas de carte « à
@@ -172,15 +174,17 @@ test('Décision 144 (d) : la campagne passe de La lampe à Carmin dès qu\'il es
   // l'entrée de La lampe dans la campagne de graine 1 : un bloc du J2 au rang 3, l'état porté du journal de la campagne
   const bloc3 = new Uint8Array(TAILLE_BLOC_CAMPAGNE);
   C.ecrireBlocCampagne({ rang: lampe.rang, graine: 1, essais: 0, porte: lampe.porte }, new DataView(bloc3.buffer), 0);
-  const S = creerSeance({ lieux: TOUS, bloc: bloc3, journal: r => (r === lampe.rang ? lampe.journal : []) });
+  const S = creerSeance({ lieux: TOUS, bloc: bloc3, journal: r => (r === lampe.rang ? lampe.journal : []), livres: [] });
   assert.equal(S.rang(), lampe.rang);
   for (let n = 0; n < 2000 && S.issue() === null; n++) { if (S.ticsPermis(10) > 0) avancerPartie(S.partie(), 10); else S.image({ intervalle: 16.7, rendu: 4 }); }
   assert.equal(etatPartie(S.partie()).etat, 'gagne', 'La lampe gagnée par le journal');
   const P = S.partie();
-  // par défaut : Carmin n'est pas livré à l'écran — [Rejouer l'acte] seul, comme au J2
+  // Carmin pas livré : [Rejouer l'acte] seul, comme au J2 (forme d'avant : sans `livres`, Carmin ne l'étant pas encore par défaut)
   assert.equal(S.carte().genre, 'acte');
   assert.deepEqual(S.carte().boutons, ['rejouerActe']);
   assert.throws(() => S.continuer(), RangeError);
+  // par défaut, depuis l'ouverture de Carmin (T3-6 § 21) : [Continuer] d'abord
+  assert.deepEqual(creerSeance({ lieux: TOUS, bloc: bloc3, partie: P }).issue().boutons, ['continuer', 'rejouerActe']);
   // Le dédale livré seul : aucun rang ne saute Carmin
   const D = creerSeance({ lieux: TOUS, bloc: bloc3, partie: P, livres: ['dedale'] });
   assert.deepEqual(D.issue().boutons, ['rejouerActe'], 'Le dédale livré ne se joue pas après La lampe : Carmin manque');

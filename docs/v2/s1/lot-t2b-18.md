@@ -171,9 +171,9 @@ Les deux nombres du milieu : graines anciennes, puis neuves. Le quatrième est t
 
 **Dans la vraie page**, aux trois tailles : trois mots au plus ; en mêlée, le signe de ton second cœur sans son mot ; les flocons vides en tirets seuls ; la flèche du combat sans son compte quand trois mots passent devant.
 
-![À 1400, trois mots : le second cœur garde son signe sans mot, la flèche du combat son dessin sans compte, les flocons vides leur cercle](captures/t2b-18/melee-1400.jpg)
+![À 1400, trois mots : le second cœur garde son signe sans mot, la flèche du combat son dessin sans compte, les flocons vides leur cercle](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-18/melee-1400.jpg)
 
-![À 823, la première fois : « Ton second cœur » se dit dix secondes, avec le mot du bras et celui de ton cœur](captures/t2b-18/premiere-fois-823.jpg)
+![À 823, la première fois : « Ton second cœur » se dit dix secondes, avec le mot du bras et celui de ton cœur](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/s1/captures/t2b-18/premiere-fois-823.jpg)
 
 **Le temps d'une image** (204-5) : le tic ne change pas (rapport 1,00), ni ce que la page lit de chaque trame (0,99) ; seize essais contre 96911bfb, `cout-melee.mjs`. Placer les signes en mêlée prend 0,29 ms par image contre 0,25 dans assaut 8, et 0,27 contre 0,26 dans attendre3 2 : 0,04 ms au plus. Le temps d'une image entière, tracé compris, n'a pas été mesuré dans la vraie page.
 

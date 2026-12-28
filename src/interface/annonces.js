@@ -4,7 +4,7 @@
 // (S1-2c2, décision 164 h) Ce qu'une Poussée a fait de son chemin (« 3 cellules sur 8 » ; avant T2b-1a, son reste, « 30 S »), sur son épingle, est de ces mots : « d'abord » s'écrivait dessous.
 // Fonctions pures, sans navigateur ; un redessin n'alloue rien sans mot de rivale.
 import { versEcranDans } from './camera.js';
-import { epinglesRivales, placeEpingleRivale, poussees } from './vue-ecran.js';
+import { epinglesRivales, placeEpingleRivale, poussees, soucheMontree } from './vue-ecran.js';
 import { GENRES_INTENTION, VI_FAIM, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, PO_LIGNES, PO_LARGEUR, PO_ORG, PO_EPINGLE, PP_N, PP_FAITES } from './lecteur-trame.js';
 import { SOMMET_EPINGLE, SOMMET_JALON, tetesDe, tetesNeuves } from './selection.js';
 import { epingleDans, vientManger, avancePoussee } from './textes/acte1.js';
@@ -14,13 +14,13 @@ import { placerGoutte } from './ecarts.js';
 
 /** Un mot de rivale s'écrit à HAUT_ANNONCE px au-dessus de son épingle, dans un cadre de HAUTEUR_MOT px × l'échelle de l'écran. */
 export const HAUT_ANNONCE = 18, HAUTEUR_MOT = 18;
-const SOUCHE_AZUR = 2, VIENT_MANGER = vientManger(SOUCHE_AZUR), G = GENRES_INTENTION;
+const G = GENRES_INTENTION;
 
-/** (décision 162 e) L'Appel d'Azur affamée sur un flocon est un rendez-vous : elle y vient manger. */
-export const vientMangerLa = (vue, l, souche) => l.decompte < 0 && l.genre === G.appelGisement && vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1 && souche === SOUCHE_AZUR;
+/** (décision 162 e) L'Appel d'Azur affamée sur un flocon est un rendez-vous : elle y vient manger ; (décision 258 a) de toute rivale montrée, dont le champ 51 dit la faim. */
+export const vientMangerLa = (vue, l, souche) => l.decompte < 0 && l.genre === G.appelGisement && vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1 && souche === soucheMontree(vue);
 /** Le mot de l'épingle `l` (une ligne d'epinglesRivales) d'une rivale de souche `souche` : son geste et dans combien ; null, rien à dire. */
 export function motEpingleRivale(vue, l, souche) {
-  if (l.decompte < 0) return vientMangerLa(vue, l, souche) ? VIENT_MANGER : null;
+  if (l.decompte < 0) return vientMangerLa(vue, l, souche) ? vientManger(souche) : null;
   // (lot I4, § 2.3) le Troc proposé porte la pastille « Troc » et le décompte de sa fenêtre ; le raid son décompte
   return l.genre === G.trocPropose ? pastilleTroc(l.decompte) : l.genre === G.raid ? epingleRaid(l.decompte) : epingleDans(l.genre, souche, l.decompte, l.cible);
 }

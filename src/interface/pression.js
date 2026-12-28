@@ -4,13 +4,13 @@
 // qui vient de retomber à zéro, trois secondes ; sinon le compte ; sinon, quand
 // tes cellules le touchent sans le presser, ta force et sa tenue. Un anneau de six parts montre le compte. Tout vient de la trame ; un cœur que le joueur ne voit pas ne dit rien.
 import { JOUEUR, EVENEMENTS, EV_TYPE, EV_A1, EV_LARGEUR, EV_LIGNES, VO_PRESSION, VO_PAS, VO_SIEGE, VO_REDESCEND, faimsDe, VI_X, VI_Y, VI_RESTE, VI_FAIM, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE } from './lecteur-trame.js';
-import { tenueParCoeur } from './vue-ecran.js';
+import { tenueParCoeur, soucheMontree } from './vue-ecran.js';
 import { pasAvantMort } from './front.js';
 import { coeurPresse, coeurAffame, coeurCompte, coeurAMerci, coeurTient, compteRetombe } from './textes/ressenti.js';
 
 /** En tics : la cause d'un compte qui retombe se lit 3 s. */
 export const DUREE_CHUTE = 30;
-const SOUCHE_AZUR = 2, VX = [1, 0, -1, 0, 1, -1, -1, 1], VY = [0, 1, 0, -1, 1, 1, -1, -1];
+const VX = [1, 0, -1, 0, 1, -1, -1, 1], VY = [0, 1, 0, -1, 1, 1, -1, -1];
 
 /**
  * Le suivi d'une partie : `trame(vue)` à chaque trame lue ; `etat` : `{ x, y, texte, court, compte, pas, chute, faim }`, la cellule de son cœur (−1 : pas vu), l'étiquette ('' : rien à dire), la même pour la barre du téléphone (251 c, 3),
@@ -57,11 +57,11 @@ export function creerPression() {
     if (t < tic) { compte = 0; chute = ''; baisse = false; tCoupe = -1; tMange = -1; }
     tic = t; coupes(vue); etat.x = -1; etat.y = -1; etat.texte = ''; etat.court = ''; etat.compte = 0; etat.pas = 0; etat.chute = false; etat.faim = false; etat.sens = 0; etat.dans = 0;
     if (V === undefined || M === undefined || R === undefined || !(V[VO_PAS] > 0)) return;
-    const n = V[VO_PRESSION] | 0, pas = V[VO_PAS] | 0, bas = (V[VO_SIEGE] & VO_REDESCEND) !== 0, h = M[VI_X] >= 0 ? M[VI_Y] * vue.W + M[VI_X] : -1;
+    const elle = soucheMontree(vue), n = V[VO_PRESSION] | 0, pas = V[VO_PAS] | 0, bas = (V[VO_SIEGE] & VO_REDESCEND) !== 0, h = M[VI_X] >= 0 ? M[VI_Y] * vue.W + M[VI_X] : -1;
     if (M[VI_RESTE] > 0) tMange = t;
     // (210-1) le premier pas perdu a sa cause ; pendant la même chute, elle reste, sauf si tes cellules le touchent de nouveau, trop faibles. Le compte remonte : plus rien à en
     // dire. Une chute que la page n'a pas vue commencer (`bas` au premier compte lu) n'a pas de cause
-    if (n < compte && compte < pas) { if (!baisse) pourquoi(vue, h); else forcer(R); chute = cause === '' ? '' : compteRetombe(cause, SOUCHE_AZUR, ca, cb, n); bref = cause === '' ? '' : compteRetombe(cause, SOUCHE_AZUR, ca, cb, n, true); tChute = t; baisse = n > 0; }
+    if (n < compte && compte < pas) { if (!baisse) pourquoi(vue, h); else forcer(R); chute = cause === '' ? '' : compteRetombe(cause, elle, ca, cb, n); bref = cause === '' ? '' : compteRetombe(cause, elle, ca, cb, n, true); tChute = t; baisse = n > 0; }
     else if (n > compte) { if (baisse) chute = ''; baisse = bas; cause = ''; }
     if (n === 0 || n > compte) viser(vue, n > 0);
     // ce pas est de la faim si la règle l'a compté tel (faimsDe) : il a pu manger de nouveau au tic même. Sans cette donnée, ce qui lui reste (forme d'avant)
@@ -71,8 +71,8 @@ export function creerPression() {
     if (h < 0) { chute = ''; if (baisse) cause = ''; return; }
     const touche = R[PR_CELLULES] > 0;
     etat.x = M[VI_X] | 0; etat.y = M[VI_Y] | 0; etat.faim = M[VI_FAIM] === 1; etat.chute = n < pas && chute !== '' && t - tChute <= DUREE_CHUTE;
-    etat.texte = n >= pas ? coeurAMerci(SOUCHE_AZUR) : etat.chute ? chute
-      : n > 0 ? (bas ? coeurCompte : !siege ? coeurPresse : M[VI_RESTE] === 0 ? coeurAffame : coeurCompte)(SOUCHE_AZUR, n, pas) : touche && R[PR_PRESSE] !== 1 ? coeurTient(SOUCHE_AZUR, R[PR_FORCE], R[PR_TENUE]) : '';
+    etat.texte = n >= pas ? coeurAMerci(elle) : etat.chute ? chute
+      : n > 0 ? (bas ? coeurCompte : !siege ? coeurPresse : M[VI_RESTE] === 0 ? coeurAffame : coeurCompte)(elle, n, pas) : touche && R[PR_PRESSE] !== 1 ? coeurTient(elle, R[PR_FORCE], R[PR_TENUE]) : '';
     etat.court = etat.chute ? bref : etat.texte;
     if (etat.texte !== '') { etat.compte = n; etat.pas = pas; etat.sens = n === 0 ? 0 : bas ? -1 : siege && M[VI_RESTE] > 0 ? 0 : 1; if (etat.sens > 0 && n < pas) etat.dans = Math.min(pas - n, pasAvantMort(vue, h, ici)); }
   }

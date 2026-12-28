@@ -37,7 +37,7 @@ const MUTATIONS = [
   ['X8', 'deux croix l\'une au-dessus de l\'autre n\'en font qu\'une', RE, 'if (Math.abs(q.x - o.x) < d && Math.abs(q.y - o.y) < d && !doublee', 'if (Math.abs(q.x - o.x) < d && !doublee', signes],
   ['X9', 'la distance ne suit pas l\'échelle de l\'écran', RE, 'doublee(s, k, 2 * DEMI_CROIX * e)', 'doublee(s, k, DEMI_CROIX)', signes],
   ['C1', 'un second cœur d\'elle est creux', SI, 'demander(\'secondAzur\', cle, \'coeur\', x, y)', 'demander(\'secondAzur\', cle, \'creux\', x, y)', coeur],
-  ['C2', 'au toucher, un second cœur se dit le premier', SI, '|| SOUCHE_AZUR; return o.rang === 1 ? ', '|| SOUCHE_AZUR; return o.rang < 2 ? ', coeur],
+  ['C2', 'au toucher, un second cœur se dit le premier', SI, '|| soucheMontree(vue); return o.rang === 1 ? ', '|| soucheMontree(vue); return o.rang < 2 ? ', coeur],   // (motif refondu, décision 258 a : la rivale montrée ; avant, Azur)
   ['C3', 'son vrai cœur mort, celui qui compte se dit second', SI, 'q.compte ? 1 : 0, q.org); }', '0, q.org); }', [...coeur, 'tests/seconds-signes-204.test.mjs']],
   ['C4', 'il se dit second sans l\'être, à la première fois', SI, 'o.genre === \'secondAzur\' && o.rang === 0 ? SECOND_AZUR', 'o.genre === \'secondAzur\' ? SECOND_AZUR', [...coeur, 'tests/seconds-signes-204.test.mjs']],
   ['C5', 'né hors de ta vue, il n\'a pas de signe', SI, 'if (q.fin === \'ne\') secondIci(CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, 0, q.org);', '', [...coeur, 'tests/seconds-signes-204.test.mjs']],
@@ -65,7 +65,7 @@ const MUTATIONS = [
   ['P5', 'le panneau le dit quand son cœur est en vue', VU, 'vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;', 'vue.vivres[VI_COEUR] >= 0;', coeur],
   ['P6', 'le panneau le dit d\'une rivale sans cœur', VU, 'vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;', 'coeurAzur(vue) < 0;', coeur],
   ['P7', 'sa feuille ne le dit pas', A1, '...(cache ? [COEUR_PAS_EN_VUE] : []), ', '', coeur],
-  ['P8', 'sa feuille le dit quand elle est à merci', HU, 'cache: r.souche === SOUCHE_AZUR && !aMerci && !r.aMerci && coeurCache(vue)', 'cache: r.souche === SOUCHE_AZUR && coeurCache(vue)', coeur],
+  ['P8', 'sa feuille le dit quand elle est à merci', HU, 'cache: r.souche === soucheMontree(vue) && !aMerci && !r.aMerci && coeurCache(vue)', 'cache: r.souche === soucheMontree(vue) && coeurCache(vue)', coeur],   // (motif refondu, décision 258 a : la rivale montrée ; avant, Azur)
   ['P9', 'au téléphone, la ligne courte ne le dit pas', VA, ' | (coeurCache(vue) ? 16 : 0)', '', coeur],
   ['P10', 'la ligne courte dit un cœur en vue', A1, 'flocons === 1 ? (cache ?', 'flocons === 1 ? (false ?', coeur],   // (motif refondu, décision 253 d)
   ['L1', '« Les signes » décrivent encore un losange', TS, 'nom: \'Épingle bleue\'', 'nom: \'Épingle à tête en losange\'', signes],

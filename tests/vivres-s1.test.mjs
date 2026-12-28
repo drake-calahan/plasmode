@@ -51,8 +51,8 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 54, 55, 56] », « slice(-7), [49 »
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.deepEqual(d.champs.map(k => k.numero).slice(-7), [49, 51, 52, 53, 54, 55, 56]); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    assert.deepEqual(d.champs.map(k => k.numero).slice(-12), [49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 57, 61]);
+    // à la décision 258 (lot T3-6), le champ 62 suit le champ 61 : 62 champs, 80·N + 20 504 octets ; avant : 61 champs, 80·N + 20 208 octets, les champs 57 et 61 après le champ 60 (T3-1, T2b-10)
+    assert.deepEqual(d.champs.map(k => k.numero).slice(-13), [49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 57, 61, 62]);
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [51, 'vivres', 'Vivres de la rivale', 78 * N + 18080, 24]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['vivres', 'Int32', 1, 6]]);
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 18104); »
@@ -60,8 +60,8 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 79 * N + 18700 »
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18700); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    assert.equal(d.taille, 80 * N + 20208);
+    // à la décision 258 (lot T3-6), le champ 62 suit le champ 61 : 62 champs, 80·N + 20 504 octets ; avant : 61 champs, 80·N + 20 208 octets, les champs 57 et 61 après le champ 60 (T3-1, T2b-10)
+    assert.equal(d.taille, 80 * N + 20504);
   }
   assert.deepEqual([F.VI_X, F.VI_Y, F.VI_RESTE, F.VI_FLOCONS, F.VI_FAIM, F.VI_COEUR, F.VI_LARGEUR], [0, 1, 2, 3, 4, 5, 6]);
   assert.equal(F.EVENEMENTS.annonceTombee, 63);
@@ -72,8 +72,8 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
   // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 104 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`); »
   // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 248 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`); »
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « '18 700 octets']) assert »
-  // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-  for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '20 208 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  // à la décision 258 (lot T3-6), le champ 62 suit le champ 61 : 62 champs, 80·N + 20 504 octets ; avant : 61 champs, 80·N + 20 208 octets, les champs 57 et 61 après le champ 60 (T3-1, T2b-10)
+  for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '20 504 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('162 (e), trame : le reste sous le corps du cœur, les flocons qui le nourrissent, et sa place seulement une fois vue', () => {
@@ -114,12 +114,13 @@ test('162 (e), trame : le cœur montré est celui que le joueur presse le plus ;
   assert.deepEqual(champ(s), [30, 20, 50, 1, 1, 0], 'le premier, pressé 2 s');
 });
 
-test('162 (e), trame : la faim est celle de la règle, à 200 S ou moins ; −1 partout sans la donnée `conduite` (second amendement) et hors de l\'objectif rivale', () => {
+// (décision 258 a : ce que l'écran dit d'Azur, il le dit de toute rivale. Formes d'avant : « −1 partout sans la donnée `conduite` (second amendement) et hors de l'objectif rivale », les trois champs entiers à −1)
+test('162 (e), trame : la faim est celle de la règle, à 200 S ou moins ; la même dans tout lieu, avec ou sans la donnée `conduite`, et hors de l\'objectif rivale', () => {
   const faim = (quantite, conduite) => champ(scene({ flocons: [[29, 20, 1, quantite]], conduite }))[F.VI_FAIM];
   assert.deepEqual([faim(41, 1), faim(40, 1)], [0, 1], '205 S : non ; 200 S : oui');
-  for (const conduite of [null, 0]) assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 40]], conduite })), [-1, -1, -1, -1, -1, -1], `conduite ${conduite} : l'écran d'avant`);
-  assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 10]], objectif: null })), [-1, -1, -1, -1, -1, -1]);
-  assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 10]], objectif: { type: 'flocons', n: 2, exclus: [] } })), [-1, -1, -1, -1, -1, -1]);
+  for (const conduite of [null, 0]) assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 40]], conduite })), champ(scene({ flocons: [[29, 20, 1, 40]] })), `conduite ${conduite}`);
+  const ici = champ(scene({ flocons: [[29, 20, 1, 10]] })); assert.ok(ici[F.VI_COEUR] === 0 && ici[F.VI_RESTE] > 0);
+  for (const objectif of [null, { type: 'flocons', n: 2, exclus: [] }]) assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 10]], objectif })), ici);
   // sans Azur vivante : rien à dire non plus
   const s = scene({ flocons: [[29, 20, 1, 10]] }); s.azur.etat.coeurs.length = 0;
   assert.equal(champ(s)[F.VI_COEUR], -1);

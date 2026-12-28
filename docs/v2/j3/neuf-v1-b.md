@@ -33,7 +33,7 @@ pourquoi. J'y ai choisi Épargner, et rien n'a été épargné (§ 2.1 et § 3).
 
 ### 2.1 Partie 1 (graine 1) : gagnée à 9:53, « Objectif tenu », par zéro cellule
 
-Ce que l'écran m'a dit au départ ([p1-00](captures/neuf-v1-b/p1-00-titre.jpg), carte de titre « Dévorer ou
+Ce que l'écran m'a dit au départ ([p1-00](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-00-titre.jpg), carte de titre « Dévorer ou
 épargner ? » sur l'Objectif) :
 
 - l'Objectif : « Épargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6) · ou ne lui laisse aucune cellule
@@ -46,64 +46,64 @@ Ce que l'écran m'a dit au départ ([p1-00](captures/neuf-v1-b/p1-00-titre.jpg),
 **Ce qui m'a manqué ou trompé :**
 
 - **Vers 1:48, le glisser.** Mon glisser depuis mon corps vers Azur a déplacé la vue au lieu de mordre
-  ([p1-17](captures/neuf-v1-b/p1-17-morsure-geste.jpg)). J'ai trouvé ensuite le chemin qui marche : toucher Azur, puis
+  ([p1-17](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-17-morsure-geste.jpg)). J'ai trouvé ensuite le chemin qui marche : toucher Azur, puis
   le bouton [Morsure], puis [Confirmer]. C'est le D7 du lot, encore ouvert.
 - **Vers 3:29, l'étiquette.** J'ai touché l'étiquette « Azur » en croyant viser Azur. Le jeu a posé un Appel à cet
-  endroit, et cela m'a coûté un jeton ([p1-45](captures/neuf-v1-b/p1-45-clic-label.jpg)).
+  endroit, et cela m'a coûté un jeton ([p1-45](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-45-clic-label.jpg)).
 - **Vers 3:40, la Poussée.** Son aperçu donne un bilan chiffré, mais pas le nom de l'acte
-  ([p1-51](captures/neuf-v1-b/p1-51-poussee.jpg)). L'aperçu de la Morsure, lui, est nommé.
+  ([p1-51](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-51-poussee.jpg)). L'aperçu de la Morsure, lui, est nommé.
 - **De 1:49 à 6:20, la pression.** J'ai confirmé plusieurs Morsures et des Poussées. L'Objectif est resté à « pression
   0 sur 6 » tout du long. Rien ne m'a dit pourquoi.
 - **De 6:20 à 6:27, la merci.** La pression est passée de 0 à 6 en 5,6 s, sans geste de ma part (sorties de
   `__v2.avancer` : le pas s'est arrêté au tic 3861, sur la pause de la merci). L'écran a montré la Menace « À ta merci ·
   Azur à ta merci, encore 0:18 · Choisis Dévorer ou Épargner avant la fin. », la feuille « Le cœur d'Azur ne tient plus
-  · 0:18 » et « Temps arrêté : choisis » ([p1-71](captures/neuf-v1-b/p1-71-a-ta-merci.jpg)). Je ne savais pas ce que
+  · 0:18 » et « Temps arrêté : choisis » ([p1-71](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-71-a-ta-merci.jpg)). Je ne savais pas ce que
   j'avais fait pour en arriver là. Mon corps avait fini par couper et entourer la zone d'Azur, mais l'écran ne disait
   pas que c'était la cause.
 - **À 6:27, Épargner.** J'ai touché la carte Épargner. L'aperçu affichait « Épargner · + 27 − 18 − 43 ± 0 = − 34 · 15
-  meurent · 12 tombent [Confirmer] » ([p1-72](captures/neuf-v1-b/p1-72-epargner.jpg)). J'ai confirmé. Une capture
-  0,1 s plus tard ([p1-73](captures/neuf-v1-b/p1-73-confirme-epargner.jpg)) :
+  meurent · 12 tombent [Confirmer] » ([p1-72](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-72-epargner.jpg)). J'ai confirmé. Une capture
+  0,1 s plus tard ([p1-73](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-73-confirme-epargner.jpg)) :
   - la Menace avait disparu ;
   - l'Objectif était revenu à « pression 0 sur 6 (reste 46) » ;
   - aucune annonce, aucune carte de fin.
 
   Trois secondes plus tard : « Pertes − 42 » et « Appels libres : 2 »
-  ([p1-76](captures/neuf-v1-b/p1-76-apres3s.jpg)). La feuille d'Azur disait encore « Humeur − 10 »
-  ([p1-78](captures/neuf-v1-b/p1-78-tap-azur.jpg)). Azur n'avait donc pas été épargnée, et rien ne me l'a dit.
+  ([p1-76](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-76-apres3s.jpg)). La feuille d'Azur disait encore « Humeur − 10 »
+  ([p1-78](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-78-tap-azur.jpg)). Azur n'avait donc pas été épargnée, et rien ne me l'a dit.
 - **De 6:40 à 9:53, la fin.** Faute de mieux, j'ai continué à mordre et à pousser. Le reste est tombé à 19 à 9:33
-  ([p1-90](captures/neuf-v1-b/p1-90-t9m33.jpg)), puis à 0. Carte de fin : « Objectif tenu · Durée 9:53 · Pic de
-  cellules : 349 · Azur est épargnée, ou n'a plus de cellule. » ([p1-91](captures/neuf-v1-b/p1-91-fin.jpg)). La carte
+  ([p1-90](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-90-t9m33.jpg)), puis à 0. Carte de fin : « Objectif tenu · Durée 9:53 · Pic de
+  cellules : 349 · Azur est épargnée, ou n'a plus de cellule. » ([p1-91](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-91-fin.jpg)). La carte
   ne dit pas laquelle des deux voies j'ai prise. Je n'ai su qu'en lisant le code (§ 3) que c'était la seconde.
 
 ### 2.2 Partie 2 (graine 2) : perdue, « Temps écoulé », reste 19
 
 - **De 0:00 à 2:08.** J'ai placé deux Appels et trouvé un flocon. J'ai ouvert la feuille d'Azur : « 11 cellules »,
-  alors que l'Objectif disait « reste 82 » ([p2-08](captures/neuf-v1-b/p2-08-feuille.jpg)). Puis j'ai fait une Morsure.
-  Son aperçu est bien nommé ([p2-09](captures/neuf-v1-b/p2-09-apercu.jpg)).
+  alors que l'Objectif disait « reste 82 » ([p2-08](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-08-feuille.jpg)). Puis j'ai fait une Morsure.
+  Son aperçu est bien nommé ([p2-09](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-09-apercu.jpg)).
 - **Vers 3:25, l'étiquette encore.** J'ai touché l'étiquette « Azur », et le jeu a posé un Appel
-  ([p2-18](captures/neuf-v1-b/p2-18-tap-etiquette.jpg)).
+  ([p2-18](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-18-tap-etiquette.jpg)).
 - **À 4:02, une Morsure sans jeton.** Le bandeau disait « Appels libres : 0 ». J'ai touché Azur, puis [Morsure]. L'aperçu
-  complet est venu, avec [Confirmer] ([p2-22](captures/neuf-v1-b/p2-22-morsure-0jeton.jpg),
-  [p2-23](captures/neuf-v1-b/p2-23-conf-0jeton.jpg)). J'ai confirmé. Une seconde plus tard, il n'y avait ni épingle ni
-  message ([p2-24](captures/neuf-v1-b/p2-24-apres-1s.jpg)). Avec un Appel au même état, le jeu demande « Remplacer
+  complet est venu, avec [Confirmer] ([p2-22](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-22-morsure-0jeton.jpg),
+  [p2-23](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-23-conf-0jeton.jpg)). J'ai confirmé. Une seconde plus tard, il n'y avait ni épingle ni
+  message ([p2-24](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-24-apres-1s.jpg)). Avec un Appel au même état, le jeu demande « Remplacer
   quelle épingle ? ».
 - **De 4:02 à 4:10, l'épingle perdue.** J'ai levé une épingle, puis refait la Morsure. Cette fois, elle a été posée
-  ([p2-29](captures/neuf-v1-b/p2-29-conf.jpg)). À 4:10, l'épingle de Morsure n'était plus là et le bandeau disait
-  « Appels libres : 1 », sans aucun message ([p2-30](captures/neuf-v1-b/p2-30-t4m10.jpg)).
+  ([p2-29](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-29-conf.jpg)). À 4:10, l'épingle de Morsure n'était plus là et le bandeau disait
+  « Appels libres : 1 », sans aucun message ([p2-30](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-30-t4m10.jpg)).
 - **De 4:10 à 5:10, un toucher pris par mon corps.** J'ai touché le cœur d'Azur à un endroit que mon corps recouvrait. Le
-  jeu a ouvert la feuille de mon Artère ([p2-31](captures/neuf-v1-b/p2-31-appel.jpg)). Mon clic suivant a ouvert un
+  jeu a ouvert la feuille de mon Artère ([p2-31](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-31-appel.jpg)). Mon clic suivant a ouvert un
   aperçu sans nom : « + 14 − 8 − 2 ± 0 = + 4 · 7 meurent · 51 tombent »
-  ([p2-36](captures/neuf-v1-b/p2-36-apercu.jpg)). Je ne savais pas quel acte j'allais confirmer. J'ai annulé avec
+  ([p2-36](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-36-apercu.jpg)). Je ne savais pas quel acte j'allais confirmer. J'ai annulé avec
   Échap.
 - **Vers 6:25, la Poussée.** L'épingle disait « Cible : Morsure sur Azur · âge 2:05 »
-  ([p2-42](captures/neuf-v1-b/p2-42-epingle.jpg)). J'ai lancé une Poussée, dont l'aperçu n'avait pas de nom
-  ([p2-43](captures/neuf-v1-b/p2-43-poussee.jpg)). Après elle, l'épingle de Morsure avait disparu
-  ([p2-44](captures/neuf-v1-b/p2-44-t6m50.jpg)).
+  ([p2-42](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-42-epingle.jpg)). J'ai lancé une Poussée, dont l'aperçu n'avait pas de nom
+  ([p2-43](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-43-poussee.jpg)). Après elle, l'épingle de Morsure avait disparu
+  ([p2-44](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-44-t6m50.jpg)).
 - **De 8:05 à 9:20.** Le reste est passé de 32 à 19, alors que presque aucun bleu n'était visible
-  ([p2-50](captures/neuf-v1-b/p2-50-t8m55.jpg)). Je ne savais plus où mordre.
+  ([p2-50](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-50-t8m55.jpg)). Je ne savais plus où mordre.
 - **À 10:00, la défaite.** « Temps écoulé · Durée 10:00 · Pic 295 · Azur n'a été ni épargnée ni dévorée. · Pour
   gagner : mets son cœur à ta merci, puis choisis. ». Sous-titre : « La bleue tient toujours sa part de la boîte. »
-  ([p2-52](captures/neuf-v1-b/p2-52-t9m45.jpg)). La carte répète le but, mais pas le moyen.
+  ([p2-52](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-52-t9m45.jpg)). La carte répète le but, mais pas le moyen.
 
 En tout, j'ai confirmé 5 Morsures et 1 Poussée. La pression est restée à 0 pendant les 10:00 de la partie.
 
@@ -129,10 +129,10 @@ Si l'Épargner avait pris, la partie aurait été gagnée au pas suivant, avec l
 (`victoireLieu`, `src/interface/textes/fins.js`). Elle ne l'a pas été. La victoire de 9:53 vient donc de `az.n === 0`.
 
 **Reproduction contrôlée (copie de diagnostic, graine 1).** J'ai mené la partie par l'automate à l'écran jusqu'à la
-merci (tic 2871). J'ai pris la feuille ([diag-01](captures/neuf-v1-b/diag-01-feuille.jpg)) et l'aperçu « Épargner ·
-+ 23 − 16 − 5 ± 0 = + 2 · 9 meurent · 0 tombent [Confirmer] » ([diag-02](captures/neuf-v1-b/diag-02-apercu.jpg)). Puis
+merci (tic 2871). J'ai pris la feuille ([diag-01](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/diag-01-feuille.jpg)) et l'aperçu « Épargner ·
++ 23 − 16 − 5 ± 0 = + 2 · 9 meurent · 0 tombent [Confirmer] » ([diag-02](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/diag-02-apercu.jpg)). Puis
 j'ai refait ma suite exacte : carte, `avancer(0.1)`, [Confirmer], `avancer(0.1)`, `avancer(1)`. Résultat : gagnée au
-tic 2880, « Objectif tenu · Durée 4:48 · Tu as épargné Azur. » ([diag-04](captures/neuf-v1-b/diag-04-1s.jpg)). J'ai
+tic 2880, « Objectif tenu · Durée 4:48 · Tu as épargné Azur. » ([diag-04](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/diag-04-1s.jpg)). J'ai
 refait la même suite après [Rejouer] : gagnée de même au tic 2880.
 
 **Sonde au niveau de la logique** (politique à l'écran avec le sort Épargner, par ses gestes ; commande lancée de
@@ -181,7 +181,7 @@ J'ai lu `traiter.js`, `objectifs.js`, `regle.js`, `trame.js` (`ecrireVoies`), `c
 
 Contexte : joueur neuf, au milieu d'une partie de 10:00 ; le temps est arrêté pendant la merci. Ton du jeu :
 tutoiement, phrases courtes, un peu de récit. Contraintes : le panneau Objectif fait environ 280 px de large et coupe
-déjà « (pression 6 sur 6) » sur deux lignes ([p1-71](captures/neuf-v1-b/p1-71-a-ta-merci.jpg)).
+déjà « (pression 6 sur 6) » sur deux lignes ([p1-71](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-71-a-ta-merci.jpg)).
 
 ### 5.1 Objectif
 
@@ -286,30 +286,30 @@ aidé.
 
 | # | Gravité | Fichier | Constat | Reproduction | Attendu |
 |---|---|---|---|---|---|
-| 1 | bloquant | `src/interface/textes/acte1.js` (454, 458, 159 à 167) | Rien à l'écran ne dit comment faire monter la pression ni ce qu'est le siège. La bulle et le conseil disent « mords ». | Graine 2, 10:00 de jeu : 5 Morsures, 1 Poussée, pression 0 tout du long ([p2-52](captures/neuf-v1-b/p2-52-t9m45.jpg)). Graine 1 : 0 → 6 en 5,6 s sans geste ([p1-71](captures/neuf-v1-b/p1-71-a-ta-merci.jpg)). | Une ligne « moyen » dans l'Objectif (§ 5.1) et un conseil qui nomme la brèche et les flocons. C'est le D6 du lot, que l'auteur a refusé et qui est chez le directeur. |
-| 2 | majeur | `src/interface/controle.js` (cas `'morsure'`), `src/interface/textes/acte2.js:223` | Avec 0 Appel libre, [Morsure] donne l'aperçu et [Confirmer], puis rien : ni épingle ni message. Le refus « aucun jeton » n'est pas annoncé. | Graine 2, « Appels libres : 0 », toucher Azur, [Morsure], [Confirmer], avancer 1 s ([p2-22](captures/neuf-v1-b/p2-22-morsure-0jeton.jpg), [p2-24](captures/neuf-v1-b/p2-24-apres-1s.jpg)). | La question « Remplacer quelle épingle ? », comme pour l'Appel, ou un bouton grisé avec la raison. |
-| 3 | majeur | `src/interface/hud.js` (`nomActeFantome`) | Les aperçus de la Poussée, de Rétracter et de Trancher n'ont pas de nom. | Toucher un tronçon, [Poussée] ([p1-51](captures/neuf-v1-b/p1-51-poussee.jpg), [p2-43](captures/neuf-v1-b/p2-43-poussee.jpg)) ; aperçu sans nom « … 51 tombent » ([p2-36](captures/neuf-v1-b/p2-36-apercu.jpg)). | Chaque aperçu commence par le nom de l'acte, comme « Épargner · … ». |
+| 1 | bloquant | `src/interface/textes/acte1.js` (454, 458, 159 à 167) | Rien à l'écran ne dit comment faire monter la pression ni ce qu'est le siège. La bulle et le conseil disent « mords ». | Graine 2, 10:00 de jeu : 5 Morsures, 1 Poussée, pression 0 tout du long ([p2-52](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-52-t9m45.jpg)). Graine 1 : 0 → 6 en 5,6 s sans geste ([p1-71](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-71-a-ta-merci.jpg)). | Une ligne « moyen » dans l'Objectif (§ 5.1) et un conseil qui nomme la brèche et les flocons. C'est le D6 du lot, que l'auteur a refusé et qui est chez le directeur. |
+| 2 | majeur | `src/interface/controle.js` (cas `'morsure'`), `src/interface/textes/acte2.js:223` | Avec 0 Appel libre, [Morsure] donne l'aperçu et [Confirmer], puis rien : ni épingle ni message. Le refus « aucun jeton » n'est pas annoncé. | Graine 2, « Appels libres : 0 », toucher Azur, [Morsure], [Confirmer], avancer 1 s ([p2-22](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-22-morsure-0jeton.jpg), [p2-24](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-24-apres-1s.jpg)). | La question « Remplacer quelle épingle ? », comme pour l'Appel, ou un bouton grisé avec la raison. |
+| 3 | majeur | `src/interface/hud.js` (`nomActeFantome`) | Les aperçus de la Poussée, de Rétracter et de Trancher n'ont pas de nom. | Toucher un tronçon, [Poussée] ([p1-51](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-51-poussee.jpg), [p2-43](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-43-poussee.jpg)) ; aperçu sans nom « … 51 tombent » ([p2-36](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-36-apercu.jpg)). | Chaque aperçu commence par le nom de l'acte, comme « Épargner · … ». |
 | 4 | majeur | `src/interface/textes/acte2.js:223` (`RAISONS_ANNONCEES`) | Les refus 14 (« pas à merci ») et « aucun jeton » ne sont pas annoncés. Un choix à la merci peut donc échouer sans message. | Lecture du code (raisons 21 à 32 seulement). Le cas de ma partie 1 (p1-72 à p1-78) est **non reproduit** (§ 3). | Un message qui dit ce qui s'est passé, pourquoi et quoi faire (§ 5.3). |
-| 5 | mineur | `src/interface/textes/fins.js` (`VICTOIRES.contact`) | La victoire par zéro cellule dit « Azur est épargnée, ou n'a plus de cellule. » | Graine 1, gagner par zéro cellule ([p1-91](captures/neuf-v1-b/p1-91-fin.jpg)). | « Azur n'a plus de cellule. » |
-| 6 | mineur | `src/interface/textes/fins.js` (`POUR_GAGNER.contact`) | La carte de défaite répète le but sans donner le moyen. | Graine 2, laisser finir le temps ([p2-52](captures/neuf-v1-b/p2-52-t9m45.jpg)). | § 5.4. |
-| 7 | mineur | feuille d'Azur et Objectif (D4) | La feuille dit 11, 44 ou 37 cellules ; l'Objectif dit reste 82, 83 ou 66. | Graine 2, toucher Azur ([p2-08](captures/neuf-v1-b/p2-08-feuille.jpg)). | « 11 cellules vues sur 82 », ou « reste 82, cachées comprises ». |
-| 8 | mineur | sélection (`src/interface/controle.js`) | Toucher le cœur d'Azur sous mon corps ouvre la feuille de mon Artère. | Graine 2, entre 4:10 et 4:45 ([p2-31](captures/neuf-v1-b/p2-31-appel.jpg)). | La rivale passe avant mon propre tronçon quand le toucher tombe sur son cœur. |
-| 9 | mineur | étiquettes de la scène | L'étiquette « Azur » n'est pas une cible : la toucher pose un Appel et prend un jeton. | Graine 2 vers 3:25 ([p2-18](captures/neuf-v1-b/p2-18-tap-etiquette.jpg)) ; graine 1 vers 3:29 ([p1-45](captures/neuf-v1-b/p1-45-clic-label.jpg)). | Toucher l'étiquette sélectionne Azur. |
-| 10 | mineur | épingles | Une épingle de Morsure disparaît sans message. | Graine 2, de 4:02 à 4:10 ([p2-29](captures/neuf-v1-b/p2-29-conf.jpg) → [p2-30](captures/neuf-v1-b/p2-30-t4m10.jpg)). | Une ligne qui dit pourquoi l'épingle est levée. |
-| 11 | mineur | `src/interface/controle.js` (D7) | Glisser depuis mon corps vers Azur déplace la vue. | Graine 1 vers 1:48 ([p1-17](captures/neuf-v1-b/p1-17-morsure-geste.jpg)). | Le glisser part du corps quand il commence dessus. D7 du lot, encore ouvert. |
+| 5 | mineur | `src/interface/textes/fins.js` (`VICTOIRES.contact`) | La victoire par zéro cellule dit « Azur est épargnée, ou n'a plus de cellule. » | Graine 1, gagner par zéro cellule ([p1-91](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-91-fin.jpg)). | « Azur n'a plus de cellule. » |
+| 6 | mineur | `src/interface/textes/fins.js` (`POUR_GAGNER.contact`) | La carte de défaite répète le but sans donner le moyen. | Graine 2, laisser finir le temps ([p2-52](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-52-t9m45.jpg)). | § 5.4. |
+| 7 | mineur | feuille d'Azur et Objectif (D4) | La feuille dit 11, 44 ou 37 cellules ; l'Objectif dit reste 82, 83 ou 66. | Graine 2, toucher Azur ([p2-08](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-08-feuille.jpg)). | « 11 cellules vues sur 82 », ou « reste 82, cachées comprises ». |
+| 8 | mineur | sélection (`src/interface/controle.js`) | Toucher le cœur d'Azur sous mon corps ouvre la feuille de mon Artère. | Graine 2, entre 4:10 et 4:45 ([p2-31](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-31-appel.jpg)). | La rivale passe avant mon propre tronçon quand le toucher tombe sur son cœur. |
+| 9 | mineur | étiquettes de la scène | L'étiquette « Azur » n'est pas une cible : la toucher pose un Appel et prend un jeton. | Graine 2 vers 3:25 ([p2-18](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-18-tap-etiquette.jpg)) ; graine 1 vers 3:29 ([p1-45](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-45-clic-label.jpg)). | Toucher l'étiquette sélectionne Azur. |
+| 10 | mineur | épingles | Une épingle de Morsure disparaît sans message. | Graine 2, de 4:02 à 4:10 ([p2-29](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-29-conf.jpg) → [p2-30](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-30-t4m10.jpg)). | Une ligne qui dit pourquoi l'épingle est levée. |
+| 11 | mineur | `src/interface/controle.js` (D7) | Glisser depuis mon corps vers Azur déplace la vue. | Graine 1 vers 1:48 ([p1-17](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-17-morsure-geste.jpg)). | Le glisser part du corps quand il commence dessus. D7 du lot, encore ouvert. |
 
 ## 7. Corrections de l'auteur vérifiées
 
 | Point | Verdict | Constat |
 |---|---|---|
-| Aperçu de la Morsure nommé (M2) | tenu | « Morsure · … » ([p2-09](captures/neuf-v1-b/p2-09-apercu.jpg), [p2-22](captures/neuf-v1-b/p2-22-morsure-0jeton.jpg)). |
-| Épingle « Morsure sur Azur » (m1) | tenu | « Cible : Morsure sur Azur · âge 2:05 » ([p2-42](captures/neuf-v1-b/p2-42-epingle.jpg)). |
+| Aperçu de la Morsure nommé (M2) | tenu | « Morsure · … » ([p2-09](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-09-apercu.jpg), [p2-22](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-22-morsure-0jeton.jpg)). |
+| Épingle « Morsure sur Azur » (m1) | tenu | « Cible : Morsure sur Azur · âge 2:05 » ([p2-42](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p2-42-epingle.jpg)). |
 | Jeton de Morsure compté une fois (m2) | tenu | Le bandeau a montré deux cases pendant les deux parties. |
 | `__v2.avancer` arrêté à la pause de la merci | tenu | Arrêt au tic 3861 (partie 1) et au tic 2871 (diagnostic). |
 | Feuille Traiter fermée à la levée de la merci (M1) | non vérifiable | Je n'ai jamais laissé une merci se lever. |
-| Légende de la Lentille hors de la feuille (m3) | tenu | Légende en bas à droite, sans chevauchement ([p1-52](captures/neuf-v1-b/p1-52-solidite.jpg)). |
+| Légende de la Lentille hors de la feuille (m3) | tenu | Légende en bas à droite, sans chevauchement ([p1-52](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-52-solidite.jpg)). |
 | Épargner par l'écran gagne le lieu | tenu en contrôle ; non reproduit pour ma partie 1 | § 3 : diagnostic gagné au tic 2880 (deux fois), sonde gagnée graines 1 à 3. |
-| Gagner avant 10:00 | tenu | Partie 1, 9:53 ([p1-91](captures/neuf-v1-b/p1-91-fin.jpg)). |
+| Gagner avant 10:00 | tenu | Partie 1, 9:53 ([p1-91](https://raw.githubusercontent.com/drake-calahan/plasmode/c2386c434a2068ad48caf25b438f541a48dda9d2/docs/v2/j3/captures/neuf-v1-b/p1-91-fin.jpg)). |
 | Objectif compris sans lire le code | non tenu | Je n'ai connu le siège que par le cahier, jamais par l'écran. |
 
 ## 8. Verdict

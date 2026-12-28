@@ -635,7 +635,7 @@ async function demarrer() {
     // (lot U1e, décision 138 c) la carte de fin de Premier contact dit le choix fait sur Azur, suivi de trame en trame
     // (la dernière trame seule ne le dit plus après Dévorer : la ligne d'Azur au champ 23 est vide)
     if (compteDedale !== null) compteDedale.trame(vue, sortieDuLieu.lire(vue), gardeForte(vue));   // (T3-3) la dernière trame, que l'écran n'a pas encore montrée
-    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix, azur: suiviAzur, marques: ressenti.modele.marques, detour: ressenti.modele.detour, dedale: compteDedale, profil: marquesDe(vue).profil, coeurs: coeursVivants(vue), stockP: lieuEcran !== null && lieuEcran.objectif && vue.budget ? vue.budget[BP_STOCK_P] : undefined });
+    if (carte.genre === 'acte') { ecranJ2.finActe(carte); if (!carte.boutons.includes('continuer')) enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix, azur: suiviAzur, marques: ressenti.modele.marques, detour: ressenti.modele.detour, dedale: compteDedale, profil: marquesDe(vue).profil, coeurs: coeursVivants(vue), stock: ressenti.modele.fin, stockP: lieuEcran !== null && lieuEcran.objectif && vue.budget ? vue.budget[BP_STOCK_P] : undefined });
   }
 
   // La surcouche (lentilles.js) et le HUD : ils ne se refont que si ce qu'ils montrent a pu changer depuis la dernière
@@ -766,7 +766,7 @@ async function demarrer() {
   let dEvitee = null, instantImage = 0;
   const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null, muets: null, premiere: false, trait: null, mot: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], datees: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, causes: ressenti.modele.causes, pression: ressenti.modele.pression, placeLigne: null, suiviAzur, signes: null, versSortie: null };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], datees: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, causes: ressenti.modele.causes, pression: ressenti.modele.pression, venues: ressenti.modele.venues, fin: ressenti.modele.fin, placeLigne: null, suiviAzur, signes: null, versSortie: null };
   const sortieDuLieu = lieuEcran !== null && lieuEcran.sortie ? creerSortie(lieuEcran.sortie) : null, entreeReperes = { vue: null, camera, sortie: null, e: 1, largeur: 0, hauteur: 0, durs: [], jalons: null, bande: null };   // (230 e)
   const compteDedale = sortieDuLieu !== null ? creerCompteDedale() : null;   // (T3-3) ce que la carte de fin du Dédale dira
   const ORGANE_CONSEILLE = new Set(['dedale.siteMur', 'carmin.siteMur']);   // les lignes du carnet qui conseillent un organe : « mûr » s'écrit alors sur la carte
@@ -870,7 +870,7 @@ async function demarrer() {
     // de [Rejouer], reprise, banc sans carte)
     hud.cacher();
     if (BANC) { const v = num('vitesse', 1); if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, vitesseBanc()); }
-    if (seance.etat() === 'titre') ecranJ2.titre(seance.carteTitre(), { sauvegarde: !blocSession && !BANC && enreg.aSauvegarde() });
+    if (seance.etat() === 'titre') ecranJ2.titre(seance.carteTitre(), { sauvegarde: !blocSession && !BANC && adresse.campagne && enreg.aSauvegarde() });
     else if (CARTES) { ecranJ2.pageDonnee(rangJ2); commencer(); }
   } else if (BANC) {
     const v = num('vitesse', 1);

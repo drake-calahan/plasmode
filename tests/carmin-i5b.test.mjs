@@ -147,8 +147,8 @@ test('I5-carmin-b (5), D6 : la Lampe ne prend pas le panneau Menace tant qu\'un 
   const e = ecranDuLieu(CARMIN);
   const LAMPE = [GENRES_ANNONCE.lampe, 3600, 5400, 6000, 0, 6, 4, 0, 0, 0, 0, 0], ALLUMEE = [GENRES_ANNONCE.lampe, 1800, 3600, 4200, 0, 6, 4, 0, 0, 0, 0, 1];
   const vue = (tic, j2) => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic, j2: { observateur: [8, 1, 1, 5399, 300, 12, 40, 0], ...j2 } }));
-  // une lampe annoncée, sans raid : la Lampe
-  assert.equal(marqueurMenace(vue(4000, { annonces: [LAMPE] }), e.menaces).genre, 'lampe');
+  // une lampe annoncée, sans raid : la Lampe (refondu au lot T3-6 : celle qui s'allume au tic 5 400 ne s'allume qu'à la fin du lieu, 5 399, et ne prend plus le panneau ; forme d'avant : LAMPE au tic 4 000)
+  assert.equal(marqueurMenace(vue(2000, { annonces: [[GENRES_ANNONCE.lampe, 1800, 3600, 4200, 0, 6, 4, 0, 0, 0, 0, 0]] }), e.menaces).genre, 'lampe');
   // un raid annoncé (l'épingle de genre 10 de la rivale) : le raid, la lampe annoncée ou allumée n'y change rien
   for (const a of [LAMPE, ALLUMEE]) {
     const m = marqueurMenace(vue(4000, { annonces: [a], intentionsAutres: [[2, GENRES_INTENTION.raid, 5, 5, 0, 4180]] }), e.menaces);
@@ -166,10 +166,10 @@ test('I5-carmin-b (5), D6 : la Lampe ne prend pas le panneau Menace tant qu\'un 
 // une trame de Carmin : 10 cellules du joueur à 2 P (CP_STOCK), un cœur de 12 P ; les colonies 7 et 8 vues (N 80 et 50) ;
 // l'objectif de type stock au champ 44, son progrès logique 457 (la moitié stock, la moitié colonies)
 function vueStock({ colonies = [80, 50], stock = 2, tresorP = 12, tic = 600, progres = 457 } = {}) {
-  const gis = [{ numero: 0, x: 8, y: 2, reste: 100, rayon: 2 }, { numero: 7, x: 8, y: 5, reste: 0, rayon: 2 }, { numero: 8, x: 4, y: 5, reste: 0, rayon: 2 }];
+  const gis = [{ numero: 0, x: 8, y: 2, reste: 100, rayon: 2 }, { numero: 7, x: 8, y: 5, reste: 0, rayon: 2, tenu: true }, { numero: 8, x: 4, y: 5, reste: 0, rayon: 2, tenu: true }];   // (T3-6, décision 279 d : tenues ; forme d'avant : sans `tenu`)
   return creerLecteur().lire(fabriquerTrame({
     carte: CARTE, tic, revele: true, gisements: gis, coeurs: [{ x: 1, y: 1, tresor: [10, tresorP, 0], plafond: [120, 60, 0] }],
-    j3: { cellulesP: () => [0, 0, stock], retenue: [null, ...colonies.map(n => [1, 4, n, 80, -1, 4])], objectifActe: [7, progres, 0, 100, 0, 0, 0, 7200] },
+    j3: { cellulesP: () => [0, 0, stock], retenue: [null, ...colonies.map(n => [1, 4, n, 80, -1, 4])], objectifActe: [7, progres, 0, 75, 0, 0, 0, 5400] },   // (décision 267 ; avant, 90, et 100 et 7 200 avant la 263)
     // (refondu au lot S1-1d, S1-06 : la grandeur du champ 49 ; forme d'avant : sans `s1`, la somme refaite par l'écran)
     s1: { budget: [0, 0, 0, 10 * stock + tresorP] },
   }));
@@ -180,15 +180,16 @@ function modele(v, { largeur = 823, hauteur = 707, portraitU1 = false } = {}) {
   return modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: NOTIONS, lieuEcran: ecranDuLieu(CARMIN) }, undefined);
 }
 
-test('I5-carmin-b (6) : la barre d\'objectif ne montre que le stock rapporté à 100 P ; les colonies restent en pastilles', () => {
-  // 10 × 2 P + 12 P = 32 P : 32 % (forme d'avant : la barre lisait OA_PROGRES, 0,5·S/100 + 0,5·N/60, ici 457)
+// (décision 267 b, lot T3-6 : le but est 75 P. Formes d'avant, à 90 P (263) : 356, 356, 578 ; à 100 P : 320, 320, 520, et 10 × (100 − manque) pour la vraie partie)
+test('I5-carmin-b (6) : la barre d\'objectif ne montre que le stock rapporté à 75 P ; les colonies restent en pastilles', () => {
+  // 10 × 2 P + 12 P = 32 P sur 75 : 42,7 % (forme d'avant : la barre lisait OA_PROGRES, 0,5·S/100 + 0,5·N/60, ici 457)
   const p = modele(vueStock()).bandeau.panneau;
-  assert.equal(p.progres, 320);
+  assert.equal(p.progres, 427);
   assert.deepEqual({ ...p.pastilles }, { faites: 1, total: 2 });
   // les colonies ne bougent pas la barre ; le stock, si
-  assert.equal(modele(vueStock({ colonies: [90, 90], progres: 900 })).bandeau.panneau.progres, 320);
-  assert.equal(modele(vueStock({ stock: 4 })).bandeau.panneau.progres, 520);
-  // au-delà de 100 P, pleine ; sans P, vide
+  assert.equal(modele(vueStock({ colonies: [90, 90], progres: 900 })).bandeau.panneau.progres, 427);
+  assert.equal(modele(vueStock({ stock: 4 })).bandeau.panneau.progres, 693);
+  // au-delà de 75 P, pleine ; sans P, vide
   assert.equal(modele(vueStock({ stock: 20 })).bandeau.panneau.progres, 1000);
   assert.equal(modele(vueStock({ stock: 0, tresorP: 0 })).bandeau.panneau.progres, 0);
   // à 0:00 d'une vraie partie : la barre dit le stock de la goutte, rien d'autre (le chiffre est au rapport, écart au
@@ -198,10 +199,10 @@ test('I5-carmin-b (6) : la barre d\'objectif ne montre que le stock rapporté à
   const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
   rendreTrame(P, T.buffer);
   const r = modele(v).bandeau.panneau, manque = Number(r.etape.match(/(\d+) P/)[1]);
-  assert.equal(r.progres, Math.round(10 * (100 - manque)), `${r.etape} : ${r.progres / 10} %`);
+  assert.ok(Math.abs(r.progres - 1000 * (75 - manque) / 75) <= 12, `${r.etape} : ${r.progres / 10} %`);
 });
 
-test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objectif (100 P, 60 P) et Menace au-dessus du disque, sans chevauchement ; l\'acte I inchangé', () => {
+test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objectif (75 P, 60 P) et Menace au-dessus du disque, sans chevauchement ; l\'acte I inchangé', () => {
   const L = 369, H = 905, avant = disposition(L, H, { j2: true, u1: true }), d = disposition(L, H, { j2: true, u1: true, portraitU1: true });
   assert.equal(avant.panneaux, false, 'le portrait de l\'acte I garde sa disposition (décision 128)');
   assert.equal(d.panneaux, true);
@@ -219,11 +220,11 @@ test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objecti
   assert.equal(coupe(O, M), 0, 'Objectif ∩ Menace');
   assert.ok(P.feuille.h >= 160, `la feuille garde de quoi lire : ${P.feuille.h} px`);
   assert.equal(d.marges.haut, D.cy - D.rayon);
-  // le modèle au portrait : le panneau Objectif dit 100 P et 60 P ; le panneau Menace a son titre
+  // le modèle au portrait : le panneau Objectif dit 75 P (90 avant la décision 267, 100 avant la 263) et 60 P ; le panneau Menace a son titre
   const m = modele(vueStock(), { largeur: L, hauteur: H, portraitU1: true }), p = m.bandeau.panneau;
   assert.ok(p, 'le panneau Objectif');
-  assert.match(p.but, /100 P/);
-  assert.match(p.condition, /60 P/);
+  assert.match(p.but, /75 P/);
+  assert.match(p.condition, /60\u00a0P/);   // (T3-6, vu à 390 × 844 : « P » passait seul à la ligne ; forme d'avant : une espace simple)
   // la page (DOM) : comme principal.js, hud.disposer puis ecranJ2.disposer ; le panneau Objectif montré, la classe u1 de
   // l'objectif et de la menace
   const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) };
@@ -240,11 +241,12 @@ test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objecti
   const ob = role(document.body, 'objectif'), me = role(document.body, 'menace');
   assert.ok(visible(ob));
   assert.match(ob.className, /\bu1\b/);
-  assert.match(ob.textContent, /100 P/);
-  assert.match(ob.textContent, /60 P/);
+  assert.match(ob.textContent, /75 P/);
+  assert.match(ob.textContent, /60\u00a0P/);
   assert.match(me.className, /\bu1\b/);
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : /Carmin : raids dans 6:00/)
-  assert.match(me.textContent, /Carmin\u00a0: raids dans 6:00/);
+  // (refondu au lot T3-6 : la Menace dit la coupe, plus le raid qui ne vient pas ; forme d'avant : /Carmin\u00a0: raids dans 6:00/)
+  assert.match(me.textContent, /Carmin veut te couper/);
 });
 
 test('I5-carmin-b (7 b), D8 : en portrait sous les panneaux d\'U1, les boutons que le HUD place (Lentille, −, +, temps) descendent avec le disque, comme Pouls et Lame', () => {

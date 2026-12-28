@@ -21,7 +21,7 @@ const CA = 'src/logique/rivales/carmin.js', RI = 'src/logique/rivales/rivale.js'
 const T_RAID = ['tests/raid.test.mjs'], T_LIEUX = ['tests/lieux-acte2.test.mjs'];
 const MUTATIONS = [
   ['D1', 'coupe 2 ôtée (partie 2 § 6.1)', CA,
-    '    couperRaid(monde, r, R, T, sousPacte(monde, r));\n    R.phase = 4;', '    R.phase = 4;', T_RAID],
+    '    if (annoncer === null) couperRaid(monde, r, R, T, sousPacte(monde, r));\n    R.phase = 4;', '    R.phase = 4;', T_RAID],
   ['D2', 'la Poussée du raid de 40 S (la place du jeu) au lieu de min(120 ; trésor S)', CA,
     'else pousser(monde, c, RD.poussee);', 'else pousser(monde, c);', T_RAID],
   ['D3', 'la Morsure non retirée à t_A + 360', CA,

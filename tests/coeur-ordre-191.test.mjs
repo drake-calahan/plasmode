@@ -59,11 +59,11 @@ test('191 (a) : à Premier contact, le cœur du joueur ne fait aucun pas de lui-
   assert.ok(jadis.pas[1] > 0 && jadis.dits.includes(1), `la règle d'avant, sur la même graine : ${jadis.pas[1]} pas, un départ daté`);
 });
 
-test('191 (a) : au Dédale, le cœur du joueur ne fait aucun pas de lui-même non plus ; à Carmin, où [Cœur] n\'est pas ouvert, il garde sa marche', () => {
+test('191 (a) : au Dédale, le cœur du joueur ne fait aucun pas de lui-même non plus ; à Carmin de même, où [Cœur] s\'est ouvert avec la décision 256', () => {
   const L = lireLieu('dedale'); assert.equal(L.coeurFixe, 1);
   const ici = jouer(L, 1, 1500), { coeurFixe: _, ...avant } = L, jadis = jouer(avant, 1, 1500);
   assert.ok(ici.affame >= 5, `il a eu faim (${ici.affame} lectures)`); assert.deepEqual([ici.pas[1], ici.dits], [0, []]); assert.ok(jadis.pas[1] > 0, `la règle d'avant : ${jadis.pas[1]} pas`);
-  const C = lireLieu('carmin'); assert.deepEqual([C.coeurFixe, [...C.notions, ...(C.aides ?? [])].includes('deplacerCoeur')], [undefined, false], 'à Carmin, rien ne l\'enverrait');
+  const C = lireLieu('carmin'); assert.deepEqual([C.coeurFixe, [...C.notions, ...(C.aides ?? [])].includes('deplacerCoeur')], [1, true], 'il ne part que sur ordre, et l\'ordre y est (lot T3-6 ; avant, ni l\'un ni l\'autre : « à Carmin, rien ne l\'enverrait »)');
 });
 
 // (refondu à la décision 197 a ; formes d'avant : « gratuit tant qu'il a faim », « gratuit tant qu'il en manque » ; puis à la 230 a et c, lot T3-1 : « […], c'est gratuit. », faux d'un cœur qui a de quoi payer)
