@@ -1,7 +1,7 @@
 // Une panne de Premier contact, en ligne depuis T2b-3b (décision 194, point 4) : un pas de siège se compte une fois par seconde ; quand son cœur mourait de faim ou d'usure au tic même d'un de ces pas,
 // avant ta merci, noterFaims (src/logique/coups.js) relisait un cœur qui n'était plus là, l'étape levait une erreur et la partie s'arrêtait net, même quand c'était son dernier cœur, au moment de gagner.
 // Vue une fois sur 702 parties d'un joueur qui assiège sans jamais choisir (complet5SansPrise, graine 529, tic 4601).
-// Mutation qui doit faire échouer l'essai : D22 de tools/sondes/mutations-t2b3b.mjs.
+// Mutation qui doit faire échouer l'essai : D24 de tools/sondes/mutations-t2b3b.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, creerMonde } from '../src/logique/monde.js';
