@@ -105,7 +105,7 @@ const MUTATIONS = [
   ['T3', 'la feuille nomme [D\'abord] sans le bouton', MB, 'gesteDabord = bouton => (bouton ?', 'gesteDabord = bouton => (true ?', lent],
   ['T4', 'seule, elle parle d\'autres Appels', MB, 'gesteSucre = autres => (autres ?', 'gesteSucre = autres => (true ?', lent],
   ['T5', 'la feuille ne dit pas quoi faire', MB, ' ${gesteDabord(bouton)}`;', '`;', lent],
-  ['T6', 'la première fois d\'un mot n\'a pas son titre', PR, 'o.nom === \'mot\' ? o.texte : titreBulle(cle, souche)', 'titreBulle(cle, souche)', bras],
+  ['T6', 'la première fois d\'un mot n\'a pas son titre', PR, 'titreBulle(cle, souche) ?? (o.nom === \'mot\' ? o.texte : null)', 'titreBulle(cle, souche)', bras],   // (motif refondu, T2b-23)
   ['T7', 'son titre ne suit pas le mot', PR, '    sortie.titre = titre;\n', '    if (!sortie.titre.startsWith(\'Bras\')) sortie.titre = titre;\n', bras],
   ['T8', 'la feuille n\'a pas la phrase du mot', HU, 'if (mot !== null) base.pourquoi = [conseilDe(', 'if (false) base.pourquoi = [conseilDe(', [...bras, ...lent]],
   ['T9', 'une épingle seule en a d\'autres', HU, 'if (k !== r && vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE', 'if (vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE', lent],

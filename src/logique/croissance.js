@@ -277,7 +277,7 @@ export function enterrer(monde) {
   // refuge : un cœur dont la cellule va mourir de maigreur passe d'abord sur sa voisine la plus épaisse (coeur.js)
   refugierCoeurs(monde);
   causeMort(monde, CAUSES_RUPTURE.atrophie);   // (sprint S1, § 2.16 : la cause d'une rupture du joueur ; rupture.js)
-  for (let id = 1; id < O.length; id++) { const org = O[id], f = fin[id]; for (; a < f; a++) mourir(monde, org, morts[a]); }
+  for (let id = 1; id < O.length; id++) { const org = O[id], f = fin[id]; for (; a < f; a++) if (mourante[morts[a]] === 1) mourir(monde, org, morts[a]); }   // (274 : refugierCoeurs rend celle d'un cœur à ta merci)
   causeMort(monde, 0);
   for (let b = 0; b < a; b++) mourante[morts[b]] = 0;
   for (let id = 1; id < O.length; id++) { const org = O[id]; if (essai === 0 && org.n > 0) { leguer(monde, org, org.liste[0], 0); essai = 1; } }

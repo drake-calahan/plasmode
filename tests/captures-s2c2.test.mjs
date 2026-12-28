@@ -131,7 +131,7 @@ test('captures : un Appel parti que la trame ne montre pas encore n\'est plus co
 
 // (refondu, décision 253 d : le sucre a quitté l'objectif, le compte de ses flocons a pris sa place. Forme d'avant : « 57 S » insécable, dans les mêmes phrases)
 test('captures : « 2 flocons » ne se coupe pas en deux lignes dans la condition vivante de l\'objectif', () => {
-  for (const t of [conditionBreve(0, 6, false, 2), conditionBreve(0, 6, false, 2, 0, true), conditionBreve(0, 6, false, 2, 0, false, true, true), voiesRivale(0, 6, 80, 60, false, 2).condition, voiesRivale(0, 6, 80, 60, false, 2, 0, true).condition]) assert.match(t, /2\u00a0flocons/, t);
+  for (const t of [conditionBreve(0, 6, false, 2), conditionBreve(0, 6, false, 2, 0, true), conditionBreve(0, 6, false, 2, 0, false, true, true), conditionBreve(0, 6, false, 2, 0, false, false, false, true), voiesRivale(0, 6, false, 2).condition]) assert.match(t, /2\u00a0flocons/, t);
 });
 
 test('captures : un nom de structure sans place hors des panneaux ne s\'écrit pas dessous', () => {

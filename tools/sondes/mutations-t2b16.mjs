@@ -29,9 +29,9 @@ const MUTATIONS = [
   ['C9', 'pressé, sans place pour le mot, les parts restent', SI, 'if (vu && o.montree) { lui.compte', 'if (vu) { lui.compte', par],
   ['C10', 'sans place pour le mot, son cœur n\'a plus de marque', SI, 'if (vu && o.montree) { lui.compte = q.compte; lui.pas = q.pas; }', 'if (vu && o.montree) { lui.compte = q.compte; lui.pas = q.pas; } else lui.montree = false;', par],
   ['C11', 'son mot passe après celui d\'un combat', SI, 'azurAnnonce(0); combats(); if (pressee()) motDeLui(); azurAnnonce(1); coeurs(2);\n    motsCourts();', 'azurAnnonce(0); combats(); azurAnnonce(1); coeurs(2);\n    motsCourts(); if (pressee()) motDeLui();', par],   // (motif refondu, décision 247)
-  ['C12', 'le compte redescend, et « dans 3 s » reste', TS, 'p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.pas - p.compte) : null', 'versMerci(p.pas - p.compte)', par],
-  ['C13', 'il mange de nouveau, et le compte à rebours court encore', PR, 'siege && M[VI_RESTE] > 0 ? 0 : 1; }', '1; }', par],
-  ['C14', 'une seconde de trop', TS, 'versMerci(p.pas - p.compte)', 'versMerci(p.pas - p.compte + 1)', par],
+  ['C12', 'le compte redescend, et « dans 3 s » reste', TS, 'p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.dans) : null', 'versMerci(p.pas - p.compte)', par],   // (motif refondu, décision 260 d)
+  ['C13', 'il mange de nouveau, et le compte à rebours court encore', PR, 'siege && M[VI_RESTE] > 0 ? 0 : 1; if (etat.sens', '1; if (etat.sens', par],   // (motif refondu, décision 260 d)
+  ['C14', 'une seconde de trop', TS, 'versMerci(p.dans)', 'versMerci(p.dans + 1)', par],   // (motif refondu, décision 260 d)
   ['C15', 'les parts vides autour du losange', RE, 'for (let k = 0; k < compte; k++) for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? COULEURS.noir', 'for (let k = 0; k < pas; k++) for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? COULEURS.noir', par],
   ['C16', 'la première fois d\'un cœur pressé ne trouve plus son signe', SI, 'if (o.compte > 0) premiers[PRESSE] = o;', '', sec],
   ['C17', 'ses coins sont autour de sa cellule, et non du signe', SI, 'encadrer(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e); }', 'encadrer(ctx, o.ax, o.ay, 30 * e, 30 * e); }', ['tests/premiere-206.test.mjs']],   // (motif refondu, T3-2)
@@ -42,7 +42,7 @@ const MUTATIONS = [
   ['V3', 'son âge ne se dit qu\'à moins de six cases d\'un ordre à toi', SI, 'texte = vu ? motMerci(q) : motAge(s);', 'texte = vu ? motMerci(q) : [...Array(EP_LIGNES).keys()].some(k => vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE && Math.hypot(vue.epingles[k * EP_LARGEUR + EP_X] - lui.wx, vue.epingles[k * EP_LARGEUR + EP_Y] - lui.wy) < PRES_SIGNE) ? motAge(s) : null;', par],
   ['V4', 'il quitte sa cellule pour dire son âge', SI, 'o.dx = o.dy = 0; o.x = o.ax;', 'o.dx = i < 0 ? 40 * e : 0; o.dy = 0; o.x = o.ax + o.dx;', ['tests/coeur-azur-232.test.mjs', 'tests/mots-249.test.mjs']],
   ['V5', 'vu plus tôt, il est à trois cases de là où tu l\'as vu', SI, '\'creux\', scene.azur.wx, scene.azur.wy)', '\'creux\', scene.azur.wx + 3, scene.azur.wy)', azu],   // (refondue, décision 260 a, 4 : sa place ne dépend plus d'aucune autre marque ; forme d'avant : « vu et perdu, deux marques : l'une chasse l'autre de sa place »)
-  ['V6', 'son cœur hors de vue et sans flocon, le panneau ne le dit pas', TA, '`${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} ne mange plus', '`Son cœur ne mange plus', par],   // (motif refondu, décision 246 : « Azur a faim » n'y est plus)
+  ['V6', 'son cœur hors de vue et sans flocon, le panneau ne le dit pas', 'src/interface/vivres-azur.js', 'if (coeurCache(vue)) return PRESSER(1);', '', ['tests/merci-voies-260.test.mjs']],   // (motif refondu, décision 246 : « Azur a faim » n'y est plus)
   ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur d\\\'Azur caché, il\' : \'Le cœur d\\\'Azur\'} mange', '`Le cœur d\\\'Azur mange', par],   // (motif refondu, décisions 246 et 253 d)
   ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur d\\\'Azur caché, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
   ['V9', 'le toucher n\'ouvre pas sa feuille', ET, 'coeurPerdu: \'rivale\', ', '', par],
@@ -77,7 +77,7 @@ const MUTATIONS = [
   ['M2', 'elle parle loin de tout sol', SI, 'if (vue.proprio[b * W + a] !== PROPRIO_MUR) return MESSAGES_GESTE.mur;', 'return MESSAGES_GESTE.mur;', par],
   ['M3', 'elle passe devant ce qui est posé là', SI, 'const phraseSous = (x, y) => (vue === null ? null : conseilDe(vue, dite(x, y)));', 'const phraseSous = (x, y) => (vue === null ? null : conseilDe(vue, mur(x, y) ?? dite(x, y)));', par],
   // J : l'objectif
-  ['J1', 'il en faut autant que sa tenue', TR, 'il en faut ${tenue + 1}`', 'il en faut ${tenue}`', pre],
+  ['J1', 'il en faut autant que sa tenue', 'src/interface/textes/acte1.js', 'il en faut ${tenue + 1}`', 'il en faut ${tenue}`', pre],   // (motif refondu, décision 260 d)
   ['J2', 'la forme d\'avant : « sa tenue »', TR, '`Entoure son cœur : ${ilEnFaut(force, tenue)}`', '`${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`', pre],
   // L : les mots de la décision 244
   ['L1', 'une coupe portée par sa cellule contre une autre rivale dit « te coupe »', TA, 'Math.abs(cible) > 1 ?', 'cible > 1 ?', mot],

@@ -28,7 +28,7 @@ import { mesurerCoups } from '../tools/sondes/coups-194.mjs';
 const OBJECTIF = { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } };
 const RIEN = { coupes: 0, tuees: 0, utiles: 0, dernierGenre: 0, dernierTic: -1, dernierS: 0, fortGenre: 0, fortTic: -1, fortS: 0 };
 /** Le relevé neuf, tel que l'état le garde : avec, par ligne de merci, les pas comptés où elle n'avait rien à manger (point 4). */
-const NEUF = { ...RIEN, faims: [0, 0, 0, 0] };
+const NEUF = { ...RIEN, parades: 0, pareesTuees: 0, pareesUtiles: 0, mordues: 0, merci: 0, faims: [0, 0, 0, 0], mordus: [0, 0, 0, 0] };   // (260 d : tes parades, ta Morsure, ta merci)
 
 /** Azur : un corps de 5 × 5 en (28..32, 18..22), son cœur en (30, 20), et un bras sur y = 20 jusqu'en x = 48. Le joueur, dessous, à portée de Lame du
  * bras et de rien d'autre. `flocons` : [x, y, rayon, S par cellule]. L'heure est le tic 1000. */
@@ -53,8 +53,10 @@ const lame = (s, x) => couper(s, x, 24, x, 17);
 function champ(s) {
   const tampon = new ArrayBuffer(F.tailleTrame(s.monde.L, s.monde.H)), E = creerEcrivain(s.monde, [tampon]); ecrireTrame(E, 0);
   const C = creerLecteur().lire(tampon).coups;
-  return { coupes: C[F.CJ_COUPES], tuees: C[F.CJ_TUEES], utiles: C[F.CJ_UTILES], dernierGenre: C[F.CJ_DERNIER_GENRE], dernierTic: C[F.CJ_DERNIER_TIC], dernierS: C[F.CJ_DERNIER_S],
-    fortGenre: C[F.CJ_FORT_GENRE], fortTic: C[F.CJ_FORT_TIC], fortS: C[F.CJ_FORT_S] };
+  // (décision 260 d : trois colonnes portent aussi tes parades, ta Morsure et ta merci ; tests/carte-fin-260.test.mjs. Forme d'avant : C[F.CJ_TUEES], C[F.CJ_UTILES], C[F.CJ_FORT_GENRE])
+  const lu = f => (C[F.CJ_COUPES] === -1 && C[F.CJ_FORT_S] === -1 ? -1 : f(C));
+  return { coupes: C[F.CJ_COUPES], tuees: lu(F.tueesDe), utiles: lu(F.utilesDe), dernierGenre: C[F.CJ_DERNIER_GENRE], dernierTic: C[F.CJ_DERNIER_TIC], dernierS: C[F.CJ_DERNIER_S],
+    fortGenre: lu(F.genreFortDe), fortTic: C[F.CJ_FORT_TIC], fortS: C[F.CJ_FORT_S] };
 }
 const COUPE = 1, MORSURE = 2;
 
@@ -76,7 +78,7 @@ test('194 (d), trame : le champ 54 suit le champ 53, Int32 × 9 ; colonnes nomm�
     assert.equal(d.champs.find(x => x.numero === 55).decalage, 79 * N + 18284); assert.equal(d.taille, 80 * N + 20208); assert.equal(F.tailleTrame(W, H), d.taille);
   }
   assert.deepEqual([F.CJ_COUPES, F.CJ_TUEES, F.CJ_UTILES, F.CJ_DERNIER_GENRE, F.CJ_DERNIER_TIC, F.CJ_DERNIER_S, F.CJ_FORT_GENRE, F.CJ_FORT_TIC, F.CJ_FORT_S, F.CJ_LARGEUR], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  assert.deepEqual({ ...F.GENRES_COUP }, { coupe: COUPE, morsure: MORSURE });
+  assert.deepEqual({ ...F.GENRES_COUP }, { coupe: COUPE, morsure: MORSURE, parade: 3 }, '(260 d) une coupe qui a paré la sienne');
   assert.deepEqual(Array.from(creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5, s1: { coups: [3, 12, 1, 1, 1378, 507, 1, 900, 600] } })).coups), [3, 12, 1, 1, 1378, 507, 1, 900, 600]);
   assert.deepEqual(Array.from(creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5 })).coups), Array(9).fill(-1), 'sans description : hors de l\'objectif rivale');
   const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8');

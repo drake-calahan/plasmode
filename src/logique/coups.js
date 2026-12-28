@@ -15,13 +15,15 @@
 // Il garde aussi, par ligne de merci du joueur sur elle (monde.etatJ2.mercis), combien des pas comptés sont de la faim (noterFaims) : la carte de fin dit « 6 s sans
 // flocon » ou « le cœur pressé » d'après la règle. Ni la trame d'avant le pas ni celle d'après ne le disent toujours : une coupe tombe entre les deux, son dernier
 // flocon se vide au tic même, sa dernière cellule meurt à ce pas.
+// (Décision 260 d, lot T2b-23) Et, pour que la carte ne compte pas tes parades parmi tes coupes et nomme ta Morsure : lesquelles de tes coupes ont fait tomber celle qu'elle annonçait (tient,
+// avantCoupe, apresCoupe), combien de cellules ta Morsure a tuées, et de ta dernière merci sur elle, si son cœur a cédé avant les six pas et si ta Morsure le pressait (noterPas).
 // Aucune règle ne le lit, il est hors de l'empreinte (monde.js, partiesJ2) : les parties et les journaux d'avant se rejouent à l'identique. Sous la donnée
 // `conduite: 1` et l'objectif rivale seulement, là où la carte le dit.
 import { coeurCompte, soucheVisee, assiegee, MERCI } from './traiter.js';
-import { GENRES_COUP } from './trame-format.js';
+import { GENRES_COUP, CJ_CEDE, CJ_MORD } from './trame-format.js';
 
-/** Le relevé d'un organisme à qui le joueur n'a rien pris. `coupes` à −1 : inconnu, une partie reprise d'une sauvegarde d'avant ce relevé. `faims`, par ligne de merci. */
-export const coupsNeufs = () => ({ coupes: 0, tuees: 0, utiles: 0, dernierGenre: 0, dernierTic: -1, dernierS: 0, fortGenre: 0, fortTic: -1, fortS: 0, faims: [0, 0, 0, 0] });
+/** Le relevé d'un organisme à qui le joueur n'a rien pris. `coupes` à −1 : inconnu, une partie reprise d'une sauvegarde d'avant ce relevé. `faims`, par ligne de merci ; `mordus`, de même, ses pas où ta Morsure pressait. */
+export const coupsNeufs = () => ({ coupes: 0, tuees: 0, utiles: 0, dernierGenre: 0, dernierTic: -1, dernierS: 0, fortGenre: 0, fortTic: -1, fortS: 0, parades: 0, pareesTuees: 0, pareesUtiles: 0, mordues: 0, merci: 0, faims: [0, 0, 0, 0], mordus: [0, 0, 0, 0] });
 /** Une partie reprise d'une sauvegarde d'avant ce relevé (corps.js) : ses coupes d'avant, et la faim du compte de merci qui court, ne sont pas connues. */
 export function coupsInconnus(C) { C.coupes = -1; C.faims.fill(-1 - MERCI.pas); }
 
@@ -31,7 +33,7 @@ const COEURS = 16;
 export function installerCoups(monde) {
   const T = monde.travail;
   T.vue = new Int32Array(monde.N); T.vueMarque = new Int32Array(1); T.vuePile = new Int32Array(monde.N);
-  T.mordue = new Uint8Array(monde.N); T.atteintAvant = new Int32Array(COEURS);
+  T.mordue = new Uint8Array(monde.N); T.atteintAvant = new Int32Array(COEURS); T.portait = new Uint8Array(1);
   T.solAvant = monde.reserve.map(() => new Float64Array(monde.N)); T.solTic = new Int32Array(monde.N).fill(-1);
 }
 /** Une cellule posée sur un flocon va perdre de sa matière au contact (contact.js) : garde le sol de sa case, avant que la moitié n'y tombe. */
@@ -87,17 +89,24 @@ function noter(monde, org, genre) {
   return pris;
 }
 
+/** (Décision 260 d) La cellule qui porte la coupe que `org` annonce (rivale.js, porter) la porte-t-elle encore : vivante et, si elle l'était, reliée à l'un de ses cœurs de proche en proche ? La même règle que suivreAnnonces, sans attendre les étiquettes. */
+function tient(monde, org) {
+  const T = monde.travail, cs = org.etat.coeurs, { porteuse: i, reliee } = org.etatJ2.coupe; if (i < 0 || monde.proprio[i] !== org.id) return 0; if (reliee === 0) return 1;
+  for (let h = 0; h < cs.length; h++) if (cs[h].cellule >= 0) { atteint(monde, org.id, cs[h].cellule, 0, false); if (T.vue[i] === T.vueMarque[0]) return 1; }
+  return 0;
+}
 /** Une coupe du joueur va tomber sur `cible` (coupe.js, acceptée) : lit ce que ses cœurs atteignent. @returns vrai si elle se relève. */
 export function avantCoupe(monde, cible) {
   if (!releveCoups(monde, cible)) return false;
-  lireAvant(monde, cible, false);
+  lireAvant(monde, cible, false); monde.travail.portait[0] = tient(monde, cible);
   return true;
 }
 /** La coupe est tombée : elle a tué `cellules` cellules (0 : une entaille, ou le vide). */
 export function apresCoupe(monde, cible, cellules) {
-  const C = cible.etatJ2.coups;
+  const C = cible.etatJ2.coups, paree = cellules > 0 && monde.travail.portait[0] === 1 && tient(monde, cible) === 0;
   if (C.coupes >= 0) { C.coupes++; C.tuees += cellules; }
-  if (cellules > 0 && noter(monde, cible, GENRES_COUP.coupe) > 0) C.utiles++;
+  if (paree) { C.parades++; C.pareesTuees += cellules; }
+  if (cellules > 0 && noter(monde, cible, paree ? GENRES_COUP.parade : GENRES_COUP.coupe) > 0) { C.utiles++; if (paree) C.pareesUtiles++; }
 }
 
 /** Les `n` cellules `morts` meurent à ce pas de contact (contact.js, marquées dans T.mourante, avant leur mort) : relève ce que prennent celles que mord le joueur. */
@@ -113,7 +122,7 @@ export function releverMorsures(monde, morts, n) {
       mordue[j] = vise; nb += vise;
     }
     if (nb === 0) continue;
-    lireAvant(monde, org, true); noter(monde, org, GENRES_COUP.morsure);
+    org.etatJ2.coups.mordues += nb; lireAvant(monde, org, true); noter(monde, org, GENRES_COUP.morsure);
     for (let a = 0; a < n; a++) mordue[morts[a]] = 0;
   }
 }
@@ -136,7 +145,19 @@ export function suivreDernier(monde, org) {
 export function retirerFaims(monde, a, n) {
   const l = monde.etatJ2.mercis[a], org = monde.organismes[l.org];
   if (l.attaquant !== 1 || !releveCoups(monde, org)) return;
-  const F = org.etatJ2.coups.faims; F[a] = F[a] > n ? F[a] - n : F[a] < 0 ? F[a] : 0;
+  const F = org.etatJ2.coups.faims, B = org.etatJ2.coups.mordus; F[a] = F[a] > n ? F[a] - n : F[a] < 0 ? F[a] : 0; B[a] = B[a] > n ? B[a] - n : 0;
+}
+/** (Décision 260 d) Un compte de merci s'ouvre à la ligne `a` : rien n'y est encore de la faim ni de ta Morsure. Forme d'avant : au pas où le compte valait 1 ; un cœur qui se rend au premier pas passe à 6. */
+export function ouvrirCompte(monde, a) {
+  const l = monde.etatJ2.mercis[a], org = monde.organismes[l.org]; if (l.attaquant !== 1 || !releveCoups(monde, org)) return;
+  const C = org.etatJ2.coups; C.faims[a] = 0; C.mordus[a] = 0;
+}
+/** (Décision 260 d) Le pas `reel` d'un compte, `presse` : ce cœur y était pressé. Ta Morsure le presse par une de tes cellules qu'elle mène et qui le touche. À ta merci, ce que la carte en dira : il a cédé avant les six pas (traiter.js, seRend) ; ta Morsure le pressait à la moitié des pas au moins. */
+export function noterPas(monde, a, reel, presse) {
+  const l = monde.etatJ2.mercis[a], q = l.org, org = monde.organismes[q]; if (l.attaquant !== 1 || !releveCoups(monde, org)) return;
+  const C = org.etatJ2.coups, cou = monde.organismes[1].couloir, c = org.etat.coeurs[l.coeur].cellule; let mord = 0;
+  for (let d = 0; presse && d < 8; d++) { const i = c + monde.voisin[d]; if (monde.proprio[i] === 1) mord |= (cou[i] >> q) & 1; }
+  C.mordus[a] += mord; if (l.compte >= MERCI.pas) C.merci = (reel < MERCI.pas ? CJ_CEDE : 0) | (C.mordus[a] > 0 && 2 * C.mordus[a] >= reel ? CJ_MORD : 0);
 }
 /** Au pas de contact, juste après que la règle a compté la merci (evaluerMercis, traiter.js), sur le même état : les pas de chaque compte du joueur où ce cœur n'avait rien à manger, pressé ou non. */
 export function noterFaims(monde) {
@@ -146,7 +167,7 @@ export function noterFaims(monde) {
     // (une ligne libre, celle d'une rivale, un compte qui redescend, ou une merci déjà gagnée : ce pas n'y a rien compté)
     if (l.org === 0 || l.attaquant !== 1 || l.redescend === 1 || (l.fin >= 0 && l.fin !== monde.tic + MERCI.duree) || !releveCoups(monde, O[l.org])) continue;
     const org = O[l.org], F = org.etatJ2.coups.faims;
-    if (l.compte === 1) F[a] = 0;
-    if (F[a] >= 0 && assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;   // (inconnu, coupsInconnus : jusqu'au compte suivant)
+    // (inconnu, coupsInconnus : jusqu'au compte suivant ; rang −1 : son cœur est mort à ce tic même, avant ce pas, et sa ligne part à l'étape du lieu, traiter.js. Forme d'avant : une erreur, le tic arrêté là)
+    if (F[a] >= 0 && l.coeur >= 0 && assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;
   }
 }

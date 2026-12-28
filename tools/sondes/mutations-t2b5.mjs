@@ -70,7 +70,7 @@ const MUTATIONS = [
   ['C10', 'l\'anneau compte une part de trop', RE, 'q < (k < o.compte ? 2 : 1)', 'q < (k <= o.compte ? 2 : 1)', pression],
   ['C11', 'le téléphone n\'a pas de cercle à son cœur', RE, 'seul: azur === null, compte', 'seul: false, compte', pression],
   ['C12', 'au téléphone, la condition ne cède pas sa place', VI, 'if (pression !== null && pression.texte !== \'\'', 'if (false && pression.texte !== \'\'', pression],
-  ['C13', 'la force et la tenue échangées', TE, '`ta force ${force}, il en faut ${tenue + 1}`', '`ta force ${tenue}, il en faut ${force + 1}`', pression],
+  ['C13', 'la force et la tenue échangées', 'src/interface/textes/acte1.js', '`ta force ${force}, il en faut ${tenue + 1}`', '`ta force ${tenue}, il en faut ${force + 1}`', pression],   // (motif refondu, décision 260 d)
   ['C15', 'il a mangé entre deux pas, la chute se tait', PR, "tMange > tPas ? noter('encore') : noter('')", "noter('')", pression],
   ['C16', 'ce qu\'il mangeait avant le pas compté passe pour la cause', PR, 'tMange > tPas ?', 'tMange >= 0 ?', pression],
   ['D1', 'la carte ne dit pas comment presser', A1, 'ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.', 'ou presse son cœur.', comment],

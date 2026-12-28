@@ -87,7 +87,7 @@ test('163 (j) : rejouée, sa partie de la graine 13 dit sa coupe de 2:17, et auc
   // (refondu, 194 d ; forme d'avant : « Ce qui a compté : ta coupe de 2:17 (− 501 S pour Azur). ») elle a remangé ensuite, et sa faim est venue d'ailleurs
   const l = carteFinLieuModele({ rang: rangLieu('contact'), cause: 'objectif', tic: 3090, pic: 170, choix: 'epargnee', azur: s }).lignes.slice(4), pris = releve13[F.CJ_FORT_S];
   assert.equal(releve13[F.CJ_DERNIER_TIC], -1, 'aucune de ses coupes ne lui a pris ses derniers S');
-  assert.deepEqual(l, ['Ce qui a compté : tu tenais un flocon qu\'elle visait.', `Tes 4 coupes ont tué ${releve13[F.CJ_TUEES]} cellules d'Azur. Une seule lui a ôté de quoi manger, quand il restait 7:42 (− ${pris} S).`]);
+  assert.deepEqual(l, ['Ce qui a compté : tu tenais un flocon qu\'elle visait.', `Tes 4 coupes ont tué ${releve13[F.CJ_TUEES]} cellules d'Azur. Une seule lui a ôté de quoi manger, quand il restait 7:42 (− ${pris} S). Ta Morsure a tué ${F.morduesDe(releve13)} cellules.`], '(refondu, décision 260 d) la Morsure se nomme aussi');
   assert.ok(pris > 450 && pris < 560 && Math.abs(pris - baisses[0][1]) <= 10, `son compteur est tombé de 507 S à l'écran : ${pris}, ${baisses[0][1]}`);
 });
 

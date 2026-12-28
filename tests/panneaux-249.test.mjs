@@ -100,7 +100,7 @@ test('249 c, 5 : « Cœur repu » n\'est plus au panneau ni au bandeau : « Tré
 // ---------------------------------------------------------------- 6. l'enceinte, la chair sombre, l'épingle bleue
 const rang = cle => SIGNES_DITS.indexOf(cle), nom = cle => LEGENDE_SIGNES.find(s => s.cle === cle)?.nom, ouvert = v => { v.revele.fill(1); return v; };
 test('249 c, 6 : l\'enceinte a sa première phrase, celle de la souris, au mur le plus proche de ton cœur ; un signe neuf va à la fin', () => {
-  assert.deepEqual(SIGNES_DITS.slice(-2), ['mur', 'grise']); assert.equal(nom('mur'), 'Pierre grise'); assert.equal(nom('grise'), 'Chair sombre'); assert.equal(nom('ordreAzur'), 'Épingle bleue');
+  assert.deepEqual(SIGNES_DITS.slice(-3), ['mur', 'grise', 'plaie'], '(refondu, décision 260 d) la plaie d\'une coupe vient après eux'); assert.equal(nom('mur'), 'Pierre grise'); assert.equal(nom('grise'), 'Chair sombre'); assert.equal(nom('ordreAzur'), 'Épingle bleue');
   // un mur dans le lieu, à côté de son corps ; le bord du plat, lui, n'est pas l'enceinte
   const mure = v => { ouvert(v); for (let y = 40; y <= 46; y++) for (let x = 40; x <= 42; x++) v.proprio[y * v.W + x] = F.PROPRIO_MUR; return v; };
   for (const [l, h] of TAILLES) {

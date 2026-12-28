@@ -13,7 +13,7 @@ import {
   TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, TYPE_MORSURE, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
   JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, RL_HUMEUR, RL_PACTE, RL_PACTE_ROMPU, RL_FC_ACTIF,
   RL_FC_SEUIL, RL_FC_PART, RL_K1, RL_X, RL_K2, RL_Y, RL_FIN, RL_DONS, RL_RAID_PHASE, RL_RAID_PONT, RL_RAID_TA, RL_CONTACT_AMI, RL_V,
-  RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, PROPRIO_MUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe, TENU_MIN,
+  RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, PROPRIO_MUR, VIDE, OB_PROGRES, OB_CIBLE, OB_FIN, rayonDe, TENU_MIN,
   BI_SURPLUS, CO_CIBLE_X, CO_FAIM, EC_GENRE, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE,
   CONTACT_SANS_PERTE, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, IA_LARGEUR, IA_LIGNES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_ALLELES, SO_GREFFES,
   SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI, FE_LARGEUR, FE_LIGNES, FE_GENRE, FE_X, FE_Y, FE_U, FE_PRIX, AN_LARGEUR, AN_LIGNES,
@@ -654,8 +654,9 @@ export function choixAzur(vue) {
  * jusqu'à la suivante ; la carte de fin y relève où en était Azur (fin-azur.js).
  * (Décision 194, point 4) `melee` : cette suite de pas mêle la faim et la pression, `siege` dit alors faux ; `faims` : les pas de faim du compte qui court.
  * (216 b) `perdu` : où tu as vu en dernier son cœur sorti de ta vue (coeur-perdu.js).
+ * (262) `retenue` : sa merci, ouverte à 0:00, retenait la fin du lieu, et s'est refermée.
  */
-export function creerSuiviAzur() { return { org: -1, choix: null, coeur: false, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte(), repas: creerSuiviRepas(), vue: null, melee: false, faims: 0, perdu: creerCoeurPerdu() }; }
+export function creerSuiviAzur() { return { org: -1, choix: null, coeur: false, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte(), repas: creerSuiviRepas(), vue: null, melee: false, faims: 0, perdu: creerCoeurPerdu(), retenue: false }; }
 
 // (159 b) le compte de pas du champ 47 dans le suivi ; −1 hors de l'objectif rivale : rien
 // (194, point 4) Un pas compte pour la faim ou pour la pression (traiter.js) ; la règle dit combien sont de la faim. Un compte qui courait dans une sauvegarde d'avant ne le
@@ -700,7 +701,7 @@ export function suivreAzur(vue, s) {
   for (let r = 0; r < EV_LIGNES; r++) {
     const b = r * EV_LARGEUR, t = V[b + EV_TYPE], a1 = V[b + EV_A1];
     // (159 b) merciLeve { coeur, org } et devore { org, par } : la merci d'Azur tombée, ou le joueur dévoré par elle
-    if (t === EVENEMENTS.merciLeve && V[b + EV_A2] === s.org && s.merci !== null) s.merci = a1 < 0 ? 'coeurMort' : 'passee';
+    if (t === EVENEMENTS.merciLeve && V[b + EV_A2] === s.org && s.merci !== null) { s.merci = a1 < 0 ? 'coeurMort' : 'passee'; s.retenue = vue.objectif[OB_FIN] >= 0 && vue.tic >= vue.objectif[OB_FIN]; }
     if (t === EVENEMENTS.devore && a1 === JOUEUR && V[b + EV_A2] === s.org) s.devore = true;
     if (s.org < 0 ? false : a1 !== s.org) continue;
     if (t === EVENEMENTS.devore && V[b + EV_A2] === JOUEUR) s.choix = 'devoree';

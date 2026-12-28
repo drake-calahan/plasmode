@@ -2,14 +2,14 @@
 // (« Flèche jaune », « Cœur dans un losange »), que la légende garde (signes.js, LEGENDE_SIGNES) : un joueur neuf cherchait le losange, et ne savait pas de qui était le cœur. Le premier cœur d'une rivale et le
 // second n'ont pas le même titre. Un mot écrit sur la carte (« Peu de sucre ») reste le titre de sa phrase (241 a, premieres.js).
 import { nomSouche, deSouche } from './acte1.js';
-import { MOT_BRAS_COUPE, titreSecond } from './signes.js';
+import { MOT_BRAS_COUPE, TITRE_PLAIE, titreSecond } from './signes.js';
 
 const nom = s => nomSouche(s), duCoeur = s => `Cœur ${deSouche(nom(s))}`;
 /** Par clé de signe (premieres.js, SIGNES_DITS) : le titre ; `s`, la souche de la rivale. `coupe` : 0, ce n'est pas une rivale qui t'a coupé, ou l'écran ne le sait plus. */
 const TITRES = Object.freeze({
   avance: () => 'Tu avances ici', recule: () => 'Tu recules ici', coupe: s => (s > 0 ? `${nom(s)} t'a coupé` : MOT_BRAS_COUPE), ciseaux: s => `${nom(s)} va couper`, mord: s => `${nom(s)} mord ici`, finit: () => 'Ta Morsure s\'éteint',
   coeurAzur: duCoeur, secondAzur: titreSecond, coeurPerdu: s => `${duCoeur(s)}, hors de vue`, nait: titreSecond, second: () => titreSecond(0), presse: s => `Tu presses le cœur ${deSouche(nom(s))}`, mange: s => `${nom(s)} mange ici`, repas: s => `${nom(s)} mange ici`,
-  ordreAzur: s => `Ordre ${deSouche(nom(s))}`, odeur: () => 'Un flocon caché', mur: () => 'Un mur', grise: s => `Bras coupé ${deSouche(nom(s))}`,
+  ordreAzur: s => `Ordre ${deSouche(nom(s))}`, odeur: () => 'Un flocon caché', mur: () => 'Un mur', grise: s => `Bras coupé ${deSouche(nom(s))}`, plaie: () => TITRE_PLAIE,
 });
 /** Le titre du signe `cle` ; null, il n'en a pas d'autre que son mot. */
 export const titreBulle = (cle, souche = 0) => TITRES[cle]?.(souche) ?? null;

@@ -119,7 +119,7 @@ const MUTATIONS = [
   ['F15', 'aucun ne les a', SI, 'if (ageDit()) motDeLui(); mange(true);', 'if (ageDit()) motDeLui();', mots],
   ['F16', 'dites, elles passent encore devant le combat', SI, 'azur(); mange(false);', 'azur();', mots],
   ['F17', 'il passe devant les bras arrêtés', SI, 'motsCourts(); bras(0); parts(false); mis.clear();', 'motsCourts(); bras(0); parts(false); mange(true); mis.clear();', mots],
-  ['F18', 'un mot de bras cherche sa place à côté de lui', SI, ' || (q.genre === \'mange\' && (o.genre === \'bras\' || o.genre === \'brasCoupe\'))', '', mots],
+  ['F18', 'un mot de bras cherche sa place à côté de lui', SI, ' || ((q.genre === \'mange\' || q.genre === \'plaie\') && (o.genre === \'bras\' || o.genre === \'brasCoupe\'))', '', mots],   // (motif refondu, décision 260 d)
   ['F19', 'le bras qui revient passe après lui', SI, 'for (let rang = 1; rang < ETATS.length; rang++) bras(rang, 3); azur(); mange(false);', 'azur(); mange(false); for (let rang = 1; rang < ETATS.length; rang++) bras(rang, 3);', mots],
   ['F20', 'sa première fois ne prend pas la place du combat', SI, 'if (nTables > 0 && premiere(CLE_MANGE + tables[0].numero)) n++; ', '', mots],
   ['F21', 'senti, il s\'écrit au bord de son cercle, non dedans', SI, 'const aTable = o => { for (let k = 0; k < 5;', 'const aTable = o => { for (let k = 0; k < 0;', mots],
