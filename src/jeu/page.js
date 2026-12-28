@@ -72,6 +72,9 @@ export function ecranDuLieu(lieu) {
     const t = (raids - 1) * RONDE_ACTE_II;
     menaces.push(Object.freeze({ genre: 'raid', annonce: t, effet: t, souche: 3 }));
   }
+  // (lot T3-6) la rivale qui annonce ses coupes : la Menace dit ce qui vient d'elle
+  const coupe = lieu && lieu.coupeAnnoncee === 1 && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && Array.isArray(v.notions) && v.notions.includes('coupe')) : undefined;
+  if (coupe !== undefined) menaces.push(Object.freeze({ genre: 'coupe', souche: coupe.souche }));
   const r = lieu && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && v.souche === 2 && v.depart) : null;
   const azur = r ? Object.freeze({ x: r.depart.x, y: r.depart.y }) : null;
   // (lot I5-carmin, 144 c) l'objectif de stock du lieu, que la trame ne porte qu'en partie (champ 44 : seuil, progrès, fin) :

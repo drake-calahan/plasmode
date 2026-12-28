@@ -57,7 +57,7 @@ import { nutrimentsEnJeu, passageDe, suitCoeur, tenirAttire, retenueDe, equilibr
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, LIGNES_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
-  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE, allureDite, conseilGarde } from './textes/acte2.js';
+  titreCoupePrevue, LIGNE_COUPE_PREVUE, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE, allureDite, conseilGarde } from './textes/acte2.js';
 import { ALLURES, tenirsPoses } from './allure.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
@@ -83,7 +83,9 @@ import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, no
 import { lireRetrait } from './retrait.js';
 import { appelDuSol, refusCouvert, soucheDe, surSonCoeur, PORTEE_COEUR } from './visee.js';
 import { boutsDuFilet } from './filet-coeur.js';
-import { parade, seTranche } from './parer.js';
+import { coupeAnnoncee, parade, seTranche } from './parer.js';
+import { motParade } from './textes/parades.js';
+import { motCoupe } from './textes/signes.js';
 import { vientMangerLa } from './annonces.js';
 import { defautPortee } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
@@ -714,7 +716,7 @@ export function marqueurMenace(vue, datees = AUCUNE) {
   // comptage s'écrit VIDE) passe avant toute menace : elle ne dure que 18 s et demande un choix
   const merci = merciDuJoueur(vue);
   if (merci !== null) return merci;
-  const o = observateurDe(vue, travailMenace);
+  const o = observateurDe(vue, travailMenace), coupes = coupeDatee(datees) >= 0;
   for (let k = 0; k < o.n; k++) {
     const a = o.annonces[k];
     if (a.etat === 2) continue;
@@ -727,6 +729,8 @@ export function marqueurMenace(vue, datees = AUCUNE) {
       // (lot I5-carmin-b, décision 145 h, D6 d'I5-carmin) la Lampe ne prend jamais le panneau tant qu'un raid est annoncé ou
       // en cours (l'épingle de genre 10 d'une rivale, plus bas)
       if (raidAnnonce(vue)) continue;
+      // (lot T3-6) ni quand une coupe annoncée vient sur lui, ni quand elle ne s'allume qu'à la fin du lieu : à La moisson, « Lampe dans 3:00 » tenait la place des coupes pendant les trois dernières minutes
+      if (lampeVaine(vue, a) || (coupes && coupeAnnoncee(vue) !== null)) continue;
       // (décision 230 g) sans cellule visée, c'est la lampe à deux octants (observateur.js, laborantin) : elle ne brûle rien
       const allumee = a.etat === 1, octants = a.cellules[0] < 0 && a.cx >= 0;
       return { genre: 'lampe', texte: menaceLampe(reste), mot: MOT_MENACE, titre: allumee ? titreLampeAllumee(reste) : titreLampe(reste),
@@ -750,14 +754,12 @@ export function marqueurMenace(vue, datees = AUCUNE) {
   // (fusion d'ui-u1, 129 b) le marqueur du raid porte aussi le mot, le titre et la ligne du panneau Menace d'U1
   // (lot I5-carmin) la ligne de la parade seulement au lieu qui date ses raids (Carmin à la grammaire d'U1) ; ailleurs, ''
   for (let k = 0; k < I.n; k++) if (I.lignes[k].genre === GENRES_INTENTION.raid) return marqueurRaid(menaceRaid(I.lignes[k].decompte), raidDate(datees));
-  // (lot I5-carmin, décision 144 c) le raid daté du lieu (ecranDuLieu : raids.desRonde), tant qu'aucun raid n'est annoncé :
-  // avant son tic, le temps qui reste (« Carmin : raids dans 6:00 ») ; après, le raid possible ; la ligne dit ce qu'il
-  // visera et la parade. Après le Scalpel, la Lampe et l'épingle du raid, avant la Vigilance.
-  for (let k = 0; k < datees.length; k++) {
-    const a = datees[k];
-    if (a.genre !== 'raid') continue;
-    const reste = Math.max(0, a.effet - vue.tic), t = reste > 0 ? titreRaidPrevu(a.souche, reste) : titreRaidPossible(a.souche);
-    return { genre: 'raid', texte: t, mot: MOT_MENACE, titre: t, ligne: LIGNE_RAID_PREVU, reste, prevue: true };
+  // (lot T3-6) au lieu où la rivale annonce ses coupes (ecranDuLieu) : celle qui vient, à l'heure de la carte et avec son geste ; sinon, ce qu'elle cherche, et quoi garder pour y répondre. Forme d'avant (144 c) : l'heure
+  // où ses raids sont permis
+  if (coupes) {
+    const c = coupeAnnoncee(vue), reste = c === null ? 0 : Math.max(0, c.tEffet - vue.tic), souche = coupeDatee(datees), t = c === null ? titreCoupePrevue(souche) : motCoupe(souche, Math.ceil(reste / 10));
+    return c === null ? { genre: 'coupe', texte: t, mot: MOT_MENACE, titre: t, ligne: LIGNE_COUPE_PREVUE, reste, prevue: true }
+      : { genre: 'coupe', texte: t, mot: MOT_MENACE, titre: t, ligne: `${motParade(parade(vue, c.org, c.x, c.y).raison).texte}.`, reste };
   }
   // (S1-2d, décision 189) `vigilance`, au champ 26, est celle du départ du lieu : elle dit s'il t'observe ici, pas où il en est ; ses points d'aujourd'hui
   // sont `points`. Forme d'avant : la vigilance du départ, « 8 » jusqu'à la fin de La lampe, même après un relevé à 5 où il n'agit pas
@@ -804,6 +806,9 @@ function raidAnnonce(vue) {
   for (let k = 0; k < I.n; k++) if (GENRES_INTENTION.raid === I.lignes[k].genre) return true;
   return false;
 }
+// (lot T3-6) la souche de la rivale du lieu qui annonce ses coupes, ou − 1 ; la lampe qui ne s'allume qu'au dernier pouls du lieu, ou après
+function coupeDatee(datees) { for (let k = 0; k < datees.length; k++) if (datees[k].genre === 'coupe') return datees[k].souche; return -1; }
+function lampeVaine(vue, a) { const fin = vue.objectifActe === undefined ? -1 : vue.objectifActe[OA_FIN]; return a.etat === 0 && fin > 0 && a.tEffet + 60 > fin; }
 function raidDate(datees) { for (let k = 0; k < datees.length; k++) if (datees[k].genre === 'raid') return true; return false; }
 
 /** (J2, § 5.3, § 6.1) Les boutons de coin neufs : Pouls dès qu'un réglage est ouvert, Lame avec la coupe. */

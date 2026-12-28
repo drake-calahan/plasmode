@@ -9,8 +9,8 @@
 //   (5) 144 (c) la ligne d'objectif chiffrée : le panneau Objectif du type stock dit le but (75 P ; 100 avant la décision 263, 90 avant la 267), la condition (les deux
 //       colonies au-dessus de 60 P), ce qu'il reste (P qui manquent, colonies à tenir) et le temps restant ; l'issue est
 //       vide (depuis 49d959f, m3 de contre-i5-carmin) ; la barre ne montre que le stock rapporté à ce but (145 h) ;
-//   (6) 144 (c) le panneau Menace du raid daté : dès le tic 0, « Carmin : raids dans 6:00 » (raids.desRonde de
-//       carmin.json), ce qu'il visera et la parade ; après 6:00, le raid possible ; annoncé, sa ligne dit la parade ;
+//   (6) 144 (c), puis le lot T3-6 : le panneau Menace dit ce qui vient de Carmin, à toute heure : « Carmin veut te couper », et quoi garder pour y répondre (forme d'avant : « Carmin : raids dans 6:00 », puis le raid possible ;
+//       aucun n'est venu chez le premier joueur neuf, ni dans neuf parties sur dix de la mesure) ; le raid annoncé garde son titre, et sa ligne dit la parade ;
 //   (7) 144 (c) les bulles de première rencontre : la colonie (Retenue), la Citerne (site mûr qui l'offre), Carmin, le
 //       raid ; chacune une fois, gardée dans le masque des vues ;
 //   (8) 144 (c) la fraîcheur du P lisible : la légende de la lentille Besoins dit que le P pourrit, et de combien ;
@@ -249,24 +249,26 @@ test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 75 
   assert.equal(r.temps, 'Temps restant 9:00');
 });
 
-test('I5-carmin (6) : 144 (c) — le panneau Menace du raid daté : dès 0:00, puis possible, puis annoncé', () => {
+// (refondu au lot T3-6, mesuré sur 100 parties : un raid vient dans moins d'une sur dix, une coupe annoncée dans neuf sur dix ; forme d'avant : « … le panneau Menace du raid daté : dès 0:00, puis possible, puis annoncé », une seule
+// menace au lieu, m0 de genre 'raid', titre « Carmin : raids dans 6:00 », reste 3600, puis « 1:00 » au tic 3000 et « Carmin peut lancer un raid » au tic 4000)
+test('I5-carmin (6) : 144 (c) — le panneau Menace de Carmin : la coupe qui vient et quoi garder, à toute heure ; le raid annoncé', () => {
   const e = ecranDuLieu(CARMIN);
-  assert.deepEqual(e.menaces.map(m => ({ ...m })), [{ genre: 'raid', annonce: 3600, effet: 3600, souche: 3 }], 'raids.desRonde 3 : dès la fin de la ronde 2');
+  assert.deepEqual(e.menaces.map(m => ({ ...m })), [{ genre: 'raid', annonce: 3600, effet: 3600, souche: 3 }, { genre: 'coupe', souche: 3 }], 'raids.desRonde 3 : dès la fin de la ronde 2 ; coupeAnnoncee 1');
   for (const n of ['eveil', 'contact', 'lampe', 'dedale']) assert.deepEqual([...ecranDuLieu(LIEUX[n]).menaces], [], n);
   assert.equal(ecranDuLieu(LIEUX.detour).menaces.every(m => m.genre === 'scalpel'), true);
   const vue = tic => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic }));
   const m0 = marqueurMenace(vue(0), e.menaces);
   assert.ok(m0, 'un panneau Menace au tic 0');
-  assert.equal(m0.genre, 'raid');
+  assert.equal(m0.genre, 'coupe');
   assert.equal(m0.prevue, true);
-  assert.equal(m0.titre, 'Carmin : raids dans 6:00');
-  assert.match(m0.ligne, /pont/);
+  assert.equal(m0.titre, 'Carmin veut te couper');
+  assert.match(m0.ligne, /Appel libre/);
   assert.match(m0.ligne, /second chemin/);
-  assert.equal(m0.reste, 3600);
-  assert.equal(marqueurMenace(vue(3000), e.menaces).titre, 'Carmin : raids dans 1:00');
+  assert.equal(m0.reste, 0);
+  assert.equal(marqueurMenace(vue(3000), e.menaces).titre, 'Carmin veut te couper');
   const m1 = marqueurMenace(vue(4000), e.menaces);
-  assert.equal(m1.titre, 'Carmin peut lancer un raid');
-  assert.match(m1.ligne, /pont/);
+  assert.equal(m1.titre, 'Carmin veut te couper');
+  assert.match(m1.ligne, /second chemin/);
   for (const m of [m0, m1]) for (const t of [m.titre, m.ligne]) conforme(t);
   // annoncé (l'épingle de genre 10 de la rivale, champ 24) : le titre d'I4 et la parade
   const RAID = creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 4000, j2: { intentionsAutres: [[2, GENRES_INTENTION.raid, 5, 5, 0, 4180]] } }));
@@ -277,7 +279,7 @@ test('I5-carmin (6) : 144 (c) — le panneau Menace du raid daté : dès 0:00, p
   assert.match(m2.ligne, /second chemin/);   // (refondu, lot T2b-1a ; forme d'avant : /Poussée/)
   conforme(m2.ligne);
   // par le modèle du HUD : le panneau Menace de Carmin dès 0:00
-  assert.equal(modele(vue(0)).menace.titre, 'Carmin : raids dans 6:00');
+  assert.equal(modele(vue(0)).menace.titre, 'Carmin veut te couper');
 });
 
 test('I5-carmin (7) : 144 (c) — les bulles de première rencontre de Carmin : la colonie, la Citerne, Carmin, le raid ; chacune une fois', () => {
@@ -300,7 +302,7 @@ test('I5-carmin (7) : 144 (c) — les bulles de première rencontre de Carmin : 
   const carte2 = ['############', '#1111......#', '#1111....22#', '#11......22#', '#..........#', '#..........#', '#..........#', '############'];
   r2.trame(creerLecteur().lire(fabriquerTrame({ carte: carte2, tic: 10, j2: { souches: [[2, 3, 1]] } })), 1, {});
   assert.equal(r2.bulle()?.id, 'carmin');
-  assert.match(r2.bulle().texte, /raid/);
+  assert.match(r2.bulle().texte, /coupe tes ponts/);   // (refondu, lot T3-6 : la bulle dit ce qui vient ; forme d'avant : /raid/)
   // (vu au banc, carmin-1400-g26-07-bulle-carmin : Carmin, organisme 2, est peinte de la couleur de la souche 2 de
   // l'écran, le bleu d'Azur ; « la rivale rouge » trompait) la bulle ne nomme pas de couleur
   assert.doesNotMatch(r2.bulle().texte, /rouge|bleu|vert/i);

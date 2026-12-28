@@ -440,12 +440,11 @@ export const ligneBesoins = besoins => `Ses besoins : ${besoins.map((v, k) => (v
 
 /** (Lot I4) Le marqueur de menace du raid (§ 5.1 de la partie 5) : « Raid · 0:18 » jusqu'à son effet, puis « Raid en cours ». */
 export const menaceRaid = tics => (tics > 0 ? `Raid · ${duree(tics)}` : 'Raid en cours');
-// (Lot I5-carmin, décision 144 c ; proposés au directeur) Le panneau Menace du raid daté (ecranDuLieu de page.js : les raids
-// permis dès la ronde raids.desRonde) : avant ce tic, « Carmin : raids dans 6:00 » ; après, le raid possible ; la ligne
-// dit ce qu'il visera et la parade écrite (partie 4 § 3.1 : le second chemin avant la ronde 3). Annoncé (l'épingle de
-// genre 10), le titre d'I4 (menaceRaid) et la ligne de la parade au raid.
-export const titreRaidPrevu = (souche, tics) => `${nomSouche(souche)} : raids dans ${duree(tics)}`;
-export const titreRaidPossible = souche => `${nomSouche(souche)} peut lancer un raid`;
+// (Lot T3-6) Le panneau Menace de La moisson, tant que rien n'est annoncé : ce qui vient, et quoi garder pour y répondre. Sur 100 parties, elle coupe dans neuf sur dix, d'habitude avant 6:00 ; un raid vient dans moins
+// d'une sur dix (tools/sondes/annonces-t36.mjs). Forme d'avant (I5-carmin, décision 144 c) : « Carmin : raids dans 6:00 », puis « Carmin peut lancer un raid », et la ligne « Elle coupera un pont vers une colonie. Un
+// second chemin te la garde. ». Le raid garde son annonce (l'épingle de genre 10) : le titre d'I4 (menaceRaid) et la ligne de sa parade.
+export const titreCoupePrevue = souche => `${nomSouche(souche)} veut te couper`;
+export const LIGNE_COUPE_PREVUE = 'Garde un Appel libre pour la parer, et un second chemin vers tes colonies.';
 /** (Sprint S1, § 3.3 point 9 ; S1-03) Le sort qu'une rivale annonce à ton cœur : son temps, puis la parade ouverte dans le lieu. */
 export const titreSort = (souche, tics) => `${nomSouche(souche)} va dévorer ton cœur dans ${duree(tics)}`;
 // (décision 159 c : la parade écrite est celle qui marche ; la merci d'une rivale tombe quand elle ne presse plus ton cœur, traiter.js.
@@ -455,7 +454,6 @@ export const titreSort = (souche, tics) => `${nomSouche(souche)} va dévorer ton
 export const LIGNE_SORT = 'Dégage-le : tranche à la Lame ce qui le presse.';
 /** (Décision 169 b) La même là où le cœur se déplace : affamé et pressé, il court, gratuitement (décision 165 e, critère 165-2). */
 export const LIGNE_SORT_PART = 'Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le.';
-export const LIGNE_RAID_PREVU = 'Elle coupera un pont vers une colonie. Un second chemin te la garde.';
 // (lot T2b-1a) avant : « Sur ton pont : Poussée vers lui, Morsure sur elle. »
 export const LIGNE_RAID = 'Elle coupera ce pont. Un second chemin te garde la colonie.';
 /**
@@ -513,7 +511,8 @@ export const BULLES_ACTE_II = gele({
   colonie: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Colonie : du P qui repousse. Ta Retenue règle ce que tu y prends. Touche-la : [Récolter] la garde, [Piller] la vide.' }),
   citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Pour en faire une : touche-le, la carte Citerne, puis [Confirmer].' }),
   // (vu au banc : Carmin est peinte de la couleur de la souche 2, le bleu ; forme d'avant : « Carmin, la rivale rouge. … »)
-  carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, l\'autre culture. Son Trésor n\'a pas de plafond ; elle lance des raids.' }),
+  // (lot T3-6) forme d'avant : « … ; elle lance des raids. », venus dans moins d'une partie sur dix
+  carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, l\'autre culture. Elle coupe tes ponts, et te prévient : ta Lame peut la parer.' }),
   raid: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Raid de Carmin dans ${duree(tics)} : elle coupera ce pont. Un second chemin te garde la colonie.` }),
 });
 /** (Lot I4) Le décompte de l'épingle du raid : « Raid dans 10 s ». */

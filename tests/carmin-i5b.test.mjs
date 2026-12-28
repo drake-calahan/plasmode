@@ -147,8 +147,8 @@ test('I5-carmin-b (5), D6 : la Lampe ne prend pas le panneau Menace tant qu\'un 
   const e = ecranDuLieu(CARMIN);
   const LAMPE = [GENRES_ANNONCE.lampe, 3600, 5400, 6000, 0, 6, 4, 0, 0, 0, 0, 0], ALLUMEE = [GENRES_ANNONCE.lampe, 1800, 3600, 4200, 0, 6, 4, 0, 0, 0, 0, 1];
   const vue = (tic, j2) => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic, j2: { observateur: [8, 1, 1, 5399, 300, 12, 40, 0], ...j2 } }));
-  // une lampe annoncée, sans raid : la Lampe
-  assert.equal(marqueurMenace(vue(4000, { annonces: [LAMPE] }), e.menaces).genre, 'lampe');
+  // une lampe annoncée, sans raid : la Lampe (refondu au lot T3-6 : celle qui s'allume au tic 5 400 ne s'allume qu'à la fin du lieu, 5 399, et ne prend plus le panneau ; forme d'avant : LAMPE au tic 4 000)
+  assert.equal(marqueurMenace(vue(2000, { annonces: [[GENRES_ANNONCE.lampe, 1800, 3600, 4200, 0, 6, 4, 0, 0, 0, 0, 0]] }), e.menaces).genre, 'lampe');
   // un raid annoncé (l'épingle de genre 10 de la rivale) : le raid, la lampe annoncée ou allumée n'y change rien
   for (const a of [LAMPE, ALLUMEE]) {
     const m = marqueurMenace(vue(4000, { annonces: [a], intentionsAutres: [[2, GENRES_INTENTION.raid, 5, 5, 0, 4180]] }), e.menaces);
@@ -245,7 +245,8 @@ test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objecti
   assert.match(ob.textContent, /60\u00a0P/);
   assert.match(me.className, /\bu1\b/);
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : /Carmin : raids dans 6:00/)
-  assert.match(me.textContent, /Carmin\u00a0: raids dans 6:00/);
+  // (refondu au lot T3-6 : la Menace dit la coupe, plus le raid qui ne vient pas ; forme d'avant : /Carmin\u00a0: raids dans 6:00/)
+  assert.match(me.textContent, /Carmin veut te couper/);
 });
 
 test('I5-carmin-b (7 b), D8 : en portrait sous les panneaux d\'U1, les boutons que le HUD place (Lentille, −, +, temps) descendent avec le disque, comme Pouls et Lame', () => {
