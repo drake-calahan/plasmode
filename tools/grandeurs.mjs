@@ -37,7 +37,7 @@ import { mondeDe } from '../src/jeu/partie.js';
 import { resultatFantome } from '../src/jeu/fantome.js';
 import { OBJECTIFS, TI_ATTENTE } from '../src/logique/trame-format.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_TYPE, S_NUM, S_X, S_Y, S_MATURITE, S_VOCATION, S_ETAT, S_CONSTRUIT, S_CARTE, S_SCORE_CARTE, S_VERROU, S_DRAPEAUX, DR_FERME, DR_SOIN, DR_TROISIEME } from '../src/logique/organes/sites-organe.js';
-import { CRANS_POULS, CRAN_DEPART, RETENUE_LIGNES, SU_PREVU, SU_EPUISEMENT, SUIVI_LARGEUR, equilibreColonie } from '../src/logique/retenue.js';
+import { CRANS_POULS, CRAN_DEPART, RETENUE_LIGNES, apercuRetenue, equilibreColonie } from '../src/logique/retenue.js';
 
 const LOIN = 0x3fffffff, PAS = 5, DIAGONALE = 7;
 // 1 − e^−3 (rendre.js : écrit en littéral, Math.exp n'étant pas tenu pour déterministe)
@@ -547,7 +547,7 @@ export function objectifActe2(monde) {
  * - `gisement` (avec `gisement`, le numéro du lieu d'un gisement à colonie ; null sinon ou sans colonie) : la feuille du
  *   gisement, `{ numero, reste, cran, plafond, colonie, equilibre, epuisement, prevu }` : le cran de org.retenue
  *   (CRAN_DEPART au-delà des 32 lignes), son plafond par pouls (CRANS_POULS, −1 sans plafond), N (la réserve des cases
- *   du gisement), N* au P prévu (equilibreColonie, −1 s'il n'existe pas), épuisement et P prévu de org.retenueSuivi.
+ *   du gisement), N* au P prévu, épuisement et P prévu de apercuRetenue (lot T3-6 ; forme d'avant : org.retenueSuivi, la demande du dernier pouls).
  */
 export function acte2(monde, { o = 1, nutriment = 0, traces = false, bilan = true, besoins = false, gisement = null } = {}) {
   const org = organisme(monde, o), coeurs = org !== null && org.etat.coeurs ? org.etat.coeurs : [], Km = monde.K;
@@ -628,8 +628,7 @@ function feuilleGisementMonde(monde, org, numero) {
   let colonie = -0;
   const reserve = monde.reserve[f.k];
   for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === g) colonie += reserve[i];
-  let prevu = 0, epuisement = -1;
-  if (numero < RETENUE_LIGNES) { const b = numero * SUIVI_LARGEUR; prevu = org.retenueSuivi[b + SU_PREVU]; epuisement = org.retenueSuivi[b + SU_EPUISEMENT]; }
+  const a = apercuRetenue(monde, org, numero, cran), prevu = a === null ? 0 : a.parPouls, epuisement = a === null ? -1 : a.epuisement;
   return { numero, reste: f.reste, cran, plafond: plafond === Infinity ? -1 : plafond, colonie, equilibre: equilibreColonie(J.colonieK[g], J.colonieTaux[g], prevu), epuisement, prevu };
 }
 

@@ -31,6 +31,8 @@
 
 import { champOrganisme, publier, apresRestauration } from './monde.js';
 import { vigilance } from './observateur.js';
+import { estNeutre, modeJeu } from './appels.js';
+import { PC, PC_TAILLE } from './evolution/alleles.js';
 
 /** Sous ce N, une colonie est vidée : elle devient un lysat stérile (§ 2.5). */
 export const SEUIL_LYSAT = 1e-6;
@@ -45,6 +47,9 @@ export const RETENUE_LIGNES = 32;
 export const SU_DEMANDE = 0, SU_PERMISE = 1, SU_DEMANDE_DER = 2, SU_PERMISE_DER = 3, SU_PREVU = 4, SU_EPUISEMENT = 5, SUIVI_LARGEUR = 6;
 /** Horizon de la recherche de l'épuisement, en pouls (au-delà : rendu comme EPUISEMENT_MAX). Choix du lot C2. */
 export const EPUISEMENT_MAX = 600;
+// (lot T3-6) l'aperçu simule le pouls qui vient sur 200 cellules au plus d'un corps (une colonie en a 13) ; de chacune : le sol, la réserve, sa capacité, la richesse, les veines, l'absorption, la masse qui
+// pompe et l'âge de son onde
+const PRISE_MAX = 200, PRISE_LARGEUR = 8, POULS = 60, GRENIER = 5;
 // taille des tableaux de travail par numéro de gisement du monde (agrandis à la pose d'un gisement au-delà)
 const GISEMENTS_TRAVAIL = 64;
 
@@ -63,6 +68,8 @@ export function installerRetenue(monde) {
   // `id` a une cellule reliée sur la colonie (debuterRetenue ; ORGANISMES_MAX = 4 tient dans les bits)
   T.preneursRetenue = new Int32Array(GISEMENTS_TRAVAIL);
   T.sommeColonie = new Float64Array(2);
+  // (lot T3-6) l'aperçu : ce que prendreAuPouls simule d'un corps sur une colonie, et ce qu'elle rend
+  T.prise = new Float64Array(PRISE_LARGEUR * PRISE_MAX); T.priseVue = new Float64Array(1); T.jeuPrise = new Float64Array(PC_TAILLE);
   apresRestauration(monde, m => agrandirTravail(m, m.etat.gisements.length));
 }
 
@@ -244,6 +251,44 @@ export function equilibreColonie(K, r, c) {
   return (K / 2) * (1 + Math.sqrt(d));
 }
 
+/**
+ * (Lot T3-6) Ce que l'organisme `org` prendrait sans plafond sur la colonie `g` au pouls qui vient, dans travail.priseVue[0]. Sous un cran qui retient, ses cellules boivent peu : leur réserve reste basse, et leur
+ * demande haute. [Piller] les remplit en un pouls, et vide le sol sous elles : elles prennent moins que la demande du dernier pouls, un quart de moins, mesuré au lieu (tools/sondes/annonces-t36.mjs). On joue donc
+ * soixante tics de la règle sur ces seules cellules : la repousse (repousser), l'absorption (plafonnerRetenue) et l'échange de la réserve avec les veines, l'onde du pouls comprise (transport.js) ; les veines gardent
+ * leur teneur. Lecture pure de l'état : rien n'y est écrit, la partie est la même au bit près. Hors du compte : le Lobe gras, et un autre corps sur la colonie. Aucune allocation.
+ */
+function prendreAuPouls(monde, org, g) {
+  const T = monde.travail, V = T.prise, f = monde.etat.gisements[g], k = f.k, { L, gisement, proprio, tDelie } = monde, P = org.P, dt = monde.dt, id = org.id;
+  const sol = monde.reserve[k], prov = monde.provision[k], phi = monde.phi[k], richesse = monde.richesse[k], m = monde.m, tFeu = monde.tFeu, faO = T.organes !== undefined ? T.organes.absorption : null;
+  const fAbs = monde.appels === null || estNeutre(monde, 'facteurAbsorption') ? null : monde.appels.facteurAbsorption, jeu = T.jeuPrise, mode = modeJeu(monde, org, jeu);
+  const K = monde.etatJ2.colonieK[g], r = monde.etatJ2.colonieTaux[g], per = P.periodePouls | 0, iMP = 1 / (P.mPompe1 - P.mPompe0), W = PRISE_LARGEUR;
+  const y0 = Math.max(1, f.y - f.rayon), y1 = Math.min(monde.H - 2, f.y + f.rayon), x0 = Math.max(1, f.x - f.rayon), x1 = Math.min(L - 2, f.x + f.rayon);
+  let n = 0, cases = 0, hors = 0, prise = 0;
+  for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) {
+    const i = Y * L + X; if (gisement[i] !== g) continue;
+    cases++;
+    if (proprio[i] !== id || tDelie[i] >= 0 || n >= PRISE_MAX) { hors += sol[i]; continue; }
+    if (mode === 2) monde.appels.parametresCellule(monde, id, i, jeu);
+    const b = W * n++, pompe = (m[i] - P.mPompe0) * iMP, age = monde.tic - tFeu[i];
+    V[b] = sol[i]; V[b + 1] = prov[i] > 0 ? prov[i] : 0; V[b + 2] = (monde.typeTissu[i] === GRENIER ? 2 : 1) * P.capaciteReserve[k] * m[i]; V[b + 3] = richesse[i]; V[b + 4] = phi[i] > 0 ? phi[i] : 0;
+    V[b + 5] = P.absorption * dt * (mode === 0 ? 1 : jeu[PC.floconsFrais]) * (faO === null ? 1 : faO[i]) * (fAbs === null ? 1 : fAbs(monde, i));
+    V[b + 6] = age < 2 * per ? (pompe < 0 ? 0 : pompe > 1 ? 1 : pompe) : 0; V[b + 7] = age;
+  }
+  for (let t = 1; t <= POULS && n > 0; t++) {
+    let N = hors; for (let a = 0; a < n; a++) N += V[W * a];
+    const part = ((r / 60) * N * (1 - N / K)) / cases; hors += part * (cases - n);
+    for (let a = 0; a < n; a++) {
+      const b = W * a, c = V[b + 2], psi = c > 0 ? V[b + 1] / c : 0, s = V[b] + part, ri = V[b + 3], phi0 = V[b + 4];
+      let xa = ri > 0 && psi < ri ? V[b + 5] * (1 - psi / ri) : 0; if (xa > s) xa = s;
+      // l'onde (pouls.js, ondeCellule) : la première moitié pompe la réserve, la seconde l'ouvre aux veines
+      const x = ((V[b + 7] + t) % per) / per, w = V[b + 6] * 16 * (x < 0.5 ? x * (0.5 - x) : (x - 0.5) * (1 - x)), pousse = x < 0.5 ? P.pompe * w * V[b + 1] : 0;
+      const cede = c * (psi - phi0) * (1 / (psi > phi0 ? P.tauRestitution : P.tauRemplissage) + (x < 0.5 ? 0 : P.aspiration * w)), reste = V[b + 1] + xa - (pousse + cede) * dt;
+      V[b] = s - xa; V[b + 1] = reste > 0 ? reste : 0; prise += xa;
+    }
+  }
+  T.priseVue[0] = prise;
+}
+
 // N après `tics` tics de la règle (repousse, puis une extraction de c/60 par tic au plus N), depuis N0 ; rend N, ou −t si
 // la colonie est vidée au tic t (N sous SEUIL_LYSAT au début d'un tic)
 function simuler(N0, K, r, c, tics) {
@@ -269,8 +314,8 @@ export function poulsAvantLysat(N, K, r, c) {
 
 /**
  * L'aperçu de la Retenue (J3-06) de l'organisme `org` sur le gisement de numéro `numero` dans le lieu, au cran `cran`
- * (0, 1, 2) : `{ parPouls, equilibre, epuisement, dixPouls }`. parPouls : le P par pouls que l'organisme prendra au plus,
- * la demande du dernier pouls bornée par le plafond du cran ; equilibre : N* à cette extraction, ou −1 ; epuisement : les
+ * (0, 1, 2) : `{ parPouls, equilibre, epuisement, dixPouls }`. parPouls : le P que l'organisme prendra au pouls qui vient,
+ * ce que prendreAuPouls en simule, borné par le plafond du cran (lot T3-6 ; forme d'avant : la demande du dernier pouls, un quart de trop quand on quitte un cran qui retient) ; equilibre : N* à cette extraction, ou −1 ; epuisement : les
  * pouls avant le lysat à ce rythme, ou −1 ; dixPouls : N prévu dans 10 pouls à ce rythme. null si le gisement n'est pas
  * une colonie. Fonction pure de l'état déclaré.
  */
@@ -278,8 +323,8 @@ export function apercuRetenue(monde, org, numero, cran) {
   const g = numero + 1;
   if (!(Number.isInteger(numero) && numero >= 0 && numero < RETENUE_LIGNES) || !estColonie(monde, g) || !(cran === 0 || cran === 1 || cran === 2)) return null;
   const J = monde.etatJ2, K = J.colonieK[g], r = J.colonieTaux[g], N = populationColonie(monde, g);
-  const demande = org.retenueSuivi[numero * SUIVI_LARGEUR + SU_DEMANDE_DER], plafond = CRANS_POULS[cran];
-  const c = demande < plafond ? demande : plafond;
+  prendreAuPouls(monde, org, g);
+  const prise = monde.travail.priseVue[0], plafond = CRANS_POULS[cran], c = prise < plafond ? prise : plafond;
   const v = J.sterile[g] !== 0 ? 0 : simuler(N, K, r, c, 600);
   return { parPouls: c, equilibre: equilibreColonie(K, r, c), epuisement: J.sterile[g] !== 0 ? 0 : poulsAvantLysat(N, K, r, c), dixPouls: v < 0 ? 0 : v };
 }
@@ -326,10 +371,9 @@ export function calculerApercusRetenue(monde) {
  * Écrit la ligne du champ 38 de la trame (cahier du jalon 3, partie 1 § 5.4 ; J3-19 ; trame.js) pour le gisement `g`
  * (numéro du monde ; 0 : la ligne n'a pas de gisement) et l'organisme `org` (le joueur), à partir de `o` dans `re`
  * (Float32Array) : cran, plafond (P par pouls ; −1 sous Piller), N de la colonie (la réserve de son nutriment, au tic),
- * équilibre N* au rythme prévu (−1 s'il n'existe pas), pouls avant le lysat et P par pouls prévu au cran (SU_EPUISEMENT et
- * SU_PREVU, écrits en fin de pouls par calculerApercusRetenue, et par la commande au tic où elle change le cran), puis
- * (décision 82 d du J3) N* de chaque cran, l'équilibre de apercuRetenue(monde, org, numero, k) pour k = 0, 1, 2 (la
- * demande du dernier pouls bornée par le plafond du cran). Une ligne sans colonie, ou sans organisme qui la retient,
+ * équilibre N* au rythme prévu (−1 s'il n'existe pas), pouls avant le lysat et P par pouls prévu au cran (ceux de
+ * apercuRetenue, lus de l'état au tic de la trame), puis
+ * (décision 82 d du J3) N* de chaque cran, l'équilibre de apercuRetenue(monde, org, numero, k) pour k = 0, 1, 2. Une ligne sans colonie, ou sans organisme qui la retient,
  * porte −1 partout. Aucune allocation : aucun nombre à virgule n'est passé à une fonction ni rendu par elle.
  */
 export function ecrireRetenueTrame(monde, org, g, re, o) {
@@ -342,16 +386,15 @@ export function ecrireRetenueTrame(monde, org, g, re, o) {
   const J = monde.etatJ2, K = CK[g], r = J.colonieTaux[g];
   sommer(monde, g);
   const N = monde.travail.sommeColonie[0];
-  let prevu = 0, epuisement = -1, demande = 0;
-  if (ligne < RETENUE_LIGNES) {
-    const b = ligne * SUIVI_LARGEUR, s = org.retenueSuivi;
-    prevu = s[b + SU_PREVU]; epuisement = s[b + SU_EPUISEMENT]; demande = s[b + SU_DEMANDE_DER];
-  }
+  // (lot T3-6) le pouls qui vient, lu de l'état au tic de la trame. Forme d'avant : SU_PREVU, SU_EPUISEMENT et SU_DEMANDE_DER, la demande du dernier pouls ; l'état les garde, plus rien ne les montre
+  let demande = 0;
+  if (ligne < RETENUE_LIGNES) { prendreAuPouls(monde, org, g); demande = monde.travail.priseVue[0]; }
+  const prevu = demande < plafond ? demande : plafond, epuisement = J.sterile[g] !== 0 ? 0 : poulsAvantLysat(N, K, r, prevu);
   // N* = K/2·(1 + √(1 − 4c/(r·K))) au rythme prévu, ou −1 (equilibreColonie, écrit ici sans appel)
   const d = 1 - (4 * prevu) / (r * K);
   re[o] = cran; re[o + 1] = plafond === Infinity ? -1 : plafond; re[o + 2] = N;
   re[o + 3] = d < 0 ? -1 : (K / 2) * (1 + Math.sqrt(d)); re[o + 4] = epuisement; re[o + 5] = prevu;
-  // (décision 82 d) N* de chaque cran, comme apercuRetenue : c = la demande du dernier pouls bornée par le plafond du cran
+  // (décision 82 d) N* de chaque cran, comme apercuRetenue : c = ce que ses cellules prendraient au pouls qui vient, borné par le plafond du cran
   for (let k = 0; k < 3; k++) {
     const pk = CRANS_POULS[k], c = demande < pk ? demande : pk, dk = 1 - (4 * c) / (r * K);
     re[o + 6 + k] = dk < 0 ? -1 : (K / 2) * (1 + Math.sqrt(dk));
