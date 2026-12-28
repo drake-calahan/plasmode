@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh j-tfuit-4801 4801 4850 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/fin-t36.mjs G-G --cran 1 --jeux sud-f60h75b65k-relais-t78-d30-pare-coud-s90-relie-va-tranche --joueurs ecran

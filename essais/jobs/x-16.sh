@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh j-r1nul-4851 4851 4900 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/fin-t36.mjs G-G --cran 1 --jeux sud-nul-relais-t78-d30-pare-coud-fuit-s90-relie-va-tranche --joueurs ecran
