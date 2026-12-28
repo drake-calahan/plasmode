@@ -2,7 +2,7 @@
 // de 12 px d'une forme de son corps, ouvrait la fiche de cette forme, sans [Appel ici] : 902 Appels sur 935 (tools/sondes/sol-260.mjs --corps). L'Appel ne part pas d'office : un doigt qui rate son bras enverrait un bras.
 // - toute fiche ouverte par un toucher tombé sur le sol porte [Appel ici], en premier ; un toucher de plus l'envoie ;
 // - là où l'Appel ira, une goutte en tirets est dessinée sur la carte, et la fiche ne la couvre pas ;
-// - sans Appel libre, il est grisé et dit pourquoi ; un toucher tombé sur ton corps ne l'a pas ; sur une épingle, sur la peau d'Azur ou sur une croix, la fiche garde ses boutons d'avant.
+// - sans Appel libre, il demande quelle épingle remplacer, comme le sol nu (décision 271 c, lot T2b-26 ; forme d'avant : grisé, « Appel ici : aucun Appel libre, lève une épingle ») ; un toucher tombé sur ton corps ne l'a pas ; sur une épingle, sur la peau d'Azur ou sur une croix, la fiche garde ses boutons d'avant.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b25.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -91,11 +91,12 @@ test('T2b-25 : un flocon à l\'aimant prend l\'Appel, comme un toucher sur le so
   }
 });
 
-test('T2b-25 : sans Appel libre, [Appel ici] est grisé, la fiche dit pourquoi, et le presser ne ferme rien ; un Appel qui revient le garde actif', () => {
+// (décision 271 c, lot T2b-26 ; forme d'avant : sans Appel libre, le bouton était grisé, « Appel ici : aucun Appel libre, lève une épingle… », et le presser gardait la fiche)
+test('T2b-25 : sans Appel libre, [Appel ici] demande quelle épingle remplacer ; un Appel se libère, il part ; un Appel qui revient, il est noté', () => {
   const EP = [{ numero: 3, x: 30, y: 30, t0: 100 }];
   for (const t of DOIGTS) for (const [c, genre] of [[[61, 54], 'structure'], [[72, 53], 'branche']]) {
-    const b = jouer(t, c, { epingles: EP, jetons: { libres: 0 } }), m = ou(t, genre); assert.equal(resume(b), `feuille ${genre}`, m); assert.equal(b.boutons()[0], 'appel gris', m); assert.match(b.feuille().pourquoi[0].replaceAll('\u00a0', ' '), /^Appel ici : aucun Appel libre, lève une épingle/, `${m} : d'abord`); for (const x of b.feuille().pourquoi) conforme(x);
-    estLa(b, c, m); b.ctl.bouton('appel'); assert.deepEqual([b.soumis, resume(b)], [[], `feuille ${genre}`], m); assert.match(net(b.ligne()), /^Aucun Appel libre/, m);
+    const b = jouer(t, c, { epingles: EP, jetons: { libres: 0 } }), m = ou(t, genre); assert.equal(resume(b), `feuille ${genre}`, m); assert.equal(b.boutons()[0], 'appel', m); assert.doesNotMatch(b.dit(), /aucun Appel libre/i, m); for (const x of b.feuille().pourquoi) conforme(x);
+    estLa(b, c, m); const p = jouer(t, c, { epingles: EP, jetons: { libres: 0 } }); assert.ok(p.ctl.bouton('appel'), m); assert.deepEqual([p.soumis, resume(p), p.etat().question.x, p.etat().question.y], [[], 'question', ...c], m);
     // un Appel se libère : le bouton répond
     b.trame({ epingles: EP, jetons: { libres: 1 } }); assert.equal(b.boutons()[0], 'appel', m); assert.doesNotMatch(b.dit(), /aucun Appel libre/, m); assert.ok(b.ctl.bouton('appel')); appele(b, c, m);
   }
@@ -158,14 +159,14 @@ test('T2b-25 : à côté de la croix d\'une rupture, sur le sol, [Appel ici] pas
   }
 });
 
-test('T2b-25 : l\'épingle d\'une rivale n\'a que [Appel ici] : dessus, sans Appel libre, il demande quelle épingle remplacer, comme avant ; à côté, dans la loupe, il est grisé', () => {
+test('T2b-25 : l\'épingle d\'une rivale n\'a que [Appel ici] : dessus, sans Appel libre, il demande quelle épingle remplacer, comme avant ; à côté, dans la loupe, de même', () => {   // (271 c ; forme d'avant : dans la loupe, il était grisé)
   const plus = (x, y, libres) => ({ etrangers: [[90, 90, 2]], jetons: { libres }, epingles: [{ numero: 3, x: 60, y: 80, t0: 100 }], j2: { ...codeAzur(BRAS.length + goutte(52, 52).length, 1), intentionsAutres: [[2, F.GENRES_INTENTION.appel, x, y, F.JOUEUR, 900]] } });
   for (const t of DOIGTS) for (const libres of [1, 0]) {
     for (const dx of [0, 10]) {
       const b = banc(t, plus(40, 30, libres)), q = b.ecran([40, 30]), m = ou(t, `${dx} px, ${libres}`), c = [Math.floor(40.5 + dx / b.camera.echelle), 30]; b.clicEn({ x: q.x + dx, y: q.y }); assert.equal(resume(b), 'feuille epingleRivale', m);
       assert.deepEqual(b.boutons(), ['appel'], m); estLa(b, c, m); assert.equal(b.ctl.bouton('appel'), true, m); if (libres === 1) appele(b, c, m); else assert.deepEqual([b.soumis, resume(b)], [[], 'question'], m);
     }
-    const l = jouer(t, [61, 53], plus(61, 57, libres)), m = ou(t, `loupe, ${libres}`); assert.equal(resume(l), 'loupe', m); l.dedans([61.5, 55.9]); assert.equal(resume(l), 'feuille epingleRivale', m); assert.deepEqual(l.boutons(), [libres === 1 ? 'appel' : 'appel gris'], m);
+    const l = jouer(t, [61, 53], plus(61, 57, libres)), m = ou(t, `loupe, ${libres}`); assert.equal(resume(l), 'loupe', m); l.dedans([61.5, 55.9]); assert.equal(resume(l), 'feuille epingleRivale', m); assert.deepEqual(l.boutons(), ['appel'], m); assert.ok(l.ctl.bouton('appel'), m); if (libres === 0) assert.deepEqual([l.soumis, resume(l)], [[], 'question'], m); else assert.equal(l.soumis.length, 1, m);
   }
 });
 
@@ -177,7 +178,7 @@ test('T2b-25 : une épingle et son propre flocon ne se disputent rien : à côt�
 test('T2b-25 : un glisser entre ta peau et celle d\'Azur, après un toucher sur le sol : sa fiche ne garde rien du doigt d\'avant, et son Appel demande quelle épingle remplacer', () => {
   const plus = { etrangers: segment(74, 55, 84, 55).map(([x, y]) => [x, y, 2]), epingles: [{ numero: 3, x: 30, y: 30, t0: 100 }], jetons: { libres: 0 }, gisements: [] };
   for (const t of DOIGTS) {
-    const b = jouer(t, [61, 54], plus); assert.equal(resume(b), 'feuille structure', t[0]); assert.equal(b.boutons()[0], 'appel gris');
+    const b = jouer(t, [61, 54], plus); assert.equal(resume(b), 'feuille structure', t[0]); assert.equal(b.boutons()[0], 'appel');   // (271 c ; forme d'avant : 'appel gris')
     b.glisser([66, 52], [78.5, 54.3]); assert.equal(resume(b), 'feuille rivale', t[0]); assert.deepEqual(b.boutons().slice(0, 2), ['morsure', 'appel'], t[0]);
   }
 });
