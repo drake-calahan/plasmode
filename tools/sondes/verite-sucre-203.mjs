@@ -1,6 +1,7 @@
 // Sonde de la décision 203 (d) du J3 (cahier § 0.85 ; 203-4), refaite par la décision 253 (d) : l'Objectif dit combien de flocons nourrissent le cœur d'Azur ; dit-il vrai ? Un plan joue Premier
 // contact ; le panneau se calcule à chaque trame (vivres-azur.js), et chaque phrase est relue dans le monde : les flocons qui ont du sucre sous le corps de son cœur.
 //   le compte  « Son cœur mange sur N flocons. », « Un seul flocon nourrit son cœur. », « Il ne lui reste qu'un flocon. » : N est entre le moins et le plus de flocons qu'elle a eus ces trois dernières secondes (un flocon n'est dit perdu qu'après trois secondes) ;
+//              (260 d) quand il a de quoi manger jusqu'à la fin, la même chose : « Elle en a N, assez jusqu'à 0:00. », « Un seul lui suffit jusqu'à 0:00. » ;
 //   nouveau    « Son cœur mange de nouveau » : un flocon le nourrit, et juste avant aucun ;   deplus   « Son cœur a un flocon de plus » : il en avait déjà un (décision 244).
 //   Avant 253 (d), la même sonde relisait « Azur couvre plus de sucre » et les S de chaque phrase : l'Objectif ne dit plus de sucre (relevé d'alors : docs/v2/s1/releves/t2b5-verite.jsonl).
 //   node tools/sondes/verite-sucre-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
@@ -24,7 +25,7 @@ export function mesurerCompte(plan, graine) {
     passe.push([v.tic, fl]); while (passe[0][0] < v.tic - PERTE_SURE - 1) passe.shift();
     if (mot !== '') {
       const cle = mot.replace(/\d+/g, 'N'), tous = new Set(passe.flatMap(([, f]) => [...f])), moins = Math.min(...passe.map(([, f]) => f.size)); let vrai = true;
-      if (/reste qu'un|seul flocon|mange sur|flocon de plus/.test(mot)) { const n = /qu'un|seul flocon/.test(mot) ? 1 : +(mot.match(/(\d+) (?:flocons|en tout)/)?.[1] ?? NaN); vrai = n >= moins && n <= tous.size; }
+      if (/reste qu'un|seul flocon|[Uu]n seul lui suffit|mange sur|[Ee]lle en a \d|flocon de plus/.test(mot)) { const n = /qu'un|seul flocon|un seul lui/i.test(mot) ? 1 : +(mot.match(/\d+(?= flocons| en tout)|(?<=elle en a )\d+/i)?.[0] ?? NaN); vrai = n >= moins && n <= tous.size; }
       else if (!/de nouveau/.test(mot)) vrai = false;   // une phrase que la sonde ne connaît pas n'est pas relue : elle compte comme fausse
       if (/de plus|de nouveau/.test(mot)) vrai = vrai && v.tic - gain.t < 60 && /de nouveau/.test(mot) === gain.rien;
       dits[cle] = (dits[cle] ?? 0) + 1; if (vrai) justes++; else { faux++; if (exemples.length < 12) exemples.push([v.tic, mot, moins, tous.size]); }

@@ -58,10 +58,10 @@ const MUTATIONS = [
   ['R4', 'son départ est un cercle plein', LE, 'ctx.setLineDash(POINTILLE_REPERE);', 'ctx.setLineDash(PLEIN);', [...coeur, 'tests/azur-u1.test.mjs']],
   ['R6', 'sans lentille, son nom s\'écrit près de son corps', LE, 'if (sortie.azur !== null && sortie.azur.corps && (sortie.azur.muette || u1 !== true)) sortie.azur = null;', '', coeur],
   ['R7', 'une lentille ouverte ne rend pas son nom', LE, 'sortie.azur.corps && (sortie.azur.muette || u1 !== true)) sortie.azur = null;', 'sortie.azur.corps) sortie.azur = null;', coeur],
-  ['P1', 'son corps ne le dit pas', SI, ' ?? corpsAzur(x, y) ?? cercleSous(x, y) ?? mur(x, y);', ' ?? cercleSous(x, y) ?? mur(x, y);', coeur],   // (motif refondu, décision 249)
+  ['P1', 'son corps ne le dit pas', SI, ' ?? corpsAzur(x, y) ?? cercleSous(x, y) ?? plaieSous(x, y) ?? mur(x, y);', ' ?? cercleSous(x, y) ?? plaieSous(x, y) ?? mur(x, y);', coeur],   // (motif refondu, décision 249)
   ['P2', 'son corps le dit, cœur en vue', SI, 'if (!coeurCache(vue)) return null; const w', 'const w', coeur],
   ['P3', 'une part grise le dit, et ne dit plus ce qu\'elle est', SI, 'return coeurSous(x, y) ?? delle(x, y) ?? combatA(x, y) ?? corpsAzur(x, y) ??', 'return coeurSous(x, y) ?? corpsAzur(x, y) ?? delle(x, y) ?? combatA(x, y) ??', coeur],
-  ['P4', 'le panneau ne le dit pas', HU, 'vu ? sensDuCompte(V) : 0, coeurCache(vue));', 'vu ? sensDuCompte(V) : 0, false);', coeur],
+  ['P4', 'le panneau ne le dit pas', 'src/interface/vivres-azur.js', 'if (coeurCache(vue)) return PRESSER(1);', '', coeur],   // (motif refondu, décision 260 d)
   ['P5', 'le panneau le dit quand son cœur est en vue', VU, 'vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;', 'vue.vivres[VI_COEUR] >= 0;', coeur],
   ['P6', 'le panneau le dit d\'une rivale sans cœur', VU, 'vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;', 'coeurAzur(vue) < 0;', coeur],
   ['P7', 'sa feuille ne le dit pas', A1, '...(cache ? [COEUR_PAS_EN_VUE] : []), ', '', coeur],

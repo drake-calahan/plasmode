@@ -65,16 +65,17 @@ test('251 b : la souris là où il serait dit la phrase, avec ou sans le mot', (
 // « Son cœur a un flocon de plus : 216 de sucre », « Son cœur mange de nouveau : 216 de sucre », « Azur s'étend où elle mange : 445 de sucre ». Ce que l'essai gardait reste : rien ne s'y lit en secondes qui
 // n'en soit pas, un nombre ne quitte pas son mot, et la longueur des phrases reste comptée)
 test('251 c, 1 : l\'Objectif n\'écrit ni sucre ni « S », au panneau et à la barre du téléphone ; un nombre ne quitte pas son mot, et la barre du téléphone tient en deux lignes', () => {
-  const V = (n, cache = false, avant = false) => A1.voiesRivale(0, 6, 47, 12, false, n, 0, cache, avant).condition;
-  dit(V(2), 'Prive-la de flocons, 6 s de suite. Son cœur mange sur 2 flocons.'); dit(V(2, true), 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Il mange sur 2 flocons.');
-  // les lignes du panneau, mesurées dans la vraie page contre celles d'avant 251 (« encore 216 S ») : autant, trois à 1400 et deux à 823, trois quand il est caché. En vue, trente-deux signes après « 6 s de suite. »
-  // tiennent encore ; trente-quatre (« Son cœur mange sur un seul flocon. », la première forme de 253 d) prenaient une ligne de plus à 823. Caché, quarante-neuf tiennent ; cinquante-cinq, quatre lignes à 1400
-  for (const [cache, signes] of [[false, 32], [true, 49]]) for (const [n, avant] of [[1, false], [1, true], [2, true], [5, true]]) { const t = net(V(n, cache, avant)).slice(35); assert.ok(t.length <= signes, `${t.length} : ${t}`); }
-  const brefs = n => [A1.conditionBreve(0, 6, false, n), A1.conditionBreve(0, 6, false, n, 0, true), A1.conditionBreve(0, 6, false, n, 0, false, true, true), A1.FLOCON_DE_PLUS_BREF(n), A1.MANGE_DE_NOUVEAU_BREF];
+  const V = (n, avant = false, table = false) => A1.etatDuCoeur(0, 6, false, n, 0, avant, table);
+  dit(V(2), 'Prive-la de flocons, 6 s de suite. Son cœur mange sur 2 flocons.'); dit(V(2, true, true), 'Prive-la de flocons, 6 s de suite. Elle en a 2, assez jusqu\'à 0:00.');
+  // (refondu, décision 260 d, formes d'avant : « Son cœur est caché. Il mange sur 2 flocons. », quarante-neuf signes, une ligne de plus ; qu'il soit caché se dit à l'autre voie. « Elle a de quoi manger jusqu'à 0:00. », trente-six, était à la place de l'autre voie)
+  // les lignes du panneau, mesurées dans la vraie page contre celles d'avant 251 (« encore 216 S ») : autant, trois à 1400 et deux à 823. trente-deux signes après « 6 s de suite. »
+  // tiennent encore ; trente-quatre (« Son cœur mange sur un seul flocon. », la première forme de 253 d) prenaient une ligne de plus à 823
+  for (const table of [false, true]) for (const [n, avant] of [[1, false], [1, true], [2, true], [5, true]]) { const t = net(V(n, avant, table)).slice(35); assert.ok(t.length <= 32, `${t.length} : ${t}`); }
+  const brefs = n => [A1.conditionBreve(0, 6, false, n), A1.conditionBreve(0, 6, false, n, 0, true), A1.conditionBreve(0, 6, false, n, 0, false, true, true), A1.conditionBreve(0, 6, false, n, 0, false, true, true, true), ...[false, true].map(avant => A1.conditionBreve(0, 6, false, n, 0, false, avant, false, true)), A1.FLOCON_DE_PLUS_BREF(n), A1.MANGE_DE_NOUVEAU_BREF];
   // mesuré dans la vraie page à 390 : jusqu'à quarante-quatre signes, deux lignes ; quarante-six, trois
   for (const t of [1, 2, 5].flatMap(brefs)) assert.ok(t.length <= 44, `${t.length} : ${t}`);
-  for (const t of [V(2), V(2, true), ...brefs(2).slice(0, 3)]) assert.match(t, /2\u00a0flocons/, t);
-  for (const t of [V(1), V(2), V(2, true), ...[1, 2, 5].flatMap(brefs), A1.FLOCON_DE_PLUS(2), A1.MANGE_DE_NOUVEAU, A1.TABLE_JUSQU_A_LA_FIN, A1.voiesRivale(3, 6, 47, 12, false, 2).condition, A1.voiesRivale(0, 6, 47, 12, true, 0).condition]) assert.doesNotMatch(net(t), /\d S\b|sucre/, t);
+  for (const t of [V(2), ...brefs(2).slice(0, 3)]) assert.match(t, /2\u00a0flocons/, t);
+  for (const t of [V(1), V(2), V(2, true, true), ...[1, 2, 5].flatMap(brefs), A1.FLOCON_DE_PLUS(2), A1.MANGE_DE_NOUVEAU, A1.voiesRivale(3, 6, false, 2).condition, A1.voiesRivale(0, 6, true, 0).condition]) assert.doesNotMatch(net(t), /\d S\b|sucre/, t);
 });
 
 // ---------------------------------------------------------------- (c) 2. « perd ici dans 1 s »

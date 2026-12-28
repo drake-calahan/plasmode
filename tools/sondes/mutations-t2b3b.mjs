@@ -31,7 +31,7 @@ const MUTATIONS = [
   ['A7', 'à ta merci, ce qu\'elle retrouve efface le coup', CP, 'M[a].attaquant === 1 && M[a].fin >= 0) return;', 'M[a].attaquant === 1 && M[a].fin >= 0) break;', coups],
   ['A8', 'une usure sans Morsure est à toi', CP, 'vise |= (cou[i] >> q) & 1;', 'vise |= 1;', coups],
   ['A9', 'les autres morts du même pas sont à ta Morsure', CP, "(mordues & mordue[j]) === 0", 'mordues === 0', coups],
-  ['A10', 'une coupe sans effet compte comme utile', CP, 'if (cellules > 0 && noter(monde, cible, GENRES_COUP.coupe) > 0) C.utiles++;', 'if (cellules > 0) { noter(monde, cible, GENRES_COUP.coupe); C.utiles++; }', coups],
+  ['A10', 'une coupe sans effet compte comme utile', CP, 'if (cellules > 0 && noter(monde, cible, paree ? GENRES_COUP.parade : GENRES_COUP.coupe) > 0) {', 'if (cellules > 0) { noter(monde, cible, paree ? GENRES_COUP.parade : GENRES_COUP.coupe);', coups],   // (motif refondu, décision 260 d)
   ['A11', 'le relevé se fait partout, sans la donnée conduite', CP, 'monde.etatJ2.lieu.conduite === 1 && ', '', coups],
   ['A12', 'une pierre dans un coin n\'arrête pas son corps', CP, 'if (mur[a] || mur[b] ||', 'if (', coups],
   ['A16', 'une cellule à toi dans un coin ne l\'arrête pas', CP, ' || (pa !== 0 && pa !== id && mourante[a] === 0) || (pb !== 0 && pb !== id && mourante[b] === 0)) continue;', ') continue;', coups],
@@ -51,12 +51,12 @@ const MUTATIONS = [
   ['C1', 'une coupe sans effet ne se dit pas telle', FI, '`${tes}, sans rien lui ôter à manger.`', '`${tes}.`', lignes],
   ['C2', 'la carte compte les coupes utiles comme toutes', FI, "u === n ? 'Toutes' : u", "'Toutes'", lignes],
   ['C3', 'la coupe déjà nommée se redit', FI, 'const forte = compte.forte > 0 && !(dernier && compte.quand === compte.forteQuand)', 'const forte = compte.forte > 0', lignes],
-  ['C4', 'l\'heure d\'une Morsure est prêtée à une coupe', FI, 'laCoupe = forte && !compte.forteMorsure;', 'laCoupe = forte;', lignes],
+  ['C4', 'l\'heure d\'une Morsure est prêtée à une coupe', FI, 'laCoupe = forte && !compte.forteMorsure && !compte.forteParade;', 'laCoupe = forte && !compte.forteParade;', lignes],   // (motif refondu, décision 260 d)
   ['C5', 'la Morsure la plus forte se tait', FI, 'if (compte.forte >= SEUIL_DIT) l.push', 'if (false) l.push', lignes],
   ['C6', 'une partie reprise d\'avant compte ses coupes', FI, 'if (n < 0 && laCoupe) l.push', 'if (false) l.push', lignes],
   ['C7', 'une partie perdue n\'en dit rien', FI, "const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null;", 'const c = null;', lignes],
   ['C8', 'une seule coupe utile se dit comme plusieurs', FI, 'else if (u === 1) l.push', 'else if (false) l.push', lignes],
-  ['C9', 'une coupe qui n\'a tué personne en tue zéro', FI, "tuees === 0 ? 'aucune cellule' : tuees === 1", 'tuees === 1', lignes],
+  ['C9', 'une coupe qui n\'a tué personne en tue zéro', FI, 'tuees === 0 ? \'aucune cellule\' : cellules(tuees)', 'cellules(tuees)', lignes],   // (motif refondu, décision 260 d)
   // D : perdue au temps, ce qui a manqué (194 e)
   ['D1', 'la carte garde la phrase générale', EC, "lieu === 'contact' ? releverFin(derniere, azur)", "lieu === 'contact' ? null", temps],
   ['D2', 'le compte qui courait encore se tait', FI, 'if (courait(azur, f)) return `Au temps', 'if (false) return `Au temps', temps],
@@ -73,9 +73,9 @@ const MUTATIONS = [
   // la faim et la pression comptées de suite ensemble (point 4)
   ['D13', 'une merci mêlée se dit toute de faim', VE, 's.siege = s.faims === k; s.melee = s.faims > 0 && s.faims < k;', 's.siege = s.faims > 0; s.melee = false;', lignes],
   ['D14', 'tout pas compté passe pour de la faim', CP, 'if (F[a] >= 0 && assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;', 'F[a]++;', coups],
-  ['D15', 'un compte neuf garde la faim de celui d\'avant', CP, 'if (l.compte === 1) F[a] = 0;', '', coups],
+  ['D15', 'un compte neuf garde la faim de celui d\'avant', CP, 'C.faims[a] = 0; C.mordus[a] = 0;', 'C.mordus[a] = 0;', coups],   // (motif refondu, décision 260 d)
   ['D16', 'gagnée ainsi, la carte ne dit que la faim', FI, "${azur.melee ? ' ou le cœur pressé' : ''}", '', lignes],
-  ['D17', 'elle nomme ce qui a compté', FI, 'azur !== null && azur.siege && (aMerci', 'azur !== null && (azur.siege || azur.melee) && (aMerci', lignes],
+  ['D17', 'elle nomme ce qui a compté', FI, 'azur.siege && (azur.compte.merci', '(azur.siege || azur.melee) && (azur.compte.merci', lignes],   // (motif refondu, décision 260 d)
   ['D18', 'perdue, trop peu de temps, elle ne dit que la pression', FI, "azur.melee ? 'Sans flocon ou le cœur pressé, le compte d\\'Azur n\\'est monté qu\\'à' : ", '', temps],
   ['D19', 'le compte qui court encore ne dit que la pression', FI, 'if (!f.siege && !f.melee) return [plus', 'if (!f.siege) return [plus', temps],
   ['D20', 'à ta merci, ses pas de faim montent encore', CP, ' || (l.fin >= 0 && l.fin !== monde.tic + MERCI.duree)', '', coups],

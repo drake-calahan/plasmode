@@ -48,7 +48,7 @@ const MUTATIONS = [
   ['F2', 'le mur le plus loin, non le plus proche', SI, 'if (d < mieux && ici(murVu', 'if ((la < 0 || d > mieux) && ici(murVu', lot],
   ['F3', 'un mur sous un panneau parle', SI, 'if (dehors(p.x, p.y, 0, 0) || touche(o, p.x, p.y, panneaux)) return null; o.x = p.x;', 'if (dehors(p.x, p.y, 0, 0)) return null; o.x = p.x;', lot],
   ['F4', 'l\'enceinte parle pendant que le carnet parle', PR, '((k === ODEUR || k === MUR) && !calme)', '(k === ODEUR && !calme)', lot],
-  ['F5', 'l\'enceinte passe devant l\'épingle bleue', PR, '\'coeurPerdu\', \'ordreAzur\', \'grise\', \'odeur\', \'mur\'].map(', '\'coeurPerdu\', \'mur\', \'ordreAzur\', \'grise\', \'odeur\'].map(', lot],
+  ['F5', 'l\'enceinte passe devant l\'épingle bleue', PR, '\'coeurPerdu\', \'ordreAzur\', \'plaie\', \'grise\', \'odeur\', \'mur\'].map(', '\'coeurPerdu\', \'mur\', \'ordreAzur\', \'plaie\', \'grise\', \'odeur\'].map(', lot],   // (motif refondu, décision 260 d)
   ['F6', 'la chair sombre n\'a pas de première phrase', SI, 'premiers[GRISE] = laGrise();', '', lot],
   ['F7', 'revenue à son cœur, elle se dit encore coupée', SI, 'o === griseVue ? resteLa(o.wx, o.wy)', 'o === griseVue ? phraseReste(soucheDe(vue, vue.proprio[o.wy * vue.W + o.wx]), false)', lot],
   ['F8', 'une part tranchée qui porte un compte a deux phrases', SI, 'o === null || o.compte === true || o.taille < CHAIR_VUE', 'o === null || o.taille < CHAIR_VUE', lot],
@@ -88,7 +88,7 @@ const MUTATIONS = [
   ['J6', 'le cercle n\'est pas sur le flocon senti', SI, 'ctx.arc(o.ax, o.ay, o.vide, 0, TAU)', 'ctx.arc(o.ax, o.ay, 0.6 * o.vide, 0, TAU)', mots],
   ['J7', 'sans la place du mot, la souris ne dit plus rien là', SI, 'if (!q.vu && Math.hypot(x - p.x, y - p.y) <= q.r) return phraseMange', 'if (!q.vu && pose.some(o => o.cercle) && Math.hypot(x - p.x, y - p.y) <= q.r) return phraseMange', mots],
   // (refondues à la réunion avec T2b-2, décision 253 d : l'Objectif dit l'état d'Azur, plus son sucre. K3 à K7 gardaient « encore » et « de sucre » dans des phrases parties ; ce qu'elles gardaient, les lignes, est à K3)
-  ['K1', 'l\'Objectif redit du sucre', A1, '} mange sur ${n}\\u00a0flocons.`;', '} mange : ${100 * n}\\u00a0S.`;', mots],
+  ['K1', 'l\'Objectif redit du sucre', A1, '`Son cœur mange sur ${n}\\u00a0flocons.`', '`Son cœur mange : ${100 * n}\\u00a0S.`', mots],   // (motif refondu, décision 260 d)
   ['K2', 'le nombre se sépare de son mot', A1, '`${flocons}\\u00a0flocons`}, assez', '`${flocons} flocons`}, assez', mots],
   ['K3', 'la barre du téléphone prend une troisième ligne', A1, '? \'Cœur d\\\'Azur caché, il\'', '? \'Cœur d\\\'Azur hors de vue, il\'', mots],
   ['L1', 'le compte du combat garde ses deux points', TS, 'long: rebours(qui)', 'long: comptes(qui)', mots],

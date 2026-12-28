@@ -5,7 +5,7 @@ import { RAISONS, COMMANDES, GENRES_INTENTION, TYPES_EPINGLE, TYPE_MORSURE, PRIX
 import { motParade } from './parades.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
-import { bouton, nomSouche, deSouche, gesteDe, CRAN_EN_COURS } from './acte1.js';
+import { bouton, nomSouche, deSouche, gesteDe, CRAN_EN_COURS, ilEnFaut } from './acte1.js';
 import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse, texteCoutureRefusee, appelsMordent } from './ordres.js';
 import { insecable as I } from './typographie.js';
 
@@ -288,8 +288,7 @@ export const coeurAffame = (souche, k, n) => `${leCoeur(souche)} sans flocon : $
 /** Il mange de nouveau, et le compte attend le pas suivant pour retomber ; ou il redescend (décision 210-1), et rien à l'écran n'en montre la cause. */
 export const coeurCompte = (souche, k, n) => `${leCoeur(souche)} : ${k}/${n}`;
 export const coeurAMerci = souche => `${leCoeur(souche)} à ta merci`;
-/** (Décision 241 e) Un geste, un nombre, un but. Il faut plus de force que sa tenue : une de plus, dans l'unité de l'écran ; tant que tu ne le presses pas, ta force n'est jamais plus haute que sa tenue. Forme d'avant : « Cœur d'Azur : ta force 0, sa tenue 4 ». */
-const ilEnFaut = (force, tenue) => `ta force ${force}, il en faut ${tenue + 1}`;
+/** (Décision 241 e) Un geste, un nombre, un but (ilEnFaut, acte1.js). Forme d'avant : « Cœur d'Azur : ta force 0, sa tenue 4 ». */
 export const coeurTient = (souche, force, tenue) => `Entoure son cœur : ${ilEnFaut(force, tenue)}`;
 /** La feuille d'Azur touchée sur son cœur : tes cellules contre lui, leur force et sa tenue, le compte s'il court (`k` > 0), et s'il redescend (`baisse`, décision 210-1) ; puis le geste qui presse, le meilleur des sept mesurés
  * (tools/sondes/geste-presser-203.mjs : un Appel et une Morsure ensemble ; une cellule à toi contre la sienne presse 28 fois sur 67, deux 41 sur 48, trois ou plus 42 sur 45). */
@@ -309,7 +308,7 @@ export const compteRetombe = (cause, souche, a = 0, b = 0, n = 0, court = false)
 /** (T2b-4, réunion) La même cause, au carnet : sans le nombre, qui bouge à chaque seconde. `p` : l'état de pression.js pendant une chute. */
 export const ligneChute = (souche, p) => `Le compte ${leCoeur(souche).replace('C', 'du c')} ${p.compte > 0 ? 'redescend' : 'est retombé à 0'} : ${p.texte.slice(p.texte.indexOf(' : ') + 3)}.`;
 /** (T2b-4, réunion) Son cœur pressé, à la souris et la première fois : où en est le compte, et ce qu'il faut. `p` : l'état de pression.js. */
-export const phrasePression = (souche, p) => (p.chute ? `${coeurCompte(souche, p.compte, p.pas)}. ${p.texte}.` : p.compte === 0 ? `${leCoeur(souche)}. ${p.texte}.` : `${p.texte}.${p.compte >= p.pas ? '' : ` À ${p.pas}, il est à ta merci.`}`);
+export const phrasePression = (souche, p) => (p.chute ? `${coeurCompte(souche, p.compte, p.pas)}. ${p.texte}.` : p.compte === 0 ? `${leCoeur(souche)}. ${p.texte}.` : `${p.texte}.${p.compte >= p.pas ? '' : p.dans > 0 && p.dans < p.pas - p.compte ? ` Il cède dans ${p.dans} s : à ta merci.` : ` À ${p.pas}, il est à ta merci.`}`);
 /** (Décision 212 a) L'épingle qui suit le cœur d'une rivale, sur sa feuille ; et, hors de vue, à la dernière case vue et au carnet, une fois par ordre. */
 export const COEUR_HORS_DE_VUE = 'Son cœur est sorti de ta vue', LIGNE_HORS_DE_VUE = `${COEUR_HORS_DE_VUE} : ton ordre reste là où tu l'as vu.`;
 /** `souche` : 0, l'écran ne sait pas de qui (la case n'est plus à elle). */
@@ -544,7 +543,7 @@ export const etatReglage = (nom, mot) => (mot === REGLAGE_TENU ? `${nom} · ${mo
 /** (§ 3.3, point 5) L'aperçu d'un acte. */
 export const fantomeEnCalcul = pour100 => `aperçu ${pour100} %`;
 /** (Décision 190 h) Ce que laisse une coupe qui tue : aucune cellule ne naît sur la plaie, les tiennes non plus (coupe.js, COUPE.dureeCicatrice ; un essai compare). */
-const DUREE_PLAIE = 360;
+export const DUREE_PLAIE = 360;
 export const PLAIE_DE_COUPE = `Rien ne pousse sur la plaie ${duree(DUREE_PLAIE)}, tes bras non plus`;
 /**
  * Ce que l'acte entraîne : qui meurt (`morts` : [{ n, nom }], nom null : à toi ; sans propriétaire connu, `total`), ce qui tombe,

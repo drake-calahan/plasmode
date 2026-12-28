@@ -14,6 +14,7 @@ import { nomLieu, rangLieu } from './campagne.js';
 import { SEUIL_DIT } from './gain.js';
 import { deuxAllures, cequiManque, cequiTue } from '../compte-dedale.js';
 import { ALLURES } from '../allure.js';
+import { CJ_CEDE, CJ_MORD } from '../lecteur-trame.js';
 
 const gele = o => Object.freeze(o);
 // (T3-3, décision 250 b) En tête d'une ligne : un fait de plus, qui n'est ni la cause ni le geste ; la carte le dit sous eux. À l'écran seulement : lignesFin l'ôte.
@@ -155,11 +156,13 @@ const CHOIX_FAIT = gele({ epargnee: 'tu l\'as épargnée.', devoree: 'tu l\'as d
 const aMerci = (choix, azur) => azur !== null && azur.pas > 0 && azur.serie >= azur.pas && CHOIX_FAIT[choix] !== undefined;
 /**
  * (Décision 160 j) La victoire à Premier contact dit la voie de la merci (le suivi d'Azur), puis le choix : « Azur est restée 6 s sans
- * flocon : à ta merci, tu l'as épargnée. » ; null sans suivi, sans compte mené au bout ou sans choix (la ligne de CHOIX_AZUR).
+ * flocon : à ta merci, tu l'as épargnée. » ; null sans suivi, sans compte mené au bout ou sans choix (la ligne de CHOIX_AZUR). (Décision 260 d) Pressé, ta Morsure se dit si elle l'a mené ; et un cœur qui s'est rendu avant
+ * les six pas (traiter.js, seRend) a cédé : « 6 s » y serait faux.
  */
 function voieContact(choix, azur) {
   if (!aMerci(choix, azur)) return null;
-  return `${azur.siege || azur.melee ? `Azur est restée ${secondes(azur.pas)} sans flocon${azur.melee ? ' ou le cœur pressé' : ''}` : `Tu as pressé le cœur d'Azur ${secondes(azur.pas)}`} : à ta merci, ${CHOIX_FAIT[choix]}`;
+  const merci = azur.compte?.merci ?? 0, mord = (merci & CJ_MORD) !== 0; if ((merci & CJ_CEDE) !== 0) return `Le cœur d'Azur a cédé à ${mord ? 'la pression de ta Morsure' : 'ta pression'} : à ta merci, ${CHOIX_FAIT[choix]}`;
+  return `${azur.siege || azur.melee ? `Azur est restée ${secondes(azur.pas)} sans flocon${azur.melee ? ' ou le cœur pressé' : ''}` : `Tu as pressé le cœur d'Azur ${secondes(azur.pas)}${mord ? ' avec ta Morsure' : ''}`} : à ta merci, ${CHOIX_FAIT[choix]}`;
 }
 
 /**
@@ -171,7 +174,7 @@ function voieContact(choix, azur) {
  * de la « Victoire par la faim » (lignesFin) : son cœur pressé 6 s, une coupe d'avant n'y est pour rien (contre-163b.md, D2).
  */
 export function ligneCompte(compte) {
-  if (compte.baisse > 0) return `Ce qui a compté : ta ${compte.parMorsure ? 'Morsure' : 'coupe'}${quandIl(compte.quand, compte.fin)} (− ${Math.round(compte.baisse)} S pour Azur).`;
+  if (compte.baisse > 0) return `Ce qui a compté : ta ${compte.parMorsure ? 'Morsure' : compte.parParade ? 'parade' : 'coupe'}${quandIl(compte.quand, compte.fin)} (− ${Math.round(compte.baisse)} S pour Azur).`;
   const n = compter(compte.vises);
   if (n > 0) return `Ce qui a compté : tu tenais ${flocons(n)} qu'elle visait.`;
   if (compte.tiens <= compte.siens) return 'Ce qui a compté : Azur n\'a plus trouvé de quoi manger.';
@@ -181,25 +184,27 @@ const flocons = n => (n === 1 ? 'un flocon' : `${n} flocons`);
 /**
  * (Décision 172 d, 194 d) Ce que tes coupes ont tué chez Azur, combien lui ont ôté de quoi manger, et la plus forte, d'après le même suivi ; de la Morsure, seulement
  * qu'elle a pris plus que toute coupe, et SEUIL_DIT S au moins (195 b ; forme d'avant : dès 1 S) ; en dessous, la carte ne dit que celle qui a pris ses derniers S. Gagnée ou perdue ; null sans rien à en dire. `nommee` : la carte nomme déjà le coup qui a pris ses derniers S (ligneCompte),
- * qui ne se redit pas. Un fait, jamais « ce qui a compté » : la plus forte n'est pas toujours celle sans qui la partie ne se gagnait pas.
+ * qui ne se redit pas. (Décision 260 d) Puis ce que ta Morsure a tué, et tes parades, qui ne se comptent pas parmi tes coupes : deux joueurs neufs ont lu un compte faux. Un fait, jamais « ce qui a compté » : la plus forte n'est pas toujours celle sans qui la partie ne se gagnait pas.
  */
 export function ligneCoupes(compte, nommee = false) {
   const { coupes: n, tuees, utiles: u } = compte, une = n === 1, dernier = nommee && compte.baisse > 0;
-  const forte = compte.forte > 0 && !(dernier && compte.quand === compte.forteQuand), laCoupe = forte && !compte.forteMorsure;
-  const pris = `(− ${Math.round(compte.forte)} S)`, heure = quandIl(compte.forteQuand, compte.fin, true), ici = datee(compte.fin) ? `quand il restait ${reste(compte.forteQuand, compte.fin)}` : `à ${duree(compte.forteQuand + 1)}`, ote = 'lui a ôté de quoi manger', l = [];
+  const forte = compte.forte > 0 && !(dernier && compte.quand === compte.forteQuand), laCoupe = forte && !compte.forteMorsure && !compte.forteParade;
+  const cellules = q => (q === 1 ? '1 cellule' : `${q} cellules`), M = compte.mordues ?? 0, mordu = `Ta Morsure a tué ${cellules(M)}${n > 0 ? '' : ' d\'Azur'}`, P = compte.parades ?? 0, pris = `(− ${Math.round(compte.forte)} S)`, heure = quandIl(compte.forteQuand, compte.fin, true), aL = t => (datee(compte.fin) ? `quand il restait ${reste(t, compte.fin)}` : `à ${duree(t + 1)}`), ici = aL(compte.forteQuand), OTE = 'ôté de quoi manger', ote = `lui a ${OTE}`, l = [];
   if (n < 0 && laCoupe) l.push(`Ta coupe${heure} ${ote} ${pris}.`);   // (une sauvegarde d'avant 194 d : le nombre de tes coupes n'est pas connu)
   if (n > 0) {
-    const tue = `${tuees === 0 ? 'n\'' : ''}${une ? 'a' : 'ont'} tué ${tuees === 0 ? 'aucune cellule' : tuees === 1 ? '1 cellule' : `${tuees} cellules`} d'Azur`;
+    const tue = `${tuees === 0 ? 'n\'' : ''}${une ? 'a' : 'ont'} tué ${tuees === 0 ? 'aucune cellule' : cellules(tuees)} d'Azur`;
     const tes = une ? `Ta coupe${laCoupe && u > 0 ? heure : ''} ${tue}` : `Tes ${n} coupes ${tue}`;
     if (u === 0) l.push(tuees === 0 ? `${tes}.` : `${tes}, sans rien lui ôter à manger.`);
     else if (une) l.push(dernier && !compte.parMorsure ? `${tes}.` : `${tes} et ${ote}${laCoupe ? ` ${pris}` : ''}.`);
     else if (u === 1) l.push(`${tes}. Une seule ${ote}${laCoupe ? `, ${ici} ${pris}` : ''}.`);
     else l.push(`${tes}. ${u === n ? 'Toutes' : u} lui ont ôté de quoi manger${laCoupe ? `, la plus forte ${ici} ${pris}` : ''}.`);
   }
-  if (forte && compte.forteMorsure) {
-    if (compte.forte >= SEUIL_DIT) l.push(`Ta Morsure${heure} ${u > 0 ? 'aussi' : ote} ${pris}.`);
-    else if (!nommee && compte.baisse > 0 && compte.parMorsure) l.push(`Ta Morsure${quandIl(compte.quand, compte.fin, true)} ${u > 0 ? 'aussi' : ote} (− ${Math.round(compte.baisse)} S).`);
+  const dejaDit = l.length; if (forte && compte.forteMorsure) {
+    if (compte.forte >= SEUIL_DIT) l.push(M > 0 ? `${mordu} et, ${ici}, lui a ${u > 0 ? 'aussi ' : ''}${OTE} ${pris}.` : `Ta Morsure${heure} ${u > 0 ? 'aussi' : ote} ${pris}.`);
+    else if (!nommee && compte.baisse > 0 && compte.parMorsure) l.push(M > 0 ? `${mordu} et, ${aL(compte.quand)}, lui a ${u > 0 ? 'aussi ' : ''}${OTE} (− ${Math.round(compte.baisse)} S).` : `Ta Morsure${quandIl(compte.quand, compte.fin, true)} ${u > 0 ? 'aussi' : ote} (− ${Math.round(compte.baisse)} S).`);
   }
+  if (M > 0 && l.length === dejaDit) l.push(`${mordu}.`);
+  if (P > 0) l.push(`Tu as ${l.length > 0 ? 'aussi ' : ''}paré ${P === 1 ? 'une coupe' : `${P} coupes`} d'Azur${compte.paradesUtiles > 0 ? `, et lui as ${OTE}${forte && compte.forteParade ? `, ${ici} ${pris}` : ''}` : ''}.`);
   return l.length === 0 ? null : l.join(' ');
 }
 
@@ -279,7 +284,7 @@ export function phrasesFin(lieu, cause, choix = null, azur = null, fin = null, d
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
   const coupes = lieu === 'detour' && detour !== null ? lignesDetour(detour) : [];
   if (cause === 'objectif') {
-    const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
+    const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (azur.compte.merci & CJ_CEDE) === 0 && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
     return [(lieu === 'detour' ? victoireDetour(detour) : null) ?? victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter(l => l);
   }
   const dite = lieu === 'contact' ? phraseContact(cause, azur, fin) : null, raison = dite === null && lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : raisonFin(lieu, cause);
