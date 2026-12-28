@@ -485,11 +485,25 @@ La pause reste libre à chaque fois. Neuf fois, au Dédale, la tête de la goutt
 ## 20. Essais, mutations et ce qui reste (T2b-26, T2b-27, T2b-29)
 
 - **Essais neufs** : `appel-ici-t2b26`, `flocon-tenu-t2b27`, `nom-a-cote-t2b29`, et `sondes-t2b27`, qui relit les relevés et les bornes.
-- **Mutations**, sur la tête réunie : T2b-26, 22 sur 25 prises ; T2b-27, 18 sur 20 ; T2b-29, 19 sur 19 (`releves/t2b26-`, `t2b27-` et `t2b29-mutations.jsonl`).
-- **Cinq mutations survivent, à reprendre** : T2b-26 D1, D2 et D3 (près d'une colonie, vers où part [Appel ici], et l'aimant du doigt), prises avant T2b-27 ; T2b-27 A5 (l'Appel qui recoud une part détachée) et E2 (l'[Appel] d'une colonie dont le centre est libre). Aucun essai de leur lot ne garde donc ces règles. La cause n'est pas cherchée.
+- **Mutations**, sur la tête réunie : T2b-26, 25 sur 25 prises ; T2b-27, 20 sur 20 ; T2b-29, 19 sur 19 (`releves/t2b26-`, `t2b27-` et `t2b29-mutations.jsonl`). À ba5fedca, cinq survivaient : § 21.
 - **Des parties rechoisies**, forme d'avant citée. Le doigt des joueurs simulés passe par le contrôle, donc leurs parties changent : `sondes-t2b3b` (graine 305, puis 313), `verite-194`, `automate-ecran-lieux-j2`.
 - **Une partie perdue** : le joueur scripté, joué par le doigt, perd au temps la graine 1 de Premier contact ; sur v2, il la gagne à 6:24. Des graines 2 à 10, les neuf sont gagnées des deux côtés, huit au même tic, et la graine 8 plus tôt (5:30 au lieu de 6:42). Ce n'est pas réglé, c'est dit : l'essai I7 joue maintenant les graines 1 à 5, en veut quatre gagnées, et garde ses autres conditions sur les cinq.
 - **Allocations**, machine calme, ordre A B B A, trois fois contre v2 : 90,6 octets par image sur v2, 90,8 sur la tête ; avec une lecture ouverte, 32 de moins (`releves/t2b27-allocations.jsonl`).
 - **Le combat (237 et 247 c)**, tête réunie contre v2, les 80 parties du § 10, aux trois tailles : 19 silences que rien n'explique (18 sur v2), 4 de plus de dix secondes (4). **La borne « aucune partie avec deux longs silences » reste manquée** : 1 partie, comme sur v2.
 - **Pas mesuré sur la tête qui sort** : les noms dans les six lieux.
 - **La suite** : T2b-31, mesuré et pas codé, est dans [a-reprendre-t2b-31.md](a-reprendre-t2b-31.md).
+
+## 21. Cinq règles sans essai, reprises
+
+Rejouées à ba5fedca, cinq mutations survivaient. **Aucune ne touche du code mort** : chaque règle compte encore, mais plus aucun essai ne passait par elle. Rien n'est changé dans le jeu.
+
+**La cause.** Pour D1, D2 et D3, les essais de T2b-26 jouaient de vraies parties, où la colonie était tenue en entier. Depuis T2b-27, un flocon tenu n'attire plus l'Appel : la question ne s'y pose plus. Elle reste pour une colonie en partie à toi, ou qu'une part détachée de ton corps occupe. Pour A5 et E2, l'essai ne posait pas la scène qui les distingue.
+
+| mutation | la règle | la scène où elle compte encore |
+|---|---|---|
+| T2b-26 D1, D3 | [Appel ici] part du doigt, pas de la colonie ; il se sert de l'aimant du doigt | entre ton cœur et une colonie en partie à toi |
+| T2b-26 D2 | là où le sol nu enverrait l'Appel à la colonie, [Appel ici] aussi | à côté d'une forme, près d'une telle colonie |
+| T2b-27 A5 | l'Appel vise la part détachée, pour la recoudre | le doigt juste au-dessus d'elle, le flocon encore libre au-dessous |
+| T2b-27 E2 | l'[Appel] d'une colonie va à son centre | ton corps la tient sans avoir ce centre |
+
+`tests/regles-t2b27.test.mjs`, quatre essais, prend les cinq. Les scènes sont posées à la main ; je n'ai pas compté combien de parties y passent.
