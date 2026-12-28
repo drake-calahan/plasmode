@@ -2712,7 +2712,7 @@ function travailHud(m) {
       // (lot U1b, U1-8) la légende de lentille : la lentille vue à l'image précédente, l'instant de son allumage (ou du
       // dernier toucher), le toucher en attente, et l'objet rendu (repris)
       legende: { vue: 0, depuis: 0, rouvrir: false, l: { lentille: 0, titre: '', ligne: '', rangs: AUCUNE_LEGENDE, repli: '', replie: false, place: null } },
-      bandePrise: -Infinity,   // (270 d) l'instant où la bande des fiches était prise, la dernière fois (bandeLibre)
+      temps: 0.5, bandePrise: -Infinity,   // (270 d) l'instant de l'image, et l'instant où la bande des fiches était prise, la dernière fois (bandeLibre)
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       // (lot U1c, U1-9) la bulle de première rencontre rendue (reprise) et le point de son ancre
       bulle: { id: '', titre: '', texte: '', bouton: null, signe: -1, x: 0, y: 0, l: 0, h: 0, largeur: 0, hauteur: 0, vise: null, p: { x: 0, y: 0 } },
@@ -3119,8 +3119,8 @@ const AUCUNE_LEGENDE = Object.freeze([]);
 
 // (décision 266 d) [Hâter], tant qu'un de tes Appels revient, au Trésor de qui le lieu le permet : il prend la place du compte, qu'il porte avec ce qu'il ôte et ce qu'il prend. `parti` : pressé à l'instant.
 // (270 d) Au téléphone debout, il est dans la bande des fiches, et une fiche ouverte la lui prend : la ligne du Trésor dit alors le compte. Rend sa place dans cette bande, null sans elle.
-function haterDans(vue, m, t, e, d, temps) {
-  const o = offreHate(vue, t.hater ??= { jeton: -1, fin: -1, s: 0, avant: 0, apres: 0, entier: false, pose: false, inactif: false, texte: '', prix: '', dit: '' }), ec = m.bandeau.economie, libre = !d.portrait || bandeLibre(e, d, t, temps);
+function haterDans(vue, m, t, e, d) {
+  const o = offreHate(vue, t.hater ??= { jeton: -1, fin: -1, s: 0, avant: 0, apres: 0, entier: false, pose: false, inactif: false, texte: '', prix: '', dit: '' }), ec = m.bandeau.economie, libre = !d.portrait || bandeLibre(e, d, t);
   m.hater = libre ? o : null; if (ec !== null) ec.hater = m.hater; if (o === null) return null;
   if (!libre) { m.bandeau.decompte = (o.pose ? DECOMPTE_POSE : DECOMPTE)(o.avant); return null; }
   o.inactif = o.s === 0 || e.hate === true; o.texte = COMPTE_HATE(o.avant, o.apres, o.pose); o.prix = PRIX_HATE(o.s, o.entier); o.dit = DIT_HATE(o.avant, o.apres, o.pose, o.s); m.bandeau.decompte = null;
@@ -3129,8 +3129,8 @@ function haterDans(vue, m, t, e, d, temps) {
 // Une feuille (celle du gain et le panneau Pouls aussi), une question ou un aperçu la prend ; la consigne d'un ordre armé aussi, là où elles se toucheraient. Fermée, elle reste vide GARDE_BANDE secondes : le
 // second toucher d'un doigt qui pressait [Pousser] ne paie pas un Appel.
 const GARDE_BANDE = 1;
-function bandeLibre(e, d, t, temps) {
-  const q = d.places.hater, a = d.places.aide; if (q === undefined) return false; if (temps < t.bandePrise) t.bandePrise = -Infinity;
+function bandeLibre(e, d, t) {
+  const q = d.places.hater, a = d.places.aide, temps = t.temps; if (q === undefined) return false; if (temps < t.bandePrise) t.bandePrise = -Infinity;
   if (e.feuille || e.question || e.fantome || (ordreEnCours(e) && a !== undefined && coupePlace(q.x, q.y, q.l, q.h, a) === 1)) { t.bandePrise = temps; return false; }
   return temps - t.bandePrise >= GARDE_BANDE;
 }
@@ -3165,7 +3165,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   bandeauDans(vue, d.portrait, m.bandeau, e.enVol | 0, gain !== null ? gain.tresor : 0);
-  const placeHater = haterDans(vue, m, t, e, d, Number.isFinite(temps) ? temps : 0);
+  if (d.portrait) t.temps = Number.isFinite(temps) ? temps : 0;   // (écrit, pas passé : un nombre à virgule passé à une fonction s'alloue à chaque redessin)
+  const placeHater = haterDans(vue, m, t, e, d);
   acte2Dans(vue, e.nutriment | 0, d.portrait, d.places, m.bandeau);   // (J3, § 2.1) le bandeau à K ≥ 2
   // (sprint S1, lot S1-1d, § 3.3 point 4) le trésor plein depuis au moins 2 pouls : par quels gestes ouverts le dépenser
   // (décision 155 d : la Poussée n'y est nommée que si une épingle posée peut la recevoir ; forme d'avant : la notion ouverte)
