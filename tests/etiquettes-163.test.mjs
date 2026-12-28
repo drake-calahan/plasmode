@@ -191,8 +191,8 @@ test('163 (c) : la partie arrêtée, le mot d\'une première apparition reste et
 });
 
 // (refondu à S1-2c3, 172 b, 2) forme d'avant : la liste finissait par « la carte de lecture tenue », `.hud .carte[data-tenue="1"]` ; aucun toucher ne l'ouvre plus
-test('163 (c) : une plaque de texte qui cache la carte prend le doigt : l\'Objectif, la Menace, la ligne du carnet, la ligne d\'un refus', () => {
+test('163 (c) : une plaque de texte qui cache la carte prend le doigt : l\'Objectif, la Menace, la ligne du carnet ; (260 a, 2) pas un refus, qui le laisse à ce qui est dessous', () => {
   const r = STYLE.split('\n').find(l => l.startsWith('.hud .objectif.u1,') && l.includes('pointer-events: auto'));
-  assert.ok(r, 'la règle'); for (const s of ['.hud .objectif.u1', '.hud .menace.u1', '.hud .carnet.u1 > span', '.hud .refus > span']) assert.ok(r.split('{')[0].split(',').map(x => x.trim()).includes(s), s);
+  assert.ok(r, 'la règle'); for (const s of ['.hud .objectif.u1', '.hud .menace.u1', '.hud .carnet.u1 > span']) assert.ok(r.split('{')[0].split(',').map(x => x.trim()).includes(s), s); assert.doesNotMatch(r.split('{')[0], /refus/);
   assert.match(r, /touch-action: none/);
 });

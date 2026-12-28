@@ -36,12 +36,12 @@ export const OUVRIR_GAIN = 'Détail ›', OUVRIR_GAIN_DIT = 'Ouvrir le détail d
 
 // ---------------------------------------------------------------- le nom d'un flocon
 
-/** Où est un flocon dans la boîte, dans l'ordre des huit directions de textes/ressenti.js : « flocon de droite », « flocon du haut à gauche ». (Décision 245 b) TOUT_AU_BORD de plus : le plus loin de deux du même côté. */
+/** Où est un flocon dans la boîte, dans l'ordre des huit directions de textes/ressenti.js : « flocon de droite », « flocon du haut à gauche ». (Décision 245 b) TOUT_AU_BORD de plus : le plus loin de deux du même côté. (T2b-2) Et le seul au milieu de la boîte : NOMS_FLOCON.milieu. */
 export const TOUT_AU_BORD = 8;
-const DE_LIEU = ['de droite', 'du bas à droite', 'du bas', 'du bas à gauche', 'de gauche', 'du haut à gauche', 'du haut', 'du haut à droite', 'tout à droite', 'tout en bas à droite', 'tout en bas', 'tout en bas à gauche', 'tout à gauche', 'tout en haut à gauche', 'tout en haut', 'tout en haut à droite'];
-export const NOMS_FLOCON = Object.freeze({ depart: -1, riche: -2, sous: -3, un: -4, unRiche: -5 });
+const DE_LIEU = ['de droite', 'du bas à droite', 'du bas', 'du bas à gauche', 'de gauche', 'du haut à gauche', 'du haut', 'du haut à droite', 'tout à droite', 'tout en bas à droite', 'tout en bas', 'tout en bas à gauche', 'tout à gauche', 'tout en haut à gauche', 'tout en haut', 'tout en haut à droite', 'du milieu'];
+export const NOMS_FLOCON = Object.freeze({ depart: -1, riche: -2, sous: -3, un: -4, unRiche: -5, milieu: 16 });
 const UN = ['un flocon', 'un flocon riche'], UN_DE = ['un de tes flocons', 'un de tes flocons riches'], sansNom = nom => nom <= NOMS_FLOCON.un;
-/** « flocon de départ » ; `nom` : un de NOMS_FLOCON (`un`, `unRiche` : aucun nom ne va qu'à lui), ou une direction de 0 à 15. */
+/** « flocon de départ » ; `nom` : un de NOMS_FLOCON (`un`, `unRiche` : aucun nom ne va qu'à lui), ou une direction de 0 à 15 (16 : au milieu). */
 export const nomFlocon = nom => (sansNom(nom) ? UN[NOMS_FLOCON.un - nom] : `flocon ${nom === NOMS_FLOCON.depart ? 'de départ' : nom === NOMS_FLOCON.riche ? 'riche' : nom === NOMS_FLOCON.sous ? 'sous ton cœur' : DE_LIEU[nom]}`);
 const article = nom => (sansNom(nom) ? UN_DE[NOMS_FLOCON.un - nom] : `${nom === NOMS_FLOCON.depart ? 'ton' : 'le'} ${nomFlocon(nom)}`);
 const au = nom => (sansNom(nom) ? `à ${article(nom)}` : nom === NOMS_FLOCON.depart ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);

@@ -34,7 +34,8 @@ function suivre(graine, fin, voir, joueur = 'e') {
 }
 // (refondu, décision 249 c, T2b-19 : « lequel, et que faire ? » ; forme d'avant : « Flocon de départ vide : − 9 S » ; sa part est au Détail)
 // (réuni avec T3-3, décision 245 b : son nom est sa place dans la boîte, le même toute la partie ; forme d'avant : « Flocon sous ton cœur », puis « de gauche » quand son cœur est parti, à la graine 21)
-const DEPART = /^Flocon tout à gauche vide : vises-en un autre$/, PART = /^Le flocon tout à gauche est vide : (\d+) S de moins$/, SOUS = /^Flocon sous ton cœur vide : vises-en un autre$/;   // (SOUS : une scène sans lieu, où l'écran ne sait que ce que la trame montre)
+// (T2b-2) celui du centre est « du milieu » : celui du départ est « de gauche » ; forme d'avant : « tout à gauche »
+const DEPART = /^Flocon de gauche vide : vises-en un autre$/, PART = /^Le flocon de gauche est vide : (\d+) S de moins$/, SOUS = /^Flocon sous ton cœur vide : vises-en un autre$/;   // (SOUS : une scène sans lieu, où l'écran ne sait que ce que la trame montre)
 
 // refondu à la décision 194 (b) ; formes d'avant : n borné par le revenu des dix pouls d'avant (13 S à la graine 21), une ligne de carnet au même tic, et, graine 21, la phrase encore écrite
 // au tic 1760, où l'écran dit désormais ce que son Appel vient de lui apporter

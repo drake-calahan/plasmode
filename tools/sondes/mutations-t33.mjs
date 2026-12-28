@@ -147,6 +147,11 @@ const MUTATIONS = [
   ['N26', 'la page montrée par la carte de titre est neuve', EC, "montree = 'titre'; pageDonnee(t.rang);", "montree = 'titre';", ['tests/carnet-acte2.test.mjs']],
   ['N27', 'après [Rejouer], elle est neuve', PR, 'ecranJ2.pageDonnee(rangJ2); commencer();', 'commencer();', ['tests/carnet-acte2.test.mjs']],
   ['N28', 'toute page est lue', EC, 'etatCarnet.lue || etatCarnet.donnee === rang', 'true', ['tests/carnet-acte2.test.mjs']],
+  ['N29', 'aucun flocon n\'est « du milieu »', GA, 'if (b === central) return NOMS_FLOCON.milieu;', '', noms],   // (T2b-2, N29 à N33)
+  ['N30', '« du milieu » jusqu\'à onze cases', GA, 'AU_MILIEU = 10;', 'AU_MILIEU = 11;', noms],
+  ['N31', '« du milieu » se lit en largeur seulement', GA, ' && Math.abs(dy(q)) <= AU_MILIEU)', ')', noms],
+  ['N32', 'deux flocons « du milieu »', GA, 'central = auMilieu.length === 1 ? auMilieu[0] : null; if (b === central)', 'central = auMilieu.length === 1 ? auMilieu[0] : null; if (auMilieu.includes(b))', noms],
+  ['N33', 'celui du milieu compte à gauche : celui du départ est « tout à gauche »', GA, ' && q !== central)', ')', noms],
   // K : l'aperçu de la Lame annonce le second cœur
   ['K1', 'annoncé dès le pouls, sans l\'avoir vu naître', FA, '{ F.promis = dans; F.suite = true; F.mode', '{ F.second = F.promis = dans; return; F.mode', second],
   ['K2', 'aucune suite', FA, '{ F.promis = dans; F.suite = true; F.mode', '{ F.promis = dans; return; F.mode', second],

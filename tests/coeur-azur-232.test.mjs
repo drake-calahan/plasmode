@@ -2,7 +2,7 @@
 //   Un cœur d'elle que tu vois, le premier ou un second : le losange au cœur plein ; au toucher, lequel. Forme d'avant : un second, le même losange au cœur creux.
 //   Son cœur vu plus tôt : ce losange, évidé, là où il était, et son âge au toucher. Forme d'avant : un cercle bleu en tirets.
 //   Le cercle en tirets ne dit plus que « Azur est par là, tu ne l'as pas encore vue ». Une part d'elle vue, il s'en va pour de bon : au milieu de ce qu'on voit d'elle, il montrait un endroit
-//   où son cœur n'est pas. « Son cœur n'est pas en vue » se dit sur son corps, sur sa feuille et au panneau, sans endroit sur la carte ; et un geste qui passait par ce cercle passe sur son corps.
+//   où son cœur n'est pas. « Son cœur est caché » (avant 255 : « n'est pas en vue ») se dit sur son corps, sur sa feuille et au panneau, sans endroit sur la carte ; et un geste qui passait par ce cercle passe sur son corps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerLentilles } from '../src/interface/lentilles.js';
@@ -70,13 +70,13 @@ test('232 d : au toucher, depuis combien de secondes ; à la souris, au doigt et
   // c'est le dernier instant où tu l'as vu qui compte, et celui de ce cœur-là
   const deux = partie(); deux(300, [80, 60]); deux(400, [82, 60]); deux(600, [70, 60], { rang: 1 }); assert.equal(net(deux(640, [-1, -1]).au(82, 60)), 'Cœur d\'Azur. Vu ici il y a 24 s.'); assert.equal(net(deux(640, [-1, -1], { rang: 1 }).au(70, 60)), 'Cœur d\'Azur. Vu ici il y a 4 s.');
 });
-test('232 d : la première fois, sa phrase est la même, et ses coins sont autour du losange, et de son âge à côté de lui (249 a, 4 ; forme d\'avant : du losange seul)', () => {
-  const voir = partie(); voir(300, [80, 60]); const q = voir(540, [-1, -1]), s = q.signes.premiers[SIGNES_DITS.indexOf('coeurPerdu')]; assert.ok(s); assert.deepEqual([s.wx, s.wy], [80, 60]); assert.equal(net(q.signes.phraseDuSigne(s)), 'Cœur d\'Azur. Vu ici il y a 24 s.'); const k = coeurs(q)[0]; assert.ok(Math.abs(s.large - k.r) <= 5 * q.d.e); assert.equal(net(s.texte), 'Vu il y a 24 s'); assert.ok(k.x - k.r >= s.x - s.l / 2 && k.x + k.r <= s.x + s.l / 2 && Math.abs(s.y - k.y) < 1);
+test('232 d : la première fois, sa phrase est la même, et ses coins sont autour du losange seul, son âge à côté (260 a, 4 ; forme d\'avant : autour des deux, collés)', () => {
+  const voir = partie(); voir(300, [80, 60]); const q = voir(540, [-1, -1]), s = q.signes.premiers[SIGNES_DITS.indexOf('coeurPerdu')]; assert.ok(s); assert.deepEqual([s.wx, s.wy], [80, 60]); assert.equal(net(q.signes.phraseDuSigne(s)), 'Cœur d\'Azur. Vu ici il y a 24 s.'); const k = coeurs(q)[0]; assert.ok(Math.abs(s.large - k.r) <= 5 * q.d.e); assert.deepEqual([Math.abs(s.x - k.x) < 1, Math.abs(s.y - k.y) < 1, s.l <= 2 * k.r + 10 * q.d.e], [true, true, true], JSON.stringify([s.x, s.y, s.l, k, q.d.e])); const [m, ...plus] = q.signes.pose.filter(o => o.genre === 'motCoeur'); assert.equal(net(m.texte), 'Vu il y a 24 s'); assert.equal(plus.length, 0);
 });
 test('232 d : son cœur jamais vu : aucun cercle au milieu de ce que tu vois d\'elle, à aucune taille ; son corps le dit', () => {
   for (const T of TAILLES) {
     const q = partie(T)(300, [-1, -1]); assert.deepEqual([tirets(q), pleins(q), coeurs(q)], [[], [], []], `${T[0]} ; forme d'avant : un cercle en tirets au milieu d'elle`); const i = celluleSouche(q.vue, 2), n = q.vue.W;
-    for (const [x, y] of [[i % n, (i - i % n) / n], [70, 60], [84, 60], [78, 60]]) assert.equal(net(q.au(x, y)), 'Azur. Son cœur n\'est pas en vue.', `${T[0]} : ${x}, ${y}`); assert.equal(q.au(75, 40), null, 'à côté d\'elle, rien');
+    for (const [x, y] of [[i % n, (i - i % n) / n], [70, 60], [84, 60], [78, 60]]) assert.equal(net(q.au(x, y)), 'Azur. Son cœur est caché.', `${T[0]} : ${x}, ${y}`); assert.equal(q.au(75, 40), null, 'à côté d\'elle, rien');
   }
   // son cœur en vue, son corps se tait, comme avant ; un reste gris dit ce qu'il est
   assert.equal(partie()(300, [84, 60]).au(70, 60), null); { const q = pageDe(griser(vue(300, [-1, -1]), [[70, 60]])); assert.match(net(q.au(70, 60)), /^Bras coupé d'Azur/, '(décision 251 c, 4) forme d\'avant : « Reste d\'Azur »'); }
@@ -119,18 +119,18 @@ test('232 d : « Les signes » : le cercle en tirets et le cœur creux d\'un sec
 // ---------------------------------------------------------------- là où elle se dit, et les gestes
 const page = (coeur, { faim = 0, vues = AZUR } = {}) => { const j2 = { ...codeAzur(CORPS.length, vues.length), voies: [0, 6, 47, 0] }; return creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: vues, epingles: [], jetons: { libres: 1 }, gisements: [], taches: [], tic: 300, objectif: { id: F.OBJECTIFS.rivale, fin: 6000 }, s1: { vivres: [...coeur, 57, 1, faim, 0] }, j2 })); };
 const hud = (v, etat = {}, [l, h] = TAILLES[0]) => { const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }); redimensionner(c, l, h); poserBoite(c, { cx: 60, cy: 52, rayon: 40 }); return modeleHud({ vue: v, etat, camera: c, disposition: d }, {}); };
-test('232 d : « Son cœur n\'est pas en vue » se dit au panneau et sur sa feuille, tant que c\'est vrai', () => {
+test('232 d : « Son cœur est caché » se dit au panneau et sur sa feuille, tant que c\'est vrai', () => {
   // (refondu, décision 253 d : l'état d'Azur, plus son sucre. Formes d'avant : « … mange : encore 57 S. », et au téléphone « Cœur hors de vue, il mange : encore 57 S »)
-  const panneauDe = v => net(hud(v).bandeau.panneau.condition), panneau = (...a) => panneauDe(page(...a)); assert.equal(panneau([84, 60]), 'Prive-la de flocons, 6 s de suite. Son cœur mange sur un seul flocon.');
-  assert.equal(panneau([-1, -1]), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange sur un seul flocon.', 'forme d\'avant : « Son cœur mange », comme si on le voyait'); assert.equal(panneau([-1, -1], { faim: 1 }), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange sur un seul flocon.', '(décisions 238 a et 246) formes d\'avant : « Azur a faim : plus que 57 S. », puis « Son cœur n\'est pas en vue. Azur a faim : plus que 57 S. »'); conforme(panneau([-1, -1]));
+  const panneauDe = v => net(hud(v).bandeau.panneau.condition), panneau = (...a) => panneauDe(page(...a)); assert.equal(panneau([84, 60]), 'Prive-la de flocons, 6 s de suite. Un seul flocon nourrit son cœur.');
+  assert.equal(panneau([-1, -1]), 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Un seul flocon le nourrit.', 'forme d\'avant : « Son cœur mange », comme si on le voyait'); assert.equal(panneau([-1, -1], { faim: 1 }), 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Un seul flocon le nourrit.', '(décisions 238 a et 246) formes d\'avant : « Azur a faim : plus que 57 S. », puis « Son cœur n\'est pas en vue. Azur a faim : plus que 57 S. »'); conforme(panneau([-1, -1]));
   // sans cœur, ou sans rien qu'on en sache, il n'y a pas de cœur à chercher
-  { const sans = page([-1, -1]); sans.vivres[F.VI_COEUR] = -1; assert.equal(coeurCache(sans), false); assert.doesNotMatch(panneauDe(sans), /pas en vue/); const tait = page([-1, -1]); tait.vivres = undefined; assert.equal(coeurCache(tait), false); assert.equal(coeurCache(page([-1, -1])), true); }
-  const rien = page([-1, -1], { vues: [] }); assert.equal(net(hud(rien).bandeau.panneau.condition), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange sur un seul flocon.', 'pas encore vue : c\'est vrai aussi');
+  { const sans = page([-1, -1]); sans.vivres[F.VI_COEUR] = -1; assert.equal(coeurCache(sans), false); assert.doesNotMatch(panneauDe(sans), /caché/); const tait = page([-1, -1]); tait.vivres = undefined; assert.equal(coeurCache(tait), false); assert.equal(coeurCache(page([-1, -1])), true); }
+  const rien = page([-1, -1], { vues: [] }); assert.equal(net(hud(rien).bandeau.panneau.condition), 'Prive-la de flocons, 6 s de suite. Son cœur est caché. Un seul flocon le nourrit.', 'pas encore vue : c\'est vrai aussi');
   // la barre du téléphone : deux lignes de vingt signes
   const bref = v => net(vifAuPortrait(v, { progres: 0, alerte: false, condition: '' }, {}, null).texte), t = bref(page([-1, -1])); assert.equal(bref(page([84, 60])), 'Le cœur d\'Azur mange sur un seul flocon'); assert.equal(t, 'Cœur d\'Azur caché, un seul flocon'); { let lignes = 1, l = 0; for (const mot of t.split(' ')) { if (l > 0 && l + 1 + mot.length > 20) { lignes++; l = mot.length; } else l += (l > 0 ? 1 : 0) + mot.length; } assert.ok(lignes <= 2, `${lignes} lignes`); }
-  const pourquoi = v => feuilleDe(v, { genre: 'rivale', org: 2, x: 70, y: 60 }, { notions: ['morsure'], u1: true }).pourquoi.map(net); assert.ok(pourquoi(page([-1, -1])).includes('Son cœur n\'est pas en vue.')); assert.ok(!pourquoi(page([84, 60])).some(k => /pas en vue/.test(k)));
+  const pourquoi = v => feuilleDe(v, { genre: 'rivale', org: 2, x: 70, y: 60 }, { notions: ['morsure'], u1: true }).pourquoi.map(net); assert.ok(pourquoi(page([-1, -1])).includes('Son cœur est caché.')); assert.ok(!pourquoi(page([84, 60])).some(k => /caché/.test(k)));
   // à ta merci, il n'y a plus de cœur à trouver : sa feuille ne parle que du choix
-  { const v = page([-1, -1]); for (let r = 0; r < F.SO_LIGNES; r++) if (v.souches[r * F.SO_LARGEUR + F.SO_NUMERO] === 2) v.souches[r * F.SO_LARGEUR + F.SO_ETAT] |= F.SO_A_MERCI; assert.ok(!pourquoi(v).some(k => /pas en vue/.test(k)), 'à ta merci'); }
+  { const v = page([-1, -1]); for (let r = 0; r < F.SO_LIGNES; r++) if (v.souches[r * F.SO_LARGEUR + F.SO_NUMERO] === 2) v.souches[r * F.SO_LARGEUR + F.SO_ETAT] |= F.SO_A_MERCI; assert.ok(!pourquoi(v).some(k => /caché/.test(k)), 'à ta merci'); }
 });
 test('232 d : ce qui se faisait sur le cercle se fait sur son corps : le toucher ouvre sa feuille, un glisser du corps la mord ; là où il était, le sol est le sol', () => {
   // son corps en arc : le milieu de ce qu'on voit d'elle, où le cercle se posait, est loin de ses autres cellules

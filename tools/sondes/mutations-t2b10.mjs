@@ -187,7 +187,7 @@ const MUTATIONS = [
   // 246 : une chose, une phrase
   ['D23', 'la barre du téléphone le dit avec d\'autres mots', AC, ': \'Le cœur d\\\'Azur mange sur un seul flocon\')', ': \'Azur mange un seul flocon\')', mange],
   ['D24', 'la barre dit qu\'elle a faim quand il reste peu', AC, ': \'Le cœur d\\\'Azur mange sur un seul flocon\')', ': \'Azur a faim\')', mange]   /* (253 d : la barre ne reçoit plus ce qui lui reste à manger) */,
-  ['D25', 'le panneau dit qu\'elle a faim quand il reste peu', AC, '${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', '${mange < 20 ? \'Azur a faim, et son cœur\' : cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', mange],
+  ['D25', 'le panneau dit qu\'elle a faim quand un seul flocon la nourrit', AC, ': \'Un seul flocon nourrit son cœur.\')', ': \'Azur a faim : un seul flocon nourrit son cœur.\')', mange],
   ['D26', 'la feuille de l\'endroit où elle va manger dit qu\'elle a faim', PX, '\'Elle vient manger ici.\'', '\'Elle a faim et vient manger ici.\'', mange],
   ['D27', 'la ligne du carnet dit qu\'elle a faim', AC, '\'Contre Azur, trois moyens. ', '\'Azur a faim. ', mange],
 ];

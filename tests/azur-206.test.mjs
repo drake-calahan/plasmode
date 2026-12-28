@@ -35,7 +35,7 @@ test('206 c et 244 : à la souris, sur elle et sur son signe, son nom et rien de
   const dit = (o, x = 84, y = 60) => net(pageDe(vue(o)).au(x, y));
   assert.equal(dit({ humeur: -10 }), 'Cœur d\'Azur.'); assert.equal(dit({ humeur: 3 }), 'Cœur d\'Azur.'); assert.equal(dit({ humeur: 0 }), 'Cœur d\'Azur.');
   const q = pageDe(vue({ humeur: -10 })), [o] = signe(q, 'coeurAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), 'Cœur d\'Azur.');
-  const cache = pageDe(vue({ coeur: [-1, -1], humeur: -10 })); assert.equal(cache.s.azur, null, '(232 d) plus aucun cercle au milieu d\'elle'); assert.equal(net(cache.au(84, 60)), 'Azur. Son cœur n\'est pas en vue.', '(232 d) dit sur son corps ; formes d\'avant : la même phrase sur un cercle en tirets (228 d), « Azur. Humeur − 10 envers toi. » avant elle');
+  const cache = pageDe(vue({ coeur: [-1, -1], humeur: -10 })); assert.equal(cache.s.azur, null, '(232 d) plus aucun cercle au milieu d\'elle'); assert.equal(net(cache.au(84, 60)), 'Azur. Son cœur est caché.', '(232 d) dit sur son corps ; formes d\'avant : la même phrase sur un cercle en tirets (228 d), « Azur. Humeur − 10 envers toi. » avant elle');
 });
 test('204 c, 241 c : « Azur vient manger ici » est à la souris, sur son épingle bleue, là où elle va, avec quoi faire', () => {
   const ICI = [2, G.appelGisement, 60, 40, 0, -1], q = pageDe(vue({ faim: 1, annonces: [ICI] })), [o] = signe(q, 'ordreAzur'); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte, o.wx, o.wy], ['epingle', BLEU, true, null, 60, 40], '(décision 241 c) forme d\'avant : une goutte pleine dans un losange, le même ordre d\'elle sous un autre dessin');

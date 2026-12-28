@@ -5,7 +5,7 @@ import { redite } from './rencontres.js';
 
 /**
  * Le carnet `c` (celui d'avecAnnonces), qui sait attendre : `attendre(oui, t)` arrête son temps à l'instant `t`, ou le reprend. Ce qu'il reçoit pendant l'attente lui
- * arrive au temps où il s'est arrêté : rien n'y naît, rien n'y finit.
+ * arrive au temps où il s'est arrêté : rien n'y naît, rien n'y finit. (T2b-2, décision 260 a, 6) À la reprise, ce qui attendait se relit (carnet.js, `reprendre`) : trop vieux, il ne sort pas.
  */
 export function avecAttente(c) {
   let depuis = null, perdu = 0;   // l'instant de l'arrêt (null : il court) ; les secondes d'attente déjà passées
@@ -19,7 +19,7 @@ export function avecAttente(c) {
     ligne: () => c.ligne(),
     attendre(oui, t) {
       if (oui === (depuis !== null)) return;
-      if (oui) depuis = t; else { perdu += Math.max(0, t - depuis); depuis = null; }
+      if (oui) depuis = t; else { perdu += Math.max(0, t - depuis); depuis = null; c.reprendre?.(dessous(t)); }
     },
   });
 }
@@ -35,7 +35,7 @@ export function ligneDuBas(carnet, bulle, t, feuille = false, arret = false) {
   if (carnet === null) return null;
   const dite = carnet.ligne(), tue = bulle !== null ? !redite(bulle, dite) : feuille && dite?.presse !== true;
   carnet.attendre(tue || arret, t);
-  return bulle !== null || feuille ? null : dite;
+  return bulle !== null || feuille ? null : carnet.ligne();   // relue : la reprise a pu la taire
 }
 
 /** La bulle de la première fois des ciseaux (premieres.js) : elle dit la coupe et le geste, comme la ligne qui presse. */

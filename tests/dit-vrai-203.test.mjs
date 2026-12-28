@@ -115,7 +115,7 @@ const vivres = trames => { const s = creerSuiviVivres(); return trames.map(([tic
 // (refondu, décision 253 d. Forme d'avant : le sucre écrit montait sous les mêmes flocons, et la condition disait pourquoi six secondes, « Azur couvre plus de sucre : encore 672 S ». Le nombre a quitté
 // l'objectif : rien n'y monte plus sans un mot. Ce que l'essai gardait reste : un flocon gagné ou retrouvé se dit, à la même place, au panneau et au téléphone ; le compte qui court passe avant)
 test('203-4 : un flocon gagné ou retrouvé se dit six secondes, à la même place, au panneau et au téléphone ; couvrir plus de sucre ne change rien à l\'état', () => {
-  const PRIVE = 'Prive-la de flocons, 6 s de suite. ', SEUL = [`${PRIVE}Son cœur mange sur un seul flocon.`, false, 'Le cœur d\'Azur mange sur un seul flocon', false], ENCORE = 'Son cœur a un flocon de plus : 2 en tout', NOUVEAU = 'Son cœur mange de nouveau';
+  const PRIVE = 'Prive-la de flocons, 6 s de suite. ', SEUL = [`${PRIVE}Un seul flocon nourrit son cœur.`, false, 'Le cœur d\'Azur mange sur un seul flocon', false], ENCORE = 'Son cœur a un flocon de plus : 2 en tout', NOUVEAU = 'Son cœur mange de nouveau';
   // (décision 253 d, après les images : au téléphone, sans titre au-dessus, la phrase nomme Azur)
   const ENCORE_BREF = 'Azur a un flocon de plus : 2 en tout', NOUVEAU_BREF = 'Le cœur d\'Azur mange de nouveau';
   assert.deepEqual(vivres([[300, 620, A], [310, 672, A], [369, 668, A], [370, 667, A]]), [SEUL, SEUL, SEUL, SEUL]);

@@ -94,7 +94,7 @@ test('245 (c) : au téléphone du dédale, le panneau du revenu prend la hauteur
   }
   // l'acte I et le paysage : sa place d'avant
   assert.equal(revenuMonte(place([390, 844], false)), false); assert.equal(revenuMonte(place([1400, 966])), false); assert.equal(revenuMonte(disposition(369, 905, { j2: true, u1: true, portraitU1: true })), false, 'Carmin n\'a pas de barre : la ligne n\'est pas sous les boutons');
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /dite = ligneDuBas\(carnet, bulleVue, temps, acteII && \(\(!!etat\.feuille && !\(etat\.feuille\.genre === 'bilan' && revenuMonte\(d\)\)\) \|\| !!etat\.question\)\)/);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /dite = ligneDuBas\(carnet, bulleVue, temps, acteII && \(\(!!etat\.feuille && !\(etat\.feuille\.genre === 'bilan' && revenuMonte\(d\)\)\) \|\| !!etat\.question\), arrete\(etat\)\)/);   // (réuni avec T3-3, 250 d : la page dit l'arrêt ; forme d'avant : sans « arrete(etat) »)
 });
 
 // ---------------------------------------------------------------- son cœur sous un bouton

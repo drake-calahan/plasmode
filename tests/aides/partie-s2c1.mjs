@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { creerControle } from '../../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../../src/interface/camera.js';
-import { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, retirerJoueur, mondeDe } from '../../src/jeu/partie.js';
 import { creerLecteur, OR_DABORD, OR_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, JE_LIBRES, VIDE } from '../../src/interface/lecteur-trame.js';
 
 const lire = chemin => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'));
@@ -14,7 +14,7 @@ export function bancPartie({ lieu = 'contact', graine = 1, journal = null, tic =
   const P = creerPartie(source, { graine, journal: journal === null ? [] : lire(`../donnees/${journal}.json`).journal });
   const camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }), lecteur = creerLecteur(), soumis = [];
   redimensionner(camera, 823, 707); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
-  const ctl = creerControle({ camera, notions, priorite: true, soumettre: c => { soumis.push(c); soumettreJoueur(P, c); } });
+  const ctl = creerControle({ camera, notions, priorite: true, soumettre: c => { soumis.push(c); soumettreJoueur(P, c); }, retirer: c => retirerJoueur(P, c) });
   let t = 1000, tampon = null;
   const lireTrame = () => { const f = prendreTrame(P); if (tampon !== null) rendreTrame(P, tampon); tampon = f.buffer; b.vue = lecteur.lire(tampon); ctl.trame(b.vue); };
   const b = {

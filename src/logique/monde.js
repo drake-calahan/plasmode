@@ -318,6 +318,20 @@ export function soumettre(monde, commande) {
 }
 
 /**
+ * (défaut 4 de T2b-2) Ôte de la file la dernière commande égale à `commande`, soumise et pas encore jouée ; rend vrai si elle y était. Un ordre
+ * repris avant son tic n'a jamais existé : la partie d'après est, à l'octet, celle où il n'a pas été donné. Ne lève jamais.
+ */
+export function retirerCommande(monde, commande) {
+  const voulue = JSON.stringify(donneesSimples(commande)), attente = monde.attente;
+  for (let k = attente.length - 1; k >= 0; k--) {
+    if (JSON.stringify(attente[k]) !== voulue) continue;
+    attente.splice(k, 1); suivreFile(monde);
+    return true;
+  }
+  return false;
+}
+
+/**
  * Copie d'une commande en données simples : chaque champ propre et énumérable qui est une chaîne, un booléen ou un
  * nombre fini est gardé ; tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève)
  * devient null, que l'exécuteur refuse comme une valeur invalide. Une clé « __proto__ » est ignorée. Seule exception, le champ

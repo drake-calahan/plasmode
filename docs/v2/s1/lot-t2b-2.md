@@ -1,6 +1,6 @@
 # Lot T2b-2 : le nouveau lieu de Premier contact, et l'Objectif qui dit l'état d'Azur (décisions 252 et 253, cahier du J3)
 
-*Le § 4, la règle du jugement, a été écrit et poussé avant d'ouvrir les graines 901 à 1100. Le § 5 dit ce qu'elles ont donné : une borne casse, la Lame. Le lot ne sort pas sans une décision neuve.*
+*Le § 4, la règle du jugement, a été écrit et poussé avant d'ouvrir les graines 901 à 1100. Le § 5 dit ce qu'elles ont donné : **une borne est manquée, la Lame**. Le lieu sort quand même, par la décision 255 (a) : il vaut mieux que celui qui est en ligne sur chaque ligne où un plan suffisait. La borne n'est ni baissée ni relue.*
 
 En ligne, tout gagne : le plan complet 100 fois sur 100, attaquer 81 fois, prendre les flocons 81 fois. Aucun choix ne compte. Ici, deux nombres changent, et l'écran dit où en est Azur.
 
@@ -15,7 +15,7 @@ En ligne, tout gagne : le plan complet 100 fois sur 100, attaquer 81 fois, prend
 | la barre montrait ce qu'Azur avait mangé : aux trois quarts pleine, elle se lisait « j'ai presque gagné » | elle montre la victoire : vide tant que son cœur mange, puis les secondes tenues sur 6 | 253 d |
 | « Azur couvre plus de sucre » | la phrase part ; un flocon de plus se dit « Son cœur a un flocon de plus : 3 en tout » | 253 d |
 
-- « Il ne lui reste » ne se dit que si elle en a eu plus d'un. Au départ : « Son cœur mange sur un seul flocon. »
+- « Il ne lui reste » ne se dit que si elle en a eu plus d'un. Au départ : « Un seul flocon nourrit son cœur. »
 - Un flocon n'est perdu pour elle qu'après 3 s sans y manger. Au bord d'un flocon disputé, une cellule de son bras meurt et repousse deux fois par seconde ; le compte clignotait, et « Son cœur a un flocon de plus » avec lui, six fois en une minute (graine 2).
 - « Jusqu'à 0:00 » : ce qui lui reste, lu toutes les 10 s, au débit médian de la dernière minute, la mène à la fin, deux lectures de suite. Pas avant 2:00. La phrase reste jusqu'à ce qu'elle perde un flocon.
 - Le toucher d'un flocon dit toujours son sucre.
@@ -82,6 +82,8 @@ Celui qui lit l'état (`ordres` avec l'état) relit la phrase du panneau par le 
 
 **Une borne casse : la Lame.** Sans elle, `complet` perd 28 parties de plus et en gagne 11 : 17 d'écart, il en fallait 20. Les dix-huit autres bornes tiennent. D'après le § 4, rien ne sort sans une décision neuve, et aucun nombre n'a changé après la lecture.
 
+**La décision neuve est 255** (§ 0.137 du cahier) : le lieu sort, la borne est écrite « manquée », 1101 à 1300 ne servent pas à la repasser. Le lot T2b-21, « couper compte », cherche comment la Lame paiera ; il sera jugé sur la même borne, 20 parties d'écart sur 200.
+
 Lu une fois, le 27/12, sur la tête `e67c195a` : 7 200 parties, aucune rejouée. Issues partie par partie : `releves/t2b2-jugement.jsonl`.
 
 | sur 200 | lieu d'avant (108 / 40) | lieu livré (24 / 65) | borne |
@@ -123,10 +125,54 @@ Lu une fois, le 27/12, sur la tête `e67c195a` : 7 200 parties, aucune rejouée.
   **J2-38 : 10 sur 10** (`releves/t2b2-j2-38.jsonl`). **Réserve : cette forme a été choisie en regardant les graines du critère, 1 à 10.** Ailleurs, il gagne 10 parties sur 16 (graines 501 à 516). Le Scripté vaut donc 6 parties sur 10 sur ce lieu, pas 10. J2-38 est ici un témoin de non-régression, pas une mesure de difficulté ; le registre des livraisons le dit.
 - **L'automate à l'écran** joue la même politique avec des gestes bruités : 7 parties sur 10 avec la première forme, 8 sur 10 quand il mord à 32 cases du cœur au lieu de 20. Le garde-fou de J2-36 est à 8.
 - **Les parties d'avant se rejouent sur le lieu d'avant.** Le lieu seul faisait échouer une centaine d'essais, presque tous des parties de joueurs et des relevés rejoués tic par tic. `avant253` (`tools/moteurs/lieux-s1.js`) et `tests/aides/contact-avant-253.mjs` leur rendent 108 et 40 S. Le lieu livré reste gardé par le Scripté, les campagnes, la page, l'arène à l'écran, la relivraison et le cœur à la merci, rejoué sur lui (graine 12).
-- **Le centre n'est plus une odeur riche** : à 312 S, il sent comme les autres. Au premier regard, rien ne le désigne plus. L'essai J2-52 le dit.
+- **Le centre n'est plus une odeur riche** : à 312 S, il sent comme les autres. Au premier regard, rien ne le désigne plus. L'essai J2-52 le dit. Il ne se nomme donc plus « le flocon riche », mais « le flocon du milieu » (§ 8).
 - **Les bornes de 191 (d) tombées** (253 c) : `vivres` 120 au moins, `trancher` et `assaut` 100 au moins, l'écran 19 sur 20 et 68 sur 80. Les essais qui relisent d'anciens relevés les gardent : ils parlent du lieu d'avant.
 
 ## 7. Essais et mutations
 
 - `tests/etat-azur-253.test.mjs`, l'état dit et la barre, vus échouer avant le code ; `tests/sondes-t2b2.test.mjs` ; « décision 253 » dans `tests/scriptes.test.mjs`.
-- `tools/sondes/mutations-t2b2.mjs` : 34 sur 34 prises (`releves/t2b2-mutations.jsonl`), dont trois neuves sur les phrases du téléphone. Une survivait d'abord, le débit le plus fort pris au lieu de la médiane : son essai est resserré. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), sept refaites (162 E3 et E4 ; 163b H5, H7 et H10 ; t2b5 F3 ; s2c2 V11).
+- `tools/sondes/mutations-t2b2.mjs` : 36 sur 36 prises (`releves/t2b2-mutations.jsonl`), dont trois neuves sur les phrases du téléphone et deux sur les phrases courtes du § 8. Une survivait d'abord, le débit le plus fort pris au lieu de la médiane : son essai est resserré. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), sept refaites (162 E3 et E4 ; 163b H5, H7 et H10 ; t2b5 F3 ; s2c2 V11).
+
+## 8. La réunion avec T3-3, T2b-19 et T2b-17 (décision 255 d)
+
+- **Les mots.** Dix-sept fichiers se heurtaient, presque tous au même endroit : l'Objectif. T2b-19 y écrivait « 216 de sucre », pour qu'on ne lise plus des secondes. Il dit maintenant l'état d'Azur, sans sucre : la confusion part avec le nombre. Partout ailleurs, les mots de T2b-19 et de T3-3 restent.
+- **Un défaut réparé.** La base réunie (`78603683`) avait perdu un import : en pause, choisir un réglage plantait la page (« REGLAGE_TENU is not defined »). `tests/doigt-240.test.mjs` l'a vu. Aucun autre nom n'a disparu.
+- **« Flocon du milieu ».** Le centre n'étant plus riche, il se nommait « de gauche », et celui du départ « tout à gauche ». Un flocon à dix cases au plus du centre de la boîte, en largeur et en hauteur, est « du milieu » s'il est seul à y être, et ne compte plus pour le côté des autres.
+
+| lieu | ce qui change de nom |
+|---|---|
+| Premier contact | celui du centre : « Flocon du milieu » ; celui du départ : « Flocon de gauche » (« tout à gauche » avant) |
+| L'éveil, Le dédale | celui du départ : « Flocon du milieu » (« de départ » avant) |
+| Le détour, La lampe, Carmin | rien |
+
+  Dans chaque lieu, deux flocons n'ont jamais le même nom (`tests/noms-flocon-t33.test.mjs`).
+
+- **Les bornes tiennent encore.** T2b-17 change la règle de [Relier] ; l'outil a donc rejoué les graines 501 à 600 sur la page réunie (1 800 parties, `releves/t2b2-rejeu.jsonl`). Toutes les bornes de la répétition tiennent, et la Lame passe les 9 d'écart demandés :
+
+| au tri, 501 à 600 | avant la réunion | réunie |
+|---|---|---|
+| `complet` | 89 | 91 |
+| `complet` contre sans la Lame | + 17 − 4, soit 13 | + 15 − 3, soit 12 |
+| sans le cœur, sans la seconde prise | 41, 58 | 41, 61 |
+| un plan qui suit : `vivres`, `trancher`, `assaut` | 48, 27, 47 | 48, 27, 43 |
+| `ordres`, qui lit l'état | 65 | 65 |
+| les quatre façons d'attendre | 2, 6, 2, 10 | 2, 6, 2, 10 |
+
+- **366 parties sur 1 800 ne sont plus les mêmes, et ce n'est pas [Relier].** Elles sont toutes à des plans qui poussent. Pour pousser, le joueur touche la goutte de son épingle. Avant, quand deux cibles se touchaient, la loupe s'ouvrait d'abord ; T2b-17 ouvre la feuille du premier coup (240 c). La Poussée ne part plus au même moment, et la suite de la partie change. Avec la seule règle d'avant remise dans `src/interface/selection.js`, 12 parties rejouées sur 12, prises dans les six plans, redeviennent celles d'avant. L'issue change 52 fois : 26 gagnées, 26 perdues.
+- **J2-38 : 10 sur 10** sur la page réunie.
+- **La suite entière** au banc : 5 353 essais verts. Restent les six dettes connues, et deux essais qui lisaient le code dans sa forme d'avant la réunion (`pause-t33`, `boutons-245`), remis à sa forme.
+- **Mutations** : les 66 que la réunion et les phrases courtes touchent sont prises (`releves/t2b2-mutations-reunion.jsonl`) ; les 88 tables retrouvent leurs motifs.
+- **Un seul flocon : des phrases plus courtes.** Les premières formes de 253 (d) prenaient une ligne de plus qu'avant 251 (« encore 216 S »). Lignes mesurées dans la vraie boîte du panneau, à 1400 et à 823 :
+
+| ce que dit le panneau, après « Prive-la de flocons, 6 s de suite. » | 1400 | 823 |
+|---|---|---|
+| avant 251 : « Son cœur mange : encore 216 S. » | 3 | 2 |
+| première forme : « Son cœur mange sur un seul flocon. » | 3 | **3** |
+| gardée : « Un seul flocon nourrit son cœur. » | 3 | 2 |
+| « Il ne lui reste qu'un flocon. », gardée | 3 | 2 |
+| avant 251, caché : « Son cœur n'est pas en vue. Il mange : encore 216 S. » | 3 | 3 |
+| premières formes : « Son cœur n'est pas en vue. Il mange sur un seul flocon. », « … Il ne lui reste qu'un flocon. » | **4** | 3 |
+| gardées : « Son cœur est caché. Un seul flocon le nourrit. », « … Il ne lui reste qu'un flocon. » | 3 | 3 |
+
+  Plus aucune phrase n'ajoute de ligne à ce qu'il y avait. À 823, caché, aucune forme essayée ne tient en deux lignes.
+- **« Son cœur est caché. »** remplace « Son cœur n'est pas en vue. » partout où il se dit : au panneau, sur la feuille d'Azur, sur son corps (246, une chose, une phrase). La barre du téléphone disait déjà « caché ».
