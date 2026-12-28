@@ -81,7 +81,8 @@ test('209-2, vraie partie : Premier contact, graine 1302, où [Cœur] sortait à
 });
 
 test('209 : les lignes de [Tenir] et de [D\'abord] gardent leur place : le masque gardé avec une sauvegarde d\'avant dit toujours la même chose des autres ; celle de [Cœur] aussi', () => {
-  assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord', 'lever', 'lame']);
+  // (refondu, lot T3-5, décision 261 b et f : deux lignes neuves, à la fin, le masque gardé dit la même chose des autres. Forme d'avant : huit lignes, « lame » la dernière)
+  assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord', 'lever', 'lame', 'arrete', 'attend']);
   // une sauvegarde d'avant, où [Tenir] (bit 3) a été dit : la Route (bit 4) parle encore ; où la Route a été dite : elle se tait
   assert.equal(lire(creerPropositions({ notions: TOUT, vues: 1 << 3 }), roche(), 2)[1], 'route');
   assert.ok(lire(creerPropositions({ notions: TOUT, vues: 1 << 4 }), roche(), 20).every(x => x === null));

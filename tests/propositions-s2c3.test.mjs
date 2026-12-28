@@ -51,7 +51,8 @@ const SANS = Object.freeze({ etrangers: [] }), AVEC = Object.freeze({ etrangers:
 const DEMANDE = Object.freeze({ cible: 2, x: 72, y: 57 });
 const propose = (b, etat = {}) => { const p = proposer(b.vue, etat, { notions: TOUT }); return p === null ? null : p.id; };
 
-test('161 h, 168 e, 209-3 : la table porte huit lignes, chacune sa case (ou son bouton) et son texte, mot pour mot', () => {
+// (refondu, lot T3-5, décision 261 b et f : dix lignes, « arrete » et « attend », chacune son bouton. Forme d'avant : huit lignes)
+test('161 h, 168 e, 209-3, 261 : la table porte dix lignes, chacune sa case (ou son bouton) et son texte, mot pour mot', () => {
   const textes = Object.fromEntries(PROPOSITIONS.map(p => [p.id, p.texte && nue(p.texte)]));
   assert.deepEqual(textes, {
     mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre · 1 Appel', coeur: null,   // (décision 209, lot T2b-6, comme [Tenir]. Forme d'avant : 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit')
@@ -59,12 +60,14 @@ test('161 h, 168 e, 209-3 : la table porte huit lignes, chacune sa case (ou son 
     route: 'La Route est un Appel qui passe par où tu veux',
     lever: 'Ce bras tient : lève l\'épingle',   // (décision 209-3)
     lame: 'Coupe ici : son cœur ne mangera plus · 1 Appel',   // (décision 221 b, lot T2b-10)
+    arrete: 'Ton cœur s\'arrête ici', attend: 'Ton cœur attend ton corps : appelle-le ici · 1 Appel',   // (lot T3-5, décision 261 f et b)
     dabord: null });   // (décision 209, lot T2b-6, comme [Tenir]. Forme d'avant : 'Tes bras se partagent : dis lequel passe d\'abord')
   // (décision 192 c, T2b-1b : une Route tenue ne change l'issue d'aucun des trois lieux, docs/v2/s1/releves/t2b1b-fourche-*.jsonl ; l'écran n'en fait plus une
   // stratégie. Forme d'avant : route: 'La roche allonge le chemin : trace-le toi-même')
   for (const p of PROPOSITIONS) {
     if (p.id === 'mordre') { assert.equal(p.ordre, null); assert.equal(p.bouton, 'mordre'); assert.equal(p.notion, 'morsure'); continue; }
     if (p.id === 'lever') { assert.deepEqual([p.ordre, p.bouton, p.notion], [null, 'lever', 'tenir']); continue; }
+    if (p.id === 'arrete' || p.id === 'attend') { assert.deepEqual([p.ordre, p.bouton, p.notion], [null, p.id === 'arrete' ? 'repartir' : 'appelCorps', 'deplacerCoeur']); continue; }
     if (p.id === 'lame') { assert.deepEqual([p.ordre, p.bouton, p.notion], ['lame', null, 'coupe']); assert.ok(casesBarre(['appel', 'coupe']).some(c => (c.nom ?? c) === 'lame'), 'sa case est dans la barre'); continue; }
     const c = CASES.find(x => x.nom === p.ordre); assert.ok(c, `${p.id} : sa case`); assert.equal(p.notion, c.notion, `${p.id} : la notion de sa case`);
   }

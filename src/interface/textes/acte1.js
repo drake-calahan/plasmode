@@ -40,7 +40,7 @@ export const BOUTONS = gele({
   appelFlocon: 'Appel au flocon',   // (décision 163 b) un flocon qu'elle couvre
   appelCoeur: 'Appel au cœur',   // (décision 212 a) il suit son cœur
   // (décision 164 b) l'aperçu d'une Morsure que le corps ne peut pas mener d'ici : l'Appel d'abord, la Morsure voulue ensuite
-  appelJusquici: 'Appel jusqu\'ici', mordreQuandMeme: 'Mordre quand même', mordre: 'Mordre',
+  appelJusquici: 'Appel jusqu\'ici', repartir: 'Repartir', appelCorps: 'Appel ici', mordreQuandMeme: 'Mordre quand même', mordre: 'Mordre',
   remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
