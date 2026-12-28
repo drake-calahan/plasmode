@@ -9,6 +9,7 @@
 //     libres   ses Appels libres au tic de l'annonce ; touches : ce que l'écran répond à son toucher, [tic, raison], 0 si la Lame part ; refus : la Lame est partie et le jeu l'a refusée ;
 //     vise     ce que la coupe annoncée séparerait de son cœur, au tic de l'annonce : 'colonie', 'flocon', 'pont' (deux des siens ou plus d'un coup), 'rien' (un bras qui ne tient rien), et combien de cellules ;
 //     perdues  de combien baissent ses cellules reliées au cœur dans les trois pouls qui suivent (au plus bas) ; stock : de même pour le P que l'Objectif compte ;
+//   approches : ses Appels d'approche (263 b), [tic, x, y, 1 s'il est déplacé, ses Appels libres ensuite, à combien de cases du joueur] ;
 //   raids : les siens, [tic, issue] ; ruptures : par cause, [combien de tics avec rupture, cellules reliées perdues au tic même] ;
 //   enDeux : une par fois où une colonie qu'il touche sort du corps que l'Objectif compte, [colonie, tic, tic du retour ou 0, cause] : 'coupe', la sienne à elle ; 'contact', usée ; 'faim', un arc sans sucre ;
 //     'mort', aucun arc rompu, des cellules mortes ; seconds : les tics où un second cœur lui naît dans une part coupée ;
@@ -24,7 +25,7 @@ const P34 = T34.PLACE;
 /** Les places essayées, en nombres : celle du lot T3-4, et Carmin plus près d'un ou deux de ses flocons de côté. */
 export const PLACES = Object.freeze({ A: P34, mi: { ...P34, 5: { x: 76, y: 35 }, 6: { x: 76, y: 79 } }, unseul: { ...P34, 5: { x: 72, y: 40 } }, proches: { ...P34, 5: { x: 72, y: 40 }, 6: { x: 72, y: 74 } }, unmi: { ...P34, 5: { x: 76, y: 35 } } });
 /** Ce qui la fait agir plus tôt, une grandeur à la fois : ses Appels (`j4`, `j5`), sa Curiosité, ses cellules de départ, et les règles d'Azur pour ses Appels (rustines-t34.mjs). */
-export const PLUS = Object.freeze({ parfaite: { parfaite: 1 }, seul: { seul: 1 }, j4: { jetons: 4 }, j5: { jetons: 5 }, eveil2: { eveil: 2 }, goutte60: { goutte: 60 }, ecarts: { ecarts: 1 }, garde: { garde: 1 }, prix10: { prix: 10 }, prix5: { prix: 5 }, prix0: { prix: 0 }, delai400: { delai: 400 }, delai600: { delai: 600 }, rendue: { rendue: 1 }, eveil0: { eveil: 0 }, pres2: { avance: 2 }, pres3: { avance: 3 }, pres5: { avance: 5 }, pres10: { avance: 10 }, conduite: { conduite: 1 },
+export const PLUS = Object.freeze({ parfaite: { parfaite: 1 }, seul: { seul: 1 }, j4: { jetons: 4 }, j5: { jetons: 5 }, eveil2: { eveil: 2 }, goutte60: { goutte: 60 }, ecarts: { ecarts: 1 }, garde: { garde: 1 }, approche: { approche: 1 }, prix10: { prix: 10 }, prix5: { prix: 5 }, prix0: { prix: 0 }, delai400: { delai: 400 }, delai600: { delai: 600 }, rendue: { rendue: 1 }, eveil0: { eveil: 0 }, pres2: { avance: 2 }, pres3: { avance: 3 }, pres5: { avance: 5 }, pres10: { avance: 10 }, conduite: { conduite: 1 },
   c2: { 8: { x: 36, y: 98 } } });   // (c2 : la colonie du bas, dix cases plus près du joueur)
 /** Une place par son nom : `mi`, `mi+parfaite`, `mi+ecarts+garde` ; null si elle n'est pas connue. */
 export function placeDe(nom) {
@@ -73,7 +74,7 @@ export function lirePartie(joueur, place, jeu, graine, { duree = null } = {}) {
   try { r = T34.jouer(joueur, 'course', graine, { jeu, duree, voirChaque }); } finally { if (deja === undefined) delete process.env.PLACES; else process.env.PLACES = deja; }
   for (const c of coupes) { c.touches = r.pares.filter(q => q[0] >= c.t - 1 && q[0] <= (c.issue ?? c.fin)); c.perdues = c.n0 - c.bas; c.stock = r1(c.s0 - c.basS); for (const k of ['n0', 'bas', 's0', 'basS', 'lame', 'fin']) delete c[k]; }
   const but = p.but ?? 100, n = r.n ?? [0, 0];
-  return { place, joueur, jeu, graine, gagne: r.stock >= but && Math.min(...n) >= 60 ? 1 : 0, stock: r1(r.stock), n: n.map(r1), tic: r.tic, prises: r.prises, corps: r.corps, coupes, raids: r.raids, ruptures: Object.fromEntries(Object.entries(ruptures).map(([k, v]) => [k, v.slice(0, 2)])), couds: r.couds, ...(r.regard === undefined ? {} : { regard: r.regard }), enDeux, seconds, fil, empreinte: r.empreinte };
+  return { place, joueur, jeu, graine, gagne: r.stock >= but && Math.min(...n) >= 60 ? 1 : 0, stock: r1(r.stock), n: n.map(r1), tic: r.tic, prises: r.prises, corps: r.corps, coupes, approches: globalThis.T34?.approches ?? [], raids: r.raids, ruptures: Object.fromEntries(Object.entries(ruptures).map(([k, v]) => [k, v.slice(0, 2)])), couds: r.couds, ...(r.regard === undefined ? {} : { regard: r.regard }), enDeux, seconds, fil, empreinte: r.empreinte };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
