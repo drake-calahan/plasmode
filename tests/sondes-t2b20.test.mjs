@@ -56,3 +56,10 @@ test('260 (e) : le sol à côté d\'une épingle à toi se perd moins souvent ; 
   const S = releve('t2b20-sol'), perdu = (r, p, e) => { const q = S.find(l => l.regle === r && l.pres === p && l.ecart === e); return q.coups[0] / q.n; }; for (const e of [0, 8]) assert.ok(perdu('apres', 'epingle', e) < 0.8 * perdu('avant', 'epingle', e), `${e} px`);
   const M = releve('t2b20-marge'); assert.deepEqual(M.filter(l => l.regle === 'apres' && l.distance > 4 && l.agissent > 0), []); assert.ok(M.some(l => l.regle === 'avant' && l.distance >= 10 && l.agissent > 0));
 });
+test('260 (e), le compte de bout en bout : sur les mêmes images, la feuille du fil d\'Azur s\'ouvre en un ou deux touchers aussi souvent qu\'avant, à deux pour mille près ; la loupe ne perd aucun toucher de plus', () => {
+  const D = releve('t2b20-deux'), de = (r, l) => D.find(q => q.regle === r && q.geste === l.geste && q.largeur === l.largeur && q.ecart === l.ecart); assert.equal(D.filter(l => l.regle === 'apres').length, 24);
+  for (const a of D.filter(l => l.regle === 'apres')) {
+    const b = de('avant', a), nom = `${a.geste}, ${a.largeur} px, à ${a.ecart} px près`; assert.equal(a.n, b.n, nom); assert.equal(a.coups.reduce((x, y) => x + y, 0), a.n, nom);
+    assert.ok((a.coups[1] + a.coups[2]) / a.n > (b.coups[1] + b.coups[2]) / b.n - 0.002, nom); assert.ok(a.coups[0] <= b.coups[0], nom);
+  }
+});
