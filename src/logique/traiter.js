@@ -18,6 +18,8 @@
 // (décision 210 : 210-1 ne vaut que pour la pression), et le compte de la pression, s'il y en a un, perd le sien.
 // Le siège sans brèche (sprint S1, docs/v2/s1/SPEC.md § 2.9) : dans un lieu dont l'objectif donne `siege` « sansBreche »,
 // la brèche n'est plus une condition (siegeOuvert) ; « breche », ou sans donnée, la phrase d'avant vaut.
+// La merci tient parole (décision 260 d, lot T2b-23) : un cœur de rivale que la pression du joueur tuerait à ce pas se rend au lieu de mourir, à sa merci tout de suite, quel que soit le compte
+// (seRend) ; et tant qu'il est à sa merci, sa cellule ne perd rien au contact (garder), dès le pas qui l'y met. Seulement là où le joueur pourrait choisir (choixOuvert), pour un cœur qui compte.
 // Fin (finirMercis, étape 3 du tic, effets datés du lieu) : une merci dont la fin est venue (tic ≥ fin) est levée sans
 // traitement (merciLeve { coeur, org, attaquant }, ligne libérée, compte 0) ; une ligne dont le cœur est mort (rang −1 :
 // tuerCoeur, coeur.js, tient le rang des lignes quand un cœur quitte coeurs[]) ou dont l'organisme n'a plus de cellule
@@ -42,7 +44,7 @@ import { publier, retirer, ouverte } from './monde.js';
 import { changerHumeur } from './humeur.js';
 import { leverEpingle, TYPE_MORSURE } from './intention.js';
 import { retirerFaims } from './coups.js';
-import { refuser } from './commandes.js';
+import { refuser, notionOuverte } from './commandes.js';
 import { GENRES_INTENTION } from './trame-format.js';
 
 /** Les constantes de la merci (§ 3.10.6) : pas de contact de suite pour la merci, durée de la merci (tics), richesse du lysat. */
@@ -134,6 +136,18 @@ export function assiegee(monde, org, revele = null, coeur = -1) {
   return true;
 }
 
+/** (Décision 260 d) Le joueur pourrait-il traiter `org` s'il l'avait à sa merci ? La notion ouverte, et un acte encore permis. */
+function choixOuvert(monde, org) { return notionOuverte(monde, 'traiter') && (acteOuvert(monde, 'devorer') || (acteOuvert(monde, 'epargner') && org.etatJ2.epargnee !== true)); }
+/** (Décision 260 d) La perte de ce pas (T.cDm, contact.js) tuerait-elle le cœur `c` de la rivale `q`, que le joueur `o` presse et pourrait traiter ? */
+function seRend(monde, o, q, c) {
+  const dm = monde.travail.cDm[c]; return o.joueur && !q.joueur && dm > 0 && monde.m[c] - dm <= q.P.mMort && choixOuvert(monde, q);
+}
+/** (Décision 260 d) Le cœur `c` de la rivale `q`, à la merci du joueur `o`, attend son choix : sa cellule ne perd rien à ce pas, et l'écran (champ 21) n'annonce pas sa mort. */
+function garder(monde, o, q, c) {
+  const T = monde.travail; if (!o.joueur || q.joueur || !(T.cDm[c] > 0) || !choixOuvert(monde, q)) return;
+  T.cDm[c] = 0; monde.contactN[c] = 255;
+}
+
 /**
  * La merci, au pas de contact (tic ≡ 1), sur l'état figé de la phase 1 : T.cF (F_i), T.cK (k_i), T.soucheDe, la tenue
  * T.contactTenue (R_j) ; `sansK` : 1 si f_ij = F_i (repli de la décision 43), 0 si f_ij = F_i/k_i. Voir l'en-tête.
@@ -175,11 +189,12 @@ export function evaluerMercis(monde, sansK) {
         }
         // décision 86 (a) : le siège — ouvert (la brèche coupée, ou « sansBreche »), le pas compte pour le joueur si la
         // souche visée est assiégée
+        const rendu = presse === 1 && seRend(monde, O[o], O[q], c) ? MERCI.pas : 0;   // (260 d)
         const siege = presse === 0 && compte && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q], null, c) ? 1 : 0;
         presse |= siege;
         const a = ligne(M, q, h, o);
         // à merci : le contact continue, la merci court jusqu'à sa fin ; celle d'une rivale sur le joueur tombe sans pression
-        if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); continue; }
+        if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); garder(monde, O[o], O[q], c); continue; }
         if (presse === 0) { if (a >= 0) redescendre(monde, a, compte); continue; }
         let l = null;
         if (a >= 0) l = M[a];
@@ -187,8 +202,8 @@ export function evaluerMercis(monde, sansK) {
           for (let b = 0; b < M.length; b++) if (M[b].org === 0) { l = M[b]; l.org = q; l.coeur = h; l.attaquant = o; l.fin = -1; l.compte = 0; l.siege = 0; break; }
           if (l === null) continue;
         }
-        l.compte++; l.siege += siege; l.redescend = 0;
-        if (l.compte >= MERCI.pas) { l.fin = tic + MERCI.duree; publier(monde, 'coeurAMerci', { coeur: h, org: q, attaquant: o }); }
+        l.compte = l.compte + 1 > rendu ? l.compte + 1 : rendu; l.siege += siege; l.redescend = 0;
+        if (l.compte >= MERCI.pas) { garder(monde, O[o], O[q], c); l.fin = tic + MERCI.duree; publier(monde, 'coeurAMerci', { coeur: h, org: q, attaquant: o }); }
       }
     }
   }
