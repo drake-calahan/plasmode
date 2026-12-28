@@ -29,7 +29,8 @@ const MUTATIONS = [
   ['G5', 'son cœur s\'arrête à quatre cases d\'elle', C, 'PRESSE = 3, ABRI = 7', 'PRESSE = 3, ABRI = 4', '`fuit`'],
   ['G6', 'il pille jusqu\'au bout', C, '(J.juste === true || (J.paie', '((J.paie', 'juste'],
   ['R1', 'la coupe du raid n\'est pas annoncée', RC, 'if (annoncer !== null) annoncer(', 'if (false) annoncer(', 'recoud'],
-  ['R2', 'le raid coupe encore sans ciseaux', RC, 'if (annoncer === null) couperRaid(monde, r, R, T, pacte);', 'couperRaid(monde, r, R, T, pacte);', 'recoud'],
+  // (R2 : rejouée sur le code du lot T3-6, l'essai de cette sonde ne la prend plus ; celui du lieu livré la prend, décision 263. Forme d'avant : 'recoud', dans l'essai de cette sonde)
+  ['R2', 'le raid coupe encore sans ciseaux', RC, 'if (annoncer === null) couperRaid(monde, r, R, T, pacte);', 'couperRaid(monde, r, R, T, pacte);', 'une coupe, annonc', 'tests/carmin-263.test.mjs'],
   ['R3', 'la Lame ne fait pas tomber la coupe', RV, 'acte === 0 && parable(monde)) porter(', 'acte === 0 && conduite(monde)) porter(', 'recoud'],
   ['P1', 'avec les paiements, il laisse repousser', C, ': J.paie === true && J.juste === true ? 1 :', ':', 'juste.*paiements'],
   ['P2', 'les dates des paiements ne suivent pas l\'examen', C, '[t * FIN / 7200, q]', '[t, q]', 'datent'],
@@ -54,7 +55,7 @@ if (opts.seules && liste.length !== opts.seules.length) usage();
 
 let code = 0;
 const compte = (s, a) => s.split(a).length - 1;
-for (const [id, nom, fichier, motif, remplacement, essai] of liste) {
+for (const [id, nom, fichier, motif, remplacement, essai, ou = ESSAIS] of liste) {
   const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
   if (opts.verifier || n !== 1) {
     const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
@@ -66,7 +67,7 @@ for (const [id, nom, fichier, motif, remplacement, essai] of liste) {
   const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
   writeFileSync(p, mute);
   let r;
-  try { r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-name-pattern=${essai}`, ESSAIS], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  try { r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-name-pattern=${essai}`, ou], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
   finally { writeFileSync(p, avant); }
   const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essai, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 160)) };
   if (!l.prise) code = 1;

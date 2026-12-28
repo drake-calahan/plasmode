@@ -83,3 +83,10 @@ test('264 : sur le lieu livré, le joueur simulé joue la partie jugée 4901, or
 test('fumée : tools/sondes/garde-azur-264.mjs (264 d) — à Premier contact, la donnée à 0 rend le lieu sans elle au bit près ; à 1, la partie change', () => {
   const r = comparer('scripte', 901, 900); assert.equal(r.temoin, true); assert.equal(r.pareil, false); assert.ok(r.ecart <= 900);
 });
+
+test('fumée : tools/sondes/fin-t36.mjs — la même partie, [Piller] pressé six secondes avant 0:00 ou pas du tout ; sa dernière ligne est l\'examen lui-même (graine 4801)', () => {
+  const J = 'relais-t78-d30-pare-coud-fuit-s90-relie-va-tranche', r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/fin-t36.mjs', '4801-4801', '--jeux', `sud-e6-${J},sud-${J}`], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr);
+  const [avec, sans] = r.stdout.trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual([avec.gagne, sans.gagne], [1, 0]); assert.ok(avec.stock > 90 && sans.stock > 70 && sans.stock < 80, `${avec.stock} ${sans.stock}`);
+  for (const x of [avec, sans]) { assert.deepEqual(x.fil.at(-1), [540, Math.floor(x.stock), Math.floor(Math.min(...x.n))]); assert.ok(x.fil.every(f => f.length === 3 && f[1] >= 40 && f[2] >= 40)); }
+  assert.deepEqual(avec.fil.filter(f => f[0] <= 534), sans.fil.filter(f => f[0] <= 534), 'jusqu\'à 0:06, la même partie'); assert.ok(avec.coupes.length > 0);
+});
