@@ -24,6 +24,7 @@ import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
   observateurDe, piocheDe, nutrimentsEnJeu, siteDe,
   coeurRepu, ordreDuCoeur,
+  coeurPourAutomate,
 } from './vue-ecran.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { feuilleDe } from './hud.js';
@@ -315,7 +316,7 @@ function champsJ2(vue, sortie) {
   sortie.territoires = { comptes };
   sortie.carte = { W, H: vue.H, proprio: Uint8Array.from(P), territoire: Uint8Array.from(vue.territoire), coeurs, revele: Uint8Array.from(vue.revele), porteeLame: Uint8Array.from(vue.porteeLame) };
   const Vi = vue.vivres;
-  sortie.coeurAzur = Vi !== undefined && Vi[VI_COEUR] >= 0 ? { x: Vi[VI_X], y: Vi[VI_Y], reste: Vi[VI_RESTE], flocons: Vi[VI_FLOCONS], faim: Vi[VI_FAIM] === 1, coeur: Vi[VI_COEUR] } : null;
+  sortie.coeurAzur = coeurPourAutomate(vue) ? { x: Vi[VI_X], y: Vi[VI_Y], reste: Vi[VI_RESTE], flocons: Vi[VI_FLOCONS], faim: Vi[VI_FAIM] === 1, coeur: Vi[VI_COEUR] } : null;
   const Se = vue.seconds, nes = [];
   if (Se !== undefined) for (let b = 0; b < SC_LIGNES * SC_LARGEUR; b += SC_LARGEUR) if (Se[b + SC_ORG] !== 0 && Se[b + SC_ETAT] >= ETATS_SECOND.ne) nes.push({ org: Se[b + SC_ORG], x: Se[b + SC_X], y: Se[b + SC_Y], compte: Se[b + SC_ETAT] === ETATS_SECOND.compte });
   sortie.coeursSeconds = nes;

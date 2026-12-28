@@ -38,7 +38,7 @@ const MUTATIONS = [
   ['H16', 'une bulle s\'écrit sur les choix de la question', HU, ' : m.question ? d.places.question ?? d.places.feuille : null;', ' : null;', fiches],
   ['H17', 'une bulle sans autre place s\'écrit sur la fiche', VF, ' || (fiche !== null && surFiche(fiche, m.bulle))', '', fiches],
   ['H18', 'un refus s\'écrit sur les puces', EC, ' || refusPuces !== d.places.puces.y', '', fiches],
-  ['H19', 'le titre d\'une fiche se tait', EC, "if (auDoigt) texte(ficheTitre, m.feuille.vu[0]);", '', fiches],
+  ['H19', 'le titre d\'une fiche se tait', EC, "texte(ficheTitre, m.feuille.vu[0]); attribut", 'attribut', fiches],   // (motif refondu, T3-6 : le titre garde ses deux lignes)
   ['H20', 'une fiche sans bouton ne montre que ce que la rangée laisse', FD, 'Math.min(q.contenu, FICHE_BASSE)', '0', fiches],
   ['H21', 'à l\'Éveil, les parties de la fiche s\'étirent côte à côte', FD, '.hud .feuille:not([data-forme]) { flex-direction: column; gap: 8px; }', '', fiches],
   ['H22', 'à l\'Éveil, elle ne fait pas le tour de la pause', FD, '.hud .feuille:not([data-forme])[data-trou="1"] { padding-right: calc(14px + var(--trou-l)); }', '', fiches],
@@ -115,7 +115,7 @@ const MUTATIONS = [
   ['T6', 'la phrase qui suit commence par une minuscule', TI, 'suite[1][0].toUpperCase()', 'suite[1][0]', titres],
   ['T7', 'toute rivale s\'appelle Azur : son épingle', SI, 'if (l.x === o.wx && l.y === o.wy) return soucheDe(vue, l.org); } }\n      return', 'if (l.x === o.wx && l.y === o.wy) return SOUCHE_AZUR; } }\n      return', titres],
   ['T8', 'toute rivale s\'appelle Azur : son bras coupé', SI, 'if (o === griseVue) return soucheDe(', 'if (o === griseVue) return SOUCHE_AZUR || soucheDe(', titres],
-  ['T9', 'toute rivale s\'appelle Azur : sa coupe, son second cœur', SI, 'return (o.org > 0 ? soucheDe(vue, o.org) : 0) || SOUCHE_AZUR;', 'return SOUCHE_AZUR;', titres],
+  ['T9', 'toute rivale s\'appelle Azur : sa coupe, son second cœur', SI, 'return (o.org > 0 ? soucheDe(vue, o.org) : 0) || soucheMontree(vue);', 'return SOUCHE_AZUR;', titres],
   ['T10', 'l\'écran ne sait plus qui t\'a coupé', RI, 'q.par = rivales.get(coupePar)', 'q.par = 0 * rivales.get(coupePar)', titres],
   ['T11', 'toute rupture est la sienne', RI, 'q.t0 === t && q.cause === CAUSES_RUPTURE.coupeEtrangere && t - coupeA <= APPARIEMENT', 'q.t0 === t', titres],
   // Z : deux choses se disputent le doigt, la marge des boutons, l'aide (260 e)

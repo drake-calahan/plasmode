@@ -72,13 +72,16 @@ export function ecranDuLieu(lieu) {
     const t = (raids - 1) * RONDE_ACTE_II;
     menaces.push(Object.freeze({ genre: 'raid', annonce: t, effet: t, souche: 3 }));
   }
+  // (lot T3-6) la rivale qui annonce ses coupes : la Menace dit ce qui vient d'elle
+  const coupe = lieu && lieu.coupeAnnoncee === 1 && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && Array.isArray(v.notions) && v.notions.includes('coupe')) : undefined;
+  if (coupe !== undefined) menaces.push(Object.freeze({ genre: 'coupe', souche: coupe.souche }));
   const r = lieu && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && v.souche === 2 && v.depart) : null;
   const azur = r ? Object.freeze({ x: r.depart.x, y: r.depart.y }) : null;
   // (lot I5-carmin, 144 c) l'objectif de stock du lieu, que la trame ne porte qu'en partie (champ 44 : seuil, progrès, fin) :
   // la lettre du nutriment, la quantité, le seuil des colonies et leur nombre (les gisements à colonie du lieu)
   const ob = lieu && lieu.objectif && lieu.objectif.type === 'stock' ? lieu.objectif : null;
   const objectif = ob ? Object.freeze({
-    type: 'stock', lettre: LETTRES_STOCK[ob.k] ?? '', quantite: ob.quantite, colonies: ob.colonies ?? 0,
+    type: 'stock', lettre: LETTRES_STOCK[ob.k] ?? '', quantite: ob.quantite, colonies: ob.colonies ?? 0, ...(ob.ouvre === undefined ? null : { ouvre: ob.ouvre }),   // (267 d) le tic où sa dernière minute s'ouvre
     nombre: Array.isArray(lieu.gisements) ? lieu.gisements.filter(g => g && g.colonie).length : 0,
   }) : null;
   // (sprint S1, lot S1-1d, § 3.4) La lampe : le gisement caché à toucher d'abord (objectif `tenir`, `toucher`) ; la trame ne porte
@@ -88,7 +91,7 @@ export function ecranDuLieu(lieu) {
   const z = lieu && lieu.objectif && lieu.objectif.type === 'sortie' ? lieu.objectif.zone : null, sortie = z ? Object.freeze({ cx: z.cx, cy: z.cy, rayon: z.rayon }) : null;
   // (décision 245 b, lot T3-3) les flocons du lieu, révélés ou non : chacun garde le même nom toute la partie (gain.js) ; `riche` : la classe que la trame lui donnera ; `depart` : celui où ton cœur commence
   const d = lieu && lieu.depart, cases = r => { let n = 0; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) n++; return n; };
-  const flocons = lieu && Array.isArray(lieu.gisements) ? Object.freeze(lieu.gisements.map(g => Object.freeze({ numero: g.numero, x: g.x, y: g.y, riche: classeDe((g.parCellule ?? 0) * cases(g.rayon)) === 2, depart: !!d && Math.hypot(g.x - d.x, g.y - d.y) <= g.rayon }))) : null;
+  const flocons = lieu && Array.isArray(lieu.gisements) ? Object.freeze(lieu.gisements.map(g => Object.freeze({ numero: g.numero, x: g.x, y: g.y, riche: classeDe((g.parCellule ?? 0) * cases(g.rayon)) === 2, ...(g.colonie ? { colonie: true } : {}), depart: !!d && Math.hypot(g.x - d.x, g.y - d.y) <= g.rayon }))) : null;
   return Object.freeze({ menaces: Object.freeze(menaces), azur, objectif, toucher, sortie, flocons });
 }
 /** (Contre-s1-1d.md, m1) Le trésor S qu'il faut au joueur pour pousser dans ce lieu : sa donnée, sinon 1 S (la règle, poussee.js). */

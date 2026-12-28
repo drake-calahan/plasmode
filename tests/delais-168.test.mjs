@@ -16,7 +16,7 @@ import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 import { MERCI } from '../src/logique/traiter.js';
 import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
-import { creerCarnetActe1, DUREE_LIGNE } from '../src/interface/carnet.js';
+import { creerCarnetActe1, dureeOuverture } from '../src/interface/carnet.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerCamera } from '../src/interface/camera.js';
 import { disposition, modeleHud } from '../src/interface/hud.js';
@@ -24,6 +24,8 @@ import { couchesJ2 } from '../src/interface/lentilles.js';
 import { LIGNES_ACTE_I, texteLigne } from '../src/interface/textes/acte1.js';
 
 const G = F.GENRES_INTENTION, DELAI = DONNEES_RIVALES.telegraphe;
+// (refondu, lot T3-6, règle du directeur : l'ouverture du lieu reste le temps de lire ses mots, 9 s ici, puis le conseil sort. Forme d'avant : DUREE_LIGNE, 6 s, partout où l'on lit OUVERTURE)
+const OUVERTURE = dureeOuverture(LIGNES_ACTE_I.find(l => l.id === 'contact.debut').texte);
 /** Azur au contact du joueur, tout révélé : la règle y décide une Morsure au tic 4 (la scène de tests/rivale.test.mjs). */
 function scene() {
   const monde = creerMonde({ largeur: 60, hauteur: 40, graine: 1, notions: ['morsure'] });
@@ -43,12 +45,12 @@ const conseil = c => (c.ligne()?.id === 'contact.telegraphe' ? c.ligne().texte :
 
 test('168 (a) : la règle télégraphie une Morsure, et le conseil comme l\'étiquette de l\'épingle disent son vrai délai à chaque tic, 6 s d\'abord et non 10', () => {
   const { monde, azur } = scene(), c = creerCarnetActe1({ lieu: 'contact' });
-  c.trame(lire(monde), 0); c.avancer(DUREE_LIGNE);   // (le conseil du tic 0 passe)
+  c.trame(lire(monde), 0); c.avancer(OUVERTURE);   // (le conseil du tic 0 passe)
   assert.equal(deciderRivale(monde, azur.id, new Int32Array(8)), G.morsure);
   const { tEffet } = azur.etatJ2.telegraphes.find(t => t.genre === G.morsure), vus = [];
   assert.equal(tEffet - monde.tic, DELAI, 'la donnée de la rivale');
   for (; monde.tic < tEffet; monde.tic++) {
-    const v = lire(monde), reste = (tEffet - v.tic) / 10; c.trame(v, DUREE_LIGNE + (DELAI - 10 * reste) / 10);
+    const v = lire(monde), reste = (tEffet - v.tic) / 10; c.trame(v, OUVERTURE + (DELAI - 10 * reste) / 10);
     const dit = nombre(conseil(c), /^Azur mordra ici dans (\d+) s\. Double la cellule visée, ou coupe ce qui la nourrit\.$/); vus.push(dit);
     assert.equal(dit, Math.ceil(reste), `tic ${monde.tic} : à la seconde près`);
     // (T2b-16, décision 244) Formes d'avant : « Morsure d'Azur dans 3 s », « Coupe d'Azur dans 3 s »
@@ -60,11 +62,11 @@ test('168 (a) : la règle télégraphie une Morsure, et le conseil comme l\'éti
 
 test('168 (a) : deux Morsures annoncées, le conseil dit la première qui tombe, où que soit sa ligne dans la trame', () => {
   for (const [a, b] of [[DELAI, 25], [25, DELAI]]) {
-    const { monde, azur } = scene(), c = creerCarnetActe1({ lieu: 'contact' }); c.trame(lire(monde), 0); c.avancer(DUREE_LIGNE);
+    const { monde, azur } = scene(), c = creerCarnetActe1({ lieu: 'contact' }); c.trame(lire(monde), 0); c.avancer(OUVERTURE);
     assert.equal(deciderRivale(monde, azur.id, new Int32Array(8)), G.morsure);
     const [l, m] = azur.etatJ2.telegraphes; Object.assign(m, l); l.tEffet = monde.tic + a; m.tEffet = monde.tic + b;
     const v = lire(monde); assert.equal(couchesJ2(v, { lentille: 0 }, camera, { solidite: 0 }).epinglesRivales.length, 2, 'les deux sont à l\'écran');
-    c.trame(v, DUREE_LIGNE); assert.match(conseil(c), /^Azur mordra ici dans 3 s\./, `${a} et ${b} tics`);
+    c.trame(v, OUVERTURE); assert.match(conseil(c), /^Azur mordra ici dans 3 s\./, `${a} et ${b} tics`);
   }
 });
 
@@ -74,18 +76,18 @@ test('168 (a), 260 (a, 6) : le conseil resté trop longtemps derrière un autre 
   assert.equal(deciderRivale(monde, azur.id, new Int32Array(8)), G.morsure);
   c.trame(lire(monde), 0); monde.evenements.length = 0;                      // le conseil du tic 0 est à l'écran : le sien attend son tour
   const t = azur.etatJ2.telegraphes.find(l => l.genre === G.morsure);
-  monde.tic = t.tEffet + 1; t.genre = 0; t.tEffet = -1; c.trame(lire(monde), DUREE_LIGNE); assert.ok(monde.tic > 60);
+  monde.tic = t.tEffet + 1; t.genre = 0; t.tEffet = -1; c.trame(lire(monde), OUVERTURE); assert.ok(monde.tic > 60);
   assert.equal(conseil(c), null);
   // à l'écran quand l'annonce tombe (partie, ou parée) : le dernier délai ne reste pas
   const s = scene(), d = creerCarnetActe1({ lieu: 'contact' });
-  d.trame(lire(s.monde), 0); d.avancer(DUREE_LIGNE); deciderRivale(s.monde, s.azur.id, new Int32Array(8));
-  d.trame(lire(s.monde), DUREE_LIGNE); assert.match(conseil(d), /dans 6 s/);
+  d.trame(lire(s.monde), 0); d.avancer(OUVERTURE); deciderRivale(s.monde, s.azur.id, new Int32Array(8));
+  d.trame(lire(s.monde), OUVERTURE); assert.match(conseil(d), /dans 6 s/);
   s.monde.evenements.length = 0; s.monde.tic += 20; const l = s.azur.etatJ2.telegraphes.find(x => x.genre === G.morsure); l.genre = 0; l.tEffet = -1;
-  d.trame(lire(s.monde), DUREE_LIGNE + 2); assert.equal(conseil(d), 'Azur a visé ici. Double la cellule visée, ou coupe ce qui la nourrit.');
+  d.trame(lire(s.monde), OUVERTURE + 2); assert.equal(conseil(d), 'Azur a visé ici. Double la cellule visée, ou coupe ce qui la nourrit.');
   // une Morsure dont le lieu est dans l'ombre n'a pas d'épingle à l'écran : « ici » n'y est nulle part
   const o = scene(), e = creerCarnetActe1({ lieu: 'contact' }); o.joueur.revele.fill(0);
-  e.trame(lire(o.monde), 0); e.avancer(DUREE_LIGNE); deciderRivale(o.monde, o.azur.id, new Int32Array(8));
-  e.trame(lire(o.monde), DUREE_LIGNE); assert.equal(conseil(e), null); assert.ok(joueur);
+  e.trame(lire(o.monde), 0); e.avancer(OUVERTURE); deciderRivale(o.monde, o.azur.id, new Int32Array(8));
+  e.trame(lire(o.monde), OUVERTURE); assert.equal(conseil(e), null); assert.ok(joueur);
 });
 
 test('168 (a) : la coupe annoncée et le sort d\'un cœur disent leur vrai délai, à la seconde près, à chaque tic', () => {

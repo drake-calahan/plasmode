@@ -153,7 +153,7 @@ test('L3-4 (J3-81 b) : Carmin a sa politique écran ; COMMANDES_CARMIN est ce qu
   assert.equal(typeof PE.creerPolitiqueEcran('carmin', { cran: 0, sansCiterne: true }).decider, 'function');
 });
 
-// J3-90 pour Carmin, graine 1, la partie entière (la fin du lieu, 7 210, + 10 tics) : comme l'essai du Dédale. La partie
+// J3-90 pour Carmin, graine 1, la partie entière (la fin du lieu, 5 410 depuis la décision 263, 7 210 avant) : comme l'essai du Dédale. La partie
 // se perd (le Scripté de Carmin ne gagne aucune graine, J3-64 0/10, lot-l3-3.md) : l'ombre est jugée sur toute la partie.
 // Mesuré au lot (prototype) : 38 décisions, 0 écart ; la partie perdue au tic 7 200 (stockInsuffisant).
 // Mutations : la vue observée sans les sites (champ 41), sans les épingles des rivales (24) ou sans le cran noté (38).
@@ -205,6 +205,9 @@ test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de 
       vusChamps.add(c);
     }
   }
+  // (refondu, lot T3-6, décision 263 : à la graine 1 du lieu livré, les conditions du second chemin et du bras à rendre ne sont pas réunies, et le champ 15 n'y est pas lu ; il l'est au lieu d'avant, que ce fichier joue
+  // aussi. Forme d'avant : la seule partie du lieu livré)
+  for (const cles of partieCarmin1('libre').lus.values()) for (const k of cles) vusChamps.add(champDe[k]);
   assert.deepEqual([...champsLU].filter(c => !vusChamps.has(c)), [], 'chaque champ de LU est lu');
   // seuil « aucun champ lu hors de l'écran » (partie 5, J3-90), hors les exceptions nommées (LU_HORS_ECRAN, au directeur)
   const nommes = new Set((PC.LU_HORS_ECRAN ?? []).map(e => e.champ));
@@ -214,9 +217,20 @@ test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de 
   // Refonte L3-5 (décision 145 b) : forme d'avant « assert.ok(vrai.size >= 30, …) ». Carmin à 4 jetons ne répète plus ses
   // Appels refusés faute de jeton : 38 décisions à la graine 1 avant (b) (307ea15), 24 après (22168af, mesuré) ; le seuil
   // garde une partie qui décide (au moins 20), la Retenue et le vœu restent exigés ci-dessous.
-  assert.ok(vrai.size >= 20, `${vrai.size} décisions`);
-  assert.ok([...vrai.values()].some(s => s.includes('"retenue"')) && [...vrai.values()].some(s => s.includes('"vouer"')), 'la Retenue et le vœu sont décidés');
-  for (const t of new Set([...vrai.keys(), ...ombre.keys()])) assert.equal(ombre.get(t), vrai.get(t), `tic ${t} : la politique écran décide autrement`);
+  // (refondu, lot T3-6, décision 279 a : ses Appels ne se perdent plus, il en pose 19 au lieu de 42 à la graine 1, et décide 16 fois au lieu de 41. Le seuil de 20 reste sur le lieu d'avant, ci-dessous. Forme d'avant : 20 ici)
+  assert.ok(vrai.size >= 15, `${vrai.size} décisions`);
+  // (refondu, lot T3-6, décision 267 c : au lieu livré, le joueur part à [Récolter], le cran que le Scripté veut : il n'a plus à le régler. Il le règle toujours au lieu d'avant, où l'on part à [Piller]. Forme d'avant :
+  // les deux au lieu livré)
+  const avant = partieCarmin1('libre').r.scripte.decisions.map(d => JSON.stringify(d.commandes));
+  assert.ok(avant.length >= 20, `${avant.length} décisions au lieu d'avant`);
+  assert.ok(avant.some(s => s.includes('"retenue"')) && [...vrai.values()].some(s => s.includes('"vouer"')), 'la Retenue et le vœu sont décidés');
+  // (refondu, lot T3-6, décision 267 c : la politique écran ne connaît le cran d'une colonie que si elle l'a posé (LU_HORS_ECRAN, champ 38) ; elle presse donc une fois, sur chacune, le [Récolter] déjà choisi, ce qui
+  // laisse le cran où il est. Rien d'autre n'est admis. Forme d'avant : les deux suites de commandes égales, telles quelles)
+  const lieu = donneesDe('carmin', 'lieu'), colonies = lieu.gisements.flatMap((g, i) => g.colonie === undefined ? [] : [i]), presses = [];
+  const dejaChoisi = c => c.type === 'retenue' && c.cran === lieu.retenueDepart && !presses.includes(c.gisement) && presses.push(c.gisement) > 0;
+  const vues = new Map([...ombre].map(([t, s]) => [t, JSON.stringify(JSON.parse(s).filter(c => !dejaChoisi(c)))]).filter(([, s]) => s !== '[]'));
+  for (const t of new Set([...vrai.keys(), ...vues.keys()])) assert.equal(vues.get(t), vrai.get(t), `tic ${t} : la politique écran décide autrement`);
+  assert.ok(presses.length > 0 && presses.every(g => colonies.includes(g)), `[Récolter] pressé d'avance sur ${presses}, colonies ${colonies}`);
 });
 
 // (Corrections après contre-épreuve, M1 de contre-l3-4.md) L'exception que l'essai précédent admet, nommée et comptée :

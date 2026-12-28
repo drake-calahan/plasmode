@@ -14,7 +14,7 @@ import {
   BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE, TJ_ETAT, TJ_X, TJ_Y, TJ_LARGEUR, ETATS_TRAJET,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
-import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste, coeurCoupe } from './vue-ecran.js';
+import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste, coeurCoupe, soucheDe, soucheMontree } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets, ARRET_COUPE } from './arret.js';
 import { creerFils } from './fil-coupe.js';
@@ -38,6 +38,9 @@ import { creerGain } from './gain.js';
 import { creerSeconds, DUREE_NOMME } from './seconds.js';
 import { creerIssues } from './issues.js';
 import { creerPression } from './pression.js';
+import { creerFinStock } from './fin-stock.js';
+import { nomFlocon } from './textes/gain.js';
+import { creerVenuesRivale } from './venues-rivale.js';
 import { creerParades } from './parer.js';
 import { placerGoutte } from './ecarts.js';
 
@@ -77,7 +80,7 @@ export const DISTANCE_COMBAT = 8;
 export const APPARIEMENT = 10;
 /** (T2b-14) Tics après une coupe d'une rivale qui t'a pris des cellules où la fin de sa suivante dit que c'est la suivante. */
 export const APRES_COUPE = 100;
-const SOUCHE_AZUR = 2, SITES_JOINTS = 3;
+const SITES_JOINTS = 3;
 const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
 
 /** L'épingle de numéro `numero` est-elle une Route ? */
@@ -100,8 +103,10 @@ export function creerRessenti(lieu = null) {
   const seconds = creerSeconds();   // (décision 203 d) les parts détachées, leur compte à rebours et leurs seconds cœurs
   const issues = creerIssues();   // (décision 203 d) pourquoi une annonce d'une rivale est tombée, et comment une Morsure du joueur a fini
   const pression = creerPression();   // (décision 203 d) le cœur d'Azur pressé : le compte, ta force, et pourquoi il retombe
+  const venues = creerVenuesRivale(gain.nom);   // (décision 258 b et c) sous un objectif de stock : où elle vient, ce qu'elle te mange, et quelle colonie est partie
+  const finStock = creerFinStock(lieu?.objectif ?? null, (v, n) => nomFlocon(gain.nom(v, n)));   // (décision 267 d) la dernière minute d'un objectif de stock : ce qui manque, et ta colonie la plus basse
   const parades = creerParades();   // (décision 215 d) ce que l'écran dit d'une coupe annoncée, aux ciseaux et en bas
-  const modele = { gain: gain.modele, pression: pression.etat, parades: parades.dits, parts: seconds.parts, nes: seconds.nes, butes: seconds.butes, services: [], arrets: arrets.dits, causes: arrets.causes, ruptures: [], montree: { numero: -1, jusqua: 0 }, tombes: [], combats: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [], detour: null };
+  const modele = { gain: gain.modele, pression: pression.etat, venues: venues.modele, fin: finStock.modele, parades: parades.dits, parts: seconds.parts, nes: seconds.nes, butes: seconds.butes, services: [], arrets: arrets.dits, causes: arrets.causes, ruptures: [], montree: { numero: -1, jusqua: 0 }, tombes: [], combats: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [], detour: null };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
   const boucles = creerBoucles();   // (décision 211-6) deux chemins de ton corps qui n'en font plus qu'un
@@ -338,7 +343,6 @@ export function creerRessenti(lieu = null) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * vue.W + dx, o = vue.proprio[j]; if (o > JOUEUR && o <= SO_LIGNES) n += estReste(vue, j) ? 1 : -1; }
     return n > 0;
   }
-  const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return SOUCHE_AZUR; };
   // une rivale que le joueur a vue et qui n'a plus une cellule : une croix là où était la dernière, une fois. Dévorée ou épargnée par
   // le joueur, fusionnée : la feuille, le carnet et la carte de fin le disent déjà
   function finsRivales(vue, neuve) {
@@ -357,7 +361,7 @@ export function creerRessenti(lieu = null) {
       if (v === undefined) rivales.set(org, v = { souche: S[b + SO_SOUCHE], i: -1, tue: false, morte: false });
       if ((e & (SO_DEVOREE | SO_FUSIONNEE)) !== 0) v.tue = true;
       // à Premier contact, l'issue passe avant l'événement organismeMort (décision 153 b) : le reste de la voie, à 0
-      else if ((e & SO_VIVANT) === 0 || (v.souche === SOUCHE_AZUR && vue.voies && vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0))) { v.morte = true; mortes++; }
+      else if ((e & SO_VIVANT) === 0 || (v.souche === soucheMontree(vue) && vue.voies && vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0))) { v.morte = true; mortes++; }
       const i = S[b + SO_CELLULES] > 0 ? vue.proprio.indexOf(org) : -1;
       if (i >= 0) v.i = i;
     }
@@ -587,7 +591,7 @@ export function creerRessenti(lieu = null) {
   function finsMuettes(vue) {
     for (const p of seconds.finies) { const texte = p.mien || p.coupee ? lignePart(p.mien ? 0 : soucheDe(vue, p.org), p.fin, p.cause) : null; if (texte !== null) annonces.push({ cle: 'part', texte }); }
     const e = pression.etat, debut = e.chute && !chutait; chutait = e.chute;
-    if (debut && !(vue.tic - (silences.get('presse') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('presse', vue.tic); annonces.push({ cle: 'presse', texte: ligneChute(SOUCHE_AZUR, e), tient: () => e.chute, relire: () => ligneChute(SOUCHE_AZUR, e) }); }
+    if (debut && !(vue.tic - (silences.get('presse') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('presse', vue.tic); const q = soucheMontree(vue); annonces.push({ cle: 'presse', texte: ligneChute(q, e), tient: () => e.chute, relire: () => ligneChute(q, e) }); }
   }
   // (décision 203 d) ta part détachée : son compte à rebours, ou sa fin
   function part() { const d = seconds.ditMien(); if (d !== null) modele.coeurs.push({ ...d, second: true }); }
@@ -618,7 +622,7 @@ export function creerRessenti(lieu = null) {
       dernierTic = vue.tic;
       vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic); vieillir(modele.parees, DUREE_PAREE, vue.tic);
       trous(vue); bouclesRefaites(vue); suivreCroix(vue, modele.ruptures); brasDesRivales(vue, neuve);
-      seconds.trame(vue); pression.trame(vue); finsMuettes(vue); services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); part(); sites(vue);
+      seconds.trame(vue); pression.trame(vue); finsMuettes(vue); services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); part(); sites(vue); for (const a of venues.trame(vue)) annonces.push(a); finStock.trame(vue);
       coeursAvant = coeursDe(vue); suivreRoutes(vue);
     },
     annonces: () => annonces,

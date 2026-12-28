@@ -214,7 +214,8 @@ test('J3-100 (L3-4) : la politique écran de Carmin — non livré, il n\'est pa
   // (lot I5-carmin-b, décision 145 h : [Remplacer] sur la feuille de l'épingle, voie P2) forme d'avant : « duree: 650 ».
   // Le Remplacer décidé est joué par gestes au lieu d'être manqué ; la partie diffère dès là et la première Retenue vient
   // à la décision du tic 659 (sous 650 tics : regler 1, appeler 3, remplacer 2, pas de retenue ; 700 tics : retenue 1)
-  const r = verifierLieux({ lieux: ['carmin'], livre: () => true, duree: 700, substitut: null });
+  // (refondu, lot T3-6, décision 279 a : l'Appel attend que la colonie soit tenue, la première Retenue vient après 700 tics. Forme d'avant : « duree: 700 »)
+  const r = verifierLieux({ lieux: ['carmin'], livre: () => true, duree: 900, substitut: null });
   assert.equal(r.parties.length, 1);
   const p = r.parties[0];
   assert.equal(p.nom, 'carmin');

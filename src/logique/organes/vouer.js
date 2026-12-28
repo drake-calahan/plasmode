@@ -10,6 +10,9 @@
 
 import { publier } from '../monde.js';
 import { SANS_DEMANDE } from '../tissu.js';
+import { COMPOSITIONS, entretienType } from '../parametres.js';
+import { BP_STOCK_P, BP_POURRI_P } from '../trame-format.js';
+import { FACTEUR_C_CITERNE, FU_CITERNE, PERTE_CITERNE } from './organes.js';
 import {
   SITES_MAX, SO_LARGEUR, CELLULES_SITE, S_OCCUPE, S_VOCATION, S_ETAT, S_VERROU, S_CARTE, S_CONSTRUIT, S_SOUS03, S_N, S_DRAPEAUX,
   S_BASCULE, DR_FERME, VOCATIONS, ETATS_SITE, VERROU_SITE, BASCULE_MIN, refaireOrganes,
@@ -66,4 +69,27 @@ export function basculerSphincter(monde, org, s, ferme) {
   publier(monde, 'sphincter', { org: org.id, site: s, ferme: ferme ? 1 : 0 });
   refaireOrganes(monde);
   return null;
+}
+
+const P_ = 1, SECONDES = 6;
+/** La part de ce qu'une Citerne pourrait garder, à saturation égale avec le reste du corps, qu'elle garde vraiment une fois active : médiane de 90 Citernes, du 3e au 10e pouls (docs/v2/s1/releves/t36-citerne.jsonl). */
+export const PART_GARDEE = 0.57;
+/**
+ * (Lot T3-6, décision 276 b) Ce qu'une Citerne vouée au site `s` ferait au stock de P du joueur, lu sans rien changer : `sortie` = [le P que sa chair prendra au stock, ce que le stock perd par pouls aujourd'hui, ce qu'il
+ * perdra par pouls une fois la Citerne active, au même stock]. Perdre : le P qui pourrit (celui du dernier pouls, champ 49) et celui que mange la chair des organes. Rend vrai, ou faux sans site ni P.
+ */
+export function apercuCiterne(monde, org, s, sortie) {
+  const b = ligne(org, s); if (b < 0 || monde.K <= P_) return false;
+  const { m, vol, facteurC: fC, typeTissu: tt, proprio } = monde, phi = monde.phi[P_], ecart = monde.mtEcart[P_], fu = monde.travail.organes.fu, P = org.P, cap = P.capacite[P_], capV = P.capaciteVeine[P_], demi = P.demiSaturation[P_];
+  const surcout = COMPOSITIONS[ORGANE][P_] - COMPOSITIONS[0][P_], propre = SECONDES * entretienType(ORGANE, P_), B = org.etatJ2.budget; let prix = 0, place = 0, chair = 0, tout = 0, mange = 0;
+  for (let a = 0; a < org.n; a++) { const i = org.liste[a]; tout += (cap * m[i] + capV * vol[i]) * fC[i]; if (tt[i] === ORGANE && phi[i] > 0) mange += propre * fu[i] * m[i] * phi[i] / (demi + phi[i]); }
+  const SC = org.sitesOrganeCellules, o = s * CELLULES_SITE, n = org.sitesOrgane[b + S_N];
+  for (let c = 0; c < n; c++) {
+    const i = SC[o + c]; if (proprio[i] !== org.id) continue;
+    place += (cap * m[i] + capV * vol[i]) * fC[i]; chair += m[i]; if (tt[i] !== ORGANE) prix += Math.max(0, surcout * m[i] - ecart[i]);
+  }
+  const plus = (FACTEUR_C_CITERNE - 1) * place, garde = tout > 0 ? PART_GARDEE * (place + plus) / (tout + plus) * B[BP_STOCK_P] : 0, f = place > 0 ? garde / (place + plus) : 0;
+  sortie[0] = prix; sortie[1] = B[BP_POURRI_P] + mange;
+  sortie[2] = sortie[1] - garde * (P.perte[P_] - PERTE_CITERNE) * SECONDES + propre * FU_CITERNE * chair * f / (demi + f);
+  return true;
 }

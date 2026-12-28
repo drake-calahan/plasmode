@@ -26,7 +26,7 @@
 // bit, sinon elle ne se montre pas. Partie avant qu'on ait pu la lire (LUE, toutes ses venues ajoutées), elle n'est pas comptée vue, et revient à la prochaine fois, deux fois au plus (la règle des phrases de signe, 219 c). Avant, seules
 // « Ton Appel », celle d'un Relier et « Cœur repu » se fermaient : « Délié : cette part n'est plus reliée au cœur » restait jusqu'à sept secondes après la couture, à × 2.
 // Rien n'est alloué à une trame : la bulle rendue est un objet repris.
-import {
+import { SOUCHE_AZUR,
   EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_REPU, CO_LARGEUR, CO_LIGNES, OB_GISEMENT,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_LARGEUR, TA_LIGNES,
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES,
@@ -40,7 +40,7 @@ import { BULLES_TEXTES as BULLES_ACTE_I, BULLES_OBJECTIF } from './textes/acte1.
 import { BULLES_ACTE_II } from './textes/acte2.js';
 import { refusPoussee } from './offre.js';
 import { POUSSEE_VAINE } from './arret.js';
-import { celluleAzur, celluleSouche, coeurRepu, encoreDeliee, passageDe, RELIEES } from './vue-ecran.js';
+import { celluleAzur, soucheMontree, celluleSouche, coeurRepu, encoreDeliee, passageDe, RELIEES } from './vue-ecran.js';
 import { nomLieu, rangLieu } from './textes/campagne.js';
 
 /** Les bulles, dans l'ordre où elles passent quand plusieurs tombent au même tic ; le bit k du masque des vues est BULLES[k]. */
@@ -227,7 +227,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
     }
     // Azur : sa première cellule révélée ; la bulle désigne la même cellule que son anneau (celluleAzur, U1-10)
     if (suivie(K.azur)) {
-      const a = ancres[K.azur], i = celluleAzur(vue);
+      const a = ancres[K.azur], i = soucheMontree(vue) === SOUCHE_AZUR ? celluleAzur(vue) : -1;   // (258 a) sa phrase à elle : une autre rivale a la sienne, plus bas
       if (i >= 0) {
         a.numero = i; a.x = i % vue.W; a.y = (i - a.x) / vue.W;
         if (libre(K.azur)) declencher(K.azur);

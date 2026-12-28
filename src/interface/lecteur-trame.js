@@ -85,6 +85,8 @@ function creerPlace(tampon, entete) {
     repas: tableau(tampon, P.repas), repasFlocons: tableau(tampon, P.repasFlocons), repasPhrase: tableau(tampon, P.repasPhrase),
     // champ 61 (décision 224 d) : le trait de chaque coupe annoncée contre le joueur (TC_* ; −1 sans)
     traitsAnnonces: tableau(tampon, P.traitsAnnonces),
+    // champ 62 (décision 258) : la rivale dont parle l'écran (RI_*), où elle vient (VN_*), et tes colonies que l'objectif compte (CN_*) ; −1 pour une ligne vide
+    rivale: tableau(tampon, P.rivale), venues: tableau(tampon, P.venues), colonies: tableau(tampon, P.colonies),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

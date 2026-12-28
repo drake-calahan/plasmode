@@ -116,6 +116,8 @@ function verifierObjectif(o, nom, d) {
   const K = d.nutriments ?? 1;
   if (o.k !== undefined && !(o.k < K)) throw new RangeError(`${p}k ${o.k} (un nutriment du lieu, 0 à ${K - 1})`);
   for (const c of ['a', 'duree', 'cellules', 'n', 'rayon', 'rondeRef']) if (o[c] !== undefined && o[c] < 1) throw new RangeError(`${p}${c} ${o[c]} (au moins 1)`);
+  // (décision 267 b, lot T3-6) `ouvre` : la dernière part du lieu, où le stock et les colonies se jugent ensemble à chaque évaluation (une par seconde) ; absent, à `a` seulement
+  if (t === 'stock' && o.ouvre !== undefined && !(entier(o.ouvre) && o.ouvre >= 1 && o.ouvre < o.a && o.ouvre % 10 === 0)) throw new RangeError(`${p}ouvre ${JSON.stringify(o.ouvre)} (un tic multiple de 10, avant a)`);
   if (t === 'sain' && o.iota1000 > 1000) throw new RangeError(`${p}iota1000 ${o.iota1000} (1 à 1 000)`);
   if (t === 'rive' && !dansMaille(o.zone, W, H)) throw new RangeError(`${p}zone ${JSON.stringify(o.zone)} hors de la maille ({ x0, y0, x1, y1 }, bornes comprises)`);
   if (t === 'poles' && o.exclus !== undefined && !(Array.isArray(o.exclus) && o.exclus.every(g => entier(g) && g >= 0 && g < d.gisements.length)))
@@ -196,6 +198,7 @@ export function verifierLieu(d) {
       throw new RangeError(`lieu : plafond ${JSON.stringify(d.plafond)} ([s, p], deux entiers positifs ou nuls)`);
     if (d.acte !== 2) throw new RangeError(`lieu : plafond du trésor donné à l'acte ${d.acte} (à l'acte II seulement)`);
   }
+  if (d.retenueDepart !== undefined && !([0, 1, 2].includes(d.retenueDepart) && d.gisements.some(g => g.colonie !== undefined))) throw new RangeError(`lieu : retenueDepart ${JSON.stringify(d.retenueDepart)} (0, 1 ou 2, dans un lieu à colonies)`);
   // les objectifs (types connus ; types 7 à 12 à l'acte II, avec leurs champs ; aucune notion nommée)
   if (d.objectif !== undefined && d.objectif !== null) verifierObjectif(d.objectif, 'objectif', d);
   if (d.objectifVariante !== undefined) verifierObjectif(d.objectifVariante, 'objectifVariante', d);
@@ -251,6 +254,8 @@ function verifierService(d) {
   if (ob !== null && ob.siege !== undefined && !(rivale && SIEGES.includes(ob.siege))) throw new RangeError(`lieu : siege ${JSON.stringify(ob.siege)} (« breche » ou « sansBreche », à un objectif rivale)`);
   if (d.riposte10 !== undefined && !(rivale && entier(d.riposte10) && d.riposte10 >= RIPOSTE_MIN && d.riposte10 <= RIPOSTE_MAX)) throw new RangeError(`lieu : riposte10 ${JSON.stringify(d.riposte10)} (des dixièmes, ${RIPOSTE_MIN} à ${RIPOSTE_MAX}, dans un lieu à objectif rivale)`);
   if (d.conduite !== undefined && !((d.conduite === 0 || d.conduite === 1) && Array.isArray(d.rivales) && d.rivales.length > 0)) throw new RangeError(`lieu : conduite ${JSON.stringify(d.conduite)} (0 ou 1, dans un lieu qui a une rivale)`);
+  for (const c of ['coupeAnnoncee', 'appelDeCoupe']) if (d[c] !== undefined && !((d[c] === 0 || d[c] === 1) && Array.isArray(d.rivales) && d.rivales.length > 0)) throw new RangeError(`lieu : ${c} ${JSON.stringify(d[c])} (0 ou 1, dans un lieu qui a une rivale)`);
+  if (d.prixCoupe !== undefined && !(entier(d.prixCoupe) && d.prixCoupe >= 0 && Array.isArray(d.rivales) && d.rivales.length > 0)) throw new RangeError(`lieu : prixCoupe ${JSON.stringify(d.prixCoupe)} (un entier positif ou nul, dans un lieu qui a une rivale)`);
   if (d.tresorMinJoueur !== undefined && !(entier(d.tresorMinJoueur) && d.tresorMinJoueur >= POUSSEE.tresorMin && d.tresorMinJoueur <= POUSSEE.quantite)) throw new RangeError(`lieu : tresorMinJoueur ${JSON.stringify(d.tresorMinJoueur)} (des S, un entier de ${POUSSEE.tresorMin} à ${POUSSEE.quantite})`);
   if (d.pousseChoisie !== undefined && d.pousseChoisie !== 0 && d.pousseChoisie !== 1) throw new RangeError(`lieu : pousseChoisie ${JSON.stringify(d.pousseChoisie)} (0 ou 1)`);
   if (d.coeurFixe !== undefined && d.coeurFixe !== 0 && d.coeurFixe !== 1) throw new RangeError(`lieu : coeurFixe ${JSON.stringify(d.coeurFixe)} (0 ou 1)`);
@@ -441,7 +446,9 @@ function poserRivale(monde, d, r, curiosite, ouvertes) {
   const org = creerCorps(monde, { nom: NOMS_SOUCHES[r.souche] });
   // (marquerRivale : souche, drapeau de rivale et ce que la souche règle dans ses paramètres, le pouls de Carmin ; J3-20)
   marquerRivale(org, r.souche);
-  poserCuriosite(org, curiosite);
+  // (décision 256 a) sa Curiosité de départ, si elle n'est pas celle du joueur
+  if (r.curiositeDepart !== undefined && !REGLAGES.curiosite.includes(r.curiositeDepart)) throw new RangeError(`lieu : curiositeDepart de rivale ${r.curiositeDepart}`);
+  poserCuriosite(org, r.curiositeDepart ?? curiosite);
   org.humeur[0] = r.humeur;
   poserGoutte(monde, org, x0, y0, r.goutte);
   poserJetons(org, r.jetons);
@@ -541,6 +548,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   // les jetons du joueur : 2 à l'acte I, 3 dès que acte ≥ 2 (cahier du J3, partie 4 § 2.1, Choix : une règle d'acte)
   // (sprint S1, § 2.5 : jetonsJoueur, la donnée du lieu, les remplace)
   poserJetons(org, d.jetonsJoueur ?? jetonsActe(d.acte));
+  // (décision 267 c, lot T3-6) `retenueDepart` : son cran de départ sur toute colonie ; absente, celui du champ, [Piller]
+  if (d.retenueDepart !== undefined) org.retenue.fill(d.retenueDepart);
   // les rivales (organismes 2 et suivants), dans l'ordre du lieu, chacune révélée depuis sa goutte comme le joueur
   for (const r of d.rivales ?? []) poserRivale(monde, d, r, curiosite, ouvertes);
   monde.etat.cadre = [cx - rayon - 1, cy - rayon - 1, cx + rayon + 2, cy + rayon + 2];
@@ -566,6 +575,11 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.riposte10 !== undefined) L.riposte10 = d.riposte10;
   // la conduite des rivales (décision 162 ; rivales/rivale.js) : posée seulement si le lieu la donne
   if (d.conduite !== undefined) L.conduite = d.conduite;
+  // ses coupes annoncées se parent (décisions 215 d et 256 a ; rivales/rivale.js, parable) ; elle garde toujours un Appel libre pour elles (263 a et 264 d ; à 0, sa conduite d'avant, comme sans la donnée) ;
+  // ce qu'une coupe lui coûte dans son calcul (263 ; estimateurs.js) : posés seulement si le lieu les donne
+  if (d.coupeAnnoncee !== undefined) L.coupeAnnoncee = d.coupeAnnoncee;
+  if (d.appelDeCoupe === 1) L.appelDeCoupe = 1;
+  if (d.prixCoupe !== undefined) L.prixCoupe = d.prixCoupe;
   // et d'où part le joueur, connu de toutes : sa rivale ne lit pas où est son cœur tant qu'elle ne le voit pas (décision 171 a)
   if (d.conduite === 1) L.departJoueur = { x: d.depart.x, y: d.depart.y };
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne

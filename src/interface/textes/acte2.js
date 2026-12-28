@@ -44,12 +44,13 @@ export const equilibreRetenue = n => (n < 0 ? 'aucun équilibre' : `équilibre $
  * La feuille du gisement à colonie (§ 2.3) : `{ vu, pourquoi }`. Vu : le reste du gisement (champ 7) et la colonie N ;
  * Pourquoi : le cran tenu et son P prévu par pouls, l'équilibre N* au rythme prévu et l'épuisement en pouls (champ 38).
  */
-export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuisement }) {
+// (T3-6) `environ` : la colonie n'est pas couverte entière, ou une autre y mange : le prévu n'y est juste qu'à peu près, il se dit en P entiers
+export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuisement, environ = false }) {
   const nom = BOUTONS_RETENUE[CRANS_RETENUE[cran]] ?? BOUTONS_RETENUE.piller;
   return {
     vu: [`Gisement de P · reste ${entier(reste)} P`, `colonie : ${entier(colonie)} P`],
     pourquoi: [
-      `Retenue ${nom} : prévu ${virgule(prevu)} P par pouls.`,
+      `Retenue ${nom} : ${environ && prevu >= 0.5 ? `environ ${entier(prevu)}` : `prévu ${virgule(prevu)}`} P par pouls.`,
       equilibre < 0 ? 'Au rythme prévu, aucun équilibre : la colonie se vide.' : `Au rythme prévu, la colonie tient à ${entier(equilibre)} P.`,
       epuisement < 0 ? 'À ce rythme, elle ne s\'épuise pas.' : `Vide dans ${dureeDite(6 * Math.round(epuisement))}.`,
     ],
@@ -147,7 +148,8 @@ export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
 export function feuilleObjectif({ type, progres = 0, tenus = 0, seuil = 0, rRef = 0, rRonde = 0, iotaMax = 0, reste = -1 }) {
   const pourquoi = [];
   switch (type) {
-    case 7: pourquoi.push(`À la fin : un stock d’au moins ${entier(seuil)} dans ton corps, et chaque colonie au-dessus de son seuil.`); break;
+    // (lot T3-6, décision 267 b) la règle de La moisson, le seul lieu au stock, redite par son ouverture : elle se retrouve ici après être partie. Forme d'avant : « À la fin : un stock d’au moins 75 dans ton corps, et chaque colonie au-dessus de son seuil. », fausse depuis
+    case 7: pourquoi.push(LIGNES_ACTE_II.find(l => l.id === 'carmin.debut').texte); break;
     case 8: pourquoi.push(`Garder assez de cellules dans la zone, ${duree(seuil)} de suite : tenu ${duree(tenus)}.`); break;
     case 9: pourquoi.push(`Le cœur de départ reste sain jusqu’à la fin, puis un stock d’au moins ${entier(seuil)}.`, `ι la plus haute au cœur : ${virgule(iotaMax / 1000, 2)}`); break;
     case 10: pourquoi.push(`Tenir des gisements reliés au cœur par des veines larges, ${duree(seuil)} de suite : tenu ${duree(tenus)}.`); break;
@@ -155,7 +157,8 @@ export function feuilleObjectif({ type, progres = 0, tenus = 0, seuil = 0, rRef 
     case 12: pourquoi.push(`Revenu de la ronde : ${dixieme(rRonde / 1000)} par pouls, pour ${entier(seuil / 10)} % de celui de la ronde de référence, ${dixieme(rRef / 1000)}.`); break;
   }
   if (reste >= 0) pourquoi.push(tempsRestant(reste));
-  return { vu: [TITRES_OBJECTIF[type] ?? '', `Avancement ${entier(progres / 10)} %`], pourquoi };
+  // (lot T3-6) au stock, pas d'avancement : il compte pour moitié des colonies que personne n'a entamées, et disait 56 % à 0:26, sans une colonie prise ; le panneau dit ce qui manque
+  return { vu: type === 7 ? [TITRES_OBJECTIF[type]] : [TITRES_OBJECTIF[type] ?? '', `Avancement ${entier(progres / 10)} %`], pourquoi };
 }
 
 // ---------------------------------------------------------------- (lot I3, partie 5 § 2.3) les sites et les organes
@@ -203,7 +206,6 @@ export const refusPrevu = raison => `Refus prévu : ${TEXTES_REFUS[raison] ?? 'r
 /** Le nom de la puce d'un site ou d'un organe dans la rangée de puces : sa vocation, ou « Germe », « Site mûr ». */
 export const puceSite = (etat, vocation) => NOMS_VOCATIONS_ECRAN[vocation] ?? (etat === 1 ? 'Site mûr' : 'Germe');
 
-const pourMille = n => `${entier(n)} ‰`;
 const maturite = m => `maturité ${entier(10 * m)} %`;
 
 /**
@@ -221,15 +223,24 @@ export function feuilleSite({ nomType, etat, maturite: m, cartes = [], soin = fa
 }
 
 /**
- * La feuille d'un organe (§ 2.3) : `{ vu, pourquoi }`. Vu : la vocation et l'état, la part construite en ‰. Pourquoi :
- * l'effet de la vocation ; un Sphincter, fermé ou ouvert ; puis l'aperçu du fantôme d'une bascule (`apercu` : { code, x
- * (1 fermé), raison }).
+ * (Lot T3-6, décision 276 b) Ce que coûte une Citerne, avant de confirmer : `prix`, le P que sa chair prendra au stock ; `perd` et `perdra`, ce que le stock perd par pouls (il pourrit, et la chair des organes en mange),
+ * aujourd'hui et une fois la Citerne active. « environ » : le prix tombe à 10 % près neuf fois sur dix. Forme d'avant : « effet : ton sucre ne change pas », et trois joueurs neufs ont perdu 8 à 16 P en un pouls sans un mot.
  */
-export function feuilleOrgane({ vocation, etat, construit, ferme = false, apercu = null }) {
-  const pourquoi = [`${NOMS_VOCATIONS_ECRAN[vocation] ?? ''} : ${EFFETS_VOCATION[vocation] ?? ''}.`];
+export const prixCiterne = (prix, perd, perdra) => `prend environ ${entier(Math.round(prix))} P à ton stock ; il en perd ensuite ${virgule(perdra)} par pouls au lieu de ${virgule(perd)}`;
+/** Ce qu'une Citerne active garde, `p` P, et ce qui en pourrit par pouls, dedans (0,0085 par seconde) et ailleurs (0,0174) : organes.js, parametres.js, que tests/citerne-276 confronte. */
+export const POURRI_CITERNE = 0.0085 * 6, POURRI_AILLEURS = 0.0174 * 6;
+const ceQuElleGarde = p => `Elle garde ${entier(Math.round(p))} P. Il en pourrit ${virgule(p * POURRI_CITERNE)} par pouls ; hors d'elle, ce serait ${virgule(p * POURRI_AILLEURS)}.`;
+
+/**
+ * La feuille d'un organe (§ 2.3) : `{ vu, pourquoi }`. Vu : la vocation et l'état, ses cellules construites (`faites` sur `cellules`). Pourquoi :
+ * l'effet de la vocation ; une Citerne active, ce qu'elle garde (`garde` P) ; un Sphincter, fermé ou ouvert ; puis l'aperçu du fantôme d'une bascule (`apercu` : { code, x
+ * (1 fermé), raison }). (Décision 279 d) Forme d'avant : « construit 222 ‰ », qu'un joueur neuf a lu comme une panne.
+ */
+export function feuilleOrgane({ vocation, etat, faites = 0, cellules = 0, garde = 0, ferme = false, apercu = null }) {
+  const nom = NOMS_VOCATIONS_ECRAN[vocation] ?? '', pourquoi = [vocation === 1 && etat === 3 ? ceQuElleGarde(garde) : vocation === 1 && etat === 4 ? 'Étiolée : elle ne garde plus ton P.' : `${nom} : ${EFFETS_VOCATION[vocation] ?? ''}.`];
   if (vocation === 2) pourquoi.push(ferme ? 'Fermé : le flux passe à 2 %.' : 'Ouvert : le flux passe à 80 %.');
   if (apercu !== null) pourquoi.push(apercu.raison !== 0 ? refusPrevu(apercu.raison) : apercu.x === 1 ? 'Fermer : le flux passe à 2 %.' : 'Ouvrir : le flux revient à 80 %.');
-  return { vu: [`${NOMS_VOCATIONS_ECRAN[vocation] ?? ''} · ${ETATS_SITE_ECRAN[etat] ?? ''}`, `construit ${pourMille(construit)}`], pourquoi };
+  return { vu: [`${nom} · ${ETATS_SITE_ECRAN[etat] ?? ''}`, `${entier(faites)} cellule${faites > 1 ? 's' : ''} sur ${entier(cellules)}`], pourquoi };
 }
 
 // ---------------------------------------------------------------- lot I3 : la pioche de l'acte II, les refus annoncés
@@ -315,16 +326,27 @@ export const LIGNES_ACTE_II = gele([
   // (raidAnnonce, § 4.4), un aparté et la parade écrite (second chemin ; lot T2b-1a : avant, « Sinon, [Poussée] vers le pont, puis [Morsure] sur elle. », que la
   // Poussée de 182 ne fait plus, et qui ne sauvait rien, docs/v2/j3/parade-raid.md) ; la première colonie vidée
   // (lysat) ; la fin.
-  ligne('carmin.debut', 'conseil', 'Il te faut 100 P en stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4 sur 4. Le P pourrit : garde-le dans une Citerne.'),
-  ligne('carmin.colonie.aparte', 'aparte', 'Elle a trouvé la colonie. Elle y boit.'),
+  // (T3-6, décision 264 e : le but de 263, à l'heure que l'écran montre, et ce que les 71 parties gagnées du jugement ont toutes fait : une Citerne, et [Piller] après 0:30. Forme d'avant : « Il te faut 100 P en
+  // stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4 sur 4. Le P pourrit : garde-le dans une Citerne. »)
+  // (décision 267, lot T3-6 : les deux ensemble, dès 1:00, et le cran pressé à 1:00, qui a gagné des parties sans en perdre. Forme d'avant : « À 0:00, il te faut 90 P en stock et tes 2 colonies au-dessus de 60 P.
+  // Le P pourrit : garde-le dans une Citerne, et [Piller] dans les 30 dernières secondes. », faux : pressé à 0:30 et tenu, il perdait toutes les parties)
+  // (décision 269 : deux chemins, mesurés sur 100 parties chacun. Garder tôt : qui ne presse jamais [Piller] à la fin en gagne 60 avec une Citerne, 0 sans. Piller tard : qui le presse en gagne 82 avec, 83 sans. Forme
+  // d'avant : « … Le P pourrit : garde-le dans une Citerne. À 1:00, [Piller] remplit ton stock. », qui ordonnait les deux)
+  // (décision 276 c : lue « à 1:00 pile » par un joueur neuf ; la même phrase à l'Objectif touché et à la carte de fin. Forme d'avant : « Dès 1:00, il te faut en même temps… »)
+  ligne('carmin.debut', 'conseil', 'Pendant la dernière minute, il te faut en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P. Le P pourrit : garde-le dans une Citerne, ou remplis ton stock à 1:00 avec [Piller].'),
+  // (décision 276 : « Elle » disait tantôt ton corps, tantôt Carmin. Formes d'avant des apartés d'ici : « Elle a trouvé la colonie. Elle y boit. », « Elle a fait une poche. Ce qu'elle y garde tourne moins vite. », « L'autre
+  // culture se masse contre son pont. », « Elle a gardé de quoi bâtir, et ses deux colonies vivent. », « Ce qu'elle gardait n'a pas tenu. »)
+  ligne('carmin.colonie.aparte', 'aparte', 'Une colonie est trouvée. Ce qui y reste repousse.'),
   ligne('carmin.colonie.conseil', 'conseil', 'Une colonie repousse si tu lui en laisses. Touche-la : [Récolter] la garde au-dessus de 60 P ; [Piller] la vide pour de bon.'),
-  ligne('carmin.siteMur', 'conseil', 'Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le site, la carte Citerne, puis [Confirmer].'),
-  ligne('carmin.citerne', 'aparte', 'Elle a fait une poche. Ce qu\'elle y garde tourne moins vite.'),
-  ligne('carmin.raid.aparte', 'aparte', "L'autre culture se masse contre son pont."),
+  // (décision 269 : elle ne sert que l'un des deux chemins ; l'écran dit ce qu'elle fait et comment en faire une, il ne l'ordonne plus. Forme d'avant : « Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le
+  // site, la carte Citerne, puis [Confirmer]. » ; la bulle de même, plus bas)
+  ligne('carmin.siteMur', 'conseil', 'Un site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Pour en faire une : touche-le, la carte Citerne, puis [Confirmer].'),
+  ligne('carmin.citerne', 'aparte', 'Une poche s\'est formée. Ce qui y est gardé tourne moins vite.'),
+  ligne('carmin.raid.aparte', 'aparte', 'Carmin se masse contre un pont.'),
   ligne('carmin.raid.conseil', 'conseil', 'Raid de Carmin sur ton pont : un second chemin te garde la colonie.'),
   ligne('carmin.lysat', 'aparte', 'Une colonie est vide. Elle ne repoussera pas.'),
-  ligne('carmin.gagne', 'aparte', 'Elle a gardé de quoi bâtir, et ses deux colonies vivent.'),
-  ligne('carmin.perdu', 'aparte', "Ce qu'elle gardait n'a pas tenu."),
+  ligne('carmin.gagne', 'aparte', 'De quoi bâtir est gardé, et les deux colonies vivent.'),
+  ligne('carmin.perdu', 'aparte', 'La réserve n\'a pas tenu.'),
 ]);
 
 /** (Lot I5-dédale) Les titres de la carte de fin des causes de l'acte II qu'Éveil et le J2 n'ont pas (ISSUES, ISSUES_J2). */
@@ -346,11 +368,14 @@ export const LIGNES_ISSUE = gele({
     plusDeCoeur: 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.', coeurDepartMort: 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.',
     finDatee: 'Ton cœur de départ n\'est pas sorti à temps.', objectifManque: 'Ton cœur de départ n\'est pas sorti à temps.',
   }),
-  // (Lot I5-carmin) Carmin : les causes 5 et 6 de son objectif (stock, partie 4 § 3.1), au tic 7 200
+  // (Lot I5-carmin) Carmin : les causes 5 et 6 de son objectif (stock, partie 4 § 3.1), jugé à 0:00. (T3-6, décision 264 e : le seuil de 263, et l'heure de l'écran. Formes d'avant : « Tu as gardé 100 P, et tes 2
+  // colonies au-dessus de 60 P. », « Moins de 100 P en stock à la fin de la ronde 4 sur 4. », « Une colonie sous 60 P à la fin de la ronde 4 sur 4. »)
   carmin: gele({
-    objectif: 'Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.',
-    stockInsuffisant: 'Moins de 100 P en stock à la fin de la ronde 4 sur 4.',
-    colonieSousSeuil: 'Une colonie sous 60 P à la fin de la ronde 4 sur 4.',
+    // (décision 267 b) gagnée dès que les deux sont vrais, dans la dernière minute ; perdue, la carte dit ce qui manquait (causeFin, fin-stock.js) ; ces deux phrases, sans le suivi de la partie. Avant : « À 0:00, tu
+    // avais tes 90 P en stock, et tes 2 colonies au-dessus de 60 P. », « À 0:00, tu avais moins de 90 P en stock. »
+    objectif: 'Tu as eu en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P.',
+    stockInsuffisant: 'À 0:00, tu avais moins de 75 P en stock.',
+    colonieSousSeuil: 'À 0:00, une colonie était sous 60 P.',
   }),
 });
 /** La ligne de fin du lieu `lieu` pour la cause `cause`, ou null (un lieu sans ligne : l'acte I). */
@@ -427,12 +452,11 @@ export const ligneBesoins = besoins => `Ses besoins : ${besoins.map((v, k) => (v
 
 /** (Lot I4) Le marqueur de menace du raid (§ 5.1 de la partie 5) : « Raid · 0:18 » jusqu'à son effet, puis « Raid en cours ». */
 export const menaceRaid = tics => (tics > 0 ? `Raid · ${duree(tics)}` : 'Raid en cours');
-// (Lot I5-carmin, décision 144 c ; proposés au directeur) Le panneau Menace du raid daté (ecranDuLieu de page.js : les raids
-// permis dès la ronde raids.desRonde) : avant ce tic, « Carmin : raids dans 6:00 » ; après, le raid possible ; la ligne
-// dit ce qu'il visera et la parade écrite (partie 4 § 3.1 : le second chemin avant la ronde 3). Annoncé (l'épingle de
-// genre 10), le titre d'I4 (menaceRaid) et la ligne de la parade au raid.
-export const titreRaidPrevu = (souche, tics) => `${nomSouche(souche)} : raids dans ${duree(tics)}`;
-export const titreRaidPossible = souche => `${nomSouche(souche)} peut lancer un raid`;
+// (Lot T3-6) Le panneau Menace de La moisson, tant que rien n'est annoncé : ce qui vient, et quoi garder pour y répondre. Sur 100 parties, elle coupe dans neuf sur dix, d'habitude avant 6:00 ; un raid vient dans moins
+// d'une sur dix (tools/sondes/annonces-t36.mjs). Forme d'avant (I5-carmin, décision 144 c) : « Carmin : raids dans 6:00 », puis « Carmin peut lancer un raid », et la ligne « Elle coupera un pont vers une colonie. Un
+// second chemin te la garde. ». Le raid garde son annonce (l'épingle de genre 10) : le titre d'I4 (menaceRaid) et la ligne de sa parade.
+export const titreCoupePrevue = souche => `${nomSouche(souche)} veut te couper`;
+export const LIGNE_COUPE_PREVUE = 'Garde un Appel libre pour la parer, et un second chemin vers tes colonies.';
 /** (Sprint S1, § 3.3 point 9 ; S1-03) Le sort qu'une rivale annonce à ton cœur : son temps, puis la parade ouverte dans le lieu. */
 export const titreSort = (souche, tics) => `${nomSouche(souche)} va dévorer ton cœur dans ${duree(tics)}`;
 // (décision 159 c : la parade écrite est celle qui marche ; la merci d'une rivale tombe quand elle ne presse plus ton cœur, traiter.js.
@@ -442,9 +466,9 @@ export const titreSort = (souche, tics) => `${nomSouche(souche)} va dévorer ton
 export const LIGNE_SORT = 'Dégage-le : tranche à la Lame ce qui le presse.';
 /** (Décision 169 b) La même là où le cœur se déplace : affamé et pressé, il court, gratuitement (décision 165 e, critère 165-2). */
 export const LIGNE_SORT_PART = 'Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le.';
-export const LIGNE_RAID_PREVU = 'Elle coupera un pont vers une colonie. Un second chemin te la garde.';
 // (lot T2b-1a) avant : « Sur ton pont : Poussée vers lui, Morsure sur elle. »
-export const LIGNE_RAID = 'Elle coupera ce pont. Un second chemin te garde la colonie.';
+// (lot T3-6) elle se nomme, et sa coupe se pare comme les autres (256 a) : le troisième joueur neuf l'a fait. Forme d'avant : « Elle coupera ce pont. Un second chemin te garde la colonie. »
+export const LIGNE_RAID = 'Carmin coupera ce pont. Garde un Appel libre pour parer sa coupe, ou un second chemin.';
 /**
  * (Lot I5-carmin, 144 c ; proposés au directeur) Le panneau Objectif du type stock (7), en lignes de 29 signes au plus
  * (une ligne chacune en 1400 × 966, la règle du panneau d'U1e) : le but (la quantité et la lettre du lieu, décision 96 e),
@@ -483,11 +507,14 @@ export const PANNEAU_STOCK = gele({
   // colonies tenues »), issue « Jugé à 0:00, fin de la ronde 4. »
   but: (q, lettre) => `Stocke ${entier(q)} ${lettre}`,
   // (vu au banc, tic 4 300 : « 2 colonies au-dessus de 60 P », 28 signes, passait à la ligne en 1400 × 966)
-  condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)} ${lettre}`,
-  etape: (manque, lettre) => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : 'Stock tenu'),
+  condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)}\u00a0${lettre}`,
+  // (décision 267 d, lot T3-6) `juge` : le temps qui reste avant la dernière minute, « 1:20 », '' sans elle ou une fois ouverte ; jusque-là, un stock atteint ne gagne pas encore, et la barre est pleine : « Jugé dans 1:20 », à la
+  // place de « Stock tenu » (276 c : « dès 1:00 » se lisait de deux façons ; 16 signes au plus, à côté des pastilles. Forme d'avant : « Jugé dès 1:00 », l'heure où elle s'ouvre)
+  etape: (manque, lettre, juge = '') => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : juge === '' ? 'Stock tenu' : `Jugé dans ${juge}`),
+  derniere: 'Dernière minute',
   // (vu au banc, relevé carmin-1400-g2 : cinq lignes débordaient de 11 px sur la Menace) quatre lignes, comme à l'acte I :
-  // le temps restant dit quand le stock est jugé ; la fin de la ronde 4 est dite au carnet (carmin.debut) et sur la carte
-  // de fin. Forme d'avant : issue « Jugé à la fin de la ronde 4. »
+  // le temps restant dit quand le stock est jugé ; 0:00 est dit au carnet (carmin.debut) et sur la carte
+  // de fin (264 e ; avant, « la fin de la ronde 4 sur 4 »). Forme d'avant : issue « Jugé à la fin de la ronde 4. »
   issue: '',
 });
 /**
@@ -496,9 +523,10 @@ export const PANNEAU_STOCK = gele({
  */
 export const BULLES_ACTE_II = gele({
   colonie: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Colonie : du P qui repousse. Ta Retenue règle ce que tu y prends. Touche-la : [Récolter] la garde, [Piller] la vide.' }),
-  citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Touche-le, la carte Citerne, puis [Confirmer].' }),
+  citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Pour en faire une : touche-le, la carte Citerne, puis [Confirmer].' }),
   // (vu au banc : Carmin est peinte de la couleur de la souche 2, le bleu ; forme d'avant : « Carmin, la rivale rouge. … »)
-  carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, l\'autre culture. Son Trésor n\'a pas de plafond ; elle lance des raids.' }),
+  // (lot T3-6) forme d'avant : « … ; elle lance des raids. », venus dans moins d'une partie sur dix
+  carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, l\'autre culture. Elle coupe tes ponts, et te prévient : ta Lame peut la parer.' }),
   raid: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Raid de Carmin dans ${duree(tics)} : elle coupera ce pont. Un second chemin te garde la colonie.` }),
 });
 /** (Lot I4) Le décompte de l'épingle du raid : « Raid dans 10 s ». */

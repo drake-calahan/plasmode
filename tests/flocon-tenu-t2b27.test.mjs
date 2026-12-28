@@ -113,14 +113,22 @@ for (const nom of SIX_LIEUX) test(`T2b-27, ${nom} : l'écran sait quel flocon to
 });
 
 // ---- [Appel] sur la fiche d'une colonie (82 f) : le seul bouton qui restait refusé, seize fois sur 29 388 touchers à 4 px près, tous à Carmin (docs/v2/s1/releves/t2b27-sol.jsonl)
+// (T3-6) lève les épingles posées sur une colonie que ton corps ne tient pas, et laisse passer deux tics
+function leverColonies(b) {
+  const { vue } = b, E = vue.epingles;
+  for (let e = 0; e < F.EP_LIGNES * F.EP_LARGEUR; e += F.EP_LARGEUR) { const r = E[e + F.EP_NUMERO] >= 0 ? gisementDe(vue, E[e + F.EP_Y] * vue.W + E[e + F.EP_X]) : -1; if (r >= 0 && retenueDe(vue, r) !== null && !corpsTient(vue, r)) b.soumettre({ type: 'rappeler', epingle: E[e + F.EP_NUMERO] }); }
+  b.jouer(2);
+}
 test('T2b-27, carmin : [Appel] sur la fiche d\'une colonie va à la case libre la plus proche de son centre quand ton corps y est ; offert en clair, la règle l\'accepte', () => {
+  // (T3-6, décisions 263 et 279) La moisson suit le service relatif des autres lieux : une colonie que ton corps tient refuse l'Appel sur ses cases libres aussi. Forme d'avant, au service d'avant : gris seulement sans case libre
   let aToi = 0, presses = 0, gris = 0;
-  for (const graine of [4464, 4466]) { const b = partieLieu('carmin', graine);
-    for (const tics of [900, 900, 900]) { b.jouer(tics); const { vue } = b, W = vue.W;
+  // et les colonies touchées sans être tenues sont aux tics 600, 1 550 et 2 400 : l'épingle du Scripté y est levée d'abord, sinon le doigt ouvre la sienne. Forme d'avant : graines 4464 et 4466, tics 900, 1 800 et 2 700
+  for (const [graine, temps] of [[4464, [600, 300]], [4468, [600, 1800]], [4470, [1550, 350]]]) { const b = partieLieu('carmin', graine);
+    for (const tics of temps) { b.jouer(tics - 2); leverColonies(b); const { vue } = b, W = vue.W;
       for (let r = 0; r < F.GI_LIGNES; r++) { const g = r * F.GI_LARGEUR, x = vue.gisements[g + F.GI_X], y = vue.gisements[g + F.GI_Y]; if (vue.gisements[g + F.GI_NUMERO] < 0 || retenueDe(vue, r) === null) continue;
         for (const t of DOIGTS) { const a = b.main(t), m = `graine ${graine}, tic ${vue.tic}, ${t[0]}, colonie ${r}`; a.ctl.ouvrir?.({ genre: 'gisement', numero: vue.gisements[g + F.GI_NUMERO] }); if (a.ctl.etat().feuille?.genre !== 'gisement') a.toucher([x, y]); if (a.ctl.etat().feuille?.genre !== 'gisement') continue;
           const f = a.feuille(), nom = f.appel.nom, centre = vue.proprio[y * W + x] === F.JOUEUR; if (centre) aToi++; const libre = Array.from({ length: vue.N }, (_, i) => i).find(i => gisementDe(vue, i) === r && vue.proprio[i] === F.PROPRIO_LIBRE);
-          if (f.appel.inactif) { gris++; assert.ok(centre, m); assert.equal(libre, undefined, `${m} : une case libre, et le bouton est gris`); assert.equal(b.juger({ type: 'appeler', x, y, typeAppel: 'gisement' })?.raison, DEJA, m); continue; }
+          if (f.appel.inactif) { gris++; assert.ok(centre, m); assert.ok(libre === undefined || corpsTient(vue, r), `${m} : une case libre, ton corps ne la tient pas, et le bouton est gris`); assert.equal(b.juger({ type: 'appeler', x, y, typeAppel: 'gisement' })?.raison, DEJA, m); continue; }
           assert.ok(a.ctl.bouton(nom), m); assert.equal(a.ctl.etat().refus, null, `${m} : l'écran le refuse`); const q = a.ctl.etat().question, c = a.soumis.at(-1) ?? { type: 'appeler', x: q.x, y: q.y, typeAppel: q.typeAppel }, non = b.juger(c); presses++;
           assert.equal(gisementDe(vue, c.y * W + c.x), r, `${m} : elle`); assert.ok(non === null || (q && non.raison === R.aucunJeton), `${m} : refusé, ${non?.raison}`); if (!centre) assert.deepEqual([c.x, c.y], [x, y], `${m} : son centre, comme avant`);
           if (centre) for (let i = 0; i < vue.N; i++) if (gisementDe(vue, i) === r && vue.proprio[i] === F.PROPRIO_LIBRE) assert.ok((i % W - x) ** 2 + (Math.floor(i / W) - y) ** 2 >= (c.x - x) ** 2 + (c.y - y) ** 2, `${m} : la plus proche`);
@@ -129,8 +137,8 @@ test('T2b-27, carmin : [Appel] sur la fiche d\'une colonie va à la case libre l
 });
 test('T2b-27 : [Appel] d\'une colonie que la règle refuse est gris, sa fiche dit pourquoi avec les mots du jeu, et pressé il ne la ferme pas', () => {
   const b = partieLieu('carmin', 4464), vraie = b.juger; let r;
-  for (let k = 0; k < 20 && r === undefined; k++) { b.jouer(150); const { vue } = b, E = vue.epingles, appelee = r => Array.from({ length: F.EP_LIGNES }, (_, k) => k * F.EP_LARGEUR).some(e => E[e + F.EP_NUMERO] >= 0 && gisementDe(vue, E[e + F.EP_Y] * vue.W + E[e + F.EP_X]) === r);
-    r = Array.from({ length: F.GI_LIGNES }, (_, k) => k).find(k => vue.gisements[k * F.GI_LARGEUR + F.GI_NUMERO] >= 0 && retenueDe(vue, k) !== null && !appelee(k)); }
+  for (let k = 0; k < 20 && r === undefined; k++) { b.jouer(150); leverColonies(b); const { vue } = b, E = vue.epingles, appelee = r => Array.from({ length: F.EP_LIGNES }, (_, k) => k * F.EP_LARGEUR).some(e => E[e + F.EP_NUMERO] >= 0 && gisementDe(vue, E[e + F.EP_Y] * vue.W + E[e + F.EP_X]) === r);
+    r = Array.from({ length: F.GI_LIGNES }, (_, k) => k).find(k => vue.gisements[k * F.GI_LARGEUR + F.GI_NUMERO] >= 0 && retenueDe(vue, k) !== null && !appelee(k) && !corpsTient(vue, k)); }   // (T3-6) que ton corps ne tient pas : la règle de 263 refuse les autres. Forme d'avant : sans épingle, c'est tout
   assert.notEqual(r, undefined, 'une colonie sans épingle'); const { vue } = b;
   const g = r * F.GI_LARGEUR, q = [vue.gisements[g + F.GI_X], vue.gisements[g + F.GI_Y]], mots = causeBouton('Appel', texteRefus(F.COMMANDES.appeler, DEJA, null));
   for (const t of DOIGTS) {

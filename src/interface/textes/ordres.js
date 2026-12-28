@@ -96,8 +96,11 @@ export const TEXTES_PROPOSITIONS = Object.freeze({
 const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
 /** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */
 export const bulleRelier = n => I(`Relier · ${cellules(n)}`);
+/** (Décision 258) La cause que la croix ajoute à celles de Relier (couture.js) : il n'y a là que des bras d'une même part coupée. */
+export const MEME_PART = 6;
 const CAUSES = CAUSES_RELIER, SANS_PASSAGE = Object.freeze({
   [CAUSES.bras]: I('Choisis deux bras différents'), [CAUSES.mur]: I('Un mur : aucun passage entre ces deux bras'), [CAUSES.pres]: I('Ces deux bras sont déjà reliés de près'), [CAUSES.detache]: I('Ces deux bras ne tiennent plus à ton cœur'),
+  [MEME_PART]: I('Ces deux bras sont de la même part coupée : les relier ne la rejoint pas à ton cœur'),
 });
 /** (158 d) La cause d'un Relier refusé (CAUSES_RELIER), en bulle et, avec son point, en ligne ; `n` : les cellules d'un passage trop long. */
 export const texteRelierRefuse = (cause, n = 0) => (cause === CAUSES.loin ? I(`Trop loin : ${cellules(n)}, ${PASSAGE_MAX} au plus`) : SANS_PASSAGE[cause] ?? SANS_PASSAGE[CAUSES.mur]);
@@ -183,6 +186,6 @@ export function tousLesTextesDOrdre() {
   t.push(BRAS_NOURRIT, apresRendu(7, true), apresRendu(3, false));
   t.push(UN_COTE, SUR_TON_COEUR);
   for (const etat of ['part', 'attend']) for (const levee of [true, false]) { const f = feuilleAttendue({ etat, levee, flocon: levee }); t.push(...f.vu, ...f.pourquoi); }
-  for (const c of [null, ...Object.values(CAUSES)]) for (const part of [true, false]) t.push(texteCoutureRefusee(c, 27, part));
+  for (const c of [null, ...Object.values(CAUSES), MEME_PART]) for (const part of [true, false]) t.push(texteCoutureRefusee(c, 27, part));
   return t;
 }

@@ -72,9 +72,9 @@ const MUTATIONS = [
   ['H5', 'le flocon sous ton cœur compte parmi ceux des côtés', GI, 'q !== b && q.numero !== dessous && loin(q)', 'q !== b && loin(q)', lot],
   ['H6', '« ton flocon sous ton cœur »', GA, '${nom === NOMS_FLOCON.depart ? \'ton\' : \'le\'}', '${nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? \'ton\' : \'le\'}', lot],
   ['H7', 'au téléphone, un nom long prend trois lignes', HU, 'causeAuTelephone(gain.texte, gain.cause ?? null)', 'gain.texte', lot],
-  ['H8', 'au téléphone, aucun flocon vide n\'a de nom', GA, ' && ligne.length > 40 ? FLOCON_VIDE', ' ? FLOCON_VIDE', lot],
-  ['H9', 'un flocon moins tenu dit d\'en viser un autre', GA, 'c.etat === ETATS_FLOCON.vide && !c.hausse && ligne.length', '!c.hausse && ligne.length', lot],
-  ['H10', 'une usure au nom long se dit d\'un flocon', GA, 'c !== null && c.famille === FAMILLES.flocon && c.etat', 'c !== null && c.etat', lot],
+  ['H8', 'au téléphone, aucun flocon vide n\'a de nom', GA, '!c.hausse ? (ligne.length > 40 ? (', '!c.hausse ? (true ? (', lot],   // (motif refondu, lot T3-6 : les autres phrases d'un flocon ont aussi leur forme courte)
+  ['H9', 'un flocon moins tenu dit d\'en viser un autre', GA, 'c.etat === ETATS_FLOCON.vide && !c.hausse ? (ligne.length', '!c.hausse ? (ligne.length', lot],   // (motif refondu, lot T3-6 : les autres phrases d'un flocon ont aussi leur forme courte)
+  ['H10', 'une usure au nom long se dit d\'un flocon', GA, 'c === null || c.famille !== FAMILLES.flocon ? ligne', 'c === null ? ligne', lot],   // (motif refondu, lot T3-6 : les autres phrases d'un flocon ont aussi leur forme courte)
   ['I1', 'les deux traits ne répondent pas', SI, 'barree(l) && aCote(x, y, barre.x0, barre.y0, barre.x1, barre.y1) <= 8 * e)', 'barree(l) && aCote(x, y, barre.x0, barre.y0, barre.x1, barre.y1) < 0)', lot],
   ['I2', 'ils répondent de loin', SI, 'barre.x1, barre.y1) <= 8 * e) return epingleLa', 'barre.x1, barre.y1) <= 200 * e) return epingleLa', lot],
   ['I3', 'les ciseaux ne nomment pas leurs traits', SI, ', trait: barree(q) });', ' });', lot],

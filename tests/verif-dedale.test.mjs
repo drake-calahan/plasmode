@@ -86,7 +86,8 @@ test('verif-dedale (1) : la base est dedale.json ; les leviers 1, 2 et 5 ne chan
   // d'avant : « assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)']); »
   // (lot T2b-1a, décision 191 a : `coeurFixe`, une règle de lieu du directeur ; forme d'avant : la même liste sans elle)
   // (lot T3-1, décisions 230 c et f : `coeurCourt`, puis la Curiosité à 0, le service, l'usure, [D'abord] et [Tenir], des règles de lieu du directeur ; forme d'avant : la même liste sans elles)
-  assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)', '158 b (directeur)', '191 a (directeur)', '230 c (directeur)', '230 f (directeur)']);
+  assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)', '158 b (directeur)', '191 a (directeur)', '230 c (directeur)', '230 f (directeur)', '279 b (directeur)']);
+  assert.deepEqual([de('279 b').cles, base.tresorMinJoueur], [['tresorMinJoueur'], 5]);   // (lot T3-6, décision 279 b : le seuil de Premier contact, une règle de lieu du directeur ; forme d'avant : la liste sans elle)
   assert.deepEqual([de('158 b').cles, base.notions.indexOf('route'), base.ordres], [['notions[15]', 'ordres', 'aides[6]'], 15, ['prendre', 'explorer', 'tenir', 'route', 'relier']]);   // (T3-1, 230 f : [Tenir] s'ouvre ; forme d'avant : sans lui) (refondu à la tâche S1-2a2, décision 158 b : Le dédale ouvre Relier, une aide ; forme d'avant : « [['notions[15]', 'ordres'], 15, ['prendre', 'explorer', 'route']] »)
   assert.deepEqual([de('154 a').cles, base.pousseChoisie], [['pousseChoisie'], 1]);
   assert.deepEqual([de('191 a').cles, base.coeurFixe], [['coeurFixe'], 1]);

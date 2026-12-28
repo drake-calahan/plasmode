@@ -95,6 +95,26 @@ test('J3-62 (1, 9) : stock, de part et d\'autre d\'une unité au tic a ; colonie
   }
 });
 
+test('267 (b) : avec `ouvre`, le stock et les colonies se jugent ensemble à chaque évaluation, de `ouvre` à `a` : gagné dès que les deux sont vrais, jamais avant ; à `a`, perdu, avec ce qui manque', () => {
+  const pose = plus => { const x = lieu({ type: 'stock', k: 1, quantite: 1, colonies: 1, ouvre: 60, a: 100, ...plus }), S = stockCompte(x.monde, x.org, 1), N = populationColonie(x.monde, 6); return { ...x, q: Math.floor(S), n: Math.ceil(N) - 1 }; };
+  const { monde, L, q, n } = pose(); L.objectif.quantite = q; L.objectif.colonies = n;
+  assert.equal(a(monde, 50).etat, 'enCours', 'les deux sont vrais, la dernière minute n\'est pas ouverte'); assert.equal(goal(monde).avancement, 0.999);
+  assert.deepEqual([a(monde, 60).etat, monde.etat.lieu.issue.tic, monde.etat.lieu.issue.cause], ['gagne', 60, 'objectif'], 'à l\'ouverture même');
+  // (l'un sans l'autre ne gagne pas, même tour à tour)
+  const T = pose(), o = T.L.objectif;
+  o.quantite = T.q; o.colonies = T.n + 1; assert.equal(a(T.monde, 60).etat, 'enCours', 'le stock y est, la colonie est au seuil');
+  o.quantite = T.q + 1; o.colonies = T.n; assert.equal(a(T.monde, 70).etat, 'enCours', 'la colonie y est, le stock non');
+  o.quantite = T.q; assert.equal(a(T.monde, 80).etat, 'gagne', 'les deux ensemble');
+  for (const [dq, dc, cause] of [[1, 0, 'stockInsuffisant'], [0, 1, 'colonieSousSeuil']]) {
+    const x = pose(); x.L.objectif.quantite = x.q + dq; x.L.objectif.colonies = x.n + dc;
+    assert.equal(a(x.monde, 90).etat, 'enCours'); assert.deepEqual([a(x.monde, 100).etat, x.L.issue.cause], ['perdu', cause]);
+  }
+  // (sans `ouvre`, à `a` seulement, comme avant)
+  const v = pose({ ouvre: undefined }); v.L.objectif.quantite = v.q; v.L.objectif.colonies = v.n; assert.equal(a(v.monde, 90).etat, 'enCours'); assert.equal(a(v.monde, 100).etat, 'gagne');
+  // (la donnée se vérifie : un entier, avant l'examen, à une évaluation)
+  for (const ouvre of [0, 100, 110, -10, 65, '60', null]) assert.throws(() => lieu({ type: 'stock', k: 1, quantite: 1, colonies: 1, a: 100, ouvre }), /ouvre/, `ouvre ${ouvre}`);
+});
+
 test('J3-62 (2) : un corps délié et un cœur provisoire ne comptent pas dans le stock', () => {
   const { monde, org, L } = lieu({ type: 'stock', k: 1, quantite: 1, colonies: 1, a: 100 });
   const S = stockCompte(monde, org, 1);

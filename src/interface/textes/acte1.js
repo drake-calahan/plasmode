@@ -267,10 +267,11 @@ export const voiesRivale = (compte, pas, sansFlocon, flocons = -1, sens = 0, ava
 export const ETAPE_CACHE_TROUVE = '✓ 1. Flocon caché trouvé.';
 /** (U1-3) L'étiquette de l'anneau de l'objectif sur la toile, sous le gisement visé (OB_GISEMENT). */
 export const ETIQUETTE_OBJECTIF = 'Objectif · flocon riche';
-/** (Lot U1c, U1-10 ; audit C1) L'étiquette bleue d'Azur sur la toile, à côté de son anneau. */
-export const ETIQUETTE_AZUR = 'Azur';
+/** (Lot U1c, U1-10 ; audit C1) L'étiquette bleue d'Azur sur la toile, à côté de son anneau ; (décision 258 a) d'une autre rivale montrée, son nom. */
+export const etiquetteRivale = nomSouche;
 /** (Décision 162 e) La même quand l'anneau est sur son cœur : c'est lui qu'on affame ou qu'on presse. (Décision 244) Formes d'avant : « Azur · Humeur − 3 », « Cœur d'Azur · Humeur − 3 ». */
-export const COEUR_AZUR = 'Cœur d\'Azur';
+export const coeurDe = souche => COEURS_DE[(souche | 0) - 2] ?? COEURS_DE[0];
+const COEURS_DE = LEXIQUE['Rivales et souches'].map(nom => `Cœur ${deSouche(nom)}`);
 /** (Décision 162 e) L'Appel d'une rivale affamée sur un flocon : un rendez-vous. */
 export const vientManger = souche => `${nomSouche(souche)} vient manger ici`;
 /**
@@ -404,9 +405,10 @@ export function feuilleStructureAutre({ souche = 2, t = 0, c = 0, longueur = 0, 
   };
 }
 /** (Décision 164 d) `libres` : tes Appels libres ; `faim` : elle a faim et y vient manger ; `coupe` (215 d) : ce que répond la parade (parer.js). Avant, « Pourquoi » suivi de rien. */
+// (T3-6, défaut 14 d'un joueur neuf) sans coordonnées pour Carmin : l'épingle qu'il vient de toucher dit où ; les autres souches vont à T6
 export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1, libres = 0, faim = false, coupe = null, cible = 1 } = {}) {
   return {
-    vu: [`${(decompte >= 0 ? gesteDe(genre, souche, cible) : null) ?? `${nomAction(genre)} ${deSouche(nomSouche(souche))}`} · cible (${x}, ${y})`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
+    vu: [`${(decompte >= 0 ? gesteDe(genre, souche, cible) : null) ?? `${nomAction(genre)} ${deSouche(nomSouche(souche))}`}${souche === 3 ? '' : ` · cible (${x}, ${y})`}`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
     pourquoi: [...paradeAnnonce(genre, libres, faim, coupe)],
   };
 }

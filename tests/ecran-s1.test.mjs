@@ -21,10 +21,14 @@ test('S1-07 : en portrait (369 × 905), Le détour et Carmin, 1 500 tics : aucun
   for (const lieu of ['detour', 'carmin']) assert.deepEqual(jouerEcran(lieu, { largeur: 369, hauteur: 905, duree: 1500 }).interdits, [], lieu);
 });
 
-test('S1-06 : Carmin, graine 1, à chaque fin de pouls (120, plus que les 100 trames du cahier) : bandeau = panneau = champ 49, la perte affichée ; la carte de fin dit la même valeur', () => {
-  const S = de('carmin').stock;
-  assert.ok(S.pouls >= 100, String(S.pouls));
-  assert.equal(S.egaux, S.pouls); assert.ok(S.pertes > 0); assert.equal(S.pertesDites, S.pertes); assert.equal(S.carte, true);
+test('S1-06 : Carmin, graines 1 et 6, à chaque fin de pouls (90 par partie, 180 : plus que les 100 trames du cahier) : bandeau = panneau = champ 49, la perte affichée ; la carte de fin dit la même valeur', () => {
+  // (refondu, lot T3-6, décision 256 : La moisson finit à 9:00, une partie n'a plus que 90 pouls ; les 100 trames du cahier se prennent sur deux graines. Forme d'avant : la graine 1 seule, « S.pouls >= 100 »)
+  let pouls = 0;
+  for (const g of [1, 6]) {
+    const S = de('carmin', g).stock; pouls += S.pouls; assert.equal(S.pouls, 90, `graine ${g}`);
+    assert.equal(S.egaux, S.pouls); assert.ok(S.pertes > 0); assert.equal(S.pertesDites, S.pertes); assert.equal(S.carte, true);
+  }
+  assert.ok(pouls >= 100, String(pouls));
 });
 
 test('S1-06 : Carmin, graine 6, les petites pertes aussi (46 pouls sur 120 sous 0,5 P, tus avant)', () => {
@@ -50,6 +54,8 @@ test('S1-03 : chaque coup subi des parties jouées a son lieu et sa cause dans l
   // d'avant dans l'écran sur les graines 1 à 60. Forme d'avant : graines 12, 14, 15 et 17, [['contact', 12, 1399, 4], ['contact', 17, 4899, 3]])
   // (refondu, lot T2b-10, décision 224 a : la Lame s'arrête à sa portée, la graine 15 change après 1939. Forme d'avant : ['contact', 15, 5059, 4])
   // (refondu, lot T3-1, décision 230 b : un ordre du cœur ne tombe plus quand sa cible sort du corps, la partie de la graine 15 change après lui. Forme d'avant : ['contact', 15, 5969, 4])
+  // (refondu, lot T3-6, décision 267 c : à La moisson, le joueur part à [Récolter], la partie de la graine 1 change et a une petite part. Forme d'avant : les quatre premières)
+  // (refondu, lot T3-6, décision 279 a : La moisson obéit comme Premier contact, la partie de la graine 1 change et n'a plus de petite part. Forme d'avant : une cinquième, ['carmin', 1, 4629, 4])
   assert.deepEqual(petits, [['contact', 15, 1939, 4], ['contact', 15, 2869, 3], ['contact', 45, 2299, 4], ['contact', 45, 2699, 3]]);
   assert.ok(coups >= 12, String(coups));
   for (const g of ['delie', 'scalpel', 'fin']) assert.ok(genres.has(g), g);

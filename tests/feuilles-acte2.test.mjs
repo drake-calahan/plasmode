@@ -110,7 +110,8 @@ test('J3-88 (Retenue) : les aperçus égalent RE_PREVU et RE_EQUILIBRE ; chaque 
     const prevu = champ38(v, r, F.RE_PREVU), equilibre = champ38(v, r, F.RE_EQUILIBRE), cran = champ38(v, r, F.RE_CRAN);
     assert.deepEqual(f.apercu, { cran, prevu, equilibre }, `gisement ${numero} : l'aperçu du champ 38`);
     const t = f.pourquoi.join('\n');
-    assert.ok(t.includes(`prévu ${virgule(prevu)} P par pouls`), `gisement ${numero} : le P prévu écrit (${t})`);
+    // (T3-6, exigence du directeur sur [Piller]) sous [Piller], sur une colonie que tu ne couvres pas entière, « environ » et des P entiers : le prévu n'y tombe à 10 % près que quatre fois sur cinq. Forme d'avant : « prévu » au dixième partout
+    assert.ok(t.includes(cran === 2 ? `environ ${Math.round(prevu)} P par pouls` : `prévu ${virgule(prevu)} P par pouls`), `gisement ${numero} : le P prévu écrit (${t})`);
     assert.deepEqual(f.decisions.map(d => d.nom), [...CRANS_RETENUE], 'Cueillir, Récolter, Piller');
     assert.deepEqual(f.decisions.map(d => d.texte), CRANS_RETENUE.map(n => BOUTONS_RETENUE[n]));
     assert.deepEqual(f.decisions.map(d => d.cran), [0, 1, 2]);
@@ -504,6 +505,7 @@ function notionsNommees(texte) {
 const vueObjectif = o => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [COEUR], j3: { objectifActe: o } }));
 const textesObjectif = f => [...f.vu, ...f.pourquoi, ...f.decisions.map(d => d.texte)];
 
+const OUVERTURE_MOISSON = A2.LIGNES_ACTE_II.find(l => l.id === 'carmin.debut').texte;
 test('J3-88 (objectif) : chaque chiffre de la fiche des types 7 à 12 égale le champ 44 ; aucune fiche pour un type 0 ou de l\'acte I', () => {
   for (const o of OBJECTIFS_ACTE2) {
     const v = vueObjectif(o), A = v.objectifActe;
@@ -513,11 +515,14 @@ test('J3-88 (objectif) : chaque chiffre de la fiche des types 7 à 12 égale le 
       rRonde: A[F.OA_R_RONDE], iotaMax: A[F.OA_IOTA_MAX], fin: A[F.OA_FIN] }, `type ${o[0]} : les nombres du champ 44`);
     assert.deepEqual(f.decisions, [], 'aucun bouton');
     const t = [...f.vu, ...f.pourquoi].join('\n');
-    assert.ok(t.includes(`${Math.round(A[F.OA_PROGRES] / 10)} %`), `type ${o[0]} : l'avancement (${t})`);
+    // (refondu, lot T3-6 : au stock, l'avancement compte pour moitié des colonies que personne n'a entamées, 56 % à 0:26 sans une colonie prise ; la fiche ne le dit plus, le panneau dit ce qui manque. Forme d'avant : les six types)
+    assert.equal(t.includes(`${Math.round(A[F.OA_PROGRES] / 10)} %`), A[F.OA_TYPE] !== F.OBJECTIFS.stock, `type ${o[0]} : l'avancement (${t})`);
     assert.ok(t.includes(duree(A[F.OA_FIN] - v.tic)), `type ${o[0]} : le temps restant (${t})`);
     const T = A[F.OA_TYPE];
     if (T === F.OBJECTIFS.rive || T === F.OBJECTIFS.poles) assert.ok(t.includes(duree(A[F.OA_TENUS])) && t.includes(duree(A[F.OA_SEUIL])), `tenus et durée (${t})`);
-    if (T === F.OBJECTIFS.stock || T === F.OBJECTIFS.sain) assert.ok(t.includes(`${A[F.OA_SEUIL]}`), `le seuil (${t})`);
+    // (refondu, lot T3-6, décision 267 b : la fiche du stock redit l'ouverture de La moisson, le seul lieu qui en a un, avec ses 75 P ; tests/carmin-267.test.mjs les tient égaux au lieu. Forme d'avant : « T === stock || T === sain »)
+    if (T === F.OBJECTIFS.stock) assert.ok(f.pourquoi.includes(OUVERTURE_MOISSON), `la règle du lieu (${t})`);
+    if (T === F.OBJECTIFS.sain) assert.ok(t.includes(`${A[F.OA_SEUIL]}`), `le seuil (${t})`);
     if (T === F.OBJECTIFS.sain) assert.ok(t.includes(virguleN(A[F.OA_IOTA_MAX] / 1000, 2)), `ι max au cœur (${t})`);
     if (T === F.OBJECTIFS.sortie) assert.ok(t.includes(`${A[F.OA_SEUIL]} pas`), `L0 en pas (${t})`);
     if (T === F.OBJECTIFS.revenu) assert.ok(t.includes(dixieme(A[F.OA_R_RONDE] / 1000)) && t.includes(dixieme(A[F.OA_R_REF] / 1000)) && t.includes(`${A[F.OA_SEUIL] / 10} %`), `R et part (${t})`);
@@ -542,7 +547,8 @@ test('J3-88 (objectif) : les fiches 7 à 12 ne nomment aucune notion, passent le
     // comme au point 4 de J3-60 (charger.js) ; ces débuts de phrase exacts sont mis à part, le reste est lu comme avant. Forme
     // d'avant : « assert.deepEqual(textes.flatMap(notionsNommees), [], … »)
     const sansVerbe = t => t.replace(/^Tenir (?=l.autre rive|des pôles|des gisements|le revenu)/, '');
-    assert.deepEqual(textes.map(sansVerbe).flatMap(notionsNommees), [], `type ${o[0]} : ${JSON.stringify(textes)}`);
+    // (refondu, lot T3-6 : l'ouverture de La moisson nomme la Citerne et [Piller], que ce lieu ouvre ; elle est mise à part, mot pour mot. Forme d'avant : sans exception)
+    assert.deepEqual(textes.filter(x => x !== OUVERTURE_MOISSON).map(sansVerbe).flatMap(notionsNommees), [], `type ${o[0]} : ${JSON.stringify(textes)}`);
     assert.deepEqual(textes.flatMap(t => relever(t)), [], `lexique, type ${o[0]} : ${JSON.stringify(textes)}`);
     for (const [forme, L, Hc] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
       const p = disposition(L, Hc, { j2: true }).places.feuille, utile = p.l - 2 * MARGE_H;
@@ -623,14 +629,16 @@ test('J3-88 (site) : chaque chiffre de la feuille du site égale le champ 41 ; l
   assert.equal(feuilleDe(v, { genre: 'site', numero: 9 }, { notions: NOTIONS_SITES }), null);
 });
 
-test('J3-88 (organe) : vocation, état, construit en ‰ du champ 41 ; [Fermer] ou [Ouvrir] sur un Sphincter actif, avec la notion sphincter', () => {
+// (T3-6, décision 279 d) La feuille dit les cellules construites, comptées sur la carte (champ 37), là où elle disait « 222 ‰ » du champ 41, qu'un joueur neuf a lu comme une panne ; la trame de cet essai n'a aucune cellule
+// d'organe autour de ces sites : 0 sur 0. tests/citerne-276 juge les mots, et sur une vraie partie le compte. Forme d'avant : `t.includes(`${s.construit} ‰`)`.
+test('J3-88 (organe) : vocation, état, cellules construites ; [Fermer] ou [Ouvrir] sur un Sphincter actif, avec la notion sphincter', () => {
   const v = vueSites();
   for (const r of [3, 4, 5, 6]) {
     const f = feuilleDe(v, { genre: 'organe', numero: r }, { notions: NOTIONS_SITES }), s = siteDe(v, r);
     assert.ok(f && f.genre === 'organe', `organe ${r} : une feuille`);
     assert.deepEqual(f.site, s);
     const t = [...f.vu, ...f.pourquoi].join('\n');
-    assert.ok(t.includes(A2.NOMS_VOCATIONS_ECRAN?.[s.vocation]) && t.includes(A2.ETATS_SITE_ECRAN?.[s.etat]) && t.includes(`${s.construit} ‰`), `organe ${r} (${t})`);
+    assert.ok(t.includes(A2.NOMS_VOCATIONS_ECRAN?.[s.vocation]) && t.includes(A2.ETATS_SITE_ECRAN?.[s.etat]) && /^\d+ cellules? sur \d+$/m.test(t) && !/‰/.test(t), `organe ${r} (${t})`);
   }
   assert.deepEqual(decisionsDe(feuilleDe(v, { genre: 'organe', numero: 3 }, { notions: NOTIONS_SITES })), [['fermerSphincter', 'Fermer']]);
   assert.deepEqual(decisionsDe(feuilleDe(v, { genre: 'organe', numero: 4 }, { notions: NOTIONS_SITES })), [['ouvrirSphincter', 'Ouvrir']]);

@@ -179,8 +179,14 @@ test('249 c, 8 : au téléphone, la cause garde ses deux lignes : un nom trop lo
   for (const [t, bref] of [['Flocon sous ton cœur vide : vises-en un autre', true], ['Flocon de gauche vide : vises-en un autre', true], ['Flocon du haut à gauche vide : vises-en un autre', true], ['Flocon du haut vide : vises-en un autre', false], ['Flocon du bas vide : vises-en un autre', false], ['Flocon riche vide : vises-en un autre', false]]) {
     assert.equal(dite(t, VIDE, TAILLES[2]), bref ? 'Flocon vide : vises-en un autre' : t); for (const taille of TAILLES.slice(0, 2)) assert.equal(dite(t, VIDE, taille), t, 'le panneau a la place'); }
   conforme('Flocon vide : vises-en un autre');
-  // seulement un flocon vide : les autres causes gardent leur phrase
-  const autre = 'Usé contre un bras coupé d\'Azur : − 120 S'; assert.equal(dite(autre, { ...VIDE, famille: GAINS.FAMILLES.combat }, TAILLES[2]), autre); const moins = 'Flocon du haut à gauche moins tenu : − 4 S'; assert.equal(dite(moins, { ...VIDE, etat: GAINS.ETATS_FLOCON.moins }, TAILLES[2]), moins); assert.equal(dite('Ton corps garde du sucre, et grandit encore', null, TAILLES[2]), 'Ton corps garde du sucre, et grandit encore');
+  // (T3-6, mesuré dans la vraie page à 390 : la rangée tient deux lignes, et 65 des 156 phrases d'un flocon en prenaient trois, dès trente-sept signes, sur les puces d'à côté) un nom long s'efface devant ce
+  // qui arrive ; une phrase courte garde le sien. Forme d'avant : « Flocon du haut à gauche moins tenu : − 4 S » restait entier
+  const PERTE = { ...VIDE, etat: GAINS.ETATS_FLOCON.moins }, DEUX_LIGNES = 36;
+  for (const [t, bref] of [['Flocon du haut à gauche moins tenu : − 4 S', 'Flocon moins tenu : − 4 S'], ['Flocon sous ton cœur coupé de toi : − 24 S', 'Flocon coupé de toi : − 24 S'], ['Flocon du bas à gauche perdu : − 24 S', 'Flocon perdu : − 24 S'], ['Flocon de gauche moins tenu : − 4 S', null]]) {
+    const etat = GAINS.ETATS_FLOCON[t.includes('moins tenu') ? 'moins' : t.includes('coupé') ? 'coupe' : 'perdu'], c = { ...PERTE, etat, part: t.includes('24') ? 24 : 4 }; assert.equal(dite(t, c, TAILLES[2]), bref ?? t); assert.ok((bref ?? t).length <= DEUX_LIGNES); for (const taille of TAILLES.slice(0, 2)) assert.equal(dite(t, c, taille), t, 'le panneau a la place'); if (bref !== null) conforme(bref); }
+  const H = { ...PERTE, nom: 5, hausse: true, part: 24 }; assert.equal(dite('Flocon du haut à gauche te nourrit : + 24 S', H, TAILLES[2]), 'Flocon te nourrit : + 24 S'); assert.equal(dite('Colonie du haut à gauche coupée de toi : − 4 S', { ...PERTE, etat: GAINS.ETATS_FLOCON.coupe, nom: GAINS.COLONIE + 5, part: 4 }, TAILLES[2]), 'Colonie coupée de toi : − 4 S');
+  // les autres causes gardent leur phrase
+  const autre = 'Usé contre un bras coupé d\'Azur : − 120 S'; assert.equal(dite(autre, { ...VIDE, famille: GAINS.FAMILLES.combat }, TAILLES[2]), autre); assert.equal(dite('Ton corps garde du sucre, et grandit encore', null, TAILLES[2]), 'Ton corps garde du sucre, et grandit encore');
 });
 
 // ---------------------------------------------------------------- 9. les deux traits bleus, la vitesse nulle

@@ -137,6 +137,8 @@ const CHAMPS = [
   [57, 'repas', 'Ce qui nourrit son cœur', [['repas', 'Uint8', 0, 1], ['repasFlocons', 'Int32', 8, 3], ['repasPhrase', 'Int32', 1, 1]]],
   // champ 61 (décision 224 d) : le trait de chaque coupe annoncée contre le joueur, là où il le voit
   [61, 'traitsAnnonces', 'Traits des coupes annoncées', [['traitsAnnonces', 'Float32', 4, 6]]],
+  // champ 62 (décision 258) : de quelle rivale parle l'écran, vers quels flocons elle avance, et quelles colonies l'objectif de stock compte (venues.js)
+  [62, 'venues', 'Où vient la rivale, et tes colonies', [['rivale', 'Int32', 1, 2], ['venues', 'Int32', 12, 5], ['colonies', 'Int32', 4, 3]]],
 ];
 
 function verifierMaille(W, H) {
@@ -144,7 +146,8 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 80·N + 20 208 (décision 224 d, champ 61 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 80·N + 20 504 (décision 258, champ 62 ; avant :
+ * 80·N + 20 208, décision 224 d, champ 61 ; avant :
  * 80·N + 20 112, décision 218, champ 57 ; avant :
  * 79·N + 20 012, décision 230 a, champ 60 ; avant :
  * 79·N + 19 412, décisions 203 d et 199 b, champs 58 et 59 ; avant : 79·N + 18 700, décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
@@ -159,16 +162,16 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 80 * W * H + 20208;
+  return 80 * W * H + 20504;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 61 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 62 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49, 51 à 56, 58 à 60, 57 et 61), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49, 51 à 56, 58 à 60, 57, 61 et 62), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -516,6 +519,19 @@ export const PHRASES_LAME = Object.freeze({ rien: 0, plus: 1, encore: 2, pasVu: 
  * se montre : TC_ORG, elle ; TC_EFFET, le tic où elle coupe ; TC_X0 à TC_Y1, son trait, en cases, d'un bout à l'autre, raccourci à son premier morceau que le joueur voit, par la lecture même qui
  * raccourcit le sien (morceauAPortee). −1 partout sans annonce, sans une case vue, pour une coupe qui vise un autre corps, et pour la coupe du gué, une règle du lieu qui a son propre dessin. */
 export const TC_ORG = 0, TC_EFFET = 1, TC_X0 = 2, TC_Y0 = 3, TC_X1 = 4, TC_Y1 = 5, TC_LARGEUR = 6, TC_LIGNES = 4;
+/**
+ * Champ 62 (décision 258 du J3 ; venues.js). `rivale` : la rivale dont parle l'écran, son numéro et sa souche (celle que vise l'objectif ; partout ailleurs, la première qui a un corps) ; −1 sans elle.
+ * `venues`, une ligne par flocon non vide qui la concerne, dans l'ordre de leurs numéros : VN_NUMERO, celui de GI_NUMERO ; VN_ETAT, ETATS_VENUE ; VN_TIENS, tes cases dessus ; VN_COLONIE, 1 si c'est
+ * une colonie ; VN_COTE, 1 s'il est aussi près d'un de tes cœurs que des siens, ou plus près. Elle s'y lit même là où le joueur ne voit pas ses cases : c'est l'annonce de la décision 258 (b), sans sa place ni sa date ; la durée qui reste n'était juste que 6 fois sur 10.
+ * `colonies`, sous un objectif de stock, une ligne par colonie du lieu : CN_NUMERO ; CN_ETAT, ETATS_COLONIE ; CN_CASES, tes cases dessus, reliées ou non. −1 pour une ligne vide.
+ */
+export const RI_ORG = 0, RI_SOUCHE = 1, RI_LARGEUR = 2;
+export const VN_NUMERO = 0, VN_ETAT = 1, VN_TIENS = 2, VN_COLONIE = 3, VN_COTE = 4, VN_LARGEUR = 5, VN_LIGNES = 12;
+/** vient : elle avance vers lui ; bord : elle en est à cinq cases ou moins ; dessus : une de ses cases, reliée à son cœur, y est. */
+export const ETATS_VENUE = Object.freeze({ vient: 1, bord: 2, dessus: 3 });
+export const CN_NUMERO = 0, CN_ETAT = 1, CN_CASES = 2, CN_LARGEUR = 3, CN_LIGNES = 4;
+/** sans : aucune case à toi dessus ; reliee : une au moins est du corps que l'objectif compte ; coupee : tu en as, et aucune n'en est. */
+export const ETATS_COLONIE = Object.freeze({ sans: 0, reliee: 1, coupee: 2 });
 /**
  * Champ 58, `seconds` (décision 203 d du J3), 8 lignes : les parts d'un corps coupées de leur cœur à qui la règle promet un second cœur (coeur.js, `partsPromises`), puis les cœurs
  * nés des parts des rivales (ceux du joueur sont au champ 11). Organisme (SC_ORG, 0 : ligne vide), état (SC_ETAT, ETATS_SECOND), place (SC_X, SC_Y : où il naîtra, ou bat), tic où il naîtra

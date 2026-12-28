@@ -146,7 +146,8 @@ test('§ 2.17 : à Carmin (Scripté, graine 1, 7 200 tics), à chaque fin de pou
     pouls++; avant = c.budget; pourriAvant = cu;
   };
   jouerScripte('carmin', { graine: 1, duree: 7200, options: vues, suivre: p => { P = p; } });
-  assert.equal(pouls, 120); assert.ok(citernes > 0 && pourris > 0, `la partie a une Citerne (${citernes} pouls) et du P qui pourrit (${pourris} pouls)`);
+  // (refondu, lot T3-6, décision 256 : La moisson se juge à 9:00, la partie du Scripté y finit. Forme d'avant : « pouls, 120 »)
+  assert.equal(pouls, 90); assert.ok(citernes > 0 && pourris > 0, `la partie a une Citerne (${citernes} pouls) et du P qui pourrit (${pourris} pouls)`);
 });
 
 test('§ 2.17 : à l\'acte I (un seul nutriment), les colonnes de P valent 0 ; le trésor plein se compte en pouls, à partir de 90 % du plafond, et repart de 0 dessous', () => {

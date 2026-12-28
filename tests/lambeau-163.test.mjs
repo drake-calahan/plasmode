@@ -53,11 +53,12 @@ test('163 (i), trame : la satisfaction d\'une cellule montrée d\'un lambeau d\'
   assert.ok(readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8').includes('−1 pour une cellule d\'un lambeau'), 'trame.md le dit');
 });
 
-test('163 (i), trame : une cellule cachée du lambeau ne dit rien ; hors de la donnée `conduite: 1`, la satisfaction est écrite comme avant', () => {
+// (décision 258 a : ce que l'écran dit d'Azur, il le dit de toute rivale, sans lire la conduite du lieu ; forme d'avant : « hors de la donnée `conduite: 1`, la satisfaction est écrite comme avant », 0,75)
+test('163 (i), trame : une cellule cachée du lambeau ne dit rien ; dans tout lieu, que la conduite y soit ou non, un lambeau vaut − 1', () => {
   const s = scene(); s.monde.organismes[1].revele[s.lambeau[4]] = 0;
   const v = lire(s.monde);
   assert.deepEqual(sat(v, [s.lambeau[4]]), [0], 'dans l\'ombre'); assert.deepEqual(sat(v, s.lambeau.filter((_, k) => k !== 4)), [LAMBEAU]);
-  for (const conduite of [null, 0]) { const t = scene({ conduite }), w = lire(t.monde); assert.deepEqual(sat(w, t.lambeau), [0.75], `conduite ${conduite}`); }
+  for (const conduite of [null, 0]) { const t = scene({ conduite }), w = lire(t.monde); assert.deepEqual(sat(w, t.lambeau), [LAMBEAU], `conduite ${conduite}`); assert.deepEqual(sat(w, t.azurRelie), [0.75]); }
 });
 
 test('163 (i), trame : recousu, le lambeau se rallume au calcul suivant des corps', () => {

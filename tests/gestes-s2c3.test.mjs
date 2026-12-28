@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { avant263 } from '../tools/moteurs/lieux-s1.js';
 import { cibleAppel, RAYON_JALON, SOMMET_JALON } from '../src/interface/selection.js';
 import { pointVise } from '../src/interface/camera.js';
 import { passageVersPart } from '../src/interface/vue-ecran.js';
@@ -27,7 +28,7 @@ const net = t => ((t ?? null) === null ? null : t.replaceAll('\u00a0', ' ').repl
 const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
 const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 /** Les notions d'un lieu, aides comprises, comme la page les donne au contrôle. */
-const notionsDe = lieu => { const l = lire(`../src/logique/lieux/${lieu}.json`); return [...l.notions, ...(l.aides ?? [])]; };
+const notionsDe = lieu => { const l = lieu === 'carmin d\'avant' ? avant263(lire('../src/logique/lieux/carmin.json')) : lire(`../src/logique/lieux/${lieu}.json`); return [...l.notions, ...(l.aides ?? [])]; };
 const sans = (...n) => TOUT.filter(q => !n.includes(q));
 /** Un glisser tenu : le doigt posé en `de`, tiré jusqu'en `a`, pas encore relâché ; `lacher(b, a)` le relâche. */
 function tirer(b, de, a) {
@@ -95,11 +96,11 @@ function appelDAvant(b, a) {
   const p = c.typeAppel === 'etendue' ? passageVersPart(b.vue, c.y * b.vue.W + c.x) : null;
   return p === null ? { type: 'appeler', x: c.x, y: c.y, typeAppel: c.typeAppel } : { type: 'appeler', x: p.x, y: p.y, typeAppel: 'etendue' };
 }
-test('161 (d) : dans un lieu où Relier et Tenir sont fermés (l\'Éveil, Carmin), aucun glisser ne change de sens ; ailleurs, vers le sol ou un flocon non plus', () => {
+test('161 (d) : dans un lieu où Relier et Tenir sont fermés (l\'Éveil, Carmin d\'avant la décision 263), aucun glisser ne change de sens ; ailleurs, vers le sol ou un flocon non plus', () => {
   let points = 0, surCorps = 0;
-  for (const lieu of ['eveil', 'carmin', 'detour', 'contact', 'lampe', 'dedale']) {
+  for (const lieu of ['eveil', 'carmin d\'avant', 'carmin', 'detour', 'contact', 'lampe', 'dedale']) {
     const notions = notionsDe(lieu), ferme = !notions.includes('relier') && !notions.includes('tenir');
-    assert.equal(ferme, lieu === 'eveil' || lieu === 'carmin', lieu);
+    assert.equal(ferme, lieu === 'eveil' || lieu === 'carmin d\'avant', lieu);   // (Carmin les ouvre depuis la décision 256, lot T3-6 ; forme d'avant : l'Éveil et Carmin)
     for (const x of [30, 44, 53, 58, 64, 70, 73.4, 76, 90]) for (const y of [38, 43.6, 45, 48, 52, 57, 60, 61.3, 70]) {
       const b = bancBras({ notions, monde: { etrangers: [], gisements: [{ numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299 }, { numero: 1, x: 44, y: 38, reste: 90, resteInitial: 100 }] } }), a = [x, y];
       if (x === HAUT[0] && y === HAUT[1]) continue;   // le doigt n'a pas bougé

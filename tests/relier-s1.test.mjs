@@ -31,7 +31,7 @@ import { lireLieu, petiteScene, poser, oter, coeurEn, fenetreService } from './a
 const LIBRE = 0, PRIS = 1, VERROUILLE = 3, PORTEE = 60, RELIER = 7, LENTEUR = 4;
 /** Écrits ici, l'essai ne les lit pas dans le code : la borne, le rayon d'un bout (en cellules), les causes. */
 const BORNE = 20, BOUT = 3, BRAS = 1, MUR = 2, LOIN = 3, PRES = 4, DETACHE = 5;
-const LIEUX_RELIER = ['detour', 'contact', 'lampe', 'dedale'];
+const LIEUX_RELIER = ['detour', 'contact', 'carmin', 'lampe', 'dedale'];   // (Carmin : décision 256, lot T3-6 ; forme d'avant : quatre lieux, sans lui)
 const rect = (x0, y0, x1, y1) => { const t = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) t.push([x, y]); return t; };
 const etats = org => org.etat.jetons.map(j => j.etat);
 const etape = (m, nom) => m.etapes.find(e => e.nom === nom).fonction(m);
@@ -90,9 +90,10 @@ function tetes(m, chemin) {
 
 // ------------------------------------------------------------------------------------------- les lieux, l'ordre
 
-test('158 b et d : Relier s\'ouvre au Détour (une aide), et reste ouvert à Premier contact, à La lampe et au Dédale ; ni l\'Éveil ni Carmin ; un ordre fermé dans le lieu, ou une notion fermée : 34', async () => {
+test('158 b et d : Relier s\'ouvre au Détour (une aide), et reste ouvert à Premier contact, à Carmin, à La lampe et au Dédale ; pas l\'Éveil ; un ordre fermé dans le lieu, ou une notion fermée : 34', async () => {
   assert.ok(ORDRES.includes('relier') && NOTIONS_J3.includes('relier'));
-  for (const nom of ['eveil', 'carmin', ...LIEUX_RELIER]) {
+  // Carmin a rejoint la liste au lot T3-6 (décision 256 : le joueur y répare ce que Carmin coupe) ; forme d'avant : « ni l'Éveil ni Carmin ».
+  for (const nom of ['eveil', ...LIEUX_RELIER]) {
     const d = lireLieu(nom), ouvre = LIEUX_RELIER.includes(nom);
     assert.equal((d.ordres ?? []).includes('relier'), ouvre, `${nom} : ordres`); assert.equal((d.aides ?? []).includes('relier'), ouvre, `${nom} : aides`);
     assert.equal(d.notions.includes('relier'), false, `${nom} : jamais une notion neuve (plafond de J2-50)`);
@@ -267,7 +268,7 @@ test('164 f : un autre prend une cellule du passage tenu — le passage se refai
 
 test('164 f : la descente — les veines des cellules du passage tenu descendent 4 fois moins vite, elles seules ; ni avant la jonction, ni sur une cellule morte, ni pour un autre organisme ; posée dans tout lieu qui ouvre Relier', async () => {
   const { masquerTenir } = await import('../src/logique/tenir.js'), { APPELS_NEUTRES } = await import('../src/logique/appels.js');
-  for (const nom of ['eveil', 'carmin', ...LIEUX_RELIER]) assert.equal(chargerLieu(lireLieu(nom), { graine: 1 }).appels.masqueDescente, LIEUX_RELIER.includes(nom) ? masquerTenir : APPELS_NEUTRES.masqueDescente, nom);
+  for (const nom of ['eveil', ...LIEUX_RELIER]) assert.equal(chargerLieu(lireLieu(nom), { graine: 1 }).appels.masqueDescente, LIEUX_RELIER.includes(nom) ? masquerTenir : APPELS_NEUTRES.masqueDescente, nom);
   const { P, M, org, c } = partieAuDetour(); soumettreJoueur(P, c); avancerPartie(P, 1);
   const [t] = org.etat.intentions, xy = i => [i % M.L, Math.floor(i / M.L)]; assert.deepEqual(ralenties(M), [], 'en poussée');
   poser(M, org, [...t.chemin].filter(i => M.proprio[i] === 0).map(xy)); for (let k = 0; k < 10; k++) avancerPartie(P, 1);

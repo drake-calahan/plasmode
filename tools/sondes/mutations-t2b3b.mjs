@@ -38,7 +38,7 @@ const MUTATIONS = [
   ['A17', 'ta Morsure prend le S qu\'elle vient de faire tomber', CO, 'if (monde.gisement[j] !== 0) garderSol(monde, j);', '', coups],
   ['A13', 'le relevé entre dans l\'empreinte', MO, "k !== 'comptes' && k !== 'coups' &&", "k !== 'comptes' &&", coups],
   ['A14', 'une partie reprise d\'avant se dit sans coupe', CP, 'C.coupes = -1; ', '', coups],
-  ['A15', 'le relevé se publie là où il ne se fait pas', TR, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }', 'if (az === null) { v.coups.fill(-1); return; }', coups],
+  ['A15', 'le relevé se publie là où il ne se fait pas', TR, 'if (releveCoups(monde, az)) ecrireCoups', 'if (true) ecrireCoups', coups],   // (motif refondu, décision 258 a : la rivale montrée n'est plus celle de `conduite: 1` seule)
   // B : la carte nomme le coup qui a compté, jamais le plus fort à sa place (194 d ; T14, T15)
   ['B1', 'sans dernier coup, le plus fort est « ce qui a compté »', FI, "if (compte.baisse > 0) return `Ce qui a compté", "if (compte.forte > 0) return `Ce qui a compté", coups],
   ['B2', 'une Morsure se dit une coupe', QC, 's.parMorsure = C[CJ_DERNIER_GENRE] === GENRES_COUP.morsure;', 's.parMorsure = false;', coups],

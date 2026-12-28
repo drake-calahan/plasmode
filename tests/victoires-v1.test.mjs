@@ -95,8 +95,8 @@ test('V1 (b) : le champ 47 « Voies de la rivale », Int32 × 4, après le champ
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « champs.length, 56 »
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.champs.length, 56); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    assert.equal(d.champs.length, 61);
+    // à la décision 258 (lot T3-6), le champ 62 suit le champ 61 : 62 champs, 80·N + 20 504 octets ; avant : 61 champs, 80·N + 20 208 octets, les champs 57 et 61 après le champ 60 (T3-1, T2b-10)
+    assert.equal(d.champs.length, 62);
     assert.equal(c.numero, 47); assert.equal(c.nom, 'voies'); assert.equal(c.titre, 'Voies de la rivale');
     assert.equal(c.decalage, 78 * N + 17432, 'à la place de la fin de la trame d\'avant');
     assert.deepEqual({ type: d.parties.voies.type, lignes: d.parties.voies.lignes, largeur: d.parties.voies.largeur }, { type: 'Int32', lignes: 1, largeur: 4 });
@@ -108,8 +108,8 @@ test('V1 (b) : le champ 47 « Voies de la rivale », Int32 × 4, après le champ
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 79 * N + 18700 »
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 79 * N + 18700); assert.equal(F.tailleTrame(W, H), 79 * N + 18700); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 80 * N + 20208); assert.equal(F.tailleTrame(W, H), 80 * N + 20208);
+    // à la décision 258 (lot T3-6), le champ 62 suit le champ 61 : 62 champs, 80·N + 20 504 octets ; avant : 61 champs, 80·N + 20 208 octets, les champs 57 et 61 après le champ 60 (T3-1, T2b-10)
+    assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 80 * N + 20504); assert.equal(F.tailleTrame(W, H), 80 * N + 20504);
   }
   assert.deepEqual([F.VO_PRESSION, F.VO_PAS, F.VO_RESTE, F.VO_SIEGE, F.VO_LARGEUR], [0, 1, 2, 3, 4]);
   assert.deepEqual([F.VO_BRECHE, F.VO_ASSIEGEE], [1, 2]);
@@ -178,7 +178,10 @@ test('V1 (b) : le panneau Objectif de Premier contact montre les deux voies et l
   for (const [L, H] of [[1400, 966], [823, 707]]) {
     const d = dispositionHud(L, H, { j2: true, u1: true });
     const p = v => modeleHud({ vue: v, etat: {}, camera: cameraDe(v, L, H), disposition: d }, {}).bandeau.panneau;
-    const v = CONTACT.avant, n = v.voies[F.VO_PRESSION], N = v.voies[F.VO_RESTE];
+    // (décision 258 a : la trame dit le cœur d'Azur dans tout lieu, celui d'archive compris, et le panneau en parle ; cet essai garde ce que le champ 47 donne seul. Forme d'avant : v = CONTACT.avant)
+    // (T3-6, réunion avec v2 : décision 260 d, son cœur caché se dit sur la seconde voie, celle de le presser. Forme d'avant : `condition`)
+    assert.match(p(CONTACT.avant).etape, /caché/);
+    const v = cloner(CONTACT.avant); v.vivres.fill(-1); const n = v.voies[F.VO_PRESSION], N = v.voies[F.VO_RESTE];
     assert.ok(N > 0 && n >= 0 && n < 6, `pression ${n}, reste ${N}`);
     const q = p(v);
     // (refondu au lot S1-1b, décision 153 a et c : le moyen de la merci et son état, l'autre voie avec les cellules vues.
@@ -252,7 +255,7 @@ test('V1 (b) : la feuille Dévorer / Épargner s\'ouvre d\'elle-même à la merc
 // des données du lieu. La victoire à La lampe passe par la carte « Fin de l'acte I » (page.js : le dernier lieu de l'acte I
 // gagné), qui dit à son tour ce qui l'a donnée.
 // Mutations qui doivent faire échouer ces essais : ISSUES.finDatee rendu à « Fin datée » ; la ligne « Pour gagner » retirée
-// d'un lieu ; un chiffre écrit à la main qui ne suit plus les données (3 flocons, 1:30, 100 P, 60 P) ; la ligne de victoire
+// d'un lieu ; un chiffre écrit à la main qui ne suit plus les données (3 flocons, 1:30, 90 P, 60 P) ; la ligne de victoire
 // tue à La lampe.
 import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
 import { carteFinModele, carteFinActeModele } from '../src/interface/hud.js';
@@ -320,7 +323,9 @@ test('V1 (c) : chaque victoire dit ce qui l\'a donnée, sans « Pour gagner »',
   // (refondu au lot S1-1b, décision 153 b ; forme d'avant : « ['Azur est épargnée, ou n'a plus de cellule.'] »)
   assert.deepEqual(gagne('contact'), ['Azur n\'a plus de cellule.']);
   assert.deepEqual(gagne('dedale'), ['Ton cœur de départ est sorti.']);
-  assert.deepEqual(gagne('carmin'), ['Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.']);
+  // (décision 264 e, lot T3-6 : le but de 263, à l'heure de l'écran ; forme d'avant : « ['Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.'] »)
+  // (décision 267 b : elle se gagne dès que les deux sont vrais, dans la dernière minute ; forme d'avant : « ['À 0:00, tu avais tes 90 P en stock, et tes 2 colonies au-dessus de 60 P.'] »)
+  assert.deepEqual(gagne('carmin'), ['Tu as eu en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P.']);
   for (const l of ['eveil', 'detour', 'contact', 'dedale', 'carmin']) {
     assert.ok(!gagne(l).some(x => x.startsWith('Pour gagner')), l);
     assert.equal(carteFinLieuModele({ rang: rangLieu(l), cause: 'objectif', tic: 1, pic: 1 }).titre, 'Objectif tenu');

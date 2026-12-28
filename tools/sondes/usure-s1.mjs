@@ -31,17 +31,17 @@ import { tenuesDe } from '../../src/logique/tenue.js';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { partieEcranActe2, POLITIQUES_ECRAN_ACTE2 } from '../verifier-ecran.mjs';
 import { jouerScripte, lireLieu, SCRIPTES } from '../automates/scriptes.mjs';
-import { sansS1 } from '../moteurs/lieux-s1.js';
+import { avant263, sansS1 } from '../moteurs/lieux-s1.js';
 
 export const USURE = 300, BORNE = 400;
 export const DONNEES = Object.freeze(['avant', 'lieu', 's1', 'libre']);
 
 /** Les données du lieu `nom` : « avant », « lieu », « s1 » (voir l'en-tête) ou « libre » (celles du lot S1-1d : le lieu livré sans
- * `pousseChoisie` ni `usureMorsure`, décisions 154 a et e, ni `conduite`, venue après, décision 162 ; ni `coeurFixe` à Premier contact, décision 191 a ; ni `appelDroit`, décision 199 b) ; `usure` (tics) remplace leur délai
+ * `pousseChoisie` ni `usureMorsure`, décisions 154 a et e, ni `conduite`, venue après, décision 162 ; ni `coeurFixe` à Premier contact, décision 191 a ; ni `appelDroit`, décision 199 b ; à Carmin, le lieu d'avant la décision 263) ; `usure` (tics) remplace leur délai
  * d'usure. */
 export function donneesDe(nom, donnees, usure = null) {
   if (!DONNEES.includes(donnees)) throw new RangeError(`usure-s1 : données « ${donnees} » (${DONNEES.join(', ')})`);
-  const lieu = donnees === 'avant' ? sansS1(lireLieu(nom)) : lireLieu(nom);
+  const lieu = donnees === 'avant' ? sansS1(lireLieu(nom)) : donnees === 'libre' ? avant263(lireLieu(nom)) : lireLieu(nom);
   if (donnees === 's1') {
     lieu.service = 'relatif'; lieu.usure = USURE;
     if (Array.isArray(lieu.notions) && !lieu.notions.includes('priorite')) lieu.notions.push('priorite');

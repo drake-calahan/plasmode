@@ -175,7 +175,8 @@ const SANS_TACHE = [
 // l'étape « odeurs » muette comme avec elle)
 // (refondu, lot T2b-12, décision 226 a : l'objectif du Détour porte `suite`, que l'empreinte compte ; la partie est la même. Forme d'avant : 3585719377, encore vraie sans `suite`, essai ci-dessous)
 // (refondu, lot T3-1, décisions 230 c et f : `coeurCourt` et les règles « rien ne part seul » du Dédale ; sans elles, 1744338325, la forme d'avant, encore vraie, essai ci-dessous)
-const EMPREINTES = [1451878422, 1257505331, 2662370922];
+// (refondu, lot T3-6, décision 279 b : `tresorMinJoueur` au Dédale, que l'empreinte compte ; la partie est la même. Sans lui, 2662370922, la forme d'avant, encore vraie, essai ci-dessous)
+const EMPREINTES = [1451878422, 1257505331, 4104254431];
 export function jouerSansTache([lieu, graine, fin, ordres], donnees = lireLieu(lieu)) {
   const P = creerPartie(donnees, { graine }), M = mondeDe(P);
   for (const [tic, c] of ordres) {
@@ -190,5 +191,5 @@ test('161 (k) : une partie où aucune tache n\'est touchée se rejoue au bit pr�
   assert.equal(EMPREINTES.length, SANS_TACHE.length);
   SANS_TACHE.forEach((p, a) => assert.equal(jouerSansTache(p), EMPREINTES[a], `${p[0]} graine ${p[1]}`));
   const sans = structuredClone(lireLieu('detour')); delete sans.objectif.suite; assert.equal(jouerSansTache(SANS_TACHE[0], sans), 3585719377, 'sans `suite`, au bit près');
-  const dedale = structuredClone(lireLieu('dedale')); sansF(dedale); delete dedale.coeurCourt; assert.equal(jouerSansTache(SANS_TACHE[2], dedale), 1744338325, 'sans les règles de 230, au bit près');
+  const dedale = structuredClone(lireLieu('dedale')); delete dedale.tresorMinJoueur; assert.equal(jouerSansTache(SANS_TACHE[2], structuredClone(dedale)), 2662370922, 'sans le seuil de 279, au bit près'); sansF(dedale); delete dedale.coeurCourt; assert.equal(jouerSansTache(SANS_TACHE[2], dedale), 1744338325, 'sans les règles de 230, au bit près');
 });

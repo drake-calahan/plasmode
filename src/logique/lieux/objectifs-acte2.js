@@ -17,7 +17,7 @@ import { FACTEUR_C_CITERNE } from '../organes/organes.js';
 
 /** Les types de l'acte II, et leurs champs copiés du lieu par declarerActeII. */
 export const TYPES_ACTE_II = Object.freeze({
-  stock: ['k', 'quantite', 'colonies', 'a'], rive: ['cellules', 'duree'], sain: ['iota1000', 'k', 'quantite', 'a'],
+  stock: ['k', 'quantite', 'colonies', 'a', 'ouvre'], rive: ['cellules', 'duree'], sain: ['iota1000', 'k', 'quantite', 'a'],
   poles: ['n', 'rayon', 'dCalibre', 'duree'], sortie: ['avant'], revenu: ['rondeRef', 'ronde', 'part1000', 'plancher10'],
 });
 const RONDE = 1800, POULS_PAR_RONDE = 30, MAX_AV = 0.999;
@@ -99,6 +99,9 @@ export function stockCompte(monde, org, k, enCiterne = false) {
   if (enCiterne) stockCiterneDans(monde, org, k, STOCK, 0); else stockMarqueDans(monde, org, k, STOCK, 0);
   return STOCK[0];
 }
+
+/** (Décision 258 c) Les cases du corps compté de org sur chaque gisement (numéro du monde), pour le champ 62 : ce que le stock de l'objectif voit de chaque colonie. Le tableau est celui du travail, refait à chaque appel. */
+export function casesComptees(monde, org) { marquerCorps(monde, org); return monde.travail.acte2.compteG; }
 
 /**
  * (Sprint S1, § 2.17) Les deux stocks de stockCompte d'un seul parcours, dans sortie[0] (tout le corps compté) et sortie[1]
@@ -215,7 +218,9 @@ export function evaluerActeII(monde, L, org) {
       marquerCorps(monde, org);
       const S = stockMarque(monde, org, o.k), N = minColonies(monde);
       av = 0.5 * Math.min(1, S / o.quantite) + 0.5 * (N === Infinity || o.colonies <= 0 ? 1 : Math.min(1, N / o.colonies));
-      if (tic >= o.a) issue = S < o.quantite ? CAUSES_PERTE.stockInsuffisant : N !== Infinity && !(N > o.colonies) ? CAUSES_PERTE.colonieSousSeuil : 1;
+      const cause = S < o.quantite ? CAUSES_PERTE.stockInsuffisant : N !== Infinity && !(N > o.colonies) ? CAUSES_PERTE.colonieSousSeuil : 1;
+      // (décision 267 b) `ouvre` : de ce tic à `a`, gagné dès que les deux sont vrais ensemble ; sans lui, jugé à `a` seulement, comme avant
+      if (tic >= o.a || (o.ouvre !== undefined && tic >= o.ouvre && cause === 1)) issue = cause;
       break;
     }
     case 'rive': {

@@ -12,7 +12,7 @@ import { CAMPAGNE, pageDuLieu, titreLieu } from '../src/interface/textes/campagn
 const TOUTE = CAMPAGNE;
 import { LIGNES_ACTE_I, texteLigne, PAGES_ACTE_I } from '../src/interface/textes/acte1.js';
 import { PAGE_JOUR_1 } from '../src/interface/textes/eveil.js';
-import { creerCarnetActe1, DUREE_LIGNE } from '../src/interface/carnet.js';
+import { creerCarnetActe1, dureeOuverture, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { LIEUX_ACTE_I } from '../src/jeu/campagne.js';
 import { creerLecteur, coderStructure, TYPES_STRUCTURE, GENRES_ANNONCE, GENRES_INTENTION, GENRES, coderEtat } from '../src/interface/lecteur-trame.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
@@ -200,14 +200,16 @@ test('I5 : une ligne à la fois, 6 s chacune, dans l\'ordre de leurs événement
   // événements. Forme d'avant : sans la ligne du début, « assert.equal(c.ligne().id, 'contact.noue.aparte') » d'emblée.)
   c.trame(trame({ evenements: [{ type: 'contactNoue', a1: 1, a2: 2 }, { type: 'coeurAMerci', a1: 0, a2: 2, a3: 1 }] }), 0, { notions: [] });
   assert.equal(c.ligne().id, 'contact.debut');
-  c.avancer(DUREE_LIGNE - 0.1); assert.equal(c.ligne().id, 'contact.debut');
+  // (refondu, lot T3-6, règle du directeur : une ouverture suit ses mots ; les 27 de contact.debut restent 9 s. Forme d'avant : 6 s, « O = DUREE_LIGNE », et la suite 3 s plus tôt)
+  const O = dureeOuverture(c.ligne().texte); assert.equal(O, 9);
+  c.avancer(O - 0.1); assert.equal(c.ligne().id, 'contact.debut');
   // (la suite d'avant, décalée de la ligne du début : « avancer(D − 0,1) noue.aparte ; avancer(D + 0,1) noue.conseil ;
   // avancer(2 D + 0,2) merci ; avancer(3 D + 0,3) aucune »)
-  c.avancer(DUREE_LIGNE + 0.1); assert.equal(c.ligne().id, 'contact.noue.aparte');
-  c.avancer(2 * DUREE_LIGNE - 0.1); assert.equal(c.ligne().id, 'contact.noue.aparte');
-  c.avancer(2 * DUREE_LIGNE + 0.1); assert.equal(c.ligne().id, 'contact.noue.conseil');
-  c.avancer(3 * DUREE_LIGNE + 0.2); assert.equal(c.ligne().id, 'contact.merci');
-  c.avancer(4 * DUREE_LIGNE + 0.3); assert.equal(c.ligne(), null);
+  c.avancer(O + 0.1); assert.equal(c.ligne().id, 'contact.noue.aparte');
+  c.avancer(O + DUREE_LIGNE - 0.1); assert.equal(c.ligne().id, 'contact.noue.aparte');
+  c.avancer(O + DUREE_LIGNE + 0.1); assert.equal(c.ligne().id, 'contact.noue.conseil');
+  c.avancer(O + 2 * DUREE_LIGNE + 0.2); assert.equal(c.ligne().id, 'contact.merci');
+  c.avancer(O + 3 * DUREE_LIGNE + 0.3); assert.equal(c.ligne(), null);
 });
 
 test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier contact (aucun Dévorer) — porte « eteinte », page du jour 5 et carte de fin « éteinte », jamais « dévorée »', () => {
