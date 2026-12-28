@@ -5,9 +5,10 @@ import { OBJECTIFS, OA_TYPE, RI_SOUCHE, VN_NUMERO, VN_ETAT, VN_TIENS, VN_COTE, V
 import { DUREE_LIGNE } from './carnet.js';
 import { ligneVient, ligneMange, lignePartie, lignePlusieurs } from './textes/venues.js';
 
-/** En tics : la même venue, le même repas ne se redisent pas avant une minute ; un ralentissement de trois secondes ne fait pas taire une ligne. */
-export const SILENCE_VENUE = 600, PATIENCE_VENUE = 30;
-const LIGNE = 10 * DUREE_LIGNE, NOMBRE = 64;
+/** En tics. La même venue, le même repas ne se redisent pas avant une minute, et il faut qu'elle soit partie entre-temps ; un ralentissement de trois secondes ne fait pas taire une ligne ; la carte dit « vient » vingt
+ * secondes : ensuite, elle attend au bord, et le mot serait faux. */
+export const SILENCE_VENUE = 600, PATIENCE_VENUE = 30, DUREE_VIENT = 200;
+const LIGNE = 10 * DUREE_LIGNE, NOMBRE = 64, JAMAIS = -1e6;
 
 /** L'objectif du lieu est-il un stock (champ 44) ? */
 export const sousStock = vue => vue.objectifActe !== undefined && (vue.objectifActe[OA_TYPE] | 0) === OBJECTIFS.stock;
@@ -19,51 +20,59 @@ export const sousStock = vue => vue.objectifActe !== undefined && (vue.objectifA
  */
 export function creerVenuesRivale(nom) {
   const modele = { colonies: [], ici: { numero: -1, mange: false, souche: 0 } };
-  const vues = new Int32Array(NOMBRE), mangees = new Int32Array(NOMBRE), dits = new Int32Array(NOMBRE), repas = new Int32Array(NOMBRE);   // par flocon : le dernier tic où elle y venait, où elle y mangeait ; celui où chacune de ces lignes s'est dite
-  let tic = -1, libre = -Infinity, neuf = true;
-  const JAMAIS = -1e6; const vider = () => { for (const T of [vues, mangees, dits, repas]) T.fill(JAMAIS); modele.colonies.length = 0; modele.ici.numero = -1; libre = -Infinity; neuf = true; };
+  // par flocon : le dernier tic où elle y venait ou y était (`la`), où elle y venait (`vues`), où elle y mangeait (`mangees`) ; celui où chacune des deux lignes s'est dite ; et si cette venue, ou ce repas, reste à dire
+  const la = new Int32Array(NOMBRE), vues = new Int32Array(NOMBRE), mangees = new Int32Array(NOMBRE), dits = new Int32Array(NOMBRE), repas = new Int32Array(NOMBRE), arrive = new Uint8Array(NOMBRE), mord = new Uint8Array(NOMBRE);
+  let tic = -1, libre = -Infinity, neuf = true; const lignes = [];   // (reprise d'une trame à l'autre)
+  function vider() { for (const T of [la, vues, mangees, dits, repas]) T.fill(JAMAIS); arrive.fill(0); mord.fill(0); modele.colonies.length = 0; modele.ici.numero = -1; libre = -Infinity; neuf = true; }
   vider();
 
-  // ce que la trame dit de chaque colonie ; combien viennent de partir, et la dernière
+  // ce que la trame dit de chaque colonie ; la ligne de celles qui viennent de partir, vraie tant qu'aucune n'est revenue ; ou null
   function colonies(vue) {
-    const C = vue.colonies, L = modele.colonies; let n = 0, parties = 0, derniere = null;
+    const C = vue.colonies, L = modele.colonies; let n = 0, parties = null;
     for (let r = 0; r < CN_LIGNES; r++) {
       const b = r * CN_LARGEUR; if (C[b + CN_NUMERO] < 0) continue;
-      const o = L[n] ?? (L[n] = { numero: C[b + CN_NUMERO], nom: nom(vue, C[b + CN_NUMERO]), comptee: false, partie: false, morte: false }), e = C[b + CN_ETAT]; n++;
+      const o = L[n] ?? (L[n] = { numero: C[b + CN_NUMERO], nom: nom(vue, C[b + CN_NUMERO]), comptee: false, partie: false, morte: false, fois: 0 }), e = C[b + CN_ETAT]; n++;
       if (e === ETATS_COLONIE.reliee) { o.comptee = true; o.partie = false; o.morte = false; continue; }
       o.morte = e === ETATS_COLONIE.sans;
-      if (o.comptee) { o.comptee = false; o.partie = true; parties++; derniere = o; }
+      if (o.comptee) { o.comptee = false; o.partie = true; o.fois++; (parties ??= []).push(o); }
     }
-    return parties === 0 ? null : { cle: 'colonie', texte: parties > 1 ? lignePlusieurs(parties) : lignePartie(derniere.nom, derniere.morte), presse: true };
+    if (parties === null) return null;
+    const fois = parties.map(o => o.fois);
+    return { cle: 'colonie', texte: parties.length > 1 ? lignePlusieurs(parties.length) : lignePartie(parties[0].nom, parties[0].morte), presse: true, tient: () => parties.every((o, k) => o.partie && o.fois === fois[k]) };
   }
 
-  // la ligne d'une venue : celle qui presse le plus parmi celles qui ne se sont pas dites depuis une minute, ou null
+  // où elle en est, flocon par flocon ; `muet` : une partie reprise, ce qui dure ne se redit pas
+  function suivre(vue, muet) {
+    const V = vue.venues;
+    for (let b = 0; b < VN_LIGNES * VN_LARGEUR; b += VN_LARGEUR) {
+      const g = V[b + VN_NUMERO]; if (g < 0 || g >= NOMBRE) continue;
+      if (tic - la[g] > PATIENCE_VENUE) arrive[g] = 1; la[g] = tic;
+      if (V[b + VN_ETAT] === ETATS_VENUE.dessus) { if (tic - mangees[g] > PATIENCE_VENUE) mord[g] = 1; mangees[g] = tic; } else vues[g] = tic;
+      if (muet) { arrive[g] = 0; if (mangees[g] === tic) mord[g] = 0; }
+    }
+  }
+
+  // la ligne d'une venue : celle qui presse le plus parmi celles qui restent à dire, ou null
   function venue(vue) {
     const V = vue.venues, souche = vue.rivale[RI_SOUCHE]; let mieux = -1, rang = 0;
-    for (let r = 0; r < VN_LIGNES; r++) {
-      const b = r * VN_LARGEUR, g = V[b + VN_NUMERO]; if (g < 0 || g >= NOMBRE) continue;
-      const tien = V[b + VN_TIENS] > 0, mange = V[b + VN_ETAT] === ETATS_VENUE.dessus, avant = mangees[g]; if (mange) mangees[g] = vue.tic; else vues[g] = vue.tic;
-      if (!tien && V[b + VN_COTE] !== 1) continue;
-      if (mange && neuf) repas[g] = vue.tic;                                              // une partie reprise : ce qui dure ne se redit pas
-      if (mange ? vue.tic - avant <= PATIENCE_VENUE && repas[g] >= 0 : vue.tic - mangees[g] <= PATIENCE_VENUE) continue;   // elle y est encore, ou vient d'en partir
-      if (vue.tic - (mange ? repas : dits)[g] < SILENCE_VENUE) continue;
+    for (let b = 0; b < VN_LIGNES * VN_LARGEUR; b += VN_LARGEUR) {
+      const g = V[b + VN_NUMERO], tien = V[b + VN_TIENS] > 0, mange = V[b + VN_ETAT] === ETATS_VENUE.dessus; if (g < 0 || g >= NOMBRE || (!tien && V[b + VN_COTE] !== 1)) continue;
+      if ((mange ? mord : arrive)[g] === 0 || tic - (mange ? repas : dits)[g] < SILENCE_VENUE) continue;
       const p = (mange ? 8 : V[b + VN_ETAT] === ETATS_VENUE.bord ? 2 : 1) + (tien ? 4 : 0); if (p > rang) { rang = p; mieux = b; }
     }
     if (mieux < 0) return null;
-    const g = V[mieux + VN_NUMERO], mange = V[mieux + VN_ETAT] === ETATS_VENUE.dessus, T = mange ? mangees : vues; (mange ? repas : dits)[g] = vue.tic;
+    const g = V[mieux + VN_NUMERO], mange = V[mieux + VN_ETAT] === ETATS_VENUE.dessus, T = mange ? mangees : vues; (mange ? repas : dits)[g] = tic; arrive[g] = 0; if (mange) mord[g] = 0;
     modele.ici.numero = g; modele.ici.mange = mange; modele.ici.souche = souche;
     return { cle: 'venue', texte: (mange ? ligneMange : ligneVient)(souche, nom(vue, g), V[mieux + VN_TIENS] > 0), tient: () => tic - T[g] <= PATIENCE_VENUE };
   }
 
   function trame(vue) {
-    const lignes = []; if (vue.tic < tic) vider(); const lue = vue.tic === tic; tic = vue.tic;
-    if (lue || vue.venues === undefined || !sousStock(vue)) { if (!lue) modele.ici.numero = -1; return lignes; }
-    const partie = colonies(vue); if (partie !== null) { libre = tic + LIGNE; if (!neuf) lignes.push(partie); }
-    if (vue.rivale[RI_SOUCHE] > 0) { const v = tic >= libre || neuf ? venue(vue) : suivre(vue); if (v !== null && !neuf) { libre = tic + LIGNE; lignes.push(v); } }
-    const i = modele.ici; if (i.numero >= 0 && tic - (i.mange ? mangees : vues)[i.numero] > PATIENCE_VENUE) i.numero = -1;
+    const i = modele.ici; lignes.length = 0; if (vue.tic < tic) vider(); const lue = vue.tic === tic; tic = vue.tic;
+    if (lue || vue.venues === undefined || !sousStock(vue)) { if (!lue) i.numero = -1; return lignes; }
+    const partie = colonies(vue); if (partie !== null && !neuf) { libre = tic + LIGNE; lignes.push(partie); }
+    if (vue.rivale[RI_SOUCHE] > 0) { suivre(vue, neuf); const v = tic >= libre ? venue(vue) : null; if (v !== null) { libre = tic + LIGNE; lignes.push(v); } }
+    if (i.numero >= 0 && (i.mange ? tic - mangees[i.numero] > PATIENCE_VENUE : tic - vues[i.numero] > PATIENCE_VENUE || tic - dits[i.numero] >= DUREE_VIENT)) i.numero = -1;
     neuf = false; return lignes;
   }
-  // une autre ligne a la place : où elle en est se note quand même
-  function suivre(vue) { const V = vue.venues; for (let b = 0; b < VN_LIGNES * VN_LARGEUR; b += VN_LARGEUR) { const g = V[b + VN_NUMERO]; if (g >= 0 && g < NOMBRE) (V[b + VN_ETAT] === ETATS_VENUE.dessus ? mangees : vues)[g] = vue.tic; } return null; }
   return { trame, modele };
 }

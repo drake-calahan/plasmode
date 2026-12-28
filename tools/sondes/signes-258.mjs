@@ -7,7 +7,8 @@
 //
 // Une ligne par partie :
 //   pas      une par fois où elle pose sa première cellule sur un flocon où il reste du sucre, ou sur une colonie, après une demi-minute sans y être :
-//            [numéro, tic, tes cases, de ton côté (le champ 62), tics depuis que la ligne « elle vient » s'est montrée (−1 : pas dite depuis qu'elle en est partie), dites en tout] ;
+//            [numéro, tic, tes cases, de ton côté (le champ 62), tics depuis que la première ligne sur ce flocon s'est montrée, « elle vient » ou « elle mange », depuis qu'elle en est à
+//            moins de seize cases (−1 : aucune)] ;
 //   venues   une par ligne « elle vient » montrée : [numéro, tic, tics avant qu'elle y pose une cellule (−1 : pas dans les deux minutes), au plus près, en cases] ;
 //   mange    les lignes « elle mange » : [numéro, tic, ses cellules y sont-elles] ;
 //   parties  une par colonie dont plus une case ne compte, d'un tic au suivant (lu dans le monde) : [numéro, tic, la ligne montrée au même tic la dit, son mot est à l'Objectif] ;
@@ -23,36 +24,40 @@ import { stockCompte } from '../../src/logique/lieux/objectifs-acte2.js';
 import { lecteurDuMonde } from '../../tests/aides/rejeu-neuf.mjs';
 import { VN_NUMERO, VN_COTE, VN_LARGEUR, VN_LIGNES } from '../../src/logique/trame-format.js';
 
-const ABSENCE = 300, SUITE = 1200, SEUIL = 5, r1 = x => Math.round(10 * x) / 10;
+const ABSENCE = 300, SUITE = 1200, SEUIL = 5, LOIN = 16, PARTIE = 100, r1 = x => Math.round(10 * x) / 10;
 
 /** Un observateur de partie : `voir(monde)` après chaque tic, `rendre()` à la fin. */
 export function creerObservateur(lieu, donnees) {
   const ecran = ecranDuLieu(donnees), ressenti = creerRessenti(ecran), acteII = donnees.objectif.type === 'stock' || donnees.objectif.type === 'sortie', carnet = avecAnnonces((acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu })), ctx = { notions: donnees.notions ?? [] };
   const pas = [], venues = [], mange = [], parties = [], chutes = [], lignes = { venue: 0, mange: 0, colonie: 0, autres: 0 }; let lire = null, stock = -1, montree = '', nees = new Map();
-  let vue1 = null, compteesAvant = null, vuLe = null, ditLe = null, cote = null;
+  let vue1 = null, compteesAvant = null, vuLe = null, ditLe = null, cote = null, pres = null, pretLe = null;
   function voir(m) {
-    if (lire === null) { lire = lecteurDuMonde(m); const n = m.etat.gisements.length; compteesAvant = new Int32Array(n); vuLe = new Int32Array(n).fill(-ABSENCE); ditLe = new Int32Array(n).fill(-1); cote = new Int32Array(n); }
+    if (lire === null) { lire = lecteurDuMonde(m); const n = m.etat.gisements.length; compteesAvant = new Int32Array(n); vuLe = new Int32Array(n).fill(-ABSENCE); ditLe = new Int32Array(n).fill(-1); cote = new Int32Array(n); pres = new Float64Array(n); pretLe = new Int32Array(n); }
     const vue = vue1 = lire(), temps = m.tic / 10, G = m.etat.gisements, A = m.organismes[1], B = m.organismes[2];
     carnet.trame(vue, temps, ctx); ressenti.trame(vue); for (const a of ressenti.annonces()) { nees.set(a.texte, a.cle); carnet.annoncer(a, temps); }
     const l = carnet.ligne(), texte = l === null ? '' : l.texte, neuve = texte !== montree && texte !== ''; montree = texte;
     const cle = nees.get(texte), ici = ressenti.modele.venues.ici;
     // ses cellules et les tiennes sur chaque gisement
     const n = new Int32Array(G.length), tiens = new Int32Array(G.length); if (B) for (let a = 0; a < B.n; a++) { const i = B.liste[a], g = m.gisement[i]; if (g > 0 && m.tDelie[i] < 0) n[g]++; } if (A) for (let a = 0; a < A.n; a++) { const g = m.gisement[A.liste[a]]; if (g > 0) tiens[g]++; }
+    // (sa halte autour d'un flocon finit quand plus une de ses cellules reliées n'en est à LOIN cases, dix secondes de suite : ce qui s'y est dit ne compte plus)
+    pres.fill(1e9); if (B) for (let a = 0; a < B.n; a++) { const i = B.liste[a]; if (m.tDelie[i] < 0) for (let g = 1; g < G.length; g++) { const u = i % m.L - G[g].x, w = (i - i % m.L) / m.L - G[g].y, d = u * u + w * w; if (d < pres[g]) pres[g] = d; } }
+    for (let g = 1; g < G.length; g++) if (pres[g] <= LOIN * LOIN) pretLe[g] = m.tic; else if (m.tic - pretLe[g] > PARTIE) ditLe[g] = -1;
     cote.fill(0); for (let r = 0; r < VN_LIGNES; r++) { const g = vue.venues[r * VN_LARGEUR + VN_NUMERO]; if (g >= 0) cote[g + 1] = vue.venues[r * VN_LARGEUR + VN_COTE] === 1 ? 1 : 0; }
     if (neuve) {
       const vient = / vient (au|à) /.test(texte) && cle === 'venue', sorte = cle === 'colonie' ? 'colonie' : cle === 'venue' ? (vient ? 'venue' : 'mange') : 'autres'; lignes[sorte]++;
-      if (sorte === 'venue' && ici.numero >= 0) { ditLe[ici.numero + 1] = m.tic; venues.push([ici.numero, m.tic, -1, 99]); } else if (sorte === 'mange' && ici.numero >= 0) mange.push([ici.numero, m.tic, n[ici.numero + 1] > 0 ? 1 : 0]);
+      if ((sorte === 'venue' || sorte === 'mange') && ici.numero >= 0 && ditLe[ici.numero + 1] < 0) ditLe[ici.numero + 1] = m.tic;
+      if (sorte === 'venue' && ici.numero >= 0) venues.push([ici.numero, m.tic, -1, 99]); else if (sorte === 'mange' && ici.numero >= 0) mange.push([ici.numero, m.tic, n[ici.numero + 1] > 0 ? 1 : 0]);
     }
     for (let g = 1; g < G.length; g++) {
-      if (n[g] === 0) continue; if (m.tic - vuLe[g] >= ABSENCE && G[g].reste > 0) pas.push([g - 1, m.tic, tiens[g], cote[g], ditLe[g] >= 0 && ditLe[g] > vuLe[g] ? m.tic - ditLe[g] : -1]);
+      if (n[g] === 0) continue; if (m.tic - vuLe[g] >= ABSENCE && G[g].reste > 0) pas.push([g - 1, m.tic, tiens[g], cote[g], ditLe[g] >= 0 ? m.tic - ditLe[g] : -1]);
       vuLe[g] = m.tic; for (const v of venues) if (v[0] === g - 1 && v[2] < 0 && m.tic - v[1] <= SUITE) v[2] = m.tic - v[1];
     }
-    if (B && m.tic % 10 === 0) for (const v of venues) if (v[2] < 0 && m.tic - v[1] <= SUITE) for (let a = 0; a < B.n; a++) { const i = B.liste[a], q = G[v[0] + 1], d = Math.hypot(i % m.L - q.x, (i - i % m.L) / m.L - q.y); if (d < v[3]) v[3] = r1(d); }
+    for (const v of venues) if (v[2] < 0 && m.tic - v[1] <= SUITE) { const d = Math.sqrt(pres[v[0] + 1]); if (d < v[3]) v[3] = r1(d); }
     // les colonies que ton stock compte, lues dans le monde : stockCompte vient de marquer son corps
     if (!A || donnees.objectif.type !== 'stock') return;
     const s = stockCompte(m, A, 1), X = m.travail.acte2, comptees = new Int32Array(G.length); for (let a = 0; a < A.n; a++) { const i = A.liste[a], g = m.gisement[i]; if (g > 0 && X.vu[i] === X.gen) comptees[g]++; }
-    for (const c of ressenti.modele.venues.colonies) { const g = c.numero + 1; if (compteesAvant[g] > 0 && comptees[g] === 0) parties.push([c.numero, m.tic, cle === 'colonie' && neuve ? 1 : 0, c.partie ? 1 : 0]); }
-    if (stock >= 0 && stock - s >= SEUIL && !(cle === 'colonie' && neuve)) chutes.push([m.tic, r1(stock - s)]);
+    for (const c of ressenti.modele.venues.colonies) { const g = c.numero + 1; if (compteesAvant[g] > 0 && comptees[g] === 0) parties.push([c.numero, m.tic, cle === 'colonie' ? 1 : 0, c.partie ? 1 : 0]); }
+    if (stock >= 0 && stock - s >= SEUIL && cle !== 'colonie') chutes.push([m.tic, r1(stock - s)]);
     stock = s; compteesAvant = comptees;
   }
   return { voir, rendre: () => ({ pas, venues, mange, parties, chutes, lignes }) };
