@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh g-um-x 4801 4900 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t36.mjs G-G --places unmi+garde+prix0 --jeux sud-phrase-relais-t78-d30-l66-coud-fuit-juste-s90-relie-va-tranche 
