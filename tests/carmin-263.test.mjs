@@ -1,9 +1,9 @@
 // PLASMODE v2 — lot T3-6 (docs/v2/s1/lot-t3-6.md), décisions 256, 263 et 264 : « La moisson » se gagne en 9:00, et sa rivale vient.
 //   (1) la rivale garde toujours un Appel libre pour sa coupe (263 a), là où le lieu donne `appelDeCoupe: 1` (264 d) ; tout lieu livré avec une rivale donne cette donnée, 0 ou 1 ;
 //   (2) à La moisson, ses coupes s'annoncent et se parent, son raid n'en a qu'une, une coupe ne lui coûte rien dans son calcul, elle part curieuse et le joueur non ;
-//   (3) le lieu livré est celui qui a été jugé : la partie 4901, gardée avec ses ordres, s'y rejoue sans rustine ;
+//   (3) la partie jugée 4901, gardée avec ses ordres, se rejoue dans le lieu de ce jugement (avant267 : la décision 267 en change la fin ; forme d'avant : dans le lieu livré) ;
 //   (4) le lieu d'avant reste entier (avant263) : les parties et les relevés d'avant s'y rejouent ;
-//   (5) les phrases disent 90 P et 0:00, et ce que les parties gagnées ont montré.
+//   (5) les phrases disent les nombres du lieu, et ce que les parties gagnées ont montré (ceux de 267 : tests/carmin-267.test.mjs).
 // Mutations : tools/sondes/mutations-t36.mjs (J1 à J29).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,9 +100,10 @@ test('256 (a) : l\'Appel promis à une coupe annoncée n\'est plus libre : elle 
   const d = avec({ appelDeCoupe: 0 }); delete d.coupeAnnoncee; assert.ok(appels(d, 1, promis) > 0, 'là où ses coupes ne se parent pas, comme avant');
 });
 
-// ---------------------------------------------------------------- (3) le lieu livré est le lieu jugé
-test('263 (d) : la partie jugée 4901 se rejoue dans le jeu livré : mêmes annonces aux mêmes tics, même stock, mêmes colonies', () => {
-  const R = JSON.parse(readFileSync(new URL('../docs/v2/s1/releves/t36-partie-4901.json', import.meta.url), 'utf8')), P = creerPartie(lire('carmin'), { graine: R.graine });
+// ---------------------------------------------------------------- (3) la partie jugée
+// (décision 267, lot T3-6 : la fin et le cran de départ ont changé depuis ; forme d'avant : « se rejoue dans le jeu livré », creerPartie(lire('carmin'), …))
+test('263 (d) : la partie jugée 4901 se rejoue dans le lieu de ce jugement : mêmes annonces aux mêmes tics, même stock, mêmes colonies', () => {
+  const R = JSON.parse(readFileSync(new URL('../docs/v2/s1/releves/t36-partie-4901.json', import.meta.url), 'utf8')), P = creerPartie(S1.avant267(lire('carmin')), { graine: R.graine });
   const annonces = []; let k = 0, tombees = 0, stock = null, n = null; evenements(P);
   const m = mondeDe(P);
   while (m.tic <= 5400) {
@@ -127,10 +128,10 @@ test('263 : avant263 rend le lieu d\'avant, à l\'octet ; les autres lieux passe
 // ---------------------------------------------------------------- (5) les phrases
 test('264 (e) : les phrases disent les nombres du lieu et l\'heure que l\'écran montre ; plus rien sur 100 P ni sur la ronde 4', () => {
   const { quantite, colonies, a } = CARMIN_LIVRE.objectif, dites = [...LIGNES_ACTE_II.filter(l => l.id.startsWith('carmin.')).map(l => l.texte), ...Object.values(LIGNES_ISSUE.carmin), POUR_GAGNER.carmin, ligneStockFin(12)];
-  assert.deepEqual([quantite, colonies, a, CARMIN_LIVRE.fin], [90, 60, 5400, 5410]);
+  assert.deepEqual([quantite, colonies, a, CARMIN_LIVRE.fin], [75, 60, 5400, 5410]);   // (décision 267 b ; forme d'avant : 90 P)
   assert.ok(dites.length >= 12);
   for (const t of dites) { assert.doesNotMatch(t, /100 P|sur 100|ronde/, t); assert.ok(!/—|–/.test(t), t); }
   const debut = LIGNES_ACTE_II.find(l => l.id === 'carmin.debut').texte;
-  for (const t of [debut, POUR_GAGNER.carmin]) for (const mot of [`${quantite} P`, `${colonies} P`, '2 colonies', '0:00', '[Piller]']) assert.ok(t.includes(mot), `« ${t} » dit ${mot}`);
+  for (const t of [debut, POUR_GAGNER.carmin]) for (const mot of [`${quantite} P`, `${colonies} P`, '2 colonies', '1:00', '[Piller]']) assert.ok(t.includes(mot), `« ${t} » dit ${mot}`);
   assert.ok(ligneStockFin(12).includes(`sur ${quantite}`)); assert.ok(LIGNES_ISSUE.carmin.objectif.includes(`${quantite} P`) && LIGNES_ISSUE.carmin.stockInsuffisant.includes(`${quantite} P`));
 });

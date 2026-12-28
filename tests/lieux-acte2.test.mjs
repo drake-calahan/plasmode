@@ -426,7 +426,8 @@ test('J3-60 (4) et (7), Carmin : aucune métrique ne nomme une notion ; ambition
   const noms = v => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(noms) : v && typeof v === 'object' ? Object.entries(v).flatMap(([c, x]) => [c, ...noms(x)]) : []);
   for (const champ of ['objectif', 'objectifVariante']) for (const n of noms(d[champ])) assert.ok(!interdits.has(n), `${champ} nomme ${n}`);
   // (décisions 256 et 263, lot T3-6. Formes d'avant : 100 P au tic 7 200 ; aides sans tenir, relier ni deplacerCoeur, et aucun ordre ; curiositeDepart 1)
-  assert.deepEqual(d.objectif, { type: 'stock', k: 1, quantite: 90, colonies: 60, a: 5400 });
+  // (décision 267 b : 75 P, dès 1:00. Forme d'avant : { type: 'stock', k: 1, quantite: 90, colonies: 60, a: 5400 })
+  assert.deepEqual(d.objectif, { type: 'stock', k: 1, quantite: 75, colonies: 60, ouvre: 4800, a: 5400 });
   assert.deepEqual(d.objectifVariante, { type: 'stock', k: 1, quantite: 90, colonies: 60, a: 5400 });
   assert.deepEqual(d.ambitions, [1, 3, 4, 5, 6, 7]);
   assert.ok(d.ambitions.length >= 3 && d.ambitions.every(a => AMBITIONS_RESERVE.includes(a)));

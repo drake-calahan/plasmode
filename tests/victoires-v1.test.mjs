@@ -325,7 +325,8 @@ test('V1 (c) : chaque victoire dit ce qui l\'a donnée, sans « Pour gagner »',
   assert.deepEqual(gagne('contact'), ['Azur n\'a plus de cellule.']);
   assert.deepEqual(gagne('dedale'), ['Ton cœur de départ est sorti.']);
   // (décision 264 e, lot T3-6 : le but de 263, à l'heure de l'écran ; forme d'avant : « ['Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.'] »)
-  assert.deepEqual(gagne('carmin'), ['À 0:00, tu avais tes 90 P en stock, et tes 2 colonies au-dessus de 60 P.']);
+  // (décision 267 b : elle se gagne dès que les deux sont vrais, dans la dernière minute ; forme d'avant : « ['À 0:00, tu avais tes 90 P en stock, et tes 2 colonies au-dessus de 60 P.'] »)
+  assert.deepEqual(gagne('carmin'), ['Tu as eu en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P.']);
   for (const l of ['eveil', 'detour', 'contact', 'dedale', 'carmin']) {
     assert.ok(!gagne(l).some(x => x.startsWith('Pour gagner')), l);
     assert.equal(carteFinLieuModele({ rang: rangLieu(l), cause: 'objectif', tic: 1, pic: 1 }).titre, 'Objectif tenu');
