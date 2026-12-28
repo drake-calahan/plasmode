@@ -131,7 +131,7 @@ test('J2-37 : l\'état porté passe d\'un lieu au suivant (génome, expressionEn
 // d'avant : « assert.equal(o1.etat.jetons.length, 2, `${nom} : jetons`) » à chaque lieu ; le titre est gardé, ses « 2 jetons
 // libres » valent pour Éveil, les nombres des autres lieux se lisent dans JETONS.
 const JETONS = { eveil: 2, detour: 3, contact: 3, lampe: 3 };
-test('J2-37 : chaque lieu part de son état d\'entrée (goutte de 40 cellules, trésor 0, 2 jetons libres, E et C à 0), état porté ou non', () => {
+test('J2-37 : chaque lieu part de son état d\'entrée (goutte de 40 cellules, trésor 0, 8 S à Premier contact (décision 266 b), 2 jetons libres, E et C à 0), état porté ou non', () => {
   for (let r = 0; r < 4; r++) for (const porte of [null, porteFabrique()]) {
     if (r === 0 && porte !== null) continue;
     const c = creerCampagne({ graine: 2, lieux: LIEUX });
@@ -139,7 +139,8 @@ test('J2-37 : chaque lieu part de son état d\'entrée (goutte de 40 cellules, t
     const P = partieDuLieu(c), m = mondeDe(P), o1 = m.organismes[1], nom = LIEUX_ACTE_I[r];
     assert.equal(m.tic, 0, nom);
     assert.equal(o1.n, 40, `${nom} : goutte`);
-    assert.equal(tresorTotal(o1), 0, `${nom} : trésor`);
+    // refondu à la décision 266 (b) du J3 (lot T2b-22 : 8 S de Trésor au départ à Premier contact) ; forme d'avant : « assert.equal(tresorTotal(o1), 0, `${nom} : trésor`); »
+    assert.equal(tresorTotal(o1), nom === 'contact' ? 8 : 0, `${nom} : trésor`);
     assert.equal(o1.etat.jetons.length, JETONS[nom], `${nom} : jetons`);
     assert.ok(o1.etat.jetons.every(j => j.etat === 0), `${nom} : jetons libres`);
     assert.equal(m.etatJ2.brecheE, 0, `${nom} : E`); assert.equal(m.etatJ2.brecheC, 0, `${nom} : C`);
