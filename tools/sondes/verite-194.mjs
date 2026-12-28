@@ -159,6 +159,7 @@ export function juger({ carte, faits: F }) {
     [/^Ta Morsure a tué (\d+) cellules?(?: d'Azur)?(?: et, quand il restait (\d+:\d\d), lui a (?:aussi )?ôté de quoi manger \(− (\d+) S\))?\.$/, (p, k, T, S) => { dire(p, Number(k) === F.mordues, `${F.mordues} cellules mordues`); if (S !== undefined) mordue(p, T, S); }],
     [/^Tu as (?:aussi )?paré (une coupe|\d+ coupes) d'Azur(, et lui as ôté de quoi manger(?:, quand il restait (\d+:\d\d) \(− (\d+) S\))?)?\.$/, (p, k, ote, T, S) => { const u = F.parades.filter(c => c.pris > 0).length; dire(p, (k === 'une coupe' ? 1 : parseInt(k, 10)) === F.parades.length, `${F.parades.length} parades`); dire(p, (ote !== undefined) === (u > 0), `${u} lui ont ôté du S`); if (S !== undefined) dire(p, paradeA(T, S) !== undefined, 'aucune parade pareille'); }],
     // perdue
+    [/^À 0:00, Azur était à ta merci, mais (la merci s'est refermée avant ta réponse|son cœur est mort avant ton choix)\.$/, (p, q) => { dire(p, M !== undefined && M[0] < F.echeance && F.leves.length > 0 && F.leves.at(-1) >= F.echeance - 1 && !F.epargnee, `ta dernière merci : du tic ${M?.[0]} au tic ${F.leves.at(-1)}`); if (M !== undefined && q.startsWith('la merci')) dire(p, F.leves.at(-1) - M[0] >= MERCI.duree, 'elle ne s\'est pas refermée, son cœur est mort'); }],
     [/^Azur a pressé ton cœur 6 s, puis l'a dévoré, et ton corps avec\.$/, p => { dire(p, F.cellules[0] === 0, `${F.cellules[0]} cellules à toi`); dire(p, F.subi >= 6, `son compte sur ton cœur : ${F.subi}`); }],
     [new RegExp(`^Azur mangeait encore sur ${QUOI}(?:, depuis (.+))?\\.$`), (p, q, d) => { mangeait(p, q, d ?? null); dire(p, long === 0, `${long} pas de sa merci comptés : la carte devait le dire`); }],
     [/^Azur n'a été privée de flocons que (\d+) s : il en faut 6 de suite\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] === long), `ses comptes les plus hauts [pas, sans flocon] : ${hauts}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
@@ -192,7 +193,7 @@ export function juger({ carte, faits: F }) {
   }
   // la carte dit la bonne sorte de fin
   // (privée de flocons à la fin aussi, mais moins longtemps qu'avant, la carte dit sa plus longue faim, vivres 241 ; forme d'avant : refusée)
-  if (cause === 'finDatee' && !/mangeait|^Au temps écoulé|^Azur a été à ta merci|il en faut 6/.test(nette(carte[0]))) faux.push([carte[0], 'perdue au temps, sans ce qui a manqué']);
+  if (cause === 'finDatee' && !/mangeait|^Au temps écoulé|^À 0:00|^Azur a été à ta merci|il en faut 6/.test(nette(carte[0]))) faux.push([carte[0], 'perdue au temps, sans ce qui a manqué']);
   // et un seul geste ; une seule cause au plus, et une au moins quand elle est perdue au temps sans avoir été à ta merci (T3-3 ; formes d'avant : le but une fois, les 6 s ou sa merci, 195 c)
   if (perdue && gestes.length !== 1) faux.push([carte.at(-1), `perdue, ${gestes.length} gestes`]); if (manques.length > 1 || (cause === 'finDatee' && F.mercis.length === 0 && manques.length === 0)) faux.push([carte[0], `${manques.length} causes`]);
   return faux;

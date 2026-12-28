@@ -32,6 +32,7 @@ import { performance } from 'node:perf_hooks';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, etatPartie, empreintePartie, mondeDe, choisirCarte } from '../src/jeu/partie.js';
 import { disposition } from '../src/interface/hud.js';
 import { goal } from '../src/logique/lieux/objectifs.js';
+import { MERCI } from '../src/logique/traiter.js';
 import { EVENEMENTS, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src/interface/lecteur-trame.js';
 import { lireLieu as lireLieuJ2 } from './automates/scriptes.mjs';
 import { LIEUX_ACTE_I, graineDuLieu } from '../src/jeu/campagne.js';
@@ -104,7 +105,7 @@ export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre'
   // appelé après chaque tic, pour une sonde qui relève l'état (tools/sondes/merci-contact-v1.mjs) ; `voir(vue)` : chaque vue
   // lue, avant que le contrôle et l'automate la reçoivent (essais du lot V1, tests/victoires-v1.test.mjs)
   const automate = creerAutomateEcran({ controle, camera, graine, bruit, forme, notions, lieu: nom, genre: genre ?? (profil === 'souris' ? 'souris' : 'doigt'), ...(decider !== null ? { decider, parGestes: true } : {}) });
-  const fin = duree ?? lieu.fin + 60;
+  const fin = duree ?? lieu.fin + MERCI.duree + 60;   // (décision 262 : une merci ouverte à 0:00 retient la fin, jusqu'à sa propre fin)
   for (let tic = 0; tic < fin; tic++) {
     const e = etatPartie(P);
     if (e.etat !== 'enCours' && !e.pioche) break;
