@@ -13,6 +13,7 @@ import { creerDocument } from './aides/dom.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { TETE_EPINGLE } from '../src/interface/selection.js';
 import { versEcran } from '../src/interface/camera.js';
+import { TYPES_STRUCTURE, coderEtat, coderStructure } from '../src/interface/lecteur-trame.js';
 import { AIDE_GESTES } from '../src/interface/textes/acte1.js';
 import { NOUVELLES } from '../src/interface/textes/ressenti.js';
 import { aideGestes } from '../src/interface/textes/acte2.js';
@@ -51,6 +52,16 @@ test('260 (e) : le sol à côté du fil d\'Azur : la loupe, le sol dedans appell
       const g = neuf(); autour(g, [80, 55], dx, 0); dansLaLoupe(g, [80, 55], 0, 0); assert.equal(resume(g), 'feuille rivale', `${L}, le fil dans la loupe`);
     }
     const loin = neuf(); autour(loin, [80, 55], 26, 0); assert.deepEqual(loin.soumis.map(c => c.type), ['appeler'], `${L} : à 26 px, le sol`); assert.equal(loin.etat().loupe, null);
+  }
+});
+
+test('260 (e) : dans la loupe qui demande « le sol ou Azur », son fil ouvre sa feuille même au ras d\'une de ses structures, comme le premier toucher le faisait ; la structure y reste en puce', () => {
+  const pont = [2, 7, coderStructure(TYPES_STRUCTURE.pont, 0), 80, 55, coderEtat(false, 6), 0, 1000, 0, 5];
+  for (const [L, H] of PETITS) for (const cote of [-11, 11]) for (const [dx, dy] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]]) {
+    const b = banc(L, H, { etrangers: FIL, j2: { structuresAutres: [pont] } }), ou = `${L}, à ${cote} px, puis (${dx}, ${dy})`; autour(b, [80, 55], cote, 0); const l = b.etat().loupe; assert.equal(l?.candidats[0].genre, 'rivale', `${ou} : ${resume(b)}`);
+    // l'erreur du doigt est en pixels de l'écran, dans la loupe aussi
+    const q = versEcran(b.camera, 80.5, 55.5); b.clicEn({ x: l.cx + (q.x - l.x) * l.facteur + dx, y: l.cy + (q.y - l.y) * l.facteur + dy }); const f = b.etat().feuille;
+    assert.equal(resume(b), 'feuille rivale', ou); assert.ok(f.puces.some(p => p.genre === 'structureAutre'), ou); assert.deepEqual(b.soumis, []);
   }
 });
 
