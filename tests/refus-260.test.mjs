@@ -76,6 +76,19 @@ test('254 (b, 1) : le panneau Pouls ouvert au téléphone, un refus ne s\'écrit
   assert.ok(n >= 30, `${n} panneaux sur le disque`);
 });
 
+// (ajouté, réunion de T2b-20 et T3-5, vu à la table des fiches du dédale, à 412 × 915 : une menace sur la place du refus l'envoyait sur [Épingle], la rangée des puces d'une fiche haute)
+test('254 (b, 1) : une fiche ouverte au téléphone, un refus ne s\'écrit ni sur ses puces ni sur elle, où que soit la menace', () => {
+  let n = 0, ecartes = 0;
+  for (const [L, H] of [[390, 844], [360, 740], [412, 915]]) for (const portraitU1 of [false, true]) for (const montee of [0, 40, 80, 130]) for (let y = 4; y < 100; y += 3) {
+    const d = disposition(L, H, { j2: true, u1: true, portraitU1, barre: casesBarre(['appel', 'cran', 'coupe', 'morsure', 'curiosite']) }), camera = cam(d), vue = lire({ intentions: [COUPE([52, y])] }), datees = placesDatees(vue, camera, d.e, []), Q = d.places.feuille;
+    Q.y -= montee; Q.h += montee; d.places.puces.y = Math.min(d.places.puces.y, Q.y - 56);
+    const m = modeleHud({ vue, etat: { jalons: [], refus: { commande: F.COMMANDES.pousser, raison: F.RAISONS.plaieFraiche, detail: 480, tic: 300 }, feuille: { genre: 'coeur', rang: 0, x: 52, y: 52, puces: [{ genre: 'coeur' }, { genre: 'branche' }] }, message: null }, camera, disposition: d, notions: ['appel', 'cran', 'curiosite'], datees, ligne: null });
+    const r = placeRefus(d, L, 0, false, m.hautRefus, m.basPris, m.refusEcarte ?? null); if (m.refusEcarte !== null) ecartes++;
+    n++; assert.equal(m.basPris, 2); assert.ok(r.y + r.h <= Math.min(d.places.puces.y, d.places.feuille.y), `${L} × ${H}, montée ${montee}, menace ${y} : refus ${r.y} à ${r.y + r.h}, puces ${d.places.puces.y}`);
+  }
+  assert.ok(n > 500 && ecartes > 30, `${n} places, ${ecartes} écartées`);
+});
+
 // (ajouté, lot T2b-20, vu à la table des fiches de l'Éveil : le lieu n'a pas de notions, donc pas de panneau Pouls ; l'écran entier cassait au refus)
 test('254 (b, 1) : dans un lieu sans notions, un refus au téléphone se place comme ailleurs', () => {
   for (const [L, H] of [[390, 844], [360, 740], [412, 915], [823, 412]]) for (const notions of [undefined, null, []]) {
