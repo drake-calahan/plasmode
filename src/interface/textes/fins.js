@@ -108,9 +108,7 @@ function phraseContact(cause, azur, fin = null) {
     return azur.devore ? [`Azur a pressé ton cœur ${secondes(azur.pas)}, puis l'a dévoré, et ton corps avec.`, `${GAGNER}tranche à la Lame ce qui presse ton cœur, sans attendre.`] : null;
   }
   if (cause !== 'finDatee') return null;
-  // (décision 262) retenue par ta merci à 0:00 (vue-ecran.js, suivreAzur), la fin est venue avec elle
-  if (azur.merci !== null) return [azur.retenue === true ? `À 0:00, Azur était à ta merci, mais ${azur.merci === 'coeurMort' ? 'son cœur est mort avant ton choix' : 'la merci s\'est refermée avant ta réponse'}.`
-    : `Azur a été à ta merci, mais ${azur.merci === 'coeurMort' ? 'son cœur est mort avant ton choix' : 'tu n\'as pas choisi à temps'}.`, `${GAGNER}choisis Dévorer ou Épargner tant que le temps est arrêté.`];
+  if (azur.merci !== null) return [`Azur a été à ta merci, mais ${azur.merci === 'coeurMort' ? 'son cœur est mort avant ton choix' : 'tu n\'as pas choisi à temps'}.`, `${GAGNER}choisis Dévorer ou Épargner tant que le temps est arrêté.`];
   if (fin !== null) { const [manque, geste] = manqueContact(azur, fin); return [jusquOu(azur, fin), `${MANQUE}${manque}`, `${GAGNER}${geste}`]; }
   return [azur.serie === 0 ? repas(azur.flocons ?? 0) : tropPeu(azur)];
 }

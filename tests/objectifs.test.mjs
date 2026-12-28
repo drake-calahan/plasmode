@@ -441,11 +441,10 @@ test('rivale (Premier contact) : victoire par la merci — epargnee posé, victo
   avancer(monde);
   assert.deepEqual([monde.etat.lieu.issue.etat, monde.etat.lieu.issue.tic, monde.etat.lieu.issue.cause], ['gagne', 30, 'objectif']);
   assert.ok(b.n > 0, 'Azur vit');
-  // sans epargnee ni extinction, aucune victoire à la fin datée : défaite (refondu, décision 262 : ses cœurs au front, elle est à ta merci à 0:00, et la fin attend que la merci se referme ; forme d'avant : perdu au tic 119)
+  // sans epargnee ni extinction, aucune victoire avant la fin datée (7 200) : défaite à 7 199
   const s = sceneA({ fin: 120 });
   s.b.humeur[0] = 5;
-  jusqua(s.monde, 120); assert.equal(s.monde.etat.lieu.issue.etat, 'enCours');
-  jusqua(s.monde, 120 + 180);
+  jusqua(s.monde, 120);
   assert.deepEqual([s.monde.etat.lieu.issue.etat, s.monde.etat.lieu.issue.cause], ['perdu', 'finDatee']);
 });
 

@@ -290,8 +290,6 @@ export const SUITE_DETOUR = 200;
 export const etapePrelevements = (k, n) => `Prélèvements : ${k} sur ${n}`;
 /** « Temps restant 8:34 » : jusqu'à la fin datée du lieu (champ 14, OB_FIN). */
 export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
-/** (Décision 262 c) À 0:00, Azur à ta merci : l'horloge attend ta réponse (regle.js, finDatee). La ligne du temps, puis, avant 0:00, celle d'en dessous quand la merci y sera encore ouverte (à la place de « À 0:00, le lieu est perdu. »). */
-export const TEMPS_RETENU = 'Temps écoulé : ta réponse décide', ISSUE_RETENUE = 'À 0:00, ta réponse décide.';
 /**
  * (décision 155 g, D9 du joueur neuf) Au Détour, le dernier prélèvement passé : ce qu'il reste à tenir, « Reste relié : 0:20 » (décision 226 a : vingt secondes de suite ; avant, jusqu'à la fin du lieu,
  * « Reste relié : 1:30 ») ; le flocon riche perdu, ce qu'il reste pour le relier, « Relie-le : 1:12 ».

@@ -66,7 +66,7 @@ const MUTATIONS = [
   ['D6', 'affamée trop peu, la carte ne dit plus combien', FI, 'if (azur.serie > 0) return tropPeu(azur);', '', temps],
   ['D7', 'sans plus un flocon, elle « mangeait »', FI, 'return f.n > 0 ? `Azur mangeait', 'return f.n >= 0 ? `Azur mangeait', temps],
   ['D8', 'à ta merci sans choix, la carte ne dit pas quoi faire', FI, 'choisis Dévorer ou Épargner tant que le temps est arrêté.`]', 'choisis.`]', temps],
-  ['D9', 'son cœur mort avant ton choix se dit comme un choix trop lent', FI, "`Azur a été à ta merci, mais ${azur.merci === 'coeurMort' ? 'son cœur est mort avant ton choix' : ", '`Azur a été à ta merci, mais ${', temps],   // (motif refondu, décision 262)
+  ['D9', 'son cœur mort avant ton choix se dit comme un choix trop lent', FI, "azur.merci === 'coeurMort' ? 'son cœur est mort avant ton choix' : ", '', temps],
   ['D10', 'La lampe : l\'inverse de ce qui a manqué', FI, "export const finLampe = tenu => (tenu ?", 'export const finLampe = tenu => (!tenu ?', temps],
   ['D11', 'La lampe : tenu sans avoir touché le caché passe pour non tenu', EC, 'derniere.objectif[OB_PROGRES] >= 999', 'derniere.objectif[OB_PROGRES] >= 1000', temps],
   ['D12', 'La lampe garde la phrase générale', EC, "lieu === 'lampe' && derniere.objectif[OB_ID] === OBJECTIFS.tenir ?", "lieu === 'lampe' && false ?", temps],

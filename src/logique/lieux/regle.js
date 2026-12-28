@@ -8,8 +8,7 @@
 //      un gisement non vide et reliées par ses cellules (pas ouverts entre cellules du joueur, comme les corps de
 //      coeur.js) à un cœur non provisoire ; chaque passage à « tenu » publie floconTenu { gisement } ; progres = nombre de
 //      flocons tenus hors `exclus` ; progres ≥ n publie objectifAtteint puis lieuGagne ;
-//   3. au tic fin − 1, la fin datée (lieuPerdu « fin datée ») si l'issue est encore « enCours ». (Décision 262) Sous l'objectif rivale, une merci du joueur ouverte à 0:00 la retient : sa réponse gagne au
-//      tic même ; la merci refermée, le lieu est perdu aussitôt (finDatee).
+//   3. au tic fin − 1, la fin datée (lieuPerdu « fin datée ») si l'issue est encore « enCours ».
 // Une mort et la fin datée au même tic donnent donc « plus de cellule ». Après l'issue, plus rien ne se décide.
 // Le premier événement structure de genre premier et de type tronc du joueur publie premierTronc { identite, puce }.
 // Aux tics ≡ 59 (mod 60), le débit du dernier pouls de chaque gisement : la baisse de son reste entre les deux dernières
@@ -29,7 +28,7 @@ import { P_TYPE, P_NUM, P_DEB, P_N, P_CONFIRME, P_ETEINTE, NF, E_NPISTES } from 
 import { T_TRONC } from '../structures/types.js';
 import { evaluerMarques } from '../evolution/marques.js';
 import { ouvrirPioche, ouvrirPiocheDue } from '../evolution/pioche.js';
-import { declarerObjectif, preparerObjectif, suivreObjectif, evaluerObjectif, objectifAZero } from './objectifs.js';
+import { declarerObjectif, preparerObjectif, suivreObjectif, evaluerObjectif } from './objectifs.js';
 import { NOMS_CAUSES_PERTE } from '../trame-format.js';
 
 /** Le nombre de cellules qui tiennent un flocon (§ 4.6) : tenue.js, où le parcours des cellules tenues est écrit. */
@@ -126,13 +125,7 @@ function jouerRegle(monde) {
   if (tic % 10 === 0 && L.objectif !== null) evaluer(monde, L, org);
   if (L.issue.etat !== 'enCours') return;
   // 3. fin datée
-  if (L.fin >= 0 && tic >= L.fin - 1) finDatee(monde, L, org);
-}
-
-/** La fin datée, à 0:00 (tic fin − 1), puis à chaque tic tant qu'elle est retenue (décision 262, objectifAZero) : gagné si la réponse vient d'être donnée, retenu tant qu'elle est attendue, perdu sinon. */
-function finDatee(monde, L, org) {
-  const a0 = objectifAZero(monde, L, L.fin - 1);
-  if (a0 === 1) evaluer(monde, L, org); else if (a0 === 0) perdre(monde, L, 'finDatee');
+  if (L.fin >= 0 && tic === L.fin - 1) perdre(monde, L, 'finDatee');
 }
 
 function perdre(monde, L, cause) {

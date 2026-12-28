@@ -58,7 +58,7 @@ const MUTATIONS = [
   ['E6', 'ses vivres comptent le cœur d\'un bout délié', RI, 'if (!coeurCompte(cs, h)) continue;\n    const c = monde.corps', 'if (cs[h].cellule < 0) continue;\n    const c = monde.corps', vivre],
   ['E7', 'le champ 51 montre le cœur d\'un bout délié', 'src/logique/trame.js', '    if (!coeurCompte(cs, h)) continue;\n    let p = 0;', '    if (cs[h].cellule < 0) continue;\n    let p = 0;', vivre],
   ['E8', 'le voyant de siège lit le cœur d\'un bout délié', TR, 'if (coeurCompte(cs, h)) { vivants++;', 'if (cs[h].cellule >= 0) { vivants++;', vivre],
-  ['F1', 'une rivale sans cœur tient encore', OB, ' || sansCoeur(az);', ';', fin],   // (motif refondu, décision 262)
+  ['F1', 'une rivale sans cœur tient encore', OB, ' || sansCoeur(az)) {', ') {', fin],
   ['F2', 'un cœur provisoire ne la garde pas en jeu', OB, 'if (cs[h].cellule >= 0) return false;\n  return true;', 'if (cs[h].cellule >= 0 && cs[h].provisoire !== 1) return false;\n  return true;', fin],
   ['F3', 'le cœur mort efface le choix fait', VE, 'else if (s.coeur && s.choix === null) s.choix', 'else if (s.coeur) s.choix', carte],
   ['F4', 'un cœur jamais lu passe pour mort', VE, 'else if (s.coeur && s.choix === null) s.choix', 'else if (s.choix === null) s.choix', carte],

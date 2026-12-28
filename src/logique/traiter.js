@@ -232,16 +232,6 @@ export function aMerci(monde, q, o) {
   return false;
 }
 
-/** (Décision 262) Une merci du joueur sur un cœur de l'organisme `q`, ouverte au tic `t` au plus tard, attend-elle encore un choix qu'il pourrait faire ? (regle.js : à 0:00, elle retient la fin du lieu) */
-export function choixAttendu(monde, q, t) {
-  const M = monde.etatJ2.mercis, org = monde.organismes[q];
-  for (let a = 0; a < M.length; a++) {
-    const l = M[a];
-    if (l.org === q && monde.organismes[l.attaquant].joueur && l.fin >= 0 && l.fin <= t + MERCI.duree && l.coeur >= 0 && l.coeur < org.etat.coeurs.length) return choixOuvert(monde, org);
-  }
-  return false;
-}
-
 /** L'acte (« devorer », « epargner ») est-il ouvert dans le lieu (monde.etatJ2.lieu.actes ; une liste vide : les deux) ? */
 export function acteOuvert(monde, acte) {
   const A = monde.etatJ2.lieu.actes;

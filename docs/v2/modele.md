@@ -136,7 +136,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `tissusPassifs` | `tissusPassifs` (`tissu.js`) | J3-04 : cuirasse, grenier, gaine (demandes de type, servies au passage si gratuites) | J3 partie 1 § 2.4 |
 | `structuresDues` | (`structures/installation.js`) | fait jouer `structures` à ce tic s'il est celui de la passe d'un organisme : tic ≡ 2o − 1 (mod 10) pour l'organisme o | [structures.md](structures.md) |
 | `structures` | `passeDuTic` (`structures/installation.js`) | la passe de l'organisme o, d'un seul tenant, aux tics ≡ 2o − 1 (mod 10) : reconnaissance des structures de son réseau, sans effet sur le corps ; absente (avec `structuresDues`) si `installerRegles` reçoit `structures: false`. Suivi selon D5 (lot 0b, tâche 13) : une structure absente reste visible 10 passes, quel que soit son type, latente jusqu'à 25 (55 pour Pont et Charnière), puis finie ; elle finit aussitôt si une cellule de son empreinte est morte ou si une arête entre deux de ses cellules a été coupée depuis sa dernière observation ; toute fin est datée de la dernière observation. Démentis par le nœud entier (lot 0b, restes du contrôle des structures) : une structure en sursis n'est jamais affichée sur une structure contraire observée qui passe par le même nœud, son disque de gisement et les jonctions qu'il a absorbées compris. Un gisement épuisé reste un site, et son amas ne change pas | [structures.md](structures.md), § 2 et § 5 |
-| `objectifs` | `etapeObjectifs` (`lieux/regle.js`) | règle du lieu (§ 3.2 du cahier du jalon 1) : débits des gisements à chaque tic ≡ 59, défaites plusDeCellule et plusDeCoeur, flocons tenus et objectif aux tics ≡ 0 (cellules reliées à un cœur non provisoire, au moins `TENU_MIN` = 8 sur le gisement), fin datée, qu'une merci ouverte retient (§ 3.14, décision 262) ; sans effet si le monde n'a pas de lieu | jalon 1 |
+| `objectifs` | `etapeObjectifs` (`lieux/regle.js`) | règle du lieu (§ 3.2 du cahier du jalon 1) : débits des gisements à chaque tic ≡ 59, défaites plusDeCellule et plusDeCoeur, flocons tenus et objectif aux tics ≡ 0 (cellules reliées à un cœur non provisoire, au moins `TENU_MIN` = 8 sur le gisement), fin datée ; sans effet si le monde n'a pas de lieu | jalon 1 |
 | `bilans` | `faireBilans` (`bilan.js`) | matière de chaque organisme, bilan du pouls à sa fin, organisme mort | 3.11 |
 
 Les étapes `pouls`, `pointes`, `transport`, `veines`, `tissu` et la première phase de `croissance` servent les
@@ -1296,11 +1296,6 @@ Cahier du jalon 2, § 3.10.6 et § 3.10.7.
   (`garder`), et le champ 21 n'annonce pas sa mort. Rien d'autre ne le protège. Un cœur du joueur meurt comme avant, et un cœur de rivale pressé
   par une autre rivale aussi. Avant, 16 parties gagnées sur 671 finissaient sans choix, et 5 se perdaient parce qu'Azur vivait ensuite sur un
   autre cœur (docs/v2/s1/lot-t2b-23.md).
-- **À 0:00, une merci ouverte retient la fin du lieu** (décision 262 du J3, `choixAttendu`, `objectifAZero` de lieux/objectifs.js, `finDatee` de
-  lieux/regle.js) : sous l'objectif rivale, à la fin datée, si la rivale visée est vaincue le lieu est gagné au tic même ; si l'un de ses cœurs est à
-  la merci du joueur et qu'il peut choisir, rien ne se décide à ce tic ; sinon le lieu est perdu. Retenu, il est gagné dès la réponse, perdu dès que la
-  merci se referme (180 tics après son ouverture, pressée ou non) ou que ce cœur meurt. Une merci ouverte après 0:00 ne retient rien : la partie
-  dépasse sa fin de 180 tics au plus. Le joueur qui n'a plus de cellule ou plus de cœur perd toujours. Les autres objectifs finissent à leur tic.
 - **Siège** (décision 86 a du cahier) : la brèche de l'objectif rivale coupée (`etatJ2.brecheC` = 1), un pas sans
   pression compte aussi quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (`assiegee` :
   aucune de ses cellules sur une cellule de gisement dont une réserve n'est pas vide). L'estimateur de l'objectif rivale

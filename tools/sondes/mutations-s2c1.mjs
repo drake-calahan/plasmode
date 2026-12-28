@@ -104,7 +104,7 @@ const MUTATIONS = [
   ['F12', 'en cédant à l\'étiquette de l\'objectif, elle va sous un panneau', TO, ' || sousPanneau(B, eviter)) B.y = y;', ') B.y = y;', ecran],
   // G : D2, la question recouverte revient ; ce qui se ferme le dit
   ['G1', 'la pioche qui s\'ouvre perd la question', CT, 'loupe = null; garderQuestion();\n      } else pioche.nombre', 'loupe = null; question = null;\n      } else pioche.nombre', corr],
-  ['G2', 'Azur à merci perd la question', CT, 'rangerLame(); loupe = null; garderQuestion();\n', 'rangerLame(); loupe = null; question = null;\n', corr],   // (motif refondu, décision 262)
+  ['G2', 'Azur à merci perd la question', CT, 'rangerLame(); loupe = null; garderQuestion();', 'rangerLame(); loupe = null; question = null;', corr],
   ['G3', 'à la pause, la feuille refermée ne rend pas la question', CT, 'rendreQuestion(); majVisee();', 'majVisee();', corr],
   ['G4', 'la question rendue attend une trame pour servir l\'ordre d\'un jeton libre', CT, 'version++; servirQuestion(vue);', 'version++;', corr],
   ['G5', 'un glisser perdu perd la question', CT, 'garderQuestion(); loupe = null; feuille = null; feuilleGardee = null;', 'question = null; loupe = null; feuille = null; feuilleGardee = null;', corr],

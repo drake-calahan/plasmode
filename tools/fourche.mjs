@@ -33,7 +33,6 @@ import {
 } from '../src/jeu/partie.js';
 import { evaluerExpert, choisirExpert, creerExpert } from '../src/jeu/automates/expert.js';
 import { goal } from '../src/logique/lieux/objectifs.js';
-import { MERCI } from '../src/logique/traiter.js';
 import { lireLieu, scoreLieu } from './arene-j2.mjs';
 
 /** Les lieux du test de fourche (lieux 2 à 4). */
@@ -84,7 +83,7 @@ function jouerBranche(source, sauvegarde, commande, branche, fin) {
 /** Joue la graine `graine` du lieu `lieu` et ses branches ; `ecrire(ligne)` pour chaque ligne. */
 export function jouerFourche({ lieu, graine, duree = null, branche = null }, ecrire) {
   const t0 = performance.now(), source = lireLieu(lieu), P = creerPartie(source, { graine }), monde = mondeDe(P);
-  const fin = duree ?? source.fin + MERCI.duree + 10, ouvertes = [], parFenetre = new Map();
+  const fin = duree ?? source.fin + 10, ouvertes = [], parFenetre = new Map();
   let ticGagne = null, decisions = 0;
   evenements(P);
   for (let t = 0; t < fin; t++) {

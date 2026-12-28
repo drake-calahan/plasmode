@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-23, « la merci tient parole » (décision 260 d ; docs/v2/s1/lot-t2b-23.md), sur le modèle de mutations-t2b2.mjs.
 // R : la règle, un cœur que ta pression va tuer se rend ; D : le compte à rebours, la plus proche des deux fins ; V : l'Objectif et ses deux voies ; L : la plaie sur la carte ; C : ce que la règle relève pour la carte de fin ;
-// F : la carte de fin ; H : à 0:00, une merci ouverte retient la fin (décision 262).
+// F : la carte de fin.
 // Relevé : docs/v2/s1/releves/t2b23-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b23.mjs <copie> [--json] [--seules=R1,D2,…]
@@ -15,8 +15,6 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const TR = 'src/logique/traiter.js', CP = 'src/logique/coups.js', TM = 'src/logique/trame.js', TF = 'src/logique/trame-format.js', FR = 'src/interface/front.js', PS = 'src/interface/pression.js', TX = 'src/interface/textes/acte1.js', TS = 'src/interface/textes/signes.js',
   RE = 'src/interface/textes/ressenti.js', VI = 'src/interface/vivres-azur.js', PL = 'src/interface/plaies.js', SI = 'src/interface/signes.js', PR = 'src/interface/premieres.js', QC = 'src/interface/ce-qui-a-compte.js', FI = 'src/interface/textes/fins.js',
-  RG = 'src/logique/lieux/regle.js', OB = 'src/logique/lieux/objectifs.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', CO = 'src/interface/controle.js', VE = 'src/interface/vue-ecran.js',
-  zero = ['tests/horloge-262.test.mjs'], montre = ['tests/horloge-ecran-262.test.mjs'],
   tient = ['tests/merci-tient-260.test.mjs'], rebours = ['tests/merci-compte-260.test.mjs'], voies = ['tests/merci-voies-260.test.mjs'], plaie = ['tests/plaie-260.test.mjs'], carte = ['tests/carte-fin-260.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -92,34 +90,6 @@ const MUTATIONS = [
   ['F9', '« 6 s » d\'un cœur qui a cédé avant', FI, 'if ((merci & CJ_CEDE) !== 0) return', 'if (false) return', carte],
   ['F10', 'ta Morsure absente de la première ligne', FI, 'mord = (merci & CJ_MORD) !== 0;', 'mord = false;', carte],
   ['F11', 'il a cédé, et la carte crédite la faim', FI, 'azur.siege && (azur.compte.merci & CJ_CEDE) === 0 &&', 'azur.siege &&', carte],
-  // H : à 0:00, une merci ouverte retient la fin du lieu (décision 262)
-  ['H1', 'la merci refermée, le lieu ne finit plus', RG, 'tic >= L.fin - 1', 'tic === L.fin - 1', zero],
-  ['H2', 'à 0:00, la merci ne retient rien', RG, 'else if (a0 === 0) perdre(', 'else perdre(', zero],
-  ['H3', 'répondu dans la dernière seconde, c\'est perdu', RG, 'if (a0 === 1) evaluer(monde, L, org); else if', 'if', zero],
-  ['H4', 'La lampe attend aussi une réponse', OB, 'if (o === null || o.type !== \'rivale\') return 0;\n  const az', 'if (o === null) return 0;\n  const az', zero],
-  ['H5', 'une merci ouverte après 0:00 prolonge le lieu', TR, 'l.fin >= 0 && l.fin <= t + MERCI.duree', 'l.fin >= 0', zero],
-  ['H6', 'la merci d\'une autre rivale le retient aussi', TR, 'l.org === q && monde.organismes[l.attaquant].joueur && l.fin', 'l.org === q && l.fin', zero],
-  ['H7', 'retenu sans rien à choisir', TR, 'l.coeur < org.etat.coeurs.length) return choixOuvert(monde, org);', 'l.coeur < org.etat.coeurs.length) return true;', zero],
-  ['H8', 'son cœur mort, le lieu attend encore', TR, 'l.fin <= t + MERCI.duree && l.coeur >= 0 && l.coeur < org.etat.coeurs.length', 'l.fin <= t + MERCI.duree', zero],
-  ['H9', 'un compte qui monte retient la fin', TR, '&& l.fin >= 0 && l.fin <= t + MERCI.duree', '&& l.fin <= t + MERCI.duree', zero],
-  ['H10', 'l\'écran l\'annonce une seconde trop tard', HU, 'p.retenu = reste < 10;', 'p.retenu = reste <= 0;', montre],
-  ['H11', 'à 0:00, « le lieu est perdu »', HU, 'p.issue = p.retenu ? \'\' : ISSUE_RETENUE;', '', montre],
-  ['H12', 'une ligne de plus à 0:00', HU, 'p.issue = p.retenu ? \'\' : ISSUE_RETENUE;', 'p.issue = ISSUE_RETENUE;', montre],
-  ['H13', 'une merci qui se referme avant 0:00 y décide aussi', HU, '&& M[b + ME_FIN] >= fin && M[b + ME_FIN] > vue.tic', '&& M[b + ME_FIN] > vue.tic', montre],
-  ['H14', 'la merci d\'Azur sur ton cœur le dit aussi', HU, 'M[b + ME_ATTAQUANT] === JOUEUR && M[b + ME_FIN] >= fin', 'M[b + ME_FIN] >= fin', montre],
-  ['H15', 'à La lampe, ta réponse décide', HU, 'id === OBJECTIFS.rivale && merciAZero(', 'merciAZero(', montre],
-  ['H16', 'au téléphone, l\'écran ne le dit pas', VI, 'if (p.retenu === true) {', 'if (false) {', montre],
-  ['H17', 'le panneau de la merci ne répond pas', EJ, '=== \'merci\') controle.bouton(\'merci\');', '=== \'merci\') ;', montre],
-  ['H18', 'tout panneau de menace ouvre la feuille', EJ, 'if (menace.getAttribute(\'data-genre\') === \'merci\') controle', 'controle', montre],
-  ['H19', 'il jette l\'aperçu en attente', CO, '      case \'merci\': {\n        if (fantome || pioche ||', '      case \'merci\': {\n        if (pioche ||', montre],
-  ['H20', 'la Lame reste armée sous la feuille', CO, 'rangerLame(); loupe = null; garderQuestion(); feuille = { genre: \'traiter\', org: l.org', 'loupe = null; garderQuestion(); feuille = { genre: \'traiter\', org: l.org', montre],
-  ['H21', 'la carte de fin ne dit pas 0:00', FI, 'azur.retenue === true ?', 'false ?', montre],
-  ['H22', 'toute merci passée se dit à 0:00', VE, 's.retenue = vue.objectif[OB_FIN] >= 0 && vue.tic >= vue.objectif[OB_FIN];', 's.retenue = true;', montre],
-  ['H23', 'la partie dure plus que son lieu', EJ, 'fini >= 0 ? Math.min(carte.tic + 1, fini) : carte.tic + 1', 'carte.tic + 1', montre],
-  ['H25', 'au téléphone couché, le panneau couvre [Dévorer]', EJ, 'montrer(menace, !!m.menace && !repond);', 'montrer(menace, !!m.menace);', montre],
-  ['H26', 'son aperçu ouvert, le panneau revient dessus', EJ, " || etat?.fantome?.acte === 'devorer' || etat?.fantome?.acte === 'epargner');", ');', montre],
-  ['H27', 'la feuille de la merci cache toute menace', EJ, "m.menace && m.menace.genre === 'merci' && ((", 'm.menace && ((', montre],
-  ['H24', 'au téléphone, le doigt traverse la barre', HU, '.hud .menace[data-genre="merci"] { pointer-events: auto; ', '.hud .menace[data-genre="merci"] { ', montre],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
