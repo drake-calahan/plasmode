@@ -2,10 +2,14 @@
 // toucher de sa ligne, et la feuille d'une colonie. Mutations : tools/sondes/mutations-t36.mjs (K).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerDocument, role, visible } from './aides/dom.mjs';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerHud, disposition, feuilleDe, modeleHud } from '../src/interface/hud.js';
+import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
+import { LIEUX_CAMPAGNE } from '../src/jeu/campagne.js';
+import { relever } from './aides/lexique.mjs';
 import { creerCamera, redimensionner } from '../src/interface/camera.js';
 import { ecranDuLieu } from '../src/jeu/page.js';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
@@ -64,4 +68,21 @@ test('267 (d) : sous [Piller], la feuille de l\'une ou l\'autre colonie dit la p
   for (const n of [7, 8]) assert.deepEqual(dit(n).slice(2), ['La plus basse : ta colonie du bas, 74 P. Sous 60 P dans 7 s.']);
   const rien = ecran([vue(3000, 70, [90, 80])], { etat: { feuille: { genre: 'gisement', numero: 7 } } }).m.feuille.vu; assert.equal(rien.length, 2, 'sans [Piller], rien de plus');
   assert.equal(feuilleDe(vue(3000, 70, [90, 80], { crans: [2, 2] }), { genre: 'gisement', numero: 7 }, { notions: ['retenue'] }).vu.length, 2, 'sans le suivi, la feuille d\'avant');
+});
+
+// ---------------------------------------------------------------- la carte de fin (267 b : « la carte dit laquelle des deux manquait et de combien »)
+const carte = (cause, stock, o = {}) => carteFinLieuModele({ rang: LIEUX_CAMPAGNE.indexOf('carmin'), cause, tic: 5400, pic: 300, stockP: 41.2, stock, ...o }).lignes.slice(3).map(net), fini = (...a) => ecran([vue(5390, 60, [80, 81]), vue(5400, ...a)]).fin;
+
+test('267 (b) : perdue à 0:00, la carte dit laquelle des deux manquait, et de combien, à l\'instant du jugement ; les deux, si les deux manquaient', () => {
+  assert.equal(carte('stockInsuffisant', fini(67.2, [80, 81]))[0], 'À 0:00, il te manquait 8 P.'); assert.equal(carte('colonieSousSeuil', fini(78, [80, 57.4]))[0], 'À 0:00, ta colonie du bas avait 57 P, il lui en fallait plus de 60.');
+  assert.equal(carte('stockInsuffisant', fini(70, [59.9, 81]))[0], 'À 0:00, il te manquait 5 P, et ta colonie de gauche avait 59 P, il lui en fallait plus de 60.');
+  assert.deepEqual(relever(carte('stockInsuffisant', fini(70, [59.9, 81])).join(' ')), []);
+});
+
+test('267 (b) : le stock du dernier pouls, d\'un autre nombre, ne s\'écrit plus à côté ; ni sur une victoire, qui l\'a dépassé ; une partie perdue avant l\'heure le garde', () => {
+  for (const cause of ['objectif', 'stockInsuffisant', 'colonieSousSeuil']) assert.ok(!carte(cause, fini(67.2, [80, 81])).some(l => /P stocké/.test(l)), cause);
+  assert.ok(carte('plusDeCellule', ecran([vue(3000, 41.5, [80, 81])]).fin).includes(`P stocké 41 sur ${CARMIN.objectif.quantite} à la fin.`));
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /ecranJ2\.fin\(\{ \.\.\.carte, .*stock: ressenti\.modele\.fin/, 'la page le passe à la carte');
+  // (sans le suivi, la phrase du lieu, sans nombre : une partie reprise à sa carte)
+  assert.match(carte('stockInsuffisant', null)[0], /^À 0:00, tu avais moins de \d+ P en stock\.$/); assert.match(carte('colonieSousSeuil', null)[0], /^À 0:00, une colonie/);
 });

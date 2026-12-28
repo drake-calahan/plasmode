@@ -64,3 +64,8 @@ test('267 (d) : les phrases, seules', () => {
   assert.equal(ligneFin({ reste: 90, manque: 12, nom: '', bas: -1, presser: true }), 'Encore 0:09 : il te manque 12 P. Presse [Piller].'); assert.equal(ligneFin({ reste: 90, manque: 0, nom: '', bas: -1, presser: true }), '');
   assert.equal(ligneBasse({ nom: 'colonie du bas', p: 66, sous: false, dans: 3 }), 'La plus basse : ta colonie du bas, 66 P. Sous 60 P dans 3 s.');
 });
+
+test('267 (b) : à 0:00, ce qui manquait reste lisible pour la carte de fin, à l\'instant du jugement ; la ligne, elle, s\'en va', () => {
+  const F = suivi(), M = F.modele; F.trame(vue(5390, 70, [80, 57.3])); F.trame(vue(5400, 66.6, [80, 56.2])); assert.deepEqual([M.ouvert, M.texte, M.ouvrir], [false, '', -1]);
+  assert.deepEqual([M.manque, M.sous, M.basse.p, M.basse.nom], [9, true, 56, 'colonie du bas']);
+});
