@@ -379,7 +379,7 @@ function politique(vue, distances, sortie, m) {
 }
 // (le monde de la partie en cours, pour ce que la phrase lit et que la trame ne porte pas encore : la demande)
 const YEUX = { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [], regard: null };
-const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), tenir: lieu.aides.includes('tenir'), vers: -1, yeux: YEUX, pille: new Set() });
+const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur') || lieu.aides.includes('deplacerCoeur'), tenir: lieu.aides.includes('tenir'), vers: -1, yeux: YEUX, pille: new Set() });
 // (les deux bras de tools/automates/scriptes.mjs et de politiques-ecran.js, pour une politique qui n'est pas la leur)
 function scripteDe(jeu, lieu) {
   const lecteur = creerLecteur(), sortie = [], m = memoireDe(jeu, lieu); let distances = new Int32Array(0);

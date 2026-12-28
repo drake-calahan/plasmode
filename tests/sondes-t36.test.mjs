@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { placeDe } from '../tools/sondes/carmin-t36.mjs';
 import * as T34 from '../tools/sondes/carmin-t34.mjs';
+import { journal } from '../src/jeu/partie.js';
 import { comparer } from '../tools/sondes/garde-azur-264.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -64,6 +65,15 @@ test('263 : la place jugée, écrite en nombres, est le lieu livré, champ par c
   course.notions = course.notions.filter(n => n !== 'deplacerCoeur'); course.aides.push('deplacerCoeur');
   assert.deepEqual(course, T34.lieuDe('livre')); assert.deepEqual(T34.lieuDe('livre'), JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8')));
   assert.equal(T34.lieuDe('base').objectif.quantite, 100);
+});
+
+test('264 : sur le lieu livré, le joueur simulé joue la partie jugée 4901, ordre pour ordre (il écarte son cœur, que le lieu ouvre parmi ses aides)', () => {
+  const jugee = JSON.parse(readFileSync(new URL('../docs/v2/s1/releves/t36-partie-4901.json', import.meta.url), 'utf8')); let P0 = null;
+  const r = T34.jouer('ecran', 'livre', 4901, { jeu: 'sud-phrase-relais-t78-d30-l66-pare-coud-fuit-juste-s90-relie-va-tranche', voirChaque: P => { P0 = P; } });
+  // (le relevé range à part l'organisme, toujours 1, et la pioche garde sa forme)
+  const ordres = journal(P0).map(o => { const { org, ...c } = o.commande ?? o; return [o.tic, c]; });
+  assert.equal(ordres.length, jugee.ordres.length); assert.ok(ordres.some(o => o[1].type === 'deplacerCoeur')); assert.deepEqual(ordres.map(o => [o[0], o[1].type]), jugee.ordres.map(o => [o[0], o[1].type]));
+  assert.deepEqual([r.stock, r.n], [jugee.stock, jugee.colonies]);
 });
 
 test('fumée : tools/sondes/garde-azur-264.mjs (264 d) — à Premier contact, la donnée à 0 rend le lieu sans elle au bit près ; à 1, la partie change', () => {

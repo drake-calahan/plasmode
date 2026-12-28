@@ -88,7 +88,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else {
     const T34 = await import('./carmin-t34.mjs'), { placeDe, PLEIN } = await import('./carmin-t36.mjs'), places = opt('--places', ['A']), jeux = opt('--jeux', [PLEIN]);
     for (let k = Number(g[1]); k <= Number(g[2]); k++) for (const p of places) for (const j of jeux) {
-      process.env.PLACES = JSON.stringify(placeDe(p)); const o = creerObservateur('carmin', T34.lieuDe('course')), r = T34.jouer('ecran', 'course', k, { jeu: j, voirChaque: (P, m) => o.voir(m) });
+      process.env.PLACES = JSON.stringify(placeDe(p)); const regle = placeDe(p).livre === 1 ? 'livre' : 'course', o = creerObservateur('carmin', T34.lieuDe(regle)), r = T34.jouer('ecran', regle, k, { jeu: j, voirChaque: (P, m) => o.voir(m) });
       console.log(JSON.stringify({ place: p, jeu: j, graine: k, tic: r.tic ?? 5400, gagne: r.stock >= (placeDe(p).but ?? 100) && Math.min(...(r.n ?? [0, 0])) >= 60 ? 1 : 0, stock: r1(r.stock), n: r.n, ...o.rendre() }));
     }
   }

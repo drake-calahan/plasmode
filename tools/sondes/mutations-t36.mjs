@@ -104,6 +104,7 @@ const MUTATIONS = [
   ['J27', 'la carte de fin dit encore 100 P', TF, 'STOCK_CARMIN = 90', 'STOCK_CARMIN = 100', livre],
   ['J28', 'le carnet ne dit plus [Piller]', TA, ', et [Piller] dans les 30 dernières secondes.\'', '.\'', livre],
   ['J29', 'la sonde lit le lieu d\'avant pour le lieu livré', ST, 'livre: d => { Object.assign(d, lieuCarminLivre()); }', 'livre: () => {}', sonde263],
+  ['J30', 'le joueur simulé n\'a plus son cœur au lieu livré', ST, ' || lieu.aides.includes(\'deplacerCoeur\')', '', sonde263],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
