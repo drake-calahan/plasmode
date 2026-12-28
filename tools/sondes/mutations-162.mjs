@@ -19,7 +19,7 @@ const FA = 'src/jeu/fantome.js', repas = ['tests/repas-218.test.mjs'];
 const conduite = ['tests/conduite-s1.test.mjs'], trame = ['tests/vivres-s1.test.mjs'], ecran = ['tests/coeur-azur-s1.test.mjs'], joueurs = ['tests/plans-contact-s1.test.mjs'], scripte = ['tests/scriptes.test.mjs'], signes = ['tests/signes-258.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
-  ['A1', 'elle dépense l\'Appel de ce qu\'elle a annoncé', RI, 'reglee ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0', 'jetonDans(org, LIBRE) >= 0', conduite],
+  ['A1', 'elle dépense l\'Appel de ce qu\'elle a annoncé', RI, 'parable(monde) ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0', 'jetonDans(org, LIBRE) >= 0', conduite],
   ['A2', 'elle appelle à côté de son épingle', RI, 'if (!(reglee && dejaAppele(I, x, y))) ajouter(T, G.appelEtendue', 'ajouter(T, G.appelEtendue', conduite],
   ['A3', 'elle flaire à côté de son épingle', RI, 'if (reglee && dejaAppele(I, t.cx, t.cy)) { if (deSonCote(monde, org, t.cx, t.cy)) chezElle++; continue; }', '', conduite],
   ['A4', 'un flocon presque fini reste le sien', RI, 'const mange = reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o);', 'const mange = tient(monde, f, o);', conduite],

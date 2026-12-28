@@ -15,6 +15,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const VE = 'src/logique/venues.js', TR = 'src/logique/trame.js', VR = 'src/interface/venues-rivale.js', HU = 'src/interface/hud.js', SI = 'src/interface/signes.js', GA = 'src/interface/gain.js', TG = 'src/interface/textes/gain.js',
   TV = 'src/interface/textes/venues.js', PG = 'src/jeu/page.js', CO = 'src/interface/couture.js',
   champ = ['tests/venues-258.test.mjs'], ecran = ['tests/venues-ecran-258.test.mjs'], noms = ['tests/venues-ecran-258.test.mjs', 'tests/noms-flocon-t33.test.mjs'], rangee = ['tests/panneaux-249.test.mjs'], part = ['tests/couture-part-258.test.mjs'], GS = 'tools/sondes/gestes-t36.mjs', sonde = ['tests/sondes-t36.test.mjs'];
+const RV = 'src/logique/rivales/rivale.js', RC = 'src/logique/rivales/carmin.js', ES = 'src/logique/rivales/estimateurs.js', CH = 'src/logique/lieux/charger.js', LC = 'src/logique/lieux/carmin.json', LA = 'src/logique/lieux/contact.json',
+  LS = 'tools/moteurs/lieux-s1.js', TA = 'src/interface/textes/acte2.js', TF = 'src/interface/textes/fins.js', ST = 'tools/sondes/carmin-t34.mjs', livre = ['tests/carmin-263.test.mjs'], sonde263 = ['tests/sondes-t36.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // V : le champ 62
@@ -72,6 +74,36 @@ const MUTATIONS = [
   ['E2', 'la pioche de fin de lieu arrête le rejeu', GS, '{ choisirCarte(P, { carte: c.carte }); continue; }', 'continue;', sonde],
   ['E3', 'une partie perdue faute de stock se lit à 0 P', GS, " || e.cause === 'stockInsuffisant'", '', sonde],
   ['E4', 'une reprise ne retrouve pas les épingles nées après elle', GS, 'if (q !== null) noms.set(q[0], e.n);', '', sonde],
+  // (J, décisions 263 et 264 : le lieu livré)
+  ['J1', 'elle pose son dernier Appel libre', RV, 'monde.etatJ2.lieu.appelDeCoupe === 1 ||', 'false ||', livre],
+  ['J2', 'elle en garde deux', RV, 'const garde = jetonsDisponibles(org) < 2 &&', 'const garde = jetonsDisponibles(org) < 3 &&', livre],
+  ['J3', 'le chargeur ne pose pas la donnée', CH, '  if (d.appelDeCoupe === 1) L.appelDeCoupe = 1;\n', '', livre],
+  ['J4', 'à 0, la donnée vaut 1', CH, 'if (d.appelDeCoupe === 1) L.appelDeCoupe = 1;', 'if (d.appelDeCoupe !== undefined) L.appelDeCoupe = 1;', livre],
+  ['J5', 'la donnée ne se vérifie pas', CH, 'for (const c of [\'coupeAnnoncee\', \'appelDeCoupe\'])', 'for (const c of [\'coupeAnnoncee\'])', livre],
+  ['J6', 'les ciseaux ne se vérifient pas', CH, 'for (const c of [\'coupeAnnoncee\', \'appelDeCoupe\'])', 'for (const c of [\'appelDeCoupe\'])', livre],
+  ['J7', 'le prix d\'une coupe ne se vérifie pas', CH, 'if (d.prixCoupe !== undefined && !(', 'if (false && !(', livre],
+  ['J8', 'sa Curiosité ne se vérifie pas', CH, 'if (r.curiositeDepart !== undefined && !REGLAGES.curiosite.includes(r.curiositeDepart))', 'if (false)', livre],
+  ['J9', 'sa Curiosité est celle du joueur', CH, 'poserCuriosite(org, r.curiositeDepart ?? curiosite);', 'poserCuriosite(org, curiosite);', livre],
+  ['J10', 'le prix du lieu n\'est pas lu', ES, 'c.prix = monde.etatJ2.lieu.prixCoupe ?? D.prixCoupe;', 'c.prix = D.prixCoupe;', livre],
+  ['J11', 'la coupe du raid ne s\'annonce pas', RC, 'if (annoncer !== null) annoncer(', 'if (false) annoncer(', livre],
+  ['J12', 'le raid coupe encore à la Morsure', RC, 'if (annoncer === null) couperRaid(monde, r, R, T, pacte);', 'couperRaid(monde, r, R, T, pacte);', livre],
+  ['J13', 'le raid coupe encore une fois après', RC, 'if (annoncer === null) couperRaid(monde, r, R, T, sousPacte(monde, r));', 'couperRaid(monde, r, R, T, sousPacte(monde, r));', livre],
+  ['J14', 'aucune cellule ne porte sa coupe', RV, 'acte === 0 && parable(monde)) porter(', 'acte === 0 && conduite(monde)) porter(', livre],
+  ['J15', 'la Lame ne fait pas tomber ses ciseaux', RV, '  if (!parable(monde)) return;', '  if (!conduite(monde)) return;', livre],
+  ['J16', 'l\'Appel de sa coupe annoncée n\'est pas compté', RV, ': parable(monde) ? jetonsDisponibles(org) > 0 :', ': reglee ? jetonsDisponibles(org) > 0 :', livre],
+  ['J17', 'La moisson oublie l\'Appel gardé', LC, '"appelDeCoupe": 1', '"appelDeCoupe": 0', livre],
+  ['J18', 'Premier contact ne dit plus rien de l\'Appel gardé', LA, '"appelDeCoupe": 0, ', '', livre],
+  ['J19', 'Premier contact prend la règle', LA, '"appelDeCoupe": 0', '"appelDeCoupe": 1', livre],
+  ['J20', 'une coupe lui coûte 15', LC, '"prixCoupe": 0', '"prixCoupe": 15', livre],
+  ['J21', 'le flocon d\'en haut à droite revient à sa place', LC, '"x": 76, "y": 35,', '"x": 80, "y": 30,', livre],
+  ['J22', 'elle a quatre Appels', LC, '"jetons": 3, "humeur"', '"jetons": 4, "humeur"', livre],
+  ['J23', 'le joueur en a trois', LC, '"jetonsJoueur": 4', '"jetonsJoueur": 3', livre],
+  ['J24', 'le lieu d\'avant garde le flocon déplacé', LS, 'g.x = 80; g.y = 30;', '', livre],
+  ['J25', 'le lieu d\'avant garde ses quatre Appels de joueur', LS, 'for (const c of [\'ordres\', \'jetonsJoueur\',', 'for (const c of [\'ordres\',', livre],
+  ['J26', 'le carnet dit encore 100 P', TA, 'À 0:00, il te faut 90 P en stock', 'À 0:00, il te faut 100 P en stock', livre],
+  ['J27', 'la carte de fin dit encore 100 P', TF, 'STOCK_CARMIN = 90', 'STOCK_CARMIN = 100', livre],
+  ['J28', 'le carnet ne dit plus [Piller]', TA, ', et [Piller] dans les 30 dernières secondes.\'', '.\'', livre],
+  ['J29', 'la sonde lit le lieu d\'avant pour le lieu livré', ST, 'livre: d => { Object.assign(d, lieuCarminLivre()); }', 'livre: () => {}', sonde263],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
