@@ -68,7 +68,7 @@ export function epingleDuFlocon(vue, x, y) {
 export const aimantCorps = (echelle, aimant) => (aimant > 0 ? Math.max(aimant, (PORTEE_PEAU - 0.5) * echelle) : 0);
 /** (S1-1b, § 3.2) La cible de Tenir au point visé : un flocon tenu à l'aimant près, sinon la cellule de son corps, sinon celle d'un Appel. */
 export function cibleTenir(vue, w, echelle, aimant) {
-  const a = cibleAppel(vue, w.x, w.y, echelle, aimant, w);
+  const a = cibleAppel(vue, w.x, w.y, echelle, aimant, w, true);   // (T2b-27) un flocon tenu est sa cible : pour lui, il attire toujours
   if (a !== null && a.typeAppel === 'gisement' && tenirConvient(vue, a.x, a.y)) return a;
   const i = celluleCorpsAimantee(vue, w.x, w.y, echelle, aimantCorps(echelle, aimant));
   return i >= 0 ? { x: i % vue.W, y: (i - (i % vue.W)) / vue.W, typeAppel: 'etendue' } : a;

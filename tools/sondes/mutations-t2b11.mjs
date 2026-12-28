@@ -19,7 +19,7 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : l'épingle en pointillés
   ['A1', 'toucher l\'épingle en pointillés demande « Remplacer quelle épingle ? », comme avant', CO, "const due = tout.candidats[0]?.genre === 'epingle' ? null : attendueSous(w); if", 'const due = null; if', att],
-  ['A2', 'sous la question, elle ne se touche pas', CO, 'const due = attendueSous(w); if (due !== null) { ouvrirAttendue(due); return; }   // (T2b-11)', '', att],
+  ['A2', 'sous la question, elle ne se touche pas', CO, 'const due = attendueSous(w); if (due !== null) { ouvrirAttendue(due); garderSol(w, camera.echelle); return; }   // (T2b-11)', '', att],
   ['A3', '[Lever] ne lève rien : elle se pose', CO, 'leveesDues = [...leveesDues, { x, y, jalons: a.jalons, tic: vue.tic, vu: vue.tic }]; }', '}', att],
   ['A4', 'son Appel n\'est pas compté : un autre demande quelle épingle remplacer', CO, 'let n = rendus + leveesDues.length - appelsDus', 'let n = rendus - appelsDus', att],
   ['A5', 'elle passe avant une épingle posée au même point', CO, "const due = tout.candidats[0]?.genre === 'epingle' ? null : attendueSous(w); if", 'const due = attendueSous(w); if', att],
@@ -35,7 +35,7 @@ const MUTATIONS = [
   ['A15', 'levée deux fois : le bouton reste', HU, "decision: feuille.levee ? null : texteBouton('lever')", "decision: texteBouton('lever')", att],
   ['A16', 'sur un flocon, la feuille ne dit plus qu\'un Appel y part déjà', OR, "vu: [I(flocon ? 'Un Appel part déjà vers ce flocon.' : ", "vu: [I(false ? 'Un Appel part déjà vers ce flocon.' : ", att],
   ['A17', 'levée, la feuille dit encore qu\'elle attend', OR, 'pourquoi: [I(levee ? ', 'pourquoi: [I(false ? ', att],
-  ['A18', 'la souris promet un Appel que le clic ne pose pas', CO, 'if (due !== null) return effet(() => ouvrirAttendue(due));', 'if (due !== null) return effet(() => ouvrirAttendue(due), { x: due.x, y: due.y });', att],
+  ['A18', 'la souris promet un Appel que le clic ne pose pas', CO, 'if (due !== null) return effet(() => { ouvrirAttendue(due); garderSol(w, camera.echelle); });', 'if (due !== null) return effet(() => { ouvrirAttendue(due); garderSol(w, camera.echelle); }, { x: due.x, y: due.y });', att],
   // E : Échap ; L : la Lentille
   ['E1', 'Échap ne ferme pas « Gestes », comme avant', EC, 'if (f) { e.preventDefault(); if (e.repeat !== true) f.click(); return; }', '', ges],
   ['E2', 'Échap presse une carte cachée', EC, '.cartePleine:not([hidden]) [data-nom', '.cartePleine [data-nom', ges],

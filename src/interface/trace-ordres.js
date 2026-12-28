@@ -21,6 +21,7 @@ import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON, RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
 import { placerGoutte } from './ecarts.js';
+import { appelDeFiche } from './appel-ici.js';
 
 /** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran et des panneaux. */
 const ECART_BULLE = 52, BORD_BULLE = 6, HAUTEUR_BULLE = 24;
@@ -36,9 +37,9 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      cellulesTrajet: new Int32Array(TJ_CHEMIN + 1), o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, apercu: false, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, rang: -1, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
+      cellulesTrajet: new Int32Array(TJ_CHEMIN + 1), o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, ici: null, disque: null, trait: null, croix: null, bulle: null, apercu: false, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, rang: -1, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
-      trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5, de: 0.5, a: 0.5, valide: true }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
+      trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, ici: { rang: 0, chiffre: '+', genre: 'ici', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5, de: 0.5, a: 0.5, valide: true }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
       eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, nCorps: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
     };
     TRAVAUX.set(sortie, t);
@@ -301,7 +302,7 @@ export function poserRuban(B, r, haut, largeur, hauteur, eviter = JALONS_VIDES) 
  * chemin : 'coeur' et 'coeurLoin' (décision 230 a : le trajet du cœur qu'on va envoyer, dans ton corps et au-delà), 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'limite' (le même, à la limite de ta portée), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
  * encore) ; (182 c) `poussees: [{ n, faites, genre, cote, xs, ys }]`, le chemin d'une Poussée par ses cellules, 'apercu' ou 'cours' ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
  * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
- * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). (T2b-14) `apercu` : la bulle est celle d'un aperçu ouvert, le prix d'une Poussée ou la place du cœur, ou (249 b) celle de la feuille d'une croix ; les signes la lui laissent (signes.js). Repris de `sortie`.
+ * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). (T2b-25) `ici` : où ira [Appel ici] de la fiche ouverte, même forme, null sans lui. (T2b-14) `apercu` : la bulle est celle d'un aperçu ouvert, le prix d'une Poussée ou la place du cœur, ou (249 b) celle de la feuille d'une croix ; les signes la lui laissent (signes.js). Repris de `sortie`.
  */
 export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
   const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
@@ -364,6 +365,9 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
   o.demande = null;
   if (q !== null && !Array.isArray(q.jalons)) { placerGoutte(camera, q.x, q.y, centreDans(camera, q.x, q.y, p)); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
+  // (T2b-25) là où ira [Appel ici] de la fiche ouverte : la goutte de l'Appel qui n'est pas encore donné, en tirets ; sous un aperçu, ses boutons sont cachés, elle aussi
+  o.ici = null; const ici = q === null && (etat.fantome ?? null) === null && (etat.feuille ?? null) !== null ? appelDeFiche(vue, etat.feuille) : null;
+  if (ici !== null && ici.cible !== null && ici.cible.coeur !== true) { placerGoutte(camera, ici.cible.x, ici.cible.y, centreDans(camera, ici.cible.x, ici.cible.y, p)); o.ici = t.ici; o.ici.x = Math.round(p.x) | 0; o.ici.y = Math.round(p.y) | 0; }
   // (161 b) les cellules où le Cœur armé peut aller, ou celui dont la feuille attend la destination ([Déplacer le cœur])
   const f = etat.feuille ?? null, duCoeur = f !== null && f.genre === 'coeur', attend = duCoeur && f.cible === 'attente', nom = attend ? 'coeur' : etat.arme ?? null;
   o.eclairees = nom !== null && caseDe(nom)?.eclaire ? eclairer(t, vue, camera, nom, attend ? f.rang : -1) : null;
@@ -509,6 +513,7 @@ export function tracerJalons(ctx, o, e, police, grasse) {
   ctx.setLineDash(PLEIN);
   for (let k = 0; k < o.jalons.length; k++) tracerJalon(ctx, o.jalons[k], M, police, grasse);
   if (o.demande !== null) tracerJalon(ctx, o.demande, M, police, grasse);
+  if ((o.ici ?? null) !== null) tracerJalon(ctx, o.ici, M, police, grasse);
 }
 // Les cellules éclairées : une lueur sur elles, un trait double à leur bord (jamais la couleur seule).
 function tracerEclairees(ctx, E, L) {
@@ -532,7 +537,7 @@ function tracerJalon(ctx, j, M, police, grasse) {
   goutte(ctx, j.x, j.y, M);
   ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E5]; ctx.stroke();
   ctx.fillStyle = plein ? COULEURS.ordre : COULEURS.fond; ctx.fill();
-  ctx.setLineDash(refuse || j.genre === 'vise' || j.genre === 'attendu' || j.genre === 'demande' ? TIRETS_JALON : PLEIN); ctx.strokeStyle = couleur; ctx.lineWidth = L[E2]; ctx.stroke();
+  ctx.setLineDash(refuse || j.genre === 'vise' || j.genre === 'attendu' || j.genre === 'demande' || j.genre === 'ici' ? TIRETS_JALON : PLEIN); ctx.strokeStyle = couleur; ctx.lineWidth = L[E2]; ctx.stroke();
   ctx.setLineDash(PLEIN);
   ctx.font = grasse; ctx.fillStyle = plein ? COULEURS.encre : couleur; if (j.chiffre !== '') ctx.fillText(insecable(j.chiffre), j.x, j.y - M.tete); ctx.font = police;
 }

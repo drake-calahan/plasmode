@@ -12,18 +12,21 @@ import { mesurerGestes } from '../tools/sondes/gestes-194.mjs';
 import { mesurerDabord } from '../tools/sondes/dabord-194.mjs';
 
 const COMPTES = { A: 17, B: 7, C: 9, D: 24, E: 10, F: 12, G: 6, H: 4, I: 7, J: 6, K: 8, L: 13 };
-test('fumée : tools/sondes/coups-194.mjs (critère 167-1) — des coupes au hasard de plus dans la mêlée : sept sans effet, aucune créditée par la règle ; sans la coupe que la carte nomme, Azur n\'est pas à ta merci', () => {
+test('fumée : tools/sondes/coups-194.mjs (critère 167-1) — des coupes au hasard de plus dans la mêlée : huit sans effet, aucune créditée par la règle ; sans la coupe que la carte nomme, Azur n\'est pas à ta merci', () => {
   // (refaites à la réunion de T2b, décisions 182 d, 191 a et 195 e, qui changent les parties, ces trois fumées ; forme d'avant, graine 251 : [11, 9, 0, 0, []], et { tic: 2460, coup: 2340, pris: 268, avec: 2401, sans: null }.
   // Refaites à la troisième réunion, décision 199 b, qui les change aussi ; forme d'avant, graine 252 : [8, 7, 0, 0, []], et { tic: 3240, coup: 3120, pris: 354, avec: 3181, sans: null }.
   // Refaites au lot T2b-7, décision 210, même graine ; forme d'avant : [7, 5, 0, 0, []], et { tic: 2160, coup: 2040, pris: 278, avec: 2101, sans: null }.
   // Refaites au lot T2b-10, décision 224 a : ta Lame ne coupe qu'à la portée de tes jetons ; forme d'avant, graine 253 : [8, 6, 0, 0, []], et { tic: 2700, coup: 2580, pris: 274, avec: 2641, sans: null })
-  const r = crediter('trancher', 305); assert.deepEqual([r.coupes, r.sansEffet, r.crediteesJeu, r.utilesTues, r.ecarts], [7, 7, 0, 0, []]);
-  assert.deepEqual(compter('trancher', 305), { plan: 'trancher', graine: 305, etat: 'gagne', tic: 2880, nommee: 'dernier', coup: 2760, pris: 250, avec: 2821, sans: null });
+  // Refaites au lot T2b-27, décision 272 : le doigt du plan n'est plus attiré par un flocon que son corps tient, ses parties changent. La carte de la graine 305 nomme maintenant sa coupe la plus forte (« fort »), et Azur est à ta merci au même tic sans elle ;
+  // il faut ici une partie que sa dernière coupe décide. Forme d'avant, graine 305 : [7, 7, 0, 0, []], et { tic: 2880, coup: 2760, pris: 250, avec: 2821, sans: null }
+  const r = crediter('trancher', 313); assert.deepEqual([r.coupes, r.sansEffet, r.crediteesJeu, r.utilesTues, r.ecarts], [10, 8, 0, 0, []]);
+  assert.deepEqual(compter('trancher', 313), { plan: 'trancher', graine: 313, etat: 'gagne', tic: 5160, nommee: 'dernier', coup: 5040, pris: 273, avec: 5101, sans: null });
 });
 test('fumée : tools/sondes/cartes-194.mjs — la carte d\'une partie, et ce que le monde en dit : son cœur, ce qu\'il mange, ses faims', () => {
   // (forme d'avant : graine 251, tic 2 399, [[2341, 6]], 24 repas, « Tes 2 coupes ont tué 13 cellules d'Azur. » ; puis graine 252, tic 3 179, [[3121, 6]], 56 repas, « Tes 3 coupes ont tué 23 cellules d'Azur. » ;
   // puis, avant le lot T2b-7, décision 210, graine 253, tic 2 099, [[2041, 6]], 40 repas, « Tes 2 coupes ont tué 9 cellules d'Azur. » ; puis, avant le lot T2b-10, décision 224 a, graine 253, tic 2 639, [[2581, 6]], 40 repas, « Tes 3 coupes ont tué 5 cellules d'Azur. »)
-  const r = relever('trancher', 305, { fin: 2820 }); assert.deepEqual([r.etat, r.tic, r.faims, r.repas, r.fin.coeurs, r.fin.mange], ['enCours', 2819, [[2761, 6]], 44, 1, 0]); assert.match(r.carte[1], /^Tes 4 coupes ont tué 18 cellules d'Azur\./);   // (T3-3, retouche de la décision 250 : tes coupes, un fait, viennent sous le geste ; forme d'avant : au-dessus, r.carte[0])
+  // (refaite au lot T2b-27, décision 272 ; forme d'avant : graine 305, tic 2 819, [[2761, 6]], 44 repas, « Tes 4 coupes ont tué 18 cellules d'Azur. »)
+  const r = relever('trancher', 313, { fin: 5100 }); assert.deepEqual([r.etat, r.tic, r.faims, r.repas, r.fin.coeurs, r.fin.mange], ['enCours', 5099, [[4981, 3], [5041, 6]], 56, 1, 0]); assert.match(r.carte[1], /^Tes 2 coupes ont tué 4 cellules d'Azur\./);   // (T3-3, retouche de la décision 250 : tes coupes, un fait, viennent sous le geste ; forme d'avant : au-dessus, r.carte[0])
 });
 test('fumée : tools/sondes/gestes-194.mjs (194 e) — une partie perdue au temps, le trait que la carte conseille tombe dans le monde du dernier tic : à ta merci 6 s plus tard', () => {
   // (formes d'avant : graine 233, [[5], [961], true, 5, null] ; graine 255, [[5], [771], true, 5, null])

@@ -418,7 +418,8 @@ test('B2 : le DOM — la loupe de sélection en cadre plein, la loupe de lecture
 test('B2 : la puce d\'une première apparition évite les étiquettes de la toile (flèche de faim)', () => {
   const v = vueDe({ tic: 420, bilan: BILAN, coeurs: [{ x: 52, y: 52, tresor: [0, 0, 0], plafond: [60, 0, 0], faim: 3, cible: [68, 52] }],
     objectif: { id: 1, progres: 0, cible: 3, fin: 4800 }, structures: [TRONC], corps: CHEMIN.corps });
-  const cam = camera(), d = disposition(823, 707), etat = { feuille: null, question: null, loupe: null, ruban: null, lecture: null, pause: false, vitesse: 1, lent: false, lentille: 0, palier: 0 };
+  // (T2b-29, décision 274 d) au téléphone, un nom se pose à côté du corps, relié par un fil : cette règle-ci est celle d'un grand écran, `e` au-dessus de 1, mêmes places ; forme d'avant : « disposition(823, 707) » telle quelle
+  const cam = camera(), telephone = disposition(823, 707), d = { ...telephone, e: 1.01 }, etat = { feuille: null, question: null, loupe: null, ruban: null, lecture: null, pause: false, vitesse: 1, lent: false, lentille: 0, palier: 0 };
   const s = scene(v, etat, cam), etiquettes = etiquettesScene(s, []);
   assert.equal(etiquettes.length, 1, 'l\'étiquette de la flèche de faim');
   const f = etiquettes[0];
@@ -442,6 +443,7 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
   const b = boitePuce(apres, {});
   assert.ok(!croise(b, rect(f)), `puce ${JSON.stringify(b)} contre étiquette ${JSON.stringify(rect(f))}`);
   assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.l <= 823 && b.y + b.h <= 707, 'dans l\'écran');
+  const auTelephone = modeleHud({ ...entree, disposition: telephone, etiquettes }).emergences[0]; assert.equal(auTelephone.place, 'cote'); assert.ok(!croise(boitePuce(auTelephone, {}), rect(f)), 'au téléphone non plus');
   // le DOM suit la place (data-place), et la garde (modèle repris) aussi
   const { hud, racine } = hudFactice();
   hud.image(modeleHud({ ...entree, etiquettes }, {}));
@@ -455,7 +457,8 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
 // (recouvrement() ne recevait pas les places de la disposition) ; la puce se pose à droite.
 test('B2 : la puce d\'une première apparition évite les places fixes du HUD (structure près du bas, flèche au-dessus)', () => {
   const v = vueDe({ tic: 420, bilan: BILAN, structures: [{ numero: 9, t: 'tronc', cellules: segment(48, 90, 56, 90), longueur: 9 }] });
-  const cam = camera(), d = disposition(823, 707), etat = { feuille: null, question: null, loupe: null, ruban: null, lecture: null, pause: false, vitesse: 1, lent: false, lentille: 0, palier: 0 };
+  // (T2b-29, décision 274 d) au téléphone, un nom se pose à côté du corps, relié par un fil : cette règle-ci est celle d'un grand écran, `e` au-dessus de 1, mêmes places ; forme d'avant : « disposition(823, 707) » telle quelle
+  const cam = camera(), telephone = disposition(823, 707), d = { ...telephone, e: 1.01 }, etat = { feuille: null, question: null, loupe: null, ruban: null, lecture: null, pause: false, vitesse: 1, lent: false, lentille: 0, palier: 0 };
   const pointe = versEcran(cam, 52.5, 90.5);
   assert.ok(pointe.y > d.places.carnet.y - PUCE_TOUCHER - 6 && pointe.y + 6 + PUCE_TOUCHER <= 707, 'dessous tient dans l\'écran mais touche la ligne du carnet');
   const fleche = { texte: 'Ton cœur → flocon', x: pointe.x, y: pointe.y - 36, l: 160, h: 18 };
@@ -472,6 +475,8 @@ test('B2 : la puce d\'une première apparition évite les places fixes du HUD (s
     assert.ok(!croise(b, { x: fleche.x - fleche.l / 2, y: fleche.y - fleche.h / 2, l: fleche.l, h: fleche.h }), 'ni sur l\'étiquette de la flèche');
     assert.equal(a.place, 'droite');
   }
+  const auTelephone = modeleHud({ ...entree, disposition: telephone }), t = boitePuce(auTelephone.emergences[0], {}); assert.equal(auTelephone.emergences[0].place, 'cote');
+  for (const q of [auTelephone.carnet.place, ...fixes.map(f => P[f]), { x: fleche.x - fleche.l / 2, y: fleche.y - fleche.h / 2, l: fleche.l, h: fleche.h }]) assert.ok(!croise(t, q), `au téléphone : ${JSON.stringify(t)} sur ${JSON.stringify(q)}`);
   // sans ligne affichée, la place de la ligne du carnet reste évitée (place fixe)
   const sans = modeleHud({ ...entree, ligne: null }).emergences[0];
   assert.ok(!croise(boitePuce(sans, {}), P.carnet));

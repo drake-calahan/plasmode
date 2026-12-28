@@ -81,6 +81,8 @@ import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCo
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, plaieDevant, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { lireRetrait } from './retrait.js';
 import { appelDuSol, refusCouvert, soucheDe, surSonCoeur, PORTEE_COEUR } from './visee.js';
+import { avecAppelIci } from './appel-ici.js';
+import { creerNomACote } from './nom-a-cote.js';
 import { boutsDuFilet } from './filet-coeur.js';
 import { parade, seTranche } from './parer.js';
 import { vientMangerLa } from './annonces.js';
@@ -1384,8 +1386,8 @@ function lectureDans(vue, x, y, s, f, t) {
  */
 export function feuilleDe(vue, feuille, options = null) {
   if (!feuille) return null;
-  if (options && Array.isArray(options.notions)) return feuilleJ2(vue, feuille, options);
-  const forme = f => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: f.decision ? { nom: 'lever', texte: f.decision } : null });
+  if (options && Array.isArray(options.notions)) return avecAppelIci(vue, feuille, feuilleJ2(vue, feuille, options), options);
+  const forme = f => { const m = { genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: f.decision ? { nom: 'lever', texte: f.decision } : null }; return options === null ? m : avecAppelIci(vue, feuille, m, options); };   // (T2b-26, 271 d) à l'Éveil ; sans options, la base de feuilleJ2
   switch (feuille.genre) {
     case 'epingle': {
       const r = ligneEpingle(vue, feuille.numero);
@@ -2548,6 +2550,7 @@ const largeurPuce = nom => Math.max(PUCE_TOUCHER, 30 + 8 * nom.length);
  * (coin haut gauche), écrite dans `sortie`. Le bouton est posé comme elle (CSS de data-place).
  */
 export function boitePuce(p, sortie) {
+  if (p.place === 'cote') { const b = p.boite; sortie.x = b.x; sortie.y = b.y; sortie.l = b.l; sortie.h = b.h; return sortie; }   // (T2b-29) à côté de ton corps
   return boiteA(p, largeurPuce(p.nom), p.place, sortie);
 }
 // (la pointe passe dans un objet : des nombres à virgule passés seuls à une fonction que le compilateur n'insère pas
@@ -2615,7 +2618,11 @@ function surTonCoeur(b, vue, camera) {
   return false;
 }
 // (T2b-4, décision 228 c) `garde` : les signes de la carte (noms-carte.js), qu'un nom ne couvre pas ; sans place, il n'est pas dessiné ; null, la carte d'avant
-function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places, garde = null) {
+// (T2b-29, décision 274 d) au téléphone, `cote` (nom-a-cote.js) : la place libre la plus proche hors de ton corps ; ce qu'une place doit encore à la page
+const PLACE_LIBRE = { vue: null, camera: null, etiquettes: null, places: null, liste: null, garde: null, actives: null, n: 0, k: 0 };
+const placeLibre = (b, q) => !((q.etiquettes.fortes | 0) > 0 && coupeFortes(b, q.etiquettes, q.etiquettes.fortes | 0)) && !coupePanneaux(b, q.places) && !coupePosees(b, q.liste, q.n) && recouvrement(b, q.etiquettes, q.places, q.liste, q.n) === 0
+  && !surTonCoeur(b, q.vue, q.camera) && !couvrePointe(b, q.actives, q.k, q.camera) && (q.garde === null || q.garde.libre(b, q.actives[q.k].x, q.actives[q.k].y, q.n));
+function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places, garde = null, cote = null) {
   const L = camera.largeurEcran, H = camera.hauteurEcran, fortes = etiquettes.fortes | 0;
   let n = 0;
   for (let k = 0; k < actives.length; k++) {
@@ -2627,6 +2634,11 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
     const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, POINTE, 0.5);
     o.x = p.x; o.y = p.y; o.cx = a.x; o.cy = a.y; o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom;
     const l = largeurPuce(a.nom);
+    if (cote !== null) {
+      const q = PLACE_LIBRE; q.vue = vue; q.camera = camera; q.etiquettes = etiquettes; q.places = places; q.liste = liste; q.garde = garde; q.actives = actives; q.n = n; q.k = k;
+      if (cote.placer(vue, camera, o, l, PUCE_TOUCHER, placeLibre, q)) { o.place = 'cote'; o.dessus = false; liste[n++] = o; }
+      continue;
+    }
     let choisie = -1, moindre = Infinity, sous = false;
     for (let c = 0; c < TOUTES_PLACES.length; c++) {
       if (c === PLACES_PUCE.length && ((choisie >= 0 && moindre < SUR_COEUR) || !sous)) break;   // les coins : seulement quand un autre nom ou un panneau a pris les quatre places
@@ -2713,7 +2725,7 @@ function travailHud(m) {
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       // (lot U1c, U1-9) la bulle de première rencontre rendue (reprise) et le point de son ancre
       bulle: { id: '', titre: '', texte: '', bouton: null, signe: -1, x: 0, y: 0, l: 0, h: 0, largeur: 0, hauteur: 0, vise: null, p: { x: 0, y: 0 } },
-      reserveEmergences: [], croix: { x: 0.5, y: 0.5, doigt: false }, coeurLu: new PointEcran(),   // (204-4) la croix du clavier, à l'écran
+      reserveEmergences: [], cote: creerNomACote(), croix: { x: 0.5, y: 0.5, doigt: false }, coeurLu: new PointEcran(),   // (204-4) la croix du clavier, à l'écran
       // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
       placesHud: [],
       // les feuilles, la question, la rangée et la carte de lecture : refaites seulement quand leur trame ou leur état change
@@ -3157,7 +3169,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (décision 230) au téléphone, l'Objectif du dédale se plie : sa ligne (null : il ne se plie pas), et s'il l'est
   m.objectifCourt = d.portrait && d.panneaux && (vue.objectifActe?.[OA_TYPE] | 0) === 11 && m.bandeau.panneau !== null ? courtSortie(vue, m.bandeau.panneau, versSortie) : null; m.objectifPlie = e.objectifPlie === true || e.feuille?.genre === 'pouls' || (e.feuille?.genre === 'bilan' && revenuMonte(d));   // (245 a) le panneau Pouls prend le disque jusque sous lui
   m.lentille.active = (e.lentille | 0) > 0;
-  m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille, gain) : feuilleDe(vue, e.feuille, { gain });
+  m.feuille = garder && e.feuille?.sol?.premier !== true ? feuilleGardee(t.feuille, vue, e.feuille, gain) : feuilleDe(vue, e.feuille, { gain, refusIci: e.refusIci ?? null });   // (T2b-26) avec [Appel ici], refaite à chaque image, comme au J2
   m.question = garder ? questionGardee(t.question, vue, e.question, e.attendus) : questionDe(vue, e.question, e.attendus);
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   // (lot I3, J3-95 ; sprint S1, lot S1-1d) la ligne sous le bandeau, à l'image qui suit : ce que dit un geste raté, sinon le
@@ -3239,7 +3251,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const V = d.vraies ?? null;
   F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition; F[12] = V !== null && V.menace.h > 0 ? V.menace : P.addition; F[13] = V !== null && V.economie.h > 0 ? V.economie : P.addition;
   F[14] = ouvert ?? P.addition; F[15] = e.fantome ? bandeDe(d) : P.addition; F[16] = m.puces.length > 0 ? P.puces : P.addition;
-  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F, signes?.noms?.(vue, camera, etiquettes) ?? null);
+  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F, signes?.noms?.(vue, camera, etiquettes) ?? null, d.e === 1 ? t.cote : null);
   // (contre-s1-1d.md, D1) sous le panneau Pouls monté sur le disque du portrait, la ligne du carnet passe dans la feuille, vide
   if (m.carnet !== null && surDisque(d, m.pouls ?? null)) m.carnet.place.y = d.places.feuille.y + 64;
   // (lot V1, joueur neuf, m3) la légende ne passe pas sous la feuille du bas ni sous le panneau Pouls ouverts : elle monte
@@ -3328,6 +3340,8 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain };
   options.versSortie = versSortie; options.reglages = e.reglages ?? null; options.verrous = e.verrous ?? null;   // (décision 243) l'allure de ton cœur, celle de l'Objectif ; (254 c, 2) la Garde que tu as choisie, et son verrou
   options.coeurCourt = e.coeurCourt === true;   // (décision 230 c) la règle du lieu, de l'état du contrôle
+  options.refusIci = e.refusIci ?? null;   // (T2b-26) [Appel ici] d'une fiche est alors grisé
+  options.refusElle = e.refusElle ?? null;   // (T2b-27, 274 c) et l'[Appel] d'une colonie
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null, e.reglagesTenus ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)
@@ -3590,6 +3604,7 @@ export const STYLE = `
 .hud .puce { min-width: 48px; min-height: 48px; padding: 0 14px; border-radius: 24px; white-space: nowrap; }
 .hud .puce[aria-pressed="true"] { ${ENFONCE} }
 .hud .emergences .puce { position: absolute; transform: translate(-50%, calc(-100% - 6px)); background: rgba(22, 19, 14, 0.82); }
+.hud .emergences .puce[data-place="cote"] { transform: none; box-sizing: border-box; padding: 0; }
 .hud .emergences .puce[data-place="dessous"] { transform: translate(-50%, 6px); }
 .hud .emergences .puce[data-place="droite"] { transform: translate(6px, -50%); }
 .hud .emergences .puce[data-place="gauche"] { transform: translate(calc(-100% - 6px), -50%); }
@@ -3683,6 +3698,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // en boîte à chaque appel.)
   const gauche = (e, o) => { const n = Math.round(o.x) | 0; if (e.gaucheHud !== n) { e.gaucheHud = n; e.style.left = px(n); } };
   const haut = (e, o) => { const n = Math.round(o.y) | 0; if (e.hautHud !== n) { e.hautHud = n; e.style.top = px(n); } };
+  // (T2b-29) une boîte n'a pas la forme des objets que gauche et haut lisent : lue par eux, elle leur ferait allouer deux nombres à chaque image. Rend sa largeur
+  const aSaBoite = (e, b) => { const x = Math.round(b.x) | 0, y = Math.round(b.y) | 0; if (e.gaucheHud !== x) { e.gaucheHud = x; e.style.left = px(x); } if (e.hautHud !== y) { e.hautHud = y; e.style.top = px(y); } return Math.round(b.l) | 0; };
   const placer = (e, r) => {
     gauche(e, r); haut(e, r);
     const l = Math.round(r.l) | 0, h = Math.round(r.h) | 0;
@@ -4138,7 +4155,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       c.numeroHud = p.numero; c.tHud = p.t;
       if (c.numeroAttribut !== p.numero) { c.numeroAttribut = p.numero; c.setAttribute('data-numero', String(p.numero)); }
       poser(c, p.nom);
-      gauche(c, p); haut(c, p);
+      let l = 0; if (p.place === 'cote') l = aSaBoite(c, p.boite); else { gauche(c, p); haut(c, p); }   // (T2b-29) à côté : sa boîte même
+      if (c.largeurNom !== l) { c.largeurNom = l; c.style.width = l > 0 ? px(l) : ''; }
       attribut(c, 'data-dessus', p.dessus ? 'oui' : 'non');
       attribut(c, 'data-place', p.place);
     }
