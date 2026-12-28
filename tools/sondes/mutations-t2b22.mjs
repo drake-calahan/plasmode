@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-22 (docs/v2/s1/lot-t2b-22.md), sur le modèle de mutations-t35.mjs.
-// H : la règle de [Hâter] (266 a) ; L : les données du lieu (266 a, b) ; P : [Poussée] dit vrai, champ 63 (266 c) ; C : la même réponse, moins chère ; O : ce que l'écran offre (266 d) ; B : le bouton, ses mots et son appui ; G : le prix au bilan et au détail du gain.
+// H : la règle de [Hâter] (266 a) ; A : le prix d'une plaie à part (270 a) ; L : les données du lieu (266 a, b) ; P : [Poussée] dit vrai, champ 63 (266 c) ; C : la même réponse, moins chère ; O : ce que l'écran offre (266 d) ; B : le bouton, ses mots et son appui ; D : le bouton au téléphone debout (270 d) ; G : le prix au bilan et au détail du gain.
 // Relevé : docs/v2/s1/releves/t2b22-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b22.mjs <copie> [--json] [--seules=H1,P2,…]
@@ -56,7 +56,12 @@ const MUTATIONS = [
   ['P8', 'pressé, il ne dit pas dans combien la plaie se ferme', CT, 'refuserIci(COMMANDES.pousser, raison, detailPoussee(vue, feuille.numero))', 'refuserIci(COMMANDES.pousser, raison)', vraie],
   ['P9', 'la réponse oublie le détail du chemin', PO, 'sortie.detail = n > 0 ? n : W.cause === 0 ? 0 : W.detail;', 'sortie.detail = n > 0 ? n : 0;', vraie],
   ['P10', 'la règle juge sans Appel libre', PO, 'if (jetonDans(org, LIBRE) < 0) return \'aucun jeton\';', '', vraie],
-  ['P11', 'le taux du lieu n\'est pas dans la trame', TR, 'monde.etatJ2.lieu.hater !== undefined ? monde.etatJ2.lieu.hater : 0', '0', vraie],
+  ['P11', 'le taux du lieu n\'est pas dans la trame', TR, 'v.tauxHate[TH_APPEL] = ouvert ? tauxDeHate(monde, false) : 0;', 'v.tauxHate[TH_APPEL] = 0;', [...vraie, ...ecran]],
+  ['A1', 'une plaie au prix d\'un Appel', HA, 'return plaie && L.haterPlaie !== undefined ? L.haterPlaie : L.hater;', 'return L.hater;', regle],
+  ['A2', 'un Appel au prix d\'une plaie', HA, 'return plaie && L.haterPlaie !== undefined ? L.haterPlaie : L.hater;', 'return L.haterPlaie !== undefined ? L.haterPlaie : L.hater;', regle],
+  ['A3', 'la trame dit le prix d\'un Appel pour une plaie', TR, 'v.tauxHate[TH_PLAIE] = ouvert ? tauxDeHate(monde, true) : 0;', 'v.tauxHate[TH_PLAIE] = ouvert ? tauxDeHate(monde, false) : 0;', vraie],
+  ['A4', 'haterPlaie se perd au chargement', CH, 'if (d.haterPlaie !== undefined) L.haterPlaie = d.haterPlaie;', '', regle],
+  ['A5', 'haterPlaie sans hater passe', CH, 'd.haterPlaie !== undefined && !(d.hater !== undefined && ', 'd.haterPlaie !== undefined && !(', regle],
   ['P12', 'une plaie se dit touchée là où [Hâter] est fermé', TR, 'hate = org !== null && J.lieu.hater !== undefined;', 'hate = org !== null;', vraie],
   ['P13', 'les plaies finies gardent leur case', TR, 'pt[r] = -1; mc[b] = VIDE;', 'mc[b] = VIDE;', vraie],
   // C : la même réponse, moins chère
@@ -88,12 +93,12 @@ const MUTATIONS = [
   ['B2', 'le Trésor vide se dit − 0 S', TH, 's === 0 ? \'Trésor vide\' : ', '', ecran],
   ['B3', '« 18 s → 0 s » se coupe au téléphone', TH, '.replace(/ s$/, \'\\u00a0s\')', '', ecran],
   ['B4', 'rien n\'est ôté, et il écrit une flèche', TH, 'apres === avant ? \'\' : ', '', ecran],
-  ['B5', 'l\'écran compte l\'Appel deux fois', HU, '; m.bandeau.decompte = null;\n}', ';\n}', ecran],
-  ['B6', 'vide, il a l\'air de marcher', HU, 'o.inactif = o.s === 0 || parti;', 'o.inactif = parti;', ecran],
-  ['B7', 'pressé, il a l\'air de pouvoir l\'être encore', HU, 'o.inactif = o.s === 0 || parti;', 'o.inactif = o.s === 0;', ecran],
+  ['B5', 'l\'écran compte l\'Appel deux fois', HU, '; m.bandeau.decompte = null;\n  return d.portrait', ';\n  return d.portrait', ecran],
+  ['B6', 'vide, il a l\'air de marcher', HU, 'o.inactif = o.s === 0 || e.hate === true;', 'o.inactif = e.hate === true;', ecran],
+  ['B7', 'pressé, il a l\'air de pouvoir l\'être encore', HU, 'o.inactif = o.s === 0 || e.hate === true;', 'o.inactif = o.s === 0;', ecran],
   ['B8', 'moins de 44 px sous le doigt', HU, 'width: 100%; min-height: 44px; margin-top: 4px;', 'width: 100%; min-height: 34px; margin-top: 4px;', ecran],
   ['B9', 'le presser ouvre le bilan', HU, 'for (const type of [\'pointerdown\', \'click\']) hateurB.addEventListener(type, ev => { if (ev && typeof ev.stopPropagation === \'function\') ev.stopPropagation(); });', '', ecran],
-  ['B10', 'au portrait, il reste dans un panneau qui ne s\'y voit pas', HU, 'const chezLui = d.u1 ? economie : objectif;', 'const chezLui = economie;', ecran],
+  ['B10', 'au portrait, il reste dans un panneau qui ne s\'y voit pas', HU, 'if (d.portrait) { if (hateurB.parentNode !== hud)', 'if (false) { if (hateurB.parentNode !== hud)', ecran],
   ['B11', 'sans compte, il reste', HU, 'montrer(hateurB, ht !== null);', 'montrer(hateurB, true);', ecran],
   ['B12', 'deux appuis, deux prix', CT, 'pioche || vue === null || hateParti() ? null', 'pioche || vue === null ? null', ecran],
   ['B13', 'la garde ne finit pas', CT, 'vue.tic >= hateAu && vue.tic < hateAu + GARDE_HATE', 'vue.tic >= hateAu', ecran],
@@ -102,8 +107,28 @@ const MUTATIONS = [
   ['B16', 'le prix lu ne part pas', CT, 'jeton: o.jeton, s: o.s })', 'jeton: o.jeton })', ecran],
   ['B17', 'à l\'arrêt, il ne dit pas ce qui part', RT, 'hater: I(`Ton Trésor paie ${DES_QUE}`), ', '', ecran],
   ['B18', 'vide, il ne dit pas pourquoi', RT, '[R.tresorVide]: \'Trésor vide : il faut 1 S au moins pour hâter.\', ', '', ecran],
-  ['B19', 'quand il paraît, « 1 bras coupé » glisse sous le doigt', HU, ' || hateurB.nextSibling) chezLui', ') chezLui', ecran],
+  ['B19', 'quand il paraît, « 1 bras coupé » glisse sous le doigt', HU, ' || hateurB.nextSibling) { chezLui', ') { chezLui', ecran],
   // G : le prix, au bilan et au détail du gain
+  // D : debout, la bande des fiches et la ligne du Trésor (270 d)
+  ['D1', 'debout, une fiche ouverte ne la lui prend pas', HU, 'if (e.feuille || e.question || e.fantome || (ordreEnCours(e)', 'if ((ordreEnCours(e)', ecran],
+  ['D2', 'un aperçu le laisse sous [Confirmer]', HU, 'if (e.feuille || e.question || e.fantome || (ordreEnCours(e)', 'if (e.feuille || e.question || (ordreEnCours(e)', ecran],
+  ['D3', 'une question le laisse sous ses choix', HU, 'if (e.feuille || e.question || e.fantome || (ordreEnCours(e)', 'if (e.feuille || e.fantome || (ordreEnCours(e)', ecran],
+  ['D4', 'le second toucher de [Pousser] paie un Appel', HU, 'return temps - t.bandePrise >= GARDE_BANDE;', 'return true;', ecran],
+  ['D5', 'il ne revient jamais', HU, 'const GARDE_BANDE = 1;', 'const GARDE_BANDE = 10;', ecran],
+  ['D6', 'sous la consigne d\'un ordre armé, sur un petit écran', HU, ' || (ordreEnCours(e) && a !== undefined && coupePlace(q.x, q.y, q.l, q.h, a) === 1)) {', ') {', ecran],
+  ['D7', 'un ordre armé le chasse partout', HU, '(ordreEnCours(e) && a !== undefined && coupePlace(q.x, q.y, q.l, q.h, a) === 1)', 'ordreEnCours(e)', ecran],
+  ['D8', 'une fiche l\'a pris, et le compte ne se lit plus nulle part', HU, 'if (!libre) { m.bandeau.decompte = (o.pose ? DECOMPTE_POSE : DECOMPTE)(o.avant); return null; }', 'if (!libre) return null;', ecran],
+  ['D9', 'la bulle se pose dessus', HU, '  z.liste[11] = hater;', '  z.liste[11] = null;', ecran],
+  ['D10', 'la ligne du carnet s\'écrit dessus, sur un petit écran', HU, 'if (h !== undefined && coupePlace(q.x, q.y, q.l, q.h, h) === 1) q.y = d.places.lentille.y - ECART - q.h;', '', ecran],
+  ['D11', 'un refus s\'écrit dessus', HU, 'e.fantome || placeHater !== null || (m.feuille', 'e.fantome || (m.feuille', ecran],
+  ['D12', 'il sort de la bande', HU, 'if (portrait && places.feuille.h >= HATER_BANDE.h + 8)', 'if (portrait)', ecran],
+  ['D13', 'tourné, il emporte sa place de l\'autre sens', HU, 'chezLui.appendChild(hateurB); deplacer(hateurB);', 'chezLui.appendChild(hateurB);', ecran],
+  ['D14', 'par-dessus une fiche et la carte de fin', HU, 'hud.insertBefore(hateurB, feuille)', 'hud.appendChild(hateurB)', ecran],
+  ['D15', 'la troisième goutte sort de l\'écran', HU, 'margin-left: calc(-50px * var(--e, 1)); min-width: calc(230px * var(--e, 1));', 'margin-left: calc(-26px * var(--e, 1)); min-width: calc(206px * var(--e, 1));', ecran],
+  ['D16', 'la ligne du Trésor couvre « Dépensé »', HU, 'const ADDITION_ETROITE = 130,', 'const ADDITION_ETROITE = 180,', ecran],
+  ['D17', 'une cause se coupe à la place étroite de l\'addition', HU, 'd.portrait && !(gp !== null && gp.dansAddition) ? \'1\' : \'0\'', 'd.portrait ? \'1\' : \'0\'', ecran],
+  ['D18', 'faute de place, le verbe reste et chasse une goutte', HU, 'b.tresor = TRESOR(lu.t, lu.plafond, 0); b.sens = 0;', '', ecran],
+  ['D19', 'le compte d\'un Appel qui se pose va à la ligne, sur l\'Objectif', HU, 'b.sens > 0 || (b.large === true && b.decompte !== null)', 'b.sens > 0', ecran],
   ['G1', 'le détail ne dit pas que le Trésor a payé', GA, 'if (a.hate > 0) vu.push(TRESOR_HATE);', '', ecran],
   ['G2', 'un pouls hâté se lit « Ton corps puise dans son sucre »', GA, 'a.tresors + a.hate - b.tresors', 'a.tresors - b.tresors', ecran],
   ['G3', 'payé une fois, il se dit à chaque pouls', GA, 'phi = 0; hate = 0; frappe = false; pousse = false; fonte.fill(0);\n      }', 'phi = 0; frappe = false; pousse = false; fonte.fill(0);\n      }', ecran],
