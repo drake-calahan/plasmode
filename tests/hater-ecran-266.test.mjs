@@ -158,6 +158,7 @@ test('270 (d) : une fiche ouverte la prend : la feuille, la question, l\'aperçu
   for (const [quoi, geste] of Object.entries(ouvre)) {
     const { b, voir } = telephone(390, 844, quoi === 'question' ? { jetons: { libres: 0 } } : {}); assert.ok(voir().hater !== null, quoi); geste(b); const e = b.etat(), libre = { feuille: null, question: null, fantome: null };
     assert.ok(quoi === 'pouls' ? e.feuille?.genre === 'pouls' : e[quoi] !== null, `témoin : ${quoi}`); let m = voir({}, { pas: 0.1 }); assert.equal(m.hater, null, quoi); assert.equal(net(m.bandeau.decompte), ATTEND, quoi);
+    if (quoi === 'fantome') assert.equal(voir({ feuille: null }, { pas: 2 }).hater, null, 'un aperçu sans feuille dessous, son [Confirmer] au même endroit');
     m = voir(libre, { pas: 0.1 }); assert.equal(m.hater, null, `${quoi} : à peine fermée`); m = voir(libre, { pas: 0.7 }); assert.equal(m.hater, null, `${quoi} : 0,8 s`); assert.equal(net(m.bandeau.decompte), ATTEND); m = voir(libre, { pas: 0.4 }); assert.ok(m.hater !== null, `${quoi} : 1,2 s`); assert.equal(m.bandeau.decompte, null);
   }
   // couché, il est dans l'Économie : une feuille ouverte ne lui prend rien
