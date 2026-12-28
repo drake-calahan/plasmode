@@ -26,8 +26,8 @@ const MUTATIONS = [
   ['T1', 'toucher un flocon déjà appelé pose un second Appel', CT, "if (!c || c.typeAppel !== 'gisement') return effet(() => appel(c), c);", 'return effet(() => appel(c), c);', viser],   // (motif refondu, décision 211 a : lireRien)
   ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, 'if (a !== null) return effet(() => ouvrirAttendue(a));', '{ }', viser],   // (motif refondu, décision 211 a : lireRien)
   ['T3', 'une Morsure plantée sur le flocon compte pour un Appel', CT, '!APPELS_FLOCON.includes(E[b + EP_TYPE]) || ', '', viser],
-  ['T4', 'une feuille ouverte, toucher une autre épingle ne fait que fermer', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); else direFermeture(sx, sy, mot, false); return;', 'return;', ordres],
-  ['T5', 'toucher l\'épingle de la feuille ouverte la rouvre', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); else direFermeture(sx, sy, mot, false); return;', 'ouvrirFeuille(c, [c]); return;', ordres],
+  ['T4', 'une feuille ouverte, toucher une autre épingle ne fait que fermer', CT, 'if (c.numero !== numero) (lireDispute(sx, sy, w, { candidats }, null) ?? effet(() => ouvrirFeuille(c, [c]))).faire(); else direFermeture(sx, sy, mot, false); return;', 'return;', ordres],
+  ['T5', 'toucher l\'épingle de la feuille ouverte la rouvre', CT, 'if (c.numero !== numero) (lireDispute(sx, sy, w, { candidats }, null) ?? effet(() => ouvrirFeuille(c, [c]))).faire(); else direFermeture(sx, sy, mot, false); return;', 'ouvrirFeuille(c, [c]); return;', ordres],
   ['R1', 'l\'Appel qui recoud va sous le doigt, pas sur le bord qui fait face', VE, 'if (libre === 1) return origine.get(c) ?? c; continue;', 'if (libre === 1) return i; continue;', recoudre],
   ['R2', 'toucher deux fois la part détachée pose deux Appels', CT, '(u, v) => bordARecoudre(vue, v * W + u) >= 0', '() => false', recoudre],
   ['R3', 'le trou étroit entre deux bras n\'attire pas le toucher', CT, 'return t === null || Math.hypot', 'return true || Math.hypot', recoudre],   // (motif refondu, T2b-20)
