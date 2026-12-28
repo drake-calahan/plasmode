@@ -5,6 +5,7 @@
 //   dit : ce qui répond au premier toucher : « appel » (un Appel, ou la question « Remplacer quelle épingle ? » qui l'attend, à PRES cases au plus de la case visée), « ailleurs » (un Appel plus loin), « loupe », « feuille … », un message ;
 //   coups : les touchers qu'il faut pour cet Appel : 1 ; 2, dans la loupe, ou par [Appel ici] de la feuille ouverte ; 0 : perdu.
 //   porte : (T2b-25) quand une fiche s'ouvre, son bouton d'Appel : « ici » (il part à PRES cases au plus), « flocon » (il part plus loin, au flocon que l'aimant prend et que le bouton nomme, comme un toucher sur le sol), « loin » (il part ailleurs), « gris » (le sol nu refuserait aussi, la fiche dit pourquoi ; à T2b-25 : aucun Appel libre), « non » (elle n'en a pas).
+//   juge : (T2b-27, décisions 272 c et 274 c) chaque Appel parti, ou que la question va poser, demandé à la vraie règle à cet instant : « doigt » ou « bouton » (un bouton offert en clair), et « refus N » (RAISONS ; 35 : ton corps y est déjà) si elle le refuse. La borne est zéro.
 // (T2b-25) --lieux : les cases de sol à côté de ton cœur, d'un site, d'un organe ou d'une colonie (« coeur N », N px au moins de son dessin). --tous : à chaque image, toutes celles de chaque tranche, et non une.
 // (T2b-24) --corps : les cases de sol à côté de ton corps, au lieu de ce qui est à d'autres : « forme » ou « bras » (une cellule sans forme), la plus proche du doigt, par tranche de 4 px. --avant : la main d'un autre dépôt, sur les mêmes images.
 //   node tools/sondes/sol-260.mjs [--corps | --lieux] [--avant <dossier>] [--lieu contact] [--plans assaut,trancher,vivres] [--graines 4461-4470] [--ecarts 0,8] [--tailles 390x844] [--pas 200] [--fin 4000]     une ligne JSON par partie
@@ -22,8 +23,9 @@ import { siteDe } from '../../src/interface/vue-ecran.js';
 import { lireLieu } from '../automates/scriptes.mjs';
 import { PORTEE_PEAU } from '../../src/interface/visee.js';
 import { gisementDe } from '../../src/interface/vue-ecran.js';
+import { refusPrevu } from '../../src/jeu/fantome.js';
 import { epinglesRivales, placeEpingleRivale } from '../../src/interface/vue-ecran.js';
-import { CO_LARGEUR, CO_LIGNES, CO_X, CO_Y, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, ETATS_SITE, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_TENU_RAYON, GI_X, GI_Y, RE_CRAN, RE_LARGEUR, SG_LIGNES, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
+import { CO_LARGEUR, CO_LIGNES, CO_X, CO_Y, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, ETATS_SITE, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_TENU_RAYON, GI_X, GI_Y, RAISONS, RE_CRAN, RE_LARGEUR, SG_LIGNES, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
 
 const PORTEE = 24, PRES = 3, SUR = 4, intentions = { n: 0, lignes: [] };
 /** Les cases de sol libre et vues à moins de PORTEE px de ce qui les dispute, une par genre et par tranche de 4 px : [{ x, y, pres, a }], `a` : à combien de px. */
@@ -72,8 +74,8 @@ export function sols(vue, camera, k = 0) {
   for (const l of Object.values(par)) S.push(l[(7919 * (k + 1)) % l.length]);
   return S;
 }
-export function toucher(vue, lieu, taille, ecart, s, depart = 0, M = main) {
-  const m = M(vue, lieu, taille, ecart, depart), but = versEcran(m.camera, s.x + 0.5, s.y + 0.5), marge = PRES + ecart / m.camera.echelle; m.toucher(s.x, s.y, 0);
+export function toucher(vue, lieu, taille, ecart, s, depart = 0, M = main, juger = null) {
+  const m = M(vue, lieu, taille, ecart, depart, juger), but = versEcran(m.camera, s.x + 0.5, s.y + 0.5), marge = PRES + ecart / m.camera.echelle; m.toucher(s.x, s.y, 0);
   const la = () => { const c = m.soumis.find(q => q.type === 'appeler') ?? (m.ctl.etat().question?.type === 'mordre' ? undefined : m.ctl.etat().question ?? undefined); return c === undefined ? null : Math.hypot(c.x - s.x, c.y - s.y) <= marge ? 'appel' : 'ailleurs'; }, e = m.ctl.etat(), r = { porte: null, dit: la() ?? (e.loupe ? 'loupe' : e.feuille ? `feuille ${e.feuille.genre}` : e.message?.cle ?? e.refus?.raison ?? 'rien'), coups: 0, second: null };
   // (T2b-25) le bouton d'Appel de la fiche ouverte, tel qu'elle le montre : pressé, l'Appel part-il ici ?
   const L = lireLieu(lieu), presser = () => {
@@ -83,26 +85,29 @@ export function toucher(vue, lieu, taille, ecart, s, depart = 0, M = main) {
   if (r.dit === 'appel') r.coups = 1;
   else if (r.dit === 'loupe') { const l = e.loupe, [ex, ey] = m.erreur(); m.toucherEcran({ x: l.cx + (but.x - l.x) * l.facteur + ex, y: l.cy + (but.y - l.y) * l.facteur + ey }); const f = m.ctl.etat(); r.second = la() ?? (f.feuille ? `feuille ${f.feuille.genre}` : f.message?.cle ?? 'rien'); if (r.second === 'appel') r.coups = 2; else if (f.feuille && la() === null) { r.porte = presser(); if (r.porte === 'ici') r.coups = 3; } }
   else if (e.feuille && la() === null) { r.porte = presser(); if (r.porte === 'ici') r.coups = 2; }
+  // (T2b-27) l'Appel parti, ou celui que la question va poser, demandé à la règle ; ou celui que l'écran, qui la demande d'abord (254 b 4), a refusé de lui-même. Sans Appel libre, la question est là pour cela
+  const f = m.ctl.etat(), der = m.soumis.filter(q => q.type === 'appeler').at(-1), q = f.question, c = der ?? (q && q.type !== 'mordre' ? { type: 'appeler', x: q.x, y: q.y, typeAppel: q.typeAppel } : null);
+  if (juger !== null && (c !== null || f.refus)) { const non = c === null ? f.refus : juger(c); r.juge = `${r.porte === null ? 'doigt' : 'bouton'}${non === null || (der === undefined && c !== null && non.raison === RAISONS.aucunJeton) ? '' : ` refus ${non.raison}`}`; }
   return r;
 }
 export function mesurer(plan, graine, { lieu = 'contact', fin = 4000, pas = 200, ecarts = [0, 8], tailles = [[390, 844]], corps = false, lieux = false, tous = false, avant = null } = {}) {
-  const c = {}; let k = 0;
-  partieEcranJ2(lieu, graine, { duree: fin, ...(plan === null ? null : { decider: joueurDePlan(plan) }), voir: vue => {
+  const c = {}; let k = 0, P = null; const juger = d => refusPrevu(P, d, null);
+  partieEcranJ2(lieu, graine, { duree: fin, ...(plan === null ? null : { decider: joueurDePlan(plan) }), suivre: p => { P = p; }, voir: vue => {
     if (vue.tic % pas !== 5) return; k++;
     for (const t of tailles) for (const s of (lieux ? solsDesLieux : corps ? solsDuCorps : sols)(vue, main(vue, lieu, t).camera, k, tous)) for (const ecart of ecarts) for (const [v, M] of [['', main], ...(avant === null ? [] : [['avant, ', avant]])]) {
-      const r = toucher(vue, lieu, t, ecart, s, k, M), q = c[`${v}${s.pres} ${t[0]} ${ecart}`] ??= { n: 0, coups: [0, 0, 0, 0], dit: {}, second: {}, porte: {} }; q.n++; q.coups[r.coups]++; if (r.porte !== null) { const o = `${r.second ?? r.dit} : ${r.porte}`; q.porte[o] = (q.porte[o] ?? 0) + 1; } q.dit[r.dit] = (q.dit[r.dit] ?? 0) + 1; if (r.second !== null) q.second[r.second] = (q.second[r.second] ?? 0) + 1;
+      const r = toucher(vue, lieu, t, ecart, s, k, M, juger), q = c[`${v}${s.pres} ${t[0]} ${ecart}`] ??= { n: 0, coups: [0, 0, 0, 0], dit: {}, second: {}, porte: {}, juge: {} }; q.n++; if (r.juge) q.juge[r.juge] = (q.juge[r.juge] ?? 0) + 1; q.coups[r.coups]++; if (r.porte !== null) { const o = `${r.second ?? r.dit} : ${r.porte}`; q.porte[o] = (q.porte[o] ?? 0) + 1; } q.dit[r.dit] = (q.dit[r.dit] ?? 0) + 1; if (r.second !== null) q.second[r.second] = (q.second[r.second] ?? 0) + 1;
     }
   } });
   return { lieu, plan, graine, compte: c };
 }
 export function resumer(lignes) {
   const r = {}, plus = (a, b) => { for (const [k, n] of Object.entries(b)) a[k] = (a[k] ?? 0) + n; };
-  for (const p of lignes) for (const [k, q] of Object.entries(p.compte)) { const c = r[k] ??= { n: 0, coups: [0, 0, 0, 0], dit: {}, second: {}, porte: {} }; c.n += q.n; q.coups.forEach((n, i) => { c.coups[i] += n; }); plus(c.dit, q.dit); plus(c.second, q.second); plus(c.porte, q.porte ?? {}); }
+  for (const p of lignes) for (const [k, q] of Object.entries(p.compte)) { const c = r[k] ??= { n: 0, coups: [0, 0, 0, 0], dit: {}, second: {}, porte: {}, juge: {} }; c.n += q.n; q.coups.forEach((n, i) => { c.coups[i] += n; }); plus(c.dit, q.dit); plus(c.second, q.second); plus(c.porte, q.porte ?? {}); plus(c.juge, q.juge ?? {}); }
   return Object.fromEntries(Object.entries(r).sort());
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const A = process.argv.slice(2), lire = (n, d) => { const i = A.indexOf(`--${n}`); return i < 0 ? d : A[i + 1]; }, pc = (a, b) => `${(100 * a / b).toFixed(0)} %`, liste = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([d, n]) => `${d} ${n}`).join(', ');
-  if (A.includes('--resumer')) for (const [k, q] of Object.entries(resumer(A.slice(A.indexOf('--resumer') + 1).flatMap(f => readFileSync(f, 'utf8').trim().split('\n').filter(x => x !== '').map(x => JSON.parse(x)))))) console.log(`${k} (${q.n}) : l'Appel voulu en 1 toucher ${pc(q.coups[1], q.n)}, en 2 ${pc(q.coups[2], q.n)}, en 3 ${pc(q.coups[3] ?? 0, q.n)}, perdu ${pc(q.coups[0], q.n)} ; répond : ${liste(q.dit)}${Object.keys(q.second).length > 0 ? ` ; dans la loupe : ${liste(q.second)}` : ''}${Object.keys(q.porte).length > 0 ? ` ; l'Appel de la fiche : ${liste(q.porte)}` : ''}`);
+  if (A.includes('--resumer')) for (const [k, q] of Object.entries(resumer(A.slice(A.indexOf('--resumer') + 1).flatMap(f => readFileSync(f, 'utf8').trim().split('\n').filter(x => x !== '').map(x => JSON.parse(x)))))) console.log(`${k} (${q.n}) : l'Appel voulu en 1 toucher ${pc(q.coups[1], q.n)}, en 2 ${pc(q.coups[2], q.n)}, en 3 ${pc(q.coups[3] ?? 0, q.n)}, perdu ${pc(q.coups[0], q.n)} ; répond : ${liste(q.dit)}${Object.keys(q.second).length > 0 ? ` ; dans la loupe : ${liste(q.second)}` : ''}${Object.keys(q.porte).length > 0 ? ` ; l'Appel de la fiche : ${liste(q.porte)}` : ''}${Object.keys(q.juge).length > 0 ? ` ; la règle : ${liste(q.juge)}` : ''}`);
   else {
     const avant = A.includes('--avant') ? (await import(pathToFileURL(resolve(lire('avant', '.'), 'tools/sondes/doigt-236.mjs')).href)).main : null;
     const lieu = lire('lieu', 'contact'), [a, b = a] = lire('graines', '4461').split('-').map(Number), plans = lieu === 'contact' ? lire('plans', 'assaut').split(',') : [null];

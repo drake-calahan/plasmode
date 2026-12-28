@@ -26,11 +26,11 @@ import { EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_X, EP_Y, VIDE } from '../../src/in
 
 export const TAILLES = Object.freeze([[1400, 966], [823, 707], [390, 844]]);
 const retourne = c => ({ ...c, x0: c.x1, y0: c.y1, x1: c.x0, y1: c.y0 }), pareilles = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
-/** Une main devant une trame : la carte entière à l'écran, le contrôle de la page, un doigt à `ecart` px près (sa direction change à chaque toucher, toujours la même suite, à partir de `depart`). */
-export function main(vue, lieu, [l, h], ecart = 0, depart = 0) {
+/** Une main devant une trame : la carte entière à l'écran, le contrôle de la page, un doigt à `ecart` px près (sa direction change à chaque toucher, toujours la même suite, à partir de `depart`). `juger` : (T2b-27) la réponse de la règle à une commande, comme la page la donne au contrôle. */
+export function main(vue, lieu, [l, h], ecart = 0, depart = 0, juger = null) {
   const j2 = lieu !== 'eveil', camera = creerCamera({ largeur: vue.W, hauteur: vue.H, j2 }); redimensionner(camera, l, h);   // (T2b-26) à l'Éveil, le contrôle du J1, sans notions, comme la page
   const L = lireLieu(lieu), soumis = [], lances = []; let t = 1000, tour = depart;
-  const ctl = creerControle({ camera, notions: j2 ? [...L.notions, ...(L.aides ?? [])] : null, actes: L.actes, seuilPoussee: L.seuilPoussee, appelDroit: L.appelDroit === 1, coeurFixe: L.coeurFixe === 1, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c) });
+  const ctl = creerControle({ camera, notions: j2 ? [...L.notions, ...(L.aides ?? [])] : null, actes: L.actes, seuilPoussee: L.seuilPoussee, appelDroit: L.appelDroit === 1, coeurFixe: L.coeurFixe === 1, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c), ...(juger === null ? null : { juger }) });
   ctl.trame(vue);
   const p = (phase, q) => { ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: 'doigt', bouton: 0 }); t += 30; ctl.image(t, 0.03); };
   const vise = (x, y, haut = 0) => { const q = versEcran(camera, x + 0.5, y + 0.5), a = 2.4 * ++tour; return { x: q.x + ecart * Math.cos(a), y: q.y - haut + ecart * Math.sin(a) }; };
