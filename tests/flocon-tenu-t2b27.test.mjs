@@ -2,14 +2,17 @@
 // - un doigt posé sur une case libre, à côté de lui : l'Appel part de cette case. Forme d'avant : il partait vers le flocon, et la règle le refusait, « Ton corps y est déjà ».
 // - la même chose pour le glisser, la Route, [D'abord], [Appel ici] et l'aperçu. [Tenir] garde sa cible : un flocon tenu est justement la sienne.
 // - sur le flocon même, ses cases, la réponse d'avant. Un flocon libre, vide ou tenu par une rivale attire comme avant ; touché en partie, il attire vers la case que ton corps n'a pas.
-// - (décision 274 c) aucun [Appel ici] ni [Appel au flocon] offert en clair que la règle refuserait à cet instant.
+// - (décision 274 c) aucun [Appel ici] ni [Appel au flocon] offert en clair que la règle refuserait à cet instant ; ni l'[Appel] d'une colonie, qui va à sa case libre la plus proche de son centre.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b27.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cibleAppel } from '../src/interface/selection.js';
-import { corpsTient, gisementDe } from '../src/interface/vue-ecran.js';
+import { corpsTient, gisementDe, retenueDe } from '../src/interface/vue-ecran.js';
+import { texteRefus, causeBouton } from '../src/interface/textes/ressenti.js';
 import { pointVise, versEcran } from '../src/interface/camera.js';
-import { modeleHud, disposition } from '../src/interface/hud.js';
+import { modeleHud, disposition, creerHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerDocument } from './aides/dom.mjs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { banc as bancNu, resume, TOUT } from './aides/ordres-s2c1.mjs';
 import { segment, goutte } from './aides/eveil-trame.mjs';
@@ -107,4 +110,39 @@ for (const nom of SIX_LIEUX) test(`T2b-27, ${nom} : l'écran sait quel flocon to
     }
   }
   assert.ok(tenus >= 3 && visees >= 100, `${nom} : ${tenus} flocons tenus, ${visees} visées, ${boutons} boutons`); assert.ok(boutons >= 3, `${nom} : ${boutons} boutons`);
+});
+
+// ---- [Appel] sur la fiche d'une colonie (82 f) : le seul bouton qui restait refusé, seize fois sur 29 388 touchers à 4 px près, tous à Carmin (docs/v2/s1/releves/t2b27-sol.jsonl)
+test('T2b-27, carmin : [Appel] sur la fiche d\'une colonie va à la case libre la plus proche de son centre quand ton corps y est ; offert en clair, la règle l\'accepte', () => {
+  let aToi = 0, presses = 0, gris = 0;
+  for (const graine of [4464, 4466]) { const b = partieLieu('carmin', graine);
+    for (const tics of [900, 900, 900]) { b.jouer(tics); const { vue } = b, W = vue.W;
+      for (let r = 0; r < F.GI_LIGNES; r++) { const g = r * F.GI_LARGEUR, x = vue.gisements[g + F.GI_X], y = vue.gisements[g + F.GI_Y]; if (vue.gisements[g + F.GI_NUMERO] < 0 || retenueDe(vue, r) === null) continue;
+        for (const t of DOIGTS) { const a = b.main(t), m = `graine ${graine}, tic ${vue.tic}, ${t[0]}, colonie ${r}`; a.ctl.ouvrir?.({ genre: 'gisement', numero: vue.gisements[g + F.GI_NUMERO] }); if (a.ctl.etat().feuille?.genre !== 'gisement') a.toucher([x, y]); if (a.ctl.etat().feuille?.genre !== 'gisement') continue;
+          const f = a.feuille(), nom = f.appel.nom, centre = vue.proprio[y * W + x] === F.JOUEUR; if (centre) aToi++; const libre = Array.from({ length: vue.N }, (_, i) => i).find(i => gisementDe(vue, i) === r && vue.proprio[i] === F.PROPRIO_LIBRE);
+          if (f.appel.inactif) { gris++; assert.ok(centre, m); assert.equal(libre, undefined, `${m} : une case libre, et le bouton est gris`); assert.equal(b.juger({ type: 'appeler', x, y, typeAppel: 'gisement' })?.raison, DEJA, m); continue; }
+          assert.ok(a.ctl.bouton(nom), m); assert.equal(a.ctl.etat().refus, null, `${m} : l'écran le refuse`); const q = a.ctl.etat().question, c = a.soumis.at(-1) ?? { type: 'appeler', x: q.x, y: q.y, typeAppel: q.typeAppel }, non = b.juger(c); presses++;
+          assert.equal(gisementDe(vue, c.y * W + c.x), r, `${m} : elle`); assert.ok(non === null || (q && non.raison === R.aucunJeton), `${m} : refusé, ${non?.raison}`); if (!centre) assert.deepEqual([c.x, c.y], [x, y], `${m} : son centre, comme avant`);
+          if (centre) for (let i = 0; i < vue.N; i++) if (gisementDe(vue, i) === r && vue.proprio[i] === F.PROPRIO_LIBRE) assert.ok((i % W - x) ** 2 + (Math.floor(i / W) - y) ** 2 >= (c.x - x) ** 2 + (c.y - y) ** 2, `${m} : la plus proche`);
+        } } } }
+  assert.ok(aToi >= 3 && presses >= 12 && gris >= 1, `${aToi} centres à toi, ${presses} pressés, ${gris} gris`);
+});
+test('T2b-27 : [Appel] d\'une colonie que la règle refuse est gris, sa fiche dit pourquoi avec les mots du jeu, et pressé il ne la ferme pas', () => {
+  const b = partieLieu('carmin', 4464), vraie = b.juger; let r;
+  for (let k = 0; k < 20 && r === undefined; k++) { b.jouer(150); const { vue } = b, E = vue.epingles, appelee = r => Array.from({ length: F.EP_LIGNES }, (_, k) => k * F.EP_LARGEUR).some(e => E[e + F.EP_NUMERO] >= 0 && gisementDe(vue, E[e + F.EP_Y] * vue.W + E[e + F.EP_X]) === r);
+    r = Array.from({ length: F.GI_LIGNES }, (_, k) => k).find(k => vue.gisements[k * F.GI_LARGEUR + F.GI_NUMERO] >= 0 && retenueDe(vue, k) !== null && !appelee(k)); }
+  assert.notEqual(r, undefined, 'une colonie sans épingle'); const { vue } = b;
+  const g = r * F.GI_LARGEUR, q = [vue.gisements[g + F.GI_X], vue.gisements[g + F.GI_Y]], mots = causeBouton('Appel', texteRefus(F.COMMANDES.appeler, DEJA, null));
+  for (const t of DOIGTS) {
+    b.juger = () => ({ raison: DEJA, detail: null }); const a = b.main(t); a.toucher(q); const f = a.feuille(); assert.equal(f.genre, 'gisement', `${t[0]}`); assert.equal(f.appel.inactif, true, `${t[0]} : gris`); assert.ok([f.pourquoi].flat().some(l => l.includes(mots)), `${t[0]} : ${[f.pourquoi].flat().join(' / ')}`);
+    a.ctl.bouton(f.appel.nom); assert.deepEqual([a.soumis, a.ctl.etat().feuille?.genre, a.ctl.etat().refus?.raison], [[], 'gisement', DEJA], `${t[0]} : pressé`);
+    // le bouton à peine changé se redessine : gris ou non entre dans ce que la page compare
+    b.juger = vraie; const c = b.main(t); c.toucher(q); assert.notEqual(c.feuille().appel.inactif, true, `${t[0]} : la règle l'accepte`);
+  }
+});
+test('T2b-27 : à la page, l\'[Appel] d\'une colonie grise et se rallume sans que rien d\'autre ne change sur la fiche', () => {
+  const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }); hud.disposer(823, 707); ecran.disposer(823, 707);
+  const cherche = (e, t) => (e.children ?? []).flatMap(x => [...(t(x) ? [x] : []), ...cherche(x, t)]), f = { genre: 'gisement', vu: ['Une colonie.'], pourquoi: [''], decisions: [], appel: { nom: 'appel', texte: 'Appel' } };
+  const lire = appel => { ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: { ...f, appel }, pouls: null, fantome: null, pioche: null }, null, null, {}, {}); return cherche(hud.racine, x => x.getAttribute && x.getAttribute('data-nom') === 'appel')[0].getAttribute('data-inactif'); };
+  const clair = lire(f.appel), gris = lire({ ...f.appel, inactif: true }); assert.notEqual(gris, clair); assert.equal(gris, '1'); assert.equal(lire(f.appel), clair);
 });
