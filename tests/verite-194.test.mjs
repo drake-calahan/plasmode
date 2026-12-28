@@ -2,6 +2,7 @@
 // (tools/sondes/plans-contact.mjs), leur carte écrite comme la page l'écrit, puis chaque phrase jugée par une lecture du monde qui ne prend rien au code de l'écran
 // (tools/sondes/verite-194.mjs). Ici, une partie par sorte de phrase, dont celles où une forme d'avant se trompait ; 600 parties au banc :
 // docs/v2/s1/releves/t2b3b-verite.jsonl, docs/v2/s1/lot-t2b-3b.md. Mutations : tools/sondes/mutations-t2b3b.mjs.
+import './aides/attente-avant-278.mjs';   // (décision 278 a, lot T2b-28) ses parties se rejouent sous l'usure où elles ont été vues ; à importer en premier
 import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';

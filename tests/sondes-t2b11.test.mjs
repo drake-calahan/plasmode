@@ -1,4 +1,5 @@
 // Lot T2b-11 (docs/v2/s1/lot-t2b-11.md) : la fumée de ses sondes, et ses relevés relus.
+import './aides/attente-avant-278.mjs';   // (décision 278 a, lot T2b-28) ses parties se rejouent sous l'usure où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

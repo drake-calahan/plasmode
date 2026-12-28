@@ -50,6 +50,9 @@ test('278 (b) : la marque part, et « passe d\'abord » part au tic même, de pa
   const p = partie(t => deux(t < 480 ? -5 : 0)); p.jusque(479); assert.match(p.tout().carte, DABORD); assert.match(p.tout().forte, DABORD);
   p.jusque(480); aucune(p.tout(), 'au tic où elle part'); assert.equal(p.fond(), 'sucre');
 });
+test('278 (b) : la marque part et une plaie arrive au même tic, une cause encore rare : la souris ne garde pas « passe d\'abord » en attendant que la plaie soit la plus fréquente', () => {
+  const p = partie(t => (t < 480 ? deux(-5) : { ...deux(0), plaies: [[67, 52, 3, 700]], visent: [[66, 52]] })); p.jusque(479); assert.equal(p.fond(), 'dabord'); p.jusque(480); aucune(p.tout(), 'une plaie devant'); assert.equal(p.fond(), 'plaie');
+});
 test('278 (a) : tant qu\'elle attend son tour, l\'écran n\'annonce pas qu\'elle s\'éteint ; la marque partie, il le redit', () => {
   const s = marque => { const p = partie(() => deux(marque, 200)); p.jusque(301); return p.tout().souris; };
   assert.doesNotMatch(s(-5), /s'éteint/); assert.match(s(0), /Ton Appel s'éteint dans 10 s\./);

@@ -1,5 +1,6 @@
 // Lot T2b-11 (docs/v2/s1/lot-t2b-11.md), le huitième joueur neuf, nº 9 : « La carte de fin ne parle ni de mon détour, ni de ma Poussée, ni du chemin cassé. » À la fin du Détour, la carte dit ce que
 // chaque coupe du scalpel a trouvé, et ce que le joueur a fait : son passage qui la contourne, le second chemin déjà rompu, la part recousue et par quoi. Chaque phrase a sa vérité lue dans le corps.
+import './aides/attente-avant-278.mjs';   // (décision 278 a, lot T2b-28) ses parties se rejouent sous l'usure où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

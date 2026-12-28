@@ -15,7 +15,7 @@ import { codeAzur } from './aides/gestes-s1.mjs';
 const AZUR = 2, W = 104, CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)], NEE = [67, 52], APPEL = { numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES_EPINGLE.etendue };
 const elle = (...L) => L.map(([x, y]) => [x, y, AZUR]), BARRE = elle(...segment(67, 48, 67, 56)), PLUS_LOIN = elle(...segment(68, 48, 68, 56));   // devant sa tête ; une case plus loin : la case de devant est libre
 /** Une trame : `nee`, la cellule du bout est là ; `azur`, les cellules d'Azur ; `servie`, les pointes que l'Appel sert ; `sans`, ses tics sans progrès. */
-function trame(tic, { nee = false, azur = PLUS_LOIN, servie = 4, sans = 200, epingles = [APPEL] } = {}) {
+function trame(tic, { nee = false, azur = PLUS_LOIN, servie = 4, sans = 100, epingles = [APPEL] } = {}) {
   const corps = nee ? [...CORPS, NEE] : CORPS, l = new Array(F.OR_LARGEUR).fill(-1); Object.assign(l, { 0: 2, 1: 0, 2: servie, 3: 0, 4: sans, 5: 0, 6: 0, 15: 1, 16: 240 });
   const v = F.creerLecteur().lire(trameEveil({ corps, etrangers: azur, epingles, jetons: { libres: 1 }, tic, s1: { ordres: [l] }, j2: codeAzur(corps.length, azur.length) })); v.revele.fill(1); return v;
 }
@@ -43,7 +43,7 @@ test('233 (a) : une cellule morte ailleurs, ou sans pas libre, ne change rien au
 test('233 (a) : sa voie vient de se fermer, sans une mort : la souris le dit tout de suite ; la carte n\'écrit « lui barre le passage » qu\'après un pouls sans pas libre, et garde jusque-là le mot qu\'elle avait', () => {
   // la voie est libre jusqu'au tic 230, puis Azur la ferme
   const f = o => t => ({ ...o, ...(t < 230 ? {} : { azur: [...PLUS_LOIN, ...BARRE] }) }), quand = (R, c) => R.find(r => r.dit === c)?.t, neuf = jouer(200, 330, f({ sans: 60 })); assert.equal(neuf.find(r => r.t === 270).vrai, 'rivale'); assert.deepEqual(dits(neuf.filter(r => r.t < 289)), [null]); assert.ok(quand(neuf, 'rivale') >= 289 && quand(neuf, 'rivale') <= 300, `${quand(neuf, 'rivale')}`);
-  const sucre = jouer(200, 330, f({ sans: 200, servie: 0 })); assert.equal(sucre.find(r => r.t === 229).dit, 'sucre'); assert.deepEqual(dits(sucre.filter(r => r.t >= 229 && r.t < 289)), ['sucre']); assert.equal(sucre.at(-1).dit, 'rivale'); assert.equal(changes(sucre.filter(r => r.t >= 229)), 1);
+  const sucre = jouer(200, 330, f({ sans: 100, servie: 0 })); assert.equal(sucre.find(r => r.t === 229).dit, 'sucre'); assert.deepEqual(dits(sucre.filter(r => r.t >= 229 && r.t < 289)), ['sucre']); assert.equal(sucre.at(-1).dit, 'rivale'); assert.equal(changes(sucre.filter(r => r.t >= 229)), 1);
 });
 test('233 (a) : voie fermée, une mort ne compte qu\'un pouls ; et une voie qui s\'ouvre et se ferme sans qu\'il avance ne fait attendre la carte que dix secondes', () => {
   // sa dernière cellule tombe au tic 215 ; la voie reste libre jusqu'au tic 250, puis se ferme : au tic 275 la mort a un pouls, et c'est Azur qui barre

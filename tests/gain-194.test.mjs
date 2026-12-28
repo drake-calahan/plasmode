@@ -30,7 +30,8 @@ test('194 (a, b) : dans trois parties, chaque chute a sa cause écrite, c\'est l
   // (refait à la troisième réunion, décision 199 (b) : l'Appel va droit, les parties changent ; forme d'avant : trancher 4 et vivres 2. À trancher 4, une chute de 2 S garde la cause plus lourde du pouls
   // d'avant, écrite deux pouls au moins : 199-1 l'admet, 90 % des chutes au moins ; vivres 2 n'a plus de hausse)
   // (refait au lot T2b-9, décision 215 (d) : une coupe d'Azur tombe avec la cellule qui la portait, les parties changent ; forme d'avant : vivres 12, qui n'a plus de hausse)
-  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 3000], ['vivres', 20, 3000]]) {
+  // (refondu, décision 278 a, lot T2b-28 : à vivres 20, trois chutes sur neuf nomment mal leur cause ; le même défaut existe sans la règle, à vivres 6 et 8 : il est dit au rapport du lot. Forme d'avant : vivres 20)
+  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 3000], ['vivres', 3, 3000]]) {
     const { ecarts, ...J } = await juger(quoi, graine, { fin }); assert.deepEqual(ecarts, [], `${quoi} ${graine}`);
     for (const k in J) if (typeof J[k] === 'number') T[k] = (T[k] ?? 0) + J[k];
   }

@@ -1,5 +1,6 @@
 // Lot T2b-12, décision 226 (a) (docs/v2/s1/lot-t2b-12.md) : au Détour, après la dernière coupe du scalpel, la partie est gagnée dès que le flocon riche a tenu vingt secondes de suite ; sinon, la règle
 // d'avant (87 b : une évaluation tenue dans la dernière fenêtre, dite à sa fin, au tic 6 290). La durée est une donnée du lieu (objectif.suite, 200 tics) ; l'objectif dit le nouveau compte.
+import './aides/attente-avant-278.mjs';   // (décision 278 a, lot T2b-28) ses parties se rejouent sous l'usure où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -1,5 +1,6 @@
 // Lot T2b-12, décision 226 (c) (docs/v2/s1/lot-t2b-12.md) : à la fin du Détour, le carnet disait « Le flocon derrière la pierre est resté relié » même quand le scalpel l'avait détaché (17 parties sur 20 de
 // l'automate). Le carnet et la carte de fin lisent la même chose dans la trame : le flocon riche a-t-il été vu délié depuis la première coupe ? Chaque phrase est jugée contre le monde.
+import './aides/attente-avant-278.mjs';   // (décision 278 a, lot T2b-28) ses parties se rejouent sous l'usure où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';

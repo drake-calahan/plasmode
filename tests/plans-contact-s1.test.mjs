@@ -115,9 +115,10 @@ test('fumée : tools/sondes/plans-contact.mjs, un joueur, un seul plan, par l\'�
 });
 
 test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le joueur qui suit l\'écran vidait les événements avant elle : 0 coupe sur 200 parties ; et `org` est le corps coupé, non celui qui coupe)', () => {
-  const r = mesurerPlan('attendre3', 3, { fin: 1700 }), q = mesurerPlan('trancher', 5, { fin: 2300 });
+  const r = mesurerPlan('attendre3', 5, { fin: 2600 }), q = mesurerPlan('trancher', 5, { fin: 2300 });
   // (refondu, décision 199 b : les Appels vont droit, les parties changent. Formes d'avant : attendre3 à la graine 1, [0, 1] au tic 1 400 ; trancher à la graine 8, les mêmes nombres)
-  assert.deepEqual([r.coupes, r.siennes], [0, 2], 'attendre3 ne coupe jamais ; Azur le coupe deux fois avant le tic 1 700');
+  // (refondu, décision 278 a, lot T2b-28 : ses Appels qui attendent vivent, la partie change. Forme d'avant : attendre3 à la graine 3, avant le tic 1 700, les mêmes nombres)
+  assert.deepEqual([r.coupes, r.siennes], [0, 2], 'attendre3 ne coupe jamais ; Azur le coupe deux fois avant le tic 2 600');
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : les parties changent, celle de la graine 4 n'a plus de Lame avant le tic 2 300. Forme d'avant : graine 4, [1, 2])
   // (refondu, lot T2b-9, décision 215 d : une coupe d'Azur a une porteuse et se paie, la partie change. Forme d'avant : la même graine, [1, 3])
   // (refondu, lot T2b-10, décision 224 a : la Lame s'arrête où s'arrête la portée, et l'automate s'approche, la partie change. Forme d'avant : [2, 1])

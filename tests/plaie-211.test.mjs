@@ -71,5 +71,5 @@ test('211-5 : PL_SOL_EN_PLAIE est sur chaque cellule où une plaie refuse la nai
   assert.equal(F.PL_SOL_EN_PLAIE & (F.PL_TRAIT | F.PL_BOUT | F.PL_BRAS | F.PL_PLAIE | F.PL_SANS_APPEL), 0); assert.ok(F.PL_SOL_EN_PLAIE > 0 && F.PL_SOL_EN_PLAIE < 256);
   const L = []; const parcourir = d => { for (const e of readdirSync(new URL(d, racine), { withFileTypes: true })) if (e.isDirectory()) parcourir(`${d}${e.name}/`); else if (/\.m?js$/.test(e.name) && readFileSync(new URL(d + e.name, racine), 'utf8').includes('PL_SOL_EN_PLAIE')) L.push(d + e.name); };
   for (const d of ['src/', 'tools/automates/']) parcourir(d);
-  assert.deepEqual(L.sort(), ['src/interface/arret.js', 'src/interface/plaies.js', 'src/interface/ressenti.js', 'src/logique/coupe.js', 'src/logique/trame-format.js']);   // (ressenti.js, 211-6 : une boucle coupée là ne se recoud pas encore ; plaies.js, 260 d : ce sol se dessine)
+  assert.deepEqual(L.sort(), ['src/interface/arret.js', 'src/interface/offre.js', 'src/interface/plaies.js', 'src/interface/ressenti.js', 'src/logique/coupe.js', 'src/logique/trame-format.js']);   // (ressenti.js, 211-6 : une boucle coupée là ne se recoud pas encore ; plaies.js, 260 d : ce sol se dessine ; offre.js, 276 d : [Poussée] dit la plaie où est l'épingle)
 });

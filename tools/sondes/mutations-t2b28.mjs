@@ -17,7 +17,7 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['R1', 'une épingle cent fois moins servie n\'attend pas son tour', IN, 'export const ATTENTE_FOIS = 10;', 'export const ATTENTE_FOIS = 100000;', regle],
   ['R2', 'le compte d\'un Appel court pendant qu\'il attend', IN, 'org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) || A[r] !== 0 ? 0 : 10', 'org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10', regle],
-  ['R3', 'le compte d\'un Relier court pendant qu\'il attend', IN, 'suspendue(org, t.n) || A[r] !== 0 || plaieDevant', 'suspendue(org, t.n) || plaieDevant', regle],
+  ['R3', 'le compte d\'un Relier court pendant qu\'il attend', IN, 'suspendue(org, t.n) || A[r] !== 0 || plaieDevant', 'suspendue(org, t.n) || plaieDevant', ['tests/relier-s1.test.mjs']],
   ['R4', 'une épingle levée, les marques ne suivent pas les rangs', IN, 'A[b - 1] = A[b]; A[EPINGLES_MAX - 1] = 0;', ';', regle],
   ['R5', 'elle attend encore une épingle qui n\'est plus posée', IN, ' || rangEpingle(org, qui) < 0 ? 0 : qui;', ' ? 0 : qui;', regle],
   ['R6', 'celle qui porte « d\'abord » ne passe avant personne', IN, 'qui = dabord !== 0 ? dabord : org.etatJ2.attentes[r];', 'qui = org.etatJ2.attentes[r];', regle],
@@ -57,7 +57,7 @@ for (const a of args.filter(x => x.startsWith('--'))) {
   else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
   else ok = false;
 }
-const usage = () => { console.error('usage : node tools/sondes/mutations-t2b3b.mjs <copie> [--json] [--seules=A1,H2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+const usage = () => { console.error('usage : node tools/sondes/mutations-t2b28.mjs <copie> [--json] [--seules=A1,H2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
 if (!ok || !existsSync(join(pos[0], 'src'))) usage();
 const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
 if (!opts.verifier && R === MOI) { console.error('mutations-t2b3b : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }

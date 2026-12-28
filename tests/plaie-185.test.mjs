@@ -44,5 +44,5 @@ test('185 (b) 1 : écrire la trame ne touche pas à l\'état, à l\'octet, quand
 test('185 (b) 1 : aucune conduite ne lit PL_PLAIE ; l\'écran ne le lit que pour dire ce qui arrête un Appel', () => {
   const L = []; const parcourir = d => { for (const e of readdirSync(new URL(d, racine), { withFileTypes: true })) if (e.isDirectory()) parcourir(`${d}${e.name}/`); else if (/\.m?js$/.test(e.name) && readFileSync(new URL(d + e.name, racine), 'utf8').includes('PL_PLAIE')) L.push(d + e.name); };
   for (const d of ['src/', 'tools/automates/']) parcourir(d);
-  assert.deepEqual(L.sort(), ['src/interface/arret.js', 'src/logique/coupe.js', 'src/logique/trame-format.js']);
+  assert.deepEqual(L.sort(), ['src/interface/arret.js', 'src/interface/offre.js', 'src/logique/coupe.js', 'src/logique/trame-format.js']);   // (offre.js, 276 d : [Poussée] dit la plaie devant l'épingle)
 });

@@ -124,8 +124,9 @@ test('S1-09 : trait plein vers une épingle servie, « en attente » en pointill
   // (refondu à la décision 172 (c), point 3 : le mot dit ce qui s'use et pourquoi ; forme d'avant : « s'use dans 0:15 » ; puis à la décision 183 (a), cahier du J3,
   // § 0.65 : la cause remplace « il n'avance plus », la forme d'avant ; ici, rien d'autre n'arrête le bras, il attend du sucre ;
   // puis à la décision 186 (d), § 0.68 : elle s'éteint ; forme d'avant : « Ton Appel s'use dans 0:15 » ;
-  // puis à la décision 190 (a), § 0.72 : une épingle servie, comme ici, n'attend du sucre qu'à dix-huit secondes ; forme d'avant : « il attend du sucre » dès 150)
-  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 'Ton Appel s\'éteint dans 0:15 : il n\'avance plus'], [180, 120, 'Ton Appel s\'éteint dans 0:12 : il attend du sucre'], [230, 70, 'Ton Appel s\'éteint dans 0:07 : il attend du sucre']]) {
+  // puis à la décision 190 (a), § 0.72 : une épingle servie, comme ici, n'attend du sucre qu'à dix-huit secondes ; forme d'avant : « il attend du sucre » dès 150 ;
+  // et à la décision 278 (e) : à 150, la moitié de ses trente secondes, il dit sa cause ; forme d'avant : « il n'avance plus »)
+  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 'Ton Appel s\'éteint dans 0:15 : il attend du sucre'], [180, 120, 'Ton Appel s\'éteint dans 0:12 : il attend du sucre'], [230, 70, 'Ton Appel s\'éteint dans 0:07 : il attend du sucre']]) {
     const s = suite({ s1: { ordres: [ordre({ servie: 1, sans, reste }), ordre()] } }).modele.services[0];
     assert.equal(s.use, use, `${sans} tics`); assert.equal(s.etat, 'plein');
   }

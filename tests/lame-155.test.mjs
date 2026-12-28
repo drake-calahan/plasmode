@@ -3,6 +3,7 @@
 // au tracé (le trait le montre avant qu'on relâche), sans aperçu ni [Confirmer], et la ligne dit où l'on peut couper.
 // Mutations qui doivent faire échouer un essai : coupeTracee ne lit plus refusCoupe ; le trait reste plein ; la coupe permise refusée ;
 // le remède ôté ; (décision 157 g) le tracé ne lit que les deux bouts.
+import './aides/attente-avant-278.mjs';   // (décision 278 a, lot T2b-28) ses parties se rejouent sous l'usure où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';

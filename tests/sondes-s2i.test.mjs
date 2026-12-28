@@ -42,23 +42,25 @@ test('fumée : tools/sondes/bulles-190.mjs (critère 190-3) — Premier contact,
   assert.equal(BULLES.couvert({ x: 0, y: 0, l: 10, h: 10 }, { x: 10, y: 10, l: 4, h: 4 }), 4); assert.equal(BULLES.couvert({ x: 0, y: 0, l: 10, h: 10 }, { x: 20, y: 5, l: 4, h: 4 }), 0);
   const r = BULLES.resumer([avant, apres]); assert.deepEqual([r['823x707'].parties, r['823x707'].couvertes], [2, avant.couvertes]);
 });
-test('fumée : tools/sondes/poussee-190.mjs (190 d) — Premier contact, plan « vivres », graine 5 : la première épingle arrêtée attend son tour, une Poussée la fait avancer, sans elle bien moins ; le résumé compte par cause les gains d\'une cellule de plus', async () => {
+test('fumée : tools/sondes/poussee-190.mjs (190 d) — Premier contact, plan « vivres », graine 2 : la première épingle arrêtée attend son tour, une Poussée la fait avancer, sans elle bien moins ; le résumé compte par cause les gains d\'une cellule de plus', async () => {
   // (refondu, lot T2b-1a, décision 182 a : la Poussée fait son chemin, près de neuf cellules en six secondes. Forme d'avant : au tic 1 370, avec [21, 21])
   // (refondu, décision 199 b : à la graine 8, aucune épingle n'est plus arrêtée. Forme d'avant : graine 8, au tic 1 340, avec [44, 44], sans [0, 0])
-  const L = await POUSSEE.essayer('vivres', 5, { fin: 1421 }); assert.deepEqual(L, [{ t: 1420, n: 6, cause: 'dabord', reste: 0, avec: [76, 76], sans: [7, 14] }]);   // (réunion : 208 dit « une autre passe d'abord » ; forme d'avant : 'sucre')
-  assert.deepEqual(POUSSEE.resumer([...L, { ...L[0], avec: [4, 20] }, { ...L[0], cause: 'plaie', avec: [0, 0] }]), { plaie: { essais: 1, avance: 0, douze: 0, avec: 0, sans: 7 }, dabord: { essais: 2, avance: 1, douze: 2, avec: 76, sans: 7 } });
+  // (refondu, décision 278 a, lot T2b-28 : une autre partie. Forme d'avant : graine 5, au tic 1 420, l'épingle 6, avec [76, 76], sans [7, 14])
+  const L = await POUSSEE.essayer('vivres', 2, { fin: 1200 }); assert.deepEqual(L, [{ t: 1199, n: 3, cause: 'dabord', reste: 0, avec: [85, 90], sans: [12, 17] }]);   // (réunion : 208 dit « une autre passe d'abord » ; forme d'avant : 'sucre')
+  assert.deepEqual(POUSSEE.resumer([...L, { ...L[0], avec: [4, 20] }, { ...L[0], cause: 'plaie', avec: [0, 0] }]), { plaie: { essais: 1, avance: 0, douze: 0, avec: 0, sans: 12 }, dabord: { essais: 2, avance: 1, douze: 1, avec: 85, sans: 12 } });
 });
-test('fumée : tools/sondes/rompu-190.mjs (190 e) — Premier contact, plan « vivres », graine 3 : une cellule séparée par une mort, puis vingt-deux par une coupe d\'Azur ; le résumé compte les petites et les recousues', async () => {
+test('fumée : tools/sondes/rompu-190.mjs (190 e) — Premier contact, plan « vivres », graine 4 : une cellule séparée par une mort ; graine 3 : treize par une coupe d\'Azur ; le résumé compte les petites et les recousues', async () => {
   // (refondu, décision 199 b : à la graine 1, plus de rupture avant le tic 1 800. Forme d'avant : graine 1, une coupe d'Azur au tic 1 383, dix cellules)
-  const L = await ROMPU.rupturesDe('vivres', 3, { fin: 1250 }); assert.deepEqual(L, [{ t: 1045, cause: 'atrophie', taille: 1, recousu: null }, { t: 1243, cause: 'coupeEtrangere', taille: 22, recousu: null }]);
-  assert.deepEqual(ROMPU.resumer([...L, { t: 1, cause: 'atrophie', taille: 4, recousu: null }, { t: 2, cause: 'atrophie', taille: 30, recousu: 7 }]), { ruptures: 4, petites: 2, recousues: 1, tailles: { 1: 1, 4: 1, '20 et plus': 2 }, causes: { atrophie: [3, 2], coupeEtrangere: [1, 0] } });
+  // (refondu, décision 278 a, lot T2b-28 : les deux ruptures ne sont plus dans la même partie. Forme d'avant : graine 3, la cellule au tic 1 045, vingt-deux au tic 1 243)
+  const L = [...await ROMPU.rupturesDe('vivres', 4, { fin: 1000 }), ...await ROMPU.rupturesDe('vivres', 3, { fin: 1750 })]; assert.deepEqual(L, [{ t: 913, cause: 'atrophie', taille: 1, recousu: null }, { t: 1723, cause: 'coupeEtrangere', taille: 13, recousu: null }]);
+  assert.deepEqual(ROMPU.resumer([...L, { t: 1, cause: 'atrophie', taille: 4, recousu: null }, { t: 2, cause: 'atrophie', taille: 30, recousu: 7 }]), { ruptures: 4, petites: 2, recousues: 1, tailles: { 1: 1, 4: 1, 13: 1, '20 et plus': 1 }, causes: { atrophie: [3, 2], coupeEtrangere: [1, 0] } });
 });
 test('fumée : tools/sondes/mutations-s2i.mjs porte le sucre (A), l\'épingle d\'abord (B), le compte à rebours sous la bulle (C), la Poussée (D), la rupture (E), le refus (F), la page des gestes (G), les quatre lignes (H) et les captures de la clôture (I) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s2i.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  // (lot T2b-4, décision 206 d : la bulle est en bas) I6 est sortie avec son code ; le relevé, d'avant, la garde ; forme d'avant : suite('I', 7) entière, et le relevé égal à la liste
-  const sorties = ['I6'], ids = [...suite('A', 8), ...suite('B', 8), ...suite('C', 5), ...suite('D', 9), ...suite('E', 5), ...suite('F', 5), ...suite('G', 6), ...suite('H', 12), ...suite('I', 7)].filter(i => !sorties.includes(i));
+  // (lot T2b-4, décision 206 d : la bulle est en bas) I6 est sortie avec son code, et (T2b-28, 278 b) B2 avec le sien ; le relevé, d'avant, la garde ; forme d'avant : suite('I', 7) entière, et le relevé égal à la liste
+  const sorties = ['I6', 'B2'], ids = [...suite('A', 8), ...suite('B', 8), ...suite('C', 5), ...suite('D', 9), ...suite('E', 5), ...suite('F', 5), ...suite('G', 6), ...suite('H', 12), ...suite('I', 7)].filter(i => !sorties.includes(i));
   assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2i.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const releve = readFileSync(new URL('../docs/v2/s1/releves/s2i-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(x => JSON.parse(x));

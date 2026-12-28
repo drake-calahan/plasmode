@@ -641,3 +641,12 @@ test('164 f, contre-épreuve m1 (Z6, Z8) : un passage tenu coupé que le corps c
   const l = await couper(41); assert.equal(l.org.etat.intentions[0].chemin.length - 2, BORNE); assert.deepEqual(l.seconde(), [['relierTombe', 1]]);
   const e = l.monde.evenements.at(-1); assert.deepEqual([e.cause, e.cellules, l.org.etat.intentions.length, etats(l.org).every(x => x === LIBRE)], [LOIN, BORNE + 2, 0, true]);
 });
+
+test('278 (a), lot T2b-28 : un Relier attend son tour comme un Appel : tant qu\'une autre épingle reçoit plus de dix fois ses pointes, son compte ne monte pas ; seul, il monte', async () => {
+  const vu = async servie => {
+    const s = await scene(); commander(s.monde, relier(38, 20, 38, 35)); const n = INTENTION.appelerEpingle(s.monde, s.org, 70, 60, 2); assert.equal(s.org.etat.intentions.length, 2);
+    for (let k = 0; k < 12; k++) { const S = s.org.serviesEpingles; for (let c = 0; c < INTENTION.SERVIES_CASES; c++) S[INTENTION.SERVIES_LARGEUR * c + 2] = servie; s.seconde(); }
+    assert.equal(s.org.etat.intentions[0].type, INTENTION.TYPE_RELIER); return [INTENTION.passeAvant(s.org, 0) === n, s.org.sansProgres[0]];
+  };
+  const [attend, compte] = await vu(100), [libre, court] = await vu(0); assert.deepEqual([attend, libre], [true, false]); assert.ok(compte <= 10, `une seconde avant le premier relevé, puis rien : ${compte}`); assert.equal(court, 120);
+});

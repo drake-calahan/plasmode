@@ -84,15 +84,30 @@ test('278 (a) : l\'épingle qui passait avant s\'en va : plus rien ne la nomme a
   const Q = enclos(), [x, y] = Q.org.etat.intentions.map(e => e.n); forcer(Q.P, [0, 1000, 0]); assert.deepEqual(marques(Q.org), [y, 0, y]); soumettreJoueur(Q.P, { type: 'rappeler', epingle: x }); avancerPartie(Q.P, 1); assert.deepEqual(marques(Q.org), [0, y]); assert.equal(Q.org.etatJ2.attentes[2], 0);
 });
 
-test('278 (d) : l\'Appel arrivé par une part qui vit seule n\'attend pas : il s\'use trente secondes, quoi que reçoivent les autres', () => {
+/** Premier contact : un Appel arrivé sur son flocon par une part qui vit seule, et un autre plus loin. */
+function partSeule() {
   const P = creerPartie(lireLieu('contact'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1]; avancerPartie(P, 60);
   // un flocon que personne ne touche : cinq cellules à lui dessus, et un second cœur, celui d'une part coupée
   const h = org.etat.coeurs[0].cellule, loin = i => Math.hypot(i % M.L - h % M.L, (i / M.L | 0) - (h / M.L | 0)), libre = i => M.gisement[i] !== 0 && [-2, -1, 0, 1, 2].every(k => M.proprio[i + k] === 0 && M.mur[i + k] === 0 && M.gisement[i + k] === M.gisement[i]);
   const c = [...Array(M.N).keys()].filter(i => i % M.L > 3 && i % M.L < M.L - 4 && libre(i) && loin(i) > 12).sort((a, b) => loin(a) - loin(b))[0]; assert.ok(c > 0);
   for (let k = -2; k <= 2; k++) { assert.ok(naitre(M, org, c + k, 1)); org.revele[c + k] = 1; } { const q = structuredClone(org.etat.coeurs[0]); q.cellule = c + 1; q.provisoire = 1; org.etat.coeurs.push(q); }
-  soumettreJoueur(P, { type: 'appeler', x: 68, y: 50 }); avancerPartie(P, 1); const n = INTENTION.appelerEpingle(M, org, c % M.L, c / M.L | 0, 1); let vues = 0, tics = 0;
+  soumettreJoueur(P, { type: 'appeler', x: 68, y: 50 }); avancerPartie(P, 1); return { P, M, org, n: INTENTION.appelerEpingle(M, org, c % M.L, c / M.L | 0, 1) };
+}
+test('278 (d) : l\'Appel arrivé par une part qui vit seule n\'attend pas : il s\'use trente secondes, quoi que reçoivent les autres', () => {
+  const { P, M, org, n } = partSeule(); let vues = 0, tics = 0;
   while (rang(org, n) >= 0 && tics < 700) { const s = org.sansProgres[rang(org, n)]; if (M.tic % 10 === 9) { const S = org.serviesEpingles; S.fill(0); S[INTENTION.SERVIES_LARGEUR * (((M.tic / 10 | 0) + 3) % 6) + 1] = 1000; } avancerPartie(P, 1); tics++; if (rang(org, n) >= 0) { assert.equal(INTENTION.passeAvant(org, rang(org, n)), 0, `tic ${M.tic}`); if (M.tic % 10 === 0 && s < org.sansProgres[rang(org, n)]) vues++; } }
   assert.ok(M.evenements.some(e => e.type === 'epingleUsee' && e.epingle === n), 'elle s\'éteint'); assert.ok(tics >= 290 && tics <= 310, `${tics} tics`); assert.ok(vues > 25, String(vues));
+});
+
+test('278 (d) : arrivé, mais tenu par une cellule au moins, il attend son tour comme un autre : seule la part qui vit seule n\'attend pas', () => {
+  // le compte des cellules tenues, posé juste avant le relevé, est celui que tenue.js y met
+  const { P, M, org, n } = partSeule(), marque = tenues => { while (M.tic % 10 !== 9) avancerPartie(P, 1); org.tenuesEpingles[rang(org, n)] = tenues; forcer(P, [1000, 0]); return INTENTION.passeAvant(org, rang(org, n)); };
+  assert.equal(marque(0), 0, 'aucune cellule ne la tient'); assert.equal(marque(1), org.etat.intentions[0].n, 'une cellule la tient');
+});
+
+test('278 (a) : une Morsure, qui n\'attire rien, n\'attend personne', () => {
+  const { P, M, org } = enclos([[68, 52]]), m = INTENTION.appelerEpingle(M, org, 68, 60, INTENTION.TYPE_MORSURE); assert.ok(m > 0); forcer(P, [1000, 0, 0]);
+  assert.deepEqual(marques(org), [0, org.etat.intentions[0].n, 0], 'l\'autre Appel attend, elle non');
 });
 
 test('278 (b) : la trame porte la marque, tic par tic : OR_DABORD vaut 1 pour « d\'abord », −n derrière l\'épingle n, 0 sinon, et tant qu\'elle est là OR_SANS_PROGRES ne monte pas', () => {

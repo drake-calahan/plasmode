@@ -4,6 +4,7 @@
 // l'arrivée (borne : trois minutes), dans le temps des images, comme elle le fait pour une Morsure (décision 168 c).
 // 1. Les mots. 2 et 3. La durée et le prix annoncés sont ceux de la partie, Trésor à court compris. 4. Celui qui n'arrive pas, celui qui dure.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2f.mjs. La mesure du critère 186-1 : tools/sondes/duree-coeur-186.mjs.
+import './aides/attente-avant-278.mjs';   // (décision 278 a, lot T2b-28) ses parties se rejouent sous l'usure où elles ont été vues ; à importer en premier
 import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';

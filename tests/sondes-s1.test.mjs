@@ -31,14 +31,15 @@ test('S1-08 : fumée de file-appels-s1.mjs — deux Appels à Éveil, graine 1, 
 test('S1-08 : --usure n joue le même Appel sous un autre délai d\'usure (proposition mesurée du rapport S1-1a), refusé sous 0 tic', () => {
   // (refondu, décision 199 b : l'Appel en (72, 30) y va droit et l'atteint ; celui en (40, 30), derrière A, s'use. Forme d'avant : '68,52', '72,30')
   const base = ['--lieu', 'eveil', '--graines', '1-1', '--tic', '300', '--cibles', '68,52', '40,30', '--duree', '1500', '--json'];
-  const donnee = lancer('file-appels-s1.mjs', ...base), autre = lancer('file-appels-s1.mjs', ...base, '--usure', '450');
+  const donnee = lancer('file-appels-s1.mjs', ...base), autre = lancer('file-appels-s1.mjs', ...base, '--usure', '20');
   assert.equal(autre.code, 0, autre.erreur);
-  assert.deepEqual([donnee.lignes[0].usure, autre.lignes[0].usure], [300, 450]);
+  // (refondu, décision 278 a, lot T2b-28 : B, qui attend son tour derrière A, ne s'use plus ; à 300 tics les deux arrivent, à 20 les deux s'éteignent. Forme d'avant : '--usure', '450', et B usée sous 300, plus tard ou jamais sous 450)
+  assert.deepEqual([donnee.lignes[0].usure, autre.lignes[0].usure], [300, 20]);
   // Refondu au lot S1-1f (décision 154 g : « d'abord » suspend l'usure des autres, A n'y est plus jamais usée) : la même partie sans
   // « d'abord », où B, la moins servie, est usée à 300 tics sans progrès ; sous 450, elle l'est plus tard ou jamais. Forme d'avant : `base`
   // avec '--dabord', et « d'abord sur B : A, privée de service, est usée à 300 tics sans progrès » lue sur res[0].usee.
-  assert.ok(donnee.lignes[0].res[1].usee !== null, JSON.stringify(donnee.lignes[0]));
-  assert.ok(autre.lignes[0].res[1].usee === null || autre.lignes[0].res[1].usee >= donnee.lignes[0].res[1].usee + 100, JSON.stringify(autre.lignes[0]));
+  assert.ok(donnee.lignes[0].res.every(r => r.usee === null && r.atteint !== null), JSON.stringify(donnee.lignes[0]));
+  assert.ok(autre.lignes[0].res.every(r => r.usee !== null && r.atteint === null), JSON.stringify(autre.lignes[0]));
   const dabord = lancer('file-appels-s1.mjs', ...base, '--dabord');
   assert.equal(dabord.lignes[0].res[0].usee, null, '« d\'abord » sur B : l\'usure de A attend');
   assert.equal(lancer('file-appels-s1.mjs', ...base, '--usure', '0').code, 2);
@@ -344,7 +345,7 @@ test('fumée : tools/sondes/mutations-157.mjs (la visée là où c\'est dessiné
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
   assert.deepEqual(l.map(m => m.id), ['V1', 'V2', 'V3', 'V4', 'T1', 'T2', 'T3', 'T4', 'T5', 'R1', 'R2', 'R3', 'R4', 'F1', 'F2', 'F3', 'F4', 'F5', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H10',
-    'B1', 'B2', 'B3', 'B4', 'B5', 'P1', 'P2', 'P3', 'P4', 'K1', 'K2', 'K3', 'K4', 'K5', 'N1', 'N2', 'N3', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S10', 'S7', 'S8', 'S9']);
+    'B1', 'B2', 'B3', 'B4', 'B5', 'P1', 'P2', 'P3', 'P4', 'K1', 'K2', 'K3', 'K4', 'K5', 'N1', 'N2', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S10', 'S7', 'S8', 'S9']);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-157.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
