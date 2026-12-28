@@ -1,7 +1,8 @@
 // PLASMODE v2 — parer une coupe annoncée (décision 215 d du cahier du J3, § 0.97, lot T2b-9). La trame montre l'annonce sur la cellule de la rivale qui la porte et le dit par une cible
 // négative (champ 24) : tranchée, la coupe tombe (rivales/rivale.js, suivreAnnonces). Ici, le trait de Lame que donne un toucher sur les ciseaux, ou ce qui l'empêche (parade) : le contrôle le
 // joue, la feuille, la carte et la ligne du bas en lisent la même réponse ; et ce que l'écran en dit dès l'annonce (creerParades). Des lectures de la trame seule.
-import { JOUEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, JE_LIBRES, RAISONS } from './lecteur-trame.js';
+import { JOUEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, JE_LIBRES, RAISONS } from './lecteur-trame.js';
+import { seTranche } from './vue-ecran.js';
 import { segmentCoupe, refusCoupe, surLaLame } from './offre.js';
 import { motParade } from './textes/parades.js';
 import { REFUS_ECRAN, ligneParade } from './textes/ressenti.js';
@@ -19,8 +20,7 @@ export function coupeAnnoncee(vue) {
   if (T !== undefined) for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) if (seTranche(T[b + IA_GENRE], T[b + IA_CIBLE])) return { org: T[b + IA_ORG], x: T[b + IA_X], y: T[b + IA_Y], tEffet: T[b + IA_T_EFFET] };
   return null;
 }
-/** Une annonce de ce `genre` et de cette `cible` (champ 24) est-elle une coupe contre toi, portée par la cellule où elle se montre ? */
-export const seTranche = (genre, cible) => genre === GENRES_INTENTION.coupeEtrangere && cible === -JOUEUR;
+export { seTranche };
 
 const dedans = (vue, x, y) => x >= 1 && y >= 1 && x < vue.W - 1 && y < vue.H - 1;
 const retourne = c => ({ ...c, x0: c.x1, y0: c.y1, x1: c.x0, y1: c.y0 });

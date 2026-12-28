@@ -19,9 +19,8 @@ import {
   JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, TYPES_EPINGLE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, tenuDe, RE_CRAN, RE_LARGEUR,
 } from './lecteur-trame.js';
-import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe } from './vue-ecran.js';
+import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe, seTranche } from './vue-ecran.js';
 import { SG_LIGNES, ETATS_SITE } from './lecteur-trame.js';
-import { seTranche } from './parer.js';
 import { rangEcart } from './ecarts.js';
 
 /** Le rayon du glyphe d'une épingle, en pixels : l'aimant s'y ajoute. */

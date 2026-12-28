@@ -115,7 +115,7 @@ const MUTATIONS = [
   ['T6', 'la phrase qui suit commence par une minuscule', TI, 'suite[1][0].toUpperCase()', 'suite[1][0]', titres],
   ['T7', 'toute rivale s\'appelle Azur : son épingle', SI, 'if (l.x === o.wx && l.y === o.wy) return soucheDe(vue, l.org); } }\n      return', 'if (l.x === o.wx && l.y === o.wy) return SOUCHE_AZUR; } }\n      return', titres],
   ['T8', 'toute rivale s\'appelle Azur : son bras coupé', SI, 'if (o === griseVue) return soucheDe(', 'if (o === griseVue) return SOUCHE_AZUR || soucheDe(', titres],
-  ['T9', 'toute rivale s\'appelle Azur : sa coupe, son second cœur', SI, 'return (o.org > 0 ? soucheDe(vue, o.org) : 0) || SOUCHE_AZUR;', 'return SOUCHE_AZUR;', titres],
+  ['T9', 'toute rivale s\'appelle Azur : sa coupe, son second cœur', SI, 'return (o.org > 0 ? soucheDe(vue, o.org) : 0) || soucheMontree(vue);', 'return SOUCHE_AZUR;', titres],
   ['T10', 'l\'écran ne sait plus qui t\'a coupé', RI, 'q.par = rivales.get(coupePar)', 'q.par = 0 * rivales.get(coupePar)', titres],
   ['T11', 'toute rupture est la sienne', RI, 'q.t0 === t && q.cause === CAUSES_RUPTURE.coupeEtrangere && t - coupeA <= APPARIEMENT', 'q.t0 === t', titres],
   // Z : deux choses se disputent le doigt, la marge des boutons, l'aide (260 e)

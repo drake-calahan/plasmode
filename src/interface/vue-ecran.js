@@ -1194,6 +1194,8 @@ export function iotaDe(vue, i) {
   return vue.phage[i] / PH_ECHELLE;
 }
 
+/** Une annonce de ce `genre` et de cette `cible` (champ 24) est-elle une coupe contre toi, portée par la cellule où elle se montre ? */
+export const seTranche = (genre, cible) => genre === GENRES_INTENTION.coupeEtrangere && cible === -JOUEUR;
 /** Jusqu'où l'on cherche les cellules d'un organe autour de sa place. */
 const AUTOUR_ORGANE = 12, voisinSite = {}, TISSU_ORGANE = 1;
 /**

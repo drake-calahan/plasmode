@@ -2,9 +2,9 @@
 // réserve de P ; « cible (26, 32) » ; l'épingle de Carmin qui prenait le doigt posé sur sa colonie ; un prévu au dixième là où la mesure n'est juste qu'à peu près. Mutations : tools/sondes/mutations-t36.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerLecteur, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, IA_LARGEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, GENRES_INTENTION, JOUEUR, RE_LARGEUR, RE_CRAN, RE_COLONIE, RE_PREVU } from '../src/interface/lecteur-trame.js';
-import { modeleHud, disposition, feuilleDe } from '../src/interface/hud.js';
-import { creerCamera, redimensionner } from '../src/interface/camera.js';
+import { creerLecteur, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, IA_LARGEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, GENRES_INTENTION, JOUEUR, RE_LARGEUR, RE_CRAN, RE_COLONIE, RE_PREVU } from '../src/interface/lecteur-trame.js';
+import { modeleHud, disposition, feuilleDe, carteDe } from '../src/interface/hud.js';
+import { creerCamera, redimensionner, versEcran } from '../src/interface/camera.js';
 import { ecranDuLieu } from '../src/jeu/page.js';
 import { selectionnerJ2 } from '../src/interface/selection.js';
 import { carteLectureU1 } from '../src/interface/textes/eveil.js';
@@ -35,13 +35,16 @@ test('279 (d) : au survol, une réserve de P se compte en P, un flocon de sucre 
   const f = { reste: 120, resteInitial: 120, debit: 3, tenu: false, distance: 4 };
   assert.deepEqual(carteLectureU1({ flocon: { ...f, lettre: 'P' } }).slice(0, 2).map(net), ['Flocon petit, pas tenu : 120 P restent', '3 P par pouls']);
   assert.deepEqual(carteLectureU1({ flocon: f }).slice(0, 2).map(net), ['Flocon petit, pas tenu : 120 S restent', '3 S par pouls']);
+  // et sur la vraie page : la même colonie sous la souris
+  const { v, x, y } = vue(), L = 1400, d = disposition(L, 966, { j2: true, u1: true }), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(camera, L, 966); v.gisements[v.gisements.lastIndexOf(100) + GI_RESTE_INITIAL - GI_RESTE] = 100;
+  const p = versEcran(camera, x + 0.5, y + 0.5), c = carteDe(v, { x: p.x, y: p.y }, camera, d); assert.match(net(c.lignes.join(' / ')), /: 100 P restent \/ 0 P par pouls/);
 });
 
 test('265 (d) : le doigt sur ta colonie ouvre ta colonie, même sous l\'épingle de Carmin ; la coupe à parer reste devant ; sans toi sur la colonie, l\'épingle d\'abord', () => {
   // le cas du joueur neuf : 390 px, 3,4 px par cellule, l'épingle à six cellules du centre
   const { v, x, y } = vue({ tient: true }), premier = (w, dx) => selectionnerJ2(w, x + dx, y + 0.5, 3.4, 14).candidats[0].genre;
   epingler(v, x + 6, y, GENRES_INTENTION.appelEtendue, 0); assert.equal(premier(v, 1.5), 'gisement'); assert.equal(premier(v, 6), 'epingleRivale', 'sur l\'épingle même, l\'épingle');
-  epingler(v, x + 1, y, GENRES_INTENTION.coupeEtrangere, -JOUEUR); assert.equal(premier(v, 1.5), 'epingleRivale');
+  epingler(v, x + 6, y, GENRES_INTENTION.coupeEtrangere, -JOUEUR); assert.equal(premier(v, 1.5), 'epingleRivale');
   const s = vue(); epingler(s.v, x + 6, y, GENRES_INTENTION.appelEtendue, 0); assert.equal(premier(s.v, 1.5), 'epingleRivale');
 });
 
