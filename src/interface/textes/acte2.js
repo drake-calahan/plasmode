@@ -322,7 +322,9 @@ export const LIGNES_ACTE_II = gele([
   ligne('carmin.debut', 'conseil', 'Dès 1:00, il te faut en même temps 75 P en stock et tes 2 colonies au-dessus de 60 P. Le P pourrit : garde-le dans une Citerne. À 1:00, [Piller] remplit ton stock.'),
   ligne('carmin.colonie.aparte', 'aparte', 'Elle a trouvé la colonie. Elle y boit.'),
   ligne('carmin.colonie.conseil', 'conseil', 'Une colonie repousse si tu lui en laisses. Touche-la : [Récolter] la garde au-dessus de 60 P ; [Piller] la vide pour de bon.'),
-  ligne('carmin.siteMur', 'conseil', 'Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le site, la carte Citerne, puis [Confirmer].'),
+  // (décision 269 : elle ne rapporte rien à qui presse [Piller] à la fin ; l'écran dit ce qu'elle fait, il ne l'ordonne plus. Forme d'avant : « Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le site, la
+  // carte Citerne, puis [Confirmer]. » ; la bulle de même, plus bas)
+  ligne('carmin.siteMur', 'conseil', 'Un site mûr peut devenir une Citerne : P perdu ÷ 2 dedans.'),
   ligne('carmin.citerne', 'aparte', 'Elle a fait une poche. Ce qu\'elle y garde tourne moins vite.'),
   ligne('carmin.raid.aparte', 'aparte', "L'autre culture se masse contre son pont."),
   ligne('carmin.raid.conseil', 'conseil', 'Raid de Carmin sur ton pont : un second chemin te garde la colonie.'),
@@ -505,7 +507,7 @@ export const PANNEAU_STOCK = gele({
  */
 export const BULLES_ACTE_II = gele({
   colonie: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Colonie : du P qui repousse. Ta Retenue règle ce que tu y prends. Touche-la : [Récolter] la garde, [Piller] la vide.' }),
-  citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Touche-le, la carte Citerne, puis [Confirmer].' }),
+  citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans.' }),
   // (vu au banc : Carmin est peinte de la couleur de la souche 2, le bleu ; forme d'avant : « Carmin, la rivale rouge. … »)
   carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, l\'autre culture. Son Trésor n\'a pas de plafond ; elle lance des raids.' }),
   raid: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Raid de Carmin dans ${duree(tics)} : elle coupera ce pont. Un second chemin te garde la colonie.` }),

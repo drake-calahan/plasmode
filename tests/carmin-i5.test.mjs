@@ -98,7 +98,8 @@ test('I5-carmin (2) : les lignes de Carmin — un identifiant et un ancrage par 
   assert.match(texte('carmin.colonie.conseil'), /\[Récolter\]/);
   assert.match(texte('carmin.colonie.conseil'), /\[Piller\]/);
   assert.match(texte('carmin.siteMur'), /Citerne/);
-  assert.match(texte('carmin.siteMur'), /\[Confirmer\]/);
+  // (décision 269, T3-6 : la Citerne ne se commande plus, elle se dit ; formes d'avant : /\[Confirmer\]/ ici et dans sa bulle ; l'aide garde les trois touchers, carmin-267.test.mjs)
+  assert.doesNotMatch(texte('carmin.siteMur'), /\[Confirmer\]|Touche/); assert.match(texte('carmin.siteMur'), /P perdu ÷ 2/);
   assert.match(texte('carmin.raid.conseil'), /pont/);
   // (refondu, lot T2b-1a, décision 182 b : une Poussée vers un pont que tu tiens se refuse, bras déjà là ; forme d'avant : /Poussée|Morsure/)
   assert.match(texte('carmin.raid.conseil'), /second chemin/);
@@ -318,7 +319,7 @@ test('I5-carmin (7) : 144 (c) — les bulles de première rencontre de Carmin : 
   const r4 = creerRencontres({ vues: 0, lieu: 'carmin', notions: NOTIONS });
   r4.trame(murVue(), 1, {});
   assert.equal(r4.bulle()?.id, 'citerne');
-  assert.match(r4.bulle().texte, /\[Confirmer\]/);
+  assert.doesNotMatch(r4.bulle().texte, /\[Confirmer\]|Touche/); assert.match(r4.bulle().texte, /Citerne : P perdu ÷ 2/);
   conforme(`${r4.bulle().titre}\n${r4.bulle().texte}`);
   const r5 = creerRencontres({ vues: 0, lieu: 'carmin', notions: CARMIN.notions.filter(n => n !== 'citerne') });
   r5.trame(murVue(), 1, {});
