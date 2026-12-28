@@ -94,14 +94,15 @@ test('T2b-1b, 5 : le bras qui mène à une épingle est le plus proche en chemin
 // cent tics plus tard ; la Poussée compte ses pas, l'attrait d'une épingle ses distances : elles ne partent pas toujours du même bras)
 test('T2b-1b, 5 : un bras que ta Poussée allonge mène quelque part, même si son épingle est plus près d\'ailleurs ; la Poussée finie ou son épingle levée, il se rentre ; l\'écran le voit pareil', () => {
   const essai = pousse => { const s = scene({ murs: segment(42, 31, 80, 31) }), m = s.monde; s.org.etat.coeurs[0].tresor[0] = 30; commander(m, { type: 'appeler', x: 54, y: 34, typeAppel: 'etendue' }); if (pousse) assert.deepEqual(commander(m, { type: 'pousser', epingle: 1 }).map(e => e.type), ['poussee']); return s; };
-  const bas = (s, ou) => { assert.deepEqual(commander(s.monde, { type: 'rendre', x: 40, y: 44 }).map(e => e.type), ['retracte'], ou); const r = rendues(s.monde); assert.ok(r.length > 10 && r.every(i => Math.floor(i / 90) > 34), `${ou} : ${r.length}`); };
+  // (257, lot T2b-20) mort, il part de plus haut que l'endroit touché, le rang 44 ; vivant, de l'endroit touché. Forme d'avant : le compte seul, qu'un bras vivant rend aussi
+  const bas = (s, ou) => { assert.deepEqual(commander(s.monde, { type: 'rendre', x: 40, y: 44 }).map(e => e.type), ['retracte'], ou); const r = rendues(s.monde), rang = i => Math.floor(i / 90); assert.ok(r.length > 10 && r.every(i => rang(i) > 34) && r.some(i => rang(i) < 44), `${ou} : ${r.length}`); };
   bas(essai(false), 'sans Poussée');
   const s = essai(true), m = s.monde, p = m.etatJ2.poussees.find(q => q.org === 1); assert.ok(m.voisin.slice(0, 8).some(d => s.i([41, 47]) === p.chemin[0] + d || s.i([41, 48]) === p.chemin[0] + d), 'elle part du bout du bras');
   const refuse = () => vif(m, [40, 44], 'la Poussée'); refuse();
   // une cellule de plus sur le chemin, que la ligne ne compte qu'au pas suivant ; le chemin fait, la Poussée finie
   poser(m, s.org, [[p.chemin[0] % 90, Math.floor(p.chemin[0] / 90)]]); composerCorps(m, s.org); refuse(); m.tic = p.fin; bas(s, 'la Poussée finie');
   const fait = essai(true), q = fait.monde.etatJ2.poussees.find(x => x.org === 1); q.n = q.faites = 1; bas(fait, 'son chemin fait');
-  const l = essai(true); commander(l.monde, { type: 'rappeler', epingle: 1 }); assert.deepEqual(commander(l.monde, { type: 'rendre', x: 40, y: 31 }).map(e => e.type), ['retracte'], 'son épingle levée');
+  const l = essai(true); commander(l.monde, { type: 'rappeler', epingle: 1 }); assert.deepEqual(commander(l.monde, { type: 'rendre', x: 40, y: 44 }).map(e => e.type), ['retracte'], 'son épingle levée'); juger(l, rendues(l.monde), BRAS, 'son épingle levée : tout le bras');
   // l'écran : le chemin de la Poussée dans la trame (champ 54), sa prochaine cellule touche le bout du bras, sa dernière le tronc, comme son épingle
   const suite = [[66, 70], [67, 70], [74, 56]].map(([x, y]) => y * 104 + x), voir = (n, faites, epingle = 3) => { const b = banc({ notions: TOUT, monde: monde({ epingles: [{ numero: 3, x: 72, y: 57, t0: 100 }], s1: { cheminsPoussee: [[epingle, n, faites, 750, 0, 60, 0, 0, ...suite]] } }) }); b.clic([64, 60]); return lu(b); };
   assert.deepEqual([voir(3, 0), voir(3, 2), voir(3, 3), voir(0, 0), voir(3, 0, 4)], ['vif', 'mort', 'mort', 'mort', 'mort']);
