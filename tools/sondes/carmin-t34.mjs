@@ -28,6 +28,7 @@ import { perteCellule } from '../../src/logique/tissu.js';
 import { FACTEUR_C_CITERNE } from '../../src/logique/organes/organes.js';
 import { prendrePiochePassable } from '../automates/pioche-passable.mjs';
 import { lieuCarmin, lieuCarminLivre } from '../verif-carmin.mjs';
+import { avant267 } from '../moteurs/lieux-s1.js';
 import { partieEcranActe2 } from '../verifier-ecran.mjs';
 import { cibleGisement, creerMemoireCarmin, politiqueCarmin } from '../../src/interface/automates/politique-carmin.js';
 import { coupeAnnoncee, parade } from '../../src/interface/parer.js';
@@ -154,7 +155,7 @@ const coeur = d => { notion('deplacerCoeur')(d); }, coeurFixe = d => { d.coeurFi
 export const PLACE = Object.freeze({ 0: { parCellule: 85 }, 1: { parCellule: 85 }, 2: { parCellule: 85 }, but: 90, examen: 5400, miens: 4, jetons: 3, eveil: 1, relier: 1, annonce: 1 });
 function placer(d, p) {
   const [r] = d.rivales, faire = { goutte: v => { r.goutte = v; }, avance: v => { r.depart.x -= v; d.gisements[r.gisementSous].x -= v; }, eveil: v => { r.curiositeDepart = v; }, jetons: v => { r.jetons = v; }, miens: v => { d.jetonsJoueur = v; }, but: v => { d.objectif.quantite = v; }, examen: v => { d.objectif.a = v; d.fin = v + 10; },
-    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, delai: v => { d.delaiCoupe = v; }, rendue: v => { d.lameRendue = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.appelDeCoupe = v; }, approche: v => { d.approche = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); }, livre: () => { REGLES.livre(d); } };
+    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, parfaite: v => { d.parfaite = v; }, ecarts: v => { d.ecarts = v; }, delai: v => { d.delaiCoupe = v; }, rendue: v => { d.lameRendue = v; }, prix: v => { d.prixCoupe = v; }, garde: v => { d.appelDeCoupe = v; }, approche: v => { d.approche = v; }, conduite: v => { d.conduite = v; }, seul: () => { REGLES.sansCarmin(d); }, livre: v => { REGLES[v === 264 ? 'juge264' : 'livre'](d); } };
   for (const k in p) if (faire[k] !== undefined) faire[k](p[k]); else Object.assign(d.gisements[k], p[k]);
 }
 /**
@@ -162,7 +163,7 @@ function placer(d, p) {
  * `coeur` ouvre [Cœur] ; `coeurFixe` et `coeurCourt` le portent, parce que sans lui le cœur qui attend un ordre n'en recevrait jamais.
  */
 export const REGLES = Object.freeze({
-  base: () => {}, livre: d => { Object.assign(d, lieuCarminLivre()); }, service, usure, usureMorsure, appelDroit, priorite, tenir, coeur, coeurFixe: d => { coeur(d); coeurFixe(d); }, coeurCourt: d => { coeur(d); coeurFixe(d); coeurCourt(d); }, route, relier, curiosite, tresor,
+  base: () => {}, livre: d => { Object.assign(d, lieuCarminLivre()); }, juge264: d => { Object.assign(d, avant267(lieuCarminLivre())); }, service, usure, usureMorsure, appelDroit, priorite, tenir, coeur, coeurFixe: d => { coeur(d); coeurFixe(d); }, coeurCourt: d => { coeur(d); coeurFixe(d); coeurCourt(d); }, route, relier, curiosite, tresor,
   toutes: d => { usure(d); usureMorsure(d); appelDroit(d); priorite(d); tenir(d); coeur(d); coeurFixe(d); coeurCourt(d); route(d); relier(d); curiosite(d); tresor(d); },
   sansDroit: d => { REGLES.toutes(d); delete d.appelDroit; },   // (décision 239 : l'Appel droit fait perdre au dédale)
   calme: d => { REGLES.coeurCourt(d); curiosite(d); },   // rien ne part sans ordre, et le partage du sucre reste celui du lieu

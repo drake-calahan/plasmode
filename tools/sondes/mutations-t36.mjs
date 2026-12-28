@@ -105,7 +105,7 @@ const MUTATIONS = [
   ['J26', 'le carnet dit encore 100 P', TA, 'il te faut en même temps 75 P en stock', 'il te faut en même temps 100 P en stock', livre],
   ['J27', 'la carte de fin dit encore 100 P', TF, 'STOCK_CARMIN = 75', 'STOCK_CARMIN = 100', livre],
   ['J28', 'le carnet ne dit plus [Piller]', TA, ' À 1:00, [Piller] remplit ton stock.\'', '\'', livre],
-  ['J29', 'la sonde lit le lieu d\'avant pour le lieu livré', ST, 'livre: d => { Object.assign(d, lieuCarminLivre()); }', 'livre: () => {}', sonde263],
+  ['J29', 'la sonde lit le lieu d\'avant pour le lieu livré', ST, 'livre: d => { Object.assign(d, lieuCarminLivre()); }, juge264', 'livre: () => {}, juge264', sonde263],
   ['J30', 'le joueur simulé n\'a plus son cœur au lieu livré', ST, ' || lieu.aides.includes(\'deplacerCoeur\')', '', sonde263],
   // K : la dernière minute (décision 267)
   ['K1', 'jugé à 0:00 seulement, comme avant', OB, ' || (o.ouvre !== undefined && tic >= o.ouvre && cause === 1)', '', regle267],

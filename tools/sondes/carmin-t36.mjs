@@ -23,7 +23,7 @@ import * as T34 from './carmin-t34.mjs';
 
 const P34 = T34.PLACE;
 /** Les places essayées, en nombres : celle du lot T3-4, et Carmin plus près d'un ou deux de ses flocons de côté. */
-export const PLACES = Object.freeze({ A: P34, mi: { ...P34, 5: { x: 76, y: 35 }, 6: { x: 76, y: 79 } }, unseul: { ...P34, 5: { x: 72, y: 40 } }, proches: { ...P34, 5: { x: 72, y: 40 }, 6: { x: 72, y: 74 } }, unmi: { ...P34, 5: { x: 76, y: 35 } }, ligne: { ligne: 1, but: 100 }, livre: { livre: 1, but: 90 } });   // (ligne : le lieu d'avant la décision 263 tel quel, 100 P à 12:00, son témoin ; livre : celui du dépôt)
+export const PLACES = Object.freeze({ A: P34, mi: { ...P34, 5: { x: 76, y: 35 }, 6: { x: 76, y: 79 } }, unseul: { ...P34, 5: { x: 72, y: 40 } }, proches: { ...P34, 5: { x: 72, y: 40 }, 6: { x: 72, y: 74 } }, unmi: { ...P34, 5: { x: 76, y: 35 } }, ligne: { ligne: 1, but: 100 }, livre: { livre: 1, but: 75 }, juge264: { livre: 264, but: 90 } });   // (ligne : le lieu d'avant la décision 263 tel quel, 100 P à 12:00, son témoin ; livre : celui du dépôt ; juge264 : celui que la décision 264 a jugé, avant la 267, 90 P à 0:00)
 /** Ce qui la fait agir plus tôt, une grandeur à la fois : ses Appels (`j4`, `j5`), sa Curiosité, ses cellules de départ, et les règles d'Azur pour ses Appels (rustines-t34.mjs). */
 export const PLUS = Object.freeze({ parfaite: { parfaite: 1 }, seul: { seul: 1 }, j4: { jetons: 4 }, j5: { jetons: 5 }, eveil2: { eveil: 2 }, goutte60: { goutte: 60 }, ecarts: { ecarts: 1 }, garde: { garde: 1 }, approche: { approche: 1 }, prix10: { prix: 10 }, prix5: { prix: 5 }, prix0: { prix: 0 }, delai400: { delai: 400 }, delai600: { delai: 600 }, rendue: { rendue: 1 }, eveil0: { eveil: 0 }, pres2: { avance: 2 }, pres3: { avance: 3 }, pres5: { avance: 5 }, pres10: { avance: 10 }, conduite: { conduite: 1 },
   c2: { 8: { x: 36, y: 98 } } });   // (c2 : la colonie du bas, dix cases plus près du joueur)
@@ -71,7 +71,7 @@ export function lirePartie(joueur, place, jeu, graine, { duree = null } = {}) {
     avant = n;
   };
   const deja = process.env.PLACES; process.env.PLACES = JSON.stringify(p); let r;
-  try { r = T34.jouer(joueur, p.ligne === 1 ? 'base' : p.livre === 1 ? 'livre' : 'course', graine, { jeu, duree, voirChaque }); } finally { if (deja === undefined) delete process.env.PLACES; else process.env.PLACES = deja; }
+  try { r = T34.jouer(joueur, p.ligne === 1 ? 'base' : p.livre === 1 ? 'livre' : p.livre === 264 ? 'juge264' : 'course', graine, { jeu, duree, voirChaque }); } finally { if (deja === undefined) delete process.env.PLACES; else process.env.PLACES = deja; }
   for (const c of coupes) { c.touches = r.pares.filter(q => q[0] >= c.t - 1 && q[0] <= (c.issue ?? c.fin)); c.perdues = c.n0 - c.bas; c.stock = r1(c.s0 - c.basS); for (const k of ['n0', 'bas', 's0', 'basS', 'lame', 'fin']) delete c[k]; }
   const but = p.but ?? 100, n = r.n ?? [0, 0];
   return { place, joueur, jeu, graine, gagne: r.stock >= but && Math.min(...n) >= 60 ? 1 : 0, stock: r1(r.stock), n: n.map(r1), tic: r.tic, prises: r.prises, corps: r.corps, coupes, approches: globalThis.T34?.approches ?? [], raids: r.raids, ruptures: Object.fromEntries(Object.entries(ruptures).map(([k, v]) => [k, v.slice(0, 2)])), couds: r.couds, ...(r.regard === undefined ? {} : { regard: r.regard }), enDeux, seconds, fil, empreinte: r.empreinte };
