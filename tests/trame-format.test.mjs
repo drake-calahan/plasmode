@@ -92,7 +92,7 @@ function comparer(lignes, W, H, titres) {
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46 || n === 47 || n === 48 || n === 50 || n === 51 || n === 53 || n === 56, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45, 46 ou 47 (acte II), 48, 50, 51, 53 ou 56 (S1), pas ${n}`); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
   // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
   assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46 || n === 47 || n === 48 || n === 50 || n === 51 || n === 53 || n === 56 || n === 57 || n === 58 || n === 59 || n === 60 || n === 61 || n === 62, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45, 46 ou 47 (acte II), 48, 50, 51, 53, 56, 57, 58, 59, 60, 61 ou 62 (S1), pas ${n}`);
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.champs.length, 46); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.champs.length, 47); »
@@ -104,7 +104,7 @@ function comparer(lignes, W, H, titres) {
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.champs.length, 56); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
   // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
   assert.equal(d.champs.length, 62);
   let fin = 0;
   for (let k = 0; k < n; k++) {
@@ -118,7 +118,7 @@ function comparer(lignes, W, H, titres) {
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(l.numero, k < 47 ? k + 1 : [50, 48, 49, 51, 52, 53, 54, 55, 56][k - 47], `${nom} : numéro`); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
     // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
     assert.equal(l.numero, k < 47 ? k + 1 : [50, 48, 49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 57, 61, 63][k - 47], `${nom} : numéro`);
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(c.numero, k + 1, `${nom} : numéro`); »
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(c.numero, k < 47 ? k + 1 : 50, `${nom} : numéro`); »
@@ -129,7 +129,7 @@ function comparer(lignes, W, H, titres) {
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(c.numero, k < 47 ? k + 1 : [50, 48, 49, 51, 52, 53, 54, 55, 56][k - 47], `${nom} : numéro`); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
     // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
     assert.equal(c.numero, k < 47 ? k + 1 : [50, 48, 49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 57, 61, 63][k - 47], `${nom} : numéro`);
     if (titres) assert.equal(c.titre, l.champ, `${nom} : titre`);
     assert.equal(c.decalage, l.decalage[0] + l.decalage[1] * N, `${nom} : décalage`);
@@ -174,7 +174,7 @@ function comparer(lignes, W, H, titres) {
   else if (n === 56) assert.equal(fin, 18700 + 79 * N, `maille ${W} × ${H} : le champ 56 finit à 79·N + 18 700, où commence le champ 58`);
   else if (n === 57) assert.equal(fin, 18980 + 79 * N, `maille ${W} × ${H} : le champ 58 finit à 79·N + 18 980, où commence le champ 59`);
   // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
   else if (n === 58) assert.equal(fin, 19412 + 79 * N, `maille ${W} × ${H} : le champ 59 finit à 79·N + 19 412, où commence le champ 60`);
   else if (n === 59) assert.equal(fin, 20012 + 79 * N, `maille ${W} × ${H} : le champ 60 finit à 79·N + 20 012, où commence le champ 57`);
   else if (n === 60) assert.equal(fin, 20112 + 80 * N, `maille ${W} × ${H} : le champ 57 finit à 80·N + 20 112, où commence le champ 61`);
@@ -216,8 +216,8 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18700, `maille ${W} × ${H} : 79·N + 18 700 octets`); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
     // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
-    assert.equal(d.taille, 80 * N + 20324, `maille ${W} × ${H} : 80·N + 20 324 octets`);
+    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
+    assert.equal(d.taille, 80 * N + 20328, `maille ${W} × ${H} : 80·N + 20 328 octets`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.disposition(104, 104).champs[35].decalage, 695220, 'Éveil : 695 220 octets pour les champs du J2'); »
@@ -236,8 +236,8 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 873164, 'Éveil : 873 164 octets'); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
   // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
-  assert.equal(F.tailleTrame(104, 104), 885604, 'Éveil : 885 604 octets');
+  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
+  assert.equal(F.tailleTrame(104, 104), 885608, 'Éveil : 885 608 octets');
   // La lecture du tableau elle-même : une expression mal écrite est refusée, pas lue de travers.
   assert.deepEqual(expression('1 236 + 55N'), [1236, 55]);
   assert.deepEqual(expression('N'), [0, 1]);
@@ -282,9 +282,9 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets ; (décision 230 a, lot T3-1) le champ 60, 79·N + 20 012 octets
     ordres: ['Int32', 6, 17], echeances: ['Int32', 8, 6], budget: ['Float32', 1, 8], vivres: ['Int32', 1, 6], chemins: ['Int32', 4, 9], porteeLame: ['Uint8', N, 1], coups: ['Int32', 1, 9], comptes: ['Float32', 1, 44], cheminsPoussee: ['Int32', 2, 30],
     // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
     seconds: ['Int32', 8, 8], presse: ['Int32', 1, 6], passages: ['Int32', 6, 18], trajets: ['Int32', 5, 30], repas: ['Uint8', N, 1], repasFlocons: ['Int32', 8, 3], repasPhrase: ['Int32', 1, 1], traitsAnnonces: ['Float32', 4, 6],
-    tauxHate: ['Int32', 1, 1], refusPoussees: ['Int32', 6, 2], plaiesTouchees: ['Int32', 16, 1],
+    tauxHate: ['Int32', 1, 2], refusPoussees: ['Int32', 6, 2], plaiesTouchees: ['Int32', 16, 1],
   };
   assert.deepEqual(Object.keys(d.parties), Object.keys(attendu), 'les parties, dans l\'ordre de la trame');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
@@ -311,7 +311,7 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « 'autodigestion', 'voies', 'ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee']); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
     // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
     'autodigestion', 'voies', 'ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'passages', 'trajets', 'repas', 'traitsAnnonces', 'hater']);
   assert.equal(d.parties.resteSol.decalage, 20 + 51 * N, 'resteSol suit les N octets de revele');
   assert.equal(d.parties.delieX.decalage, 1736 + 55 * N);

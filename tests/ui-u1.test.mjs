@@ -258,8 +258,8 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 873164, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53), puis + 36 (champ 54), puis + 176 (champ 55), puis + 240 (champ 56)'); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
   // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
-  assert.equal(F.tailleTrame(104, 104), 885604, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53), puis + 36 (champ 54), puis + 176 (champ 55), puis + 240 (champ 56), puis + 432 (champ 59), et enfin + 116 (champ 63)');
+  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
+  assert.equal(F.tailleTrame(104, 104), 885608, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53), puis + 36 (champ 54), puis + 176 (champ 55), puis + 240 (champ 56), puis + 432 (champ 59), et enfin + 116 (champ 63)');
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031136); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031544); »
@@ -270,8 +270,8 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1045384); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
   // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
-  assert.equal(F.tailleTrame(114, 114), 1060004);
+  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
+  assert.equal(F.tailleTrame(114, 114), 1060008);
   const ob = (nom, tic, journal) => [...vueDuLieu(nom, tic, journal).objectif];
   assert.deepEqual(ob('detour', 1).slice(4), [3, 0], 'Le détour : le flocon riche, gisement 3 ; aucun prélèvement passé');
   assert.deepEqual(ob('lampe', 1).slice(4), [3, -1], 'La lampe : tenir le gisement 3 ; pas de prélèvement');

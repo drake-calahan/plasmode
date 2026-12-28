@@ -122,8 +122,8 @@ test('fabrique : les octets sont aux décalages du § 3.5 (relus sans le lecteur
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(t.byteLength, 79 * n + 18700, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412 ; à I2b : 78·N + 17 424 ; au lot U1a : 78·N + 17 432 ; au lot V1 : 78·N + 17 448 ; au lot S1-1a : 78·N + 17 856 ; au lot S1-1c : 78·N + 18 080 ; à la décision 162 : 78·N + 18 104 ; à la décision 172 : 79·N + 18 248 ; à la réunion de T2b : 79·N + 18 700'); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
   // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
-  assert.equal(t.byteLength, 80 * n + 20324, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412 ; à I2b : 78·N + 17 424 ; au lot U1a : 78·N + 17 432 ; au lot V1 : 78·N + 17 448 ; au lot S1-1a : 78·N + 17 856 ; au lot S1-1c : 78·N + 18 080 ; à la décision 162 : 78·N + 18 104 ; à la décision 172 : 79·N + 18 248 ; à la réunion de T2b : 79·N + 18 700 ; avec le champ 59 : 79·N + 19 412 ; à la décision 266 : 80·N + 20 324');
+  // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
+  assert.equal(t.byteLength, 80 * n + 20328, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412 ; à I2b : 78·N + 17 424 ; au lot U1a : 78·N + 17 432 ; au lot V1 : 78·N + 17 448 ; au lot S1-1a : 78·N + 17 856 ; au lot S1-1c : 78·N + 18 080 ; à la décision 162 : 78·N + 18 104 ; à la décision 172 : 79·N + 18 248 ; à la réunion de T2b : 79·N + 18 700 ; avec le champ 59 : 79·N + 19 412 ; à la décision 266 : 80·N + 20 328');
   assert.deepEqual([0, 4, 8, 12, 16].map(a => o.getUint32(a, true)), [125, 2, W, H, 10]);
   const i = id(2, 3);
   assert.equal(o.getFloat32(20 + 16 * i + 4, true), f32(0.5 + 2 / 16), 'sat de (2, 3)');
@@ -204,7 +204,7 @@ test('lecteur : une vue par tampon, trois au plus, recâblée sur son tampon', (
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « 'autodigestion', 'voies', 'ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee'], »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
     // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
-    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 324 octets
+    // à la décision 266 (c) (lot T2b-22), le champ 63 suit le champ 61 : 62 champs, 80·N + 20 328 octets
     'autodigestion', 'voies', 'ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages', 'trajets', 'repas', 'repasFlocons', 'repasPhrase', 'traitsAnnonces', 'tauxHate', 'refusPoussees', 'plaiesTouchees'],
     'les champs de la vue (§ 3.7 du J1, § 3.5 du J2, § 5.4 de la partie 1 du J3, § 3.1 du J3), et N');
   const n = 24, longueurs = { cellules: 4 * n, proprio: n, structure: n, veines: 8 * n, revele: n, resteSol: n, gisements: 224, taches: 160,

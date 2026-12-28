@@ -44,12 +44,12 @@ const dit = (v, r) => Array.from(v.refusPoussees.subarray(r * F.PD_LARGEUR, (r +
 function reponse(m, n) { m.evenements.length = 0; m.executeurs.pousser(m, { type: 'pousser', org: 1, epingle: n }); const e = m.evenements[0]; return e.type === 'refus' ? [e.code, e.detail ?? 0] : [0, e.cellules]; }
 const plaie = (monde, ...c) => { monde.travail.coupees.set(c); cicatriser(monde, c.length); };
 
-test('266 (c) : le champ 63 suit les autres, 116 octets : le taux de [Hâter], six réponses de la règle, une case par plaie ; trame.md le dit', () => {
+test('266 (c) : le champ 63 suit les autres, 120 octets : les deux taux de [Hâter], six réponses de la règle, une case par plaie ; trame.md le dit', () => {
   const N = 104 * 104, d = F.disposition(104, 104), c = d.champs.find(x => x.numero === 63), p = d.parties;
-  assert.equal(c.nom, 'hater'); assert.equal(c.longueur, 116);
-  assert.deepEqual(['tauxHate', 'refusPoussees', 'plaiesTouchees'].map(k => [p[k].type, p[k].lignes, p[k].largeur]), [['Int32', 1, 1], ['Int32', 6, 2], ['Int32', 16, 1]]);
-  assert.equal(F.tailleTrame(104, 104), d.taille); assert.equal(d.taille, 80 * N + 20324);
-  const md = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['| 63 | ', '`tauxHate`', '`refusPoussees`', '`plaiesTouchees`', '80·N + 20 324 octets']) assert.ok(md.includes(mot), mot);
+  assert.equal(c.nom, 'hater'); assert.equal(c.longueur, 120);
+  assert.deepEqual(['tauxHate', 'refusPoussees', 'plaiesTouchees'].map(k => [p[k].type, p[k].lignes, p[k].largeur]), [['Int32', 1, 2], ['Int32', 6, 2], ['Int32', 16, 1]]);
+  assert.equal(F.tailleTrame(104, 104), d.taille); assert.equal(d.taille, 80 * N + 20328);
+  const md = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['| 63 | ', '`tauxHate`', '`refusPoussees`', '`plaiesTouchees`', '80·N + 20 328 octets']) assert.ok(md.includes(mot), mot);
 });
 
 test('266 (c) : par épingle, la réponse de la règle à une Poussée : ses cellules, ou sa raison et ce qui bouche', () => {
@@ -91,12 +91,13 @@ test('266 (c) : dans une vraie partie, la trame dit à chaque tic ce que la règ
   assert.equal(empreintePartie(P), empreintePartie(Q));
 });
 
-test('266 (a) : le taux du lieu, et par plaie du champ 28 une case qui la touche : celle que [Hâter] prendra ; −1 si ton corps ne la touche pas', () => {
+test('266 (a) et 270 (a) : les taux du lieu, l\'Appel puis la plaie, et par plaie du champ 28 une case qui la touche : celle que [Hâter] prendra ; −1 si ton corps ne la touche pas', () => {
   const s = scene({ tresor: 40 }), m = s.monde; plaie(m, ix(15, 20)); plaie(m, ix(35, 20)); const v = s.lire(), C = v.mercisCicatrices, rang = x => Array.from({ length: F.CI_LIGNES }, (_, r) => r).find(r => C[(F.CI_PREMIERE + r) * F.MC_LARGEUR] === x);
-  assert.equal(v.tauxHate[0], 75); const i = v.plaiesTouchees[rang(15)]; assert.ok(i > 0); assert.equal(m.cicatrice[i], 360); assert.ok(m.voisin.some(d => m.proprio[i + d] === 1)); assert.equal(v.plaiesTouchees[rang(35)], -1);
+  assert.deepEqual([v.tauxHate[F.TH_APPEL], v.tauxHate[F.TH_PLAIE]], [75, 75], 'sans prix à elle, celui de l\'Appel'); const i = v.plaiesTouchees[rang(15)]; assert.ok(i > 0); assert.equal(m.cicatrice[i], 360); assert.ok(m.voisin.some(d => m.proprio[i + d] === 1)); assert.equal(v.plaiesTouchees[rang(35)], -1);
   assert.equal(v.plaiesTouchees.filter(x => x >= 0).length, 1);
   m.evenements.length = 0; m.executeurs.hater(m, { type: 'hater', org: 1, x: i % W, y: Math.floor(i / W) }); assert.equal(m.evenements[0].type, 'hate'); assert.equal(m.evenements[0].tics, 360);
-  const ferme = scene(); delete ferme.monde.etatJ2.lieu.hater; plaie(ferme.monde, ix(15, 20)); const w = ferme.lire(); assert.equal(w.tauxHate[0], 0); assert.ok(w.plaiesTouchees.every(x => x === -1), 'un lieu sans [Hâter] ne montre rien à toucher');
+  const cher = scene(); cher.monde.etatJ2.lieu.haterPlaie = 125; assert.deepEqual(Array.from(cher.lire().tauxHate), [75, 125]);
+  const ferme = scene(); delete ferme.monde.etatJ2.lieu.hater; plaie(ferme.monde, ix(15, 20)); const w = ferme.lire(); assert.deepEqual(Array.from(w.tauxHate), [0, 0]); assert.ok(w.plaiesTouchees.every(x => x === -1), 'un lieu sans [Hâter] ne montre rien à toucher');
 });
 
 // La réponse se redit deux fois par seconde : ses deux recherches coûtaient plus d'un tic entier de la partie. L'oracle est le calcul entier, sans rien garder ni arrêter.

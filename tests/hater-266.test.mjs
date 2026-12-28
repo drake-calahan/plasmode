@@ -139,6 +139,20 @@ test('266 : ce qui n\'a pas de compte à rebours, ou n\'est pas à toi, se refus
   }
 });
 
+// (décision 270 a, § 0.152) les plaies prenaient 98 [Hâter] sur 100, au prix d'un Appel : leur prix se règle à part
+test('270 (a) : une plaie a son prix à elle, `haterPlaie`, et l\'Appel garde le sien ; sans cette donnée, elle se paie comme lui', () => {
+  for (const [haterPlaie, prix, part] of [[undefined, 27, 200], [100, 36, 150], [125, 45, 120]]) {
+    const s = scene({ tresor: 60 }), m = s.monde, L = m.etatJ2.lieu; if (haterPlaie !== undefined) L.haterPlaie = haterPlaie; bloquer(s, 1, 180); plaie(s, ix(15, 20));
+    exec(s, { jeton: 1 }); assert.deepEqual(hates(s), [{ org: 1, sorte: 3, tics: 180, prix: 14 }], 'l\'Appel');
+    exec(s, { x: 15, y: 20 }); assert.deepEqual(hates(s), [{ org: 1, sorte: 9, tics: 360, prix }]); pres(s.T(), 60 - 14 - prix); assert.equal(m.cicatrice[ix(15, 20)], 0);
+    const p = scene({ tresor: 15 }); if (haterPlaie !== undefined) p.monde.etatJ2.lieu.haterPlaie = haterPlaie; plaie(p, ix(15, 20)); exec(p, { x: 15, y: 20 }); assert.deepEqual(hates(p), [{ org: 1, sorte: 9, tics: part, prix: 15 }], 'une part');
+  }
+  const d = lireLieu('contact'), m = chargerLieu({ ...d, haterPlaie: 125 }, { graine: 1 }); assert.deepEqual([m.etatJ2.lieu.hater, m.etatJ2.lieu.haterPlaie], [75, 125]);
+  for (const v of [1, 100, 1000]) assert.equal(verifierLieu({ ...d, haterPlaie: v }), true, String(v));
+  for (const v of [0, -1, 7.5, 1001, '75', null]) assert.throws(() => verifierLieu({ ...d, haterPlaie: v }), /haterPlaie/, String(v));
+  const { hater, haterPlaie, ...sans } = d; assert.throws(() => verifierLieu({ ...sans, haterPlaie: 100 }), /haterPlaie/, 'sans [Hâter], aucun prix de plaie');
+});
+
 test('266 : le Trésor qui paie est celui que l\'écran montre, celui de ton premier cœur', () => {
   const s = scene({ tresor: 15 }); bloquer(s, 1, 60); s.a.etat.coeurs.push({ ...JSON.parse(JSON.stringify(s.a.etat.coeurs[0])), cellule: ix(11, 20), tresor: [9, 0, 0] });
   exec(s, { jeton: 1 }); pres(s.a.etat.coeurs[0].tresor[0], 10); pres(s.a.etat.coeurs[1].tresor[0], 9);
