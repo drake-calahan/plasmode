@@ -40,7 +40,7 @@ const MUTATIONS = [
   ['A21', 'l\'annonce se montre au bout du trait, comme avant', PO, '(seTranche(monde, org, l) ? org.etatJ2.coupe.porteuse : ', '(false ? 0 : ', regle],
   ['A22', 'arrêtée par ton cœur après avoir coupé, elle se dit tombée', RI, 'if (e.type === \'coupe\' && e.attaquant === o && e.cellules > 0) return false; ', '', regle],
   ['A23', 'arrêtée par ton cœur sans rien prendre, elle se dit partie', RI, 'e.attaquant === o && e.cellules > 0)', 'e.attaquant === o)', regle],
-  ['B2', 'la coupe contre une autre souche se tranche', PA, '&& cible === -JOUEUR;', '&& cible < 0;', ecran],
+  ['B2', 'la coupe contre une autre souche se tranche', 'src/interface/vue-ecran.js', '&& cible === -JOUEUR;', '&& cible < 0;', ecran],
   ['B3', 'un seul trait essayé, droit en travers', PA, 'const INCLINAISONS = Object.freeze([0, 1, -1, 2, -2, 3, -3, 4]);', 'const INCLINAISONS = Object.freeze([0]);', ecran],
   ['B4', 'son cœur n\'arrête rien', OF, '(surLaLame(c, x, y) ? Math.min(t, projection(c, x, y)) : t)', 't', ecran],
   ['B5', 'le trait n\'est pas essayé dans l\'autre sens', PA, '    for (const q of [c, retourne(c)]) {\n', '    for (const q of [c]) {\n', ecran],

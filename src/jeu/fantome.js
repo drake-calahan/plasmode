@@ -708,8 +708,8 @@ export function ecrireFantome(P, F) {
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir, (T2b-1b, 5) rendre : connus dès le lancement
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
-    if (F.acteCout > 0) a[6] = F.acteCout;
     if (F.gainSu) { a[5] |= RENDRE_SU; a[6] = Math.round(1000 * F.gain); }   // (T3-3)
+    if (F.acteCout > 0) a[6] = F.acteCout;
   } else if (F.refus !== 0) {
     // (décision 155 d) le refus qu'aurait un acte de l'acte I (Morsure, Poussée, Rétracter, Trancher, Dévorer, Épargner) : l'aperçu
     // ne le chiffre pas, il le dit (controle.js). (260 a, 5) Une coupe arrêtée au cœur avant toute cellule aussi ; celle qui a coupé n'en a plus.
