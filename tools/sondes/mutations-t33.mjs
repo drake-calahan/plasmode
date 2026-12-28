@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const FA = 'src/jeu/fantome.js', HU = 'src/interface/hud.js', TX = 'src/interface/textes/ordres.js', CD = 'src/interface/compte-dedale.js', FI = 'src/interface/textes/fins.js', EC = 'src/interface/ecran-j2.js',
-  suite = ['tests/suite-rendre-t33.test.mjs'], fin = ['tests/fin-dedale-t33.test.mjs'], objectif = ['tests/allure-t31.test.mjs'],
+  suite = ['tests/suite-rendre-t33.test.mjs'], fin = ['tests/fin-dedale-t33.test.mjs'], verite = ['tests/verite-t35.test.mjs'],
   LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js', carte = ['tests/carte-fin-t33.test.mjs'], pause = ['tests/pause-t33.test.mjs'], CA = 'src/interface/calme.js', CT = 'src/interface/controle.js', calme = ['tests/calme-t33.test.mjs'],
   CN = 'src/interface/carnet.js', SI = 'src/interface/signes.js', GA = 'src/interface/gain.js', RE = 'src/interface/reperes.js', PG = 'src/jeu/page.js', suivi = ['tests/conseil-suivi-t33.test.mjs'], noms = ['tests/noms-flocon-t33.test.mjs'], TR = 'src/interface/textes/ressenti.js', second = ['tests/apercu-second-t33.test.mjs'];
 const MUTATIONS = [
@@ -46,7 +46,7 @@ const MUTATIONS = [
   ['C10', 'le plus long, pas le plus coûteux', CD, 'c.lent * COURT - c.pasLents]', 'c.lent * COURT]', fin],
   ['C11', 'jamais envoyé, lu comme trop tard', CD, 'if (c.ordre < 0) return \'jamais\';', '', fin],
   ['C12', 'arrêté en route, lu comme parti trop tard', CD, '(2 * c.ordre >= c.sans ? \'tard\' : \'sans\')', '\'tard\'', fin],
-  ['C13', 'le Trésor vide passe pour le bras', CD, 'if (a === A.vide) c.parVide += dt; else c.parBras += dt;', 'c.parBras += dt;', fin],
+  ['C13', 'le Trésor vide passe pour le bras', CD, 'if (a === A.vide) c.parVide += dt; else if (a === A.tenir)', 'if (a === A.tenir)', fin],
   ['C14', 'ce qui le ralentissait : le premier, pas le plus fréquent', CD, 'if (vus[k] > plus) {', 'if (vus[k] > 0) {', fin],
   ['C15', 'ton bras n\'est cru que s\'il arrive au moment même', CD, 'REVIENT = 10 * POULS;', 'REVIENT = 0;', fin],
   ['C16', 'ton bras arrivé il y a longtemps est donné pour la cause', CD, 'REVIENT = 10 * POULS;', 'REVIENT = 60 * POULS;', fin],
@@ -69,9 +69,10 @@ const MUTATIONS = [
   ['L8', 'à l\'arrêt, une allure quand même', FI, 'd.avant < ARRET ?', 'd.avant < 0 ?', fin],
   ['L9', 'une ligne se coupe entre un nombre et son mot', FI, 'dedaleEnMots(cause, suivi).map(sansCoupe);', 'dedaleEnMots(cause, suivi);', fin],
   // G : [Garde Forte] dans l'Objectif déplié
-  ['G1', 'le remède, même quand la Garde est Forte', HU, 'return gardeForte(vue) ? PANNEAU_SORTIE.allures[a] : a === ALLURES.bras', 'return a === ALLURES.bras', objectif],
-  ['G2', 'le remède sans prix dit avant que ton bras soit au bout', HU, ' : sortie.tenu ? REMEDES[a] : PANNEAU_SORTIE.allures[a];', ' : REMEDES[a];', objectif],
-  ['G3', 'ton bras pousse encore : le remède ne se dit pas', HU, 'a === ALLURES.bras ? REMEDES[a] : sortie.tenu', 'sortie.tenu', objectif],
+  // (refondues, décision 254 c, 2, lot T3-5 : le conseil a son chiffre, sa ligne et son bouton) mêmes trois fautes, dans conseilSortie ; formes d'avant sur REMEDES
+  ['G1', 'le conseil, même quand la Garde est Forte', HU, '!(sortie.garde > 0) || gardeForte(vue) ||', '!(sortie.garde > 0) ||', verite],
+  ['G2', 'le conseil sans prix dit avant que ton bras soit au bout', HU, 'a === ALLURES.bras || (lent && sortie.tenu) ?', 'a === ALLURES.bras || lent ?', verite],
+  ['G3', 'ton bras pousse encore : le conseil ne se dit pas', HU, 'a === ALLURES.bras || (lent && sortie.tenu) ?', 'lent && sortie.tenu ?', verite],
   // E : la carte de fin, dans l'ordre
   ['E1', 'tout a le même poids : pas de première ligne', FI, "genre: k === 0 ? 'premiere' : 'cause'", "genre: 'cause'", carte],
   ['E2', 'le geste dans l\'ordre où il vient, avant la cause', FI, 'return [...causes.map((texte, k) => ({ genre: k === 0 ? \'premiere\' : \'cause\', texte })), ...gestes.map(texte => ({ genre: \'geste\', texte })),', 'return [...gestes.map(texte => ({ genre: \'geste\', texte })), ...causes.map((texte, k) => ({ genre: k === 0 ? \'premiere\' : \'cause\', texte })),', carte],

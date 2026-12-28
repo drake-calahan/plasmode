@@ -299,7 +299,9 @@ sont ni servies, ni candidates à l'élection, ni prêtes à bourgeonner. Option
   `org.etat.phiMoy`). Riche, le front est large ; pauvre, seules les meilleures pointes avancent
   (`tests/regles.test.mjs`).
 - Une pointe dirigée (`front` = 1, `dirige` = 1) est servie si sa note ≥ S et φ > `phiPointe` : appétit a₀ = `gPointe`,
-  seuil p = `phiPointe`.
+  seuil p = `phiPointe`. Sous Garde Forte (`phiCoeur` ≤ 0,45), une pointe qui va à une épingle Tenir (`epingleDe`, service
+  relatif) prend `phiCoeur` pour seuil au lieu de `phiPointe` : elle partage avec le cœur, qu'elle précédait (décision 259 du
+  jalon 3 ; `tests/partage-t35.test.mjs`).
 - Une pointe non dirigée avec φ > `phiExploratrice` est servie si elle a été élue au tic précédent (`elu` = 1) :
   a₀ = `gExploratrice`, p = `phiExploratrice`. Elle est aussi candidate à l'élection de ce tic, avec sa note augmentée de
   `wJeune`·(1 − âge / `ageJeune`) si son âge (tics depuis sa naissance) est inférieur à `ageJeune`. Dans chaque bloc d'au
@@ -799,6 +801,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
 - **Déplacer le cœur** (`avancerDeplacements`, au tic de reste 9 modulo 10, avant la migration de faim ; J3-83 ; commande `deplacerCoeur`, § 4) : un pas
   par seconde vers la cible, par un plus court chemin de son corps, `PRIX_PAS_COEUR` = 2 S par pas pris, brûlés de son trésor ; sous 2 S le pas attend.
   L'ordre finit quand la cible est atteinte, quitte le corps ou s'en trouve coupée.
+  **Le dernier pas** (décision 261 a du J3, lot T3-5 ; `butDuCoeur`, `dehorsDuCorps`) : envoyé hors de son corps, le cœur du joueur va à la cellule de ce corps la plus proche de l'endroit demandé par le sol (décision 230), et
+  n'attend que s'il y est. Là où l'objectif est de sortir le premier cœur d'un disque (`sortie`, Le dédale), ce cœur envoyé dehors prend avant tout une cellule de son corps déjà dehors, la plus proche de lui par ce corps,
+  puis d'indice le plus petit : elle peut être aussi loin que lui de l'endroit demandé, ou un pas plus loin, et il attendait là, à un pas de la sortie. Ailleurs, et pour un autre cœur, rien ne change.
   **Affamé, il va où on lui dit, gratuitement** (décision 164 g du J3, tâche S1-2a3 ; `pasGratuit`) : pour le joueur, là où la marche de faim est
   ouverte (pas de `coeurFixe`), tant que ce cœur a faim (3 pouls, la condition même de la marche), ses pas ordonnés ne coûtent rien, trésor vide ou
   non, et vont au rythme de cette marche : un pas aux tics de reste `pasFaim` − 1. Dès qu'il n'a plus faim, le prix et le pas par seconde reviennent.

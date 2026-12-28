@@ -99,14 +99,14 @@ function apercu(rendues, { plus = {}, c = { type: 'rendre', x: 64, y: 60 }, S = 
 
 test('257 (b) : l\'aperçu dit combien, de quel côté de ton cœur, le S et où il va : à droite, à gauche, au-dessus, au-dessous, des deux côtés', () => {
   const bras = BRAS.filter(c => c[1] >= 60), ligne = (r, o) => apercu(r, o).lignes[0];
-  assert.equal(ligne(bras), 'Rétracter : 11 cellules au-dessous de ton cœur rendent 11 S à ton corps en 18 s');
+  assert.equal(ligne(bras), 'Rétracter : 11 cellules au-dessous de ton cœur, 11 S reviennent dans ton corps en 18 s');   // (réuni avec T3-5, 254 c 4 : « reviennent dans ton corps ». Forme d'avant : « … rendent 11 S à ton corps en 18 s »)
   const croix = [...goutte(52, 52), ...segment(30, 52, 49, 52), ...segment(55, 52, 74, 52), ...segment(52, 30, 52, 49), ...segment(52, 55, 52, 74)], de = r => ligne(r, { corps: croix });
-  for (const [r, cote] of [[segment(60, 52, 74, 52), 'à droite de ton cœur'], [segment(30, 52, 40, 52), 'à gauche de ton cœur'], [segment(52, 30, 52, 40), 'au-dessus de ton cœur'], [segment(52, 60, 52, 74), 'au-dessous de ton cœur'], [[...segment(30, 52, 40, 52), ...segment(64, 52, 74, 52)], 'des deux côtés de ton cœur']]) assert.equal(de(r), `Rétracter : ${r.length} cellules ${cote} rendent 11 S à ton corps en 18 s`);
+  for (const [r, cote] of [[segment(60, 52, 74, 52), 'à droite de ton cœur'], [segment(30, 52, 40, 52), 'à gauche de ton cœur'], [segment(52, 30, 52, 40), 'au-dessus de ton cœur'], [segment(52, 60, 52, 74), 'au-dessous de ton cœur'], [[...segment(30, 52, 40, 52), ...segment(64, 52, 74, 52)], 'des deux côtés de ton cœur']]) assert.equal(de(r), `Rétracter : ${r.length} cellules ${cote}, 11 S reviennent dans ton corps en 18 s`);
   for (const l of apercu(bras).lignes) conforme(l);
 });
 
 test('257 (b) : un retrait qui emporte le tronc le dit en premier', () => {
-  const petit = [51, 52, 53].flatMap(x => segment(x, 51, x, 53)), tout = [...segment(55, 52, 74, 52), ...BRAS], corps = [...petit, [54, 52], ...tout], a = apercu(tout, { S: 24, corps }); assert.equal(a.lignes[0], `Tout ton corps, sauf le cœur : ${tout.length} cellules rendent 24 S à ton corps en 18 s`); conforme(a.lignes[0]);
+  const petit = [51, 52, 53].flatMap(x => segment(x, 51, x, 53)), tout = [...segment(55, 52, 74, 52), ...BRAS], corps = [...petit, [54, 52], ...tout], a = apercu(tout, { S: 24, corps }); assert.equal(a.lignes[0], `Tout ton corps, sauf le cœur : ${tout.length} cellules, 24 S reviennent dans ton corps en 18 s`); conforme(a.lignes[0]);
   // la feuille aussi, avant tout aperçu
   const b = banc({ monde: monde({ corps }) }); b.clic([62, 52]); assert.match(b.dit(), /^Ton bras, d'ici au bout : 31 cellules/); const c = banc({ monde: monde({ corps, coeurs: [{ x: 53, y: 52 }] }) }); c.clic([56, 52]); assert.match(c.dit(), /^Tout ton corps, sauf le cœur : 37 cellules/);
 });

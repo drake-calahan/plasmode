@@ -91,7 +91,7 @@ export function texteJalon(rang, cause) {
 /** (161 h, 168 e) Les propositions de l'écran : le problème, puis l'ordre, par ligne de la table de propositions.js. Mot pour mot ceux des décisions. */
 export const TEXTES_PROPOSITIONS = Object.freeze({
   mordre: I('Ton corps la touche : mords maintenant'), relier: prix('Le scalpel va couper ce bras : relie-le à l\'autre'),
-  route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'), lame: prix('Coupe ici : son cœur ne mangera plus'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
+  route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'), lame: prix('Coupe ici : son cœur ne mangera plus'), arrete: I('Ton cœur s\'arrête ici'), attend: prix('Ton cœur attend ton corps : appelle-le ici'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
 });
 const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
 /** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */
@@ -121,12 +121,13 @@ export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
 /**
  * (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend ; (T3-2) `cote` : la forme touchée va des deux côtés de ton cœur, un seul se rend.
  * Forme d'avant : « Rétracter · Pertes : 3 S de plus », puis « 22 cellules rendent 18 S en 18 s » ; ces 3 S sont la chair qui brûle au premier pouls de la fonte, déjà ôtée des 18.
+ * (Décision 254 c, 4, lot T3-5) Où va ce S : dans ton corps, qui le boit ; ton Trésor n'en voit presque rien en 18 s (docs/v2/s1/lot-t3-5.md, § 4). Forme d'avant : « 26 cellules te rendent 11 S en 18 s ».
  */
-// (Décisions 254 b 3 et 257 b) `cote` (retrait.js) : de quel côté de ton cœur, toujours, et où va le S ; un retrait qui emporte tout le dit en premier. Forme d'avant : « Rétracter : 26 cellules te rendent 11 S en 18 s », et
+// (Décisions 254 b 3 et 257 b) `cote` (retrait.js) : de quel côté de ton cœur, toujours ; un retrait qui emporte tout le dit en premier. Forme d'avant : « Rétracter : 26 cellules te rendent 11 S en 18 s », et
 // « , de ce côté de ton cœur » quand un seul côté d'une forme partait
 const COTES = Object.freeze({ '': '', droite: ' à droite de ton cœur', gauche: ' à gauche de ton cœur', haut: ' au-dessus de ton cœur', bas: ' au-dessous de ton cœur', deux: ' des deux côtés de ton cœur', tout: '' });
 export const TOUT_TON_CORPS = 'Tout ton corps, sauf le cœur';
-export const effetRetracter = (n, s, cote = '') => I(`${cote === 'tout' ? TOUT_TON_CORPS : 'Rétracter'} : ${cellules(n)}${COTES[cote]} rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S à ton corps en 18 s`);
+export const effetRetracter = (n, s, cote = '') => I(`${cote === 'tout' ? TOUT_TON_CORPS : 'Rétracter'} : ${cellules(n)}${COTES[cote]}, ${Math.round(s)} S revien${Math.round(s) > 1 ? 'nent' : 't'} dans ton corps en 18 s`);
 const tesAppels = l => (l.length === 1 ? `ton Appel ${l[0]}` : `tes Appels ${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
 /** (257 b) L'Appel qui renverrait ce bras au même endroit, posé encore ; `l` : son numéro sur la carte, ou les leurs. */
 export const renverra = l => I(`${tesAppels(l).replace('t', 'T')} le ${l.length > 1 ? 'renverront : lève-les' : 'renverra : lève-le'} aussi.`);

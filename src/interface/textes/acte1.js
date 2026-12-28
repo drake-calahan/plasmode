@@ -40,7 +40,7 @@ export const BOUTONS = gele({
   appelFlocon: 'Appel au flocon',   // (décision 163 b) un flocon qu'elle couvre
   appelCoeur: 'Appel au cœur',   // (décision 212 a) il suit son cœur
   // (décision 164 b) l'aperçu d'une Morsure que le corps ne peut pas mener d'ici : l'Appel d'abord, la Morsure voulue ensuite
-  appelJusquici: 'Appel jusqu\'ici', mordreQuandMeme: 'Mordre quand même', mordre: 'Mordre',
+  appelJusquici: 'Appel jusqu\'ici', repartir: 'Repartir', appelCorps: 'Appel ici', mordreQuandMeme: 'Mordre quand même', mordre: 'Mordre',
   remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', leverRetracter: 'Lever et rétracter', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
@@ -500,6 +500,9 @@ export const CRAN_EN_COURS = 'en cours';
 export const EFFETS_CURIOSITE = gele(['ne pousse jamais seul', 'suit l\'odeur des flocons', 'explore partout']);
 /** (Décision 243) Ce que fait chaque Garde, dans l'ordre de REGLAGES.garde (Forte, Moyenne, Faible) : les cartes n'en donnaient que le chiffre, et deux joueurs neufs sur trois l'ont trouvée par accident. */
 export const EFFETS_GARDE = gele(['ton cœur d\'abord', 'partage', 'ton corps d\'abord']);
+/** (Décision 259, lot T3-5) Ce que dit Garde Forte tant qu'un Tenir est posé, un ou plusieurs : à elle, leurs pointes et ton cœur puisent au même seuil (transport.js, phiEpingle). Forme d'avant : « ton cœur d'abord », pendant qu'un joueur
+ *  neuf voyait le sien s'arrêter ; Tenir passait avant lui. */
+export const PARTAGE_TENIR = gele(['partage avec ton Tenir', 'partage avec tes Tenir']);
 export const nomCuriosite = k => `Curiosité ${k}`;
 export const detailTissu = tissu => `tissu ${virgule(tissu)} S par pouls`;
 export const detailCuriosite = (tissu, exploratrices) => `${detailTissu(tissu)} · ${Math.round(exploratrices)} cellules en quête`;

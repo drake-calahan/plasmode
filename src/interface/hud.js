@@ -28,7 +28,7 @@ import {
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, LIGNE_LAMPE_OCTANTS, LIGNE_LAMPE_OCTANTS_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, puceDeSouche,
-  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, humeurEpargnee, apresEpargner, rancuneApres, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, EFFETS_GARDE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
+  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, humeurEpargnee, apresEpargner, rancuneApres, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, EFFETS_GARDE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde, PARTAGE_TENIR,
   titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, deSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, SUITE_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
@@ -57,8 +57,8 @@ import { nutrimentsEnJeu, passageDe, suitCoeur, tenirAttire, retenueDe, equilibr
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, LIGNES_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
-  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE, CHOIX_GARDE, GARDE_AU_BOUT } from './textes/acte2.js';
-import { ALLURES } from './allure.js';
+  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE, allureDite, conseilGarde } from './textes/acte2.js';
+import { ALLURES, tenirsPoses } from './allure.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
 import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
@@ -547,7 +547,7 @@ function travailBandeau(b) {
   let t = TRAVAUX_BANDEAU.get(b);
   if (t === undefined) {
     t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''],
-      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', etape: '', temps: '', issue: '', pastilles: { faites: 0, total: 0 }, progres: 0 },
+      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', conseil: '', etape: '', temps: '', issue: '', pastilles: { faites: 0, total: 0 }, progres: 0 },
       economie: { surplus: '', ton: 'attente', addition: '', tresor: null, jauge: 0, appels: '', puces: { delie: null }, stockP: null, pourri: null, plein: null, nutriments: false } };
     TRAVAUX_BANDEAU.set(b, t);
   }
@@ -839,8 +839,8 @@ export function panneauPouls(vue, notions, reglages = null, verrous = null, tenu
     rangees.push({ parametre: 'curiosite', verrou: verrouDe('curiosite'), etat: etatReglage(nomCuriosite(c), mot('curiosite')), crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), court: detailTissu(T[TB_APERCU_CURIOSITE + k]), effet: effetDe('curiosite', k, c, seul ? EFFETS_CURIOSITE[k] : ''), fait: seul ? EFFETS_CURIOSITE[k] : '', etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('garde')) {
-    const c = tenu('garde', T[TB_PHI_COEUR]);
-    rangees.push({ parametre: 'garde', verrou: verrouDe('garde'), etat: etatReglage(nomGarde(c), mot('garde')), crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), bref: nomGardeBref(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), effet: effetDe('garde', k, c, EFFETS_GARDE[k]), fait: EFFETS_GARDE[k], etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    const c = tenu('garde', T[TB_PHI_COEUR]), poses = tenirsPoses(vue), faitDe = k => (k === 0 && poses > 0 ? PARTAGE_TENIR[poses > 1 ? 1 : 0] : EFFETS_GARDE[k]);   // (décision 259) Forte partage avec tes Tenir
+    rangees.push({ parametre: 'garde', verrou: verrouDe('garde'), etat: etatReglage(nomGarde(c), mot('garde')), crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), bref: nomGardeBref(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), effet: effetDe('garde', k, c, faitDe(k)), fait: faitDe(k), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   return { rangees };
 }
@@ -1062,7 +1062,7 @@ function panneauDans(vue, id, p) {
   p.progres = cible > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * O[OB_PROGRES] / cible))) | 0 : 0;
   const reste = O[OB_FIN] >= 0 ? Math.max(0, O[OB_FIN] - vue.tic) : -1;
   p.temps = reste < 0 || id === OBJECTIFS.relie ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
-  p.pastilles.faites = 0; p.pastilles.total = 0; p.etape = ''; p.issue = '';
+  p.pastilles.faites = 0; p.pastilles.total = 0; p.conseil = ''; p.etape = ''; p.issue = '';
   if (id === OBJECTIFS.flocons) {
     const n = Math.round(cible) | 0, k = Math.max(0, Math.min(n, Math.round(O[OB_PROGRES]))) | 0;
     p.but = BUT_FLOCONS(n); p.condition = CONDITION_FLOCONS; p.etape = ETAPE_FLOCONS(k, n);
@@ -1153,20 +1153,24 @@ function panneauStock(vue, ob, p) {
 
 // (sprint S1, lot S1-1d, § 3.5) le panneau Objectif de la sortie du cœur (type 11, champ 44)
 // (décision 230 e) `sortie` : celle de creerSortie (reperes.js), les pas qui restent ; sans elle, ou sans chemin, l'étape se tait
-// (décision 243) `sortie` porte aussi l'allure de ton cœur, dite à la place de la condition dès qu'il a son ordre, et l'heure à laquelle il sort
-const ETAPE_SORTIE = memoire(PANNEAU_SORTIE.etape), COURT_SORTIE = memoire((n, sec, a) => PANNEAU_SORTIE.court(n, 10 * sec) + (a > 0 ? `\n${PANNEAU_SORTIE.alluresCourtes[a]}` : '')), SORTI_DANS = memoire(PANNEAU_SORTIE.sorti);
+// (décision 243) `sortie` porte aussi l'allure de ton cœur, dite à la place de la condition dès qu'il a son ordre. (254 c, 3) Il ne dit plus à quelle heure il sort
+const ETAPE_SORTIE = memoire(PANNEAU_SORTIE.etape), COURT_SORTIE = memoire((n, sec, a, plus) => PANNEAU_SORTIE.court(n, 10 * sec, plus) + (a > 0 ? `\n${PANNEAU_SORTIE.alluresCourtes[a]}` : '')), CONSEIL_SORTIE = memoire((s, va, auBout) => conseilGarde(s, va, auBout === 1));
 /** La Garde de ton cœur est-elle Forte (champ 29) ? */
 export const gardeForte = vue => Math.abs(vue.tableauBord[TB_PHI_COEUR] - RANGEES.garde[0]) < 1e-3;
-// (décision 245 b, lot T3-3) le remède du cœur lent, sous sa cause ; et une fois ton bras à la sortie, où Forte ne coûte plus rien (39 fois sur 39 plus tôt : docs/v2/s1/lot-t3-1.md, § 3), à la seconde de pas près
-function conditionSortie(vue, sortie) {
-  if (!sortie || sortie.pas === 0) return sortie ? '' : PANNEAU_SORTIE.condition;
-  const a = sortie.allure | 0; if (a === 0) return PANNEAU_SORTIE.condition;
-  return gardeForte(vue) ? PANNEAU_SORTIE.allures[a] : a === ALLURES.bras ? REMEDES[a] : sortie.tenu ? REMEDES[a] : PANNEAU_SORTIE.allures[a];
+const conditionSortie = sortie => (!sortie ? PANNEAU_SORTIE.condition : sortie.pas === 0 ? '' : sortie.allure > 0 ? allureDite(sortie.allure, sortie.leve === true) : PANNEAU_SORTIE.condition);
+/**
+ * (Décision 245 b, lot T3-3 ; 254 c, 2, lot T3-5) Le conseil d'un cœur lent, sous sa cause, à l'Objectif et à sa feuille ; '' : aucun. Il se donne quand ton bras prend le sucre, ou quand tout son chemin est tenu et
+ * qu'il ne va pas à un pas par seconde ; et seulement si [Garde Forte] lui promet plus vite (`garde`, allure.js), n'est ni tenue ni déjà choisie (`reglages`). Forme d'avant : sous la même cause, dans la même phrase,
+ * qu'elle change quelque chose ou non, et sans mener à son bouton.
+ */
+function conseilSortie(vue, sortie, reglages) {
+  if (!sortie || !(sortie.pas > 0) || !(sortie.garde > 0) || gardeForte(vue) || (reglages?.garde ?? -1) === RANGEES.garde[0]) return '';
+  const a = sortie.allure, lent = a === ALLURES.vide || a === ALLURES.revient || a === ALLURES.court || a === ALLURES.tenir || a === ALLURES.tenirs;
+  return a === ALLURES.bras || (lent && sortie.tenu) ? CONSEIL_SORTIE(sortie.garde, sortie.va, sortie.tenu ? 1 : 0) : '';
 }
-const REMEDES = PANNEAU_SORTIE.allures.map((t, a) => (a === ALLURES.bras ? `${t}\n${CHOIX_GARDE}` : a === ALLURES.vide || a === ALLURES.revient || a === ALLURES.court ? `${t}\n${GARDE_AU_BOUT}` : t));
-function panneauSortie(vue, p, sortie) {
+function panneauSortie(vue, p, sortie, reglages) {
   const OA = vue.objectifActe, mil = Math.max(0, Math.min(1000, Math.round(OA[OA_PROGRES]))) | 0, reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
-  p.but = PANNEAU_SORTIE.but; p.condition = conditionSortie(vue, sortie); p.etape = sortie && sortie.pas > 0 ? ETAPE_SORTIE(sortie.pas) : ''; p.issue = sortie?.dans >= 0 ? SORTI_DANS(Math.max(1, Math.round(sortie.dans / 10)) | 0) : '';
+  p.but = PANNEAU_SORTIE.but; p.condition = conditionSortie(sortie); p.conseil = conseilSortie(vue, sortie, reglages); p.etape = sortie && sortie.pas > 0 ? ETAPE_SORTIE(sortie.pas, sortie.plus | 0) : ''; p.issue = '';
   p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
   p.pastilles.faites = 0; p.pastilles.total = 0; p.progres = mil;
   return p;
@@ -1174,7 +1178,7 @@ function panneauSortie(vue, p, sortie) {
 /** Sa ligne au téléphone, une fois plié : les pas qui restent et le temps ; sans l'un, l'autre seul. */
 function courtSortie(vue, p, sortie) {
   const fin = vue.objectifActe[OA_FIN];
-  return p.etape === '' || fin < 0 ? p.etape || p.temps : COURT_SORTIE(sortie.pas | 0, Math.floor(Math.max(0, fin - vue.tic) / 10) | 0, sortie.allure | 0);
+  return p.etape === '' || fin < 0 ? p.etape || p.temps : COURT_SORTIE(sortie.pas | 0, Math.floor(Math.max(0, fin - vue.tic) / 10) | 0, sortie.allure | 0, sortie.plus | 0);
 }
 
 // ---------------------------------------------------------------- les feuilles
@@ -1586,7 +1590,7 @@ function contactRivale(vue, org, x, y) {
   return l < 0 ? null : { pression: F[l * CT_LARGEUR + CT_PRESSION], tenue: F[l * CT_LARGEUR + CT_TENUE], ici: false };
 }
 const travailContact = {};
-function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE, causes: retenus = AUCUNE, gain = null, coeurCourt = false, versSortie = null }) {
+function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE, causes: retenus = AUCUNE, gain = null, coeurCourt = false, versSortie = null, reglages = null, verrous = null }) {
   const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
   // (décision 155 d) l'offre lit le même refus que la commande (offre.js) : la décision `nom` est offerte, grisée avec sa cause
   // écrite dans `causes`, ou absente (JAMAIS)
@@ -1790,13 +1794,16 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const C = vue.coeurs, rang = feuille.rang | 0, b = rang * CO_LARGEUR;
       if (!(feuille.rang >= 0 && feuille.rang < CO_LIGNES) || C[b + CO_X] < 0) return null;
       const decisions = ouverte('deplacerCoeur') ? [{ nom: 'deplacerCoeur', texte: BOUTON_DEPLACER }] : [];
+      // (décision 254 c, 2) le conseil de l'Objectif, et son bouton ; sous le verrou de la Garde, grisé avec sa cause
+      const conseil = rang === 0 && ouverte('garde') ? conseilSortie(vue, versSortie, reglages) : '';
+      if (conseil !== '') { const fin = verrous !== null ? verrous.garde : vue.tableauBord[TB_VERROU], tenue = fin > vue.tic; decisions.push({ nom: 'gardeForte', texte: nomGarde(0), ...(tenue ? { inactif: true } : {}) }); if (tenue) causes.push(causeBouton(nomGarde(0), verrouille(Math.max(1, Math.ceil((fin - vue.tic) / 10))))); }
       if (decisions.length === 0 && nutrimentsEnJeu(vue) < 2) return { ...feuilleDe(vue, feuille), decisions };
       const coeur = { rang, tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM] };
       const A = vue.apercuActe;
       const apercu = A !== undefined && A[AA_CODE] === COMMANDES.deplacerCoeur
         ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], duree: A[AA_Y], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
       const etat = feuille.refus === 'horsCorps' ? 'horsCorps' : feuille.cible === 'attente' ? 'attente' : null;
-      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), ordre: ordreDuCoeur(vue, rang), attend: coeurAttendCorps(vue, rang), coupe: coeurCoupe(vue, rang), libres: vue.jetons[JE_LIBRES], etat, allure: rang === 0 && versSortie !== null ? versSortie.allure : 0, forte: gardeForte(vue),
+      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), ordre: ordreDuCoeur(vue, rang), attend: coeurAttendCorps(vue, rang), coupe: coeurCoupe(vue, rang), libres: vue.jetons[JE_LIBRES], etat, allure: rang === 0 && versSortie !== null ? versSortie.allure : 0, leve: versSortie?.leve === true, conseil,
         apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, duree: apercu.duree, cout: apercu.cout, auDela: auDelaApercu(vue, apercu.pas), payes: vue.trajets === undefined ? 0 : vue.trajets[TJ_APERCU * TJ_LARGEUR + TJ_COURUS], court: coeurCourt, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
       return { ...avec(texte, decisions), coeur, apercu, trajet: texte.trajet };
     }
@@ -3126,7 +3133,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // lieu que la trame ne porte pas (lieuEcran.objectif : la lettre, le seuil et le nombre des colonies)
   if (lieuEcran !== null && lieuEcran.objectif && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 7) m.bandeau.panneau = panneauStock(vue, lieuEcran.objectif, travailBandeau(m.bandeau).panneau);
   // (lot S1-1d, § 3.5) Le Dédale à la grammaire d'U1 : son objectif de sortie (type 11) au panneau aussi
-  else if (lieuEcran !== null && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 11) m.bandeau.panneau = panneauSortie(vue, travailBandeau(m.bandeau).panneau, versSortie);
+  else if (lieuEcran !== null && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 11) m.bandeau.panneau = panneauSortie(vue, travailBandeau(m.bandeau).panneau, versSortie, e.reglages);
   m.temps.pause = pause; m.passer = e.passer === true && !pause;   // (T3-3, 242 c)
   const effective = pause ? null : vitesse?.effective ?? null;
   m.temps.vitesse = d.u1 ? VITESSE_U1(vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0)
@@ -3187,6 +3194,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
   const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;
   m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0, datees, m.legende, m.basPris)) : null;
+  if (d.portrait && (m.bulle !== null || e.fantome)) m.etatCorps = null;   // (T3-5, vu à 390 × 844) « Aucun Appel : ton corps attend… » s'écrivait sur la bulle, sa croix, et la première ligne d'un aperçu : une phrase à la fois
   m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
@@ -3302,7 +3310,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   // (lot S1-1d) la lentille Besoins allumée : les chiffres bruts de la rivale
   const besoins = (e.lentille | 0) === LENTILLE_BESOINS;
   const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain };
-  options.versSortie = versSortie;   // (décision 243) l'allure de ton cœur, celle de l'Objectif
+  options.versSortie = versSortie; options.reglages = e.reglages ?? null; options.verrous = e.verrous ?? null;   // (décision 243) l'allure de ton cœur, celle de l'Objectif ; (254 c, 2) la Garde que tu as choisie, et son verrou
   options.coeurCourt = e.coeurCourt === true;   // (décision 230 c) la règle du lieu, de l'état du contrôle
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null, e.reglagesTenus ?? null) : null;
@@ -3389,6 +3397,9 @@ export const STYLE = `
 .hud .objectif.u1[data-plie="0"] .kicker::after { transform: rotate(-90deg); }
 .hud .objectif.u1 .but { margin-top: 2px; line-height: 1.3; white-space: normal; }
 .hud .objectif.u1 .doux { margin-top: 2px; color: #c9c1ab; white-space: normal; }
+/* (254 c, 2) le conseil se touche, et cela se voit : « › » */
+.hud .objectif.u1 .conseil { margin-top: 2px; padding: calc(4px * var(--e, 1)) 0; color: #ffd27a; white-space: normal; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.hud .objectif.u1 .conseil::after { content: "›"; margin-left: 6px; font-weight: 700; }
 .hud .objectif.u1 .etapes { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .hud .objectif.u1[data-voies="1"] [data-role="objectif-condition"] { color: inherit; }
 .hud .objectif.u1 [data-role="objectif-condition"][data-alerte="1"] { color: #ff6a4d; font-weight: 600; }
@@ -3778,7 +3789,10 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // condition, les pastilles et l'étape, le temps restant, la barre du progrès ; caché hors de u1 (les deux lignes d'avant)
   objectif.className += ' objectif';
   const obTitre = creer('div', 'kicker', 'objectif-titre', objectif), obBut = creer('div', 'gros but', 'objectif-but', objectif);
-  const obCondition = creer('div', 'doux', 'objectif-condition', objectif), obEtapes = creer('div', 'etapes', 'objectif-etapes', objectif);
+  const obCondition = creer('div', 'doux', 'objectif-condition', objectif), obConseil = creer('div', 'conseil', 'objectif-conseil', objectif), obEtapes = creer('div', 'etapes', 'objectif-etapes', objectif);
+  // (décision 254 c, 2) le conseil se touche : il ouvre le panneau Pouls, où est sa Garde, et ne plie ni n'ouvre l'Objectif
+  obConseil.setAttribute('role', 'button'); obConseil.setAttribute('data-touche', '1');
+  obConseil.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); controle.bouton('conseilGarde'); });
   const obPastilles = creer('span', 'pastilles', 'objectif-pastilles', obEtapes), obEtape = creer('span', null, 'objectif-etape', obEtapes);
   const obTemps = creer('div', 'doux', 'objectif-temps', objectif), obIssue = creer('div', 'doux', 'objectif-issue', objectif), obBarre = creer('div', 'barre', 'objectif-barre', objectif);
   const obCourt = creer('div', 'court', 'objectif-court', objectif);
@@ -3928,9 +3942,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     pliable = titre && court !== null; const plie = pliable && ferme, vu = titre && !plie;
     attribut(objectif, 'data-plie', plie ? '1' : pliable ? '0' : ''); montrer(obCourt, plie); if (plie) { poser(obTitre, p.titre); poser(obCourt, court); }
     montrer(obTitre, titre); montrer(obBut, vu); montrer(obBarre, vu);
-    montrer(obCondition, vu && p.condition !== ''); montrer(obTemps, vu && p.temps !== ''); montrer(obIssue, vu && p.issue !== '' && p.issue !== undefined); montrer(obEtapes, vu && p.etape !== '');
+    montrer(obCondition, vu && p.condition !== ''); montrer(obConseil, vu && !!p.conseil); montrer(obTemps, vu && p.temps !== ''); montrer(obIssue, vu && p.issue !== '' && p.issue !== undefined); montrer(obEtapes, vu && p.etape !== '');
     if (!vu) return;
-    poser(obTitre, p.titre); poser(obBut, p.but); poser(obCondition, p.condition); poser(obEtape, p.etape); poser(obTemps, p.temps); poser(obIssue, p.issue ?? '');
+    poser(obTitre, p.titre); poser(obBut, p.but); poser(obCondition, p.condition); poser(obConseil, p.conseil ?? ''); poser(obEtape, p.etape); poser(obTemps, p.temps); poser(obIssue, p.issue ?? '');
     attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');   // (décision 163 h) un flocon de plus
     const n = p.pastilles.total | 0;
     // (lot S1-1b, vu au banc) sans pastille, l'étape est la seconde voie de Premier contact : en gris, le moyen de la merci

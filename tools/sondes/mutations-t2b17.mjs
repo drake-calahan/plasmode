@@ -38,7 +38,7 @@ const MUTATIONS = [
   // V : un choix fait à l'arrêt, et le verrou (245 c)
   ['V1', 'à l\'arrêt, le choix part aussitôt', CT, 'if (vitesse === 0 && vue) {', 'if (false) {', doigt],
   ['V2', 'la reprise n\'envoie rien', CT, '    if (reglagesTenus === null) return;\n', '    return;\n', doigt],
-  ['V3', 'revenir au réglage tenu l\'envoie quand même', CT, 'if (pres(vue.tableauBord[COLONNES_REGLAGE[k]], t)) {', 'if (false) {', doigt],
+  ['V3', 'revenir au réglage tenu l\'envoie quand même', CT, 'if (pres(vue.tableauBord[COLONNES_REGLAGE[p]], t)) {', 'if (false) {', doigt],
   ['V4', 'le refus ne compte pas les secondes', RT, 'commande === C.regler && raison === R.verrou && quoi?.detail > 0', 'false', doigt],
   ['V5', 'le panneau dit « au prochain pouls » d\'un choix qui attend la reprise', HU, 'tenus?.[p] !== undefined ? REGLAGE_TENU : enAttente(p)', 'enAttente(p)', doigt],
   ['V6', 'un choix à l\'arrêt verrouille son réglage', CT, ' && reglagesTenus?.[p] === undefined;', ';', doigt],

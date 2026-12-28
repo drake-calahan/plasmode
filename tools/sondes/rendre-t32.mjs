@@ -1,6 +1,6 @@
 // PLASMODE v2 — lot T3-2 (décision 242 b) : [Rétracter] rompt-il le bras qu'il rend, et rend-il le sucre que l'aperçu promet ? (docs/v2/s1/lot-t3-2.md)
 //
-//   nice -n 19 node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes | --dit]
+//   nice -n 19 node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes | --dit | --ecran]
 //   node tools/sondes/rendre-t32.mjs --resume <relevé.jsonl>
 //
 // Le Scripté du lieu joue jusqu'à un tic tiré par la graine. Un doigt tiré par la graine touche alors une cellule du corps, et [Rétracter] part comme l'écran le donne (controle.js) : le bras mort de cette cellule,
@@ -10,6 +10,7 @@
 //   ruptures : [tic après l'ordre, cellules du bras coupées, cause] où une de ses mortes a coupé le corps (cause 0 : la fonte de l'ordre ; 7, l'usure d'une rivale : CAUSES_RUPTURE) ; sol : ce que ses mortes ont laissé au sol ; fini : au bout de combien de tics il n'en reste rien (null) ;
 //   deliees : les cellules du bras déjà coupées du cœur à l'ordre ; coeur : son cœur vit-il encore, et vivait-il sans l'ordre.
 //   --termes : mange et mangeTout, ce que le bras et le corps entier mangent à ce tic (S par seconde) ; à la fin de chaque pouls, `seul`, les termes cumulés sans l'ordre (Revenu, Entretien, Pertes, Échanges, recyclé, brûlé), et `cumuls`, ce que l'ordre y change.
+//   --ecran (T3-5) : tresor18, tresor60, ce que l'ordre met de plus au Trésor ; `croix`, les ruptures que l'écran dit après l'ordre et pas sans lui (ressenti.js) : [tic après l'ordre, sa clé, la phrase].
 //   --dit (T3-3) : --termes, en court : `dit`, ce que l'aperçu de l'écran a mis au champ 45, sa suite finie : [y, les bits RENDRE_*, coût en S], `suite`, ses tics joués derrière la première ligne, `ms`, leur temps, et `gains`, ce que l'ordre change au gain (la somme des quatre termes) de chaque pouls.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -20,7 +21,7 @@ const ICI = fileURLToPath(new URL('../..', import.meta.url)), FENETRES = { eveil
 const tirer = (graine, k) => { let x = (graine * 2654435761 + k * 40503) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; x = Math.imul(x, 3266489917) >>> 0; x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 
 /** Une partie du lieu `lieu` sur le jeu de la copie `racine` : sa ligne. */
-export async function jouer(lieu, graine, { racine = ICI, duree = 600, termes = false, dit = false } = {}) {
+export async function jouer(lieu, graine, { racine = ICI, duree = 600, termes = false, dit = false, ecran = false } = {}) {
   const imp = p => import(pathToFileURL(join(resolve(racine), p)).href), { jouerScripte, lireLieu } = await imp('tools/automates/scriptes.mjs'), PA = await imp('src/jeu/partie.js'), { lireStructures } = await imp('src/logique/structures/api.js');
   const { brancheMorte } = await imp('src/logique/branche.js'), [a, b] = FENETRES[lieu], quand = a + Math.floor(tirer(graine, 0) * (b - a)); let photo = null, bouche = null;
   jouerScripte(lieu, { graine, duree: quand, suivre: P => { if (PA.mondeDe(P).tic === quand) { photo = PA.instantanePartie(P); bouche = PA.mondeDe(P).travail.absorbe.slice(); } } });
@@ -55,17 +56,27 @@ export async function jouer(lieu, graine, { racine = ICI, duree = 600, termes = 
   // ce qui est coupé du cœur ne lui rend rien : ces cellules-là ne comptent ni dans ce qui est rendu, ni dans ce qui tombe au sol
   const reliee = new Set([...B].filter(i => m.tDelie[i] < 0)); o.deliees = B.size - reliee.size; for (const i of reliee) M0 += tissu(m, i);
   const vives = new Set(B), sols = new Map([...B].map(i => [i, m.reserve[0][i]])), fondu = () => { let q = 0; for (const i of vives) if (reliee.has(i)) q += tissu(m, i); return M0 - q; };
+  const yeux = ecran ? await regards(imp, PA, A, T) : null, tresorDe = P => (PA.mondeDe(P).organismes[1]?.etat.coeurs ?? []).reduce((q, h) => q + h.tresor[0], 0);
   for (let t = 2; t <= duree; t++) {
-    if (PA.avancerPartie(A, 1) === 0) break; PA.avancerPartie(T, 1); const ev = PA.evenements(A); PA.evenements(T);
+    if (PA.avancerPartie(A, 1) === 0) break; PA.avancerPartie(T, 1); if (yeux !== null) yeux.lire(t); const ev = PA.evenements(A); PA.evenements(T);
     for (const i of vives) if (m.proprio[i] !== 1) { if (reliee.has(i)) o.sol += Math.max(0, m.reserve[0][i] - sols.get(i)); vives.delete(i); } else sols.set(i, m.reserve[0][i]);
     for (const e of ev) if (e.type === 'rupture' && B.has(e.cellule)) o.ruptures.push([t, detachees(m, org, vives), e.cause]);
     if (o.fini === null && vives.size === 0) o.fini = t;
     if (termes && t % 60 === 0) { const x = lesTermes(m.organismes[1]), y = lesTermes(PA.mondeDe(T).organismes[1]); o.cumuls.push(x.map((v, k) => arrondi(v - y[k]))); o.seul.push(y.map(arrondi)); }
-    if (t === 180 || t === duree) { const n = t === 180 ? '18' : '60'; o[`rendu${n}`] = recy * fondu() - o.sol; o[`reste${n}`] = reste(A) - reste(T); }
+    if (t === 180 || t === duree) { const n = t === 180 ? '18' : '60'; o[`rendu${n}`] = recy * fondu() - o.sol; o[`reste${n}`] = reste(A) - reste(T); if (ecran) o[`tresor${n}`] = arrondi(tresorDe(A) - tresorDe(T)); }
   }
+  if (yeux !== null) o.croix = yeux.croix;
   o.coeur = [A, T].map(P => PA.mondeDe(P).organismes[1]?.etat.coeurs.length ?? 0);
   for (const k of ['S', 'promis', 'rendu18', 'rendu60', 'reste18', 'reste60', 'sol']) if (o[k] !== undefined) o[k] = Math.round(o[k] * 100) / 100;
   return o;
+}
+// (T3-5) l'écran des deux copies : les ruptures qu'il dit sur l'une (l'ordre donné) et pas sur l'autre, à dix tics près
+async function regards(imp, PA, A, T) {
+  const { creerRessenti } = await imp('src/interface/ressenti.js'), { creerLecteur } = await imp('src/interface/lecteur-trame.js'), vus = [A, T].map(P => ({ P, R: creerRessenti(), L: creerLecteur(), dits: [] })), croix = [];
+  return { croix, lire(t) {
+    for (const v of vus) { const p = PA.prendreTrame(v.P); if (!p) continue; v.R.trame(v.L.lire(p.buffer)); for (const a of v.R.annonces()) if (a.cle.startsWith('rupture.')) v.dits.push([t, a.cle, a.texte]); PA.rendreTrame(v.P, p.buffer); }
+    const [a, b] = vus; for (const d of a.dits) if (d[0] === t && !b.dits.some(q => q[1] === d[1])) croix.push(d);
+  } };
 }
 // les termes du bilan depuis le début de la partie (fantome.js, termesS), puis le recyclé et le brûlé
 function lesTermes(g) {
@@ -119,10 +130,10 @@ export function resumer(L) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2), usage = () => { console.error('usage : node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes | --dit] | --resume <relevé.jsonl>'); process.exit(2); };
+  const args = process.argv.slice(2), usage = () => { console.error('usage : node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes | --dit | --ecran] | --resume <relevé.jsonl>'); process.exit(2); };
   const opt = (nom, d) => { const k = args.indexOf(nom); if (k < 0) return d; const v = args[k + 1]; args.splice(k, 2); return v; };
   if (args[0] === '--resume') { if (args.length !== 2) usage(); const L = readFileSync(args[1], 'utf8').trim().split('\n').map(x => JSON.parse(x)); console.log(JSON.stringify(L.some(l => l.gains) ? resumerDit(L) : resumer(L), null, 1)); process.exit(0); }
-  const dit = args.includes('--dit') && args.splice(args.indexOf('--dit'), 1).length === 1, termes = args.includes('--termes') && args.splice(args.indexOf('--termes'), 1).length === 1, racine = opt('--racine', ICI), duree = Number(opt('--duree', 600)), [lieu, plage] = args, g = /^(\d+)-(\d+)$/.exec(plage ?? '');
+  const ecran = args.includes('--ecran') && args.splice(args.indexOf('--ecran'), 1).length === 1, dit = args.includes('--dit') && args.splice(args.indexOf('--dit'), 1).length === 1, termes = args.includes('--termes') && args.splice(args.indexOf('--termes'), 1).length === 1, racine = opt('--racine', ICI), duree = Number(opt('--duree', 600)), [lieu, plage] = args, g = /^(\d+)-(\d+)$/.exec(plage ?? '');
   if (args.length !== 2 || FENETRES[lieu] === undefined || g === null || !(duree >= 180)) usage();
-  for (let k = Number(g[1]); k <= Number(g[2]); k++) { const l = await jouer(lieu, k, { racine, duree, termes: termes || dit, dit }); console.log(JSON.stringify(dit ? enCourt(l) : l)); }
+  for (let k = Number(g[1]); k <= Number(g[2]); k++) { const l = await jouer(lieu, k, { racine, duree, termes: termes || dit, dit, ecran }); console.log(JSON.stringify(dit ? enCourt(l) : l)); }
 }
