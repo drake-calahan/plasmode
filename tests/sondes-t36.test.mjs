@@ -39,8 +39,8 @@ test('fumée : le joueur qui regarde l\'écran (joueur-258.mjs, décision 258 d)
 test('tools/sondes/gestes-t36.mjs : le journal rejoué en entier rend la partie jouée, au dixième de P, gagnée ou perdue, et aucun ordre n\'y tombe (256 (b) 3)', () => {
   // (4910 : une épingle posée par [Remplacer] naît un pouls après son ordre ; sept ordres suivants tombaient, et la partie gagnée à 105 P se rejouait perdue à 25,6. 4836 : perdue à l'examen faute de stock, elle se lisait à 0 P.
   // Réuni avec T2b-20, décision 257 : le bras touché ouvre sa fiche du premier coup, le bruit des touchers suivants du doigt simulé n'est plus le même ; au doigt exact, la partie 4827 garde ses 89 ordres des deux côtés. Forme d'avant :
-  // 4827, gagnée à 93 P sur la place écrite en nombres, perdue à 57,6 depuis)
-  const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/gestes-t36.mjs', '4910,4836', '--places', 'livre', '--temoin'], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr);
+  // 4827, gagnée à 93 P sur la place écrite en nombres, perdue à 57,6 depuis. Décision 267 : ces deux parties sont celles du lieu jugé en 264, 90 P à 0:00 ; forme d'avant : `livre`, où elles se gagnent toutes les deux dès 1:00)
+  const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/gestes-t36.mjs', '4910,4836', '--places', 'juge264', '--temoin'], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr);
   const L = r.stdout.trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual(L.map(x => x.graine), [4910, 4836]);
   for (const x of L) assert.deepEqual([x.rejoue, x.rejoueGagne, x.tombes], [x.stock, x.gagne, 0], JSON.stringify(x)); assert.ok(L[0].gagne === 1 && L[0].stock > 90 && L[1].gagne === 0 && L[1].stock > 40, JSON.stringify(L));
   // (et reprise à 3:00 sans rien ôter, chaque ordre retrouve son épingle par sa place et sa naissance : la même partie encore)
@@ -60,20 +60,23 @@ test('263 (d) : la place `ligne` est le lieu en ligne au bit près, son but à l
   assert.equal(t.status, 0, t.stderr); const b = JSON.parse(t.stdout.trim().split('\n')[0]); assert.equal(r.empreinte, b.empreinte); assert.equal(typeof r.empreinte, 'number'); assert.deepEqual([placeDe('ligne').ligne, r.gagne, r.approches], [1, 0, []]);
 });
 
-test('263 : la place jugée, écrite en nombres, est le lieu livré, champ par champ ; `ligne` est celui d\'avant', () => {
+test('263 : la place jugée, écrite en nombres, est le lieu jugé en 264, champ par champ (267 : le lieu livré n\'en change que le but, l\'heure où il se gagne et le cran de départ) ; `ligne` est celui d\'avant', () => {
   const avant = process.env.PLACES; process.env.PLACES = JSON.stringify(placeDe('unmi+garde+prix0'));
   let course; try { course = T34.lieuDe('course'); } finally { if (avant === undefined) delete process.env.PLACES; else process.env.PLACES = avant; }
   // (la sonde ouvre [Cœur] parmi les notions, le lieu parmi ses aides, comme Premier contact : le chargeur les ouvre ensemble)
   course.notions = course.notions.filter(n => n !== 'deplacerCoeur'); course.aides.push('deplacerCoeur');
-  assert.deepEqual(course, T34.lieuDe('livre')); assert.deepEqual(T34.lieuDe('livre'), JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8')));
+  // (décision 267 ; forme d'avant : course est le lieu livré)
+  const juge = T34.lieuDe('juge264'), livre = T34.lieuDe('livre'); assert.deepEqual(course, juge); assert.deepEqual([livre.retenueDepart, livre.objectif], [1, { ...juge.objectif, quantite: 75, ouvre: 4800 }]);
+  const { retenueDepart, ...reste } = livre; assert.deepEqual({ ...reste, objectif: juge.objectif }, juge); assert.deepEqual(livre, JSON.parse(readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8')));
   assert.equal(T34.lieuDe('base').objectif.quantite, 100);
   // (et « course » avec cette place, le chemin des sondes des gestes et des signes, est le même lieu)
-  process.env.PLACES = JSON.stringify(placeDe('livre')); try { assert.deepEqual(T34.lieuDe('course'), T34.lieuDe('livre')); } finally { if (avant === undefined) delete process.env.PLACES; else process.env.PLACES = avant; }
+  try { for (const n of ['livre', 'juge264']) { process.env.PLACES = JSON.stringify(placeDe(n)); assert.deepEqual(T34.lieuDe('course'), T34.lieuDe(n), n); assert.equal(placeDe(n).but, T34.lieuDe(n).objectif.quantite, n); } } finally { if (avant === undefined) delete process.env.PLACES; else process.env.PLACES = avant; }
 });
 
-test('264 : sur le lieu livré, le joueur simulé joue la partie jugée 4901, ordre pour ordre (il écarte son cœur, que le lieu ouvre parmi ses aides)', () => {
+test('264 : sur le lieu jugé, le joueur simulé joue la partie jugée 4901, ordre pour ordre (il écarte son cœur, que le lieu ouvre parmi ses aides)', () => {
   const jugee = JSON.parse(readFileSync(new URL('../docs/v2/s1/releves/t36-partie-4901.json', import.meta.url), 'utf8')); let P0 = null;
-  const r = T34.jouer('ecran', 'livre', 4901, { jeu: 'sud-phrase-relais-t78-d30-l66-pare-coud-fuit-juste-s90-relie-va-tranche', voirChaque: P => { P0 = P; } });
+  // (décision 267 ; forme d'avant : sur le lieu livré, qui était encore le lieu jugé)
+  const r = T34.jouer('ecran', 'juge264', 4901, { jeu: 'sud-phrase-relais-t78-d30-l66-pare-coud-fuit-juste-s90-relie-va-tranche', voirChaque: P => { P0 = P; } });
   // (le relevé range à part l'organisme, toujours 1, et la pioche garde sa forme)
   const ordres = journal(P0).map(o => { const { org, ...c } = o.commande ?? o; return [o.tic, c]; });
   assert.equal(ordres.length, jugee.ordres.length); assert.ok(ordres.some(o => o[1].type === 'deplacerCoeur')); assert.deepEqual(ordres.map(o => [o[0], o[1].type]), jugee.ordres.map(o => [o[0], o[1].type]));
@@ -84,9 +87,11 @@ test('fumée : tools/sondes/garde-azur-264.mjs (264 d) — à Premier contact, l
   const r = comparer('scripte', 901, 900); assert.equal(r.temoin, true); assert.equal(r.pareil, false); assert.ok(r.ecart <= 900);
 });
 
-test('fumée : tools/sondes/fin-t36.mjs — la même partie, [Piller] pressé six secondes avant 0:00 ou pas du tout ; sa dernière ligne est l\'examen lui-même (graine 4801)', () => {
-  const J = 'relais-t78-d30-pare-coud-fuit-s90-relie-va-tranche', r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/fin-t36.mjs', '4801-4801', '--jeux', `sud-e6-${J},sud-${J}`], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr);
-  const [avec, sans] = r.stdout.trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual([avec.gagne, sans.gagne], [1, 0]); assert.ok(avec.stock > 90 && sans.stock > 70 && sans.stock < 80, `${avec.stock} ${sans.stock}`);
+test('fumée : tools/sondes/fin-t36.mjs — sur le lieu jugé en 264, la même partie, [Piller] pressé six secondes avant 0:00 ou pas du tout ; sa dernière ligne est l\'examen lui-même ; au lieu livré, elle finit à la première seconde où les deux conditions sont vraies (graine 4801)', () => {
+  const J = 'relais-t78-d30-pare-coud-fuit-s90-relie-va-tranche', jouer = (lieu, jeux) => { const q = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/fin-t36.mjs', '4801-4801', '--lieu', lieu, '--jeux', jeux], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(q.status, 0, q.stderr); return q.stdout.trim().split('\n').map(l => JSON.parse(l)); };
+  // (décision 267 ; forme d'avant : le lieu livré, sans `--lieu`)
+  const [avec, sans] = jouer('juge264', `sud-e6-${J},sud-${J}`); assert.deepEqual([avec.gagne, sans.gagne], [1, 0]); assert.ok(avec.stock > 90 && sans.stock > 70 && sans.stock < 80, `${avec.stock} ${sans.stock}`);
   for (const x of [avec, sans]) { assert.deepEqual(x.fil.at(-1), [540, Math.floor(x.stock), Math.floor(Math.min(...x.n))]); assert.ok(x.fil.every(f => f.length === 3 && f[1] >= 40 && f[2] >= 40)); }
   assert.deepEqual(avec.fil.filter(f => f[0] <= 534), sans.fil.filter(f => f[0] <= 534), 'jusqu\'à 0:06, la même partie'); assert.ok(avec.coupes.length > 0);
+  const [x] = jouer('livre', `sud-f60h75b65k-${J}`), oui = f => f[0] >= 480 && f[1] >= 75 && f[2] > 60, k = x.fil.findIndex(oui); assert.equal(x.gagne, 1); assert.ok(k >= 0 && k === x.fil.length - 1, `gagnée à ${x.tic}, vraie dès ${x.fil[k]?.[0]}`); assert.equal(x.fil[k][0] * 10, x.tic);
 });
