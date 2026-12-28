@@ -1,7 +1,7 @@
 // PLASMODE v2 — lot T3-6, décision 258 (d) du J3 : le joueur simulé qui regarde l'écran. Ses gestes s'ajoutent à ceux de carmin-t34.mjs, qui reste le témoin (« joueur qui ne regarde pas ») ; aucun ne lit autre
 // chose que ce que l'écran montre à ce tic : la ligne et le mot de la carte (« Carmin vient ici », « Carmin mange ici », interface/venues-rivale.js), la colonie que l'Objectif dit coupée, les cellules vues, la
 // portée de la Lame, ses Appels et ses chiffres. Rien du jeu ne change.
-//   va        elle vient à un flocon qu'il ne tient pas : un Appel y part, et une Poussée si le Trésor en a de quoi ;
+//   va        elle vient à un flocon qu'il ne tient pas de TENU_MIN cases : un Appel y part, et une Poussée si le Trésor en a de quoi ;
 //   tranche   elle mange là où il est, ou là où il allait : un trait de Lame qui sépare ce flocon du reste d'elle, sur ce qu'il en voit ;
 //   relie     une colonie coupée : [Relier] de sa part à celle du cœur, jamais lâché avant d'avoir joint ;
 //   aveugle   les mêmes gestes devant l'écran d'avant la décision 258 : aucun de ces signes n'y est.
@@ -12,7 +12,7 @@ import { corpsQuiTient } from '../../src/interface/route.js';
 import { cibleGisement } from '../../src/interface/automates/politique-carmin.js';
 import { jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur } from '../../src/interface/vue-ecran.js';
-import { CO_TRESOR, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_TYPE, EP_X, EP_Y, GI_LARGEUR, GI_RESTE, GI_TENU_RAYON, JOUEUR, PL_BOUT, PL_TRAIT, TYPES_EPINGLE, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
+import { CO_TRESOR, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_TYPE, EP_X, EP_Y, GI_LARGEUR, GI_RESTE, GI_TENU_RAYON, JOUEUR, PL_BOUT, PL_TRAIT, TENU_MIN, TYPES_EPINGLE, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
 
 /** Les gestes, dans l'ordre où ils se décident. */
 export const GESTES = Object.freeze(['relie', 'va', 'tranche']);
@@ -41,7 +41,7 @@ function moinsUtile(vue, c, sauf) {
 }
 /** « Carmin vient ici » : il y va, s'il n'y est pas. */
 export function aller(vue, sortie, R) {
-  if (R.ici < 0 || R.mange) return; const c = cibleGisement(vue, R.ici); if (c === null || (c.ligne >= 0 && !(vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 0)) || cases(vue, c, JOUEUR).length > 0) return;
+  if (R.ici < 0 || R.mange) return; const c = cibleGisement(vue, R.ici); if (c === null || (c.ligne >= 0 && !(vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 0)) || cases(vue, c, JOUEUR).length >= TENU_MIN) return;
   const la = epingleA(vue, c), ailleurs = o => (o.type === 'appeler' || o.type === 'remplacer') && o.ordre !== 'relier' && (o.x - c.x) ** 2 + (o.y - c.y) ** 2 > 64;
   if (la >= 0) {
     const n = vue.epingles[la + EP_NUMERO]; for (let k = sortie.length - 1; k >= 0; k--) if ((sortie[k].type === 'remplacer' || sortie[k].type === 'rappeler') && sortie[k].epingle === n && !(sortie[k].type === 'remplacer' && !ailleurs(sortie[k]))) sortie.splice(k, 1);

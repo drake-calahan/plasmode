@@ -1,7 +1,7 @@
 // PLASMODE v2 — où elle vient, ce qu'elle te mange, et quelle colonie est partie (décision 258 b et c du J3, cahier § 0.140 ; lot T3-6 ; champ 62). Sur vingt défaites à Carmin, dix avaient la même cause : elle prenait
 // un flocon, ou coupait une colonie, sans un mot. Au plus une ligne à la fois : ta colonie partie d'abord, au tic même, et elle presse ; puis ce qu'elle mange ; puis où elle vient ; de deux, la tienne, puis la
 // plus proche. Une ligne que son temps rend fausse s'en va (`tient`). Sous un objectif de stock seulement : ailleurs, pas une ligne (258 e).
-import { OBJECTIFS, OA_TYPE, RI_SOUCHE, VN_NUMERO, VN_ETAT, VN_TIENS, VN_COTE, VN_LARGEUR, VN_LIGNES, CN_NUMERO, CN_ETAT, CN_LARGEUR, CN_LIGNES, ETATS_VENUE, ETATS_COLONIE } from './lecteur-trame.js';
+import { OBJECTIFS, OA_TYPE, RI_SOUCHE, VN_NUMERO, VN_ETAT, VN_TIENS, VN_COTE, VN_LARGEUR, VN_LIGNES, TENU_MIN, CN_NUMERO, CN_ETAT, CN_LARGEUR, CN_LIGNES, ETATS_VENUE, ETATS_COLONIE } from './lecteur-trame.js';
 import { DUREE_LIGNE } from './carnet.js';
 import { ligneVient, ligneMange, lignePartie, lignePlusieurs } from './textes/venues.js';
 
@@ -16,10 +16,10 @@ export const sousStock = vue => vue.objectifActe !== undefined && (vue.objectifA
 /**
  * Le suivi d'une partie : `trame(vue)` à chaque trame lue rend les lignes nées à ce tic (une au plus) ; `nom(vue, numero)` : celui d'un flocon ou d'une colonie (gain.js). `modele` :
  *   colonies   { numero, nom, partie : la trame l'a comptée, et ne la compte plus, morte : tu n'y as plus une cellule }, une par colonie du lieu, dans l'ordre de leurs numéros ;
- *   ici        le flocon de la dernière ligne, tant qu'elle est vraie, pour la carte : { numero (−1 : aucun), mange, souche }.
+ *   ici        le flocon de la dernière ligne, tant qu'elle est vraie, pour la carte : { numero (−1 : aucun), mange, souche, tienne : ton corps y a assez de cases pour qu'un Appel s'y refuse (« déjà là », 154 f) }.
  */
 export function creerVenuesRivale(nom) {
-  const modele = { colonies: [], ici: { numero: -1, mange: false, souche: 0 } };
+  const modele = { colonies: [], ici: { numero: -1, mange: false, souche: 0, tienne: false } };
   // par flocon : le dernier tic où elle y venait ou y était (`la`), où elle y venait (`vues`), où elle y mangeait (`mangees`) ; celui où chacune des deux lignes s'est dite ; et si cette venue, ou ce repas, reste à dire
   const la = new Int32Array(NOMBRE), vues = new Int32Array(NOMBRE), mangees = new Int32Array(NOMBRE), dits = new Int32Array(NOMBRE), repas = new Int32Array(NOMBRE), arrive = new Uint8Array(NOMBRE), mord = new Uint8Array(NOMBRE);
   let tic = -1, libre = -Infinity, neuf = true; const lignes = [];   // (reprise d'une trame à l'autre)
@@ -46,7 +46,7 @@ export function creerVenuesRivale(nom) {
     const V = vue.venues;
     for (let b = 0; b < VN_LIGNES * VN_LARGEUR; b += VN_LARGEUR) {
       const g = V[b + VN_NUMERO]; if (g < 0 || g >= NOMBRE) continue;
-      if (tic - la[g] > PATIENCE_VENUE) arrive[g] = 1; la[g] = tic;
+      if (tic - la[g] > PATIENCE_VENUE) arrive[g] = 1; la[g] = tic; if (g === modele.ici.numero) modele.ici.tienne = V[b + VN_TIENS] >= TENU_MIN;
       if (V[b + VN_ETAT] === ETATS_VENUE.dessus) { if (tic - mangees[g] > PATIENCE_VENUE) mord[g] = 1; mangees[g] = tic; } else vues[g] = tic;
       if (muet) { arrive[g] = 0; if (mangees[g] === tic) mord[g] = 0; }
     }
@@ -62,7 +62,7 @@ export function creerVenuesRivale(nom) {
     }
     if (mieux < 0) return null;
     const g = V[mieux + VN_NUMERO], mange = V[mieux + VN_ETAT] === ETATS_VENUE.dessus, T = mange ? mangees : vues; (mange ? repas : dits)[g] = tic; arrive[g] = 0; if (mange) mord[g] = 0;
-    modele.ici.numero = g; modele.ici.mange = mange; modele.ici.souche = souche;
+    modele.ici.numero = g; modele.ici.mange = mange; modele.ici.souche = souche; modele.ici.tienne = V[mieux + VN_TIENS] >= TENU_MIN;
     return { cle: 'venue', texte: (mange ? ligneMange : ligneVient)(souche, nom(vue, g), V[mieux + VN_TIENS] > 0), tient: () => tic - T[g] <= PATIENCE_VENUE };
   }
 

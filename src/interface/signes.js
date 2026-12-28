@@ -925,7 +925,7 @@ export function creerSignes() {
     if (o.genre === 'part') { const q = partDe(o); return q === null ? null : phrasePart(q.mien ? 0 : soucheDe(vue, q.org), q); }
     if (o.genre === 'secondCoeur') return PHRASE_SECOND;
     if (o.genre === 'mange') return phraseMange(soucheMange());
-    if (o.genre === 'venue') { const i = modele.venues.ici; return i.numero === o.numero ? phraseVenue(i.souche, i.mange) : null; }   // (258 b)
+    if (o.genre === 'venue') { const i = modele.venues.ici; return i.numero === o.numero ? phraseVenue(i.souche, i.mange, i.tienne) : null; }   // (258 b)
     // (décision 230 g) celui de Carmin porte son nom et son humeur ; avant : « Second cœur d'Azur » dans tous les lieux. (244) Azur, à l'acte I, ne dit plus la sienne
     if (o.genre === 'secondAzur') { const s = soucheDe(vue, o.org) || soucheMontree(vue); return o.rang === 1 ? phraseAzur(s, true, 0, false, s === SOUCHE_AZUR ? 0 : humeurSouche(vue, s)) : SECOND_FEUILLE(s); }
     return epingleLa(o.wx, o.wy);

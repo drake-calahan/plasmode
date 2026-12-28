@@ -11,9 +11,9 @@ const le = (nom, tienne) => (estColonie(nom) ? `${tienne ? 'ta' : 'la'} ${nomFlo
 export const ligneVient = (souche, nom, tienne) => `${nomSouche(souche)} vient ${a(nom, tienne)}.`;
 /** « Carmin mange ton flocon du haut. » */
 export const ligneMange = (souche, nom, tienne) => `${nomSouche(souche)} mange ${le(nom, tienne)}.`;
-/** Le mot de la carte, au flocon ou à la colonie de la ligne, et ce que la souris en dit : ce qu'elle fait, et quoi faire. */
+/** Le mot de la carte, au flocon ou à la colonie de la ligne, et ce que la souris en dit : ce qu'elle fait, et quoi faire. `tienne` : ton corps y est déjà, un Appel s'y refuserait. */
 export const motVenue = (souche, mange) => insecable(`${nomSouche(souche)} ${mange ? 'mange' : 'vient'} ici`);
-export const phraseVenue = (souche, mange) => (mange ? `Des cellules ${deSouche(nomSouche(souche))} mangent ici. Coupe leur bras avec la Lame : elles ne nourrissent plus son cœur.` : `${nomSouche(souche)} s'approche d'ici. Un Appel posé là y mène ton corps.`);
+export const phraseVenue = (souche, mange, tienne = false) => (mange ? `Des cellules ${deSouche(nomSouche(souche))} mangent ici. Coupe leur bras avec la Lame : elles ne nourrissent plus son cœur.` : `${nomSouche(souche)} s'approche d'ici. ${tienne ? 'Ton corps y est déjà : garde un Appel libre pour ta Lame.' : 'Un Appel posé là y mène ton corps.'}`);
 /** Ta colonie n'est plus du corps que ton stock compte : coupée de lui, ou sans une cellule à toi (`morte`). */
 export const lignePartie = (nom, morte) => (morte ? `Tu n'as plus de cellule sur ta ${nomFlocon(nom)} : ton stock ne la compte plus.` : `Ta ${nomFlocon(nom)} est coupée de ton corps : ton stock ne la compte plus.`);
 /** Plusieurs au même tic. */
