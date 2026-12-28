@@ -14,7 +14,8 @@ import { appelerEpingle, TYPE_ETENDUE } from '../src/logique/intention.js';
 import { cicatriser } from '../src/logique/coupe.js';
 import { creerEcrivain, ecrireTrame, PERIODE_REFUS } from '../src/logique/trame.js';
 import { creerDistances, DIAGONALE, LOIN } from '../src/logique/distances.js';
-import { jugerChemin, parLesMurs } from '../src/logique/chemin-poussee.js';
+import { creerAlea } from '../src/logique/alea.js';
+import { jugerChemin, retracerPoussee, parLesMurs } from '../src/logique/chemin-poussee.js';
 import { creerPartie, avancerPartie, mondeDe, prendreTrame, rendreTrame, soumettreJoueur, empreintePartie } from '../src/jeu/partie.js';
 import { refusPoussee, detailPoussee, pousseePossible } from '../src/interface/offre.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
@@ -107,20 +108,33 @@ test('266 (c), le coût : les distances par les murs seuls se gardent par éping
   m.mur[ix(16, 31)] = 1; juste(C[2]); juste(C[2]); assert.equal(calculs, 7, 'un mur de plus : refaites, une fois'); m.mur[ix(16, 12)] = 0; juste(C[2]); juste(C[3]); assert.equal(calculs, 9, 'un mur de moins');
 });
 
-test('266 (c), le coût : la recherche du passage ouvert s\'arrête où aucun chemin ne va ; jusque là, et pour le corps d\'aujourd\'hui, elle est celle du calcul entier', () => {
-  const max = 9, gain = 15, oracle = creerDistances(W, H), ferme = new Uint8Array(W * H); let arretees = 0;
+test('266 (c), le coût : la recherche du passage ouvert s\'arrête au corps d\'aujourd\'hui ; jusque là, elle est celle du calcul entier', () => {
+  const max = 9, gain = 15, oracle = creerDistances(W, H), ferme = new Uint8Array(W * H);
   function juste(m, a, e, nom) {
     jugerChemin(m, a, e, m.corps[a.etat.coeurs[0].cellule], max, gain, false); const T = m.travail.cheminPoussee, c = e.y * W + e.x;
     for (let i = 0; i < W * H; i++) ferme[i] = m.mur[i] || (m.proprio[i] !== 0 && m.proprio[i] !== a.id) ? 1 : 0; ferme[c] = 0; oracle.calculer(ferme, [c]);
-    let d = LOIN; for (let k = 0; k < a.n; k++) d = Math.min(d, oracle.de[a.liste[k]]); assert.equal(T.dOuvert, d, `${nom} : le corps`); const borne = d === LOIN ? LOIN - 1 : d + DIAGONALE * max - gain;
-    for (let i = 0; i < W * H; i++) if (oracle.de[i] <= borne) assert.equal(T.ouvert[i], oracle.de[i], `${nom}, cellule ${i}`); else assert.ok(T.ouvert[i] > borne, `${nom}, cellule ${i}`);
-    if (T.ouvert.filter(v => v !== LOIN).length < oracle.de.filter(v => v !== LOIN).length) arretees++;
+    let d = LOIN; for (let k = 0; k < a.n; k++) d = Math.min(d, oracle.de[a.liste[k]]); assert.equal(T.dOuvert, d, `${nom} : le corps`); const borne = d === LOIN ? LOIN - 1 : d;
+    for (let i = 0; i < W * H; i++) if (oracle.de[i] <= borne) assert.equal(T.ouvert[i], oracle.de[i], `${nom}, cellule ${i}`); else assert.ok(T.ouvert[i] === LOIN || (T.ouvert[i] > d && T.ouvert[i] <= d + DIAGONALE), `${nom}, cellule ${i} : ${T.ouvert[i]}, le corps à ${d}`);
   }
   for (const [nom, o] of [['libre', {}], ['une rivale', { rival: bloc(16, 18, 5, 38) }], ['l\'épingle chez elle', { rival: bloc(28, 34, 16, 24) }], ['un mur', { murs: bloc(16, 16, 1, 30) }], ['fermé', { murs: bloc(16, 16, 1, 38) }], ['tout près', { cibles: [[14, 20]] }]]) { const s = scene(o); juste(s.monde, s.a, s.a.etat.intentions[0], nom); }
   // un bras de dix cellules meurt : la recherche suivante part du corps qui reste
   const s = scene({ cibles: [[40, 20]] }), m = s.monde, bras = bloc(13, 22, 20, 20); for (const [u, v] of bras) naitre(m, s.a, ix(u, v), 1); composerCorps(m); juste(m, s.a, s.a.etat.intentions[0], 'avec un bras'); assert.equal(m.travail.cheminPoussee.dOuvert, 18 * 5);
   for (const [u, v] of bras) mourir(m, s.a, ix(u, v)); composerCorps(m); juste(m, s.a, s.a.etat.intentions[0], 'sans lui'); assert.equal(m.travail.cheminPoussee.dOuvert, 28 * 5);
-  assert.ok(arretees >= 5, `${arretees} arrêtées`);
+});
+
+test('266 (c), le coût : arrêtée ou entière, la recherche mène au même chemin, tour d\'une rivale compris (211 d), à l\'offre comme en route', () => {
+  const alea = creerAlea(266), au = (a, b) => a + Math.floor(alea.suivant() * (b - a + 1)), compte = { tours: 0, refus: 0, droits: 0 }, lit = (m, n) => { const T = m.travail.cheminPoussee; return JSON.stringify([n, T.cause, T.detail, T.dOuvert, n > 0 ? T.depart : -1, Array.from(T.cellules.subarray(0, n))]); };
+  for (let k = 0; k < 400; k++) {
+    const x = au(15, 24), y = au(12, 19), rival = bloc(x, x + au(1, 4), y, au(21, 28)), murs = alea.suivant() < 0.5 ? [] : bloc(x - 2, x + 3, y - 3, y - 3);
+    const s = scene({ cibles: [[au(26, 40), au(12, 28)]], rival, murs }), m = s.monde, e = s.a.etat.intentions[0], D = m.travail.distances, court = D.jusqua; m.etatJ2.lieu.appelDroit = 1;
+    const yb = au(18, 22); for (const [u, v] of bloc(13, 12 + au(1, 8), yb, yb)) if (m.proprio[ix(u, v)] === 0) naitre(m, s.a, ix(u, v), 1); composerCorps(m);
+    const lab = m.corps[s.a.etat.coeurs[0].cellule], max = au(3, 15), lire = f => { const n = f(m, s.a, e, lab, max, 15, false); return [n, lit(m, n)]; };
+    for (const f of [jugerChemin, retracerPoussee]) {
+      D.jusqua = court; const [n, dit] = lire(f); D.jusqua = function (b, source, cible) { return court.call(this, b, source, cible, 7 * W * H); }; const [, entier] = lire(f); assert.equal(dit, entier, `${f.name}, scène ${k}`);
+      if (f !== jugerChemin) continue; if (n === 0) { compte.refus++; continue; } m.etatJ2.lieu.appelDroit = 0; const [sans] = lire(f); m.etatJ2.lieu.appelDroit = 1; if (sans === 0) compte.tours++; else compte.droits++;
+    }
+  }
+  assert.ok(compte.tours > 50 && compte.refus > 15 && compte.droits > 100, JSON.stringify(compte));
 });
 
 // ---------------------------------------------------------------- l'écran
