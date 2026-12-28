@@ -92,7 +92,7 @@ test('208, contre 190 (b) : une épingle que rien ne sert pendant qu\'une autre 
   // (décision 241 a ; formes d'avant : une pause à 100, dix secondes comme le sucre ; puis, 237 a, une goutte de 60 à 99) un seul mot, dès le pouls : laquelle passe d'abord
   assert.deepEqual([0, 59, 60, 99, 100].map(sans => deux(sans).signes), [[], [], ...Array(3).fill(['L\'Appel 2 d\'abord'])]);
   assert.deepEqual([60, 99, 100].map(sans => deux(sans).q.modele.arrets.map(l => l.cause)), [[], [], ['dabord']], 'le journal, lui, ne le dit arrêté qu\'à dix secondes, comme pour le sucre : c\'est le même manque');
-  assert.equal(deux(150).souris, `Épingle 1. ${APRES} Ton Appel s'éteint dans 15 s.`);
+  assert.equal(deux(150).souris, `Épingle 1. ${APRES}`, 'son tour attendu, son temps ne court pas (décision 278 a ; forme d\'avant : « Ton Appel s\'éteint dans 15 s. »)');
   assert.match(deux(0, { servie: 1 }).souris, /^$/, 'une pointe servie : elle pousse'); assert.match(dire({ epingles: [APPEL, AUTRE], ordres: [ordre(), ordre()] }).souris, /attend du sucre/, 'rien n\'est servi : personne ne passe avant elle');
 });
 test('208, contre le monde (Premier contact, graines 1 et 3) : aucun bras arrêté sans cause ; « il attend du sucre » et « l\'épingle N passe d\'abord » sont ce que disent les pointes de la règle, 19 fois sur 20', async () => {

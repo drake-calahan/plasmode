@@ -198,8 +198,8 @@ test('183-1 : deux causes se relaient au contact — la plus fréquente des huit
   // (décision 233 a) un pas libre dans le dernier pouls : la carte attend dix secondes, le plus long, puis dit la plus fréquente. Forme d'avant : au tic 289
   for (let tic = 240; tic <= 353; tic++) { s.trame(lire({ tic, ...(barre(tic) ? { etrangers: BARRE } : {}), ordres: [ordre({ sans: tic - 238 })] })); for (const q of s.modele.arrets) if (q.neuf) premiers.push([tic, q.cause]); }
   assert.deepEqual(premiers, [[341, 'rivale']]);
-  // (T2b-13) à la vitesse la plus grande, l'écran ne lit qu'une trame sur cinq : ce qui l'arrêtait il y a plus de huit secondes ne compte plus. Sa voie libre jusqu'au tic 260, sa pointe servie ; Azur la barre ensuite
-  const z = creerRessenti(), lents = []; for (let tic = 100; tic <= 420; tic += 5) { z.trame(lire({ tic, ...(tic > 260 ? { etrangers: BARRE } : {}), ordres: [ordre({ sans: tic - 98 })] })); for (const q of z.modele.arrets) if (q.neuf) lents.push([tic, q.cause]); }
+  // (T2b-13) à la vitesse la plus grande, l'écran ne lit qu'une trame sur cinq : ce qui l'arrêtait il y a plus de huit secondes ne compte plus. Sa voie libre jusqu'au tic 260, sa pointe servie ; Azur la barre ensuite. (Décision 278 e : son compte reste sous la moitié de ses trente secondes ; passé 150 tics, un bras muet dit sa cause aussitôt, tests/ecran-278)
+  const z = creerRessenti(), lents = []; for (let tic = 100; tic <= 420; tic += 5) { z.trame(lire({ tic, ...(tic > 260 ? { etrangers: BARRE } : {}), ordres: [ordre({ sans: Math.min(149, tic - 98) })] })); for (const q of z.modele.arrets) if (q.neuf) lents.push([tic, q.cause]); }
   assert.deepEqual(lents, [[320, 'rivale']]);
 });
 
@@ -223,8 +223,8 @@ test('183-3 : jamais plus d\'une étiquette par épingle — le rang, « d\'abor
     assert.equal(M.length, 2, M.join(' | ')); assert.ok(M.includes('2 · en attente') && M.some(t => /^1 · (d'abord · )?Azur lui barre le passage$/.test(t)), M.join(' | '));
   }
   { const { r, v } = suite({ ...deux, ordres: [ordre({ dabord: 1 }), ordre({ servie: 0, sans: 10 })] }); assert.deepEqual(mots(r, v, LARGE, { question: true }).map(m => m[0]).sort(), ['d\'abord · Azur lui barre le passage', 'en attente']); }
-  // (décision 208, lot T2b-4 ; causes-208) rien ne sert la seconde, et la première l'est : elle passe d'abord ; forme d'avant : « il attend du sucre »
-  { const { r, v } = suite({ ...deux, ordres: [ordre(), ordre({ servie: 0, sans: 200, reste: 120 })] }), M = mots(r, v).map(m => m[0]); assert.deepEqual(M.sort(), ['1 · Azur lui barre le passage', '2 · Ton Appel s\'éteint dans 0:12 : l\'épingle 1 passe d\'abord']); }
+  // (décision 208, lot T2b-4 ; causes-208) rien ne sert la seconde, et la première l'est : elle passe d'abord ; forme d'avant : « il attend du sucre ». (Décision 278 a) tant qu'elle attend, son temps ne court pas ; forme d'avant : « Ton Appel s'éteint dans 0:12 : l'épingle 1 passe d'abord »
+  { const { r, v } = suite({ ...deux, ordres: [ordre(), ordre({ servie: 0, sans: 200, reste: 120 })] }), M = mots(r, v).map(m => m[0]); assert.deepEqual(M.sort(), ['1 · Azur lui barre le passage', '2 · l\'épingle 1 passe d\'abord']); }
   // arrivé, il tient cinq cellules sur huit et s'éteint : une seule étiquette le dit
   const tenu = dit({ corps: [...CORPS, ...segment(67, 52, 80, 52)], epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.gisement }], ordres: [ordre({ o: 1, tenues: 5, seuil: 8, sans: 200, reste: 120 })] });
   assert.deepEqual(tenu, [['5 cellules sur 8 · Ton Appel s\'éteint dans 0:12 : il n\'avance plus', true]]);
